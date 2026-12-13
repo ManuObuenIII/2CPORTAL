@@ -1,0 +1,74 @@
+window.google={script:{url:{getLocation:function(cb){ var q={}; location.search.replace(/^\?/,"").split("&").forEach(function(kv){ if(kv){ var i=kv.indexOf("="); q[decodeURIComponent(i<0?kv:kv.slice(0,i))]=decodeURIComponent(i<0?"":kv.slice(i+1)); } }); setTimeout(function(){ cb({parameter:q,hash:location.hash.replace(/^#/,"")}); },10); }},run:(function mk(ok,fail){ return new Proxy({}, { get(_,k){
+  if(k==="withSuccessHandler") return f=>mk(f,fail);
+  if(k==="withFailureHandler") return f=>mk(ok,f);
+  return function(){ const a=[].slice.call(arguments).map(x=>JSON.parse(JSON.stringify(x===undefined?null:x)));
+    setTimeout(()=>{ if(window.__offline){ fail&&fail(new Error("NetworkError: offline")); return; }
+      // As on Apps Script: a name that ends with "_" cannot be called from the page, and while the call runs nobody is known to be looking at it.
+      try{ if(/_$/.test(String(k))||typeof window[k]!=="function") throw new Error("google.script.run."+String(k)+" is not a function");
+        let r; window.__webCall=true; try{ r=window[k].apply(null,a); } finally{ window.__webCall=false; }
+        ok&&ok(r===undefined?null:JSON.parse(JSON.stringify(r))); }catch(e){ console.log("SERVER ERR",k,e.message); fail&&fail(e); } },30); };
+}});})()}};
+// Older checks have the drivers start their own trips. A test page that sets window.__driverStarts before it loads gets that switch on.
+// They start deliveries too, so the list of office-only trip types is emptied, unless the page asks for the list as delivered (__driverStarts = "two").
+if (window.__driverStarts) { DRIVER_STARTS_TRIPS = true; if (window.__driverStarts !== "two") OFFICE_ONLY_TRIP_TYPES = []; }
+// The pre-trip check comes before the first trip of a day. The older checks start their trips without it:
+// only a test page that sets window.__pretrip before it loads gets the check as delivered (on).
+if (!window.__pretrip) PRETRIP_ON = false;
+// The live refresh reloads a screen a few seconds after a change. The older checks change the sheet behind the page and then look at what the
+// page still shows: only a test page that sets window.__live before it loads gets the live refresh as delivered (on).
+if (!window.__live) LIVE_ON = false;
+// A trip the office sends is also written to the driver in the chat (Dispatch). The older checks count chat messages and unread marks:
+// only a test page that sets window.__dispatchChat before it loads gets that message as delivered (on).
+if (!window.__dispatchChat) DISPATCH_CHAT = false;
+// One trip at a time (the trips planned for a driver wait in line) changes what the driver's list and the board show. The older checks
+// were written for trips that show at once: only a test page that sets window.__queue before it loads gets the line as delivered (on).
+if (!window.__queue) TRIP_QUEUE = false;
+// Confirmation by dispatch holds the pay of a finished trip until its EIR is confirmed, and adds a screen and a column to the board. The older checks
+// pay a trip as soon as it is finished: only a test page that sets window.__eir before it loads gets the confirmation as delivered (on).
+if (!window.__eir) EIR_CONFIRM_ON = false;
+// A trip budget from Disbursements is confirmed by its driver, which adds a card to the Status tab and a line to the bell. The older checks count
+// those: only a test page that sets window.__budget before it loads gets the confirmation as delivered (on).
+if (!window.__budget) BUDGET_CONFIRM_ON = false;
+// December 10, 2026. The older checks were written before these rules: only a test page that sets the flag before it loads gets the rule as delivered (on).
+//   __eirProofs  the EIR proofs of return by kind of trip (the older checks hand the papers of a Port → Tala trip over with a signature)
+//   __planLock   the planner's container details are locked at Container Out, and a loaded container needs its seal no.
+//   __budgetAsk  the pop-up on the budget at the start of a trip, and the locked budget of the trip report
+//   __short      the short names of places (TCSI for the yard, MICT for the long name of the port)
+//   __oldApp     the warning on the board when statuses come from an older version of the driver app (the seeded statuses carry no version)
+POR_EIR_PROOFS = !!window.__eirProofs;      // off as delivered since step 61; on for the blocks of the EIR proofs
+if (!window.__planLock) { PLAN_DETAILS_LOCKED = false; SEAL_NO_REQUIRED = false; }
+if (!window.__budgetAsk) { BUDGET_ASK_AT_START = false; BUDGET_LOCKED = false; }
+//   __budgetBlock  the trip budget of a shipment: the column and the tags on Shipments and on the Dispatch form (SHIP_BUDGET_ON), and
+//                  a container is assigned only once the encoder set its budget (SHIP_BUDGET_REQUIRED, December 10)
+if (!window.__budgetBlock) { SHIP_BUDGET_REQUIRED = false; SHIP_BUDGET_ON = false; }
+if (!window.__short) PLACE_SHORT = false;
+//   __step56     update step 56 (December 10): a second 20-footer on an Incoming trip (INCOMING_2X20), the locked shipping line and client of a chosen
+//                container (SHIP_DETAILS_LOCKED), Incoming / Outgoing as the name of a yard movement (TRIP_NAME_FLOW), NOT YET STARTED / PLANNED
+//                (TRIP_STATE_WORDS), the photo of the EIR at Container Dropped (EIR_AT_DROP)
+if (!window.__step56) { INCOMING_2X20 = false; SHIP_DETAILS_LOCKED = false; TRIP_NAME_FLOW = false; TRIP_STATE_WORDS = false; EIR_AT_DROP = false; }
+//   __step57     update step 57 (December 11): a trip budget sent before its trip goes with the next trip (BUDGET_FOLLOWS_HOURS), a budget released is
+//                a new budget on top of the trip's budget (NEW_BUDGET_ON_TOP), the fixed expenses of a trip budget come from the rate matrix
+//                (FIXED_FROM_MATRIX), no diesel on the trip report and Trips (TRIP_DIESEL), the Natanggap button on the budget message (BUDGET_IN_CHAT)
+if (!window.__step57) { BUDGET_FOLLOWS_HOURS = 0; NEW_BUDGET_ON_TOP = false; NEW_BUDGET_SINCE = "2099-01-01"; FIXED_FROM_MATRIX = false; TRIP_DIESEL = true; BUDGET_IN_CHAT = false; }
+//   __step61     update step 61 (December 12): no photos on the Proof of Return (POR_PHOTO_REQUIRED, POR_PHOTO_FIELD), no EIR of the yard (POR_TCSI_EIR),
+//                no EIR / gate pass photo at Container Out from the yard (CO_EIR_PHOTO), none on the trip report (REPORT_EIR_PHOTO), the Condition line
+//                (TRIP_CONDITION_LINE), the budget of the trip written into Disbursements (BUDGET_PLAN_DISB)
+if (!window.__step61) { POR_PHOTO_REQUIRED = true; POR_PHOTO_FIELD = true; POR_TCSI_EIR = true; CO_EIR_PHOTO = "ALL"; REPORT_EIR_PHOTO = true; TRIP_CONDITION_LINE = false; BUDGET_PLAN_DISB = false; }
+//   __step62     update step 62 (December 12): Send budget picks the container (BUDGET_BY_CONTAINER), Aking Sahod shows the payslip (SAHOD_AS_PAYSLIP)
+if (!window.__step62) { BUDGET_BY_CONTAINER = false; SAHOD_AS_PAYSLIP = false; }
+//   __step63     update step 63 (December 12): the Track and trace screen (TRACK_SCREEN), separate chat rooms (HR, Disbursement, Payroll, Security), a used reference no. blocks the photo (REF_BLOCK), the name on a receipt (RECEIPT_NAME)
+if (!window.__step63) { TRACK_SCREEN = false; delete CHAT_DEPTS.DISBURSEMENT; delete CHAT_DEPTS.PAYROLL; delete CHAT_DEPTS.SECURITY; CHAT_DEPTS.HR.label = "HR / Payroll";
+  CHAT_DEPTS.DISPATCH.label = "Dispatch / Operations"; DISB_CHAT_DEPT = "HR"; BOARD_ROLES.SECURITY = [];
+  REF_BLOCK = false; RECEIPT_NAME = false; }
+//   __step64     update step 64 (December 12): clients and brokers from the 2C calculator (CALC_ON), the broker sign-in of the tracking page (BROKER_LOGIN),
+//                the version number at the top of both apps with what each version added (VERSION_NOTES)
+if (!window.__step64) { CALC_ON = false; BROKER_LOGIN = false; VERSION_NOTES = false; }
+//   __step65     update step 65 (December 12): the container yard of TCSI with the checker accounts and the CY rate matrix (CY_ON)
+if (!window.__step65) { CY_ON = false; }
+//   __step66     update step 66 (December 12): Billing, CY charges and E-wallet of a broker, Portal accounts, the booking stop, the client log-in
+if (!window.__step66) { BROKER_ACCOUNT = false; WALLET_ON = false; BOOKING_STOP = false; CLIENT_LOGIN = false; }
+//   __step67     update step 67 (December 12): a broker on the temporary password of the 2C calculator signs in on the tracking page, with a reminder
+if (!window.__step67) { BROKER_TEMP_OK = false; }
+//   __step70     update step 70 (December 13): no Set budget on Shipments, the trip budget of a container comes from the rate matrix
+if (!window.__step70) { SHIP_BUDGET_PREFILL = false; }
+if (!window.__oldApp) OLD_APP_WARN = false;

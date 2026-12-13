@@ -1,0 +1,9 @@
+tests/out/
+tests/shots/
+tests/sample/
+tests/*.log
+tests/boardtest.html
+tests/drivertest.html
+tests/tracktest*.html
+tests/zz_*.js
+node_modules/

@@ -1,1 +1,31 @@
-# 2CPORTAL
+# 2C Portal: 2C Driver and 2C Board
+
+The web apps of 2C Crystal Trucking, in one Google Apps Script project bound to the spreadsheet DATABASE 2C:
+
+| App | Address | File |
+|---|---|---|
+| **2C Driver** (driver app, in Tagalog) | `…/exec` | `app/Index.html` |
+| **2C Board** (office board) | `…/exec?page=board` | `app/Board.html` |
+| Container tracking (clients and brokers) | `…/exec?page=track` | made by `Code.gs` |
+
+`app/Code.gs` is the server of all three. `app/SETUP.md` is the full guide: first-time setup, every update step, the switches near the top of `Code.gs` and the Script Properties.
+
+## Putting a new version in Apps Script
+
+1. Open the spreadsheet → Extensions → Apps Script.
+2. Replace the content of `Code.gs`, `Index.html` and `Board.html` with the files of `app/` (same names in the editor).
+3. Deploy → Manage deployments → edit each deployment → Version: New version → Deploy, the drivers' link first.
+
+The number at the top of both apps (for example **v70**) is the version; pressing it shows what changed.
+
+## Icons
+
+`icons/` holds the icons of the two apps: `2c-driver-*.png` (red band DRIVER) and `2c-board-*.png` (black band BOARD), in 512, 192, 180 and 32 pixels, drawn from the 2C logo by `icons/make_icons.py`.
+`Code.gs` sets them as the icon of the browser tab and of a phone's home screen from `APP_ICON_BASE` (this repository's `icons/` folder, which works while the repository is public), or from the Script Properties `APP_ICON_DRIVER_URL` / `APP_ICON_BOARD_URL`.
+
+## Tests
+
+`tests/` runs the apps against a stand-in of Google's services with made-up data only (no real sheet is opened):
+`node servertest.js` (the server), then `python3 build.py`, `python3 make_yard_report.py`, `node drv.js` and `node brd.js` (both apps in a browser, with Playwright). `tests/README.md` explains them.
+
+No password, token or key is kept in the code: they are Script Properties of the Apps Script project.

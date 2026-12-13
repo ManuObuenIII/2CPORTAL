@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs every test. Needs python3, node and Playwright (with Chromium).
+set -e
+cd "$(dirname "$0")"
+mkdir -p shots
+python3 build.py
+python3 make_yard_report.py || echo "sample report not rebuilt (needs openpyxl): the LCT check of brd.js needs a sample made today"
+node servertest.js | tail -1
+node drv.js | tail -1
+node brd.js | tail -1
