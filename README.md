@@ -16,7 +16,7 @@ The web apps of 2C Crystal Trucking, in one Google Apps Script project bound to 
 2. Replace the content of `Code.gs`, `Index.html` and `Board.html` with the files of `app/` (same names in the editor).
 3. Deploy → Manage deployments → edit each deployment → Version: New version → Deploy, the drivers' link first.
 
-The number at the top of both apps (for example **v70**) is the version; pressing it shows what changed.
+The number at the top of both apps (for example **v71**) is the version; pressing it shows what changed.
 
 ## Install as an app (GitHub Pages)
 

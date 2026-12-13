@@ -231,7 +231,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 70;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 71;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 var VERSION_NOTES = true;                 // the version number at the top of the driver app and the office board; a tap opens what each version added
@@ -239,6 +239,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 71, date: "Dec 13, 2026",
+    o: ["2C Driver and 2C Board can be installed as apps on a phone, a tablet or a computer from their GitHub pages (manuobueniii.github.io/2CPORTAL and …/board)."],
+    d: ["Puwede nang i-install ang 2C Driver bilang app sa phone, tablet o computer: buksan ang manuobueniii.github.io/2CPORTAL at pindutin ang I-install."] },
   { v: 70, date: "Dec 13, 2026",
     o: ["Shipments: no Set budget. The trip budget of each container comes from the rate matrix and is shown there and on the Dispatch form; dispatch adds more with Send budget.",
         "Dispatch form: every waiting container is listed again, with its budget from the rate matrix (or NOT IN THE RATE MATRIX).",

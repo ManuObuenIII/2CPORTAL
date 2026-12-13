@@ -35,8 +35,8 @@ ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS=
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
 ok(SHIP_BUDGET_ON===true && SHIP_BUDGET_REQUIRED===true,'as delivered: the encoder sets the trip budget of a container on Shipments, and a container is assigned only once it is tagged BUDGETED');
 SHIP_BUDGET_REQUIRED=false;   // the older sections assign containers that nobody budgeted; the section at the end turns it on again
-ok(APP_BUILD===70 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
-  'as delivered (December 13): version 70 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
+ok(APP_BUILD===71 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
+  'as delivered (December 13): version 71 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
 ok(INCOMING_2X20===true && SHIP_DETAILS_LOCKED===true && TRIP_NAME_FLOW===true && TRIP_STATE_WORDS===true && EIR_AT_DROP===true,
   'as delivered (December 10, step 56): an Incoming trip can carry two 20-footers, the line and the client of a chosen container are locked, a yard movement is named Incoming or Outgoing, a waiting trip is NOT YET STARTED or PLANNED, Container Dropped asks for the photo of the EIR');
 INCOMING_2X20=false; SHIP_DETAILS_LOCKED=false; TRIP_NAME_FLOW=false; TRIP_STATE_WORDS=false; EIR_AT_DROP=false;      // the older sections were written without them; the section of step 56 at the end turns them on again
@@ -8198,11 +8198,11 @@ SHIP_BUDGET_PREFILL=true;
   ok(v.budget.prefill===false && v.budget.can===true && v.budget.required===true && x1.noRate===undefined && /has no trip budget yet/.test(threw) && boardData(adm.token).ship.budgetPrefill===false,
      'SHIP_BUDGET_PREFILL = false: the encoder sets it, and a container waits for it, as in updates 55 to 69');
   SHIP_BUDGET_PREFILL=true;
-  ok(boardChanges(adm.token).list[0].v===70 && /no Set budget/.test(boardChanges(adm.token).list[0].items[0]) && /listed again, with its budget from the rate matrix/.test(boardChanges(adm.token).list[0].items[1]) && /named 2C Driver and 2C Board/.test(boardChanges(adm.token).list[0].items[2]),
+  ok(boardChanges(adm.token).list[0].v===APP_BUILD && ((l)=>/no Set budget/.test(l.items[0]) && /listed again, with its budget from the rate matrix/.test(l.items[1]) && /named 2C Driver and 2C Board/.test(l.items[2]))(boardChanges(adm.token).list.find(x=>x.v===70)),
      'the version number: 70 tells the changes on the board');
   { const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
     const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
-    ok(dl[0].v===70 && /2C Driver na, may sariling icon/.test(dl[0].items[0]), 'and in the driver app, in Tagalog, that the app is named 2C Driver with its own icon'); }
+    ok(dl.find(x=>x.v===70) && /2C Driver na, may sariling icon/.test(dl.find(x=>x.v===70).items[0]), 'and in the driver app, in Tagalog, that the app is named 2C Driver with its own icon'); }
   // the names and icons of the two web apps
   { const pd=doGet({parameter:{}}), pb=doGet({parameter:{page:'board'}});
     ok(pd.title==='2C Driver' && pb.title==='2C Board' && pd.meta['apple-mobile-web-app-title']==='2C Driver' && pb.meta['apple-mobile-web-app-title']==='2C Board' && pd.file==='Index' && pb.file==='Board' &&
@@ -8222,6 +8222,16 @@ SHIP_BUDGET_PREFILL=true;
     ok(doGet({parameter:{page:'track',k:'x'}}).title==='2C Container tracking', 'the tracking page keeps its name'); }
   ST.rows=ST.rows.filter(r=>!/^SB70-/.test(String(r[SHC['SHIPMENT ID']])));
   shipBudgetPlan_=keepPlan; SHIP_BUDGET_REQUIRED=KEEP70.req; SHIP_BUDGET_ON=KEEP70.on;
+}
+console.log('— December 13 (step 71): 2C Driver and 2C Board can be installed as apps from their GitHub pages');
+{ const adm=officeLogin('dispatch','test-pass-1');
+  const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
+  const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
+  const bl=boardChanges(adm.token).list;
+  ok(bl[0].v===71 && /installed as apps on a phone, a tablet or a computer/.test(bl[0].items[0]) && dl[0].v===71 && /i-install ang 2C Driver bilang app/.test(dl[0].items[0]),
+     'the version number: 71 tells the change on the board and, in Tagalog, in the driver app');
+  ok(doGet({parameter:{pwa:'1'}}).file==='Index' && doGet({parameter:{page:'board',pwa:'1'}}).file==='Board' && doGet({parameter:{pwa:'1'}}).frame==='ALLOWALL',
+     'the address the installed apps open (…/exec?pwa=1) serves the two apps, and they may be shown inside the installed app (ALLOWALL)');
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

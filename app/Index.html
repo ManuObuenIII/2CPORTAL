@@ -3076,10 +3076,21 @@ function copyText(t) {
   return ok;
 }
 function isPhone() { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""); }
+// Opened inside the installed 2C Driver app (its page on GitHub Pages loads …/exec?pwa=1): no install or open-in-Chrome banner (update 71)
+var IN_PWA = false;
+try {
+  google.script.url.getLocation(function(loc) {
+    var q = (loc && loc.parameter) || {};
+    if (!/^(1|yes|true)$/i.test(String(q.pwa || ""))) return;
+    IN_PWA = true;
+    try { localStorage.setItem("2c_install", "done"); } catch (e) {}
+    banners();
+  });
+} catch (e) {}
 function banners() {
   // 1) inside another app's browser: say so, with one tap to Chrome. Shown on the log-in page too.
   var link = intentLink(), hide = Date.now() - Number(localStorage.getItem("2c_iab_later") || 0) < 86400000;
-  var iab = IN_APP && !hide ? '<div class="ib"><div class="ib-row"><div class="ib-icon">🌐</div><div class="ib-text"><b>Buksan sa Chrome para gumana ang camera at GPS</b>' +
+  var iab = IN_APP && !IN_PWA && !hide ? '<div class="ib"><div class="ib-row"><div class="ib-icon">🌐</div><div class="ib-text"><b>Buksan sa Chrome para gumana ang camera at GPS</b>' +
     '<span>Nakabukas ang portal sa loob ng ' + esc(IN_APP) + '. Dito, madalas hindi bumubukas ang camera at hindi nakukuha ang lokasyon.</span></div></div>' +
     '<div class="ib-actions">' + (link ? '<a class="btn orange" target="_top" rel="noopener" href="' + esc(link) + '">🌐 Buksan sa Chrome</a>' : '') +
     (appLink() ? '<button type="button" class="btn ghost" data-ib="copy">Kopyahin ang link</button>' : '') +
@@ -3100,7 +3111,7 @@ function banners() {
   var st = localStorage.getItem("2c_install") || "", snooze = Number(st) > 0 && Date.now() - Number(st) < 7 * 86400000;
   var box2 = $("installBanner");
   if (!box2) return;
-  box2.innerHTML = !IN_APP && isPhone() && st !== "done" && !snooze ? '<div class="ib"><div class="ib-row"><div class="ib-icon">📲</div><div class="ib-text"><b>I-install ang 2C Driver Portal sa phone</b>' +
+  box2.innerHTML = !IN_APP && !IN_PWA && isPhone() && st !== "done" && !snooze ? '<div class="ib"><div class="ib-row"><div class="ib-icon">📲</div><div class="ib-text"><b>I-install ang 2C Driver Portal sa phone</b>' +
     '<span>I-add sa home screen para isang tap lang ang pagbukas. Hindi na kailangang hanapin ang link.</span></div></div>' +
     '<div class="ib-actions"><button type="button" class="btn orange" id="installGo">📲 Paano i-install</button><button type="button" class="btn ghost" id="installLater">Mamaya na</button></div></div>' : '';
   if ($("installGo")) {

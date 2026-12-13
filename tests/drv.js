@@ -2812,6 +2812,27 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c29.close(); }
 
+  // ================= December 13 (step 71): inside the installed 2C Driver app (…/exec?pwa=1) =================
+  console.log('— December 13 (step 71): the driver app opened inside the installed 2C Driver app shows no install banner and no open-in-Chrome banner');
+  for (const [label, ua] of [['Chrome on a phone', 'Mozilla/5.0 (Linux; Android 13; SM-A135F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'],
+                             ['inside Viber', 'Mozilla/5.0 (Linux; Android 13; SM-A135F; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Viber/22.1.0.3']]) {
+    const c30 = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, userAgent:ua, isMobile:true, hasTouch:true, timezoneId:'Asia/Manila' });
+    await c30.addInitScript(()=>{ try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); }catch(e){} });
+    const d = await c30.newPage(), derrs=[];
+    d.on('pageerror', e=>derrs.push('PAGEERR '+e.message));
+    await d.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await d.route(/googleapis|gstatic|openstreetmap|drive\.google\.com/, r=>r.abort());
+    await d.goto('file://' + path.resolve('test.html') + '?pwa=1');
+    await d.waitForSelector('#loginView:not([hidden])'); await d.waitForTimeout(400);
+    const onLogin = !(await d.$('#iabLogin .ib'));
+    await d.fill('#liId','2c-0001'); await d.fill('#liPw','000000'); await d.click('#liBtn'); await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo'); await d.waitForTimeout(600);
+    ok(onLogin && !(await d.$('#installBanner .ib')) && !(await d.$('#iabBanner .ib')) && await d.evaluate(()=>IN_PWA===true && localStorage.getItem('2c_install')==='done'),
+       label + ', inside the installed app: no "I-install" banner and no "Buksan sa Chrome" banner, on the log-in page or after it');
+    ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
+    await c30.close();
+  }
+
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });
