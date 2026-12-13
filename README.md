@@ -18,14 +18,16 @@ The web apps of 2C Crystal Trucking, in one Google Apps Script project bound to 
 
 The number at the top of both apps (for example **v70**) is the version; pressing it shows what changed.
 
-## Links on GitHub Pages
+## Install as an app (GitHub Pages)
 
 | App | Link to send |
 |---|---|
-| 2C Driver | https://manuobueniii.github.io/2CPORTAL/ |
+| 2C Driver | https://manuobueniii.github.io/2CPORTAL/driver/ (https://manuobueniii.github.io/2CPORTAL/ goes there too) |
 | 2C Board | https://manuobueniii.github.io/2CPORTAL/board/ |
 
-Each page (folder `docs/`, made by `docs/make_pages.py`) has the app's own name and icon and sends the person on to the Apps Script link: at once on a computer or from a phone's home screen, with a button on a phone so the page can be added to the home screen first. Inside Viber on Android it offers to open in Chrome. Settings → Pages: branch `main`, folder `/docs` or `/ (root)`: the pages are in both. If the Apps Script link ever changes, change `APP_URL` in `docs/make_pages.py` and run it again.
+Each page is an installable web app (manifest and service worker) with its own name and icon: on Android and on a computer, Chrome or Edge offers **Install** (the red or black bar at the top, or the install icon in the address bar); on an iPhone or iPad: Share → Add to Home Screen. Inside, the app runs full screen from Apps Script (`…/exec?pwa=1`), in a frame that may use the GPS, the camera and the microphone. Opened inside Viber or Facebook on Android, the bar offers Chrome.
+
+The pages are made by `docs/make_pages.py` and written to both `/` and `/docs`, so either Pages folder works (Settings → Pages, branch `main`). If the Apps Script link ever changes, change `APP_URL` there and run it again.
 
 ## Icons
 
