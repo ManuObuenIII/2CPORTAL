@@ -25,7 +25,7 @@ The number at the top of both apps (for example **v70**) is the version; pressin
 | 2C Driver | https://manuobueniii.github.io/2CPORTAL/ |
 | 2C Board | https://manuobueniii.github.io/2CPORTAL/board/ |
 
-Each page (folder `docs/`, made by `docs/make_pages.py`) has the app's own name and icon and sends the person on to the Apps Script link: at once on a computer or from a phone's home screen, with a button on a phone so the page can be added to the home screen first. Inside Viber on Android it offers to open in Chrome. Settings → Pages: branch `main`, folder `/docs`. If the Apps Script link ever changes, change `APP_URL` in `docs/make_pages.py` and run it again.
+Each page (folder `docs/`, made by `docs/make_pages.py`) has the app's own name and icon and sends the person on to the Apps Script link: at once on a computer or from a phone's home screen, with a button on a phone so the page can be added to the home screen first. Inside Viber on Android it offers to open in Chrome. Settings → Pages: branch `main`, folder `/docs` or `/ (root)`: the pages are in both. If the Apps Script link ever changes, change `APP_URL` in `docs/make_pages.py` and run it again.
 
 ## Icons
 

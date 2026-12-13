@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# The GitHub Pages of the portal (docs/): manuobueniii.github.io/2CPORTAL/ opens 2C Driver, …/board/ opens 2C Board.
+# The GitHub Pages of the portal (written to docs/ and to the repository's main folder, so either Pages folder works): manuobueniii.github.io/2CPORTAL/ opens 2C Driver, …/board/ opens 2C Board.
 # Each page has the app's own name and icon (browser tab, phone home screen) and sends the person on to the Apps Script link.
 # On a computer it goes on at once; on a phone it shows a button (so the page can be added to the home screen first);
 # opened from the home screen (?app=1) it goes on at once. Run from the repository root: python3 docs/make_pages.py
@@ -72,8 +72,9 @@ os.makedirs(os.path.join(DOCS, 'icons'), exist_ok=True)
 for f in os.listdir(os.path.join(ROOT, 'icons')):
     if f.endswith('.png') and f != '2c-logo.png':
         shutil.copyfile(os.path.join(ROOT, 'icons', f), os.path.join(DOCS, 'icons', f))
-for p in PAGES:
-    d = os.path.join(DOCS, p['dir']); os.makedirs(d, exist_ok=True)
+for OUT in (DOCS, ROOT):      # Settings → Pages: folder /docs or / (root), both work
+  for p in PAGES:
+    d = os.path.join(OUT, p['dir']); os.makedirs(d, exist_ok=True)
     up = '../' if p['dir'] else ''
     html = HTML.format(up=up, url_js=json.dumps(p['url']), going_js=json.dumps(p['going']), **p)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html)
@@ -81,6 +82,7 @@ for p in PAGES:
            'scope': (p['dir'] + '/') if p['dir'] else './', 'display': 'browser', 'background_color': '#ffffff', 'theme_color': p['color'],
            'icons': [{'src': 'icons/%s-192.png' % p['icon'], 'sizes': '192x192', 'type': 'image/png'},
                      {'src': 'icons/%s-512.png' % p['icon'], 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'}]}
-    open(os.path.join(DOCS, p['icon'] + '.webmanifest'), 'w', encoding='utf-8').write(json.dumps(man, indent=2, ensure_ascii=False) + '\n')
-open(os.path.join(DOCS, '.nojekyll'), 'w').write('')
+    open(os.path.join(OUT, p['icon'] + '.webmanifest'), 'w', encoding='utf-8').write(json.dumps(man, indent=2, ensure_ascii=False) + '\n')
+for OUT in (DOCS, ROOT):
+    open(os.path.join(OUT, '.nojekyll'), 'w').write('')
 print('pages written')
