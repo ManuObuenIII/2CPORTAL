@@ -1,6 +1,6 @@
 // The service worker of the 2C Driver and 2C Board pages (made by docs/make_pages.py): it keeps the two pages, their manifests and the icons,
 // so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
-var CACHE = "2c-pages-29250f486a";
+var CACHE = "2c-pages-7a97c3e65f";
 var FILES = ["./", "./driver/", "./board/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png"];
 self.addEventListener("install", function (e) {

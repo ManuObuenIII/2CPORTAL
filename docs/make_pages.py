@@ -9,7 +9,8 @@
 import hashlib, json, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
-APP_URL = 'https://script.google.com/macros/s/AKfycbz0ZpE83ZWyU8OWXndN_zpI3QRpYosuowJv3iwXyu0Q8TicZfrGOgyT5wvb9gmDcKxh/exec'
+# The deployment MANU named as the current Apps Script link (December 13, 17:45 UTC).
+APP_URL = 'https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec'
 APPS = [
   dict(dir='driver', id='2c-driver', name='2C Driver', icon='2c-driver', color='#d93124', lang='tl',
        url=APP_URL + '?pwa=1', direct=APP_URL, desc='Ang app ng mga driver ng 2C Crystal Trucking.',
