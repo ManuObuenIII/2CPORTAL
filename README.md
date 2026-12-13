@@ -18,6 +18,15 @@ The web apps of 2C Crystal Trucking, in one Google Apps Script project bound to 
 
 The number at the top of both apps (for example **v70**) is the version; pressing it shows what changed.
 
+## Links on GitHub Pages
+
+| App | Link to send |
+|---|---|
+| 2C Driver | https://manuobueniii.github.io/2CPORTAL/ |
+| 2C Board | https://manuobueniii.github.io/2CPORTAL/board/ |
+
+Each page (folder `docs/`, made by `docs/make_pages.py`) has the app's own name and icon and sends the person on to the Apps Script link: at once on a computer or from a phone's home screen, with a button on a phone so the page can be added to the home screen first. Inside Viber on Android it offers to open in Chrome. Settings → Pages: branch `main`, folder `/docs`. If the Apps Script link ever changes, change `APP_URL` in `docs/make_pages.py` and run it again.
+
 ## Icons
 
 `icons/` holds the icons of the two apps: `2c-driver-*.png` (red band DRIVER) and `2c-board-*.png` (black band BOARD), in 512, 192, 180 and 32 pixels, drawn from the 2C logo by `icons/make_icons.py`.

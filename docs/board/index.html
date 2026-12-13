@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2C Board</title>
+<meta name="description" content="The office board of 2C Crystal Trucking.">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-title" content="2C Board">
+<meta name="application-name" content="2C Board">
+<link rel="manifest" href="../2c-board.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/2c-board-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/2c-board-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../icons/2c-board-180.png">
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f4f5;color:#18181b;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#fff;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:28px 24px;max-width:420px;width:100%;text-align:center}
+  .card img{width:132px;height:132px;border-radius:28px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  h1{font-size:26px;margin:16px 0 4px} p{margin:8px 0;line-height:1.45} .muted{color:#52525b;font-size:14px}
+  .btn{display:block;margin:18px 0 6px;padding:16px;border-radius:14px;background:#111111;color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+  .btn.ghost{background:#fff;color:#18181b;border:2px solid #d4d4d8;font-size:16px;padding:12px;margin-top:10px}
+  .note{background:#f4f4f5;border-radius:12px;padding:12px;font-size:14px;color:#3f3f46;margin-top:14px} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card">
+  <img src="../icons/2c-board-512.png" alt="2C Board" width="132" height="132">
+  <h1>2C Board</h1>
+  <p class="muted" id="lead">The office board of 2C Crystal Trucking.</p>
+  <a class="btn" id="go" href="https://script.google.com/macros/s/AKfycbz0ZpE83ZWyU8OWXndN_zpI3QRpYosuowJv3iwXyu0Q8TicZfrGOgyT5wvb9gmDcKxh/exec?page=board">Open 2C Board</a>
+  <div id="inapp" hidden><p class="muted">This was opened inside another app (for example Viber). It works better in Chrome:</p><a class="btn ghost" id="chrome" href="#">Open in Chrome</a></div>
+  <p class="note" id="home">For an icon on a phone's home screen: in <b>Chrome</b>, tap <b>⋮</b> → <b>Add to Home screen</b>. On an <b>iPhone</b>: <b>Share</b> → <b>Add to Home Screen</b>.</p>
+</main>
+<script>
+(function () {
+  var url = "https://script.google.com/macros/s/AKfycbz0ZpE83ZWyU8OWXndN_zpI3QRpYosuowJv3iwXyu0Q8TicZfrGOgyT5wvb9gmDcKxh/exec?page=board", ua = navigator.userAgent || "", q = location.search;
+  var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  var fromHome = /[?&]app=1\b/.test(q) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  var inApp = /Android/i.test(ua) && /\bwv\b|Viber|FBAN|FBAV|Messenger|Line\/|Instagram/i.test(ua);
+  if (inApp) {
+    document.getElementById("inapp").hidden = false;
+    document.getElementById("chrome").href = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;end";
+    return;
+  }
+  if (!phone || fromHome) { document.getElementById("lead").textContent = "Opening 2C Board\u2026"; document.getElementById("home").hidden = true; location.replace(url); }
+})();
+</script>
+</body>
+</html>
