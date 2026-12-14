@@ -141,6 +141,9 @@
     .fc-k .now { color:var(--brand2); }
     .fc-crew { display:flex; align-items:center; gap:8px; padding-top:8px; border-top:1px dashed var(--line); }
     .fc-crew .who-link { font-weight:800; }
+    .fc-face { position:relative; flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; overflow:hidden; background:#fde2e2; color:#b91c1c; font-weight:800; font-size:13px; box-shadow:0 0 0 2px #fff, 0 1px 4px rgba(15,23,42,.22); }
+    .fc-face::before { content:attr(data-i); }      /* the first letters, not in the text of the card */
+    .fc-face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     .fc-pend { font-size:12px; font-weight:700; padding:7px 10px; border-radius:10px; background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
     .fc-bud { font-size:12.5px; padding:7px 10px; border-radius:10px; background:#f0fdf4; color:#14532d; border:1px solid #bbf7d0; overflow-wrap:anywhere; }
     .fc-bud.open { background:#fff7ed; color:#9a3412; border-color:#fed7aa; }
@@ -387,6 +390,14 @@
     #usAsk { margin-bottom:12px; padding:12px; border-radius:12px; background:rgba(200,16,46,.06); border:1px solid rgba(200,16,46,.22); } #usAsk ul { margin:8px 0 0 18px; font-size:13px; }
     .us-link { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid rgba(15,23,42,.07); } .us-link:first-child { border-top:0; }
     .us-link .muted { display:block; font-size:12px; word-break:break-all; }
+    #usList tr.us-scr-row td { background:#f8fafc; } .us-scr { padding:4px 2px 2px; } .us-scr-gs { display:flex; flex-wrap:wrap; gap:8px 26px; margin:8px 0 10px; }
+    .us-scr-g b { display:block; font-size:11px; letter-spacing:.06em; color:#64748b; margin-bottom:3px; } .us-scr-g label { display:flex; align-items:center; gap:6px; margin:3px 0; font-weight:500; cursor:pointer; }
+    .us-scr-g label.def::after { content:"·"; color:#94a3b8; } .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
+    .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
+    #dpPills { margin:4px 0 12px; }
+    .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
+    .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
+    .tt-pw #ttTemp { font:700 18px ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; }
     input[type="checkbox"] { width:18px; height:18px; padding:0; flex:none; accent-color:var(--brand); vertical-align:middle; }
     label.chk { display:inline-flex; gap:8px; align-items:center; font-weight:600; font-size:13px; color:var(--ink); margin:0; text-transform:none; letter-spacing:0; cursor:pointer; }
     .bl-un td { vertical-align:top; }
@@ -406,6 +417,10 @@
     .pay-tbl .plus { display:inline-block; min-width:64px; text-align:right; font-weight:700; } .pay-tbl .tag { margin-left:6px; }
     .bell-btn { position:relative; flex:none; width:36px; height:36px; border-radius:999px; border:0; background:rgba(255,255,255,.18); color:#fff; cursor:pointer; display:grid; place-items:center; padding:0; }
     .bell-btn svg { width:20px; height:20px; fill:currentColor; transform-origin:50% 12%; }
+    .gear-btn svg { width:21px; height:21px; } .set-sizes { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0 6px; }
+    .set-sizes button { border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 6px; cursor:pointer; font:inherit; font-weight:700; color:var(--ink); }
+    .set-sizes button small { display:block; font-weight:500; color:#64748b; font-size:11px; margin-top:2px; } .set-sizes button.on { border-color:var(--brand2); background:#fdecec; color:var(--brand2); box-shadow:0 0 0 1px var(--brand2) inset; }
+    .set-prev { border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin-top:8px; }
     .bell-btn .n { position:absolute; top:-5px; right:-7px; min-width:19px; padding:0 5px; border-radius:999px; background:#fff; color:var(--brand2); font-size:11px; font-weight:800; font-style:normal; line-height:19px; text-align:center; box-shadow:0 0 0 2px #b91c1c; }
     .bell-btn.ring svg { animation:bellRing .9s ease 2; }
     @keyframes bellRing { 0%,100% { transform:rotate(0); } 20% { transform:rotate(15deg); } 40% { transform:rotate(-12deg); } 60% { transform:rotate(8deg); } 80% { transform:rotate(-5deg); } }
@@ -893,6 +908,7 @@
     <div class="row">
       <div class="logo2c brand-logo" role="img" aria-label="2C Trucking"></div>
       <div class="grow"><div class="title">Office Board<button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
+      <button class="bell-btn gear-btn" id="setBtn" type="button" aria-label="Settings" title="Settings: font size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.48.48 0 0 0 .12-.61l-1.92-3.32a.48.48 0 0 0-.59-.21l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.86a.48.48 0 0 0-.48.41l-.36 2.54a7.03 7.03 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.21L2.71 8.46a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.48.48 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.21l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.41.48.41h3.86c.24 0 .44-.17.48-.41l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96c.22.09.47 0 .59-.21l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
       <button class="bell-btn" id="bellBtn" aria-label="Changes by drivers" title="Changes by drivers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><i class="n" id="nBell" hidden></i></button>
       <button class="btn sm" id="linkBtn" title="Copy the driver app link to send to drivers">Driver link</button>
       <button class="btn sm" id="refreshBtn">Refresh</button>
@@ -1002,7 +1018,7 @@
           <p class="muted" id="dqRule" style="margin:-4px 0 10px"></p>
           <div class="scroll" id="dqList"></div>
         </div>
-        <div class="card"><h3>Dispatched trips</h3><div class="scroll" id="dispatchList"></div></div>
+        <div class="card"><h3>Dispatched trips</h3><div class="fl-pills" id="dpPills" role="group" aria-label="Show the trips in one status"></div><div class="scroll" id="dispatchList"></div></div>
       </div>
     </div>
 
@@ -1029,6 +1045,7 @@
       <div class="card" id="spAvCard">
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Available <span class="muted" id="spCount"></span></h3>
           <div class="seg" id="spSeg"><button data-f="ALL" class="on">All</button><button data-f="EMPTY">Empty returns</button><button data-f="LOADED">Loaded</button></div>
+          <div class="seg" id="spSizeSeg" role="group" aria-label="Container size" hidden></div>
           <div class="seg" id="spBudSeg" hidden><button data-b="ALL" class="on">Any budget</button><button data-b="NO">No budget</button><button data-b="YES">Budgeted</button></div>
           <input id="spFind" placeholder="Search container, line, destination" autocomplete="off"></div>
         <p class="sub" id="spLead">The containers of the yard report that wait for a tractor. They are assigned on the <b>Dispatch</b> screen: choose the driver there, then the container. <b>Outgoing</b> is an empty from Tala to a port or a designated CY. <b>Incoming</b> is a loaded container from the port to Tala.</p>
@@ -1388,8 +1405,8 @@
         <div id="usAsk" hidden></div>
         <div class="scroll" id="usList"></div>
       </div>
-      <div class="card" id="usLinksCard" hidden><h3>The two links</h3>
-        <p class="sub">A driver is sent the first one, everyone else the second one. You can also copy a link and send it yourself, for example in Viber.</p>
+      <div class="card" id="usLinksCard" hidden><h3>The links of the apps</h3>
+        <p class="sub" id="usLinksSub">A driver is sent the first one, everyone in the office the second one. Brokers and clients sign in on their own apps. You can also copy a link and send it yourself, for example in Viber.</p>
         <div id="usLinks"></div>
       </div>
     </div>
@@ -1676,13 +1693,20 @@
 
     <div data-tab="track" hidden>
       <div class="bar">
-        <input id="ttFind" placeholder="Search container, client, broker, place or tractor" style="max-width:360px">
+        <input id="ttFind" placeholder="Search a broker, client or email" style="max-width:360px">
         <div class="grow sub" id="ttLabel"></div>
         <button class="btn sm plain" id="ttRefresh">Refresh</button>
       </div>
+      <div class="card tt-acc" id="ttAccCard" hidden><div class="row" style="flex-wrap:wrap;gap:8px"><h3 class="grow">Broker and client accounts</h3>
+          <button class="btn sm" id="ttAddB">+ Broker account</button><button class="btn sm" id="ttAddC">+ Client account</button></div>
+        <p class="sub" id="ttAccSub"></p>
+        <div id="ttBroWrap"><h4>Brokers · 2C Broker</h4><div class="scroll" id="ttBro"></div></div>
+        <div id="ttCliWrap"><h4>Clients · 2C Shipper</h4><div class="scroll" id="ttCli"></div></div>
+        <div id="ttTeamWrap"><h4>Users the brokers and the clients added</h4><div class="scroll" id="ttTeam"></div></div></div>
+      <div class="card" id="ttAccNo" hidden><p class="sub">Broker and client accounts are made by an account that handles money (Admin, HR).</p></div>
       <div class="tiles" id="ttTiles"></div>
       <div class="card tt-calc" id="ttCalc" hidden></div>
-      <div class="card"><h3>Containers</h3>
+      <div class="card" id="ttContCard"><h3>Containers</h3>
         <p class="sub">Every container of the last <span id="ttDays">30</span> days, moving first, as its client and its broker see it on their tracking link. Press a container number for its updates.</p>
         <div class="scroll" id="ttList"></div></div>
       <div class="card" id="ttLinksCard"><h3>Tracking links</h3>
@@ -2016,6 +2040,7 @@ $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("li
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
+  if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
   YD.data = null; ["cyTiles", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
@@ -2203,6 +2228,7 @@ function menuCount() {
 function can(p) { return !!(B.data && B.data.perms && B.data.perms.indexOf(p) > -1); }
 function applyPerms() {
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ydh]"), function(b) { b.hidden = false; b.removeAttribute("data-ydh"); });      // hidden for a checker before
+  Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ush]"), function(b) { b.hidden = false; b.removeAttribute("data-ush"); });      // hidden by the chosen screens before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-perm]"), function(b) { b.hidden = !can(b.getAttribute("data-perm")); });
   $("navPor").hidden = !(B.data && B.data.porOn);            // POR_ON in Code.gs
   $("navTrack").hidden = !(B.data && B.data.trackScreen);    // TRACK_SCREEN in Code.gs
@@ -2226,6 +2252,8 @@ function applyPerms() {
   if (yd && yd.only)      // a checker: the container yard only (data-ydh marks what this hid, shown again for the next log-in)
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
   $("linkBtn").hidden = !!(yd && yd.only);
+  var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
+  if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(b.getAttribute("data-go")) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
   // a group title with nothing under it is hidden
   Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-group"), function(g) {
     var any = false, el = g.nextElementSibling;
@@ -2240,7 +2268,7 @@ function applyPerms() {
   $("dpWrap").className = can("dispatch") && !planOn ? "cols3" : "";
   if (B.tab === "plan" && $("navPlan").hidden) go("dispatch");
   var cur = document.querySelector('#nav button[data-go="' + B.tab + '"]');
-  if (cur && cur.hidden) go(yd && yd.only ? "yard" : "live");
+  if (cur && cur.hidden && !go(yd && yd.only ? "yard" : "live")) { var fv = document.querySelector("#nav button[data-go]:not([hidden])"); if (fv) go(fv.getAttribute("data-go")); }
 }
 function typing(id) { var a = document.activeElement; return !!a && $(id).contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
 function badge(id, n) { $(id).hidden = !n; $(id).textContent = n; }
@@ -2349,6 +2377,13 @@ function fleetWaitBud(x) {
   return '<div class="fc-bud fc-wait' + (Number(b.open) > 0 ? ' open' : '') + '">💸 Budget sent <b>' + peso(b.amount) + '</b>' + ((b.conts || []).length ? ' for ' + esc(b.conts.join(", ")) : '') + ' · ' +
     (Number(b.open) > 0 ? (Number(b.got) > 0 ? peso(b.open) + ' not confirmed yet' : 'not confirmed yet by the driver') : 'received by the driver') + ' · waiting for its trip</div>';
 }
+// update 73: the photo of the driver on the card (MANPOWER, column PHOTO); without one, or when it cannot load, the first letters of the name
+function fcFace(x) {
+  if (!x.driver) return '';
+  var ini = String(x.driver).split(/[\s,]+/).filter(Boolean).slice(0, 2).map(function(w) { return w.charAt(0); }).join('');
+  return '<span class="fc-face" data-i="' + esc(ini) + '" title="' + esc(x.driver) + '">' + (x.photo ? '<img alt="" src="' + esc(x.photo) + '" referrerpolicy="no-referrer" loading="lazy">' : '') + '</span>';
+}
+document.addEventListener("error", function(e) { var t = e.target; if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains("fc-face")) t.parentNode.removeChild(t); }, true);
 function fleetCard(x, now, phone) {
   var t = x.trip || {}, two = !!t.drop2, leg2 = two && Number(t.dropNo) === 2;
   var dest = x.active ? (x.drop || t.drop) : "";
@@ -2364,7 +2399,7 @@ function fleetCard(x, now, phone) {
         (x.containerNo ? '<span class="fc-k">' + (t.containerNo2 ? 'Containers · 2 × 20' : 'Container') + '</span>' + esc(x.containerNo) + (t.containerNo2 ? ' + ' + esc(t.containerNo2) : '') + (t.shippingLine ? ' · ' + esc(t.shippingLine) : '') +
           (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container">📷</a>' : '') : '') + '</div>'
       : '<div class="fc-dest"><span class="fc-k">Not on a trip</span>' + (x.status === "Undermaintenance" ? "In the shop" : x.status ? "Waiting for the next dispatch" : "This tractor has not used the portal yet") + '</div>') +
-    '<div class="fc-crew"><span class="fc-k" style="margin:0">Driver</span><span class="grow">' + (x.driver ? who(x.driver) : '<span class="muted">No driver assigned</span>') + '</span></div>' +
+    '<div class="fc-crew">' + fcFace(x) + '<span class="fc-k" style="margin:0">Driver</span><span class="grow">' + (x.driver ? who(x.driver) : '<span class="muted">No driver assigned</span>') + '</span></div>' +
     fleetBud(x) + fleetWaitBud(x) +
     (x.pending ? '<div class="fc-pend">📝 ' + x.pending + ' trip report' + (x.pending === 1 ? '' : 's') + ' not sent yet' + (x.pendingLast ? ' · ' + esc(x.pendingLast) : '') + '</div>' : '') +
     '<div class="fc-actions">' + (x.driver && can("chat") ? '<button class="btn sm ghost" data-chat="' + esc(x.driver) + '" data-phone="' + esc(phone || "") + '">💬 Chat</button>'
@@ -2811,7 +2846,7 @@ function dpShipInfo() {
   box.innerHTML = '<div class="si-head"><b>' + esc(x.containerNo) + '</b><span class="pill ' + (x.kind === "EMPTY" ? "EMPTY" : "LOADED") + '">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? " · " + esc(x.size) + " ft" : "") + '</span>' +
     (x.flow ? '<span class="kind">' + esc(x.flow) + '</span>' : '') + '<button type="button" id="dpShipClear">Clear</button></div><dl>' +
     row("Shipping line", x.line) + row("Trip", x.tripLabel) +
-    (x.kind === "EMPTY" ? row("Return to", x.drop || x.dest) : row("Consignee", x.consignee) + row("Port", x.pickup)) +
+    (x.kind === "EMPTY" ? row("Return to", x.drop || x.dest) : row("Consignee", x.consignee) + row("Deliver to (client's warehouse)", x.dto) + row("Port", x.pickup)) +
     (dpBudOn() && budPre() ? row("Trip budget", budOf(x) !== null ? peso(budOf(x)) + (budFix(x) > 0 ? " · fixed expenses " + peso(budFix(x)) : "") + (budSet(x) ? " · set on Shipments" : " · rate matrix") + ". Dispatch adds more with Send budget."
         : x.noRate ? "Not in the rate matrix: dispatch sends it with Send budget" : "From the rate matrix, once the trip is chosen") :
      dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Shipments" : "")) : "") +
@@ -3136,8 +3171,21 @@ function dpBoxes(x) {
 }
 // Byahero or Hustling, beside the name of a trip
 function kindTag(x) { return x && x.workLabel ? ' <span class="kind ' + esc(x.work || String(x.workLabel).toUpperCase()) + '">' + esc(x.workLabel) + '</span>' : ''; }
+// update 73: the status of a dispatched trip, as its pill says it, for the counters above the list
+var DPF = "ALL";
+function dpKey(x) { return x.plan && x.status === "ASSIGNED" && !x.plan.shown ? "PLANNED" : x.status; }
+function dpKeyWord(k) { return k === "PLANNED" ? "Planned" : k === "ASSIGNED" ? (stWords() ? "Not yet started" : B.data.plan ? "Shown to driver" : "Assigned") : k === "ACCEPTED" ? "Started" : k === "DONE" ? "Done" : k === "CANCELLED" ? "Cancelled" : k; }
 function renderDispatch() {
-  var list = B.data.dispatch;
+  var all = B.data.dispatch, order = ["PLANNED", "ASSIGNED", "ACCEPTED", "DONE", "CANCELLED"], counts = {};
+  all.forEach(function(x) { var k = dpKey(x); counts[k] = (counts[k] || 0) + 1; });
+  var keys = order.filter(function(k) { return counts[k]; }).concat(Object.keys(counts).filter(function(k) { return order.indexOf(k) < 0; }).sort());
+  if (DPF !== "ALL" && !counts[DPF]) DPF = "ALL";
+  $("dpPills").hidden = !all.length;
+  $("dpPills").innerHTML = [["ALL", "All", all.length]].concat(keys.map(function(k) { return [k, dpKeyWord(k), counts[k]]; })).map(function(q) {
+    return '<button type="button" class="fl-pill' + (q[0] === "CANCELLED" ? "" : q[0] === "ASSIGNED" ? " warn" : "") + (q[0] === DPF ? " on" : "") + '" data-f="' + esc(q[0]) + '" aria-pressed="' + (q[0] === DPF) + '">' + esc(q[1]) + '<i>' + q[2] + '</i></button>';
+  }).join("");
+  Array.prototype.forEach.call($("dpPills").querySelectorAll("button"), function(b) { b.onclick = function() { var f = b.getAttribute("data-f"); DPF = f === DPF ? "ALL" : f; renderDispatch(); }; });
+  var list = DPF === "ALL" ? all : all.filter(function(x) { return dpKey(x) === DPF; });
   var onlyHere = B.data.options.officeOnly || [];
   $("dpStartNote").textContent = !B.data.options.driverStarts ? "Drivers do not start trips themselves: every trip is assigned here. " :
     onlyHere.length ? "Drivers do not start these themselves, they are assigned here: " + onlyHere.join(", ") + ". " : "";
@@ -3146,7 +3194,7 @@ function renderDispatch() {
   var seen = {}, rows = [];
   list.forEach(function(x) {
     if (seen[x.id]) return;
-    var o = x.double && x.pair ? list.filter(function(y) { return y.id === x.pair && y.double && !seen[y.id]; })[0] : null;
+    var o = x.double && x.pair ? list.filter(function(y) { return y.id === x.pair && y.double && !seen[y.id]; })[0] : null;      // with a counter on, only when both trips are in that status
     if (!o) { seen[x.id] = true; rows.push({ x: x, g: "" }); return; }
     var a = x.double.leg === 1 ? x : o, b = a === x ? o : x;
     seen[a.id] = seen[b.id] = true; rows.push({ x: a, g: "dp-g1" }, { x: b, g: "dp-g2" });
@@ -3162,7 +3210,7 @@ function renderDispatch() {
           : '<span class="pill ' + (DP_PILL[x.status] || "off") + '">' + esc((stWords() && x.status === "ASSIGNED" ? "NOT YET STARTED" : DP_WORD[x.status]) || x.status) + '</span>') +
         (x.alert && !/^(planned|sending)$/i.test(x.alert) ? '<div class="muted">Phone alert: ' + esc(x.alert) + '</div>' : '') + '</td>' +
         '<td>' + (x.status === "ASSIGNED" && can("dispatch") ? '<button class="btn sm ghost" data-id="' + esc(x.id) + '">Cancel</button>' : '') + '</td></tr>';
-    }).join("") + '</table>' : '<div class="empty">No dispatched trips yet.</div>';
+    }).join("") + '</table>' : '<div class="empty">' + (all.length ? 'No trip is ' + esc(dpKeyWord(DPF).toLowerCase()) + ' now.' : 'No dispatched trips yet.') + '</div>';
   Array.prototype.forEach.call($("dispatchList").querySelectorAll("button"), function(b) {
     b.onclick = async function() { b.disabled = true; try { var r = await call("boardCancelDispatch", B.token, b.getAttribute("data-id")); toast((r.message || "Cancelled.") + (r.freed ? (r.freed === 1 ? " Its container is" : " Its " + r.freed + " containers are") + " on the Available list again." : "")); await load(false); if (!typing("dpFormCard")) dpShipOptions(); if (SP.data) loadShip(true); } catch (e) { fail(e); b.disabled = false; } };
   });
@@ -3832,6 +3880,27 @@ function chatChoice(driver, phone) {
 /* ---------- driver profile (click a driver's name) ---------- */
 function who(name) { return name ? '<a class="who-link" data-who="' + esc(name) + '">' + esc(name) + '</a>' : ''; }
 function closeModal() { var m = $("modalRoot"); if (m) m.innerHTML = ""; }
+/* update 73: ⚙️ Settings: the font size of this board, kept on this computer */
+var FONT_SIZES = [["0.9", "Small", "90%"], ["1", "Normal", "100%"], ["1.15", "Large", "115%"], ["1.3", "Extra large", "130%"]];
+function fontSize() { var v = "1"; try { v = localStorage.getItem("2c_board_font") || "1"; } catch (e) {} return FONT_SIZES.some(function(f) { return f[0] === v; }) ? v : "1"; }
+function fontApply() { var v = fontSize(); document.body.style.zoom = v === "1" ? "" : v; }
+function openSettings() {
+  var draw = function() {
+    var v = fontSize();
+    var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>⚙️ Settings</b><div class="muted">Kept on this computer and browser only.</div></div><button class="btn sm plain" id="setX">Close</button></div>' +
+      '<h4 style="margin:14px 0 0">Font size</h4><div class="set-sizes" role="group" aria-label="Font size">' + FONT_SIZES.map(function(f) {
+        return '<button type="button" data-fs="' + f[0] + '"' + (f[0] === v ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + f[1] + '<small>' + f[2] + '</small></button>';
+      }).join('') + '</div><div class="set-prev"><b>🚛 NAA 1234 · On the way</b><div class="muted">This is how the text of the board looks.</div></div>');
+    $("setX").onclick = closeModal;
+    Array.prototype.forEach.call(document.querySelectorAll(".set-sizes button"), function(b) {
+      b.onclick = function() { try { localStorage.setItem("2c_board_font", b.getAttribute("data-fs")); } catch (e) {} fontApply(); draw(); if (typeof fitSoon === "function") fitSoon(); if (B.map) setTimeout(function() { B.map.invalidateSize(); }, 80); };
+    });
+    return el;
+  };
+  return draw();
+}
+$("setBtn").onclick = openSettings;
+fontApply();
 function openModal(html) {
   var root = $("modalRoot");
   if (!root) { root = document.createElement("div"); root.id = "modalRoot"; document.body.appendChild(root); }
@@ -5943,12 +6012,12 @@ $("scCsv").onclick = function() {
 };
 
 /* ---------- users: everyone who can log in (office accounts and drivers), their email address, and "Email link" ---------- */
-var US = { data: null, busy: false, filter: "ALL", find: "", typed: {}, note: {}, run: null };
+var US = { data: null, busy: false, filter: "ALL", find: "", typed: {}, note: {}, run: null, scrKey: "", scrSel: [] };
 var US_MAIL_RE = /^[A-Za-z0-9][^\s@,;:<>()\[\]"'\\]*@[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}$/;
 var US_FROM = { "typed here": "Typed on this screen", "USERNAME tab": "From the USERNAME tab", "the username": "The username is an email address", "MANPOWER": "From the MANPOWER tab" };
 function usersClear() {
   if (US.run) US.run.stop = true;
-  US.data = null; US.filter = "ALL"; US.find = ""; US.typed = {}; US.note = {}; US.run = null;
+  US.data = null; US.filter = "ALL"; US.find = ""; US.typed = {}; US.note = {}; US.run = null; US.scrKey = ""; US.scrSel = [];
   ["usTiles", "usList", "usLinks", "usAsk"].forEach(function(id) { $(id).innerHTML = ""; });
   ["usCount", "usLead", "usBulkMsg"].forEach(function(id) { $(id).textContent = ""; });
   $("usFind").value = ""; $("usAsk").hidden = true; $("usBulk").hidden = true; $("usLinksCard").hidden = true;
@@ -5977,7 +6046,8 @@ function renderUsers() {
   var withMail = function(list) { return list.filter(function(u) { return u.email; }).length; };
   $("usTiles").innerHTML = '<div class="tile"><b>' + d.office.length + '</b>Office accounts</div><div class="tile"><b>' + d.drivers.length + '</b>Drivers</div>' +
     '<div class="tile"><b>' + noMail + '</b>Without an email address</div>' + (d.quota >= 0 ? '<div class="tile"><b>' + d.quota + '</b>Emails that can still be sent today</div>' : '');
-  $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, and everyone else the link of this board. No password is in the email.';
+  $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, and everyone else the link of this board. No password is in the email.' +
+    (d.screens && d.screens.can ? ' "Screens" chooses which screens of this board an office account may open.' : '');
   $("usBulk").hidden = false;
   $("usAllDrivers").textContent = "Email the link to all drivers (" + withMail(d.drivers) + ")";
   $("usAllOffice").textContent = "Email the link to all office accounts (" + withMail(d.office) + ")";
@@ -5994,31 +6064,73 @@ function renderUsers() {
   var act = document.activeElement, focusKey = act && act.classList && act.classList.contains("us-mail") ? act.closest("tr").getAttribute("data-k") : "", caret = focusKey ? act.selectionStart : 0;
   $("usList").innerHTML = shown.length ? '<table><tr><th>User</th><th>Link they get</th><th>Email address</th><th></th></tr>' + shown.map(function(u) {
     var k = usKey(u), v = usField(u), t = String(v).trim(), n = US.note[k];
-    var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account)
+    var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account) + (d.screens ? ' · <span class="us-scr-tag">' + (u.screens ? '<b>' + u.screens.length + ' screen' + (u.screens.length === 1 ? '' : 's') + ' chosen</b>' : 'screens of its account type') + '</span>' : '')
       : esc(u.idNo || "No id-number") + ' · ' + esc(u.plate || "no tractor") + ' · ' + (u.lastLogin ? 'last log-in ' + esc(u.lastLogin) : 'has not logged in yet');
     return '<tr data-k="' + esc(k) + '"><td><b>' + (u.kind === "driver" ? who(u.name) : esc(u.name)) + '</b><span class="muted">' + under + '</span></td>' +
       '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
       '<td><input class="us-mail" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@example.com" aria-label="Email address of ' + esc(u.name) + '" value="' + esc(v) + '">' +
       '<span class="muted us-from">' + (u.email ? esc(US_FROM[u.from] || "") : "No email address yet") + '</span></td>' +
       '<td class="nw"><button class="btn sm plain us-save"' + (t && t !== u.email ? '' : ' hidden') + '>Save</button> <button class="btn sm us-send"' + (US.run ? ' disabled' : '') + '>Email link</button>' +
-      (n ? '<span class="muted us-note' + (n.bad ? ' bad' : '') + '">' + esc(n.text) + '</span>' : '') + '</td></tr>';
+      (u.kind === "office" && d.screens && d.screens.can ? ' <button class="btn sm plain us-scr-btn" aria-expanded="' + (US.scrKey === k) + '">Screens</button>' : '') +
+      (n ? '<span class="muted us-note' + (n.bad ? ' bad' : '') + '">' + esc(n.text) + '</span>' : '') + '</td></tr>' + (US.scrKey === k ? usScrPanel(u, d.screens) : '');
   }).join("") + '</table>' : '<div class="empty">' + (all.length ? "No user matches." : "No office account and no active driver was found in DATABASE 2C.") + '</div>';
   if (focusKey) Array.prototype.forEach.call($("usList").querySelectorAll("tr"), function(tr) {
     if (tr.getAttribute("data-k") !== focusKey) return;
     var i = tr.querySelector(".us-mail"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {}
   });
   $("usLinksCard").hidden = false;
-  $("usLinks").innerHTML = d.links.driver ? ["driver", "office"].map(function(t) {
-    return '<div class="us-link"><div class="grow"><b>' + (t === "driver" ? "Driver app, for drivers" : "Office board, for everyone else") + '</b><span class="muted">' + esc(d.links[t]) + '</span></div>' +
+  var US_APPS = { driver: "2C Driver, for drivers", office: "2C Board, for the office", broker: "2C Broker, for brokers", shipper: "2C Shipper, for clients" };      // update 73: their GitHub pages
+  $("usLinksSub").textContent = "A driver is sent the first one, everyone in the office the second one. Brokers and clients sign in on their own apps." + (d.links.github ? " Each link opens the app on its GitHub page, where it can be installed." : "") + " You can also copy a link and send it yourself, for example in Viber.";
+  $("usLinks").innerHTML = d.links.driver ? ["driver", "office", "broker", "shipper"].filter(function(t) { return !!d.links[t]; }).map(function(t) {
+    return '<div class="us-link"><div class="grow"><b>' + US_APPS[t] + '</b><span class="muted">' + esc(d.links[t]) + '</span></div>' +
       '<button class="btn sm plain" data-copy="' + t + '">Copy</button></div>';
   }).join("") : '<div class="empty">The links are known once the web app is deployed.</div>';
   Array.prototype.forEach.call($("usLinks").querySelectorAll("[data-copy]"), function(b) {
     b.onclick = async function() {
-      var t = b.getAttribute("data-copy"), url = d.links[t], name = t === "driver" ? "Driver app" : "Office board";
+      var t = b.getAttribute("data-copy"), url = d.links[t], name = { driver: "2C Driver", office: "2C Board", broker: "2C Broker", shipper: "2C Shipper" }[t] || "App";
       try { await navigator.clipboard.writeText(url); toast(name + " link copied."); } catch (e) { prompt("Copy the " + name.toLowerCase() + " link:", url); }
     };
   });
 }
+// update 73: the screens an office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
+var US_GROUPS = ["OVERVIEW", "OPERATIONS", "MONEY", "REPORTS", "SETUP"];
+function usScrPanel(u, sc) {
+  var sel = US.scrSel;
+  return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Money screen also gives the money rights; Planning, Dispatch, Confirm trips, Shipments and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
+      var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
+      return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {
+        var lock = u.admin && x.k === "users";
+        return '<label' + (u.defScreens.indexOf(x.k) > -1 ? ' class="def"' : '') + '><input type="checkbox" data-sk="' + x.k + '"' + (sel.indexOf(x.k) > -1 || lock ? ' checked' : '') + (lock ? ' disabled' : '') + '> ' + esc(x.name) + '</label>';
+      }).join('') + '</div>';
+    }).join('') + '</div><div class="us-scr-foot"><button class="btn sm us-scr-save">Save</button>' + (u.screens ? '<button class="btn sm plain us-scr-def">As the account type</button>' : '') +
+    '<button class="btn sm ghost us-scr-x">Close</button><span class="muted us-scr-n">' + sel.length + ' ticked</span></div></div></td></tr>';
+}
+async function usScrSave(k, back) {
+  var u = usByKey(k); if (!u) return;
+  if (!back && !US.scrSel.length) return toast("Tick at least one screen.", true);
+  try {
+    var r = await call("boardUserScreens", B.token, { user: u.user, screens: back ? null : US.scrSel });
+    u.screens = r.screens; US.scrKey = ""; usNote(k, back ? "Screens of the account type" : "Screens saved"); toast(r.message);
+  } catch (e) { fail(e); }
+  renderUsers();
+}
+$("usList").addEventListener("click", function(e) {
+  var b = e.target && e.target.closest ? e.target.closest("button.us-scr-btn, button.us-scr-save, button.us-scr-def, button.us-scr-x") : null; if (!b) return;
+  var tr = b.closest("tr"), k = tr.getAttribute("data-k") || tr.getAttribute("data-sk"), u = usByKey(k); if (!u) return;
+  if (b.classList.contains("us-scr-btn")) {
+    if (US.scrKey === k) US.scrKey = ""; else { US.scrKey = k; US.scrSel = (u.screens || u.defScreens || []).slice(); if (u.admin && US.scrSel.indexOf("users") < 0) US.scrSel.push("users"); }
+    renderUsers();
+  } else if (b.classList.contains("us-scr-x")) { US.scrKey = ""; renderUsers(); }
+  else usScrSave(k, b.classList.contains("us-scr-def"));
+});
+$("usList").addEventListener("change", function(e) {
+  var i = e.target; if (!i || i.type !== "checkbox" || !i.getAttribute("data-sk")) return;
+  var key = i.getAttribute("data-sk"), at = US.scrSel.indexOf(key);
+  if (i.checked && at < 0) US.scrSel.push(key); if (!i.checked && at > -1) US.scrSel.splice(at, 1);
+  var n = i.closest("tr").querySelector(".us-scr-n"); if (n) n.textContent = US.scrSel.length + " ticked";
+});
 // One email. A typed address that is not saved yet is sent to, and kept by the server, so it is there next time.
 async function usSendOne(u) {
   var k = usKey(u), t = String(usField(u)).trim();
@@ -6233,10 +6345,10 @@ Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) 
 $("csFind").addEventListener("input", function() { CS.find = this.value; renderChassis(); });
 
 /* ---------- shipments: the Tala yard's report, and the containers that are available. They are assigned on the Dispatch form. ---------- */
-var SP = { data: null, busy: false, filter: "ALL", find: "", file: null, bud: "ALL", picked: {} };
+var SP = { data: null, busy: false, filter: "ALL", size: "ALL", find: "", file: null, bud: "ALL", picked: {} };
 var YR = { data: null, stamp: "", sheet: "", find: "", busy: false };      // every sheet of the yard report that was uploaded last
 function shipClear() {
-  SP.data = null; SP.filter = "ALL"; SP.find = ""; SP.file = null;
+  SP.data = null; SP.filter = "ALL"; SP.size = "ALL"; SP.find = ""; SP.file = null;
   YR.data = null; YR.stamp = ""; YR.sheet = ""; YR.find = "";
   ["spTiles", "spList", "spOutMsg", "spAssigned", "spDone", "spPrevList", "spPrevSum", "spYardList", "spYardSeg", "spIncLead"].forEach(function(id) { $(id).innerHTML = ""; });
   ["spReport", "spCount", "spAsCount", "spFileMsg", "spPrevMsg", "spIncMsg", "spIncErr", "spYardLead", "spYardTitle", "spYardCount"].forEach(function(id) { $(id).textContent = ""; });
@@ -6478,9 +6590,19 @@ function renderShip() {
     $("spLead").innerHTML = 'The containers that wait for a tractor: the empties and the loaded ones of the yard report, and the loaded containers of the <b>Incoming sheet</b> that wait at the port. They are assigned on the <b>Dispatch</b> screen: choose the driver there, then the container. <b>Outgoing</b> is an empty from Tala to a port or a designated CY. <b>Incoming</b> is a loaded container from the port to Tala.';
   }
   Array.prototype.forEach.call($("spSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === SP.filter); });
+  // update 73: the sizes of the containers that wait (20, 40, …)
+  var sizes = []; d.available.forEach(function(x) { var z = String(x.size || ""); if (z && sizes.indexOf(z) < 0) sizes.push(z); });
+  sizes.sort(function(a, b) { return Number(a) - Number(b); });
+  if (SP.size !== "ALL" && sizes.indexOf(SP.size) < 0) SP.size = "ALL";
+  $("spSizeSeg").hidden = !sizes.length;
+  $("spSizeSeg").innerHTML = ['<button type="button" data-z="ALL"' + (SP.size === "ALL" ? ' class="on"' : '') + '>All sizes</button>'].concat(sizes.map(function(z) {
+    var n = d.available.filter(function(x) { return String(x.size) === z && (SP.filter === "ALL" || x.kind === SP.filter); }).length;
+    return '<button type="button" data-z="' + esc(z) + '"' + (SP.size === z ? ' class="on"' : '') + '>' + esc(z) + "' <span class=\"muted\">" + n + '</span></button>';
+  })).join("");
+  Array.prototype.forEach.call($("spSizeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.size = b.getAttribute("data-z"); renderShip(); }; });
   var q = SP.find.toUpperCase().replace(/\s+/g, " ").trim();
   var shown = d.available.filter(function(x) {
-    return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking].join(" ").toUpperCase().indexOf(q) > -1);
+    return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.size === "ALL" || String(x.size) === SP.size) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking].join(" ").toUpperCase().indexOf(q) > -1);
   });
   var fromSheet = function(x) { return x.source === "INCOMING"; };
   $("spCount").textContent = d.available.length ? "· " + (shown.length === d.available.length ? shown.length : shown.length + " of " + d.available.length) : "";
@@ -6501,7 +6623,8 @@ function renderShip() {
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
     '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (bud ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv, when;
-    var about = x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '';
+    var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
+      (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
     if (empty) mv = '<div>to <b>' + esc(x.drop || "—") + '</b>' + (x.newDepot ? ' <span class="muted">· a CY that is not on the list of return depots yet: it is added when you assign</span>' : '') + '</div>';
     else if (fromSheet(x)) {          // a container of the Incoming sheet: its port, its gatepass and weight, its broker and item
       var gate = [x.remarks ? gateDot(x.remarks) + esc(gateText(x.remarks)) : '', esc(tons(x.weight))].filter(Boolean).join(" · ");
@@ -6554,7 +6677,8 @@ function renderShip() {
   $("spAsCount").textContent = as.length ? "· " + as.length : "";
   $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Status</th><th>Assigned</th>' + (bud ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + as.map(function(x) {
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
-      (hasVal(x.daysStored) || x.booking ? '<div class="muted sp-out">' + [hasVal(x.daysStored) ? 'Days stored: ' + esc(x.daysStored) : '', x.booking ? 'Booking ' + esc(x.booking) : ''].filter(Boolean).join(" · ") + '</div>' : '') + '</td>' +
+      (hasVal(x.daysStored) || x.booking ? '<div class="muted sp-out">' + [hasVal(x.daysStored) ? 'Days stored: ' + esc(x.daysStored) : '', x.booking ? 'Booking ' + esc(x.booking) : ''].filter(Boolean).join(" · ") + '</div>' : '') +
+      (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
       '<td class="nw"><b>' + esc(x.plate) + '</b><div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
       '<td><span class="pill ' + (x.state === "RUNNING" ? "info" : "warn") + '">' + (x.state === "RUNNING" ? "ON THE WAY" : "SENT TO THE DRIVER") + '</span>' + (x.outAt ? '<div class="muted">out of the port ' + esc(x.outAt) + '</div>' : '') + '</td>' +
@@ -7514,7 +7638,11 @@ var TT = { data: null, busy: false, open: "" };
 async function loadTrack() {
   if (TT.busy) return;
   TT.busy = true;
-  try { TT.data = await call("boardTrackTrace", B.token); renderTrack(); } catch (e) { fail(e); } finally { TT.busy = false; }
+  try {
+    TT.data = await call("boardTrackTrace", B.token);
+    TT.acc = TT.data.accounts ? await call("boardPortalLogins", B.token) : null;
+    renderTrack();
+  } catch (e) { fail(e); } finally { TT.busy = false; }
 }
 function ttStage(x) { return x.done ? '<span class="pill ok">DONE</span>' : x.stage === 0 ? '<span class="pill off">SCHEDULED</span>' : '<span class="pill info">MOVING</span>'; }
 function renderTrack() {
@@ -7526,6 +7654,11 @@ function renderTrack() {
     return t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1);
   });
   $("ttDays").textContent = d.days;
+  var cont = d.containers !== false;      // update 73: TRACK_TAB_CONTAINERS
+  $("ttTiles").hidden = !cont; $("ttContCard").hidden = !cont;
+  $("ttFind").placeholder = cont ? "Search container, client, broker, place or tractor" : "Search a broker, client or email";
+  $("ttAccNo").hidden = !!d.accounts;
+  ttAccRender();
   $("ttLabel").textContent = "· updated " + d.at + (d.more ? " · the latest " + d.list.length + " are listed" : "") + (q ? " · " + rows.length + " shown" : "");
   $("ttTiles").innerHTML = '<div class="tile"><b>' + d.counts.moving + '</b>Moving</div><div class="tile"><b>' + d.counts.scheduled + '</b>Scheduled</div><div class="tile"><b>' + d.counts.done + '</b>Done</div>' +
     '<div class="tile' + (d.counts.noLink ? ' alert' : '') + '" id="ttNoLink"><b>' + d.counts.noLink + '</b>Not on any link yet</div>';
@@ -7546,18 +7679,97 @@ function renderTrack() {
   if (k.on) $("ttCalc").innerHTML = k.ok
     ? '<b>🧮 2C calculator</b> · ' + k.brokers + ' broker' + (k.brokers === 1 ? '' : 's') + ', ' + k.clients + ' client' + (k.clients === 1 ? '' : 's') + (k.at ? ' · read ' + esc(k.at) : '') +
       '<div class="sub">A container with no broker on Shipments goes to the broker of its client in the calculator.' + (k.err ? ' ' + esc(k.err) : '') + '</div>' +
-      (k.login ? '<div class="row" style="margin-top:6px"><div class="grow sub">Brokers sign in with their calculator email and password' + (k.url ? ': <b id="ttCalcUrl" style="overflow-wrap:anywhere">' + esc(k.url) + '</b>' : ' on the tracking page.') + '</div>' +
+      (k.login ? '<div class="row" style="margin-top:6px"><div class="grow sub">' + (k.app ? 'Brokers sign in on 2C Broker' : 'Brokers sign in with their calculator email and password') + (k.url ? ': <b id="ttCalcUrl" style="overflow-wrap:anywhere">' + esc(k.url) + '</b>' : ' on the tracking page.') + '</div>' +
         (k.url ? '<button class="btn sm plain" id="ttCalcCopy">Copy</button>' : '') + '</div>' : '')
     : '<b>🧮 2C calculator</b><div class="sub">It could not be read: ' + esc(k.err || "no answer") + '. The brokers of the clients and the broker sign-in wait for it.</div>';
   if ($("ttCalcCopy")) $("ttCalcCopy").onclick = function() { copyText(k.url, "Broker sign-in page copied."); };
   $("ttLinks").innerHTML = !d.links.length ? '<div class="empty">No name in Rates → Clients yet. Add the clients and brokers there first.</div>'
     : '<table><tr><th>Name</th><th>Client link</th><th>Broker link</th><th></th></tr>' + d.links.map(function(c, i) {
-      var cell = function(on, n, what) { return on ? '<span class="tt-on">On</span><div class="muted">' + n + ' container' + (n === 1 ? '' : 's') + ' on it</div>' : '<span class="tt-off">Off</span>' + (n ? '<div class="muted">' + n + ' container' + (n === 1 ? '' : 's') + ' would show as ' + what + '</div>' : ''); };
+      var cell = function(on, n, what) { return n < 0 ? (on ? '<span class="tt-on">On</span>' : '<span class="tt-off">Off</span>') : on ? '<span class="tt-on">On</span><div class="muted">' + n + ' container' + (n === 1 ? '' : 's') + ' on it</div>' : '<span class="tt-off">Off</span>' + (n ? '<div class="muted">' + n + ' container' + (n === 1 ? '' : 's') + ' would show as ' + what + '</div>' : ''); };
       return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + cell(c.track, c.nClient, 'client') + '</td><td>' + cell(c.btrack, c.nBroker, 'broker') + '</td>' +
         '<td>' + (d.canLinks ? '<button class="btn sm plain" data-ttlink="' + i + '">🔗 Links</button>' : '') + '</td></tr>';
     }).join("") + '</table>' + (d.canLinks ? '' : '<p class="muted">Links are made by an account that handles money (Admin, HR).</p>');
 }
 $("ttFind").oninput = function() { renderTrack(); };
+/* update 73: the accounts of 2C Broker and 2C Shipper (boardPortalLogins). New password and Remove are pressed twice. */
+function ttAccRender() {
+  var a = TT.acc, card = $("ttAccCard");
+  card.hidden = !a;
+  if (!a) return;
+  var q = $("ttFind").value.trim().toUpperCase(), hit = function(x) { return !q || [x.email, x.broker, x.client, x.account, x.name].join(" ").toUpperCase().indexOf(q) > -1; };
+  $("ttAddB").hidden = !a.brokerOn; $("ttAddC").hidden = !a.clientOn;
+  $("ttAccSub").innerHTML = 'A new account gets a temporary password' + (a.mail ? ', sent to its email and shown here once' : ', shown here once') + '. At the first sign-in its owner chooses a password, typed twice. ' +
+    (a.apps.broker ? 'Brokers sign in on <b>2C Broker</b> <span class="pa-mail">' + esc(a.apps.broker) + '</span>' : '') + (a.apps.broker && a.apps.shipper ? ', clients on ' : '') +
+    (a.apps.shipper ? '<b>2C Shipper</b> <span class="pa-mail">' + esc(a.apps.shipper) + '</span>.' : '');
+  var state = function(x) { return x.first ? '<span class="pill warn">Not signed in yet</span>' : x.last ? 'Last signed in ' + esc(x.last) : '<span class="muted">—</span>'; };
+  var btns = function(kind, email) {
+    var k = kind + ":" + email;
+    return '<button class="btn sm plain" data-tta="reset:' + esc(k) + '">' + (TT.armed === "reset:" + k ? "Press again" : "New password") + '</button> ' +
+      '<button class="btn sm plain" data-tta="del:' + esc(k) + '">' + (TT.armed === "del:" + k ? "Press again to remove" : "Remove") + '</button>';
+  };
+  var made = function(x) { return esc(x.at || "") + (x.by ? ' · ' + esc(x.by) : ''); };
+  $("ttBroWrap").hidden = !a.brokerOn;
+  if (a.brokerOn) $("ttBro").innerHTML = paTable(["Broker", "Email", "Sign-in", "Made", ""], a.brokers.filter(hit).map(function(x) {
+    return '<tr><td><b>' + esc(x.broker) + '</b></td><td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td><td class="nw">' + made(x) + '</td><td class="nw">' + btns("B", x.email) + '</td></tr>';
+  }), q ? "No broker account matches." : "No 2C Broker account yet. Press + Broker account. A broker who signs in with the 2C calculator account is listed here once it chose its 2C Broker password.");
+  $("ttCliWrap").hidden = !a.clientOn;
+  if (a.clientOn) $("ttCli").innerHTML = paTable(["Client", "Email", "Sign-in", "Made", ""], a.clients.filter(hit).map(function(x) {
+    return '<tr><td><b>' + esc(x.client) + '</b></td><td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td><td class="nw">' + made(x) + '</td><td class="nw">' + btns("C", x.email) + '</td></tr>';
+  }), q ? "No client account matches." : "No 2C Shipper account yet. Press + Client account.");
+  $("ttTeamWrap").hidden = !a.teamOn || !a.team.length;
+  if (a.teamOn) $("ttTeam").innerHTML = paTable(["Account", "User", "Email", "Sign-in", "Added", ""], a.team.filter(hit).map(function(x) {
+    return '<tr><td><b>' + esc(x.account) + '</b><div class="muted">' + (x.kind === "CLIENT" ? "2C Shipper" : "2C Broker") + '</div></td><td>' + esc(x.name) + '</td><td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td>' +
+      '<td class="nw">' + made(x) + '</td><td class="nw">' + btns("T", x.email) + '</td></tr>';
+  }), "No user matches.");
+}
+function ttArm(k) { TT.armed = k; ttAccRender(); setTimeout(function() { if (TT.armed === k) { TT.armed = ""; ttAccRender(); } }, 5000); }
+async function ttAccLoad() { try { TT.acc = await call("boardPortalLogins", B.token); } catch (e) { fail(e); } ttAccRender(); }
+function ttShowPw(r) {
+  openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>' + (r.kind === "BROKER" ? "2C Broker" : "2C Shipper") + ' account of ' + esc(r.client) + '</b><div class="muted">' + esc(r.message) + '</div></div><button class="btn sm plain" id="ttX">Close</button></div>' +
+    '<div class="tt-pw"><div><span class="muted">Email</span><b>' + esc(r.email) + '</b></div><div><span class="muted">Temporary password (shown only now)</span><b id="ttTemp">' + esc(r.temp) + '</b></div>' +
+    (r.link ? '<div><span class="muted">' + (r.kind === "BROKER" ? "2C Broker" : "2C Shipper") + '</span><b class="pa-mail">' + esc(r.link) + '</b></div>' : '') + '</div>' +
+    '<div class="row" style="margin-top:12px"><div class="grow"></div><button class="btn" id="ttCopy">Copy for the ' + (r.kind === "BROKER" ? "broker" : "client") + '</button></div>');
+  $("ttX").onclick = closeModal;
+  $("ttCopy").onclick = function() { copyText((r.kind === "BROKER" ? "2C Broker" : "2C Shipper") + " · 2C Crystal Trucking\n" + (r.link ? r.link + "\n" : "") + "Email: " + r.email + "\nTemporary password: " + r.temp + "\nAt the first sign-in you choose your own password, typed twice.", "Copied."); };
+}
+function ttNewAcc(kind) {
+  var a = TT.acc, isB = kind === "B";
+  if (!a) return;
+  openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>' + (isB ? 'New 2C Broker account' : 'New 2C Shipper account') + '</b><div class="muted">' +
+      (isB ? 'For a brokerage of the 2C calculator: it sees the containers of the brokerage, its Billing, CY charges and E-wallet, and adds its own users.' : 'For a client: it sees its containers, keeps its warehouses and chooses where each container goes, and adds its own users.') +
+      '</div></div><button class="btn sm plain" id="ttX">Close</button></div>' +
+    (isB ? '<label for="ttNm">Broker</label><select id="ttNm"><option value="">Choose the broker</option>' + a.brokerNames.map(function(n) { return '<option>' + esc(n) + '</option>'; }).join("") + '</select>' +
+        (a.calcOk ? '' : '<div class="note">The 2C calculator could not be read just now: its brokers are not listed.</div>')
+      : '<label for="ttNm">Client</label><input id="ttNm" list="ttClList" placeholder="Type to search the clients" autocomplete="off"><datalist id="ttClList">' + a.clientNames.map(function(n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>') +
+    '<label for="ttEm">Email of the ' + (isB ? 'broker' : 'client') + '</label><input id="ttEm" type="email" maxlength="120" autocomplete="off">' +
+    '<div class="row" style="margin-top:12px"><div class="grow muted" id="ttMsg"></div><button class="btn" id="ttGo">Generate the account</button></div>');
+  $("ttX").onclick = closeModal; $("ttNm").focus();
+  $("ttGo").onclick = async function() {
+    var b = this, nm = $("ttNm").value.trim(), em = $("ttEm").value.trim();
+    if (!nm) { $("ttMsg").textContent = isB ? "Choose the broker." : "Choose the client."; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $("ttMsg").textContent = "Type the email address."; return; }
+    b.disabled = true; $("ttMsg").textContent = "Making the account…";
+    try {
+      var r = await call(isB ? "boardBrokerLogin" : "boardClientLogin", B.token, isB ? { action: "ADD", broker: nm, email: em } : { action: "ADD", client: nm, email: em });
+      closeModal(); await ttAccLoad(); ttShowPw(r);
+    } catch (e) { b.disabled = false; $("ttMsg").textContent = e.message; }
+  };
+}
+$("ttAddB").onclick = function() { ttNewAcc("B"); };
+$("ttAddC").onclick = function() { ttNewAcc("C"); };
+$("ttAccCard").addEventListener("click", async function(e) {
+  var b = e.target && e.target.closest ? e.target.closest("button[data-tta]") : null;
+  if (!b || !TT.acc) return;
+  var v = b.getAttribute("data-tta"), i = v.indexOf(":"), act = v.slice(0, i), rest = v.slice(i + 1), kind = rest.slice(0, 1), email = rest.slice(2);
+  if (TT.armed !== v) return ttArm(v);
+  TT.armed = ""; b.disabled = true;
+  var fn = kind === "B" ? "boardBrokerLogin" : kind === "C" ? "boardClientLogin" : "boardTeamLogin";
+  try {
+    var r = await call(fn, B.token, { action: act === "del" ? "REMOVE" : "RESET", email: email });
+    await ttAccLoad();
+    if (r.temp) ttShowPw(r); else toast(r.message || "Done.");
+  } catch (er) { b.disabled = false; fail(er); }
+});
 $("ttRefresh").onclick = function() { loadTrack(); };
 $("ttList").onclick = function(e) {
   var b = e.target.closest("button[data-ttno]"); if (!b || !TT.data) return;

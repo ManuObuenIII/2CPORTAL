@@ -48,6 +48,8 @@
     .top .plate { font-size:13px; opacity:.9; }
     .sos { background:#fff; color:#d71920; border:0; border-radius:14px; font-weight:800; padding:10px 14px; font-size:15px; box-shadow:0 6px 16px #0000002e; }
     .net { font-size:12px; margin-top:8px; opacity:.95; }
+    .gps-fix { border:0; border-radius:999px; padding:2px 9px; margin-left:4px; font:inherit; font-size:12px; font-weight:800; background:#fff; color:#b91c1c; cursor:pointer; }
+    .gps-fix.bad { background:#fee2e2; box-shadow:0 0 0 1px #fca5a5 inset; } .gps-help ol { margin:8px 0 4px 18px; padding:0; } .gps-help li { margin:5px 0; } .gps-help .gps-why { font-size:11px; color:#64748b; word-break:break-word; }
 
     /* tabs */
     .tabs { position:fixed; left:0; right:0; bottom:0; background:#fff; display:flex; border-top:1px solid var(--line); z-index:20; padding-bottom:env(safe-area-inset-bottom); }
@@ -1274,7 +1276,9 @@ async function flush() {
 }
 function renderNet() {
   var n = outbox().length, on = navigator.onLine;
-  $("netLine").textContent = (on ? "🟢 Online" : "🔴 Walang signal, mase-save pag may signal na") + (n ? " · " + n + " naghihintay maipadala" : "");
+  $("netLine").innerHTML = esc((on ? "🟢 Online" : "🔴 Walang signal, mase-save pag may signal na") + (n ? " · " + n + " naghihintay maipadala" : "")) + gpsWord();
+  var gb = $("gpsFix"); if (gb) gb.onclick = function(e) { e.stopPropagation(); gpsHelp(); };
+  gpsKick();
 }
 window.addEventListener("online", function() { renderNet(); flush(); });
 window.addEventListener("offline", renderNet);
@@ -1283,15 +1287,91 @@ setInterval(flush, 30000);
 /* =================================================================== */
 /* GPS                                                                  */
 /* =================================================================== */
+// update 73: the GPS keeps running while the app is open (a phone's first exact fix can take longer than the few seconds a button waits), the
+// network gives a quick fix meanwhile, and a failure is told: "📍 Walang GPS · Ayusin" at the top, with the reason and the steps.
+var GPS = { watch: null, err: null, word: "", sent: false, tried: false, t0: 0 };
+function gpsFresh(ms) { return !!(app.pos && Date.now() - app.pos.at < (ms || 600000)); }
+function gpsGot(p) {
+  app.pos = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now(), acc: p.coords.accuracy || 0 };
+  GPS.err = null;
+  if (!GPS.sent && app.token && app.plate) {      // the board's map gets it within a minute of the start, not after five (and not in the one request of the start)
+    GPS.sent = true;
+    setTimeout(function() { if (app.token && app.plate && app.pos && navigator.onLine && !document.hidden) call("updateLiveLocation", app.token, app.plate, app.pos.lat, app.pos.lon).catch(function() {}); }, 45000);
+  }
+  gpsRedraw();
+}
+function gpsBad(e) {
+  GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
+  if (GPS.err.code === 1) gpsStop();      // refused: nothing changes until the driver allows it and presses Subukan ulit
+  gpsRedraw();
+}
+function gpsRedraw() { var old = GPS.word; if (gpsWord() !== old) renderNet(); }      // the top line again only when what it says of the GPS changed
+function gpsStart() {
+  if (!navigator.geolocation || GPS.watch !== null || (GPS.err && GPS.err.code === 1)) return;
+  GPS.tried = true; GPS.t0 = Date.now();
+  setTimeout(function() { gpsRedraw(); }, 21000);      // no answer at all (the phone's question was not answered): say so
+  try { GPS.watch = navigator.geolocation.watchPosition(gpsGot, gpsBad, { enableHighAccuracy: true, maximumAge: 30000, timeout: 60000 }); } catch (e) { GPS.watch = null; }
+}
+function gpsStop() { if (GPS.watch !== null) { try { navigator.geolocation.clearWatch(GPS.watch); } catch (e) {} GPS.watch = null; } }
+function gpsKick() { if (app.token && !document.hidden) gpsStart(); else if (!app.token) gpsStop(); }
+document.addEventListener("visibilitychange", function() { if (document.hidden) gpsStop(); else gpsKick(); });
+// What the top line says about the GPS
+function gpsWord() {
+  var w = "";
+  if (!app.token) w = "";
+  else if (!navigator.geolocation) w = ' <button type="button" class="gps-fix bad" id="gpsFix">📍 Walang GPS · Ayusin</button>';
+  else if (gpsFresh()) w = " · 📍 GPS OK";
+  else if (GPS.err) w = ' <button type="button" class="gps-fix bad" id="gpsFix">📍 Walang GPS · Ayusin</button>';
+  else if (GPS.tried && GPS.watch !== null && Date.now() - GPS.t0 > 20000) w = ' <button type="button" class="gps-fix bad" id="gpsFix">📍 Walang GPS · Ayusin</button>';
+  else if (GPS.tried) w = " · 📍 Kinukuha ang GPS…";
+  GPS.word = w;
+  return w;
+}
+// Why the GPS fails, and what the driver does
+function gpsHelp() {
+  var e = GPS.err || {}, c = navigator.geolocation ? e.code : -1, why, steps;
+  if (c === -1) { why = "Hindi kaya ng browser na ito ang GPS."; steps = ["Buksan ang 2C Driver sa Chrome (o i-install ang app mula sa link ng opisina)."]; }
+  else if (c === 1) {
+    why = "Hindi pinapayagan ang location para sa 2C Driver.";
+    steps = ["Sa phone: Settings → Apps → Chrome (o 2C Driver) → Permissions → Location → Allow.",
+      "Sa Chrome: ⋮ → Settings → Site settings → Location → Allowed. Tingnan sa listahan na walang naka-Block na site ng 2C Driver o ng Google.",
+      "Isara ang app, buksan ulit, at pindutin ang Subukan ulit. Pindutin ang Allow kapag nagtanong."];
+    if (/policy/i.test(e.msg || "")) steps.push("Buksan ang app mula sa bagong link ng opisina o sa Chrome mismo.");
+  } else if (c === 2) {
+    why = "Naka-off ang Location ng phone, o walang signal ng GPS.";
+    steps = ["Hilahin pababa ang itaas ng screen at i-on ang Location.", "Sa Settings → Location, i-on ang Google Location Accuracy (Improve accuracy).", "Pindutin ang Subukan ulit."];
+  } else if (!GPS.err) {
+    why = "Walang sagot pa ang location ng phone.";
+    steps = ["Kapag nagtanong ang phone o ang Chrome kung papayagan ang location, pindutin ang Allow.", "Hilahin pababa ang itaas ng screen at i-on ang Location.", "Pindutin ang Subukan ulit."];
+  } else {
+    why = "Matagal makuha ang GPS.";
+    steps = ["Lumabas sa bubong o lumapit sa bintana.", "Sa Settings → Location, i-on ang Google Location Accuracy.", "Pindutin ang Subukan ulit."];
+  }
+  var el = openSheet('<div class="gps-help"><h3>📍 Hindi makuha ang GPS</h3><p><b>' + esc(why) + '</b></p><ol>' + steps.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ol>' +
+    (e.msg ? '<p class="gps-why">Sabi ng phone: ' + esc(e.msg) + '</p>' : '') +
+    '<button class="btn" id="gpsAgain" style="width:100%;margin-top:10px">Subukan ulit</button><button class="btn ghost" id="gpsClose" style="width:100%;margin-top:8px">Isara</button></div>');
+  el.querySelector("#gpsClose").onclick = closeSheet;
+  el.querySelector("#gpsAgain").onclick = async function() {
+    var b = this; b.disabled = true; b.textContent = "Kinukuha ang GPS…";
+    GPS.err = null; gpsStop(); gpsStart();
+    var p = await getPos(15000);
+    closeSheet(); renderNet();
+    toast(p && gpsFresh(60000) ? "📍 Nakuha ang GPS." : "Hindi pa rin makuha ang GPS. Tingnan ulit ang mga hakbang.", !(p && gpsFresh(60000)));
+  };
+}
 function getPos(timeout) {
   return new Promise(function(resolve) {
     if (!navigator.geolocation) return resolve(null);
-    var done = false;
-    setTimeout(function() { if (!done) { done = true; resolve(app.pos); } }, timeout || 8000);
-    navigator.geolocation.getCurrentPosition(function(p) {
-      app.pos = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now() };
-      if (!done) { done = true; resolve(app.pos); }
-    }, function() { if (!done) { done = true; resolve(app.pos); } }, { enableHighAccuracy: true, timeout: timeout || 8000, maximumAge: 60000 });
+    if (gpsFresh(120000)) return resolve(app.pos);      // the running GPS has a fix of the last two minutes
+    gpsStart();
+    var done = false, fails = 0, t = timeout || 8000;
+    var fin = function() { if (!done) { done = true; resolve(app.pos); } };
+    setTimeout(fin, t);
+    var ok = function(p) { gpsGot(p); fin(); };
+    var bad = function(e) { fails++; gpsBad(e); if (fails === 2 || (e && e.code === 1)) fin(); };
+    // a quick fix from the network (wifi, cell towers) and the exact one from the GPS: the first that comes is used
+    navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: false, timeout: t, maximumAge: 300000 });
+    navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: true, timeout: t, maximumAge: 60000 });
   });
 }
 setInterval(async function() {
@@ -1695,6 +1775,7 @@ function renderDispatch() {
       : cont ? dblPart(1, "Naibalik na ang empty" + (d.pairDest ? " sa " + d.pairDest : ""), null, true) + dblPart(2, "Pick-up loaded", d, false, per ? d.use : null, first ? "useNext2" : "")
       : '<div class="sub">' + esc(d.pickup) + ' → ' + esc(d.drop) + (d.drop2 ? ' → ' + esc(d.drop2) : '') + '</div>' +
         (d.containerNo ? '<div class="sub">Container: ' + esc(contText(d)) + (d.shippingLine ? ' · ' + esc(d.shippingLine) : '') + '</div>' : '') +
+        (d.dto ? '<div class="sub dto" id="' + (first ? 'adDto' : '') + '">📍 Ihatid sa: <b>' + esc(d.dto) + '</b></div>' : '') +      // update 73: the warehouse the client chose
         (d.emptyReturnTo ? '<div class="sub">Empty return: ' + esc(d.emptyReturnTo) + '</div>' : '') +
         (note ? '<div class="sub">📝 ' + esc(note) + '</div>' : '');
     if (per) body += useTotalHtml(two ? [d.use, d.pair && d.pair.use] : [d.use], first ? "useTotal" : "");
@@ -3860,6 +3941,7 @@ async function loadMap() {
     map.setView([pos.lat, pos.lon], 14);
     $("mapMsg").textContent = "Huling GPS: " + new Date(pos.at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
   } else $("mapMsg").textContent = !map ? "Hindi ma-load ang mapa ngayon. Subukan ulit kapag may signal." : pos ? "" : "Hindi makuha ang GPS. Buksan ang location ng phone.";
+  if (map && !pos) { var mf = document.createElement("button"); mf.type = "button"; mf.className = "gps-fix bad"; mf.textContent = "📍 Ayusin"; mf.onclick = gpsHelp; $("mapMsg").appendChild(mf); }
   try {
     var b = await call("getTruckBans");
     $("banList").innerHTML = b.bans.map(function(x) {

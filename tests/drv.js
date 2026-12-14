@@ -2833,6 +2833,65 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await c30.close();
   }
 
+  // ================= December 14 (step 73): the GPS of the driver app, and the warehouse of a delivery =================
+  console.log('— December 14 (step 73): the GPS keeps running and says why it fails (📍 Walang GPS · Ayusin); a delivery shows the warehouse the client chose (📍 Ihatid sa)');
+  { const c31 = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, timezoneId:'Asia/Manila' });      // no permission for the location
+    await c31.addInitScript(()=>{      // a phone that refuses the location (Chromium without the permission only waits); window.__geo = 'ok' allows it
+      window.__geo=1; const fix=()=>({ coords:{ latitude:14.6, longitude:120.98, accuracy:12 }, timestamp:Date.now() }), no=()=>({ code:window.__geo, message:['','User denied Geolocation','Position unavailable','Timeout expired'][window.__geo] });
+      const geo={ getCurrentPosition(ok,bad){ setTimeout(()=>window.__geo==='ok'?ok(fix()):bad&&bad(no()), 30); }, watchPosition(ok,bad){ setTimeout(()=>window.__geo==='ok'?ok(fix()):bad&&bad(no()), 30); return 7; }, clearWatch(){} };
+      Object.defineProperty(navigator, 'geolocation', { configurable:true, get:()=>geo }); });
+    await c31.addInitScript(()=>{ window.__step73=true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+    const d = await c31.newPage(), derrs=[];
+    d.on('pageerror', e=>derrs.push('PAGEERR '+e.message));
+    await d.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await d.route(/googleapis|gstatic|openstreetmap|drive\.google\.com/, r=>r.abort());
+    await d.goto('file://' + path.resolve('test.html'));
+    await d.waitForSelector('#loginView:not([hidden])'); await d.waitForTimeout(300);
+    ok(!/GPS/.test(await d.textContent('#netLine')), 'before the log-in the line says nothing about the GPS');
+    await d.fill('#liId','2c-0001'); await d.fill('#liPw','000000'); await d.click('#liBtn'); await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo'); await d.waitForTimeout(600);
+    await d.waitForSelector('#gpsFix', { timeout: 8000 });
+    const nl = (await d.textContent('#netLine')).replace(/\s+/g,' ').trim();
+    ok(/Online/.test(nl) && /📍 Walang GPS · Ayusin/.test(nl) && await d.evaluate(()=>GPS.err && GPS.err.code===1 && GPS.watch===null), 'the location is not allowed: the top line says 📍 Walang GPS · Ayusin (and the GPS stops asking): ' + nl);
+    await d.click('#gpsFix'); await d.waitForSelector('.gps-help');
+    const help = (await d.textContent('.gps-help')).replace(/\s+/g,' ');
+    ok(/Hindi makuha ang GPS/.test(help) && /Hindi pinapayagan ang location para sa 2C Driver/.test(help) && /Permissions → Location → Allow/.test(help) && /Site settings → Location/.test(help) && await d.isVisible('#gpsAgain'),
+       'Ayusin tells why (the location is not allowed) and the steps on the phone and in Chrome');
+    await d.screenshot({ path:'shots/84-gps-not-allowed-steps.png' });
+    // the driver allows it and presses Subukan ulit
+    await d.evaluate(()=>{ window.__geo='ok'; });
+    await d.click('#gpsAgain'); await d.waitForFunction(()=>!document.querySelector('.gps-help'), null, { timeout: 20000 });
+    await d.waitForTimeout(300);
+    const nl2 = (await d.textContent('#netLine')).replace(/\s+/g,' ').trim();
+    ok(/📍 GPS OK/.test(nl2) && !(await d.$('#gpsFix')) && await d.evaluate(()=>!!app.pos && Math.abs(app.pos.lat-14.6)<0.001), 'Subukan ulit after allowing it: 📍 GPS OK: ' + nl2);
+    ok(await d.evaluate(()=>GPS.watch!==null), 'and the GPS keeps running while the app is open');
+    const fast = await d.evaluate(async()=>{ const t=Date.now(); const p=await getPos(8000); return { ms: Date.now()-t, ok: !!p }; });
+    ok(fast.ok && fast.ms < 300, 'a button that needs the location gets the running fix at once (' + fast.ms + ' ms), no waiting');
+    await d.evaluate(()=>{ Object.defineProperty(document, 'hidden', { configurable:true, get:()=>true }); document.dispatchEvent(new Event('visibilitychange')); });
+    ok(await d.evaluate(()=>GPS.watch===null), 'the app in the background: the GPS stops (the battery)');
+    await d.evaluate(()=>{ Object.defineProperty(document, 'hidden', { configurable:true, get:()=>false }); document.dispatchEvent(new Event('visibilitychange')); });
+    ok(await d.evaluate(()=>GPS.watch!==null), 'back in front: it runs again');
+    // the location is off on the phone (code 2) and slow (code 3): their own steps
+    await d.waitForTimeout(200); await d.evaluate(()=>{ window.__geo=2; gpsStop(); app.pos=null; GPS.err=null; renderNet(); }); await d.waitForSelector('#gpsFix');
+    await d.click('#gpsFix'); await d.waitForSelector('.gps-help');
+    ok(/Naka-off ang Location ng phone/.test(await d.textContent('.gps-help')) && /i-on ang Location/.test(await d.textContent('.gps-help')), 'the location of the phone is off: turn it on (quick settings)');
+    await d.click('#gpsClose');
+    await d.evaluate(()=>{ window.__geo=3; gpsStop(); GPS.err=null; renderNet(); }); await d.waitForFunction(()=>GPS.err && GPS.err.code===3); await d.waitForSelector('#gpsFix');
+    await d.click('#gpsFix'); await d.waitForSelector('.gps-help');
+    ok(/Matagal makuha ang GPS/.test(await d.textContent('.gps-help')), 'too slow: go out from under the roof');
+    await d.click('#gpsClose');
+    // a delivery to a client's warehouse: the address the client chose
+    const did = await d.evaluate(()=>{ const tok=officeLogin('dispatch','test-pass-1').token;
+      tripDto_ = function(x) { return x && x.containerNo==='WHDU7300015' ? 'MAIN WAREHOUSE · 12 Sample St., Valenzuela · 0917 000 0000' : ''; };      // the warehouse the client chose (the server test covers how it is found)
+      const r = boardCreateDispatch(tok,{driver:'JUAN DELA CRUZ',tripType:'TALA_WH',pickup:getInitialAppData().tala,drop:'SAMPLE CLIENT WAREHOUSE',containerNo:'WHDU7300015',size:'40',shippingLine:'SAMPLE LINE'});
+      return r.ok ? r.id : r.message; });
+    await d.evaluate(()=>{ window.__geo='ok'; gpsStop(); GPS.err=null; renderNet(); loadInbox(); }); await d.waitForSelector('#adDto', { timeout: 8000 });
+    const dto = (await d.textContent('#adDto')).replace(/\s+/g,' ').trim();
+    ok(/^📍 Ihatid sa: MAIN WAREHOUSE · 12 Sample St\., Valenzuela · 0917 000 0000$/.test(dto), 'the trip card says where to deliver: ' + dto + ' (' + did + ')');
+    await d.screenshot({ path:'shots/85-delivery-to-client-warehouse.png' });
+    ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
+    await c31.close(); }
+
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });

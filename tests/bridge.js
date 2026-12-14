@@ -71,4 +71,7 @@ if (!window.__step66) { BROKER_ACCOUNT = false; WALLET_ON = false; BOOKING_STOP 
 if (!window.__step67) { BROKER_TEMP_OK = false; }
 //   __step70     update step 70 (December 13): no Set budget on Shipments, the trip budget of a container comes from the rate matrix
 if (!window.__step70) { SHIP_BUDGET_PREFILL = false; }
+//   __step73     update step 73 (December 14): 2C Broker keeps its own passwords, the email after a new password, the users of the accounts, the warehouses of a shipper,
+//                the containers that wait on the tracking pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens of each user
+if (!window.__step73) { BROKER_OWN_PASSWORD = false; PW_CHANGE_EMAIL = false; PORTAL_TEAM = false; SHIPPER_WAREHOUSES = false; TRACK_WAITING = false; ACCT_MAIL_TEMP = false; TRACK_TAB_CONTAINERS = true; APP_LINKS_GITHUB = false; USER_SCREENS = false; }
 if (!window.__oldApp) OLD_APP_WARN = false;

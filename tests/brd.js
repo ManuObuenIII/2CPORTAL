@@ -2428,8 +2428,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const cards = () => t.$$eval('#list .c', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim() + ' [' + x.querySelectorAll('.bar i.on').length + ']' + (x.classList.contains('done')?' done':'')));
     await openTrack(key1); await t.waitForSelector('#list .c');
     const all = await cards(), txt = (await t.textContent('body')).replace(/\s+/g,' ').split(key1).join('');      // without the key of the link: it is 32 random characters, and once in a while they look like a phone number
-    ok((await t.title())==='2C Container tracking' && (await t.textContent('#who'))==='TRK FOODS INC. · 2C Crystal Trucking' && (await t.$$eval('#tiles .tile', xs=>xs.map(x=>x.textContent).join(' | ')))==='1On the move | 1Scheduled | 4Done, last 30 days' && all.length===6 && await t.isHidden('#msg'),
-       'the link opens the page of that client: its name, how many containers are on the move, scheduled and done, and a card per container');
+    ok((await t.title())==='2C Container tracking' && (await t.textContent('#who'))==='TRK FOODS INC. · 2C Crystal Trucking' && (tl=>tl.All===6 && tl.Scheduled===1 && tl.Done===4 && (tl['At the pick-up']+tl['On the way']+tl['At the destination'])===1 && !tl['At the port'])((await t.$$eval('#tiles .tile', xs=>Object.fromEntries(xs.map(x=>[x.textContent.replace(/^\d+/,'').replace(/,.*/,''), +x.querySelector('b').textContent]))))) && all.length===6 && await t.isHidden('#msg'),
+       'the link opens the page of that client: its name, how many containers are on the move, scheduled and done (the count tiles, update 73: All, At the pick-up, On the way, At the destination, Done), and a card per container');
     ok(/^TGHU5550063 ?40 ft ?SCHEDULED ?Scheduled: a tractor is assigned ?MICT → TRK WAREHOUSE VALENZUELA ?Updated .+ · tractor NCC 9012 \[0\]$/.test(all[0]) &&
        /^MSKU1234565 ?40 ft ?ON THE MOVE ?On the way to TRK WAREHOUSE VALENZUELA ?MICT → TRK WAREHOUSE VALENZUELA ?Updated .+ · left the pick-up .+ · tractor NAA 1234 \[3\]$/.test(all[1]) &&
        /^TGHU5550058 ?40 ft ?DONE ?Delivered ?MICT → TRK WAREHOUSE VALENZUELA ?Updated .+ · tractor NAA 1234 \[5\] done$/.test(all[2]) && /^TGHU5550021 ?40 ft/.test(all[5]),
@@ -2638,7 +2638,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const page = (await w.innerText('[data-tab="users"]'));
     ok(!/test-pass|secret1|000000|sha256/.test(page) && !/test-pass|secret1|sha256/.test(await w.evaluate(()=>JSON.stringify(US.data))), 'no password is on the screen or in what the server sent for it');
     const links = (await w.innerText('#usLinks')).replace(/\s+/g,' ');
-    ok(links.indexOf('Driver app, for drivers '+LINK+' Copy')>-1 && links.indexOf('Office board, for everyone else '+LINK+'?page=board Copy')>-1, 'the card "The two links" shows both links with a Copy button');
+    ok(links.indexOf('2C Driver, for drivers '+LINK+' Copy')>-1 && links.indexOf('2C Board, for the office '+LINK+'?page=board Copy')>-1 && links.indexOf('2C Broker, for brokers '+LINK+'?page=track&as=broker Copy')>-1 && links.indexOf('2C Shipper, for clients '+LINK+'?page=track&as=shipper Copy')>-1,
+       'the card of the links shows the four apps (update 73), each with a Copy button');
     await w.screenshot({path:'shots/b86-users.png'});
     // filters and search
     await w.click('#usSeg button[data-f="DRIVER"]');
@@ -2747,7 +2748,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       lr('NAA 1234')[st]='At Pickup'; lr('NAA 1234')[cg]='LOADED'; lr('NAA 1234')[sa]=new Date();
       lr('NBB 5678')[st]='At Pickup'; lr('NBB 5678')[cg]='EMPTY'; lr('NBB 5678')[sa]=new Date(Date.now()-10*3600000); });
     await w.fill('#liUser','guard1'); await w.fill('#liPw','test-pass-4'); await w.click('#liBtn'); await w.waitForSelector('#appView:not([hidden])'); await w.waitForFunction(()=>!!B.data);
-    ok(thumbs===0 && await w.evaluate(()=>B.data.mapPhotos===true && B.data.live.filter(x=>x.photo).length===2), 'before the Live map is opened no photo is fetched; the board knows the photo of two drivers');
+    await w.waitForTimeout(400);
+    ok(thumbs===2 && await w.evaluate(()=>B.data.mapPhotos===true && B.data.live.filter(x=>x.photo).length===2), 'before the Live map is opened only the Fleet cards ask for the small photos (update 73: the photo of the driver on Fleet), one for each of the two drivers who have one: ' + thumbs);
     await w.evaluate(()=>go('map')); await w.waitForSelector('#map.leaflet-container', {timeout:15000}); await w.waitForFunction(()=>document.querySelectorAll('#map .pin').length===3);
     await w.waitForFunction(()=>{ const i=document.querySelectorAll('#map .pin img'); return i.length===1 && i[0].complete && i[0].naturalWidth>0; }, null, {timeout:8000});
     // what a pin looks like and where it sits: the photo, the label with the plate, and the tip of the point against the place of the tractor on the map
@@ -2763,7 +2765,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(pedro.ring==='rgb(255, 255, 255)' && !pedro.idle && !/215, 25, 32/.test(pedro.shadow), 'and no red ring around a tractor that sent no update for hours');
     ok(pedro.img==='' && pedro.text==='PS' && pedro.w===44, 'a photo that cannot be opened in Google Drive is taken away and the first letters of the name show: ' + pedro.text);
     ok(mario.img==='' && mario.text==='MR' && mario.ring==='rgb(255, 255, 255)' && !mario.idle, 'a driver without a photo in MANPOWER has the letters too: ' + mario.text);
-    ok(thumbs===2, 'one small picture is asked for each driver who has a photo (' + thumbs + '), none for the driver without one');
+    ok(thumbs>=2 && thumbs<=3, 'the map uses the small pictures Fleet already has (a photo that could not be opened is asked once more): ' + thumbs + ' asked in all, none for the driver without one');
     ok([juan,pedro,mario].map(x=>x.plate).join()==='NAA 1234,NBB 5678,NCC 9012' && [juan,pedro,mario].every(x=>x.labUnder && x.labTop>=30 && x.labTop<=40 && x.labMid<=1 && !x.flat) && (await w.$$('#map .leaflet-tooltip')).length===0,
        'the plate is on a label at the bottom of the photo, in the middle of it (the label starts ' + juan.labTop + ' points down the 44 of the photo)');
     ok([juan,pedro,mario].every(x=>x.tipDx<=1.5 && x.tipDy<=1.5 && x.midDy>20) && juan.wrapH===61, 'under the label is a point, and its tip is the place of the tractor on the map (off by ' + juan.tipDx.toFixed(1) + ' and ' + juan.tipDy.toFixed(1) + ' points)');
@@ -4639,7 +4641,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const nosOf = l=>l.map(x=>x.split(' ')[0].slice(0,11)).sort().join();
     await openTrack(kB); await t.waitForSelector('#list .c');
     let all = await cards(), txt = (await t.textContent('body')).replace(/\s+/g,' ').split(kB).join('');
-    ok((await t.textContent('#who'))==='BKR CUSTOMS BROKERAGE · 2C Crystal Trucking' && (await t.$$eval('#tiles .tile', xs=>xs.map(x=>x.textContent).join(' | ')))==='2On the move | 1Scheduled | 0Done, last 30 days' && nosOf(all)===[K.A,K.B,K.E].sort().join(),
+    ok((await t.textContent('#who'))==='BKR CUSTOMS BROKERAGE · 2C Crystal Trucking' && (tl=>tl.All===3 && tl.Scheduled===1 && tl.Done===0 && (tl['At the pick-up']+tl['On the way']+tl['At the destination'])===2)((await t.$$eval('#tiles .tile', xs=>Object.fromEntries(xs.map(x=>[x.textContent.replace(/^\d+/,'').replace(/,.*/,''), +x.querySelector('b').textContent]))))) && nosOf(all)===[K.A,K.B,K.E].sort().join(),
        'the broker link opens the page of that broker: its containers whoever they are for (' + nosOf(all) + '), and not the one that has another broker in Shipments');
     const cardA = all.filter(x=>x.indexOf(K.A)===0)[0]||'', cardB = all.filter(x=>x.indexOf(K.B)===0)[0]||'', cardE = all.filter(x=>x.indexOf(K.E)===0)[0]||'';
     ok(/ON THE MOVE.*MICT → TCSI ?Consignee: CNE FOODS INC\. ?Updated .+ · tractor NAA 1234 \[\d\]$/.test(cardA) && /SCHEDULED.*MICT → TCSI ?Consignee: CNE FOODS INC\. ?Updated /.test(cardE) && /MICT → CNE WAREHOUSE MALABON ?Updated /.test(cardB) && !/Consignee:/.test(cardB) &&
@@ -5487,7 +5489,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('track')); await s.waitForFunction(()=>TT.data && !TT.busy && document.querySelectorAll('#ttList tr[data-tt]').length>=2);
     const calc = (await s.textContent('#ttCalc')).replace(/\s+/g,' ');
-    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in with their calculator email and password/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in: ' + calc);
+    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in (with their calculator email and password|on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\/)/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in (since update 73: on 2C Broker, its GitHub page): ' + calc);
     const rw = await s.$$eval('#ttList tr[data-tt]', trs=>trs.map(tr=>[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join('|')));
     ok(rw.some(x=>/^MSKU6410013.*\|SAMPLE CLIENT D ?Broker SAMPLE BROKER C\|/.test(x)) && rw.some(x=>/^MSKU6410029.*\|SAMPLE CLIENT A ?Broker SAMPLE BROKER A\|/.test(x)), 'each container shows the broker of its client in the calculator: ' + rw.map(x=>x.slice(0,70)).join(' / '));
     await s.screenshot({path:'shots/b166-track-calculator.png'});
@@ -5884,6 +5886,156 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(await budOf(E[0])), 'on the list of what is with a tractor it keeps the budget of the rate matrix: ' + await budOf(E[0]));
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c47.close(); }
+
+  // ================= December 14 (step 73): Dispatched trips counters, Shipments size buttons, Track and trace accounts, the app links and the Screens of a user =================
+  console.log('— December 14 (step 73): Dispatched trips status counters, Shipments size buttons, the broker and client accounts on Track and trace, the four app links and the Screens of a user on Users');
+  { const c73 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c73);
+    await c73.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__budgetBlock=true; });
+    const s = await c73.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    // made-up: a calculator with one brokerage, three empties at the yard (a 20 and two 40s), trips in three statuses
+    const C = await s.evaluate(()=>{ setupPortal();
+      TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      const CID='CALCBRDTEST73000000000000073';
+      const bk=new __SS([
+        new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],['BRK-H','Sample Broker H','Ha Sample','09170000005','5000','','','','','','','AH']]),
+        new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code'],['CL-H','BRK-H','Sample Client H','','','','','','SCH']]),
+        new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+        new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By']])]);
+      bk.title='RATE CALCULATOR (made-up)'; __BOOKS[CID]=bk; CALC_ON=true; __props.CALC_SHEET_ID=CID; propsStale_(); calcMemo_=null;
+      Object.keys(__cache).forEach(k=>{ if(/^2c_calc/.test(k)) delete __cache[k]; });
+      const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+        let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+      const E=[1,2,3].map(k=>cno('SZEU',730000+k));
+      const adm=officeLogin('dispatch','test-pass-1').token;
+      boardShipmentsUpload(adm,{ kinds:['EMPTY'], file:'made-up.xlsx', reportOf:'Made-up report', rows:[
+        {kind:'EMPTY',containerNo:E[0],size:'20',line:'SAMPLE LINE A',dest:'MICT',client:'SAMPLE BROKER H'}, {kind:'EMPTY',containerNo:E[1],size:'40',line:'SAMPLE LINE B',dest:'ATI',client:'SAMPLE BROKER H'},
+        {kind:'EMPTY',containerNo:E[2],size:'40',line:'SAMPLE LINE B',dest:'MICT',client:'SAMPLE BROKER H'} ] });
+      // three trips: two shown to their drivers, one cancelled
+      const T=[1,2,3].map(k=>cno('DPTU',731000+k)), mk=(drv,no)=>boardCreateDispatch(adm,{driver:drv,tripType:'PORT_TALA',pickup:'MICT',drop:TALA_YARD_NAME,containerNo:no,size:'40',shippingLine:'SAMPLE LINE'});
+      const t1=mk('JUAN DELA CRUZ',T[0]), t2=mk('PEDRO SANTOS',T[1]), t3=mk('MARIO REYES',T[2]); boardCancelDispatch(adm,t3.id);
+      return { E, made:[t1,t2,t3].map(t=>t.ok?t.id:t.message) }; });
+    const E = C.E;
+    const st = async(sel)=>(await s.textContent(sel)).replace(/\s+/g,' ').trim();
+    const logIn = async(u,pw)=>{ await s.fill('#liUser',u); await s.fill('#liPw',pw); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data); await s.waitForTimeout(200); };
+    const logOut = async()=>{ await s.evaluate(()=>menu(true)); await s.click('#logoutBtn'); await s.waitForSelector('#loginView:not([hidden])'); };
+    const navShown = ()=>s.$$eval('#nav button[data-go]', a=>a.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')));
+    await logIn('dispatch','test-pass-1');
+
+    // ---- Fleet: the photo of the driver on each card (MANU: "show here photo of the friver")
+    await s.evaluate(()=>{ go('live'); if (typeof liveView === 'function') liveView('cards'); }); await s.waitForTimeout(250);
+    const faces = await s.$$eval('.fcard .fc-crew', a=>a.map(c=>{ const f=c.querySelector('.fc-face'); return { face: !!f, img: !!(f && f.querySelector('img')), ini: f ? f.getAttribute('data-i') : '', txt: f ? f.textContent : '', drv: (c.querySelector('.grow')||c).textContent.trim() }; }));
+    const withDrv = faces.filter(f=>!/No driver assigned/.test(f.drv));
+    ok(withDrv.length>0 && withDrv.every(f=>f.face && f.ini.length>=1 && f.txt==='') && faces.filter(f=>/No driver assigned/.test(f.drv)).every(f=>!f.face), 'Fleet: each card with a driver has the driver\'s face (the photo of MANPOWER, else the first letters): ' + withDrv.map(f=>f.ini+(f.img?' (photo)':'')).join(', '));
+    if (await s.$('.fcard')) await s.locator('.fcard').first().screenshot({ path:'shots/b189-fleet-card-driver-photo.png' });
+
+    // ---- Dispatched trips: a counter per status, each a filter
+    await s.evaluate(()=>go('dispatch')); await s.waitForTimeout(250);
+    const pills = await s.$$eval('#dpPills button', a=>a.map(x=>({ f:x.getAttribute('data-f'), n:+x.querySelector('i').textContent, t:x.textContent.replace(/\d+$/,'').trim() })));
+    const rowsNow = ()=>s.$$eval('#dispatchList tr', a=>Math.max(0, a.length-1));
+    ok(pills.length>=2 && pills[0].f==='ALL' && pills[0].t==='All' && pills[0].n===await rowsNow() && pills.slice(1).reduce((t,p)=>t+p.n,0)===pills[0].n, 'Dispatched trips: All and a counter per status, adding up: ' + pills.map(p=>p.t+' '+p.n).join(' · '));
+    let pillsOk = true;
+    for (const p of pills.slice(1)) {
+      await s.click('#dpPills button[data-f="'+p.f+'"]'); await s.waitForTimeout(120);
+      const n = await rowsNow(), on = await s.getAttribute('#dpPills button[data-f="'+p.f+'"]','aria-pressed');
+      if (n!==p.n || on!=='true') { pillsOk=false; console.log('   pill', p.f, n, on); }
+    }
+    ok(pillsOk, 'a tap on a counter shows only the trips in that status');
+    await s.screenshot({ path:'shots/b183-dispatched-trips-status-counters.png' });      // the last counter is on
+    await s.click('#dpPills button[data-f="'+pills[pills.length-1].f+'"]'); await s.waitForTimeout(100);
+    ok(await rowsNow()===pills[0].n, 'a second tap shows them all again');
+
+    // ---- Shipments: buttons for the container size
+    await s.evaluate(()=>go('ship')); await s.waitForFunction(()=>SP.data && !SP.busy && !loading && SP.data.available.length===3);
+    const sz = await s.$$eval('#spSizeSeg button', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+    ok(await s.isVisible('#spSizeSeg') && sz.join('|')==="All sizes|20' 1|40' 2", 'Shipments: All sizes, 20\' and 40\' with their counts: ' + sz.join(' | '));
+    await s.click('#spSizeSeg button[data-z="20"]'); await s.waitForTimeout(150);
+    const txt20 = await st('#spAvCard');
+    ok(txt20.indexOf(E[0])>-1 && txt20.indexOf(E[1])<0 && txt20.indexOf(E[2])<0, '20\' shows the 20 footer only');
+    await s.screenshot({ path:'shots/b184-shipments-size-buttons.png' });
+    await s.click('#spSizeSeg button[data-z="ALL"]'); await s.waitForTimeout(150);
+    ok((await st('#spAvCard')).indexOf(E[2])>-1, 'All sizes shows every container again');
+
+    // ---- Track and trace: the broker and client accounts, no containers
+    await s.evaluate(()=>go('track')); await s.waitForFunction(()=>typeof TT!=='undefined' && TT.data && TT.acc && !TT.busy);
+    ok(await s.isVisible('#ttAccCard') && !(await s.isVisible('#ttContCard')) && !(await s.isVisible('#ttTiles .tile')) && await s.isVisible('#ttAddB') && await s.isVisible('#ttAddC') && await s.isVisible('#ttLinksCard'),
+       'Track and trace: the broker and client accounts and the tracking links; the containers and their counts are gone');
+    await s.click('#ttAddB'); await s.waitForSelector('#ttNm');
+    const bopts = await s.$$eval('#ttNm option', a=>a.map(x=>x.textContent));
+    await s.selectOption('#ttNm','SAMPLE BROKER H'); await s.fill('#ttEm','broker.h@example.com'); await s.click('#ttGo'); await s.waitForSelector('#ttTemp');
+    const bt = await st('#ttTemp'), bmsg = await st('.modal');
+    ok(bopts.indexOf('SAMPLE BROKER H')>-1 && bt.length>=8 && /2C Broker account of SAMPLE BROKER H/.test(bmsg) && /manuobueniii\.github\.io\/2CPORTAL\/broker\//.test(bmsg), '+ Broker account: a brokerage of the calculator and an email give a temporary password, shown once with the link of 2C Broker');
+    await s.screenshot({ path:'shots/b185-track-new-broker-account.png' });
+    await s.click('#ttX'); await s.waitForTimeout(150);
+    await s.click('#ttAddC'); await s.waitForSelector('#ttNm');
+    await s.fill('#ttNm','SAMPLE CLIENT H'); await s.fill('#ttEm','client.h@example.com'); await s.click('#ttGo'); await s.waitForSelector('#ttTemp');
+    const ct = await st('#ttTemp'); await s.click('#ttX'); await s.waitForTimeout(150);
+    ok(ct.length>=8 && /broker\.h@example\.com/.test(await st('#ttBro')) && /client\.h@example\.com/.test(await st('#ttCli')) && /Not signed in yet/.test(await st('#ttCli')), '+ Client account too; both are listed, not signed in yet');
+    const rs = '#ttCli button[data-tta="reset:C:client.h@example.com"]';
+    await s.click(rs); ok(/Press again/.test(await st(rs)), 'New password asks to be pressed again');
+    await s.click(rs); await s.waitForSelector('#ttTemp'); const ct2 = await st('#ttTemp'); await s.click('#ttX'); await s.waitForTimeout(150);
+    ok(ct2 && ct2!==ct, 'pressed again: another temporary password');
+    const rm = '#ttBro button[data-tta="del:B:broker.h@example.com"]';
+    await s.click(rm); ok(/Press again to remove/.test(await st(rm)), 'Remove asks to be pressed again');
+    await s.screenshot({ path:'shots/b186-track-broker-client-accounts.png' });
+    await s.click(rm); await s.waitForFunction(()=>!/broker\.h@example\.com/.test(document.getElementById('ttBro').textContent));
+    ok(!/broker\.h@example\.com/.test(await st('#ttBro')), 'pressed again: the broker account is removed');
+
+    // ---- Users: the links of the four apps, and the screens of each office account
+    await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
+    const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+    ok(links.length===4 && /2C Driver, for drivers.*2CPORTAL\/driver\//.test(links[0]) && /2C Board.*2CPORTAL\/board\//.test(links[1]) && /2C Broker, for brokers.*2CPORTAL\/broker\//.test(links[2]) && /2C Shipper, for clients.*2CPORTAL\/shipper\//.test(links[3]),
+       'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
+    const prow = '#usList tr[data-k="office|planner1"]';
+    ok(/screens of its account type/.test(await st(prow)) && await s.isVisible(prow+' .us-scr-btn') && /Screens/.test(await st('#usLead')), 'each office account says whose screens it has, with a Screens button');
+    await s.click(prow+' .us-scr-btn'); await s.waitForSelector('#usList tr.us-scr-row');
+    const ticks = await s.$$eval('#usList tr.us-scr-row input[data-sk]', a=>a.filter(x=>x.checked).map(x=>x.getAttribute('data-sk')));
+    ok(ticks.indexOf('plan')>-1 && ticks.indexOf('payroll')<0 && ticks.indexOf('users')<0 && (await s.$$('#usList tr.us-scr-row label.def')).length===ticks.length, 'Screens opens with what the account type gives ticked (a dispatcher: Planning, not Payroll or Users)');
+    for (const k of ticks) if (['live','dispatch'].indexOf(k)<0) await s.uncheck('#usList tr.us-scr-row input[data-sk="'+k+'"]');
+    await s.check('#usList tr.us-scr-row input[data-sk="trips"]').catch(()=>{});
+    await s.check('#usList tr.us-scr-row input[data-sk="billing"]');
+    ok(/4 ticked/.test(await st('#usList .us-scr-n')), 'the count follows the ticks');
+    await s.screenshot({ path:'shots/b187-users-screens-of-a-user.png' });
+    await s.click('#usList .us-scr-save'); await s.waitForFunction(()=>!document.querySelector('#usList tr.us-scr-row'));
+    await s.waitForTimeout(200);
+    ok(/4 screens chosen/.test(await st(prow)) && /Screens saved/.test(await st(prow)), 'saved: the row says 4 screens chosen');
+    // the dispatcher logs in: only those screens
+    await logOut(); await logIn('planner1','test-pass-2');
+    const nav1 = await navShown();
+    ok(nav1.join()==='live,dispatch,trips,billing', 'the dispatcher now has only Fleet, Dispatch, Trips and Billing: ' + nav1.join());
+    const pr = await s.evaluate(()=>{ try { boardShipments(B.token); return 'opened'; } catch(e) { return e.message; } });
+    ok(/cannot open this screen/.test(pr) && await s.evaluate(()=>can('dispatch') && can('money') && !can('repairs')), 'Shipments is refused by the server too; Dispatch keeps the dispatch rights and Billing gives money');
+    await s.evaluate(()=>menu(true)); await s.waitForTimeout(250);
+    await s.screenshot({ path:'shots/b188-menu-with-chosen-screens.png' });
+    await s.evaluate(()=>menu(false));
+    // back to the account type
+    await logOut(); await logIn('dispatch','test-pass-1');
+    await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
+    await s.click(prow+' .us-scr-btn'); await s.waitForSelector('#usList .us-scr-def');
+    await s.click('#usList .us-scr-def'); await s.waitForFunction(()=>!document.querySelector('#usList tr.us-scr-row')); await s.waitForTimeout(200);
+    ok(/screens of its account type/.test(await st(prow)), '"As the account type" puts it back');
+    await logOut(); await logIn('planner1','test-pass-2');
+    const nav2 = await navShown();
+    ok(nav2.indexOf('ship')>-1 && nav2.indexOf('plan')<0 === !(await s.evaluate(()=>!!B.data.plan)) && nav2.indexOf('billing')<0 && nav2.length>6, 'and the dispatcher has the screens of its account type again: ' + nav2.join());
+    // an account that is not an Admin has no Screens button
+    await logOut(); await logIn('dispatch','test-pass-1');
+    // ---- ⚙️ Settings: the font size (MANU: "add settings with gear icon on top, font size could be adjusted")
+    await s.click('#setBtn'); await s.waitForSelector('.set-sizes');
+    const fsz = await s.$$eval('.set-sizes button', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()+(x.classList.contains('on')?'*':'')));
+    ok(await s.isVisible('#setBtn') && fsz.join('|')==='Small90%|Normal100%*|Large115%|Extra large130%', 'the gear at the top opens Settings with the font size (Normal now): ' + fsz.join(' | '));
+    await s.click('.set-sizes button[data-fs="1.15"]'); await s.waitForTimeout(150);
+    ok(await s.evaluate(()=>document.body.style.zoom==='1.15' && localStorage.getItem('2c_board_font')==='1.15') && /Large/.test(await s.textContent('.set-sizes button.on')), 'Large: the whole board is 115 % and the choice is kept on this computer');
+    await s.screenshot({ path:'shots/b190-settings-font-size.png' });
+    await s.click('#setX');
+    ok(await s.evaluate(()=>{ document.body.style.zoom=''; fontApply(); return document.body.style.zoom==='1.15'; }), 'opened again (the page starts with fontApply), the board keeps the size');
+    await s.evaluate(()=>{ localStorage.setItem('2c_board_font','1'); fontApply(); });
+    ok(await s.evaluate(()=>document.body.style.zoom===''), 'Normal: as before');
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c73.close(); }
 
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
