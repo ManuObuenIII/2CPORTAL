@@ -75,3 +75,6 @@ if (!window.__step70) { SHIP_BUDGET_PREFILL = false; }
 //                the containers that wait on the tracking pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens of each user
 if (!window.__step73) { BROKER_OWN_PASSWORD = false; PW_CHANGE_EMAIL = false; PORTAL_TEAM = false; SHIPPER_WAREHOUSES = false; TRACK_WAITING = false; ACCT_MAIL_TEMP = false; TRACK_TAB_CONTAINERS = true; APP_LINKS_GITHUB = false; USER_SCREENS = false; }
 if (!window.__oldApp) OLD_APP_WARN = false;
+//   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
+//                The older checks click any screen of the menu: without __step75 every group starts open.
+if (!window.__step75) { BROKER_SHIP = false; window.__navAllOpen = true; }

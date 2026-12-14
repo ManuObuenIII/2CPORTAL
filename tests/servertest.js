@@ -35,7 +35,7 @@ ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS=
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
 ok(SHIP_BUDGET_ON===true && SHIP_BUDGET_REQUIRED===true,'as delivered: the encoder sets the trip budget of a container on Shipments, and a container is assigned only once it is tagged BUDGETED');
 SHIP_BUDGET_REQUIRED=false;   // the older sections assign containers that nobody budgeted; the section at the end turns it on again
-ok(APP_BUILD===74 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
+ok(APP_BUILD>=74 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
   'as delivered (December 14): version 74 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
 ok(INCOMING_2X20===true && SHIP_DETAILS_LOCKED===true && TRIP_NAME_FLOW===true && TRIP_STATE_WORDS===true && EIR_AT_DROP===true,
   'as delivered (December 10, step 56): an Incoming trip can carry two 20-footers, the line and the client of a chosen container are locked, a yard movement is named Incoming or Outgoing, a waiting trip is NOT YET STARTED or PLANNED, Container Dropped asks for the photo of the EIR');
@@ -8332,7 +8332,7 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
      /the password is never in an email/.test(bl[0].items[3]) && /Dispatched trips: status counters/.test(bl[0].items[4]), 'version 73 tells its ten changes on the board');
   const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
   const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
-  ok(dl[1].v===73 && /Ihatid sa/.test(dl[1].items[0]) && /GPS/.test(dl[1].items[1]) && /Ayusin/.test(dl[1].items[1]), 'and the driver app the warehouse on a delivery and the GPS (in Tagalog)');
+  const d73=dl.find(x=>x.v===73)||{items:[]}; ok(d73.v===73 && /Ihatid sa/.test(d73.items[0]) && /GPS/.test(d73.items[1]) && /Ayusin/.test(d73.items[1]), 'and the driver app the warehouse on a delivery and the GPS (in Tagalog)');
 
   // ---- made-up data: a client with a log-in, its containers on Shipments and on trips
   if(!tab('CLIENTS')) ownSheet_(CLIENT_SHEET, CLIENT_HEADERS, '#1e40af');
@@ -8586,17 +8586,17 @@ console.log('— December 14 (step 74): "Wala akong natatanggap na budget", the 
   TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=true; workClear_();
   __props.BUDGET_CONFIRM_START=String(Date.now()-1000); propsStale_();
   ok(clear(d1,P1) && clear(d2,P2), '(the two tractors are free and no trip waits)');
-  ok(APP_BUILD===74 && BUDGET_NOT_RECEIVED===true && WRONG_CONTAINER===true && NEW_TRIP_POPUP===true && PHOTO_CAMERA_FIRST===true && PLAN_HISTORY_DAYS===3 && UPDATE_POPUP===true && POR_RECEIVER_LIST===true && POR_RECEIVER_ONLY===true && POR_PICKUP_NAME===true, 'as delivered: version 74 with its switches on');
+  ok(APP_BUILD>=74 && BUDGET_NOT_RECEIVED===true && WRONG_CONTAINER===true && NEW_TRIP_POPUP===true && PHOTO_CAMERA_FIRST===true && PLAN_HISTORY_DAYS===3 && UPDATE_POPUP===true && POR_RECEIVER_LIST===true && POR_RECEIVER_ONLY===true && POR_PICKUP_NAME===true, 'as delivered: version 74 with its switches on');
   const ini=getInitialAppData(d1.token);
-  ok(ini.flagBudget===true && ini.flagContainer===true && ini.tripPopup===true && ini.camFirst===true && ini.updPop===true && ini.build===74, 'the driver app hears of them');
-  ok(getInbox(d1.token,P1).build===74 && boardData(adm.token).build===74 && boardData(adm.token).updPop===true && boardData(adm.token).appUrl===__appUrl, 'the inbox and the board say the version of the server (an open page that is older updates itself)');
+  ok(ini.flagBudget===true && ini.flagContainer===true && ini.tripPopup===true && ini.camFirst===true && ini.updPop===true && ini.build===APP_BUILD, 'the driver app hears of them');
+  ok(getInbox(d1.token,P1).build===APP_BUILD && boardData(adm.token).build===APP_BUILD && boardData(adm.token).updPop===true && boardData(adm.token).appUrl===__appUrl, 'the inbox and the board say the version of the server (an open page that is older updates itself)');
   UPDATE_POPUP=false; ok(getInitialAppData(d1.token).updPop===false && boardData(adm.token).appUrl==='', 'UPDATE_POPUP = false: no pop-up'); UPDATE_POPUP=true;
   { const pb=f=>{ const m=fs.readFileSync(f,'utf8').match(/var PAGE_BUILD = (\d+);/); return m ? Number(m[1]) : 0; };
     ok(pb('../app/Index.html')===APP_BUILD && pb('board.src.html')===APP_BUILD && pb('../app/Board.html')===APP_BUILD, 'PAGE_BUILD of the driver app and of the board is APP_BUILD (raise the three together, or an open page keeps asking to update)'); }
-  const bl=boardChanges(adm.token).list, b74=bl[0];
+  const bl=boardChanges(adm.token).list, b74=bl.find(x=>x.v===74)||{items:[]};
   ok(b74.v===74 && b74.items.length===7 && /Budget not received/.test(b74.items[0]) && /NOT RECEIVED/.test(b74.items[1]) && /Wrong container/.test(b74.items[2]) && /Planning: tabs/.test(b74.items[3]) && /chassis plate number/.test(b74.items[4]) && /Proof of Pick-up/.test(b74.items[5]) && /New version/.test(b74.items[6]), 'version 74 tells its seven changes on the board');
   const dl=getAppChanges(d1.token).list;
-  ok(dl[0].v===74 && dl[0].items.length===7 && /pop-up/.test(dl[0].items[0]) && /camera/.test(dl[0].items[1]) && /Mali ang container/.test(dl[0].items[2]) && /Chassis plate no/.test(dl[0].items[3]) && /Wala akong natatanggap/.test(dl[0].items[4]) && /Proof of Pick-up/.test(dl[0].items[5]) && /Bagong version/.test(dl[0].items[6]), 'and seven in Tagalog in the driver app');
+  const d74=dl.find(x=>x.v===74)||{items:[]}; ok(d74.v===74 && d74.items.length===7 && /pop-up/.test(d74.items[0]) && /camera/.test(d74.items[1]) && /Mali ang container/.test(d74.items[2]) && /Chassis plate no/.test(d74.items[3]) && /Wala akong natatanggap/.test(d74.items[4]) && /Proof of Pick-up/.test(d74.items[5]) && /Bagong version/.test(d74.items[6]), 'and seven in Tagalog in the driver app');
 
   // ---- "Wala akong natatanggap na budget" on a trip that was started after a "no" at the start
   pause();
@@ -8763,6 +8763,158 @@ console.log('— December 14 (step 74): Proof of Return / Pick-up, the receiver 
   POR_RECEIVER_LIST=false; POR_PICKUP_NAME=false;
   const r1=getMyReturns(d1.token);
   ok(r1.staff.length===0 && r1.pickupName===false && r1.done[0].title==='Proof of Return', 'POR_RECEIVER_LIST and POR_PICKUP_NAME off: the name is typed and there is one name, as before');
+  restore();
+}
+console.log('— December 15 (step 75): the shipments of a broker on 2C Broker: client, consignee, the BL read, the statuses until the gate pass, then Shipments');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache), keepBooks=Object.assign({},__BOOKS);
+  const K75={bl:BROKER_LOGIN, cl:CLIENT_LOGIN, tr:TRACK_ON, con:CALC_ON, ba:BROKER_ACCOUNT, bo:BILLING_ON, own:BROKER_OWN_PASSWORD, team:PORTAL_TEAM, wh:SHIPPER_WAREHOUSES, wt:TRACK_WAITING, us:USER_SCREENS,
+    tq:TRIP_QUEUE, dc:DISPATCH_CHAT, ds:DRIVER_STARTS_TRIPS, eir:EIR_CONFIRM_ON, req:SHIP_BUDGET_REQUIRED, bs:BROKER_SHIP, rd:BROKER_BL_READ, ocr:__ocrText};
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache);
+    Object.keys(__BOOKS).forEach(k=>{ if(!(k in keepBooks)) delete __BOOKS[k]; }); workClear_(); calcMemo_=null; propsStale_();
+    BROKER_LOGIN=K75.bl; CLIENT_LOGIN=K75.cl; TRACK_ON=K75.tr; CALC_ON=K75.con; BROKER_ACCOUNT=K75.ba; BILLING_ON=K75.bo; BROKER_OWN_PASSWORD=K75.own; PORTAL_TEAM=K75.team; SHIPPER_WAREHOUSES=K75.wh; TRACK_WAITING=K75.wt;
+    USER_SCREENS=K75.us; uscrMemo_=null; TRIP_QUEUE=K75.tq; DISPATCH_CHAT=K75.dc; DRIVER_STARTS_TRIPS=K75.ds; EIR_CONFIRM_ON=K75.eir; SHIP_BUDGET_REQUIRED=K75.req; BROKER_SHIP=K75.bs; BROKER_BL_READ=K75.rd; __ocrText=K75.ocr; };
+  ok(BROKER_SHIP===true && BROKER_SHIP_STEPS.join('|')==='BL uploaded|Entry lodged|Duties paid|Released by customs|Gate pass released' && BROKER_SHIP_MAX===40 && BROKER_BL_READ===true && BROKER_BL_REQUIRED===true && APP_BUILD>=75,
+     'as delivered: version 75 with the Shipments tab of 2C Broker, five statuses, the BL read and needed');
+  { const b75=boardChanges(officeLogin('dispatch','test-pass-1').token).list.find(x=>x.v===75)||{items:[]};
+    ok(b75.items.length===4 && /2C Broker: a first tab, Shipments/.test(b75.items[0]) && /Coming from brokers/.test(b75.items[1]) && /WITH THE BROKER/.test(b75.items[2]) && /Menu: the screens are in groups/.test(b75.items[3]), 'version 75 tells its four changes on the board'); }
+  BROKER_LOGIN=true; CLIENT_LOGIN=true; TRACK_ON=true; BROKER_ACCOUNT=true; BILLING_ON=true; BROKER_OWN_PASSWORD=true; PORTAL_TEAM=true; SHIPPER_WAREHOUSES=true; TRACK_WAITING=true; USER_SCREENS=false; uscrMemo_=null;
+  TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; SHIP_BUDGET_REQUIRED=false; workClear_();
+  __props.INCOMING_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1'];
+  const salt='Kp7Lm2Pw9Xc4Vb75', CID75='CALCTESTBOOK0000000000000075';
+  __BOOKS[CID75]=new __SS([
+    new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],
+      ['BRK-K','Sample Broker K','Ka Sample','09170000075','5000','','broker.k@example.com','','','','','AK'],['BRK-L','Sample Broker L','La Sample','09170000076','5000','','broker.l@example.com','','','','','AL']]),
+    new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code'],
+      ['CL-K1','BRK-K','Kilo Hardware','','','','','','KHW'],['CL-K2','BRK-K','Kappa Foods','','','','','','KPF'],['CL-L1','BRK-L','Lima Trading','','','','','','LMT']]),
+    new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+    new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By'],
+      ['broker.k@example.com','BRK-K',calcHash_('Kpass#7575',salt),salt,'','2026-12-01 10:00','',''],['broker.l@example.com','BRK-L',calcHash_('Lpass#7575',salt),salt,'','2026-12-01 10:00','','']])]);
+  __BOOKS[CID75].title='RATE CALCULATOR (made-up)';
+  Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+  CALC_ON=true; __props.CALC_SHEET_ID=CID75; propsStale_(); calcMemo_=null;
+  const adm=officeLogin('dispatch','test-pass-1'), ATI=PORTS.find(p=>/ATI/.test(p)), MICT=PORTS[0], JPG={data:'data:image/jpeg;base64,/9j/AAAA',type:'image/jpeg'};
+  const sk=brokerSignIn('broker.k@example.com','Kpass#7575','BROKER'), sl=brokerSignIn('broker.l@example.com','Lpass#7575','BROKER');
+  ok(sk.ok && sk.token && sl.ok && bsOn_(), '(two brokers of a made-up calculator signed in on 2C Broker)');
+  // ---- the BL reader
+  const BLB='COSCO SHIPPING LINES\nBILL OF LADING        B/L NO.: COSU6123456780\nSHIPPER: SHANGHAI XYZ IMPORT & EXPORT CO\nCONSIGNEE: ABC HARDWARE CORP\nNOTIFY PARTY: SAME AS CONSIGNEE\n'+
+    'OCEAN VESSEL / VOYAGE NO.: COSCO HAIFA V.052E\nPORT OF LOADING: SHANGHAI\nPORT OF DISCHARGE: MANILA SOUTH HARBOR, PHILIPPINES\nCONTAINER NO. SEAL NO. SIZE/TYPE\n'+
+    'CSNU 612345 0  SEAL: 2345678  20GP\nCSNU6123466  SEAL: 2345679  22G1\nTOTAL: 2 X 20\'GP\nDESCRIPTION OF GOODS: STEEL PIPES\nGROSS WEIGHT: 40,000.00 KGS\nETA MANILA: 18/12/2026';
+  { const a=blParse_('BILL OF LADING\nMAERSK\nB/L No. 251234567\nConsignee\nJMTI LOGISTICS CORPORATION\nVessel   Voyage No.\nMAERSK KOWLOON   247S\nPort of Discharge\nMANILA, PHILIPPINES\nPlace of Delivery\nMANILA (MICT), PHILIPPINES\n'+
+      'MSKU1234565 / ML-CN1234567 / 40 DRY 9\'6\nSAID TO CONTAIN 1,200 CARTONS OF CERAMIC TILES\nTGHU 765432 0 / ML-CN7654321 / 40 DRY 9\'6\n52,400.000 KGS');
+    ok(a.bl==='251234567' && a.line==='MAERSK' && a.vessel==='MAERSK KOWLOON' && a.voyage==='247S' && a.port==='MICT' && a.consignee==='JMTI LOGISTICS CORPORATION' && a.item==='1,200 CARTONS OF CERAMIC TILES' && a.weight==='52,400 KGS' &&
+       a.containers.map(c=>c.no+'/'+c.size+'/'+c.seal).join()==='MSKU1234565/40/ML-CN1234567,TGHU7654320/40/ML-CN7654321', 'the BL reader: a Maersk BL gives its number, line, vessel and voyage, the port (MICT), consignee, goods, weight, and each container with size and seal');
+    const b=blParse_(BLB);
+    ok(b.bl==='COSU6123456780' && b.line==='COSCO' && b.vessel==='COSCO HAIFA' && b.voyage==='052E' && b.port==='ATI' && b.eta==='2026-12-18' && b.containers.map(c=>c.no+'/'+c.size+'/'+c.seal).join()==='CSNU6123450/20/2345678,CSNU6123466/20/2345679',
+       'a COSCO BL with labels on the same line: South Harbor is ATI, the ETA is read (day first), 22G1 is a 20-footer');
+    const c=blParse_('WAN HAI LINES\nB/L NO. WHLC036AB12345\nWHLU 556677 4 SEAL WH123456 1X40HC\nMSKU12345G5 45G1\nTEMU1234567 20GP');
+    ok(c.line==='WAN HAI' && c.containers.map(x=>x.no+'/'+x.size).join()==='WHLU5566774/40,MSKU1234565/40' && c.port==='', 'a 6 read as G is put right only because the check digit then agrees; a number whose check digit does not agree is left out; no port named, none guessed');
+    ok(blDate_('18-DEC-2026')==='2026-12-18' && blDate_('DEC 18, 2026')==='2026-12-18' && blDate_('12/25/2026')==='2026-12-25' && blDate_('31/02/1999')==='' && blParse_('').found===false, 'dates as BLs write them; nothing read from an empty text'); }
+  // ---- the Shipments tab of broker K
+  const d0=brokerShipments(sk.token);
+  ok(d0.ok && d0.clients.join()==='KAPPA FOODS,KILO HARDWARE' && d0.steps.length===5 && d0.list.length===0 && d0.ports.join('|')===incomingPorts_().join('|') && d0.needFile===true && d0.read===true,
+     'broker K sees its two clients of the calculator (not broker L\'s), the five statuses, the nominated ports (' + d0.ports.join(', ') + ') and no shipment yet');
+  { const cses=signedIn_({kind:'CLIENT', name:'KILO HARDWARE', email:'kilo@example.com'});
+    throws(()=>brokerShipments(cses), /Session expired/, 'a client cannot open the Shipments of a broker'); }
+  __ocrText=BLB;
+  const rd=brokerReadBl(sk.token,{data:JPG.data,type:'image/jpeg',name:'bl.jpg'});
+  ok(rd.ok && rd.file && rd.fields && rd.fields.bl==='COSU6123456780' && rd.fields.port===ATI && rd.fields.containers.length===2 && !rd.readErr && __ocrCalls.length>0, 'the BL photo is kept in Drive and read: its fields come back to check, the port as the ATI of the list');
+  throws(()=>brokerReadBl(sk.token,{data:'data:text/plain;base64,QUJD',type:'text/plain'}), /photo \(JPG or PNG\) or a PDF/, 'only a photo or a PDF is taken');
+  __driveApiOff=true;
+  { const r2=brokerReadBl(sk.token,{data:JPG.data,type:'image/jpeg',name:'bl2.jpg'}); ok(r2.ok && r2.file && !r2.fields && /could not be read just now/.test(r2.readErr), 'when Drive cannot read it, the file is still kept and the broker types the details'); }
+  __driveApiOff=false;
+  const base={client:'Kilo Hardware', consignee:'ABC Hardware Corp', bl:'COSU6123456780', line:'COSCO', vessel:'COSCO HAIFA', voyage:'052E', port:ATI, eta:'2026-12-18', item:'STEEL PIPES', weight:'40,000 KGS', file:rd.file,
+    containers:[{no:'CSNU6123450',size:'20',seal:'2345678'},{no:'csnu 612346 6',size:'20',seal:'2345679'}]};
+  const save=(o,t)=>brokerSaveShipment(t||sk.token,Object.assign({},base,o||{}));
+  throws(()=>save({client:'Lima Trading'}), /Choose the client from the list/, 'a client of another broker is refused');
+  throws(()=>save({consignee:' '}), /Choose or type the consignee/, 'the consignee is needed');
+  throws(()=>save({port:'North Harbor'}), /Choose the nominated port: MICT or ATI South Harbor/, 'the nominated port is one of the Incoming ports');
+  throws(()=>save({containers:[{no:'CSNU6123451',size:'20'}]}), /CSNU6123451: the last digit does not match.*press Save again/, 'a container number whose check digit does not agree asks to press Save again');
+  throws(()=>save({containers:[{no:'CSNU6123450',size:''}]}), /Choose the size of CSNU6123450/, 'each container needs its size');
+  throws(()=>save({file:''}), /Upload the photo or the PDF of the bill of lading/, 'the BL file is needed');
+  throws(()=>save({},sl.token), /Choose the client from the list/, '(broker L cannot save for a client of K)');
+  throws(()=>brokerSaveShipment(sl.token,Object.assign({},base,{client:'Lima Trading'})), /Upload the bill of lading again/, 'a file uploaded by another broker is not taken');
+  const s1=save();
+  const BSR=()=>rows('BROKER SHIPMENTS'), BH=n=>BS_HEADERS.indexOf(n);
+  ok(s1.ok && /BL COSU6123456780 is saved with 2 containers: BL uploaded/.test(s1.message) && s1.list.length===1 && s1.list[0].containers.length===2 && s1.list[0].containers.every(c=>c.step===0 && c.status==='BL uploaded') &&
+     s1.list[0].consignee==='ABC HARDWARE CORP' && s1.list[0].client==='KILO HARDWARE' && s1.list[0].port===ATI && s1.list[0].etaText==='Dec 18, 2026' && s1.counts.join()==='2,0,0,0,0', 'the shipment is saved: one BL, two containers at BL uploaded');
+  ok(BSR().length===3 && BSR()[1][BH('BROKER ID')]==='BRK-K' && BSR()[2][BH('CONTAINER NO.')]==='CSNU6123466' && BSR()[1][BH('STATUS')]==='BL UPLOADED' && /drive\.google\.com\/file\/d\//.test(BSR()[1][BH('BL FILE')]) &&
+     JSON.parse(BSR()[1][BH('HISTORY')]).length===1 && BSR()[1][BH('ETA')] instanceof Date, 'the tab BROKER SHIPMENTS has a row for each container with the broker, the status, the BL file, the history and the ETA');
+  throws(()=>save({bl:'OTHERBL1'}), /CSNU6123450 \(BL COSU6123456780\), CSNU6123466 \(BL COSU6123456780\) are already on a shipment/, 'a container already on a shipment is not entered twice');
+  { const d1=brokerShipments(sk.token); ok(d1.consignees['KILO HARDWARE'] && d1.consignees['KILO HARDWARE'].indexOf('ABC HARDWARE CORP')>-1 && !d1.consignees['LIMA TRADING'], 'the consignee is offered again for that client');
+    ok(brokerShipments(sl.token).list.length===0, 'broker L does not see the shipments of broker K'); }
+  // ---- the tracking pages before the gate pass
+  const ids=s1.list[0].containers.map(c=>c.id), fresh=()=>{ Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; }); };
+  { const t=brokerTrackData(sk.token,'BROKER'), x=t.list.find(y=>y.containerNo==='CSNU6123450');
+    ok(x && x.customs===true && x.port===true && /^With the broker: BL uploaded · ETA Dec 18$/.test(x.words) && x.bl==='COSU6123456780' && x.cons==='ABC HARDWARE CORP' && t.counts.port>=2, 'broker K\'s Containers list: the containers are WITH THE BROKER, with the status and the ETA');
+    const c=trackFor_('',{kind:'CLIENT', name:'KILO HARDWARE', email:'kilo@example.com'}), cx=c.list.find(y=>y.containerNo==='CSNU6123466');
+    ok(c.ok && cx && cx.customs && cx.steps.length===1 && cx.steps[0].words==='BL uploaded', 'and so is the client\'s page on 2C Shipper (Kilo Hardware)');
+    ok(!trackFor_('',{kind:'CLIENT', name:'KAPPA FOODS', email:'k2@example.com'}).list.some(y=>y.containerNo==='CSNU6123466') && !brokerTrackData(sl.token,'BROKER').list.some(y=>y.containerNo==='CSNU6123466'), 'another client, another broker: not on their pages'); }
+  // ---- statuses
+  throws(()=>brokerShipStatus(sk.token,ids,7,{}), /Choose the new status/, 'a status that is not on the list is refused');
+  throws(()=>brokerShipStatus(sl.token,ids,1,{}), /no longer on your shipments/, 'broker L cannot change them');
+  const u1=brokerShipStatus(sk.token,ids,1,{note:'Entry no. 2026-1234'});
+  ok(/CSNU6123450, CSNU6123466: Entry lodged\./.test(u1.message) && u1.list[0].containers.every(c=>c.status==='Entry lodged' && c.hist.length===2 && c.hist[1].note==='Entry no. 2026-1234'), 'both containers move to Entry lodged, the note is in their history');
+  fresh();
+  ok(brokerTrackData(sk.token,'BROKER').list.find(y=>y.containerNo==='CSNU6123450').words==='With the broker: Entry lodged · ETA Dec 18', 'the tracking page shows the new status at once');
+  { const bx=brokerTrackData(sk.token,'BROKER').list.find(y=>y.containerNo==='CSNU6123450'), cx=trackFor_('',{kind:'CLIENT', name:'KILO HARDWARE', email:'kilo@example.com'}).list.find(y=>y.containerNo==='CSNU6123450');
+    ok(bx.steps.map(x=>x.words).join('>')==='BL uploaded>Entry lodged · Entry no. 2026-1234' && cx && cx.steps.map(x=>x.words).join('>')==='BL uploaded>Entry lodged', 'its steps on the broker\'s page carry the broker\'s note; the client sees the steps without it'); }
+  { const sp=boardShipments(adm.token), b=sp.brokers;
+    ok(b && b.on && b.n===2 && b.list[0].status==='Entry lodged' && b.list[0].broker==='SAMPLE BROKER K' && b.list[0].client==='KILO HARDWARE' && b.list[0].bl==='COSU6123456780' && b.list[0].eta==='Dec 18' && !sp.available.some(x=>x.containerNo==='CSNU6123450'),
+       'the board\'s Shipments: Coming from brokers lists them; they are not available for dispatch yet'); }
+  // the second container is already on Shipments, from the Incoming sheet
+  const sh=ownSheet_(SHIP_SHEET,SHIP_HEADERS), irow=SHIP_HEADERS.map(()=>''); irow[SHC['ADDED AT']]=new Date(); irow[SHC['SHIPMENT ID']]='SH-INC-75'; irow[SHC['KIND']]='LOADED'; irow[SHC['CONTAINER NO.']]='CSNU6123466';
+  irow[SHC['SIZE']]='20'; irow[SHC['STATUS']]='AVAILABLE'; irow[SHC['SOURCE']]='INCOMING'; irow[SHC['PORT']]=ATI; sh.appendRow(irow);
+  const g1=brokerShipStatus(sk.token,ids,4,{storage:'2026-12-22', gate:JPG});
+  const SR=()=>rows('SHIPMENTS'), SH=n=>SHIP_HEADERS.indexOf(n), srow=no=>SR().filter(r=>r[SH('CONTAINER NO.')]===no);
+  ok(/Gate pass released\. They are on the Shipments list of 2C Crystal Trucking now\./.test(g1.message), 'the gate pass is released for both: they are on the Shipments list of 2C now');
+  { const a=srow('CSNU6123450'), b=srow('CSNU6123466');
+    ok(a.length===1 && a[0][SH('SOURCE')]==='BROKER' && a[0][SH('PORT')]===ATI && a[0][SH('CLIENT')]==='KILO HARDWARE' && a[0][SH('CONSIGNEE')]==='ABC HARDWARE CORP' && a[0][SH('BROKER')]==='SAMPLE BROKER K' && a[0][SH('BL NO.')]==='COSU6123456780' &&
+       a[0][SH('STATUS')]==='AVAILABLE' && a[0][SH('KIND')]==='LOADED' && a[0][SH('STORAGE VALIDITY')] instanceof Date && /^SB-/.test(a[0][SH('SHIPMENT ID')]), 'a new row of Shipments: loaded, at ATI, with the client, consignee, broker, BL no. and the storage validity');
+    ok(b.length===1 && b[0][SH('SOURCE')]==='INCOMING' && b[0][SH('BROKER')]==='SAMPLE BROKER K' && b[0][SH('BL NO.')]==='COSU6123456780' && BSR()[2][BH('SHIPMENT ID')]==='SH-INC-75', 'the one already listed by the Incoming sheet is not added twice: the broker and the BL no. are written into it');
+    ok(/drive\.google\.com/.test(BSR()[1][BH('GATE PASS FILE')]) && BSR()[1][BH('STORAGE VALIDITY')] instanceof Date, 'the gate pass file and the storage validity are kept'); }
+  { const sp=boardShipments(adm.token), x=sp.available.find(y=>y.containerNo==='CSNU6123450');
+    ok(x && x.source==='BROKER' && x.pickup===ATI && /Incoming/.test(x.tripLabel+' '+x.flow) && x.broker==='SAMPLE BROKER K' && x.bl==='COSU6123456780' && sp.counts.BROKER===1 && sp.brokers.n===0,
+       'the board: the container waits at ATI for an Incoming trip (Port → Tala), tagged from the broker; Coming from brokers is empty now');
+    const off=shipOffer_(master_(), dispatchList_(), null).list.find(y=>y.containerNo==='CSNU6123450');
+    ok(off && off.source==='BROKER', 'and the Dispatch form offers it'); }
+  fresh();
+  { const t=brokerTrackData(sk.token,'BROKER'), x=t.list.find(y=>y.containerNo==='CSNU6123450'), d=brokerShipments(sk.token).list[0];
+    ok(x && !x.customs && x.port && /waiting for its trip/.test(x.words), 'the tracking page: now at the port, waiting for its trip (2C\'s part)');
+    ok(d.done && d.containers[0].truck==='2C trucking: waiting for a tractor' && !d.containers[0].locked && d.containers[0].storage==='Dec 22, 2026', 'the broker sees what 2C trucking does with it'); }
+  // dispatched: the broker's part is over
+  const dp=boardCreateDispatch(adm.token,{driver:'PEDRO SANTOS', work:'HUSTLING', tripType:'PORT_TALA', pickup:ATI, containerNo:'CSNU6123450', size:'20', client:'KILO HARDWARE', shipId:srow('CSNU6123450')[0][SH('SHIPMENT ID')]});
+  ok(dp.ok && srow('CSNU6123450')[0][SH('STATUS')]==='ASSIGNED', '(the container is sent to a driver from Shipments)');
+  throws(()=>brokerShipStatus(sk.token,[ids[0]],3,{}), /CSNU6123450 is already with a 2C tractor, so the status stays Gate pass released/, 'a container with a 2C tractor keeps its gate pass');
+  ok(brokerShipments(sk.token).list[0].containers[0].locked===true && brokerShipments(sk.token).list[0].containers[0].truck==='2C trucking: a tractor is assigned', 'and the broker sees the tractor assigned');
+  // back from the gate pass while it still waits: the row of the Incoming sheet stays, the broker's own row leaves Shipments
+  brokerShipStatus(sk.token,[ids[1]],3,{note:'wrong date'});
+  ok(srow('CSNU6123466')[0][SH('STATUS')]==='AVAILABLE' && BSR()[2][BH('SHIPMENT ID')]==='' && BSR()[2][BH('STATUS')]==='RELEASED BY CUSTOMS', 'moved back: the container of the Incoming sheet stays on Shipments, the link is cleared');
+  __ocrText='B/L NO. WHLC036AB12345\nWHLU 556677 4 SEAL WH123456 1X40HC';
+  const r3=brokerReadBl(sk.token,{data:'data:application/pdf;base64,JVBERi0xLjQ=',type:'application/pdf',name:'bl.pdf'});
+  const s2=brokerSaveShipment(sk.token,{client:'KAPPA FOODS', consignee:'KAPPA FOODS', bl:r3.fields.bl, port:'MICT', file:r3.file, containers:r3.fields.containers});
+  const id3=s2.list.find(g=>g.bl==='WHLC036AB12345').containers[0].id;
+  brokerShipStatus(sk.token,[id3],4,{});
+  ok(srow('WHLU5566774').length===1 && srow('WHLU5566774')[0][SH('STATUS')]==='AVAILABLE' && srow('WHLU5566774')[0][SH('PORT')]===MICT, 'a PDF BL works the same; its container goes on Shipments at MICT');
+  try { boardShipmentsRemove(adm.token,'ALL','LOADED'); } catch(e) {}
+  ok(srow('WHLU5566774')[0][SH('STATUS')]==='AVAILABLE', 'Take all off leaves the containers of 2C Broker (they are taken off one by one)');
+  brokerShipStatus(sk.token,[id3],2,{});
+  ok(srow('WHLU5566774')[0][SH('STATUS')]==='REMOVED', 'moved back from the gate pass: the row the broker added leaves Shipments while nobody took it');
+  // details, remove
+  const g2=brokerShipEdit(sk.token,[id3],{eta:'2026-12-20', vessel:'WAN HAI 316', voyage:'S123'}), w=g2.list.find(g=>g.bl==='WHLC036AB12345');
+  ok(/is updated/.test(g2.message) && w.etaText==='Dec 20, 2026' && w.vessel==='WAN HAI 316' && w.voyage==='S123', 'the details of a BL can be changed');
+  throws(()=>brokerShipEdit(sk.token,ids,{remove:true}), /already has its gate pass, so the BL stays/, 'a BL with a gate pass released cannot be removed');
+  const g3=brokerShipEdit(sk.token,[id3],{remove:true});
+  ok(/is removed/.test(g3.message) && !g3.list.some(g=>g.bl==='WHLC036AB12345') && BSR().find(r=>r[BH('BS ID')]===id3)[BH('STATUS')]==='REMOVED', 'a BL without a gate pass can be removed (the rows stay, marked REMOVED)');
+  // the page
+  { const pg=trackPage_('','BROKER'), ps=trackPage_('','SHIPPER');
+    ok(/data-t="s">Shipments<\/button><button type="button" data-t="c"/.test(pg) && /window\.shipView/.test(pg) && /brokerSaveShipment/.test(pg) && !/data-t="s"/.test(ps) && !/brokerShipments/.test(ps), '2C Broker has the Shipments tab first; 2C Shipper has none');
+    BROKER_SHIP=false;
+    ok(!/data-t="s"/.test(trackPage_('','BROKER')) && !boardShipments(adm.token).brokers, 'BROKER_SHIP = false: no tab, nothing on the board');
+    throws(()=>brokerShipments(sk.token), /not open on 2C Broker yet/, 'and the tab cannot be read');
+    BROKER_SHIP=true; }
   restore();
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

@@ -120,6 +120,16 @@
     .dr-sub { font-size:10px; font-weight:800; color:var(--muted); letter-spacing:.1em; }
     .dr-x { width:32px; height:32px; border:0; border-radius:9px; background:#fdecec; color:var(--brand2); font-weight:800; cursor:pointer; flex:none; }
     .dr-group { font-size:10.5px; font-weight:800; color:var(--muted); letter-spacing:.14em; padding:12px 8px 4px; }
+    /* update 75: each group of the menu opens and closes; a closed group shows the sum of the numbers under it */
+    .drawer button.dr-group { display:flex; align-items:center; gap:6px; width:100%; border:0; background:none; cursor:pointer; text-align:left; font-family:inherit; border-radius:8px; }
+    .drawer button.dr-group:hover { color:var(--ink); background:#fdf2f2; }
+    .drawer button.dr-group:focus-visible { outline:2px solid var(--brand2); outline-offset:1px; }
+    .dr-group .dr-gl { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .dr-chev { display:inline-block; transition:transform .18s; letter-spacing:0; font-size:12px; }
+    .dr-sec.shut .dr-chev { transform:rotate(-90deg); }
+    .dr-items { display:flex; flex-direction:column; gap:2px; }
+    .dr-sec.shut .dr-items { display:none; }
+    .drawer .dr-gn { letter-spacing:0; }
     .drawer button[data-go], .drawer a.dr-link { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; border-radius:12px; padding:7px 8px; font:inherit; text-align:left; cursor:pointer; color:var(--ink); text-decoration:none; }
     .drawer .ic { width:34px; height:34px; border-radius:10px; background:#fdecec; display:grid; place-items:center; font-size:17px; flex:none; }
     .drawer .tx { display:flex; flex-direction:column; min-width:0; flex:1; }
@@ -902,44 +912,53 @@
       <div class="grow"><div class="dr-title">2C OFFICE BOARD</div><div class="dr-sub">CRYSTAL TRUCKING</div></div>
       <button class="dr-x" id="menuClose" aria-label="Close menu">✕</button>
     </div>
-    <div class="dr-group">OVERVIEW</div>
-    <button data-go="stats"><span class="ic">📈</span><span class="tx"><b>Analytics</b><small>Moves, tractors, drivers, what to improve</small></span></button>
-    <div class="dr-group">OPERATIONS</div>
-    <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
-    <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
-    <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Chassis</b><small>Where each trailer chassis is, and on which tractor</small></span></button>
-    <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planning</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
-    <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
-    <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
-    <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Shipments</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
-    <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
-    <button data-go="yard" id="navYard" hidden><span class="ic">🏗️</span><span class="tx"><b>Container yard</b><small>TCSI: lift-off and lift-on by the checker · CY charges</small></span></button>
-    <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
-    <button data-go="pod"><span class="ic">📦</span><span class="tx"><b>Deliveries</b><small>Proof of delivery for each drop</small></span></button>
-    <button data-go="por" id="navPor" hidden><span class="ic">📄</span><span class="tx"><b>Proof of return</b><small>Signed papers handed back</small></span></button>
-    <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
-    <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
-    <button data-go="duty" id="navDuty" hidden><span class="ic">🕘</span><span class="tx"><b>Duty &amp; tasks</b><small>Office attendance and tasks</small></span><i class="n" id="nDuty" hidden></i></button>
-    <div class="dr-group">MONEY</div>
-    <button data-go="ca" data-perm="money"><span class="ic">💵</span><span class="tx"><b>Cash advance</b><small>Requests from drivers</small></span><i class="n" id="nCa" hidden></i></button>
-    <button data-go="payroll" data-perm="money"><span class="ic">💰</span><span class="tx"><b>Payroll</b><small>Payslips, release, withdrawals</small></span><i class="n" id="nPay" hidden></i></button>
-    <button data-go="disb" data-perm="money" id="navDisb"><span class="ic">💸</span><span class="tx"><b>Disbursements</b><small>Money given out, fund, liquidation</small></span></button>
-    <button data-go="billing" data-perm="money" id="navBilling"><span class="ic">🧮</span><span class="tx"><b>Billing</b><small>Unbilled moves, statements of account</small></span></button>
-    <button data-go="accts" data-perm="money" id="navAccts" hidden><span class="ic">💳</span><span class="tx"><b>Portal accounts</b><small id="navAcctsSub">Payments from brokers · e-wallets · client log-ins</small></span></button>
-    <button data-go="mgmt" data-perm="money" id="navMgmt"><span class="ic">🏢</span><span class="tx"><b>Management fee</b><small>Fee per move, payments, balance</small></span></button>
-    <div class="dr-group">REPORTS</div>
-    <button data-go="week"><span class="ic">📊</span><span class="tx"><b>Weekly summary</b><small>Moves, turnaround, budget per driver</small></span></button>
-    <button data-go="score" id="navScore"><span class="ic">🏅</span><span class="tx"><b>Driver scorecard</b><small>One page per driver for the month</small></span></button>
-    <button data-go="fuel"><span class="ic">⛽</span><span class="tx"><b>Fuel</b><small>Liters, km per liter, cost per tractor</small></span></button>
-    <button data-go="wait"><span class="ic">⏱️</span><span class="tx"><b>Waiting time</b><small>Hours at consignees and pickups</small></span></button>
-    <div class="dr-group">SETUP</div>
-    <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
-    <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
-    <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
-    <button data-go="check" data-perm="check"><span class="ic">✅</span><span class="tx"><b>Check</b><small>Is DATABASE 2C set up right</small></span></button>
-    <button data-go="log" data-perm="check"><span class="ic">📜</span><span class="tx"><b>Activity log</b><small>Who did what on the board</small></span></button>
-    <a class="dr-link" id="lnkAdmin" target="_blank" rel="noopener" hidden><span class="ic">🗂️</span><span class="tx"><b>2C admin site ↗</b><small>Manpower, users, truck assignment</small></span></a>
-    <a class="dr-link" id="lnkMm" target="_blank" rel="noopener" hidden><span class="ic">🔧</span><span class="tx"><b>MyMekaniko ↗</b><small>PMS and job orders</small></span></a>
+    <div class="dr-sec" data-sec="ops"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-ops"><span class="dr-gl">OPERATION</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-ops">
+      <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
+      <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
+      <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Chassis</b><small>Where each trailer chassis is, and on which tractor</small></span></button>
+      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planning</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
+      <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
+      <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
+      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Shipments</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
+      <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
+      <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
+      <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
+      <button data-go="duty" id="navDuty" hidden><span class="ic">🕘</span><span class="tx"><b>Duty &amp; tasks</b><small>Office attendance and tasks</small></span><i class="n" id="nDuty" hidden></i></button>
+    </div></div>
+    <div class="dr-sec" data-sec="yard"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-yard"><span class="dr-gl">CONTAINER YARD</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-yard">
+      <button data-go="yard" id="navYard" hidden><span class="ic">🏗️</span><span class="tx"><b>Container yard</b><small>TCSI: lift-off and lift-on by the checker · CY charges</small></span></button>
+      <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
+    </div></div>
+    <div class="dr-sec" data-sec="fin"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-fin"><span class="dr-gl">FINANCE</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-fin">
+      <button data-go="ca" data-perm="money"><span class="ic">💵</span><span class="tx"><b>Cash advance</b><small>Requests from drivers</small></span><i class="n" id="nCa" hidden></i></button>
+      <button data-go="payroll" data-perm="money"><span class="ic">💰</span><span class="tx"><b>Payroll</b><small>Payslips, release, withdrawals</small></span><i class="n" id="nPay" hidden></i></button>
+      <button data-go="disb" data-perm="money" id="navDisb"><span class="ic">💸</span><span class="tx"><b>Disbursements</b><small>Money given out, fund, liquidation</small></span></button>
+      <button data-go="billing" data-perm="money" id="navBilling"><span class="ic">🧮</span><span class="tx"><b>Billing</b><small>Unbilled moves, statements of account</small></span></button>
+      <button data-go="accts" data-perm="money" id="navAccts" hidden><span class="ic">💳</span><span class="tx"><b>Portal accounts</b><small id="navAcctsSub">Payments from brokers · e-wallets · client log-ins</small></span></button>
+      <button data-go="mgmt" data-perm="money" id="navMgmt"><span class="ic">🏢</span><span class="tx"><b>Management fee</b><small>Fee per move, payments, balance</small></span></button>
+    </div></div>
+    <div class="dr-sec" data-sec="pod"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-pod"><span class="dr-gl">POD (PROOF OF DELIVERY)</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-pod">
+      <button data-go="pod"><span class="ic">📦</span><span class="tx"><b>Deliveries</b><small>Proof of delivery for each drop</small></span></button>
+      <button data-go="por" id="navPor" hidden><span class="ic">📄</span><span class="tx"><b>Proof of return</b><small>Signed papers handed back</small></span></button>
+    </div></div>
+    <div class="dr-sec" data-sec="rep"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-rep"><span class="dr-gl">REPORTS</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-rep">
+      <button data-go="week"><span class="ic">📊</span><span class="tx"><b>Weekly summary</b><small>Moves, turnaround, budget per driver</small></span></button>
+      <button data-go="score" id="navScore"><span class="ic">🏅</span><span class="tx"><b>Driver scorecard</b><small>One page per driver for the month</small></span></button>
+      <button data-go="fuel"><span class="ic">⛽</span><span class="tx"><b>Fuel</b><small>Liters, km per liter, cost per tractor</small></span></button>
+      <button data-go="wait"><span class="ic">⏱️</span><span class="tx"><b>Waiting time</b><small>Hours at consignees and pickups</small></span></button>
+    </div></div>
+    <div class="dr-sec" data-sec="set"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-set"><span class="dr-gl">SETUP</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-set">
+      <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
+      <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
+      <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
+      <button data-go="check" data-perm="check"><span class="ic">✅</span><span class="tx"><b>Check</b><small>Is DATABASE 2C set up right</small></span></button>
+      <button data-go="log" data-perm="check"><span class="ic">📜</span><span class="tx"><b>Activity log</b><small>Who did what on the board</small></span></button>
+      <a class="dr-link" id="lnkAdmin" target="_blank" rel="noopener" hidden><span class="ic">🗂️</span><span class="tx"><b>2C admin site ↗</b><small>Manpower, users, truck assignment</small></span></a>
+      <a class="dr-link" id="lnkMm" target="_blank" rel="noopener" hidden><span class="ic">🔧</span><span class="tx"><b>MyMekaniko ↗</b><small>PMS and job orders</small></span></a>
+    </div></div>
+    <div class="dr-sec" data-sec="ana"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-ana"><span class="dr-gl">ANALYTICS</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-ana">
+      <button data-go="stats"><span class="ic">📈</span><span class="tx"><b>Analytics</b><small>Moves, tractors, drivers, what to improve</small></span></button>
+    </div></div>
     <div class="dr-foot"><span class="grow" id="drWho"></span><button class="btn sm ghost" id="logoutBtn">Log out</button></div>
   </nav>
   <div class="bell-bg" id="bellBg" hidden></div>
@@ -1087,6 +1106,11 @@
         <div class="note" id="spIncErr" hidden></div>
         <div class="note" id="spDue" hidden></div>
         <div class="muted" id="spIncMsg"></div>
+      </div>
+      <div class="card" id="spBrkCard" hidden>
+        <div class="row" style="flex-wrap:wrap"><h3 class="grow">Coming from brokers <span class="muted" id="spBrkCount"></span></h3></div>
+        <p class="sub">The containers that the brokers entered on <b>2C Broker</b> and whose gate pass is not released yet, with the status the broker gave each. Once the broker releases the gate pass, the container is on the Available list below, ready for Dispatch.</p>
+        <div class="scroll" id="spBrkList"></div>
       </div>
       <div class="card" id="spAvCard">
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Available <span class="muted" id="spCount"></span></h3>
@@ -2134,7 +2158,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 74;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 75;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2306,6 +2330,7 @@ function go(tab) {
   if (!b || b.hidden) return false;
   B.tab = b.getAttribute("data-go");
   Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function(x) { x.classList.toggle("on", x === b); });
+  var gsec = b.closest ? b.closest(".dr-sec") : null; if (gsec && gsec.classList.contains("shut")) navOpen(gsec.getAttribute("data-sec"), true, false);
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== B.tab; });
   $("sbIcon").textContent = b.querySelector(".ic").textContent; $("sbTitle").textContent = b.querySelector(".tx b").textContent; $("sbDesc").textContent = b.querySelector(".tx small").textContent;
   menu(false); menuCount();
@@ -2348,7 +2373,38 @@ function menuCount() {
     var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden && b.getAttribute("data-go") !== B.tab) n += Number(i.textContent) || 0;
   });
   $("sbCount").hidden = !n; $("sbCount").textContent = n;
+  navCounts();
 }
+/* The groups of the menu (update 75). A group opens when it holds the screen that is open, or when it was left open on this computer
+   (localStorage 2c_board_nav). A click on the title opens or closes it. */
+var NAV_KEY = "2c_board_nav";
+function navState() { try { return JSON.parse(localStorage.getItem(NAV_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function navOpen(sec, open, save) {
+  var g = document.querySelector('#nav .dr-sec[data-sec="' + sec + '"]');
+  if (!g) return;
+  g.classList.toggle("shut", !open);
+  g.querySelector(".dr-group").setAttribute("aria-expanded", open ? "true" : "false");
+  if (save) { var st = navState(); st[sec] = open ? 1 : 0; try { localStorage.setItem(NAV_KEY, JSON.stringify(st)); } catch (e) {} }
+  navCounts();
+}
+function navInit() {
+  var st = navState();
+  Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
+    var k = g.getAttribute("data-sec"), cur = g.querySelector('button[data-go="' + B.tab + '"]');
+    navOpen(k, !!window.__navAllOpen || (!!cur && !cur.hidden) || st[k] === 1, false);
+  });
+}
+function navCounts() {
+  Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
+    var n = 0;
+    Array.prototype.forEach.call(g.querySelectorAll(".dr-items > button[data-go]"), function(b) { var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden) n += Number(i.textContent) || 0; });
+    var gn = g.querySelector(".dr-gn"); gn.hidden = !n || !g.classList.contains("shut"); gn.textContent = n;
+  });
+}
+document.getElementById("nav").addEventListener("click", function(e) {
+  var t = e.target.closest ? e.target.closest("button.dr-group") : null, g = t ? t.closest(".dr-sec") : null;
+  if (g) navOpen(g.getAttribute("data-sec"), g.classList.contains("shut"), true);
+});
 // What this account may do comes from its account type in the USERNAME tab (BOARD_ROLES in Code.gs). The server checks it again on every action.
 function can(p) { return !!(B.data && B.data.perms && B.data.perms.indexOf(p) > -1); }
 function applyPerms() {
@@ -2379,12 +2435,11 @@ function applyPerms() {
   $("linkBtn").hidden = !!(yd && yd.only);
   var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
   if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(b.getAttribute("data-go")) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
-  // a group title with nothing under it is hidden
-  Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-group"), function(g) {
-    var any = false, el = g.nextElementSibling;
-    while (el && !el.classList.contains("dr-group") && !el.classList.contains("dr-foot")) { if (!el.hidden) any = true; el = el.nextElementSibling; }
-    g.hidden = !any;
+  // a group with nothing under it is hidden
+  Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
+    g.hidden = !Array.prototype.some.call(g.querySelectorAll(".dr-items > button[data-go], .dr-items > a.dr-link"), function(el) { return !el.hidden; });
   });
+  navInit();
   $("chatFab").hidden = !can("chat"); if (!can("chat")) toggleChat(false);
   $("dpFormCard").hidden = !can("dispatch");
   var planOn = !!(B.data && B.data.plan);            // TRIP_QUEUE in Code.gs: one trip at a time, so planning and dispatch are two screens
@@ -2766,7 +2821,7 @@ function samePlace(a, b) {
   return dpNo(a) === dpNo(b) || f(a) === b || f(b) === a;
 }
 // A loaded container of the office's Incoming sheet: it waits at its port
-function dpInc(x) { return !!x && x.kind !== "EMPTY" && x.source === "INCOMING"; }
+function dpInc(x) { return !!x && x.kind !== "EMPTY" && (x.source === "INCOMING" || x.source === "BROKER"); }      // waits at its port (the Incoming sheet, or 2C Broker since update 75)
 // A storage or demurrage day that is near: the server sends the days left only when it is time to warn (0 = today, below 0 = expired)
 function dueNum(days) { return typeof days === "number"; }
 function dueTxt(days, late) { return !dueNum(days) ? (late ? " (expired)" : "") : days < 0 ? " (expired)" : days === 0 ? " (today)" : " (" + days + (days === 1 ? " day" : " days") + " left)"; }
@@ -6773,6 +6828,17 @@ function renderShip() {
   if (!bud || pre) SP.bud = "ALL";
   Array.prototype.forEach.call($("spBudSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-b") === SP.bud); });
   $("spReport").textContent = d.report ? (d.report.of || d.report.file || "") + (d.report.at ? " · uploaded " + d.report.at + (d.report.by ? " by " + d.report.by : "") : "") : "No report uploaded yet";
+  // update 75: the containers of the brokers before their gate pass
+  var bk = d.brokers || null;
+  $("spBrkCard").hidden = !(bk && bk.n);
+  if (bk && bk.n) {
+    $("spBrkCount").textContent = "· " + bk.n;
+    $("spBrkList").innerHTML = '<table><tr><th>Container</th><th>Size</th><th>BL no.</th><th>Broker → client</th><th>Consignee</th><th>Port</th><th>ETA</th><th>Status</th></tr>' + bk.list.map(function(x) {
+      return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b></td><td class="nw">' + (x.size ? esc(x.size) + "'" : '—') + '</td><td>' + esc(x.bl) + '</td><td>' + esc(x.broker) + (x.client ? ' → <b>' + esc(x.client) + '</b>' : '') + '</td>' +
+        '<td>' + esc(x.consignee || "—") + '</td><td>' + esc(dpShort(x.port || "") || "—") + '</td><td class="nw">' + esc(x.eta || "—") + '</td>' +
+        '<td><span class="pill ' + (x.step >= bk.steps - 2 ? 'ok' : 'info') + '">' + esc(x.status) + '</span><div class="muted">' + esc(x.at) + ' · step ' + (x.step + 1) + ' of ' + bk.steps + '</div></td></tr>';
+    }).join("") + '</table>';
+  }
   // the office's Incoming sheet: what the last reading said
   $("spIncCard").hidden = !inc;
   if (inc) {
@@ -6814,7 +6880,7 @@ function renderShip() {
   var shown = d.available.filter(function(x) {
     return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.size === "ALL" || String(x.size) === SP.size) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking].join(" ").toUpperCase().indexOf(q) > -1);
   });
-  var fromSheet = function(x) { return x.source === "INCOMING"; };
+  var fromSheet = function(x) { return x.source === "INCOMING"; }, fromBrk = function(x) { return x.source === "BROKER"; };
   $("spCount").textContent = d.available.length ? "· " + (shown.length === d.available.length ? shown.length : shown.length + " of " + d.available.length) : "";
   $("spClear").hidden = !canD || !d.available.some(function(x) { return !fromSheet(x); });
   // the ticked containers: only those that still wait
@@ -6843,6 +6909,7 @@ function renderShip() {
           : '<div>from <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
         (gate ? '<div>' + gate + '</div>' : '') + (who ? '<div>' + who + '</div>' : '');
     }
+    else if (fromBrk(x)) mv = '<div>from <b>' + esc(x.pickup || x.port || "—") + '</b></div><div>Broker: <b>' + esc(x.broker || "—") + '</b>' + (x.bl ? ' · BL ' + esc(x.bl) : '') + (x.item ? ' · ' + esc(x.item) : '') + '</div>' + about;      // update 75: from 2C Broker, its gate pass released
     else if (x.ask) mv = '<div>Port → Tala or Tala → Warehouse (delivery): chosen on Dispatch</div>' + about;
     else if (x.needPort) mv = '<div class="muted">The port is chosen on Dispatch.</div>' + about;
     else if (incoming) mv = '<div>from <b>' + esc(x.pickup || "—") + '</b></div>' + about;
@@ -6850,7 +6917,7 @@ function renderShip() {
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
     var tag = empty ? '<span class="pill EMPTY">Outgoing</span><div class="sp-way">Tala → Destination</div>'
       : incoming ? '<span class="pill LOADED">Incoming</span><div class="sp-way">Port → Tala</div>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
-    when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : fromSheet(x) && x.storage ? 'Storage ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
+    when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
     if (x.booking) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td>' + (empty ? 'Empty' : 'Loaded') + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + '</td><td class="sp-mv">' + mv + '</td>' +
@@ -6858,7 +6925,8 @@ function renderShip() {
       '<td class="nw">' + when + '</td>' + (bud ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
-        : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') : canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '') + '</td></tr>';
+        : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
+        (fromBrk(x) ? '<span class="pill info" title="Entered by the broker on 2C Broker; its gate pass is released">2C Broker</span> ' : '') + (canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '')) + '</td></tr>';
   }).join("") + '</table>' : '<div class="empty">' + (d.available.length ? "Nothing fits the search." : "Nothing is waiting for a tractor. Upload the yard report to list what is available.") + '</div>';
   // which tab gives the days stored and the booking, and how many of the empties here it lists
   var og = d.outgoing || null, tabName = og ? '"<b>' + esc(og.tab) + '</b>"' : '';

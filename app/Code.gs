@@ -241,7 +241,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 74;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 75;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -253,6 +253,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 75, date: "Dec 15, 2026",
+    o: ["2C Broker: a first tab, Shipments. The broker adds a bill of lading: chooses the client and the consignee, uploads the BL (a photo or a PDF), checks the details read from it, and moves each container through its status: BL uploaded, Entry lodged, Duties paid, Released by customs, Gate pass released.",
+        "Shipments: a container whose gate pass the broker released joins the Available list (tagged 2C Broker) as a loaded container at its port, ready for Dispatch. The card Coming from brokers lists the containers still with the brokers, with their status and ETA.",
+        "2C Broker and 2C Shipper: a container that is still with the broker shows WITH THE BROKER and its status on the Containers list.",
+        "Menu: the screens are in groups that open and close: Operation, Container yard, Finance, POD (proof of delivery), Reports, Setup, Analytics."],
+    d: [] },
   { v: 74, date: "Dec 14, 2026",
     o: ["Budget not received: when a driver presses \"Wala akong natatanggap na budget\", a pop-up stays on the board of dispatch and the money accounts until someone presses Budget sent (it can record the budget sent again in Disbursements and reverse the earlier entry). The driver's trip is on hold until the driver confirms the budget.",
         "Disbursements: a trip budget the driver did not receive is marked NOT RECEIVED, with a Reverse button.",
@@ -982,6 +988,18 @@ var BROKER_OWN_PASSWORD = true;           // false → as before update 73: the 
 var PW_CHANGE_EMAIL = true;               // an email to the owner after a password is chosen (without the password)
 var PORTAL_TEAM = true;                   // the Users tab of 2C Broker and 2C Shipper
 var PORTAL_TEAM_MAX = 20;                 // users a broker or a client may add
+// update 75 (MANU, Dec 14: "for brokers step 1-select client step 2-select Consignee step 3-they will upload the bill of lading so the system must
+// get and record the details step 4-will update the status of the container from when the Bill of Lading is uploaded until the Gatepass from the
+// nominated port is released because after that, the trucking will be next to update"): 2C Broker gets a first tab, Shipments. Kept in the tab
+// BROKER SHIPMENTS. false = the tab is not shown and nothing is written.
+var BROKER_SHIP = true;
+// The statuses a broker gives each container, in order. The first is given when the BL is saved; at the last the container goes on the Shipments
+// list of the board, as a loaded container that waits at its port, and 2C trucking takes over. The words can change; keep the gate pass last.
+var BROKER_SHIP_STEPS = ["BL uploaded", "Entry lodged", "Duties paid", "Released by customs", "Gate pass released"];
+var BROKER_SHIP_MAX = 40;                 // containers in one bill of lading
+var BROKER_SHIP_DAYS = 45;                // a BL whose containers all had their gate pass stays on the tab this many days after the last one
+var BROKER_BL_READ = true;                // the BL (a photo or a PDF) is read by Google Drive and the fields are filled in; the broker checks them before saving
+var BROKER_BL_REQUIRED = true;            // a new shipment needs the file of its bill of lading
 var SHIPPER_WAREHOUSES = true;            // the Warehouses tab of 2C Shipper and the delivery address of each container
 var WH_MAX = 30;                          // warehouses of one client
 var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago than this no longer counts (container numbers come back)
@@ -4192,11 +4210,26 @@ function trackFor_(key, sess) {
     shipAll.forEach(function(q) {
       if (q.kind !== "LOADED" || moving[q.containerNo] || shipState_(q, dmap) !== "AVAILABLE" || !shipMine(q)) return;
       moving[q.containerNo] = 1;
-      var yard = q.source !== "INCOMING", place = yard ? TALA_YARD_NAME : (portOf_(q.port) || q.port || "the port"), ms = q.addedAt instanceof Date ? q.addedAt.getTime() : now;
+      var yard = !atPort_(q), place = yard ? TALA_YARD_NAME : (portOf_(q.port) || q.port || "the port"), ms = q.addedAt instanceof Date ? q.addedAt.getTime() : now;
       var words = "At " + short_(place) + ", waiting for its trip", at = fmt_(new Date(ms), "MMM d, h:mm a");
       list.push({ containerNo: q.containerNo, containerNo2: "", size: q.size, from: short_(place), to: short_(up_(q.dest) || up_(q.consignee)), to2: "", stage: 0, done: false, port: true, yard: yard,
         words: words, at: at, ms: ms, out: "", plate: "", cons: broker ? txt_(up_(q.consignee) || up_(q.client), 80) : "", line: txt_(up_(q.line), 40),
         steps: [{ at: at, words: words, stage: 0 }], _wh: false, _cargo: "LOADED" });
+    });
+  }
+  // update 75: the containers a broker entered on 2C Broker that have no gate pass yet: with the broker, at (or on the way to) the port
+  if (bsOn_()) {
+    var seenB = {}, stp = bsSteps_(), lastS = stp.length - 1;
+    list.forEach(function(x) { if (!x.done) { seenB[normKey_(x.containerNo)] = 1; if (x.containerNo2) seenB[normKey_(x.containerNo2)] = 1; } });
+    bsRows_().forEach(function(r) {
+      if (r.removed || r.step >= lastS || !r.containerNo || seenB[r.containerNo]) return;
+      if (!(broker ? ((sess && sess.kind !== "CLIENT" && bsMine_(sess, r)) || mine(r.broker)) : (mine(r.client) || mineByPlace(r.consignee, "")))) return;
+      seenB[r.containerNo] = 1;
+      var place = portOf_(r.port) || r.port || "the port", ms = r.statusAt ? r.statusAt.getTime() : now, at = fmt_(new Date(ms), "MMM d, h:mm a");
+      var words = "With the broker: " + stp[r.step] + (r.eta && r.eta.getTime() > now - 86400000 ? " · ETA " + fmt_(r.eta, "MMM d") : "");
+      list.push({ containerNo: r.containerNo, containerNo2: "", size: r.size, from: short_(place), to: short_(r.consignee), to2: "", stage: 0, done: false, port: true, customs: true,
+        words: words, at: at, ms: ms, out: "", plate: "", cons: broker ? txt_(r.consignee || r.client, 80) : "", line: txt_(r.line, 40), bl: r.bl,
+        steps: r.hist.map(function(h) { return { at: clean_(h.t), words: (stp[h.s] || clean_(h.l)) + (h.n && broker ? " · " + clean_(h.n) : ""), stage: 0 }; }), _wh: false, _cargo: "LOADED" });      // the broker's notes: on the broker's page only
     });
   }
   // update 73 (SHIPPER_WAREHOUSES): the warehouse the client chose for each loaded container, and whether it can still change it
@@ -5022,8 +5055,696 @@ function boardClientTrack(token, name, action, kind) {
 }
 // The page itself. It is built here, so that there is no third file to add in the Apps Script editor.
 // The accounts on the tracking page (update 66): the first sign-in of a client, and the Billing, CY charges and E-wallet tabs of a broker
+/* ------------------------------------------------------------------ */
+/* Update 75 (MANU, Dec 14): the shipments of a broker on 2C Broker.   */
+/* "step 1-select client step 2-select Consignee step 3-they will      */
+/* upload the bill of lading so the system must get and record the     */
+/* details step 4-will update the status of the container from when    */
+/* the Bill of Lading is uploaded until the Gatepass from the          */
+/* nominated port is released because after that, the trucking will   */
+/* be next to update". One row of the tab BROKER SHIPMENTS for each    */
+/* container. At the last status (Gate pass released) the container    */
+/* goes on the Shipments list of the board (SOURCE BROKER): a loaded   */
+/* container that waits at its port, as one of the Incoming sheet.     */
+/* ------------------------------------------------------------------ */
+var BS_SHEET = "BROKER SHIPMENTS";
+var BS_HEADERS = ["ADDED AT", "BS ID", "BL NO.", "BROKER ID", "BROKER", "CLIENT", "CONSIGNEE", "CONTAINER NO.", "SIZE", "SEAL NO.", "SHIPPING LINE",
+  "VESSEL", "VOYAGE", "PORT", "ETA", "ITEM", "WEIGHT", "BL FILE", "STATUS", "STATUS AT", "HISTORY", "GATE PASS FILE", "STORAGE VALIDITY",
+  "SHIPMENT ID", "ADDED BY", "UPDATED AT", "UPDATED BY", "REMARKS"];
+var BSC = {}; BS_HEADERS.forEach(function(h, i) { BSC[h] = i; });
+function bsOn_() { return !!(BROKER_SHIP && TRACK_ON && brokerLoginOn_()); }
+// A row of Shipments made from a broker's container waits at its port, as a container of the Incoming sheet does
+function atPort_(s) { return !!s && (s.source === "INCOMING" || s.source === "BROKER"); }
+function bsSteps_() { var l = (BROKER_SHIP_STEPS || []).map(function(x) { return txt_(x, 40); }).filter(Boolean); return l.length >= 2 ? l : ["BL uploaded", "Gate pass released"]; }
+function bsStepOf_(status) { var k = up_(status), l = bsSteps_(); for (var i = 0; i < l.length; i++) if (up_(l[i]) === k) return i; return -1; }
+function bsRows_() {
+  var sh = tab_(BS_SHEET), out = [], steps = bsSteps_(), last = steps.length - 1;
+  if (!sh || sh.getLastRow() < 2) return out;
+  var d = function(x) { return x instanceof Date ? x : null; };
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(BS_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    var id = clean_(v[BSC["BS ID"]]), hist = [];
+    if (!id) return;
+    try { hist = JSON.parse(clean_(v[BSC["HISTORY"]]) || "[]"); } catch (e) { hist = []; }
+    var st = up_(v[BSC["STATUS"]]), step = st === "REMOVED" ? -1 : bsStepOf_(st);
+    if (step < 0 && st !== "REMOVED") step = /GATE/.test(st) ? last : 0;      // a status renamed in BROKER_SHIP_STEPS since
+    out.push({ row: i + 2, id: id, addedAt: d(v[BSC["ADDED AT"]]), bl: clean_(v[BSC["BL NO."]]), brokerId: clean_(v[BSC["BROKER ID"]]), broker: up_(v[BSC["BROKER"]]),
+      client: up_(v[BSC["CLIENT"]]), consignee: up_(v[BSC["CONSIGNEE"]]), containerNo: normKey_(v[BSC["CONTAINER NO."]]), size: clean_(v[BSC["SIZE"]]).replace(/\D/g, "").slice(0, 2),
+      seal: clean_(v[BSC["SEAL NO."]]), line: up_(v[BSC["SHIPPING LINE"]]), vessel: up_(v[BSC["VESSEL"]]), voyage: up_(v[BSC["VOYAGE"]]), port: clean_(v[BSC["PORT"]]),
+      eta: d(v[BSC["ETA"]]), item: clean_(v[BSC["ITEM"]]), weight: clean_(v[BSC["WEIGHT"]]), file: clean_(v[BSC["BL FILE"]]), status: st, removed: st === "REMOVED", step: step,
+      statusAt: d(v[BSC["STATUS AT"]]), hist: Array.isArray(hist) ? hist : [], gate: clean_(v[BSC["GATE PASS FILE"]]), storage: d(v[BSC["STORAGE VALIDITY"]]),
+      shipId: clean_(v[BSC["SHIPMENT ID"]]), addedBy: clean_(v[BSC["ADDED BY"]]), updatedAt: d(v[BSC["UPDATED AT"]]), updatedBy: clean_(v[BSC["UPDATED BY"]]), remarks: clean_(v[BSC["REMARKS"]]) });
+  });
+  return out;
+}
+// One read and one write for a row
+function bsSet_(sh, row, f) {
+  var r = sh.getRange(row, 1, 1, BS_HEADERS.length), v = r.getValues()[0];
+  Object.keys(f).forEach(function(h) { if (BSC[h] !== undefined) v[BSC[h]] = f[h]; });
+  r.setValues([v]);
+}
+function bsSess_(token) {
+  var s = brokerSession_(token);
+  if (s.kind === "CLIENT") throw new Error("Session expired. Sign in again.");
+  if (!bsOn_()) throw new Error("Shipments are not open on 2C Broker yet. Ask 2C Crystal Trucking.");
+  return s;
+}
+function bsOwner_(s) { return String(s.id || clientKey_(s.name)); }
+function bsMine_(s, r) { return r.brokerId ? r.brokerId === s.id : clientKey_(r.broker) === clientKey_(s.name); }
+// The clients of the brokerage in the 2C calculator (tab Clients, its Broker ID)
+function bsClients_(s) {
+  var seen = {}, out = [];
+  calcBook_().clients.forEach(function(c) { var k = clientKey_(c.name); if (c.brokerId && c.brokerId === s.id && k && !seen[k]) { seen[k] = 1; out.push(c.name); } });
+  return out.sort();
+}
+// The consignees each client had: on the broker's earlier shipments, and on the Shipments list of 2C
+function bsConsignees_(s, rows, clients) {
+  var by = {}, ck = {};
+  clients.forEach(function(c) { ck[clientKey_(c)] = c; });
+  var add = function(cl, cn) { var k = clientKey_(cl); cn = txt_(up_(cn), 120); if (!k || cn.length < 2) return; var l = by[k] = by[k] || []; if (l.indexOf(cn) < 0 && l.length < 40) l.push(cn); };
+  rows.forEach(function(r) { if (bsMine_(s, r) && !r.removed) add(r.client, r.consignee); });
+  try { shipRows_(3000).forEach(function(q) { if (q.client && q.consignee && ck[clientKey_(q.client)]) add(q.client, q.consignee); }); } catch (e) {}
+  var out = {};
+  Object.keys(by).forEach(function(k) { out[ck[k] || k] = by[k].slice().sort(); });
+  return out;
+}
+// What 2C trucking does with a container whose gate pass was released: { words, locked } (locked: with a tractor or done, so its status stays)
+function bsTruck_(r, ships, dmap) {
+  var q = r.shipId ? ships.filter(function(x) { return x.id === r.shipId; })[0] : null;
+  if (!q) return { words: SHIPMENTS_ON ? "Sent to 2C Crystal Trucking" : "", locked: false };
+  var st = shipState_(q, dmap);
+  return { words: st === "AVAILABLE" ? "2C trucking: waiting for a tractor" : st === "ASSIGNED" ? "2C trucking: a tractor is assigned" : st === "RUNNING" ? "2C trucking: on the move"
+    : st === "DONE" ? "2C trucking: done" : "Taken off the 2C trucking list", locked: st === "ASSIGNED" || st === "RUNNING" || st === "DONE" };
+}
+// The Shipments tab of a broker: its BLs, newest first; a BL whose containers all have their gate pass stays BROKER_SHIP_DAYS after the last one
+function bsData_(s, message) {
+  var rows = bsRows_(), steps = bsSteps_(), last = steps.length - 1, clients = bsClients_(s), now = Date.now(), keep = BROKER_SHIP_DAYS * 86400000, ships = [], dmap = {};
+  try { ships = shipRows_(4000); dmap = shipDispatches_(); } catch (e) {}
+  var groups = {}, order = [];
+  rows.forEach(function(r) {
+    if (!bsMine_(s, r) || r.removed) return;
+    var k = r.bl + "|" + clientKey_(r.client), g = groups[k];
+    if (!g) {
+      g = groups[k] = { bl: r.bl, client: r.client, consignee: r.consignee, line: r.line, vessel: r.vessel, voyage: r.voyage, port: portOf_(r.port) || r.port,
+        eta: r.eta ? fmt_(r.eta, "yyyy-MM-dd") : "", etaText: r.eta ? fmt_(r.eta, "MMM d, yyyy") : "", item: r.item, weight: r.weight, file: !!r.file, remarks: r.remarks,
+        added: when_(r.addedAt), addedMs: r.addedAt ? r.addedAt.getTime() : 0, by: r.addedBy, containers: [], lastMs: 0 };
+      order.push(k);
+    }
+    var tr = r.step === last ? bsTruck_(r, ships, dmap) : { words: "", locked: false };
+    g.lastMs = Math.max(g.lastMs, r.statusAt ? r.statusAt.getTime() : 0);
+    g.containers.push({ id: r.id, no: r.containerNo, size: r.size, seal: r.seal, step: r.step, status: steps[r.step] || r.status, at: when_(r.statusAt), gate: !!r.gate,
+      storage: r.storage ? fmt_(r.storage, "MMM d, yyyy") : "", truck: tr.words, locked: tr.locked,
+      hist: r.hist.slice(-15).map(function(h) { return { s: steps[h.s] || clean_(h.l), at: clean_(h.t), by: clean_(h.b), note: clean_(h.n) }; }) });
+  });
+  var list = order.map(function(k) { return groups[k]; }).filter(function(g) { return g.containers.some(function(c) { return c.step < last; }) || now - g.lastMs < keep; });
+  list.forEach(function(g) { g.done = g.containers.every(function(c) { return c.step === last; }); g.locked = g.containers.some(function(c) { return c.locked; }); g.gated = g.containers.some(function(c) { return c.step === last; }); });
+  list.sort(function(a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.addedMs - a.addedMs; });
+  var counts = steps.map(function() { return 0; });
+  list.forEach(function(g) { g.containers.forEach(function(c) { if (c.step >= 0) counts[c.step]++; }); });
+  return { ok: true, steps: steps, clients: clients, consignees: bsConsignees_(s, rows, clients), ports: incomingPorts_(), list: list.slice(0, 150), counts: counts,
+    max: BROKER_SHIP_MAX, read: !!BROKER_BL_READ, needFile: !!BROKER_BL_REQUIRED, broker: s.name, at: fmt_(new Date(), "MMM d, h:mm a"), message: message || "" };
+}
+function brokerShipments(token) { return bsData_(bsSess_(token), ""); }
+// The broker picked the BL: it is kept in Drive (as it came) and read. → { ok, file, fields, readErr }. The fields are only offered: the broker checks them.
+function brokerReadBl(token, f) {
+  var s = bsSess_(token);
+  f = f || {};
+  var data = String(f.data || ""), m = data.match(/^data:([^;]+);base64,(.*)$/), type = m ? m[1].toLowerCase() : "";
+  if (!m || !m[2]) throw new Error("Choose the photo or the PDF of the bill of lading.");
+  if (!/^image\/(jpeg|png|webp|gif)$|^application\/pdf$/.test(type)) throw new Error("The bill of lading must be a photo (JPG or PNG) or a PDF.");
+  if (m[2].length > 7 * 1024 * 1024) throw new Error("The file is too big. Use a file of up to 5 MB, or a photo of the bill of lading.");
+  var url = saveImage_({ data: data, type: type }, "BL " + up_(s.name) + " " + txt_(f.name, 60), true), fid = fileId_(url), fields = null, readErr = "";
+  try { CacheService.getScriptCache().put("2c_blf_" + fid, bsOwner_(s), 21600); } catch (e) {}
+  if (BROKER_BL_READ) {
+    try {
+      fields = blParse_(ocrText_({ data: data, type: type }));
+      if (fields.port) { var pp = portOf_(fields.port); fields.port = pp && incomingPorts_().indexOf(pp) > -1 ? pp : ""; }
+      if (!fields.found) readErr = "Nothing could be read from this file. Type the details from the bill of lading.";
+    } catch (e) {
+      fields = null; readErr = "The bill of lading could not be read just now. Type the details from it.";
+      try { Logger.log("BL reader: " + (e && e.message || e)); } catch (e2) {}
+    }
+  }
+  return { ok: true, file: fid, fields: fields, readErr: readErr };
+}
+function bsDate_(v, what) {
+  var t = clean_(v);
+  if (!t) return null;
+  var m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) throw new Error("Type the " + what + " as a date.");
+  return new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0);
+}
+function bsForget_(s, clients) {      // the tracking pages show the change at their next reading, not after TRACK_CACHE_SECONDS
+  try { var c = CacheService.getScriptCache(); c.remove(trackCacheKey_(s)); (clients || []).forEach(function(x) { if (x) c.remove("track_c_" + clientKey_(x).slice(0, 60)); }); } catch (e) {}
+}
+// A new shipment: p = { client, consignee, bl, line, vessel, voyage, port, eta, item, weight, file, containers: [{ no, size, seal }], remarks, anyway }
+function brokerSaveShipment(token, p) {
+  var s = bsSess_(token);
+  p = p || {};
+  var clients = bsClients_(s), client = up_(p.client), steps = bsSteps_();
+  if (clients.length) {
+    var hit = clients.filter(function(c) { return clientKey_(c) === clientKey_(client); })[0];
+    if (!hit) throw new Error("Choose the client from the list.");
+    client = hit;
+  } else if (clientKey_(client).length < 2) throw new Error("Type the name of the client.");
+  client = txt_(client, 120);
+  var consignee = txt_(up_(p.consignee), 120);
+  if (consignee.replace(/[^A-Z0-9]/g, "").length < 2) throw new Error("Choose or type the consignee.");
+  var bl = up_(p.bl).replace(/[^A-Z0-9\-\/]/g, "").slice(0, 30);
+  if (bl.replace(/[^A-Z0-9]/g, "").length < 4) throw new Error("Type the BL no. as the bill of lading gives it.");
+  var port = portOf_(p.port);
+  if (!port || incomingPorts_().indexOf(port) < 0) throw new Error("Choose the nominated port: " + incomingPortsText_() + ".");
+  var eta = bsDate_(p.eta, "ETA");
+  var seen = {}, cont = [], odd = [];
+  (Array.isArray(p.containers) ? p.containers : []).forEach(function(c) {
+    var no = normKey_(c && c.no);
+    if (!no || seen[no]) return;
+    seen[no] = 1;
+    if (!/^[A-Z]{4}\d{7}$/.test(no)) throw new Error(no + " is not a container number: 4 letters and 7 digits, for example MSKU1234565.");
+    if (containerCheck_(no)) odd.push(no);
+    var size = clean_(c.size).replace(/\D/g, "").slice(0, 2);
+    if (["20", "40", "45"].indexOf(size) < 0) throw new Error("Choose the size of " + no + ".");
+    cont.push({ no: no, size: size, seal: txt_(up_(c.seal), 30) });
+  });
+  if (!cont.length) throw new Error("Add the containers of the bill of lading.");
+  if (cont.length > BROKER_SHIP_MAX) throw new Error("One bill of lading can hold up to " + BROKER_SHIP_MAX + " containers here.");
+  if (odd.length && !p.anyway) throw new Error("Check " + odd.join(", ") + ": the last digit does not match the rest of the number. If it is right as typed, press Save again.");
+  var fid = clean_(p.file).replace(/[^\w-]/g, ""), fileUrl = "";
+  if (fid) {
+    var owner = null;
+    try { owner = CacheService.getScriptCache().get("2c_blf_" + fid); } catch (e) {}
+    if (owner !== bsOwner_(s)) throw new Error("Upload the bill of lading again.");
+    fileUrl = "https://drive.google.com/file/d/" + fid + "/view";
+  } else if (BROKER_BL_REQUIRED) throw new Error("Upload the photo or the PDF of the bill of lading.");
+  var msg = withLock_(function() {
+    var sh = ownSheet_(BS_SHEET, BS_HEADERS), rows = bsRows_(), last = steps.length - 1, now = new Date(), open = {}, ids = {};
+    rows.forEach(function(r) { ids[r.id] = 1; if (!r.removed && (r.step < last || (r.statusAt && now.getTime() - r.statusAt.getTime() < 30 * 86400000))) open[r.containerNo] = r; });
+    var dup = cont.filter(function(c) { return open[c.no]; });
+    if (dup.length) throw new Error(dup.map(function(c) { return c.no + " (BL " + open[c.no].bl + ")"; }).join(", ") + (dup.length === 1 ? " is" : " are") + " already on a shipment.");
+    var who = s.email || s.name, stamp = "BS-" + fmt_(now, "yyMMdd-HHmmss") + "-", seq = 0;
+    var nextId = function() { var id; do { id = stamp + ("00" + (++seq)).slice(-3); } while (ids[id]); ids[id] = 1; return id; };
+    var h0 = JSON.stringify([{ s: 0, l: steps[0], t: fmt_(now, "MMM d, h:mm a"), ms: now.getTime(), b: who }]);
+    var out = cont.map(function(c) {
+      var row = BS_HEADERS.map(function() { return ""; });
+      row[BSC["ADDED AT"]] = now; row[BSC["BS ID"]] = nextId(); row[BSC["BL NO."]] = bl; row[BSC["BROKER ID"]] = s.id || ""; row[BSC["BROKER"]] = up_(s.name);
+      row[BSC["CLIENT"]] = client; row[BSC["CONSIGNEE"]] = consignee; row[BSC["CONTAINER NO."]] = c.no; row[BSC["SIZE"]] = c.size; row[BSC["SEAL NO."]] = c.seal;
+      row[BSC["SHIPPING LINE"]] = txt_(up_(p.line), 60); row[BSC["VESSEL"]] = txt_(up_(p.vessel), 60); row[BSC["VOYAGE"]] = txt_(up_(p.voyage), 20); row[BSC["PORT"]] = port;
+      row[BSC["ETA"]] = eta || ""; row[BSC["ITEM"]] = txt_(p.item, 160); row[BSC["WEIGHT"]] = txt_(p.weight, 40); row[BSC["BL FILE"]] = fileUrl;
+      row[BSC["STATUS"]] = up_(steps[0]); row[BSC["STATUS AT"]] = now; row[BSC["HISTORY"]] = h0; row[BSC["ADDED BY"]] = who; row[BSC["UPDATED AT"]] = now; row[BSC["UPDATED BY"]] = who;
+      row[BSC["REMARKS"]] = txt_(p.remarks, 200);
+      return row;
+    });
+    sh.getRange(sh.getLastRow() + 1, 1, out.length, BS_HEADERS.length).setValues(out);
+    return "BL " + bl + " is saved with " + cont.length + " container" + (cont.length === 1 ? "" : "s") + ": " + steps[0] + ".";
+  });
+  try { logBoard_(up_(s.name), "BROKER SHIPMENT", "BL " + bl + " · " + client + " · " + cont.map(function(c) { return c.no; }).join(", ")); } catch (e) {}
+  bsForget_(s, [client]);
+  return bsData_(s, msg);
+}
+// The containers that had their gate pass go on the Shipments list of the board. A container already there (the Incoming sheet or the yard
+// report listed it) is not added twice: what the broker knows is written where that row has nothing. Called inside withLock_. → how many
+function bsToShip_(list, s, bsh) {
+  if (!SHIPMENTS_ON || !list.length) return 0;
+  var sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS), all = shipRows_(), dmap = shipDispatches_(), now = new Date(), open = {}, ids = {}, fresh = [], put = 0;
+  if (sh.getMaxColumns() < SHIP_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), SHIP_HEADERS.length - sh.getMaxColumns());
+  all.forEach(function(q) { ids[q.id] = 1; var st = shipState_(q, dmap); if (st === "AVAILABLE" || st === "ASSIGNED" || st === "RUNNING") open[q.containerNo] = q; });
+  var stamp = "SB-" + fmt_(now, "yyMMdd-HHmmss") + "-", seq = 0, nextId = function() { var id; do { id = stamp + ("00" + (++seq)).slice(-3); } while (ids[id]); ids[id] = 1; return id; };
+  list.forEach(function(r) {
+    var q = open[r.containerNo];
+    if (q && q.row) {
+      var f = {};
+      if (!clean_(q.broker)) f["BROKER"] = r.broker;
+      if (!clean_(q.client)) f["CLIENT"] = r.client;
+      if (!clean_(q.consignee)) f["CONSIGNEE"] = r.consignee;
+      if (!clean_(q.bl)) f["BL NO."] = r.bl;
+      if (!clean_(q.item) && r.item) f["ITEM"] = r.item;
+      if (!clean_(q.weight) && r.weight) f["WEIGHT"] = r.weight;
+      if (!q.storage && r.storage) f["STORAGE VALIDITY"] = r.storage;
+      if (Object.keys(f).length) shipSet_(sh, q.row, f);
+      bsSet_(bsh, r.row, { "SHIPMENT ID": q.id }); put++;
+      return;
+    }
+    if (q) { bsSet_(bsh, r.row, { "SHIPMENT ID": q.id }); put++; return; }      // two rows of the same container in one call
+    var id = nextId(), row = SHIP_HEADERS.map(function() { return ""; });
+    row[SHC["ADDED AT"]] = now; row[SHC["SHIPMENT ID"]] = id; row[SHC["KIND"]] = "LOADED"; row[SHC["CONTAINER NO."]] = r.containerNo; row[SHC["SIZE"]] = r.size;
+    row[SHC["SHIPPING LINE"]] = r.line; row[SHC["CONSIGNEE"]] = r.consignee; row[SHC["CLIENT"]] = r.client; row[SHC["REPORT OF"]] = "2C Broker"; row[SHC["STATUS"]] = "AVAILABLE";
+    row[SHC["ADDED BY"]] = "BROKER: " + up_(s.name); row[SHC["FILE"]] = "2C Broker · BL " + r.bl; row[SHC["UPDATED AT"]] = now; row[SHC["SOURCE"]] = "BROKER"; row[SHC["PORT"]] = r.port;
+    row[SHC["STORAGE VALIDITY"]] = r.storage || ""; row[SHC["BROKER"]] = r.broker; row[SHC["ITEM"]] = r.item; row[SHC["WEIGHT"]] = r.weight; row[SHC["BL NO."]] = r.bl;
+    row[SHC["REMARKS"]] = "Gate pass released (2C Broker)";
+    fresh.push(row); open[r.containerNo] = { id: id }; bsSet_(bsh, r.row, { "SHIPMENT ID": id }); put++;
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
+  return put;
+}
+// A container moved back from Gate pass released: the row the broker added leaves Shipments while it still waits there. Called inside withLock_.
+function bsOffShip_(list, bsh) {
+  var sh = tab_(SHIP_SHEET), n = 0, all = sh ? shipRows_() : [], dmap = sh ? shipDispatches_() : {};
+  list.forEach(function(r) {
+    var q = r.shipId ? all.filter(function(x) { return x.id === r.shipId; })[0] : null;
+    if (q && q.source === "BROKER" && shipState_(q, dmap) === "AVAILABLE") { shipSet_(sh, q.row, { "STATUS": "REMOVED" }); n++; }
+    bsSet_(bsh, r.row, { "SHIPMENT ID": "" });
+  });
+  return n;
+}
+// The broker gives containers a status. ids = their BS IDs; step = the place of the status in BROKER_SHIP_STEPS; p = { note, storage, gate: { data } }
+function brokerShipStatus(token, ids, step, p) {
+  var s = bsSess_(token), steps = bsSteps_(), last = steps.length - 1;
+  p = p || {}; step = Number(step);
+  if (!(step >= 0 && step <= last) || Math.floor(step) !== step) throw new Error("Choose the new status.");
+  ids = (Array.isArray(ids) ? ids : [ids]).map(function(x) { return clean_(x); }).filter(Boolean);
+  if (!ids.length) throw new Error("Choose the containers.");
+  var note = txt_(p.note, 200), storage = step === last ? bsDate_(p.storage, "storage validity") : null, gateUrl = "";
+  if (step === last && p.gate && p.gate.data) {
+    var gm = String(p.gate.data).match(/^data:([^;]+);base64,(.*)$/);
+    if (!gm || !/^image\/(jpeg|png|webp|gif)$|^application\/pdf$/i.test(gm[1])) throw new Error("The gate pass must be a photo or a PDF.");
+    if (gm[2].length > 7 * 1024 * 1024) throw new Error("The gate pass file is too big. Use a file of up to 5 MB, or a photo.");
+    gateUrl = saveImage_({ data: p.gate.data, type: gm[1] }, "Gate pass " + up_(s.name), false);
+  }
+  var res = withLock_(function() {
+    var sh = ownSheet_(BS_SHEET, BS_HEADERS), rows = bsRows_(), now = new Date(), who = s.email || s.name;
+    var mine = rows.filter(function(r) { return ids.indexOf(r.id) > -1 && bsMine_(s, r) && !r.removed; });
+    if (mine.length !== ids.length) throw new Error("Some of these containers are no longer on your shipments. Refresh the page.");
+    var ships = [], dmap = {};
+    try { ships = shipRows_(4000); dmap = shipDispatches_(); } catch (e) {}
+    var busy = mine.filter(function(r) { return step < last && r.step === last && bsTruck_(r, ships, dmap).locked; }).map(function(r) { return r.containerNo; });
+    if (busy.length) throw new Error(busy.join(", ") + (busy.length === 1 ? " is" : " are") + " already with a 2C tractor, so the status stays " + steps[last] + ".");
+    var toShip = [], back = [];
+    mine.forEach(function(r) {
+      var h = r.hist.slice(-40);
+      h.push({ s: step, l: steps[step], t: fmt_(now, "MMM d, h:mm a"), ms: now.getTime(), b: who, n: note });
+      var f = { "STATUS": up_(steps[step]), "STATUS AT": now, "HISTORY": JSON.stringify(h), "UPDATED AT": now, "UPDATED BY": who };
+      if (step === last) { if (gateUrl) f["GATE PASS FILE"] = gateUrl; if (storage) { f["STORAGE VALIDITY"] = storage; r.storage = storage; } toShip.push(r); }
+      else if (r.step === last) back.push(r);
+      bsSet_(sh, r.row, f);
+    });
+    var put = bsToShip_(toShip, s, sh);
+    if (back.length) bsOffShip_(back, sh);
+    return { n: mine.length, put: put, clients: mine.map(function(r) { return r.client; }), nos: mine.map(function(r) { return r.containerNo; }) };
+  });
+  try { logBoard_(up_(s.name), "BROKER STATUS", res.nos.join(", ") + " · " + steps[step] + (note ? " · " + note : "")); } catch (e) {}
+  bsForget_(s, res.clients);
+  return bsData_(s, res.nos.join(", ") + ": " + steps[step] + "." + (step === last && res.put ? " " + (res.put === 1 ? "It is" : "They are") + " on the Shipments list of 2C Crystal Trucking now." : ""));
+}
+// The details of a BL change (p: consignee, line, vessel, voyage, port, eta, item, weight), or the BL is removed (p.remove) while no container of it
+// has its gate pass. ids = the BS IDs of its containers.
+function brokerShipEdit(token, ids, p) {
+  var s = bsSess_(token), last = bsSteps_().length - 1;
+  p = p || {};
+  ids = (Array.isArray(ids) ? ids : [ids]).map(function(x) { return clean_(x); }).filter(Boolean);
+  var res = withLock_(function() {
+    var sh = ownSheet_(BS_SHEET, BS_HEADERS), rows = bsRows_(), now = new Date(), who = s.email || s.name;
+    var mine = rows.filter(function(r) { return ids.indexOf(r.id) > -1 && bsMine_(s, r) && !r.removed; });
+    if (!mine.length) throw new Error("This shipment is no longer on your list. Refresh the page.");
+    var bl = mine[0].bl;
+    if (p.remove) {
+      if (mine.some(function(r) { return r.step === last; })) throw new Error("A container of this BL already has its gate pass, so the BL stays. Change the status of that container first.");
+      mine.forEach(function(r) { bsSet_(sh, r.row, { "STATUS": "REMOVED", "UPDATED AT": now, "UPDATED BY": who }); });
+      return { msg: "BL " + bl + " is removed.", clients: [mine[0].client] };
+    }
+    var f = { "UPDATED AT": now, "UPDATED BY": who };
+    if (p.consignee !== undefined) { var cn = txt_(up_(p.consignee), 120); if (cn.replace(/[^A-Z0-9]/g, "").length < 2) throw new Error("Type the consignee."); f["CONSIGNEE"] = cn; }
+    if (p.line !== undefined) f["SHIPPING LINE"] = txt_(up_(p.line), 60);
+    if (p.vessel !== undefined) f["VESSEL"] = txt_(up_(p.vessel), 60);
+    if (p.voyage !== undefined) f["VOYAGE"] = txt_(up_(p.voyage), 20);
+    if (p.item !== undefined) f["ITEM"] = txt_(p.item, 160);
+    if (p.weight !== undefined) f["WEIGHT"] = txt_(p.weight, 40);
+    if (p.eta !== undefined) f["ETA"] = bsDate_(p.eta, "ETA") || "";
+    if (p.port !== undefined) {
+      var port = portOf_(p.port);
+      if (!port || incomingPorts_().indexOf(port) < 0) throw new Error("Choose the nominated port: " + incomingPortsText_() + ".");
+      if (port !== (portOf_(mine[0].port) || mine[0].port) && mine.some(function(r) { return r.step === last; })) throw new Error("The port stays: a container of this BL already has its gate pass.");
+      f["PORT"] = port;
+    }
+    mine.forEach(function(r) { bsSet_(sh, r.row, f); });
+    return { msg: "BL " + bl + " is updated.", clients: [mine[0].client] };
+  });
+  bsForget_(s, res.clients);
+  return bsData_(s, res.msg);
+}
+// The board: the containers of the brokers that have no gate pass yet, so that dispatch sees what comes. Shipments screen.
+function bsBoard_() {
+  if (!bsOn_()) return null;
+  var steps = bsSteps_(), last = steps.length - 1, out = [];
+  bsRows_().forEach(function(r) {
+    if (r.removed || r.step >= last) return;
+    out.push({ containerNo: r.containerNo, size: r.size, bl: r.bl, broker: r.broker, client: r.client, consignee: r.consignee, line: r.line, port: portOf_(r.port) || r.port,
+      eta: r.eta ? fmt_(r.eta, "MMM d") : "", etaMs: r.eta ? r.eta.getTime() : 0, status: steps[r.step], step: r.step, at: when_(r.statusAt), atMs: r.statusAt ? r.statusAt.getTime() : 0 });
+  });
+  out.sort(function(a, b) { return b.step - a.step || (a.etaMs || 9e15) - (b.etaMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
+  return { on: true, steps: steps.length, list: out.slice(0, 300), n: out.length };
+}
+// What a bill of lading says, read from the text Google Drive gives for its photo or PDF. The broker checks every field before saving.
+// Container numbers are kept only when they are 4 letters and 7 digits whose check digit agrees (letters and digits that look alike are tried
+// both ways). → { found, bl, line, vessel, voyage, pol, pod, port, eta, consignee, shipper, notify, item, weight, containers: [{ no, size, seal }] }
+var BL_LINES = [["MAEU|MSKU|MRKU|MAERSK", "MAERSK"], ["MEDU|MSCU|MEDITERRANEAN SHIPPING|\\bMSC\\b", "MSC"], ["CMDU|CMAU|CMA CGM", "CMA CGM"], ["COSU|CBHU|CSNU|COSCO", "COSCO"],
+  ["EGLV|EGHU|EISU|EVERGREEN", "EVERGREEN"], ["OOLU|OOCU|OOCL|ORIENT OVERSEAS", "OOCL"], ["ONEY|ONEU|OCEAN NETWORK EXPRESS", "ONE"], ["HLCU|HLXU|HAPAG", "HAPAG-LLOYD"],
+  ["YMLU|YMMU|YANG MING", "YANG MING"], ["WHLC|WHLU|WAN HAI", "WAN HAI"], ["SITG|SITU|SITC", "SITC"], ["KMTC|KMTU", "KMTC"], ["ZIMU|ZIM INTEGRATED|\\bZIM\\b", "ZIM"],
+  ["HDMU|HMMU|HYUNDAI MERCHANT|\\bHMM\\b", "HMM"], ["PCIU|PACIFIC INTERNATIONAL LINES|\\bPIL\\b", "PIL"], ["APLU|\\bAPL\\b", "APL"], ["TSLU|TS LINES", "TS LINES"],
+  ["IAAU|INTERASIA", "INTERASIA"], ["NSSL|NAMSUNG", "NAMSUNG"], ["HASL|HEUNG-A|HEUNG A", "HEUNG-A"], ["CKLU|CK LINE", "CK LINE"], ["DJSC|DONGJIN", "DONGJIN"],
+  ["SNKO|SINOKOR", "SINOKOR"], ["RCLU|REGIONAL CONTAINER LINES|\\bRCL\\b", "RCL"], ["SMLM|SM LINE", "SM LINE"], ["ANNU|\\bANL\\b", "ANL"], ["GOSU|GOLD STAR", "GOLD STAR"]];
+function blParse_(text) {
+  var raw = String(text || "").replace(/\r/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/ /g, " ");
+  var U = raw.toUpperCase(), lines = U.split("\n").map(function(l) { return l.replace(/\s+/g, " ").trim(); }).filter(function(l) { return l.length > 0; });
+  var out = { found: false, bl: "", line: "", vessel: "", voyage: "", pol: "", pod: "", port: "", eta: "", consignee: "", shipper: "", notify: "", item: "", weight: "", containers: [] };
+  var LABELS = /^(SHIPPER|EXPORTER|CONSIGNEE|NOTIFY|ALSO NOTIFY|PORT OF|PLACE OF|PRE-?CARRIAGE|OCEAN VESSEL|VESSEL|VOYAGE|B\/L|BL NO|BILL OF LADING|BOOKING|EXPORT REF|FORWARDING|DELIVERY AGENT|DESCRIPTION|MARKS|CONTAINER|NO\. OF|NUMBER OF|KIND OF|GROSS|MEASUREMENT|FREIGHT|TOTAL|SHIPPED ON|DATE|ETA|ETD|PARTICULARS|SEAL|SAID TO|ON BOARD|LADEN|CARRIER|PAYABLE|PLACE AND DATE|SIGNED|NUMBER OF ORIGINAL)/;
+  // the value of a label: what follows it on its line, else the next line(s) that are not another label
+  var after = function(re, many) {
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].match(re);
+      if (!m) continue;
+      var rest = lines[i].slice(m.index + m[0].length).replace(/^[\s:.#\-\/]+/, "").trim(), got = [];
+      if (rest.length >= 3 && !LABELS.test(rest)) got.push(rest);
+      for (var j = i + 1; j < lines.length && got.length < (many || 1); j++) { if (LABELS.test(lines[j])) break; got.push(lines[j]); }
+      if (got.length) return got.join(many ? "\n" : " ");
+    }
+    return "";
+  };
+  // check digit of a container number (ISO 6346)
+  var vals = {}, v = 10;
+  for (var a = 0; a < 26; a++) { if (v % 11 === 0) v++; vals[String.fromCharCode(65 + a)] = v; v++; }
+  var okNo = function(c) {
+    if (!/^[A-Z]{3}[UJZ]\d{7}$/.test(c)) return false;
+    var sum = 0; for (var j = 0; j < 10; j++) sum += (j < 4 ? vals[c.charAt(j)] : Number(c.charAt(j))) * Math.pow(2, j);
+    return (sum % 11) % 10 === Number(c.charAt(10));
+  };
+  var toL = { "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z", "6": "G" }, toD = { "O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "Z": "2", "S": "5", "B": "8", "G": "6" };
+  var fixNo = function(w) {      // 11 characters as read → the number when the check digit agrees, else ""
+    var c = w.slice(0, 4).split("").map(function(ch) { return /\d/.test(ch) ? (toL[ch] || ch) : ch; }).join("") + w.slice(4).split("").map(function(ch) { return /\d/.test(ch) ? ch : (toD[ch] || ch); }).join("");
+    return okNo(c) ? c : "";
+  };
+  var seen = {}, found = [];
+  lines.forEach(function(l, li) {
+    var re = /([A-Z0-9]{3}[UJZ])[\s\-.]{0,2}(\d[\dOQDILZSBG]{5})[\s\-.\/(]{0,2}(\d)\)?(?![\dA-Z])/g, m;
+    while ((m = re.exec(l))) {
+      var no = fixNo(m[1] + m[2] + m[3]);
+      if (!no || seen[no]) continue;
+      seen[no] = 1;
+      var near = (l.slice(m.index) + " " + (lines[li + 1] || "")).slice(0, 160);
+      var sz = "", t = near.slice(m[0].length);
+      var iso = t.match(/\b(22|25|2[0-9A-Z]|42|45|4[0-9A-Z]|L5)(G[0-9P]|R[0-9]|U[0-9]|P[0-9]|T[0-9]|H[0-9])\b/);
+      var txt = t.match(/\b(20|40|45)\s?(?:'|FT|FEET|FOOTER)?\s?(?:'|"|-)?\s?(GP|DV|DC|DRY|HC|HQ|HCU|RF|RH|RE|REEFER|OT|FR|TK|ST|STD|STANDARD|HIGH CUBE|HIGHCUBE)?\b/);
+      if (iso) sz = iso[1].charAt(0) === "2" ? "20" : iso[1] === "L5" ? "45" : "40";
+      else if (txt) sz = txt[1] === "45" ? (txt[2] && /HC|HQ|HIGH/.test(txt[2]) ? "40" : "45") : txt[1];
+      var seal = "", sm = near.match(/SEAL(?:\s*(?:NO\.?|NUMBER|#))?\s*[:.]?\s*([A-Z]{0,4}[\-]?[A-Z0-9]{5,14})/);
+      if (sm) seal = sm[1];
+      else { var sl = t.match(/^\s*[\/|,]\s*([A-Z0-9][A-Z0-9\-]{4,16})/); if (sl && /\d{4}/.test(sl[1]) && !/^(20|40|45)(\b|[A-Z])/.test(sl[1])) seal = sl[1]; }
+      found.push({ no: no, size: sz, seal: seal });
+    }
+  });
+  out.containers = found.slice(0, 60);
+  // one size for all when the BL says "2 X 40'HC" and the lines gave none
+  var tot = U.match(/\b\d{1,3}\s?X\s?(20|40|45)\s?'?\s?(GP|DV|DC|HC|HQ|RF|STD|DRY)?/);
+  if (tot) out.containers.forEach(function(c) { if (!c.size) c.size = tot[1] === "45" && tot[2] && /HC|HQ/.test(tot[2]) ? "40" : tot[1]; });
+  // BL number
+  var bm = U.match(/\b(?:B\/L|BL|BILL OF LADING|B\/LADING|WAYBILL|SWB)\s*(?:NO\.?|NUMBER|NBR|#)\s*[:.]?\s*([A-Z]{0,5}[0-9][A-Z0-9\-]{5,19})/);
+  if (!bm) bm = U.match(/\b((?:MAEU|MEDU|CMDU|COSU|EGLV|OOLU|ONEY|HLCU|YMLU|WHLC|SITG|KMTC|ZIMU|HDMU|PCIU|APLU|TSLU|IAAU|NSSL|HASL|CKLU|DJSC|SNKO|RCLU|SMLM|ANNU|GOSU)[A-Z0-9]{6,14})\b/);
+  if (bm) out.bl = bm[1].replace(/-+$/, "");
+  // shipping line: the prefix of the BL number, else a name in the text
+  for (var k = 0; k < BL_LINES.length && !out.line; k++) {
+    var lre = new RegExp("^(?:" + BL_LINES[k][0].split("|").filter(function(x) { return /^[A-Z]{4}$/.test(x); }).join("|") + ")");
+    if (out.bl && lre.source !== "^(?:)" && lre.test(out.bl)) out.line = BL_LINES[k][1];
+  }
+  for (k = 0; k < BL_LINES.length && !out.line; k++) if (new RegExp(BL_LINES[k][0].split("|").filter(function(x) { return !/^[A-Z]{4}$/.test(x); }).join("|") || "^$").test(U)) out.line = BL_LINES[k][1];
+  // vessel and voyage
+  var vv = after(/(?:OCEAN VESSEL|VESSEL(?:\s*NAME)?)(?:\s*(?:\/|&|AND)?\s*VOY(?:AGE)?\.?(?:\s*NO\.?)?)?/);
+  if (vv) {
+    vv = vv.replace(/\b(PORT OF LOADING|PLACE OF RECEIPT).*$/, "").trim();
+    var vm = vv.match(/^(.*?)(?:\s*[\/|,]\s*|\s+)(?:V(?:OY(?:AGE)?)?\.?\s*(?:NO\.?)?\s*)?([0-9]{1,4}[A-Z]{0,2}|[A-Z]{0,2}[0-9]{2,4}[A-Z]?)\s*$/);
+    if (vm && vm[1].replace(/[^A-Z]/g, "").length >= 2) { out.vessel = vm[1].replace(/[\/,\s]+$/, "").trim(); out.voyage = vm[2]; }
+    else out.vessel = vv.slice(0, 60);
+  }
+  var voy = after(/^VOYAGE(?:\s*NO\.?)?/);
+  if (!out.voyage && voy) { var vy = voy.match(/^([A-Z0-9]{2,8})\b/); if (vy) out.voyage = vy[1]; }
+  out.pol = after(/PORT OF LOADING/).replace(/\s{2,}.*/, "").slice(0, 60);
+  out.pod = after(/PORT OF DISCHARGE/).replace(/\s{2,}.*/, "").slice(0, 60);
+  var place = after(/PLACE OF DELIVERY|FINAL DESTINATION/).slice(0, 60);
+  // the nominated port: Manila's MICT or South Harbor (ATI) when the BL names it
+  var where = [place, out.pod, U].join(" \n ");
+  if (/\bMICT\b|MANILA INTERNATIONAL CONTAINER|MANILA NORTH(?! HARBOU?R)|\bICTSI\b/.test(where)) out.port = "MICT";
+  else if (/\bATI\b|SOUTH HARBOU?R|ASIAN TERMINALS|MANILA SOUTH/.test(where)) out.port = "ATI";
+  else if (/NORTH HARBOU?R|MNHPI/.test(where)) out.port = "NORTH HARBOR";
+  // ETA, when the BL or the arrival notice gives one
+  var em = U.match(/\bETA\b[^0-9A-Z]{0,12}(?:[A-Z ]{0,20}[:\-]\s*)?([0-9]{1,2}[\s\-\/.](?:[0-9]{1,2}|[A-Z]{3,9})[\s\-\/.,]+[0-9]{2,4}|[A-Z]{3,9}\.?\s[0-9]{1,2},?\s[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2})/);
+  if (em) out.eta = blDate_(em[1]);
+  var cons = after(/^CONSIGNEE\b(?:\s*\(.*?\))?/, 1);
+  if (cons && !/^(TO ORDER|TO THE ORDER)$/.test(cons)) out.consignee = cons.slice(0, 120);
+  out.shipper = after(/^(?:SHIPPER|EXPORTER)\b(?:\s*\(.*?\))?/, 1).slice(0, 120);
+  out.notify = after(/^NOTIFY(?: PARTY)?\b(?:\s*\(.*?\))?/, 1).slice(0, 120);
+  var stc = U.match(/SAID TO CONTAIN\s*[:\-]?\s*([^\n]{3,140})/);
+  var desc = stc ? stc[1] : after(/DESCRIPTION OF (?:GOODS|PACKAGES AND GOODS|PACKAGES|CARGO)[^:]*?(?=$|:)/);
+  if (desc) out.item = desc.replace(/\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b.*$/, "").replace(/\s+/g, " ").trim().slice(0, 120);
+  var wts = [], wre = /([0-9]{1,3}(?:[,\s][0-9]{3})*(?:\.[0-9]{1,3})?|[0-9]+(?:\.[0-9]{1,3})?)\s?(KGS?|KILOS?|KILOGRAMS?)\b/g, w;
+  while ((w = wre.exec(U))) { var n = Number(w[1].replace(/[,\s]/g, "")); if (n > 0 && n < 400000) wts.push(n); }
+  if (wts.length) out.weight = Math.max.apply(null, wts).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " KGS";
+  out.found = !!(out.bl || out.containers.length || out.vessel);
+  return out;
+}
+// "18/12/2026", "18-DEC-2026", "DEC 18, 2026", "2026-12-18" → "2026-12-18" ("" when it cannot be read). Day first, as on Asian BLs.
+function blDate_(s) {
+  var t = String(s || "").toUpperCase().replace(/\s+/g, " ").trim(), M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], y, mo, d, m;
+  if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})[\s\-\/.]([A-Z]{3})[A-Z]*[\s\-\/.,]+(\d{2,4})$/))) { d = +m[1]; mo = M.indexOf(m[2]) + 1; y = +m[3]; }
+  else if ((m = t.match(/^([A-Z]{3})[A-Z]*\.? (\d{1,2}),? (\d{4})$/))) { mo = M.indexOf(m[1]) + 1; d = +m[2]; y = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})[\s\-\/.](\d{1,2})[\s\-\/.](\d{2,4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (mo > 12 && d <= 12) { var x = d; d = mo; mo = x; } }
+  else return "";
+  if (y < 100) y += 2000;
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2100)) return "";
+  return y + "-" + ("0" + mo).slice(-2) + "-" + ("0" + d).slice(-2);
+}
+
+// update 75: the Shipments tab of 2C Broker. Sent to the page as it is written here (trackPage_); never run on the server.
+function brokerShipJs_() {
+  var BS = null, BT = null, BF = "all", BQ = "", BMSG = "", BOX = null;
+  var bem = function(er, d) { return String(er && er.message || d).split("\n")[0].replace(/^.*?Error: /, ""); };
+  var has = function() { return !!document.querySelector('#tabs [data-t="s"]'); };
+  if (has()) TAB = "s";
+  var _sfb = signForm;
+  signForm = function(t) { BS = null; BF = "all"; BQ = ""; BMSG = ""; _sfb(t); if (has()) TAB = "s"; };
+  function loadBs(cb) {
+    if (BT) return; BT = 1;
+    google.script.run.withSuccessHandler(function(r) { BT = null; BS = r; BS._t = Date.now(); if (cb) cb(); else if (TAB === "s" && BOX) bsDraw(); })
+      .withFailureHandler(function(e) { BT = null; if (/Session expired/.test(bem(e, ""))) return; if (TAB === "s" && BOX) BOX.innerHTML = '<div class="msg">' + esc(bem(e, "Your shipments could not be read just now.")) + '</div>'; }).brokerShipments(TOK);
+  }
+  window.shipView = function(box) { BOX = box; if (!BS) { box.innerHTML = '<div class="msg">Reading your shipments…</div>'; loadBs(); return; } if (Date.now() - BS._t > 60000) loadBs(); bsDraw(); };
+  var stepPill = function(c, last) { return '<span class="pill ' + (c.step === last ? 's5' : c.step === 0 ? 's0' : '') + '">' + esc(c.status) + '</span>'; };
+  function bsDraw() {
+    var box = BOX, d = BS;
+    if (!box || !d) return;
+    var last = d.steps.length - 1, h = "", q = BQ.toUpperCase();
+    if (BMSG || d.message) h += '<div class="okm" role="status">' + esc(BMSG || d.message) + '</div>';
+    var total = d.counts.reduce(function(a, b) { return a + b; }, 0);
+    h += '<div class="tiles bs-tiles">' + [["all", total, "All containers"]].concat(d.steps.map(function(s, i) { return [String(i), d.counts[i], s]; })).map(function(t) {
+      var on = BF === t[0];
+      return '<button type="button" class="tile' + (on ? ' on' : '') + (t[1] ? '' : ' zero') + '" data-bf="' + t[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + t[1] + '</b>' + esc(t[2]) + '</button>';
+    }).join("") + '</div>';
+    h += '<div class="c bs-new"><div class="r">Add a bill of lading: choose the client and the consignee, upload the BL, then check what was read. Move each container through its status until the gate pass is released: then it is on the list of 2C Crystal Trucking.</div>' +
+      '<button type="button" class="act" id="bsNew">+ New shipment</button></div>';
+    var rows = d.list.filter(function(g) {
+      var cs = BF === "all" ? g.containers : g.containers.filter(function(c) { return String(c.step) === BF; });
+      if (!cs.length) return false;
+      return !q || [g.bl, g.client, g.consignee, g.vessel, g.line, g.port].concat(g.containers.map(function(c) { return c.no; })).join(" ").toUpperCase().indexOf(q) > -1;
+    });
+    if (d.list.length > 4 || q) h += '<input id="bsFind" type="search" placeholder="Search a BL no., container, client or consignee" aria-label="Search the shipments" value="' + esc(BQ) + '">';
+    h += rows.length ? rows.map(function(g) {
+      var gi = d.list.indexOf(g), open = g.containers.filter(function(c) { return !c.locked; }).length, nGate = g.containers.filter(function(c) { return c.step === last; }).length;
+      return '<div class="c bs-bl' + (g.done ? ' done' : '') + '"><div class="top"><span class="no">BL ' + esc(g.bl) + '</span><span class="sz">' + esc(g.client) + '</span>' +
+        '<span class="pill ' + (g.done ? 's5' : 's0') + '">' + (g.done ? 'GATE PASS RELEASED' : nGate ? nGate + ' OF ' + g.containers.length + ' GATE PASS' : 'IN PROGRESS') + '</span></div>' +
+        '<div class="r">Consignee: <b>' + esc(g.consignee) + '</b></div>' +
+        '<div class="r">' + esc([g.line, [g.vessel, g.voyage].filter(Boolean).join(" "), g.port ? g.port.replace(/\s*\(.*$/, "") : "", g.etaText ? "ETA " + g.etaText : ""].filter(Boolean).join(" · ")) + '</div>' +
+        (g.item || g.weight ? '<div class="r">' + esc([g.item, g.weight].filter(Boolean).join(" · ")) + '</div>' : '') +
+        '<div class="bs-cs">' + g.containers.map(function(c, ci) {
+          return '<div class="bs-c"><div class="grow"><b>' + esc(c.no) + '</b> <span class="sz">' + esc(c.size) + "'" + (c.seal ? ' · seal ' + esc(c.seal) : '') + '</span>' +
+            '<div class="r">' + stepPill(c, last) + ' <span class="mut">' + esc(c.at) + '</span>' + (c.truck ? '<div class="bs-tr">🚛 ' + esc(c.truck) + '</div>' : '') +
+            (c.storage ? '<div class="mut">Storage valid until ' + esc(c.storage) + '</div>' : '') + '</div></div>' +
+            '<button type="button" class="act sec bs-cbtn" data-bsc="' + gi + ':' + ci + '"' + (c.locked ? ' disabled title="With a 2C tractor now"' : '') + '>Status</button></div>';
+        }).join("") + '</div>' +
+        '<div class="bs-acts">' + (open > 1 ? '<button type="button" class="act" data-bsa="' + gi + '">Update all ' + open + '</button>' : '') +
+        '<button type="button" class="act sec" data-bse="' + gi + '">Details</button><button type="button" class="lnk" data-bsh="' + gi + '">History</button></div>' +
+        '<div class="r mut">Added ' + esc(g.added) + (g.by ? ' by ' + esc(g.by) : '') + '</div></div>';
+    }).join("") : '<div class="msg">' + (d.list.length ? (q ? "No shipment matches." : "No container has that status now.") : "No shipment yet. Press New shipment to add a bill of lading.") + '</div>';
+    h += '<p class="foot">Read ' + esc(d.at) + '. A BL stays here until ' + 'its containers had their gate pass a while ago.</p>';
+    box.innerHTML = h;
+    var f = $("bsFind");
+    if (f) { f.oninput = function() { BQ = f.value; var p = f.selectionStart; bsDraw(); var g = $("bsFind"); if (g) { g.focus(); try { g.setSelectionRange(p, p); } catch (x) {} } }; }
+  }
+  function grp(i) { return BS && BS.list[i]; }
+  function pickClient(sel) { var cs = BS.consignees || {}, c = sel.value, l = cs[c] || []; return l; }
+  function newForm() {
+    var d = BS, cl = d.clients || [], file = "", read = null, anyway = false, last = d.steps.length - 1;
+    var portOpt = function(cur) { return '<option value="">— Choose the port —</option>' + d.ports.map(function(p) { return '<option value="' + esc(p) + '"' + (p === cur ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join(""); };
+    var shut = sheet("New shipment", '<h2>New shipment</h2>' +
+      '<label for="bsCl"><b class="bsn">1</b> Client</label>' + (cl.length ? '<select id="bsCl"><option value="">— Choose the client —</option>' + cl.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join("") + '</select>'
+        : '<input id="bsCl" maxlength="120" placeholder="Name of the client"><p class="r mut">Your brokerage has no client in the 2C calculator yet: type the name.</p>') +
+      '<label for="bsCo"><b class="bsn">2</b> Consignee</label><select id="bsCo" disabled><option value="">— Choose the client first —</option></select><input id="bsCoT" maxlength="120" placeholder="Name of the consignee" hidden>' +
+      '<label for="bsF"><b class="bsn">3</b> Bill of lading (photo or PDF)</label><input id="bsF" type="file" accept="image/*,application/pdf"><div class="r" id="bsFMsg" role="status"></div>' +
+      '<div id="bsDet" hidden><h3 class="h3">Details from the bill of lading</h3><div class="r mut" id="bsRead"></div>' +
+      '<label for="bsBl">BL no.</label><input id="bsBl" maxlength="30" autocomplete="off">' +
+      '<label for="bsLn">Shipping line</label><input id="bsLn" maxlength="60" autocomplete="off">' +
+      '<div class="bs-two"><div><label for="bsVs">Vessel</label><input id="bsVs" maxlength="60" autocomplete="off"></div><div><label for="bsVy">Voyage</label><input id="bsVy" maxlength="20" autocomplete="off"></div></div>' +
+      '<label for="bsPt">Nominated port (where the gate pass is released)</label><select id="bsPt">' + portOpt("") + '</select>' +
+      '<label for="bsEta">ETA</label><input id="bsEta" type="date">' +
+      '<label for="bsIt">Goods</label><input id="bsIt" maxlength="160" autocomplete="off"><label for="bsWt">Gross weight</label><input id="bsWt" maxlength="40" autocomplete="off">' +
+      '<h3 class="h3"><b class="bsn">4</b> Containers</h3><div id="bsCs"></div><button type="button" class="lnk" id="bsAddC">+ Add a container</button></div>' +
+      '<button type="button" class="go" id="bsGo" disabled>Save the shipment</button><div class="er" id="bsErr" role="alert"></div>');
+    var er = function(t) { $("bsErr").textContent = t || ""; };
+    var coFill = function() {
+      var c = $("bsCl").value.trim(), l = (d.consignees || {})[c] || [], s = $("bsCo");
+      s.disabled = !c;
+      s.innerHTML = !c ? '<option value="">— Choose the client first —</option>' : '<option value="">— Choose the consignee —</option>' + [c].concat(l.filter(function(x) { return x !== c; })).map(function(x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join("") + '<option value="__new">Another consignee (type the name)</option>';
+      $("bsCoT").hidden = true;
+    };
+    $("bsCl").onchange = $("bsCl").oninput = coFill;
+    $("bsCo").onchange = function() { var o = $("bsCo").value === "__new"; $("bsCoT").hidden = !o; if (o) $("bsCoT").focus(); hint(); };
+    var cons = function() { return $("bsCo").value === "__new" ? $("bsCoT").value.trim() : $("bsCo").value; };
+    var row = function(c) {
+      var r = document.createElement("div"); r.className = "bs-row";
+      r.innerHTML = '<input class="bsNo" maxlength="13" placeholder="Container no." aria-label="Container no." autocomplete="off" value="' + esc(c.no || "") + '">' +
+        '<select class="bsSz" aria-label="Size"><option value="">Size</option>' + ["20", "40", "45"].map(function(z) { return '<option value="' + z + '"' + (c.size === z ? ' selected' : '') + '>' + z + "'</option>"; }).join("") + '</select>' +
+        '<input class="bsSl" maxlength="30" placeholder="Seal no." aria-label="Seal no." autocomplete="off" value="' + esc(c.seal || "") + '"><button type="button" class="x bsX" aria-label="Remove this container">×</button>';
+      r.querySelector(".bsX").onclick = function() { r.parentNode.removeChild(r); };
+      r.querySelector(".bsNo").oninput = function() { anyway = false; };
+      $("bsCs").appendChild(r);
+    };
+    $("bsAddC").onclick = function() { row({}); var l = $("bsCs").querySelectorAll(".bsNo"); l[l.length - 1].focus(); };
+    var hint = function() {
+      var el = $("bsRead"), rc = read && read.consignee ? read.consignee : "", c = cons();
+      if (!el) return;
+      var t = el.getAttribute("data-t") || "";
+      el.innerHTML = esc(t) + (rc && c && rc.replace(/[^A-Z0-9]/g, "") !== c.toUpperCase().replace(/[^A-Z0-9]/g, "") ? '<div class="stop">The bill of lading names the consignee <b>' + esc(rc) + '</b>.</div>' : '');
+    };
+    var fill = function(f) {
+      var set = function(id, v) { if (v && !$(id).value) $(id).value = v; };
+      if (f) { set("bsBl", f.bl); set("bsLn", f.line); set("bsVs", f.vessel); set("bsVy", f.voyage); set("bsEta", f.eta); set("bsIt", f.item); set("bsWt", f.weight); if (f.port && !$("bsPt").value) $("bsPt").value = f.port; }
+      var have = {}; Array.prototype.forEach.call($("bsCs").querySelectorAll(".bsNo"), function(i) { have[i.value.toUpperCase().replace(/[^A-Z0-9]/g, "")] = 1; });
+      ((f && f.containers) || []).forEach(function(c) { if (!have[c.no]) row(c); });
+      if (!$("bsCs").children.length) row({});
+    };
+    $("bsF").onchange = function() {
+      var fl = $("bsF").files && $("bsF").files[0];
+      if (!fl) return;
+      var pdf = /pdf$/i.test(fl.type) || /\.pdf$/i.test(fl.name);
+      if (pdf && fl.size > 5 * 1024 * 1024) { $("bsFMsg").textContent = "The PDF is too big (over 5 MB). Take a photo of the bill of lading instead."; return; }
+      $("bsFMsg").textContent = "Reading the bill of lading…"; $("bsGo").disabled = true; er("");
+      var send = function(data, type) {
+        google.script.run.withSuccessHandler(function(r) {
+          file = r.file; read = r.fields;
+          $("bsDet").hidden = false; $("bsGo").disabled = false;
+          $("bsFMsg").textContent = "✓ " + fl.name;
+          var t = r.readErr ? r.readErr : read ? "Read from the bill of lading: check each field and correct what is wrong." : "Type the details from the bill of lading.";
+          $("bsRead").setAttribute("data-t", t);
+          fill(read); hint();
+        }).withFailureHandler(function(e) { $("bsFMsg").textContent = bem(e, "The file could not be sent. Try again."); }).brokerReadBl(TOK, { data: data, type: type, name: fl.name });
+      };
+      if (pdf) { var rd = new FileReader(); rd.onload = function() { send(String(rd.result), "application/pdf"); }; rd.readAsDataURL(fl); }
+      else shrinkBl(fl, function(data) { send(data, "image/jpeg"); });
+    };
+    if (!d.needFile) { $("bsDet").hidden = false; $("bsGo").disabled = false; row({}); }
+    $("bsGo").onclick = function() {
+      var p = { client: $("bsCl").value.trim(), consignee: cons(), bl: $("bsBl").value.trim(), line: $("bsLn").value.trim(), vessel: $("bsVs").value.trim(), voyage: $("bsVy").value.trim(),
+        port: $("bsPt").value, eta: $("bsEta").value, item: $("bsIt").value.trim(), weight: $("bsWt").value.trim(), file: file, anyway: anyway, containers: [] };
+      Array.prototype.forEach.call($("bsCs").querySelectorAll(".bs-row"), function(r) { var no = r.querySelector(".bsNo").value.trim(); if (no) p.containers.push({ no: no, size: r.querySelector(".bsSz").value, seal: r.querySelector(".bsSl").value.trim() }); });
+      if (!p.client) return er("Choose the client.");
+      if (!p.consignee) return er("Choose the consignee.");
+      if (d.needFile && !file) return er("Upload the bill of lading.");
+      if (!p.bl) return er("Type the BL no.");
+      if (!p.port) return er("Choose the nominated port.");
+      if (!p.containers.length) return er("Add the containers of the bill of lading.");
+      $("bsGo").disabled = true; er("Saving…");
+      google.script.run.withSuccessHandler(function(r) { shut(); BS = r; BS._t = Date.now(); BMSG = ""; BF = "all"; bsDraw(); })
+        .withFailureHandler(function(e) { $("bsGo").disabled = false; var m = bem(e, "Could not save."); if (/press Save again/.test(m)) anyway = true; er(m); }).brokerSaveShipment(TOK, p);
+    };
+    $("bsCl").focus();
+  }
+  function shrinkBl(f, cb) {      // a photo of a BL: big enough to read the small print
+    var r = new FileReader();
+    r.onload = function() {
+      var im = new Image();
+      im.onload = function() { var k = Math.min(1, 2200 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL("image/jpeg", 0.86)); };
+      im.onerror = function() { cb(String(r.result)); };
+      im.src = String(r.result);
+    };
+    r.readAsDataURL(f);
+  }
+  function statusForm(g, only) {
+    var d = BS, last = d.steps.length - 1, cs = g.containers.filter(function(c) { return !c.locked && (!only || c.id === only.id); });
+    if (!cs.length) return;
+    var cur = Math.min.apply(null, cs.map(function(c) { return c.step; })), next = Math.min(last, cur + 1);
+    var shut = sheet("Update status", '<h2>' + (only ? esc(only.no) : 'BL ' + esc(g.bl)) + '</h2><p class="r">Choose the new status' + (only ? '' : ' of the ticked containers') + '.</p>' +
+      (only ? '' : '<div class="bs-pick">' + cs.map(function(c) { return '<label class="chk"><input type="checkbox" class="bsP" value="' + esc(c.id) + '" checked> <b>' + esc(c.no) + '</b> <span class="mut">' + esc(c.status) + '</span></label>'; }).join("") + '</div>') +
+      '<div class="bs-steps" role="radiogroup" aria-label="Status">' + d.steps.map(function(s, i) { return '<label class="whc"><input type="radio" name="bsS" value="' + i + '"' + (i === next ? ' checked' : '') + '><span><b>' + (i + 1) + '. ' + esc(s) + '</b>' + (i === last ? '<br><span class="mut">The container goes on the list of 2C Crystal Trucking.</span>' : '') + '</span></label>'; }).join("") + '</div>' +
+      '<div id="bsGp" hidden><label for="bsSv">Storage valid until (optional)</label><input id="bsSv" type="date"><label for="bsGf">Gate pass (photo or PDF, optional)</label><input id="bsGf" type="file" accept="image/*,application/pdf"></div>' +
+      '<label for="bsNt">Note (optional)</label><input id="bsNt" maxlength="200" autocomplete="off"><button type="button" class="go" id="bsSGo">Save</button><div class="er" id="bsSErr" role="alert"></div>');
+    var gp = function() { var c = document.querySelector('input[name="bsS"]:checked'); $("bsGp").hidden = !c || +c.value !== last; };
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="bsS"]'), function(r) { r.onchange = gp; });
+    gp();
+    $("bsSGo").onclick = function() {
+      var c = document.querySelector('input[name="bsS"]:checked'), ids = only ? [only.id] : Array.prototype.map.call(document.querySelectorAll(".bsP:checked"), function(x) { return x.value; });
+      var e2 = function(t) { $("bsSErr").textContent = t; };
+      if (!c) return e2("Choose the new status.");
+      if (!ids.length) return e2("Tick the containers.");
+      var step = +c.value, p = { note: $("bsNt").value.trim(), storage: step === last ? $("bsSv").value : "" }, fl = step === last && $("bsGf").files ? $("bsGf").files[0] : null;
+      $("bsSGo").disabled = true; e2("Saving…");
+      var go = function() {
+        google.script.run.withSuccessHandler(function(r) { shut(); BS = r; BS._t = Date.now(); BMSG = ""; bsDraw(); })
+          .withFailureHandler(function(e) { $("bsSGo").disabled = false; e2(bem(e, "Could not save.")); }).brokerShipStatus(TOK, ids, step, p);
+      };
+      if (!fl) return go();
+      if (/pdf$/i.test(fl.type)) { if (fl.size > 5 * 1024 * 1024) { $("bsSGo").disabled = false; return e2("The PDF is too big (over 5 MB). Take a photo of the gate pass instead."); } var rd = new FileReader(); rd.onload = function() { p.gate = { data: String(rd.result) }; go(); }; rd.readAsDataURL(fl); }
+      else shrinkBl(fl, function(data) { p.gate = { data: data }; go(); });
+    };
+  }
+  function editForm(g) {
+    var d = BS, ids = g.containers.map(function(c) { return c.id; });
+    var shut = sheet("Details of BL " + g.bl, '<h2>BL ' + esc(g.bl) + '</h2><p class="r">' + esc(g.client) + '</p>' +
+      '<label for="beCo">Consignee</label><input id="beCo" maxlength="120" value="' + esc(g.consignee) + '">' +
+      '<label for="beLn">Shipping line</label><input id="beLn" maxlength="60" value="' + esc(g.line) + '">' +
+      '<div class="bs-two"><div><label for="beVs">Vessel</label><input id="beVs" maxlength="60" value="' + esc(g.vessel) + '"></div><div><label for="beVy">Voyage</label><input id="beVy" maxlength="20" value="' + esc(g.voyage) + '"></div></div>' +
+      '<label for="bePt">Nominated port</label><select id="bePt"' + (g.gated ? ' disabled' : '') + '>' + d.ports.map(function(p) { return '<option value="' + esc(p) + '"' + (p === g.port ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join("") + '</select>' +
+      '<label for="beEta">ETA</label><input id="beEta" type="date" value="' + esc(g.eta) + '">' +
+      '<label for="beIt">Goods</label><input id="beIt" maxlength="160" value="' + esc(g.item) + '"><label for="beWt">Gross weight</label><input id="beWt" maxlength="40" value="' + esc(g.weight) + '">' +
+      '<button type="button" class="go" id="beGo">Save</button>' + (g.gated ? '' : '<button type="button" class="lnk" id="beRm">Remove this BL</button>') + '<div class="er" id="beErr" role="alert"></div>');
+    var e2 = function(t) { $("beErr").textContent = t; };
+    var send = function(p, btn) {
+      btn.disabled = true; e2("Saving…");
+      google.script.run.withSuccessHandler(function(r) { shut(); BS = r; BS._t = Date.now(); BMSG = ""; bsDraw(); })
+        .withFailureHandler(function(e) { btn.disabled = false; e2(bem(e, "Could not save.")); }).brokerShipEdit(TOK, ids, p);
+    };
+    $("beGo").onclick = function() {
+      var p = { consignee: $("beCo").value.trim(), line: $("beLn").value.trim(), vessel: $("beVs").value.trim(), voyage: $("beVy").value.trim(), eta: $("beEta").value, item: $("beIt").value.trim(), weight: $("beWt").value.trim() };
+      if (!g.gated) p.port = $("bePt").value;
+      send(p, $("beGo"));
+    };
+    var rm = $("beRm"), armed = false;
+    if (rm) rm.onclick = function() { if (!armed) { armed = true; rm.textContent = "Press again to remove BL " + g.bl; return; } send({ remove: true }, rm); };
+  }
+  function histView(g) {
+    sheet("History of BL " + g.bl, '<h2>BL ' + esc(g.bl) + '</h2>' + g.containers.map(function(c) {
+      return '<h3 class="h3">' + esc(c.no) + '</h3><ul class="tl">' + c.hist.slice().reverse().map(function(h, i) { return '<li class="' + (i === 0 ? 'on' : '') + '"><b>' + esc(h.s) + '</b><span>' + esc(h.at) + (h.by ? ' · ' + esc(h.by) : '') + (h.note ? ' · ' + esc(h.note) : '') + '</span></li>'; }).join("") + '</ul>';
+    }).join(""));
+  }
+  document.addEventListener("click", function(e) {
+    if (TAB !== "s" || !BS) return;
+    var t = e.target.closest ? e.target.closest("button") : null;
+    if (!t || !$("acct") || !$("acct").contains(t)) return;
+    if (t.id === "bsNew") return newForm();
+    if (t.hasAttribute("data-bf")) { BF = t.getAttribute("data-bf"); BMSG = ""; return bsDraw(); }
+    var gi;
+    if (t.hasAttribute("data-bsc")) { var pr = t.getAttribute("data-bsc").split(":"), g = grp(+pr[0]); if (g && g.containers[+pr[1]]) statusForm(g, g.containers[+pr[1]]); return; }
+    if (t.hasAttribute("data-bsa")) { gi = grp(+t.getAttribute("data-bsa")); if (gi) statusForm(gi, null); return; }
+    if (t.hasAttribute("data-bse")) { gi = grp(+t.getAttribute("data-bse")); if (gi) editForm(gi); return; }
+    if (t.hasAttribute("data-bsh")) { gi = grp(+t.getAttribute("data-bsh")); if (gi) histView(gi); }
+  });
+  if (has()) { var _ld = load; load = function() { _ld(); if (TAB === "s" && BOX && BS && Date.now() - BS._t > 60000) loadBs(); }; }
+}
+var BS_CSS = ".bs-tiles{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))!important}.bs-bl .top .sz{flex:1;min-width:0;overflow-wrap:anywhere}.bs-cs{margin-top:10px;border-top:1px solid #f1f5f9}" +
+  ".bs-c{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9}.bs-c .grow{flex:1;min-width:0;overflow-wrap:anywhere}.bs-c .pill{margin-left:0}.bs-cbtn{margin-top:0!important;flex:none}" +
+  ".bs-tr{font-size:12.5px;color:#065f46;font-weight:600;margin-top:2px}.bs-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bs-acts .act{margin-top:10px}.mut{color:#64748b;font-size:12.5px}" +
+  ".bsn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d71920;color:#fff;font-size:11.5px;margin-right:6px}.dt select{width:100%;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin-bottom:12px;background:#fff}" +
+  ".bs-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bs-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,1.2fr) 34px;gap:6px;align-items:start}.bs-row input,.bs-row select{margin-bottom:8px}" +
+  ".bs-row .x{float:none;width:34px;height:34px;margin-top:4px}.bs-pick{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}.bs-steps{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}" +
+  ".bs-new .act{margin-top:10px}.act.sec:disabled{opacity:.5}.dt label.chk{display:flex;gap:8px;align-items:center;font-weight:400;color:#0f172a;font-size:14px;margin:0}.dt label.chk input{width:auto;margin:0}";
+
 var TRACK_ACCT_CSS = ".tmpn{background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.tabs button{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;color:#475569;box-shadow:0 2px 8px rgba(15,23,42,.06);cursor:pointer;white-space:nowrap}.tabs button.on{background:#d71920;color:#fff}.act{border:0;border-radius:10px;padding:9px 14px;background:#d71920;color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:10px}.pill.red{background:#fee2e2;color:#991b1b}.pill.sent{background:#e2e8f0;color:#334155}.amt{font-weight:800;font-size:17px;margin-top:6px}.stop{margin-top:8px;color:#991b1b;font-weight:600;font-size:13.5px}.okm{background:#ecfdf5;color:#065f46;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;overflow-wrap:anywhere}.h3{font-size:15px;margin:16px 0 8px}.hist{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(15,23,42,.06);overflow:hidden;margin-bottom:10px}.hist .hr{display:flex;gap:10px;padding:10px 14px;border-top:1px solid #f1f5f9;font-size:13.5px}.hist .hr:first-child{border-top:0}.hist .grow{flex:1;min-width:0;overflow-wrap:anywhere}.hist .m{font-weight:700;white-space:nowrap}.hist .m.plus{color:#065f46}.dt label{display:block;font-size:13px;color:#475569;margin:4px 0;font-weight:600}.dt .go{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.dt .go:disabled{opacity:.6}.dt .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}.dt p.r{margin:6px 0 12px}.dt table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.dt td,.dt th{padding:6px 4px;border-top:1px solid #f1f5f9;text-align:left;vertical-align:top;overflow-wrap:anywhere}.dt td.n,.dt th.n{text-align:right;white-space:nowrap}#acct .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#acct .tile{min-width:0;overflow-wrap:anywhere}#acct .tile b{font-size:18px}";
-var TRACK_ACCT_JS = "var A=null,TAB=\"c\",AT=null,FL=\"\",CE=\"\",CP=\"\",CK=\"CLIENT\",PWM=\"\";\nfunction em(er,d){return String(er&&er.message||d).split(\"\\n\")[0].replace(/^.*?Error: /,\"\")}\nfunction peso(n){n=Number(n)||0;return(n<0?\"\u2212\":\"\")+\"\u20b1\"+Math.abs(n).toLocaleString(\"en-PH\",{minimumFractionDigits:2,maximumFractionDigits:2})}\n/* the first sign-in of a client: the password from 2C works once, to choose their own */\nfunction chg(e,p,k){CE=e;CP=p;CK=k===\"BROKER\"||k===\"TEAM\"?k:\"CLIENT\";$(\"sign\").hidden=true;$(\"chg\").hidden=false;$(\"cErr\").textContent=\"\";$(\"bN\").value=\"\";$(\"bN2\").value=\"\";var t=$(\"chgT\");if(t)t.textContent=CK===\"BROKER\"?\"You signed in with a temporary password. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"TEAM\"?\"The temporary password in your email works once. Choose your own, of at least 8 characters.\":\"The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.\";$(\"bN\").focus()}\nfunction setPw(){var a=$(\"bN\").value,b=$(\"bN2\").value;if(a.length<8){$(\"cErr\").textContent=\"Choose a password of at least 8 characters.\";return}\nif(a!==b){$(\"cErr\").textContent=\"The two passwords are not the same.\";return}\n$(\"bSet\").disabled=true;$(\"cErr\").textContent=\"Saving\u2026\";\ngoogle.script.run.withSuccessHandler(function(r){$(\"bSet\").disabled=false;$(\"bN\").value=\"\";$(\"bN2\").value=\"\";$(\"bP\").value=\"\";CP=\"\";TOK=r.token;try{localStorage.setItem(TK,TOK);localStorage.removeItem(\"2c_btemp\")}catch(x){}PWM=\"Your new password is saved.\"+(r.emailed?\" We sent you an email that it was changed.\":\"\");setTimeout(function(){PWM=\"\";pwNote()},20000);\n$(\"chg\").hidden=true;off(\"Reading your containers\u2026\");load()}).withFailureHandler(function(er){$(\"bSet\").disabled=false;$(\"cErr\").textContent=em(er,\"Could not save.\")})[CK===\"BROKER\"?\"brokerNewPassword\":CK===\"TEAM\"?\"teamNewPassword\":\"clientNewPassword\"](CE,CP,a)}\nif($(\"bSet\")){$(\"bSet\").onclick=setPw;$(\"bN2\").addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")setPw()})}\n/* a broker signed in: Containers, Billing, CY charges, E-wallet */\nvar _draw=draw;draw=function(){_draw();tmpNote();pwNote();acctShow()};\nfunction pwNote(){var n=$(\"pwOk\");if(!n)return;n.hidden=!PWM||!D||!D.ok;n.textContent=PWM}\nfunction tmpNote(){var n=$(\"tmpNote\");if(!n)return;var on=false;try{on=!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"&&localStorage.getItem(\"2c_btemp\")===\"1\"}catch(x){}n.hidden=!on}\nvar _sf=signForm;signForm=function(t){A=null;PWM=\"\";try{localStorage.removeItem(\"2c_btemp\")}catch(x){}if($(\"tmpNote\"))$(\"tmpNote\").hidden=true;TAB=\"c\";FL=\"\";if($(\"chg\"))$(\"chg\").hidden=true;if($(\"tabs\")){$(\"tabs\").hidden=true;$(\"acct\").hidden=true}_sf(t)};\nfunction isB(){return BA&&!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"}\nfunction acctShow(){var tb=$(\"tabs\");if(!tb)return;if(!isB()){tb.hidden=true;$(\"acct\").hidden=true;return}tb.hidden=false;\nArray.prototype.forEach.call(tb.querySelectorAll(\"button\"),function(b){var on=b.getAttribute(\"data-t\")===TAB;b.className=on?\"on\":\"\";b.setAttribute(\"aria-selected\",on?\"true\":\"false\")});\nif(!A||Date.now()-A._t>120000)loadAcct();\nif(TAB===\"c\"){$(\"acct\").hidden=true;return}\n$(\"tiles\").hidden=true;$(\"find\").hidden=true;$(\"list\").innerHTML=\"\";$(\"msg\").hidden=true;$(\"foot\").textContent=\"\";$(\"acct\").hidden=false;renderAcct()}\nfunction loadAcct(){if(AT)return;AT=1;google.script.run.withSuccessHandler(function(a){AT=null;A=a;A._t=Date.now();badge();if(TAB!==\"c\")renderAcct()})\n.withFailureHandler(function(e){AT=null;if(/Session expired/.test(em(e,\"\")))return;if(TAB!==\"c\"&&!A)$(\"acct\").innerHTML='<div class=\"msg\">'+esc(em(e,\"Your account could not be read just now.\"))+\"<\/div>\"}).brokerAccount(TOK)}\nfunction badge(){var b=document.querySelector('#tabs [data-t=\"b\"]'),y=document.querySelector('#tabs [data-t=\"y\"]');if(!A||!b)return;\nb.textContent=\"Billing\"+(A.billing&&A.billing.count?\" (\"+A.billing.count+\")\":\"\");y.textContent=\"CY charges\"+(A.cy&&A.cy.stopped?\" (!)\":\"\")}\nfunction tiles(x){return'<div class=\"tiles\">'+x.map(function(t){return'<div class=\"tile\"><b>'+t[0]+\"<\/b>\"+esc(t[1])+\"<\/div>\"}).join(\"\")+\"<\/div>\"}\nfunction renderAcct(){if(TAB===\"u\"&&window.teamView){window.teamView($(\"acct\"));return}var a=A,h=\"\";if(!a){$(\"acct\").innerHTML='<div class=\"msg\">Reading your account\u2026<\/div>';return}\nif(FL)h+='<div class=\"okm\" role=\"status\">'+esc(FL)+\"<\/div>\";\nif(TAB===\"b\")h+=billHtml(a);else if(TAB===\"y\")h+=cyHtml(a);else h+=walletHtml(a);\nh+='<p class=\"foot\">Read '+esc(a.at)+\". The history goes back \"+a.days+\" days.<\/p>\";$(\"acct\").innerHTML=h}\nfunction billHtml(a){var b=a.billing;if(!b)return'<div class=\"msg\">Billing is not open on this page yet.<\/div>';\nvar h=tiles([[peso(b.unpaid),\"Balance to pay\"],[peso(b.overdue),\"Overdue\"],[esc(b.next||\"\u2014\"),\"Next due date\"]]);\nif(!b.list.length)h+='<div class=\"msg\">No statement of account yet.<\/div>';\nh+=b.list.map(function(x,i){var st=x.paid?[\"PAID\",\"s5\"]:x.sent?[\"PAYMENT SENT\",\"sent\"]:x.overdue?[\"OVERDUE\",\"red\"]:[\"TO PAY\",\"s0\"];\nreturn'<div class=\"c\"><div class=\"top\"><button type=\"button\" class=\"no\" data-st=\"'+esc(x.no)+'\" title=\"See the moves of this statement\">'+esc(x.no)+'<\/button><span class=\"pill '+st[1]+'\">'+st[0]+\"<\/span><\/div>\"+\n'<div class=\"amt\">'+peso(x.total)+'<\/div><div class=\"r\">'+esc(x.client)+\" \u00b7 \"+x.count+\" move\"+(x.count===1?\"\":\"s\")+(x.period?\" \u00b7 \"+esc(x.period):\"\")+\"<\/div>\"+\n'<div class=\"r\">'+(x.paid?\"Paid \"+esc(x.paidOn):\"Statement of \"+esc(x.date)+\" \u00b7 due \"+esc(x.due))+\"<\/div>\"+\n(x.sent?'<div class=\"r\">You sent '+peso(x.sent.amount)+\" on \"+esc(x.sent.at)+\" (ref \"+esc(x.sent.ref)+\"). 2C Crystal Trucking will confirm it.<\/div>\":\"\")+\n(!x.paid&&!x.sent?'<button type=\"button\" class=\"act\" data-pay=\"'+i+'\">Send proof of payment<\/button>':\"\")+\"<\/div>\"}).join(\"\");\nif(a.sent&&a.sent.length)h+='<h3 class=\"h3\">Payments you sent<\/h3><div class=\"hist\">'+a.sent.map(function(p){\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(p.no)+\"<\/b> \u00b7 ref \"+esc(p.ref)+'<div class=\"r\">'+esc(p.at)+\" \u00b7 \"+(p.status===\"CONFIRMED\"?\"confirmed\":p.status===\"REJECTED\"?\"not accepted: \"+esc(p.note):\"waiting for confirmation\")+'<\/div><\/div><div class=\"m\">'+peso(p.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction itemsText(x){return x.items.map(function(i){return esc(i.label)+\" \"+(i.perDay?i.n+\" \u00d7 \"+peso(i.each)+\" = \":\"\")+peso(i.amount)}).join(\" \u00b7 \")}\nfunction cyHtml(a){var y=a.cy;if(!y)return'<div class=\"msg\">CY charges are not open on this page yet.<\/div>';\nvar h=tiles([[peso(y.payable),\"To pay now, in the yard\"],[y.inYard.length,\"In the yard (\"+y.yard+\")\"],[y.stopped,\"Cannot leave yet\"]]);\nif(!y.rated)h+='<div class=\"msg\">The CY rates are not set yet: the days are counted, the charges come later.<\/div>';\nh+=y.inYard.length?y.inYard.map(function(x){return'<div class=\"c\"><div class=\"top\"><span class=\"no\">'+esc(x.containerNo)+\"<\/span>\"+(x.size?'<span class=\"sz\">'+esc(x.size)+\" ft<\/span>\":\"\")+\n'<span class=\"pill '+(x.covered?\"s0\":\"red\")+'\">'+(x.covered?\"IN THE YARD\":\"BOOKING STOPPED\")+\"<\/span><\/div>\"+'<div class=\"amt\">'+peso(x.total)+' <span class=\"sz\">so far<\/span><\/div>'+\n'<div class=\"r\">'+(x.client?esc(x.client)+\" \u00b7 \":\"\")+\"grounded \"+esc(x.inAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+\"<\/div>\"+(x.items.length?'<div class=\"r\">'+itemsText(x)+\"<\/div>\":\"\")+\n(x.covered?\"\":'<div class=\"stop\">Your e-wallet does not cover this container, so it cannot leave the yard. Deposit to your e-wallet.<\/div>')+\"<\/div>\"}).join(\"\"):'<div class=\"msg\">None of your containers is in the yard.<\/div>';\nif(y.out.length)h+='<h3 class=\"h3\">Out of the yard<\/h3><div class=\"hist\">'+y.out.map(function(x){return'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.containerNo)+\"<\/b>\"+(x.size?\" \u00b7 \"+esc(x.size)+\" ft\":\"\")+\n'<div class=\"r\">'+esc(x.inAt)+\" \u2192 \"+esc(x.outAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+(a.wallet?\" \u00b7 paid from your e-wallet\":\"\")+'<\/div><\/div><div class=\"m\">'+peso(x.total)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction walletHtml(a){var w=a.wallet;if(!w)return'<div class=\"msg\">The e-wallet is not open on this page yet.<\/div>';\nvar h=tiles([[peso(w.balance),\"Balance\"],[peso(w.running),\"CY charges so far\"],[peso(w.pending),\"Waiting for confirmation\"]]);\nh+='<div class=\"c\"><div class=\"r\">The CY charges of each container are paid from your e-wallet when it leaves the yard.'+(w.stop?\" A container can leave when your balance covers its charges; the containers that went in first are covered first.\":\"\")+\"<\/div>\"+\n(w.stopped?'<div class=\"stop\">'+w.stopped+\" container\"+(w.stopped===1?\"\":\"s\")+\" cannot leave the yard now. Deposit at least \"+peso(-w.available)+\".<\/div>\":\"\")+\n'<button type=\"button\" class=\"act\" data-dep=\"1\">Deposit<\/button><\/div>';\nh+='<h3 class=\"h3\">History<\/h3>'+(w.history.length?'<div class=\"hist\">'+w.history.map(function(x){var st=x.status===\"PENDING\"?\"waiting for confirmation\":x.status===\"REJECTED\"?\"not accepted: \"+esc(x.note):x.status===\"CONFIRMED\"?\"confirmed\":\"\";\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.what)+\"<\/b>\"+(x.ref?\" \u00b7 ref \"+esc(x.ref):\"\")+'<div class=\"r\">'+esc(x.at)+(st?\" \u00b7 \"+st:\"\")+'<\/div><\/div><div class=\"m'+(x.amount>0&&x.status===\"CONFIRMED\"?\" plus\":\"\")+'\">'+(x.amount>0?\"+\":\"\")+peso(x.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\":'<div class=\"msg\">Nothing yet.<\/div>');\nreturn h}\nfunction sheet(label,inner){var b=document.createElement(\"div\");b.className=\"dt-bg\";b.id=\"pay\";\nb.innerHTML='<div class=\"dt\" role=\"dialog\" aria-modal=\"true\" aria-label=\"'+esc(label)+'\"><button type=\"button\" class=\"x\" id=\"payX\" aria-label=\"Close\">\u00d7<\/button>'+inner+\"<\/div>\";document.body.appendChild(b);\nvar shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};$(\"payX\").onclick=shut;b.onclick=function(e){if(e.target===b)shut()};$(\"payX\").focus();return shut}\nfunction shrink(f,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement(\"canvas\");\nc.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext(\"2d\").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.82))};\nim.onerror=function(){cb(String(r.result))};im.src=String(r.result)};r.readAsDataURL(f)}\nfunction payForm(st){var dep=!st,shut=sheet(dep?\"Deposit to your e-wallet\":\"Payment of \"+st.no,\n\"<h2>\"+(dep?\"Deposit to your e-wallet\":\"Payment of \"+esc(st.no))+'<\/h2><p class=\"r\">'+(dep?\"Deposit by bank transfer or GCash to 2C Crystal Trucking, then send the proof here. It goes into your e-wallet once 2C Crystal Trucking confirms it.\"\n:\"Pay \"+peso(st.total)+\" to 2C Crystal Trucking, then send the proof here. The statement is marked paid once 2C Crystal Trucking confirms it.\")+\"<\/p>\"+\n'<label for=\"pAmt\">Amount paid (\u20b1)<\/label><input id=\"pAmt\" type=\"number\" inputmode=\"decimal\" min=\"1\" step=\"0.01\" value=\"'+(st?st.total:\"\")+'\">'+\n'<label for=\"pRef\">Reference no.<\/label><input id=\"pRef\" type=\"text\" autocomplete=\"off\" maxlength=\"30\" placeholder=\"As on the receipt or the screenshot\">'+\n'<label for=\"pPh\">Photo or screenshot of the proof<\/label><input id=\"pPh\" type=\"file\" accept=\"image/*\">'+\n'<button type=\"button\" class=\"go\" id=\"pGo\">Send<\/button><div class=\"er\" id=\"pErr\" role=\"alert\"><\/div>');\nvar er=function(t){$(\"pErr\").textContent=t};\n$(\"pGo\").onclick=function(){var amt=Number($(\"pAmt\").value),ref=$(\"pRef\").value.trim(),f=$(\"pPh\").files&&$(\"pPh\").files[0],g=$(\"pGo\");\nif(!(amt>0))return er(\"Type the amount you paid.\");if(ref.replace(/[^A-Za-z0-9]/g,\"\").length<4)return er(\"Type the reference no. of your payment.\");if(!f)return er(\"Add a photo or a screenshot of the proof of payment.\");\ng.disabled=true;er(\"Sending\u2026\");\nshrink(f,function(data){google.script.run.withSuccessHandler(function(r){shut();FL=r.message||\"Sent.\";A=null;loadAcct();renderAcct()})\n.withFailureHandler(function(e){g.disabled=false;er(em(e,\"Could not send.\"))}).brokerSendPayment(TOK,{kind:dep?\"DEPOSIT\":\"STATEMENT\",no:st?st.no:\"\",amount:amt,ref:ref,photo:{data:data,type:\"image/jpeg\"}})})}}\nfunction stmt(no){var shut=sheet(\"Statement \"+no,\"<h2>\"+esc(no)+'<\/h2><div id=\"stBody\" class=\"r\">Reading\u2026<\/div>');\ngoogle.script.run.withSuccessHandler(function(x){var e=$(\"stBody\");if(!e)return;e.className=\"\";e.innerHTML='<p class=\"r\">'+esc(x.client)+\" \u00b7 \"+esc(x.date)+(x.paid?\" \u00b7 paid \"+esc(x.paidOn):\" \u00b7 due \"+esc(x.due))+\"<\/p>\"+\n'<table><tr><th>Date<\/th><th>Container<\/th><th>From \u2192 to<\/th><th class=\"n\">Amount<\/th><\/tr>'+x.rows.map(function(r){return\"<tr><td>\"+esc(r.date)+\"<\/td><td>\"+esc(r.cont)+(r.size?\" \u00b7 \"+esc(r.size)+\"'\":\"\")+\"<\/td><td>\"+esc(r.from)+\" \u2192 \"+esc(r.to)+'<\/td><td class=\"n\">'+peso(r.total)+\"<\/td><\/tr>\"}).join(\"\")+\n'<tr><td colspan=\"3\"><b>Total<\/b><\/td><td class=\"n\"><b>'+peso(x.total)+\"<\/b><\/td><\/tr><\/table>\"}).withFailureHandler(function(er){var e=$(\"stBody\");if(e)e.textContent=em(er,\"Could not be read.\")}).brokerStatement(TOK,no)}\nif($(\"tabs\")){$(\"tabs\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button[data-t]\"):null;if(!t)return;TAB=t.getAttribute(\"data-t\");FL=\"\";draw()});\n$(\"acct\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button\"):null;if(!t||!A)return;\nif(t.hasAttribute(\"data-pay\")&&A.billing)payForm(A.billing.list[+t.getAttribute(\"data-pay\")]);else if(t.hasAttribute(\"data-dep\"))payForm(null);else if(t.hasAttribute(\"data-st\"))stmt(t.getAttribute(\"data-st\"))})}\n";
+var TRACK_ACCT_JS = "var A=null,TAB=\"c\",AT=null,FL=\"\",CE=\"\",CP=\"\",CK=\"CLIENT\",PWM=\"\";\nfunction em(er,d){return String(er&&er.message||d).split(\"\\n\")[0].replace(/^.*?Error: /,\"\")}\nfunction peso(n){n=Number(n)||0;return(n<0?\"\u2212\":\"\")+\"\u20b1\"+Math.abs(n).toLocaleString(\"en-PH\",{minimumFractionDigits:2,maximumFractionDigits:2})}\n/* the first sign-in of a client: the password from 2C works once, to choose their own */\nfunction chg(e,p,k){CE=e;CP=p;CK=k===\"BROKER\"||k===\"TEAM\"?k:\"CLIENT\";$(\"sign\").hidden=true;$(\"chg\").hidden=false;$(\"cErr\").textContent=\"\";$(\"bN\").value=\"\";$(\"bN2\").value=\"\";var t=$(\"chgT\");if(t)t.textContent=CK===\"BROKER\"?\"You signed in with a temporary password. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"TEAM\"?\"The temporary password in your email works once. Choose your own, of at least 8 characters.\":\"The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.\";$(\"bN\").focus()}\nfunction setPw(){var a=$(\"bN\").value,b=$(\"bN2\").value;if(a.length<8){$(\"cErr\").textContent=\"Choose a password of at least 8 characters.\";return}\nif(a!==b){$(\"cErr\").textContent=\"The two passwords are not the same.\";return}\n$(\"bSet\").disabled=true;$(\"cErr\").textContent=\"Saving\u2026\";\ngoogle.script.run.withSuccessHandler(function(r){$(\"bSet\").disabled=false;$(\"bN\").value=\"\";$(\"bN2\").value=\"\";$(\"bP\").value=\"\";CP=\"\";TOK=r.token;try{localStorage.setItem(TK,TOK);localStorage.removeItem(\"2c_btemp\")}catch(x){}PWM=\"Your new password is saved.\"+(r.emailed?\" We sent you an email that it was changed.\":\"\");setTimeout(function(){PWM=\"\";pwNote()},20000);\n$(\"chg\").hidden=true;off(\"Reading your containers\u2026\");load()}).withFailureHandler(function(er){$(\"bSet\").disabled=false;$(\"cErr\").textContent=em(er,\"Could not save.\")})[CK===\"BROKER\"?\"brokerNewPassword\":CK===\"TEAM\"?\"teamNewPassword\":\"clientNewPassword\"](CE,CP,a)}\nif($(\"bSet\")){$(\"bSet\").onclick=setPw;$(\"bN2\").addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")setPw()})}\n/* a broker signed in: Containers, Billing, CY charges, E-wallet */\nvar _draw=draw;draw=function(){_draw();tmpNote();pwNote();acctShow()};\nfunction pwNote(){var n=$(\"pwOk\");if(!n)return;n.hidden=!PWM||!D||!D.ok;n.textContent=PWM}\nfunction tmpNote(){var n=$(\"tmpNote\");if(!n)return;var on=false;try{on=!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"&&localStorage.getItem(\"2c_btemp\")===\"1\"}catch(x){}n.hidden=!on}\nvar _sf=signForm;signForm=function(t){A=null;PWM=\"\";try{localStorage.removeItem(\"2c_btemp\")}catch(x){}if($(\"tmpNote\"))$(\"tmpNote\").hidden=true;TAB=\"c\";FL=\"\";if($(\"chg\"))$(\"chg\").hidden=true;if($(\"tabs\")){$(\"tabs\").hidden=true;$(\"acct\").hidden=true}_sf(t)};\nfunction isB(){return BA&&!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"}\nfunction acctShow(){var tb=$(\"tabs\");if(!tb)return;if(!isB()){tb.hidden=true;$(\"acct\").hidden=true;return}tb.hidden=false;\nArray.prototype.forEach.call(tb.querySelectorAll(\"button\"),function(b){var on=b.getAttribute(\"data-t\")===TAB;b.className=on?\"on\":\"\";b.setAttribute(\"aria-selected\",on?\"true\":\"false\")});\nif(!A||Date.now()-A._t>120000)loadAcct();\nif(TAB===\"c\"){$(\"acct\").hidden=true;return}\n$(\"tiles\").hidden=true;$(\"find\").hidden=true;$(\"list\").innerHTML=\"\";$(\"msg\").hidden=true;$(\"foot\").textContent=\"\";$(\"acct\").hidden=false;renderAcct()}\nfunction loadAcct(){if(AT)return;AT=1;google.script.run.withSuccessHandler(function(a){AT=null;A=a;A._t=Date.now();badge();if(TAB!==\"c\")renderAcct()})\n.withFailureHandler(function(e){AT=null;if(/Session expired/.test(em(e,\"\")))return;if(TAB!==\"c\"&&!A)$(\"acct\").innerHTML='<div class=\"msg\">'+esc(em(e,\"Your account could not be read just now.\"))+\"<\/div>\"}).brokerAccount(TOK)}\nfunction badge(){var b=document.querySelector('#tabs [data-t=\"b\"]'),y=document.querySelector('#tabs [data-t=\"y\"]');if(!A||!b)return;\nb.textContent=\"Billing\"+(A.billing&&A.billing.count?\" (\"+A.billing.count+\")\":\"\");y.textContent=\"CY charges\"+(A.cy&&A.cy.stopped?\" (!)\":\"\")}\nfunction tiles(x){return'<div class=\"tiles\">'+x.map(function(t){return'<div class=\"tile\"><b>'+t[0]+\"<\/b>\"+esc(t[1])+\"<\/div>\"}).join(\"\")+\"<\/div>\"}\nfunction renderAcct(){if(TAB===\"s\"&&window.shipView){window.shipView($(\"acct\"));return}if(TAB===\"u\"&&window.teamView){window.teamView($(\"acct\"));return}var a=A,h=\"\";if(!a){$(\"acct\").innerHTML='<div class=\"msg\">Reading your account\u2026<\/div>';return}\nif(FL)h+='<div class=\"okm\" role=\"status\">'+esc(FL)+\"<\/div>\";\nif(TAB===\"b\")h+=billHtml(a);else if(TAB===\"y\")h+=cyHtml(a);else h+=walletHtml(a);\nh+='<p class=\"foot\">Read '+esc(a.at)+\". The history goes back \"+a.days+\" days.<\/p>\";$(\"acct\").innerHTML=h}\nfunction billHtml(a){var b=a.billing;if(!b)return'<div class=\"msg\">Billing is not open on this page yet.<\/div>';\nvar h=tiles([[peso(b.unpaid),\"Balance to pay\"],[peso(b.overdue),\"Overdue\"],[esc(b.next||\"\u2014\"),\"Next due date\"]]);\nif(!b.list.length)h+='<div class=\"msg\">No statement of account yet.<\/div>';\nh+=b.list.map(function(x,i){var st=x.paid?[\"PAID\",\"s5\"]:x.sent?[\"PAYMENT SENT\",\"sent\"]:x.overdue?[\"OVERDUE\",\"red\"]:[\"TO PAY\",\"s0\"];\nreturn'<div class=\"c\"><div class=\"top\"><button type=\"button\" class=\"no\" data-st=\"'+esc(x.no)+'\" title=\"See the moves of this statement\">'+esc(x.no)+'<\/button><span class=\"pill '+st[1]+'\">'+st[0]+\"<\/span><\/div>\"+\n'<div class=\"amt\">'+peso(x.total)+'<\/div><div class=\"r\">'+esc(x.client)+\" \u00b7 \"+x.count+\" move\"+(x.count===1?\"\":\"s\")+(x.period?\" \u00b7 \"+esc(x.period):\"\")+\"<\/div>\"+\n'<div class=\"r\">'+(x.paid?\"Paid \"+esc(x.paidOn):\"Statement of \"+esc(x.date)+\" \u00b7 due \"+esc(x.due))+\"<\/div>\"+\n(x.sent?'<div class=\"r\">You sent '+peso(x.sent.amount)+\" on \"+esc(x.sent.at)+\" (ref \"+esc(x.sent.ref)+\"). 2C Crystal Trucking will confirm it.<\/div>\":\"\")+\n(!x.paid&&!x.sent?'<button type=\"button\" class=\"act\" data-pay=\"'+i+'\">Send proof of payment<\/button>':\"\")+\"<\/div>\"}).join(\"\");\nif(a.sent&&a.sent.length)h+='<h3 class=\"h3\">Payments you sent<\/h3><div class=\"hist\">'+a.sent.map(function(p){\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(p.no)+\"<\/b> \u00b7 ref \"+esc(p.ref)+'<div class=\"r\">'+esc(p.at)+\" \u00b7 \"+(p.status===\"CONFIRMED\"?\"confirmed\":p.status===\"REJECTED\"?\"not accepted: \"+esc(p.note):\"waiting for confirmation\")+'<\/div><\/div><div class=\"m\">'+peso(p.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction itemsText(x){return x.items.map(function(i){return esc(i.label)+\" \"+(i.perDay?i.n+\" \u00d7 \"+peso(i.each)+\" = \":\"\")+peso(i.amount)}).join(\" \u00b7 \")}\nfunction cyHtml(a){var y=a.cy;if(!y)return'<div class=\"msg\">CY charges are not open on this page yet.<\/div>';\nvar h=tiles([[peso(y.payable),\"To pay now, in the yard\"],[y.inYard.length,\"In the yard (\"+y.yard+\")\"],[y.stopped,\"Cannot leave yet\"]]);\nif(!y.rated)h+='<div class=\"msg\">The CY rates are not set yet: the days are counted, the charges come later.<\/div>';\nh+=y.inYard.length?y.inYard.map(function(x){return'<div class=\"c\"><div class=\"top\"><span class=\"no\">'+esc(x.containerNo)+\"<\/span>\"+(x.size?'<span class=\"sz\">'+esc(x.size)+\" ft<\/span>\":\"\")+\n'<span class=\"pill '+(x.covered?\"s0\":\"red\")+'\">'+(x.covered?\"IN THE YARD\":\"BOOKING STOPPED\")+\"<\/span><\/div>\"+'<div class=\"amt\">'+peso(x.total)+' <span class=\"sz\">so far<\/span><\/div>'+\n'<div class=\"r\">'+(x.client?esc(x.client)+\" \u00b7 \":\"\")+\"grounded \"+esc(x.inAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+\"<\/div>\"+(x.items.length?'<div class=\"r\">'+itemsText(x)+\"<\/div>\":\"\")+\n(x.covered?\"\":'<div class=\"stop\">Your e-wallet does not cover this container, so it cannot leave the yard. Deposit to your e-wallet.<\/div>')+\"<\/div>\"}).join(\"\"):'<div class=\"msg\">None of your containers is in the yard.<\/div>';\nif(y.out.length)h+='<h3 class=\"h3\">Out of the yard<\/h3><div class=\"hist\">'+y.out.map(function(x){return'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.containerNo)+\"<\/b>\"+(x.size?\" \u00b7 \"+esc(x.size)+\" ft\":\"\")+\n'<div class=\"r\">'+esc(x.inAt)+\" \u2192 \"+esc(x.outAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+(a.wallet?\" \u00b7 paid from your e-wallet\":\"\")+'<\/div><\/div><div class=\"m\">'+peso(x.total)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction walletHtml(a){var w=a.wallet;if(!w)return'<div class=\"msg\">The e-wallet is not open on this page yet.<\/div>';\nvar h=tiles([[peso(w.balance),\"Balance\"],[peso(w.running),\"CY charges so far\"],[peso(w.pending),\"Waiting for confirmation\"]]);\nh+='<div class=\"c\"><div class=\"r\">The CY charges of each container are paid from your e-wallet when it leaves the yard.'+(w.stop?\" A container can leave when your balance covers its charges; the containers that went in first are covered first.\":\"\")+\"<\/div>\"+\n(w.stopped?'<div class=\"stop\">'+w.stopped+\" container\"+(w.stopped===1?\"\":\"s\")+\" cannot leave the yard now. Deposit at least \"+peso(-w.available)+\".<\/div>\":\"\")+\n'<button type=\"button\" class=\"act\" data-dep=\"1\">Deposit<\/button><\/div>';\nh+='<h3 class=\"h3\">History<\/h3>'+(w.history.length?'<div class=\"hist\">'+w.history.map(function(x){var st=x.status===\"PENDING\"?\"waiting for confirmation\":x.status===\"REJECTED\"?\"not accepted: \"+esc(x.note):x.status===\"CONFIRMED\"?\"confirmed\":\"\";\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.what)+\"<\/b>\"+(x.ref?\" \u00b7 ref \"+esc(x.ref):\"\")+'<div class=\"r\">'+esc(x.at)+(st?\" \u00b7 \"+st:\"\")+'<\/div><\/div><div class=\"m'+(x.amount>0&&x.status===\"CONFIRMED\"?\" plus\":\"\")+'\">'+(x.amount>0?\"+\":\"\")+peso(x.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\":'<div class=\"msg\">Nothing yet.<\/div>');\nreturn h}\nfunction sheet(label,inner){var b=document.createElement(\"div\");b.className=\"dt-bg\";b.id=\"pay\";\nb.innerHTML='<div class=\"dt\" role=\"dialog\" aria-modal=\"true\" aria-label=\"'+esc(label)+'\"><button type=\"button\" class=\"x\" id=\"payX\" aria-label=\"Close\">\u00d7<\/button>'+inner+\"<\/div>\";document.body.appendChild(b);\nvar shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};$(\"payX\").onclick=shut;b.onclick=function(e){if(e.target===b)shut()};$(\"payX\").focus();return shut}\nfunction shrink(f,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement(\"canvas\");\nc.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext(\"2d\").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.82))};\nim.onerror=function(){cb(String(r.result))};im.src=String(r.result)};r.readAsDataURL(f)}\nfunction payForm(st){var dep=!st,shut=sheet(dep?\"Deposit to your e-wallet\":\"Payment of \"+st.no,\n\"<h2>\"+(dep?\"Deposit to your e-wallet\":\"Payment of \"+esc(st.no))+'<\/h2><p class=\"r\">'+(dep?\"Deposit by bank transfer or GCash to 2C Crystal Trucking, then send the proof here. It goes into your e-wallet once 2C Crystal Trucking confirms it.\"\n:\"Pay \"+peso(st.total)+\" to 2C Crystal Trucking, then send the proof here. The statement is marked paid once 2C Crystal Trucking confirms it.\")+\"<\/p>\"+\n'<label for=\"pAmt\">Amount paid (\u20b1)<\/label><input id=\"pAmt\" type=\"number\" inputmode=\"decimal\" min=\"1\" step=\"0.01\" value=\"'+(st?st.total:\"\")+'\">'+\n'<label for=\"pRef\">Reference no.<\/label><input id=\"pRef\" type=\"text\" autocomplete=\"off\" maxlength=\"30\" placeholder=\"As on the receipt or the screenshot\">'+\n'<label for=\"pPh\">Photo or screenshot of the proof<\/label><input id=\"pPh\" type=\"file\" accept=\"image/*\">'+\n'<button type=\"button\" class=\"go\" id=\"pGo\">Send<\/button><div class=\"er\" id=\"pErr\" role=\"alert\"><\/div>');\nvar er=function(t){$(\"pErr\").textContent=t};\n$(\"pGo\").onclick=function(){var amt=Number($(\"pAmt\").value),ref=$(\"pRef\").value.trim(),f=$(\"pPh\").files&&$(\"pPh\").files[0],g=$(\"pGo\");\nif(!(amt>0))return er(\"Type the amount you paid.\");if(ref.replace(/[^A-Za-z0-9]/g,\"\").length<4)return er(\"Type the reference no. of your payment.\");if(!f)return er(\"Add a photo or a screenshot of the proof of payment.\");\ng.disabled=true;er(\"Sending\u2026\");\nshrink(f,function(data){google.script.run.withSuccessHandler(function(r){shut();FL=r.message||\"Sent.\";A=null;loadAcct();renderAcct()})\n.withFailureHandler(function(e){g.disabled=false;er(em(e,\"Could not send.\"))}).brokerSendPayment(TOK,{kind:dep?\"DEPOSIT\":\"STATEMENT\",no:st?st.no:\"\",amount:amt,ref:ref,photo:{data:data,type:\"image/jpeg\"}})})}}\nfunction stmt(no){var shut=sheet(\"Statement \"+no,\"<h2>\"+esc(no)+'<\/h2><div id=\"stBody\" class=\"r\">Reading\u2026<\/div>');\ngoogle.script.run.withSuccessHandler(function(x){var e=$(\"stBody\");if(!e)return;e.className=\"\";e.innerHTML='<p class=\"r\">'+esc(x.client)+\" \u00b7 \"+esc(x.date)+(x.paid?\" \u00b7 paid \"+esc(x.paidOn):\" \u00b7 due \"+esc(x.due))+\"<\/p>\"+\n'<table><tr><th>Date<\/th><th>Container<\/th><th>From \u2192 to<\/th><th class=\"n\">Amount<\/th><\/tr>'+x.rows.map(function(r){return\"<tr><td>\"+esc(r.date)+\"<\/td><td>\"+esc(r.cont)+(r.size?\" \u00b7 \"+esc(r.size)+\"'\":\"\")+\"<\/td><td>\"+esc(r.from)+\" \u2192 \"+esc(r.to)+'<\/td><td class=\"n\">'+peso(r.total)+\"<\/td><\/tr>\"}).join(\"\")+\n'<tr><td colspan=\"3\"><b>Total<\/b><\/td><td class=\"n\"><b>'+peso(x.total)+\"<\/b><\/td><\/tr><\/table>\"}).withFailureHandler(function(er){var e=$(\"stBody\");if(e)e.textContent=em(er,\"Could not be read.\")}).brokerStatement(TOK,no)}\nif($(\"tabs\")){$(\"tabs\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button[data-t]\"):null;if(!t)return;TAB=t.getAttribute(\"data-t\");FL=\"\";draw()});\n$(\"acct\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button\"):null;if(!t||!A)return;\nif(t.hasAttribute(\"data-pay\")&&A.billing)payForm(A.billing.list[+t.getAttribute(\"data-pay\")]);else if(t.hasAttribute(\"data-dep\"))payForm(null);else if(t.hasAttribute(\"data-st\"))stmt(t.getAttribute(\"data-st\"))})}\n";
 function trackPage_(key, as) {
   var k = trackKeyOk_(key) ? String(key) : "", logo = "";
   as = k ? "" : trackAs_(as);      // update 72: "BROKER" (2C Broker), "SHIPPER" (2C Shipper) or "" (both, as before); a link with a key is the same for everyone
@@ -5061,7 +5782,7 @@ function trackPage_(key, as) {
     '.out{margin-left:auto;border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;flex:none}' +
     '.sg{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(15,23,42,.06);max-width:420px;margin:12px auto}.sg h2{margin:0 0 4px;font-size:18px}' +
     '.sg p{margin:0 0 12px;color:#475569;font-size:13.5px}.sg button{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}' +
-    '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + TRACK_TILES_CSS +
+    '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS +
     '</style></head><body><header>' + (logo ? '<img class="lg" id="logo" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b">2C</div>') + '<div><h1>' + head + '</h1><p id="who">2C Crystal Trucking</p></div><button type="button" class="out" id="out" hidden>Sign out</button></header><main>' +
     (SIGN      // the sign-in of a broker (and of a client, update 66): only on the page without a link; elsewhere the same ids, empty and hidden
       ? '<div id="sign" class="sg" hidden><h2>' + signTitle + '</h2><p>' + signText + '</p>' +
@@ -5079,7 +5800,7 @@ function trackPage_(key, as) {
     (SIGN && cOn && (whOn_() || PORTAL_TEAM) ? '<nav id="stabs" class="tabs" role="tablist" aria-label="Your account" hidden><button type="button" data-s="c" class="on">Containers</button>' +
       (whOn_() ? '<button type="button" data-s="w">Warehouses</button>' : '') + (PORTAL_TEAM ? '<button type="button" data-s="u">Users</button>' : '') + '</nav><div id="sfl" hidden></div>' +
       '<div id="wh"' + (whOn_() ? ' data-on="1"' : '') + ' hidden></div><div id="tm" hidden></div>' : '') +
-    (BAON ? '<nav id="tabs" class="tabs" role="tablist" aria-label="Your account" hidden><button type="button" data-t="c" class="on">Containers</button><button type="button" data-t="b">Billing</button>' +
+    (BAON ? '<nav id="tabs" class="tabs" role="tablist" aria-label="Your account" hidden>' + (bsOn_() ? '<button type="button" data-t="s">Shipments</button>' : '') + '<button type="button" data-t="c" class="on">Containers</button><button type="button" data-t="b">Billing</button>' +
       '<button type="button" data-t="y">CY charges</button><button type="button" data-t="w">E-wallet</button>' + (PORTAL_TEAM ? '<button type="button" data-t="u">Users</button>' : '') + '</nav><div id="acct" hidden></div>' : '') +
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
     '<input id="find" type="search" placeholder="Search a container number or a place" aria-label="Search" hidden><div id="list"></div><p class="foot" id="foot"></p></main>' +
@@ -5100,7 +5821,7 @@ function trackPage_(key, as) {
     'if(!rows.length)$("msg").textContent=d.list.length?(q?"No container matches.":"No container is "+tileName().toLowerCase()+" now."):"No container of yours has moved in the last "+d.days+" days.";' +
     'R=rows;$("list").innerHTML=rows.map(function(x,n){var bar="";for(var i=1;i<=5;i++)bar+=\'<i\'+(i<=x.stage?\' class="on"\':"")+"></i>";' +
     'return\'<div class="c\'+(x.done?" done":"")+\'"><div class="top"><button type="button" class="no" data-n="\'+n+\'" title="See the details of this container">\'+esc(x.containerNo||"Container to be confirmed")+(x.containerNo2?" + "+esc(x.containerNo2):"")+"</button>"+' +
-    '(x.size?\'<span class="sz">\'+esc(x.size)+" ft</span>":"")+\'<span class="pill s\'+x.stage+(x.port?" port":"")+\'">\'+(x.done?"DONE":x.port?(x.yard?"IN THE YARD":"AT THE PORT"):x.stage?"ON THE MOVE":"SCHEDULED")+"</span></div>"+' +
+    '(x.size?\'<span class="sz">\'+esc(x.size)+" ft</span>":"")+\'<span class="pill s\'+x.stage+(x.port?" port":"")+\'">\'+(x.done?"DONE":x.port?(x.customs?"WITH THE BROKER":x.yard?"IN THE YARD":"AT THE PORT"):x.stage?"ON THE MOVE":"SCHEDULED")+"</span></div>"+' +
     '\'<div class="w">\'+esc(x.words)+"</div>"+\'<div class="r">\'+esc(x.from)+" → "+esc(x.to)+(x.to2?" → "+esc(x.to2):"")+"</div>"+(x.cons?\'<div class="r cons">Consignee: \'+esc(x.cons)+"</div>":"")+' +
     '\'<div class="r">Updated \'+esc(x.at)+(x.out&&!x.done?" · left the pick-up "+esc(x.out):"")+(x.plate?" · tractor "+esc(x.plate):"")+"</div>"+\'<div class="bar">\'+bar+"</div></div>"}).join("");' +
     '$("foot").textContent="Read "+d.at+(d.more?" · the "+d.list.length+" latest containers are shown":"")+". This page reads again by itself every few minutes."}' +
@@ -5114,7 +5835,7 @@ function trackPage_(key, as) {
     'b.innerHTML=\'<div class="dt" role="dialog" aria-modal="true" aria-label="Container details"><button type="button" class="x" id="detX" aria-label="Close">×</button>\'+' +
     '\'<h2>\'+esc(x.containerNo||"Container to be confirmed")+(x.containerNo2?" + "+esc(x.containerNo2):"")+"</h2>"+' +
     '\'<dl>\'+(x.size?"<dt>Size</dt><dd>"+esc(x.size)+" ft"+(x.containerNo2?" (two 20-footers)":"")+"</dd>":"")+(x.line?"<dt>Shipping line</dt><dd>"+esc(x.line)+"</dd>":"")+' +
-    '"<dt>From</dt><dd>"+esc(x.from||"—")+"</dd><dt>To</dt><dd>"+esc(x.to||"—")+(x.to2?" → "+esc(x.to2):"")+"</dd>"+(x.cons?"<dt>Consignee</dt><dd>"+esc(x.cons)+"</dd>":"")+' +
+    '"<dt>From</dt><dd>"+esc(x.from||"—")+"</dd><dt>To</dt><dd>"+esc(x.to||"—")+(x.to2?" → "+esc(x.to2):"")+"</dd>"+(x.cons?"<dt>Consignee</dt><dd>"+esc(x.cons)+"</dd>":"")+(x.bl?"<dt>BL no.</dt><dd>"+esc(x.bl)+"</dd>":"")+' +
     '"<dt>Now</dt><dd>"+esc(x.words)+"</dd>"+(x.plate?"<dt>Tractor</dt><dd>"+esc(x.plate)+"</dd>":"")+"</dl>"+' +
     '(st.length?\'<b>Updates</b><ul class="tl" id="detSteps">\'+st.map(function(s,i){return\'<li class="\'+(i===last?"on":"")+(s.stage===5?" d5":"")+\'"><b>\'+esc(s.words)+"</b><span>"+esc(s.at)+"</span></li>"}).join("")+"</ul>":"")+"</div>";' +
     'document.body.appendChild(b);var x0=$("detX");x0.focus();var shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};x0.onclick=shut;b.onclick=function(e){if(e.target===b)shut()};' +
@@ -5123,7 +5844,8 @@ function trackPage_(key, as) {
     '$("find").addEventListener("input",function(){draw()});document.addEventListener("visibilitychange",function(){if(!document.hidden&&D&&D.ok)load()});load();' +
     '$("bGo").onclick=signIn;$("bP").addEventListener("keydown",function(e){if(e.key==="Enter")signIn()});' +
     '$("out").onclick=function(){var t=TOK;TOK="";D=null;clearTimeout(T);try{localStorage.removeItem(TK)}catch(x){}if(t)google.script.run.withFailureHandler(function(){}).brokerSignOut(t);signForm("")};' +
-    '<\/script>' + (SIGN ? '<script>' + TRACK_ACCT_JS + '<\/script><script>(' + portalPageJs_.toString() + ')();<\/script>' : '') + '</body></html>';
+    '<\/script>' + (SIGN ? '<script>' + TRACK_ACCT_JS + '<\/script><script>(' + portalPageJs_.toString() + ')();<\/script>' : '') +
+    (BAON && bsOn_() ? '<script>(' + brokerShipJs_.toString() + ')();<\/script>' : '') + '</body></html>';
 }
 
 /* ------------------------------------------------------------------ */
@@ -11790,7 +12512,7 @@ function shipRows_(max) {
       reportOf: clean_(v[SHC["REPORT OF"]]), status: up_(v[SHC["STATUS"]]) || "AVAILABLE", plate: clean_(v[SHC["PLATE"]]), driver: clean_(v[SHC["DRIVER"]]),
       dispatchId: clean_(v[SHC["DISPATCH ID"]]), assignedAt: v[SHC["ASSIGNED AT"]], assignedBy: clean_(v[SHC["ASSIGNED BY"]]), addedAt: v[SHC["ADDED AT"]],
       addedBy: clean_(v[SHC["ADDED BY"]]), file: clean_(v[SHC["FILE"]]), trip: clean_(v[SHC["TRIP"]]),
-      source: up_(v[SHC["SOURCE"]]) === "INCOMING" ? "INCOMING" : "", port: clean_(v[SHC["PORT"]]), storage: v[SHC["STORAGE VALIDITY"]] || "", demurrage: v[SHC["DEMURRAGE"]] || "",
+      source: /^(INCOMING|BROKER)$/.test(up_(v[SHC["SOURCE"]])) ? up_(v[SHC["SOURCE"]]) : "", port: clean_(v[SHC["PORT"]]), storage: v[SHC["STORAGE VALIDITY"]] || "", demurrage: v[SHC["DEMURRAGE"]] || "",
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
       outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "" });
@@ -11938,7 +12660,7 @@ function shipTrip_(s, m, pick) {
       else if (isTala_(cy)) t.problem = "The destination in the file is the Tala yard itself.";
     }
   } else {
-    var inc = s.source === "INCOMING";      // a container of the Incoming sheet waits at its port: always Port → Tala
+    var inc = atPort_(s);      // a container of the Incoming sheet (or of 2C Broker, update 75) waits at its port: always Port → Tala
     var how = inc ? "PORT_TALA" : SHIP_LOADED === "ASK" ? (up_(pick.trip) === "TALA_WH" || up_(pick.trip) === "PORT_TALA" ? up_(pick.trip) : "") : (SHIP_LOADED === "TALA_WH" ? "TALA_WH" : "PORT_TALA");
     if (how === "TALA_WH") {
       var to = up_(s.dest) || up_(s.consignee);
@@ -12017,7 +12739,7 @@ function dispatchCargo_(d, ships) {
 function shipFits_(kind, tripType, pickup, source) {
   if (kind === "EMPTY") return tripType === "TALA_PORT" || (tripType === "EMPTY_RETURN" && isTala_(pickup));
   if (tripType === "TALA_PORT" || tripType === "EMPTY_RETURN" || !TRIP_TYPES[tripType]) return false;
-  if (source === "INCOMING") return TRIP_TYPES[tripType].pickup === "PORT";      // it waits at a port
+  if (source === "INCOMING" || source === "BROKER") return TRIP_TYPES[tripType].pickup === "PORT";      // it waits at a port
   return SHIP_LOADED === "ASK" || (SHIP_LOADED === "TALA_WH" ? tripType === "TALA_WH" : tripType !== "TALA_WH");
 }
 // A new dispatch takes the containers it moves off the Available list. want: [{ id, no }]: id = the row the dispatcher picked on the Dispatch form,
@@ -12035,7 +12757,7 @@ function shipTake_(want, tripType, pickup, plate, driver, who) {
       if (!x) return;
       if (shipState_(x, dmap) !== "AVAILABLE") throw new Error(w.no + " is no longer on the list of available shipments: somebody else assigned it, or it was taken off. Refresh the board.");
       if (!shipFits_(x.kind, tripType, pickup, x.source)) {
-        if (picked) throw new Error(w.no + (x.source === "INCOMING" ? " is on the Incoming sheet as a loaded container that waits at the port" : " is on the yard report as " + (x.kind === "EMPTY" ? "an empty at the Tala yard" : "a loaded container")) + ". It does not go with this trip type.");
+        if (picked) throw new Error(w.no + (x.source === "INCOMING" ? " is on the Incoming sheet as a loaded container that waits at the port" : x.source === "BROKER" ? " is a loaded container from 2C Broker that waits at the port" : " is on the yard report as " + (x.kind === "EMPTY" ? "an empty at the Tala yard" : "a loaded container")) + ". It does not go with this trip type.");
         return;
       }
       if (hit.indexOf(x) < 0) hit.push(x);
@@ -12135,7 +12857,7 @@ function checkStorageDates_() {
   if (!STORAGE_WARN_ON || !SHIPMENTS_ON) return "Storage warnings are off.";
   var dmap = shipDispatches_(), due = [];
   shipRows_().forEach(function(x) {
-    if (x.source !== "INCOMING" || x.outAt) return;          // only what the Incoming sheet lists, and only while it is at the port
+    if (!atPort_(x) || x.outAt) return;          // only what the Incoming sheet (or 2C Broker) lists, and only while it is at the port
     var state = shipState_(x, dmap);
     if (state === "OFF" || state === "DONE") return;
     storageDue_(x).forEach(function(q) { due.push({ s: x, q: q, key: "DUE|" + x.containerNo + "|" + q.what + "|" + fmt_(q.date, "yyyy-MM-dd") + "|" + q.stage }); });
@@ -12442,13 +13164,13 @@ function boardShipments(token) {
   var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
-  var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
+  var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
   var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_();
   shipRows_().forEach(function(s) {
-    if (s.source !== "INCOMING" && (!last || ms(s.addedAt) >= ms(last.addedAt))) last = s;
+    if (!atPort_(s) && (!last || ms(s.addedAt) >= ms(last.addedAt))) last = s;
     var state = shipState_(s, dmap);
     if (state === "OFF") return;
-    if (s.source === "INCOMING" && !s.outAt && state !== "DONE") storageDue_(s).forEach(function(q) {
+    if (atPort_(s) && !s.outAt && state !== "DONE") storageDue_(s).forEach(function(q) {
       due.push({ id: s.id, containerNo: s.containerNo, what: q.what, label: q.label, day: day_(q.date), days: q.days, word: dueWord_(q.days), state: state, plate: s.plate }); });
     var base = { id: s.id, kind: s.kind, containerNo: s.containerNo, size: s.size, line: s.line, dest: s.dest, consignee: s.consignee, client: s.client,
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
@@ -12464,7 +13186,8 @@ function boardShipments(token) {
       if (og && s.kind === "EMPTY") outHit++;
       base.tripLabel = t.label; base.work = t.work; base.workLabel = t.workLabel; base.flow = t.flow; base.pickup = t.pickup; base.drop = t.drop;
       base.newDepot = !!t.newDepot; base.needPort = !!t.needPort; base.ask = !!t.ask; base.problem = t.needPort || t.ask ? "" : (t.problem || "");
-      if (s.source === "INCOMING") { counts.INCOMING++; base.sheetRow = +where[s.containerNo] || 0; }      // its row in the Incoming sheet at the last reading
+      if (s.source === "INCOMING") { counts.INCOMING++; base.sheetRow = +where[s.containerNo] || 0; }
+      if (s.source === "BROKER") counts.BROKER++;      // update 75: from 2C Broker, its gate pass released      // its row in the Incoming sheet at the last reading
       base.deliverTo = up_(s.dest) || up_(s.consignee);
       counts[s.budget === "" ? "NOBUDGET" : "BUDGETED"]++;
       if (pre && s.budget === "") { var pq = shipPlanOf_(s, t, bMemo); base.plan = pq.plan; base.noRate = pq.noRate; if (pq.noRate) counts.NORATE++; }      // its budget: the rate matrix (update 70)
@@ -12499,7 +13222,7 @@ function boardShipments(token) {
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX }, canDispatch: canD,
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
-    report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(),
+    report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };
 }
 // The rows read from the yard's report (the board reads the Excel file). kinds: the sheets the file had (EMPTY, LOADED), so that an upload
@@ -12532,7 +13255,7 @@ function boardShipmentsUpload(token, p) {
     good.forEach(function(g) {
       var s = open[g.containerNo];
       if (s && s.state !== "AVAILABLE") { out.busy++; return; }          // already with a tractor: left as it is
-      if (s && s.source === "INCOMING") { out.kept++; return; }          // it waits at the port, as the Incoming sheet says: that sheet is its source
+      if (s && atPort_(s)) { out.kept++; return; }          // it waits at the port, as the Incoming sheet (or 2C Broker) says: that is its source
       if (s) {                                                          // still waiting: the file may say something new about it
         var f = { "REPORT OF": reportOf, "FILE": file };
         if (s.kind !== g.kind) f["KIND"] = g.kind;
@@ -12557,7 +13280,7 @@ function boardShipmentsUpload(token, p) {
     out.added = fresh.length;
     // the report is the state of the yard at one moment: a row that was available and is not in it any more has moved without the portal
     if (sync) all.forEach(function(s) {
-      if (s.state !== "AVAILABLE" || !kinds[s.kind] || seen[s.containerNo] || s.source === "INCOMING") return;
+      if (s.state !== "AVAILABLE" || !kinds[s.kind] || seen[s.containerNo] || atPort_(s)) return;
       shipSet_(sh, s.row, { "STATUS": "GONE" }); out.gone++;
     });
     out.sheetRows = yardSave_(p.book, file, who, now);
@@ -12695,6 +13418,7 @@ function boardShipmentsRemove(token, ids, kind) {
     shipRows_().forEach(function(s) {
       if (shipState_(s, dmap) !== "AVAILABLE" || (all ? (kind && s.kind !== kind) : !want[s.id])) return;
       if (s.source === "INCOMING") { fromSheet++; return; }      // the Incoming sheet is its source: it leaves the list when the sheet says so
+      if (all && s.source === "BROKER") return;      // update 75: a container of 2C Broker is taken off one by one
       shipSet_(sh, s.row, { "STATUS": "REMOVED", "PLATE": "", "DRIVER": "", "DISPATCH ID": "" }); k++;
     });
     return k;
