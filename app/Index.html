@@ -1048,6 +1048,7 @@ setTimeout(pbSend, 15000);
 /* State                                                                */
 /* =================================================================== */
 var LS = { token: "2c_token", outbox: "2c_outbox", plate: "2c_plate", cache: "2c_cache", status: "2c_status" };
+var LIVE_TAP = "2c_live_tap";      // update 77: a status tap on its way to the portal (FAST_SAVE); one the app was closed on is sent at the next opening
 var app = { token: localStorage.getItem(LS.token) || "", user: null, plate: "", init: null, st: null, pending: [], pos: null,
             dispatch: [], bans: null, chat: null, tab: "status" };
 var $ = function(id) { return document.getElementById(id); };
@@ -1289,7 +1290,7 @@ function enqueue(kind, payload) {
 }
 var flushing = false;
 async function flush() {
-  if (flushing || !navigator.onLine) return;
+  if (flushing || !navigator.onLine || app.saving) return;      // update 77: a tap on its way goes first; it calls flush when it is answered
   flushing = true;
   var sentChat = false, sentCa = false;
   try {
@@ -1536,19 +1537,21 @@ async function startSession(s, pre) {
   // Everything the app asks at the start comes in ONE request (pre). A part that is missing is asked for alone, as before.
   if (!pre && navigator.onLine) {
     var sent = callsMade + 1;
-    try { pre = await call("getStart", s.token, app.plate); } catch (e) { pre = null; }
-    if (pre && callsMade !== sent) pre = { init: pre.init };      // the driver sent something meanwhile: only the lists are used, the rest is asked afresh
+    try { pre = await call("getStart", s.token, app.plate, initMark()); } catch (e) { pre = null; }
+    if (pre && callsMade !== sent) pre = { init: pre.init, initSame: pre.initSame };      // the driver sent something meanwhile: only the lists are used, the rest is asked afresh
   }
   if (app.token !== s.token) return;          // logged out while it was under way
   pre = pre || {};
   var freshB = 0;      // update 74: the version of the server, from a fresh answer
-  if (pre.init) { app.init = pre.init; app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); freshB = app.init.build; }
+  if (pre.initSame && app.init && app.init.v === pre.initSame) { app.initAt = Date.now(); freshB = app.init.build; }      // update 77: the lists kept on the phone are still the portal's
+  else if (pre.init) { app.init = pre.init; app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); freshB = app.init.build; }
   else if (!app.init) { try { app.init = await call("getInitialAppData", s.token); app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); freshB = app.init.build; } catch (e) {} }
   renderHeader(); show("appView"); renderNet();
   updDone(); verCheck(freshB);
   if (s.mustChange && !early) passwordSheet(true);
   if (pre.pretrip) app.pretrip = pre.pretrip;
   liveGot(pre.pulse);
+  liveTapBack();
   refreshStatus(pre.status); loadPending(pre.pending); flush(); loadInbox(pre.inbox); loadBans(pre.bans); loadRepairs(pre.repairs); loadNotifs(true, pre.notifs);
   setTimeout(function() { profileAsk(false); }, 6000);
 }
@@ -1571,7 +1574,7 @@ async function boot() {
   var saved = function() {
     if (!c.user) return false;
     app.user = c.user; app.plate = c.plate || localStorage.getItem(LS.plate) || ""; app.work = c.work || "";
-    loadStatusCache(); renderHeader(); show("appView"); renderNet(); renderStatus();
+    loadStatusCache(); liveTapBack(); renderHeader(); show("appView"); renderNet(); renderStatus();
     if (!app.notifs) { try { app.notifs = JSON.parse(localStorage.getItem("2c_notifs") || "null"); } catch (e) {} }
     ntBadge();          // the bell, with the list the phone kept
     return true;
@@ -1579,10 +1582,10 @@ async function boot() {
   if (!navigator.onLine && saved()) return;
   var shown = !!app.init && saved(), tok = app.token, sent = callsMade + 1;
   try {
-    var st = await call("getStart", tok, c.plate || localStorage.getItem(LS.plate) || "");
+    var st = await call("getStart", tok, c.plate || localStorage.getItem(LS.plate) || "", initMark());
     if (app.token !== tok) return;          // logged out while it was under way
     if (!st) { localStorage.removeItem(LS.token); app.token = ""; if (shown) closeSheet(); show("loginView"); return; }      // the log-in is no longer good
-    if (callsMade !== sent) st = { session: st.session, init: st.init };      // the driver sent something meanwhile: only the lists are used, the rest is asked afresh
+    if (callsMade !== sent) st = { session: st.session, init: st.init, initSame: st.initSame };      // the driver sent something meanwhile: only the lists are used, the rest is asked afresh
     startSession(st.session, st);
   } catch (e) {
     if (!shown && !saved()) { show("loginView"); $("liMsg").textContent = e.message; }
@@ -1628,15 +1631,25 @@ function loadStatusCache() { try { var c = JSON.parse(localStorage.getItem(LS.st
 function freshInit() {
   if (!navigator.onLine || !app.token || Math.abs(Date.now() - (app.initAt || 0)) < 10 * 60000) return;
   app.initAt = Date.now();
-  call("getInitialAppData", app.token).then(function(d) { app.init = d; localStorage.setItem("2c_init", JSON.stringify(d)); renderHeader(); verCheck(d.build); }).catch(function() {});
+  call("getInitialAppData", app.token, initMark()).then(function(d) {
+    if (d && d.same) { if (app.init && app.init.v === d.same) verCheck(app.init.build); return; }      // update 77: nothing changed in the lists
+    app.init = d; localStorage.setItem("2c_init", JSON.stringify(d)); renderHeader(); verCheck(d.build);
+  }).catch(function() {});
 }
+// update 77 (INIT_SAME on the server): the mark of the lists kept on the phone. The portal sends the lists again only when its own have another mark.
+function initMark() { return (app.init && app.init.v) || ""; }
 async function refreshStatus(pre) {
   freshInit();
   if (!app.plate) return;
   if (!app.st) loadStatusCache();
   renderStatus();
-  if (outbox().some(function(i) { return i.kind === "status"; })) return;   // queued taps win until they are sent
-  try { app.st = pre && typeof pre === "object" ? pre : await call("getLatestStatus", app.token, app.plate); saveStatusCache(); renderStatus(); }
+  var queued = function() { return !!app.saving || outbox().some(function(i) { return i.kind === "status"; }); };
+  if (queued()) return;   // queued taps win until they are sent, and so does a tap on its way (update 77)
+  try {
+    var got = pre && typeof pre === "object" ? pre : await call("getLatestStatus", app.token, app.plate);
+    if (queued()) return;      // a tap made while it was asked wins
+    app.st = got; saveStatusCache(); renderStatus();
+  }
   catch (e) { if (!isNetErr(e)) toast(e.message, true); }
 }
 
@@ -1703,12 +1716,12 @@ function renderStatus() {
   }).join("");
   if (st.use) app.useOf = { tripId: st.tripId, use: st.use };      // a status saved on the phone (no signal) has none: the trip keeps the one it had
   $("curUse").innerHTML = inTrip ? useHtml(st.use || (app.useOf && app.useOf.tripId === st.tripId ? app.useOf.use : null), "useNow") : "";
-  $("curTime").textContent = st.timestamp ? "Huling update: " + new Date(st.timestamp).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (st.queued ? " · naka-pila pa" : "") : "";
-  var allowed = st.allowed && !st.queued ? st.allowed : allowedNext(st);
+  $("curTime").textContent = st.timestamp ? "Huling update: " + new Date(st.timestamp).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (st.queued ? " · naka-pila pa" : st.saving ? " · ipinapadala…" : "") : "";
+  var allowed = st.allowed && !st.queued && !st.saving ? st.allowed : allowedNext(st);
   if (!canStart()) allowed = allowed.filter(function(s) { return s !== S.OTW_PICKUP; });      // the office assigns the trips: the driver starts one on the card above
   $("nextBtns").innerHTML = allowed.map(function(s, i) {
     var cls = s === S.MAINTENANCE || s === S.OTW_GARAGE ? "btn ghost" : s === S.DROPPED ? "btn good" : "btn";
-    return '<button class="' + cls + '" data-s="' + esc(s) + '">' + esc(tapLabel(s, st)) + '</button>';
+    return '<button class="' + cls + '" data-s="' + esc(s) + '"' + (st.saving ? ' disabled' : '') + '>' + esc(tapLabel(s, st)) + '</button>';
   }).join("");
   Array.prototype.forEach.call($("nextBtns").querySelectorAll("button"), function(b) { b.onclick = function() { onTap(b.getAttribute("data-s")); }; });
   bnrStatus(st, inTrip);      // update 74: "Wala akong natatanggap na budget" and the hold of the trip
@@ -1749,6 +1762,7 @@ function budgetSheet(b, back) {      // back: what opens after it (the conversat
   el.querySelector("#bgGo").onclick = async function() {
     var raw = el.querySelector("#bgAmt").value.replace(/[₱,\s]/g, ""), amt = parseFloat(raw);
     if (raw === "" || !(amt >= 0)) return toast("Ilagay kung magkano ang natanggap mo (0 kung wala).", true);
+    if (fastOn() && navigator.onLine) return budgetFast(b, amt, el.querySelector("#bgNote").value.trim(), back);
     this.disabled = true;
     try {
       if (!navigator.onLine) throw new Error("offline");
@@ -1764,6 +1778,38 @@ function budgetSheet(b, back) {      // back: what opens after it (the conversat
   };
 }
 
+// update 77 (FAST_SAVE): the budget shows as received at once ("ipinapadala…") and the portal is told in the background. A refusal, or no signal,
+// puts it back on the card with the reason. While it is on its way, an inbox read before it landed does not put it back (BG_SAVING).
+var BG_SAVING = {};
+function budgetsSaving(bs) {
+  var ids = Object.keys(BG_SAVING);
+  if (!bs || !ids.length) return bs;
+  var out = Object.assign({}, bs);
+  out.waiting = (bs.waiting || []).filter(function(x) { return !BG_SAVING[x.id]; });
+  out.done = ids.map(function(id) { return BG_SAVING[id]; }).concat((bs.done || []).filter(function(x) { return !BG_SAVING[x.id]; }));
+  return out;
+}
+async function budgetFast(b, amt, note, back) {
+  var keep = app.budgets;
+  BG_SAVING[b.id] = Object.assign({}, b, { got: amt, gotAt: "ipinapadala…", gotMs: Date.now() });
+  closeSheet();
+  app.budgets = budgetsSaving(app.budgets || { waiting: [], done: [] }); renderBudgets();
+  if (back) back(); else if (app.chatOpen && CHAT.room) renderChat();
+  try {
+    var r = await call("confirmBudget", app.token, b.id, amt, note);
+    BG_SAVING[b.id].gotAt = "ngayon lang"; app.budgets = budgetsSaving(app.budgets); delete BG_SAVING[b.id];
+    toast(r.message || "Na-confirm."); renderBudgets();
+    if (app.chatOpen && CHAT.room) renderChat();
+    loadInbox(); loadNotifs(true); app.pendingAt = 0;
+  } catch (e) {
+    delete BG_SAVING[b.id];
+    var now = app.budgets || keep || { waiting: [], done: [] };
+    app.budgets = Object.assign({}, now, { waiting: [b].concat((now.waiting || []).filter(function(x) { return x.id !== b.id; })), done: (now.done || []).filter(function(x) { return x.id !== b.id; }) });
+    renderBudgets(); if (app.chatOpen && CHAT.room) renderChat();
+    toast(isNetErr(e) ? "Walang signal. Hindi pa nakumpirma ang budget na " + peso(b.amount) + ": subukan ulit pag may signal." : e.message, true);
+    if (!isNetErr(e)) loadInbox();
+  }
+}
 async function loadInbox(pre) {
   var partChanged = false;
   if (app.token && navigator.onLine) {
@@ -1779,7 +1825,7 @@ async function loadInbox(pre) {
       else if (app.inboxSeen && unread > (app.unread || 0) && !app.chatOpen) { ping(); toast("💬 May bagong mensahe sa chat."); }
       var news = app.inboxSeen && (fresh > 0 || bFresh > 0 || unread !== (app.unread || 0));
       var bKey = function(b) { return b ? JSON.stringify([(b.waiting || []).map(function(x) { return x.id; }), (b.done || []).map(function(x) { return x.id + ":" + x.got; })]) : ""; }, bWas = bKey(app.budgets);
-      app.budgets = r.budgets || null; renderBudgets();
+      app.budgets = budgetsSaving(r.budgets || null); renderBudgets();
       var fWas = JSON.stringify(app.flags || []);
       app.flags = r.flags || []; app.budgetNo = r.budgetNo || [];      // update 74: the budget follow-ups and wrong container reports
       if (r.build) setTimeout(function() { verCheck(r.build); }, 0);      // update 74: a new version on the server
@@ -1831,7 +1877,7 @@ function dblPart(n, title, x, done, u, uid) {
 }
 function renderDispatch() {
   var st = app.st || { status: "" }, list = dispatchCards(), card = $("dispatchCard");
-  var can = (st.allowed && !st.queued ? st.allowed : allowedNext(st)).indexOf(S.OTW_PICKUP) > -1;
+  var can = (st.allowed && !st.queued && !st.saving ? st.allowed : allowedNext(st)).indexOf(S.OTW_PICKUP) > -1;
   // The tractor is free and the office assigns the trips: say whether one is waiting
   var wait = $("assignWait"), office = can && !canStart() && !!app.plate;
   wait.hidden = !office;
@@ -2125,7 +2171,52 @@ function confirmSheet(status, extra) {
   el.querySelector("#cfGo").onclick = function() { extra.notes = el.querySelector("#cfNote").value; closeSheet(); sendStatus(status, extra); };
 }
 
+/* update 77 (FAST_SAVE): the tap shows on the card at once, marked "ipinapadala…", and the phone sends it in the background; the portal's answer then
+   takes its place. A refusal puts the card back as it was and says why; a container that does not match still asks; no signal puts the tap in the
+   line of the phone (outbox) as before. While it is on its way the next buttons wait, and a tap from elsewhere goes in the line behind it. The tap is
+   kept on the phone (LIVE_TAP) until it is answered: one the app was closed on goes in the line at the next opening (liveTapBack). */
+function fastOn() { return !!(app.init && app.init.fastSave); }
+function liveTapKeep(p) { try { localStorage.setItem(LIVE_TAP, JSON.stringify(p)); } catch (e) {} }
+function fastDone() { app.saving = ""; try { localStorage.removeItem(LIVE_TAP); } catch (e) {} }
+function liveTapBack() {
+  var p = null;
+  try { p = JSON.parse(localStorage.getItem(LIVE_TAP) || "null"); } catch (e) {}
+  if (!p || app.saving) return;
+  try { localStorage.removeItem(LIVE_TAP); } catch (e) {}
+  if (p.token !== app.token || p.plate !== app.plate) return;
+  if (!app.st) loadStatusCache();
+  queueStatus(p, true);
+}
 async function sendStatus(status, extra) {
+  if (!fastOn()) return sendStatusWait(status, extra);
+  var p = Object.assign({ token: app.token, plate: app.plate, status: status, qid: qid(), at: new Date().toISOString(), lat: "", lon: "" }, extra || {});
+  var where = async function() { var pos = await getPos(6000); if (pos) { p.lat = pos.lat; p.lon = pos.lon; } };
+  // Something already waits in the line of the phone, or a tap is still on its way: this one goes in the line behind it
+  if (!navigator.onLine || outbox().length || app.saving) { await where(); queueStatus(p); return; }
+  var before = app.st;
+  app.saving = p.qid; app.st = guessStatus(p); app.st.saving = true; renderStatus();
+  liveTapKeep(p);
+  await where(); liveTapKeep(p);
+  try {
+    var res = await call("recordStatus", p);
+    if (res && res.needConfirm) {
+      if (confirm(res.message + "\n\nI-save pa rin?")) { p.forceContainer = true; liveTapKeep(p); res = await call("recordStatus", p); }
+      else { fastDone(); app.st = before; renderStatus(); if (outbox().length) flush(); return; }
+    }
+    fastDone();
+    if (!outbox().some(function(i) { return i.kind === "status"; })) { app.st = res; saveStatusCache(); renderStatus(); }      // a tap behind it keeps its own card until it is sent
+    toast(res.message || "Na-save.");
+    if (app.init && app.init.queue && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED)) loadInbox();
+    if (res.tripDone) { loadPending(); setTimeout(function() { toast("Huwag kalimutan ang trip report sa Aking Byahe."); }, 2500); }
+  } catch (e) {
+    fastDone(); app.st = before;
+    if (isNetErr(e)) queueStatus(p);
+    else { toast(e.message, true); renderStatus(); if (p.dispatchId) loadInbox(); }
+  }
+  if (outbox().length) flush();
+}
+// As before update 77 (FAST_SAVE = false): the phone waits for the portal's answer before the card changes
+async function sendStatusWait(status, extra) {
   var pos = await getPos(6000);
   var p = Object.assign({ token: app.token, plate: app.plate, status: status, qid: qid(), at: new Date().toISOString(),
     lat: pos ? pos.lat : "", lon: pos ? pos.lon : "" }, extra || {});
@@ -2146,10 +2237,18 @@ async function sendStatus(status, extra) {
     else { toast(e.message, true); renderStatus(); if (p.dispatchId) loadInbox(); }
   }
 }
-function queueStatus(p) {
+// quiet: no word about the signal (a tap the app was closed on, put in the line at the next opening)
+function queueStatus(p, quiet) {
   if (enqueue("status", p) === false) { renderStatus(); return; }      // it could not be kept on the phone: nothing is shown as saved
   // Show it right away on this phone
+  var st = guessStatus(p); st.queued = true;
+  app.st = st; saveStatusCache(); renderStatus();
+  if (!quiet) toast("Walang signal. Naka-pila at ipapadala mamaya.");
+}
+// What the card shows for a tap the portal has not answered yet: the latest status the phone knows, moved on by the tap
+function guessStatus(p) {
   var st = Object.assign({}, app.st || {}), first = p.status;
+  delete st.queued; delete st.saving;
   if (p.status === S.OTW_PICKUP) {
     first = firstStatus(p.tripType, p.pickup, st);
     st = { work: st.work, workLabel: st.workLabel, driverStarts: st.driverStarts, tripWork: p.tripWork || st.work, tripWorkLabel: p.tripWorkLabel || st.workLabel || "",
@@ -2165,9 +2264,8 @@ function queueStatus(p) {
   if (p.status === S.OTW_DROP && st.status === S.UNLOAD_END) st.dropNo = 2;
   if (p.status === S.CONTAINER_OUT) { st.containerNo = p.containerNo; st.containerNo2 = p.containerNo2 || ""; st.size = p.size; st.shippingLine = p.shippingLine; st.sealNo = p.sealNo; }
   if (p.status === S.OTW_EMPTY) st.emptyReturnTo = p.emptyReturnTo;
-  st.status = first; st.cargo = cargoOf(first, st); st.timestamp = p.at; st.queued = true; st.allowed = null;
-  app.st = st; saveStatusCache(); renderStatus();
-  toast("Walang signal. Naka-pila at ipapadala mamaya.");
+  st.status = first; st.cargo = cargoOf(first, st); st.timestamp = p.at; st.allowed = null;
+  return st;
 }
 
 /* ---- New trip (On The Way Pickup) ---- */
@@ -2534,8 +2632,29 @@ function droppedSheet() {
 /* =================================================================== */
 /* Aking Byahe: pending reports, submitted reports, maintenance         */
 /* =================================================================== */
-async function loadPending(pre) {
-  try { app.pending = Array.isArray(pre) ? pre : await call("getMyPendingReports", app.token); app.pendingAt = Date.now(); } catch (e) { app.pending = app.pending || []; }
+/* update 77 (KEEP_SECS): the lists of Aking Byahe (reports to make, trips, returns) and Sahod (pay, cash advances) are kept in the app's memory. A tab that
+   is opened shows what was kept at once and asks the portal again only when that is older than keepSecs; the fresh answer then takes its place if it
+   differs. Everything else (a trip report sent, a cash advance asked, a trip finished) asks afresh, as before. Nothing of it is kept on the phone. */
+var KEEP = {};      // fn → { at, v }
+function keepSecs() { return Math.max(0, Number(app.init && app.init.keepSecs) || 0); }
+function keepHas(fn) { return !!KEEP[fn] && keepSecs() > 0; }
+// The answer of fn(args …). kept = asked by a tab that was opened: the kept answer at once, and when it is older than keepSecs the portal is asked in the
+// background; then() runs when its answer differs from the kept one.
+function keepCall(fn, kept, then) {
+  var args = Array.prototype.slice.call(arguments, 3), hit = KEEP[fn], secs = keepSecs();
+  var fresh = function() { return call.apply(null, [fn].concat(args)).then(function(v) { KEEP[fn] = { at: Date.now(), v: v }; return v; }); };
+  if (!kept || !secs || !hit) return fresh();
+  if (Date.now() - hit.at >= secs * 1000 && navigator.onLine && !hit.asking) {
+    hit.asking = true;
+    fresh().then(function(v) { if (then && JSON.stringify(v) !== JSON.stringify(hit.v)) then(); }, function() { hit.asking = false; });
+  }
+  return Promise.resolve(hit.v);
+}
+async function loadPending(pre, kept) {
+  try {
+    if (Array.isArray(pre)) KEEP.getMyPendingReports = { at: Date.now(), v: pre };
+    app.pending = Array.isArray(pre) ? pre : await keepCall("getMyPendingReports", kept, function() { loadPending(null, true); }, app.token); app.pendingAt = Date.now();
+  } catch (e) { app.pending = app.pending || []; }
   var n = app.pending.length;
   ntBadge();
   $("tripsBadge").hidden = !n; $("tripsBadge").textContent = n; $("pendingHint").hidden = !n;
@@ -2547,10 +2666,10 @@ async function loadPending(pre) {
   Array.prototype.forEach.call($("pendingList").querySelectorAll("button"), function(b) { b.onclick = function() { reportSheet(app.pending[+b.getAttribute("data-i")]); }; });
 }
 
-async function loadTrips() {
-  $("tripList").innerHTML = '<div class="spinner"></div>';
+async function loadTrips(kept) {
+  if (!(kept && keepHas("getMyTrips"))) $("tripList").innerHTML = '<div class="spinner"></div>';
   try {
-    var list = await call("getMyTrips", app.token, 30);
+    var list = await keepCall("getMyTrips", kept, function() { loadTrips(true); }, app.token, 30);
     $("tripList").innerHTML = list.length ? list.map(function(t) {
       return '<div class="item"><div class="row"><div class="grow t">' + esc(t.containerNo) + ' · ' + esc(t.size) + '\'</div><span class="money">' + peso(t.total) + '</span></div>' +
         '<div class="sub">' + esc(tname(t.tripLabel, t.tripType, t.pickup)) + wkTag(t.workLabel) + ' · ' + esc(t.pickup) + ' → ' + esc(t.drop) + '</div>' +
@@ -2746,12 +2865,12 @@ function dayText(iso) {
   var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2] - 1] + " " + (+m[3]) + ", " + m[1] : String(iso || "");
 }
-async function loadReturns() {
+async function loadReturns(kept) {
   var on = !!((app.init || {}).por || {}).on;
   $("porCard").hidden = !on;
   if (!on) return;
   try {
-    var r = await call("getMyReturns", app.token);
+    var r = await keepCall("getMyReturns", kept, function() { loadReturns(true); }, app.token);
     POR.data = r; $("porCard").hidden = !r.on;
     $("porH3").textContent = r.pickupName ? "📄 Proof of Return / Pick-up" : "📄 Proof of Return";      // update 74
     // a trip that asks for EIR proofs has its own button; the others are handed over with a signature, as before
@@ -3166,10 +3285,10 @@ function openEirProof(t) {
 function slipPill(b) {
   return b.status === "PAID" ? '<span class="pill ok">✅ BAYAD NA</span>' : b.status === "RELEASED" ? '<span class="pill rel">📄 INILABAS NA</span>' : '';
 }
-async function loadPay() {
-  $("payBody").innerHTML = '<div class="spinner"></div>';
+async function loadPay(kept) {
+  if (!(kept && keepHas("getMyPay"))) $("payBody").innerHTML = '<div class="spinner"></div>';
   try {
-    var p = await call("getMyPay", app.token);
+    var p = await keepCall("getMyPay", kept, function() { loadPay(true); }, app.token);
     // SAHOD_AS_PAYSLIP: the week as the payslip itself, with what the driver can do about it under it
     function slipBlock(title, b, html) {
       return '<div class="card sahod-slip" data-week="' + esc(b.weekStart) + '"><div class="row"><div class="grow muted">' + esc(title) + ' · ' + esc(b.label) + '</div>' + slipPill(b) + '</div>' +
@@ -3333,9 +3452,9 @@ function gcNorm(v) {
   if (/^639\d{9}$/.test(d)) d = "0" + d.slice(2); else if (/^9\d{9}$/.test(d)) d = "0" + d;
   return /^09\d{9}$/.test(d) ? d : "";
 }
-async function loadCA() {
+async function loadCA(kept) {
   try {
-    var list = await call("getMyCashAdvances", app.token);
+    var list = await keepCall("getMyCashAdvances", kept, function() { loadCA(true); }, app.token);
     var last = list.filter(function(r) { return r.gcash; })[0];
     if (last) app.caGcash = last.gcash;      // the next request starts with the number of the last one
     $("caList").innerHTML = list.length ? list.map(function(r, i) {
@@ -3610,8 +3729,9 @@ async function loadChat() {
   var r = CHAT.room; if (!r) return;
   if (!navigator.onLine) { renderChat(); return; }
   try {
-    var list = await call("getChat", app.token, r.room);
+    var t0 = Date.now(), list = await call("getChat", app.token, r.room);
     if (CHAT.room !== r) return;
+    CHAT.pend = (CHAT.pend || []).filter(function(x) { return !(x.sent && x.sentAt <= t0); });      // update 77: what was sent before this read is in it
     CHAT.msgs = list; chatCachePut(r.room, list);
     (CHAT.rooms || []).forEach(function(x) { if (x.room === r.room) x.unread = 0; });
     chatBadgeFromRooms();
@@ -3640,6 +3760,7 @@ function renderChat() {
   var queued = outbox().filter(function(i) { return i.kind === "chat" && (i.payload.room || chatDefaultRoom()) === r.room; })
     .map(function(i) { return { mine: true, text: i.payload.text, at: "naka-pila, ipapadala pag may signal", photo: !!i.payload.photo, local: i.payload.photo ? i.payload.photo.data : "" }; });
   var list = (CHAT.msgs || []).concat(queued);
+  list = list.concat((CHAT.pend || []).filter(function(x) { return x.room === r.room; }).map(function(x) { return { mine: true, text: x.text, at: x.sent ? "naipadala" : "ipinapadala…" }; }));      // update 77
   if (CHAT.sending) list = list.concat([{ mine: true, text: CHAT.sending, at: "ipinapadala…" }]);
   // the newest photos load by themselves; older ones load when tapped
   var auto = {}, shown = 0;
@@ -3662,8 +3783,28 @@ async function sendChatMsg() {
   inp.value = "";
   var p = { token: app.token, qid: qid(), text: text, plate: app.plate, at: new Date().toISOString(), room: r.room };
   if (!navigator.onLine || outbox().length) { enqueue("chat", p); renderChat(); flush(); return; }
+  if (fastOn()) return chatFast(p);
   try { await call("sendChat", p); await loadChat(); }
   catch (e) { if (isNetErr(e)) { enqueue("chat", p); renderChat(); } else toast(e.message, true); }
+}
+/* update 77 (FAST_SAVE): the message shows in the conversation at once ("ipinapadala…", then "naipadala"); messages go one after the other, in the order
+   they were typed, and the conversation is read again after the last. A refusal takes it off and puts the words back in the box; no signal puts it in
+   the line of the phone as before. */
+var chatChain = Promise.resolve();
+function chatFast(p) {
+  var it = { qid: p.qid, room: p.room, text: p.text };
+  CHAT.pend = (CHAT.pend || []).concat([it]); renderChat();
+  chatChain = chatChain.then(function() {
+    return call("sendChat", p).then(function() { it.sent = true; it.sentAt = Date.now(); }, function(e) {
+      CHAT.pend = CHAT.pend.filter(function(x) { return x !== it; });
+      if (isNetErr(e)) enqueue("chat", p);
+      else { toast(e.message, true); var inp = $("chatIn"); if (inp && !inp.value && CHAT.room && CHAT.room.room === it.room) inp.value = it.text; }
+    });
+  }).then(function() {
+    renderChat();
+    if (!CHAT.pend.some(function(x) { return !x.sent; }) && CHAT.room) return loadChat();
+  }).catch(function() {});
+  return chatChain;
 }
 setInterval(function() { if (app.token && app.chatOpen && !document.hidden && navigator.onLine) { if (CHAT.room) loadChat(); else loadRooms(); } }, 20000);
 
@@ -4184,7 +4325,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 74;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 77;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4371,7 +4512,7 @@ function passwordSheet(forced) {
 function logout() {
   if (outbox().length && !confirm("May " + outbox().length + " na hindi pa naipapadala. Mawawala ang mga ito kapag nag-log out. Ituloy?")) return;
   ["token", "outbox", "plate", "cache", "status"].forEach(function(k) { localStorage.removeItem(LS[k]); });
-  ["2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs"].forEach(function(k) { localStorage.removeItem(k); });
+  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs"].forEach(function(k) { localStorage.removeItem(k); });
   CHAT.rooms = null; CHAT.contacts = []; CHAT.me = null; CHAT.room = null; CHAT.msgs = []; CHAT.url = {}; CHAT.wait = {};
   location.reload();
 }
@@ -4520,8 +4661,8 @@ Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function
     Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== go; });
     window.scrollTo(0, 0);
     app.tab = go;
-    if (go === "trips") { loadPending(); loadTrips(); loadReturns(); }
-    if (go === "pay") { loadPay(); loadCA(); }
+    if (go === "trips") { loadPending(null, true); loadTrips(true); loadReturns(true); }      // update 77: what was kept shows at once
+    if (go === "pay") { loadPay(true); loadCA(true); }
     if (go === "map") loadMap();
     if (go === "status") { refreshStatus(); loadInbox(); loadRepairs(); }
     if (go === "menu") fbMenu();

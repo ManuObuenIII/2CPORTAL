@@ -103,14 +103,14 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const tabs = async()=> p.$$eval('#nav button[data-go]', bs=>bs.filter(b=>!b.hidden).map(b=>b.getAttribute('data-go')).join(','));
   const nav = async(n)=>{ if(!(await p.evaluate(()=>document.body.classList.contains('menu-open')))) await p.click('#menuBtn'); await p.click('#nav button[data-go="'+n+'"]'); await p.waitForTimeout(280); };      // 280 ms: the menu slides shut
   const logOut = async()=>{ await p.click('#menuBtn'); await p.click('#logoutBtn'); };
-  ok(await tabs()==='stats,live,map,chassis,dispatch,ship,trips,pod,por,sos,tala,duty,ca,payroll,disb,billing,mgmt,week,score,fuel,wait,work,rates,users,check,log', 'an Admin sees every screen in the menu: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,work,rates,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
   // ---- the menu: a section bar under the header opens a drawer with groups
   ok(await p.textContent('#sbTitle')==='Fleet' && /Live status of every tractor/.test(await p.textContent('#sbDesc')) && !(await p.evaluate(()=>document.body.classList.contains('menu-open'))) && !(await p.isVisible('#nav button[data-go="fuel"]')),
      'the board opens on Fleet with the menu closed');
   ok((await p.textContent('#sbCount')).trim()==='3' && await p.isVisible('#sbCount'), 'the section bar shows 3 things waiting on other screens (2 SOS and repairs, 1 cash advance)');
   await p.click('#menuBtn'); await p.waitForTimeout(350);
-  const groups = await p.$$eval('#nav .dr-group', gs=>gs.filter(g=>!g.hidden).map(g=>g.textContent).join(','));
-  ok(await p.isVisible('#nav button[data-go="fuel"]') && groups==='OVERVIEW,OPERATIONS,MONEY,REPORTS,SETUP' && /Dispatcher Ana · Admin/.test(await p.textContent('#drWho')) && await p.isVisible('#logoutBtn'),
+  const groups = await p.$$eval('#nav .dr-sec', gs=>gs.filter(g=>!g.hidden).map(g=>g.querySelector('.dr-gl').textContent).join(','));
+  ok(await p.isVisible('#nav button[data-go="fuel"]') && groups==='OPERATION,CONTAINER YARD,FINANCE,POD (PROOF OF DELIVERY),REPORTS,SETUP,ANALYTICS' && /Dispatcher Ana · Admin/.test(await p.textContent('#drWho')) && await p.isVisible('#logoutBtn'),
      'the menu has the groups ' + groups + ', the account and Log out');
   ok(await p.isVisible('#lnkMm') && /^https:\/\/script\.google\.com\//.test(await p.getAttribute('#lnkMm','href')) && await p.isHidden('#lnkAdmin'), 'with a link to MyMekaniko; the admin site link shows only when ADMIN_SITE_URL is set');
   await p.screenshot({path:'shots/b0b-menu.png'});
@@ -592,7 +592,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await nav('por'); await p.click('#refreshBtn'); await p.waitForTimeout(700);
   ok(!(await tabs()).includes('por') && (await p.getAttribute('#nav button.on','data-go'))==='live', 'POR_ON = false takes the tab away');
   await p.evaluate(()=>{ POR_ON=true; }); await p.click('#refreshBtn'); await p.waitForTimeout(700);
-  ok((await tabs()).includes('pod,por,sos'), 'and it is back when switched on');
+  ok((await tabs()).includes('mgmt,pod,por,week'), 'and it is back when switched on');
 
   // ---- fuel
   await nav('fuel'); await p.waitForTimeout(500);
@@ -639,7 +639,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#loginView') && !(await p.textContent('#pyList')).trim() && !(await p.textContent('#caList')).trim(), 'log out wipes what was on screen');
   await p.fill('#liUser','planner1'); await p.fill('#liPw','test-pass-2'); await p.click('#liBtn'); await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(300);
   ok(/Planner Ben · Dispatcher/.test(await p.textContent('#who')), 'Dispatcher account: ' + await p.textContent('#who'));
-  ok(await tabs()==='stats,live,map,chassis,dispatch,ship,trips,pod,por,sos,tala,duty,week,score,fuel,wait,work', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,work,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
   await nav('live');
   await p.click('#flCards .who-link[data-who="JUAN DELA CRUZ"]'); await p.waitForSelector('#profName');
   const dsec = await p.$$eval('.modal .prof-sec[data-sec]', xs=>xs.map(x=>x.getAttribute('data-sec')));
@@ -650,7 +650,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#dpGo'), 'a Dispatcher can dispatch');
   await quiet(); await p.screenshot({path:'shots/b17-role-dispatcher.png'});
   await relog('hr1','test-pass-3');
-  ok(await tabs()==='stats,live,map,chassis,dispatch,trips,pod,por,sos,tala,duty,ca,payroll,disb,billing,mgmt,week,score,fuel,wait,rates', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,stats', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
   await nav('dispatch');
   ok(!(await p.isVisible('#dpGo')) && !(await p.$$('#dispatchList button')).length, 'HR can look at dispatches but cannot send or cancel one');
   await nav('sos');
@@ -665,7 +665,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await p.click('#chatClose');
   await quiet(); await p.screenshot({path:'shots/b18-role-hr.png'});
   await relog('guard1','test-pass-4');
-  ok(await tabs()==='stats,live,map,chassis,dispatch,trips,pod,por,sos,tala,duty,week,score,fuel,wait', 'Security can only look: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,trips,sos,duty,tala,pod,por,week,score,fuel,wait,stats', 'Security can only look: ' + await tabs());
   const denied = await p.evaluate(()=>{ const t=officeLogin('guard1','test-pass-4').token; const out=[]; [()=>boardPayroll(t,0),()=>boardDecideCA(t,'x',true,1,''),()=>boardCreateDispatch(t,{}),()=>boardChat(t,'JUAN DELA CRUZ'),()=>boardCheck(t)].forEach(f=>{ try{ f(); out.push('ALLOWED'); }catch(e){ out.push(/cannot do this/.test(e.message)?'denied':e.message); } }); return out.join(','); });
   ok(denied==='denied,denied,denied,denied,denied', 'the server refuses the same actions even if someone calls them directly: ' + denied);
   await relog('dispatch','test-pass-1');
@@ -6134,26 +6134,346 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const prT = (await s.textContent('#prList')).replace(/\s+/g,' ');
     ok(/Proof of Pick-up EIR/.test(prT) && /PLANNER BEN/.test(prT) && /DISPATCHER ANA/.test(prT), 'Proof of return screen: the Pick-up is named, with its receiver and the position from the system');
     // ---- a new version on the server while the board is open: "Updating the system…", then "The system is updated" (as in JMTI ERP)
-    await s.evaluate(()=>{ if (document.activeElement) document.activeElement.blur(); VERSION_NOTES=true; APP_BUILD=75; return load(false); }); await s.waitForSelector('#updBg');
-    ok(/Updating the system/.test(await s.textContent('#updBg')) && /Version 74 → 75/.test(await s.textContent('#updBg')) && (await s.$$('#updSteps li')).length===5, 'the server answers with version 75: the board says it is updating, with its five steps');
+    const PB = await s.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
+    await s.evaluate((n)=>{ if (document.activeElement) document.activeElement.blur(); VERSION_NOTES=true; APP_BUILD=n; return load(false); }, PN); await s.waitForSelector('#updBg');
+    ok(/Updating the system/.test(await s.textContent('#updBg')) && (await s.textContent('#updBg')).includes('Version '+PB+' → '+PN) && (await s.$$('#updSteps li')).length===5, 'the server answers with version '+PN+': the board says it is updating, with its five steps');
     await s.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await s.screenshot({ path:'shots/b195-updating-the-system.png' });
     await s.waitForSelector('#updGo', {timeout:15000});
     const US = await s.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
-    ok(US[0]==='ok: Checking for the newest version · version 75' && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
+    ok(US[0]==='ok: Checking for the newest version · version '+PN && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
        (await s.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec?page=board' && (await s.getAttribute('#updGo','target'))==='_top', 'each step is ticked; "Restart the app" opens the board link: ' + US.join(' | '));
-    await s.evaluate(()=>{ APP_BUILD=74; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_bupd', JSON.stringify({ from:73, to:74, at:Date.now() })); updDone(); });
+    await s.evaluate((pb)=>{ APP_BUILD=pb; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_bupd', JSON.stringify({ from:pb-1, to:pb, at:Date.now() })); updDone(); }, PB);
     await s.waitForSelector('#updNew li:not(.muted)');
+    const CV = await s.evaluate((pb)=>{ const c = APP_CHANGES.find(x=>x.v===pb) || {}; return { date:c.date||'', n:(c.o||[]).length, first:((c.o||[])[0]||'').slice(0,30) }; }, PB);
     const UD = (await s.textContent('#updBg')).replace(/\s+/g,' '), nNew = (await s.$$('#updNew li')).length;
-    ok(/The system is updated/.test(UD) && /You are now on version 74 \(Dec 14, 2026\)/.test(UD) && /New in version 74/.test(UD) && nNew===7 && /Proof of Pick-up/.test(UD) && /Use the system/.test(UD),
+    ok(/The system is updated/.test(UD) && UD.includes('You are now on version '+PB+' ('+CV.date+')') && UD.includes('New in version '+PB) && CV.n > 0 && nNew===CV.n && UD.includes(CV.first) && /Use the system/.test(UD),
        'the new version opens with "The system is updated", the version and its date, and what is new (' + nNew + ' lines)');
     await s.screenshot({ path:'shots/b196-system-updated.png' });
     await s.click('#updUse'); ok(!(await s.$('#updBg')) && await s.evaluate(()=>!localStorage.getItem('2c_bupd')), '"Use the system" closes it; it is shown once');
     await s.evaluate(async()=>{ await load(false); openVersionNotes(); }); await s.waitForSelector('#vnList .vn-ver');
-    ok(/Up to date: page and server are both version 74/.test(await s.textContent('#vnState')) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version 74", the card of this version tagged');
+    ok((await s.textContent('#vnState')).includes('Up to date: page and server are both version '+PB) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version '+PB+'", the card of this version tagged');
     await s.screenshot({ path:'shots/b197-what-changed.png' });
     await s.evaluate(()=>closeModal());
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c74.close(); }
+
+  // ================= December 15 (step 75): the menu in groups; the shipments of a broker on 2C Broker =================
+  console.log('— December 15 (step 75): the menu in groups that open and close; a broker adds a bill of lading on 2C Broker and moves it to the gate pass; Shipments lists it');
+  { const c75 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c75);
+    await c75.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; });
+    const s = await c75.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const cno75 = (pre,n)=>{ const x=pre+String(n).padStart(6,'0'); let v=10; const map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+      let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(x[i])?+x[i]:map[x[i]])*Math.pow(2,i); return x+(sum%11%10); };
+    const A=[cno75('KKLU',750001), cno75('KKLU',750002)], G=[cno75('KKLU',750011), cno75('KKLU',750012)], N=[cno75('MSKU',775001), cno75('MSKU',775002)];
+    // made-up: a calculator with broker K and two clients; two bills of lading entered by broker K (one at Duties paid; one with a gate pass released, one released by customs); a cash advance request
+    const C = await s.evaluate(([A,G])=>{ setupPortal();
+      TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      const CID='CALCBRDTEST75000000000000075', salt='Kp7Lm2Pw9Xc4Vb75';
+      const bk=new __SS([
+        new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],
+          ['BRK-K','Sample Broker K','Ka Sample','09170000075','5000','','broker.k@example.com','','','','','AK']]),
+        new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code'],['CL-K1','BRK-K','Kilo Hardware','','','','','','KHW'],['CL-K2','BRK-K','Kappa Foods','','','','','','KPF']]),
+        new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+        new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By'],['broker.k@example.com','BRK-K',calcHash_('Kpass#7575',salt),salt,'','2026-12-01 10:00','','']])]);
+      bk.title='RATE CALCULATOR (made-up)'; __BOOKS[CID]=bk; CALC_ON=true; __props.CALC_SHEET_ID=CID; propsStale_(); calcMemo_=null;
+      Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+      const sk=brokerSignIn('broker.k@example.com','Kpass#7575','BROKER').token, ATI=PORTS.find(p=>/ATI/.test(p)), MICT=PORTS[0];
+      const add=(bl,client,port,eta,cs)=>{ __ocrText='BILL OF LADING'; const f=brokerReadBl(sk,{data:'data:image/jpeg;base64,/9j/AAAA',type:'image/jpeg',name:bl+'.jpg'}).file;
+        const r=brokerSaveShipment(sk,{client:client,consignee:client,bl:bl,line:'SAMPLE LINE K',vessel:'SAMPLE VESSEL',voyage:'075N',port:port,eta:eta,item:'MADE-UP GOODS',weight:'20,000 KGS',file:f,containers:cs.map(n=>({no:n,size:'40',seal:'SK'+n.slice(-5)}))});
+        return r.list.find(g=>g.bl===bl).containers; };
+      const c1=add('KBL7500001','KILO HARDWARE',ATI,'2026-12-20',A);
+      brokerShipStatus(sk, c1.map(c=>c.id), 2, {note:'Paid at the bank'});
+      const c2=add('KBL7500002','KAPPA FOODS',MICT,'2026-12-16',G);
+      brokerShipStatus(sk, [c2[0].id], 4, {storage:'2026-12-22', note:'Gate pass from MICT'});
+      brokerShipStatus(sk, [c2[1].id], 3, {});
+      const dt=loginUser('2c-0001','000000'); changePassword(dt.token,'','secret1');
+      const ca=requestCashAdvance({token:dt.token,qid:'c75ca',amount:500,reason:'Pamasahe',plate:'NAA 1234'});
+      return { ATI:ATI, MICT:MICT, ca:ca.ok }; }, [A,G]);
+    const st = async(sel)=>(await s.textContent(sel)).replace(/\s+/g,' ').trim();
+    const logIn = async(u,pw)=>{ await s.fill('#liUser',u); await s.fill('#liPw',pw); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data); await s.waitForTimeout(200); };
+    const logOut = async()=>{ await s.evaluate(()=>menu(true)); await s.click('#logoutBtn'); await s.waitForSelector('#loginView:not([hidden])'); };
+    const secs = ()=>s.$$eval('#nav .dr-sec', gs=>gs.filter(g=>!g.hidden).map(g=>{ const gn=g.querySelector('.dr-gn'), its=[...g.querySelectorAll('.dr-items > button[data-go]')].filter(x=>!x.hidden);
+      return { k:g.getAttribute('data-sec'), t:g.querySelector('.dr-gl').textContent, shut:g.classList.contains('shut'), ex:g.querySelector('.dr-group').getAttribute('aria-expanded'), n:gn.hidden?'':gn.textContent,
+        items:its.map(x=>x.getAttribute('data-go')), seen:its.filter(x=>x.getClientRects().length>0).length }; }));
+    const navSaved = async()=>JSON.parse(await s.evaluate(()=>localStorage.getItem('2c_board_nav')||'{}'));
+    await logIn('dispatch','test-pass-1');
+    if (await s.$('#vnList')) await s.evaluate(()=>closeModal());
+
+    // ---- the menu in groups (MANU: "make the menu collapsible, divided into operation, container yard, finance, POD(proof of delivery), reports, setup, analytics")
+    await s.evaluate(()=>menu(true)); await s.waitForTimeout(300);
+    let S = await secs();
+    ok(S.map(x=>x.t).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD (PROOF OF DELIVERY),REPORTS,SETUP,ANALYTICS', 'the menu is in seven groups: ' + S.map(x=>x.t).join(', '));
+    const inG = (k, l)=>{ const g=S.find(x=>x.k===k); return !!g && l.every(x=>g.items.includes(x)); };
+    ok(inG('ops',['live','map','chassis','dispatch','ship','trips','sos','duty']) && inG('yard',['tala']) && inG('fin',['ca','payroll','disb','billing','mgmt']) && inG('pod',['pod','por']) && inG('rep',['week','score','fuel','wait']) &&
+       inG('set',['work','rates','users','check','log']) && inG('ana',['stats']), 'each screen is in its group: ' + S.map(g=>g.k+': '+g.items.join('/')).join(' · '));
+    ok(!S[0].shut && S[0].ex==='true' && S[0].seen===S[0].items.length && S.slice(1).every(g=>g.shut && g.ex==='false' && g.seen===0), 'only Operation (the group of Fleet, the screen that is open) is open; the other groups are shut and their screens out of sight');
+    ok(C.ca && S.find(g=>g.k==='fin').n==='1' && S.filter(g=>g.k!=='fin').every(g=>g.shut ? g.n==='' || Number(g.n)>0 : g.n===''), 'a shut group shows how many things wait in it: Finance 1 (the cash advance request)');
+    await s.screenshot({ path:'shots/b198-menu-groups.png' });
+    await s.click('#nav .dr-sec[data-sec="fin"] .dr-group'); S = await secs();
+    let F = S.find(g=>g.k==='fin');
+    ok(!F.shut && F.ex==='true' && F.n==='' && F.seen===F.items.length && (await s.textContent('#nCa'))==='1' && (await navSaved()).fin===1, 'a click on FINANCE opens it: its screens show, the count is on Cash advance, and this computer remembers the group open');
+    await s.click('#nav .dr-sec[data-sec="fin"] .dr-group'); S = await secs(); F = S.find(g=>g.k==='fin');
+    ok(F.shut && F.seen===0 && F.n==='1' && (await navSaved()).fin===0, 'a second click shuts it again, with its count');
+    await s.evaluate(()=>go('por')); await s.waitForTimeout(250); S = await secs(); await s.evaluate(()=>menu(true)); await s.waitForTimeout(300);
+    ok(!S.find(g=>g.k==='pod').shut && (await s.getAttribute('#nav .dr-items button.on','data-go'))==='por', 'opening a screen whose group is shut (Proof of return) opens that group');
+    await s.click('#nav .dr-sec[data-sec="rep"] .dr-group');
+    await s.evaluate(()=>{ go('live'); menu(false); }); await logOut(); await logIn('dispatch','test-pass-1'); S = await secs();
+    ok(!S.find(g=>g.k==='rep').shut && S.find(g=>g.k==='fin').shut && !S.find(g=>g.k==='ops').shut, 'logged in again on this computer: REPORTS, left open, is still open; FINANCE, shut, stays shut');
+    await s.setViewportSize({ width:430, height:900 }); await s.evaluate(()=>menu(true)); await s.waitForTimeout(300);
+    ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 && [...document.querySelectorAll('#nav .dr-group')].every(g=>g.getBoundingClientRect().right<=innerWidth+1)), 'on a phone the drawer shows the groups within the screen');
+    await s.screenshot({ path:'shots/b198b-menu-groups-phone.png' });
+    await s.evaluate(()=>menu(false)); await s.setViewportSize({ width:1440, height:940 }); await s.waitForTimeout(200);
+
+    // ---- Shipments: the containers still with the brokers, and the one whose gate pass is released
+    await s.evaluate(()=>go('ship')); await s.waitForSelector('#spBrkCard:not([hidden]) #spBrkList table');
+    let bkT = await s.$$eval('#spBrkList tr', rs=>rs.slice(1).map(r=>r.innerText.replace(/\s+/g,' ').trim()));
+    ok((await st('#spBrkCount'))==='· 3' && bkT.length===3, 'Shipments: the card "Coming from brokers" lists the 3 containers still with broker K: ' + bkT.join(' / '));
+    ok(bkT.some(x=>x.indexOf(A[0])===0 && /KBL7500001/.test(x) && /Broker K → KILO HARDWARE/i.test(x) && /\bATI\b/.test(x) && /Duties paid/.test(x) && /step 3 of 5/.test(x)) &&
+       bkT.some(x=>x.indexOf(G[1])===0 && /KAPPA FOODS/.test(x) && /Released by customs/.test(x) && /step 4 of 5/.test(x)) && !bkT.some(x=>x.indexOf(G[0])===0),
+       'each with its BL no., broker and client, consignee, port, ETA and status (step of 5); the one with its gate pass is not there');
+    const av = (await s.textContent('#spList tr:has-text("'+G[0]+'")')).replace(/\s+/g,' ');
+    ok(/2C Broker/.test(av) && /Broker: .*KBL7500002/i.test(av) && /MADE-UP GOODS/.test(av) && /Storage/.test(av), 'the container whose gate pass is released waits on the Available list as a loaded container, tagged 2C Broker, with its BL, goods and storage date: ' + av.slice(0,220));
+    await s.locator('#spBrkCard').scrollIntoViewIfNeeded(); await s.screenshot({ path:'shots/b199-shipments-from-brokers.png' });
+
+    // ---- 2C Broker on a phone: the Shipments tab
+    const pageOf = async (w,h) => { const t = await c75.newPage(); await t.setViewportSize({width:w,height:h}); t.errs=[]; t.on('pageerror', e=>t.errs.push('PAGEERR '+e.message));
+      await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+      await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+          (...a)=>{ window.__calls=(window.__calls||[]).concat(name); window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+      return t; };
+    const fs = require('fs'); fs.writeFileSync('tracktest75.html', await s.evaluate(()=>trackPage_('','BROKER')));
+    const t = await pageOf(430,900);
+    const tt = async(sel)=>(await t.textContent(sel)).replace(/\s+/g,' ').trim();
+    await t.goto('file://' + path.resolve('tracktest75.html')); await t.waitForSelector('#sign:not([hidden])');
+    await t.fill('#bE','broker.k@example.com'); await t.fill('#bP','Kpass#7575'); await t.click('#bGo');
+    await t.waitForSelector('#tabs:not([hidden])'); await t.waitForSelector('#acct .bs-bl');
+    const tabsT = await t.evaluate(()=>[...document.querySelectorAll('#tabs button')].map(x=>x.textContent.replace(/ \(.*\)/,'')+(x.getAttribute('aria-selected')==='true'?'*':'')).join('|'));
+    ok(tabsT==='Shipments*|Containers|Billing|CY charges|E-wallet|Users' && !(await t.$('#list .c')), 'signed in on 2C Broker, the first tab is Shipments, and it opens first: ' + tabsT);
+    let tiles = await t.$$eval('#acct .bs-tiles .tile', xs=>xs.map(x=>x.textContent));
+    ok(tiles.join('|')==='4All containers|0BL uploaded|0Entry lodged|2Duties paid|1Released by customs|1Gate pass released', 'tiles: every container, and how many are at each status: ' + tiles.join(' / '));
+    let cards = await t.$$eval('#acct .bs-bl', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+    ok(cards.length===2 && cards.some(c=>/BL KBL7500002/.test(c) && /KAPPA FOODS/.test(c) && /1 OF 2 GATE PASS/.test(c) && /Storage valid until/.test(c)) && cards.some(c=>/BL KBL7500001/.test(c) && /KILO HARDWARE/.test(c) && /IN PROGRESS/.test(c) && /Duties paid/.test(c) && /Update all 2/.test(c)),
+       'a card per bill of lading: its client, how far it is, each container with its status, Update all: ' + cards.map(c=>c.slice(0,80)).join(' / '));
+    await t.screenshot({ path:'shots/b200-broker-shipments.png', fullPage:true });
+    await t.click('#acct [data-bf="2"]'); await t.waitForTimeout(150);
+    ok((await t.$$('#acct .bs-bl')).length===1 && /KBL7500001/.test(await tt('#acct .bs-bl')) && (await t.getAttribute('#acct [data-bf="2"]','aria-pressed'))==='true', 'a tap on a tile (Duties paid) shows only the bills of lading with containers at that status');
+    await t.click('#acct [data-bf="all"]'); await t.waitForTimeout(150);
+    // ---- a new shipment: client, consignee, the BL read into the fields
+    await s.evaluate(([n0,n1])=>{ __ocrText='MAERSK\nBILL OF LADING   B/L No. 259876543\nShipper\nSAMPLE EXPORTER LTD\nConsignee\nKAPPA FOODS DISTRIBUTION CENTER\nVessel   Voyage No.\nMAERSK SAMPLE   251N\n'+
+      'Port of Discharge\nMANILA, PHILIPPINES\nPlace of Delivery\nMANILA (MICT), PHILIPPINES\n'+n0+' / ML-PH775001 / 40 DRY 9\'6\nSAID TO CONTAIN 800 CARTONS OF CANNED GOODS\n'+n1+' / ML-PH775002 / 40 DRY 9\'6\n41,250.000 KGS\nETA 24-DEC-2026'; }, N);
+    await t.click('#bsNew'); await t.waitForSelector('#pay #bsCl');
+    const clOpts = await t.$$eval('#bsCl option', os=>os.map(o=>o.textContent));
+    ok(clOpts.join('|')==='— Choose the client —|KAPPA FOODS|KILO HARDWARE' && await t.isDisabled('#bsCo') && await t.isHidden('#bsDet') && await t.isDisabled('#bsGo'), 'New shipment, step 1: the client is chosen from the clients of the brokerage in the 2C calculator; the consignee waits for the client');
+    await t.selectOption('#bsCl','KAPPA FOODS');
+    const coOpts = await t.$$eval('#bsCo option', os=>os.map(o=>o.value));
+    ok(!(await t.isDisabled('#bsCo')) && coOpts.join('|')==='|KAPPA FOODS|__new', 'step 2: the consignee is the client, a consignee used before, or another one typed: ' + coOpts.join(', '));
+    await t.selectOption('#bsCo','KAPPA FOODS');
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+    await t.setInputFiles('#bsF', { name:'bl-259876543.jpg', mimeType:'image/jpeg', buffer:PNG });
+    await t.waitForSelector('#bsDet:not([hidden])'); await t.waitForFunction(()=>document.querySelectorAll('#bsCs .bs-row').length===2);
+    const F75 = await t.evaluate(()=>({ bl:bsBl.value, ln:bsLn.value, vs:bsVs.value, vy:bsVy.value, pt:bsPt.value, eta:bsEta.value, it:bsIt.value, wt:bsWt.value,
+      cs:[...document.querySelectorAll('#bsCs .bs-row')].map(r=>r.querySelector('.bsNo').value+'/'+r.querySelector('.bsSz').value+'/'+r.querySelector('.bsSl').value).join(',') }));
+    ok(F75.bl==='259876543' && F75.ln==='MAERSK' && F75.vs==='MAERSK SAMPLE' && F75.vy==='251N' && F75.pt===C.MICT && F75.eta==='2026-12-24' && F75.it==='800 CARTONS OF CANNED GOODS' && F75.wt==='41,250 KGS' &&
+       F75.cs===N[0]+'/40/ML-PH775001,'+N[1]+'/40/ML-PH775002', 'step 3: the uploaded BL is read into the fields: BL no., line, vessel, voyage, port, ETA, goods, weight, and each container with its size and seal: ' + JSON.stringify(F75));
+    ok(/Read from the bill of lading: check each field/.test(await tt('#bsRead')) && /The bill of lading names the consignee KAPPA FOODS DISTRIBUTION CENTER/.test(await tt('#bsRead')) && /✓ bl-259876543\.jpg/.test(await tt('#bsFMsg')),
+       'the broker is asked to check each field, and told that the BL names another consignee');
+    await t.screenshot({ path:'shots/b201-new-shipment-read.png' });
+    await t.evaluate(()=>document.getElementById('bsCs').scrollIntoView({block:'center'})); await t.screenshot({ path:'shots/b201b-new-shipment-containers.png' });
+    await t.selectOption('#bsCo','__new'); await t.fill('#bsCoT','KAPPA FOODS DISTRIBUTION CENTER');
+    await t.click('#bsGo'); await t.waitForFunction(()=>!document.getElementById('pay'));
+    await t.waitForSelector('#acct .bs-bl:has-text("259876543")');
+    const nc = await tt('#acct .bs-bl:has-text("259876543")');
+    ok(/KAPPA FOODS DISTRIBUTION CENTER/.test(nc) && /IN PROGRESS/.test(nc) && (nc.match(/BL uploaded/g)||[]).length===2 && /MAERSK · MAERSK SAMPLE 251N · MICT · ETA Dec 24, 2026/.test(nc), 'saved: the new BL is on the tab, both containers at "BL uploaded": ' + nc.slice(0,200));
+    // ---- Update all: to the gate pass, with the storage date
+    await t.click('#acct .bs-bl:has-text("259876543") [data-bsa]'); await t.waitForSelector('#pay #bsSGo');
+    ok((await t.$$('#pay .bsP:checked')).length===2 && (await t.$eval('input[name="bsS"]:checked', x=>x.value))==='1' && await t.isHidden('#bsGp'), 'Update all: both containers ticked, the next status (Entry lodged) chosen; no gate pass fields yet');
+    await t.check('input[name="bsS"][value="4"]'); await t.waitForSelector('#bsGp:not([hidden])');
+    await t.fill('#bsSv','2026-12-28'); await t.fill('#bsNt','Gate pass from MICT');
+    await t.screenshot({ path:'shots/b202-broker-gate-pass.png' });
+    await t.click('#bsSGo'); await t.waitForFunction(()=>!document.getElementById('pay'));
+    await t.waitForFunction(()=>/GATE PASS RELEASED/.test((document.querySelector('#acct .bs-bl.done')||{}).textContent||''));
+    const gc = await tt('#acct .bs-bl:has-text("259876543")');
+    ok(/GATE PASS RELEASED/.test(gc) && (gc.match(/Gate pass released/g)||[]).length===2 && /Storage valid until/.test(gc), 'the two containers: Gate pass released, with the storage date: ' + gc.slice(0,160));
+    tiles = await t.$$eval('#acct .bs-tiles .tile', xs=>xs.map(x=>x.textContent));
+    ok(tiles[0]==='6All containers' && tiles[5]==='3Gate pass released', 'the tiles count them: ' + tiles.join(' / '));
+    await t.locator('#acct .bs-bl:has-text("259876543")').scrollIntoViewIfNeeded(); await t.screenshot({ path:'shots/b203-broker-gate-pass-released.png' });
+    await t.click('#acct .bs-bl:has-text("259876543") [data-bsh]'); await t.waitForSelector('#pay ul.tl');
+    const hl = await t.$$eval('#pay ul.tl', us=>us.map(u=>[...u.querySelectorAll('li')].map(l=>(l.className==='on'?'*':'')+l.querySelector('b').textContent).join('>')));
+    ok(hl.length===2 && hl.every(x=>x==='*Gate pass released>BL uploaded') && /Gate pass from MICT/.test(await tt('#pay')), 'History: each container, newest status first, with the note: ' + hl.join(' | '));
+    await t.screenshot({ path:'shots/b204-broker-history.png' });
+    await t.click('#payX');
+    // ---- Details: a change before the gate pass; the port is fixed after it
+    await t.click('#acct .bs-bl:has-text("KBL7500001") [data-bse]'); await t.waitForSelector('#pay #beGo');
+    ok(!(await t.isDisabled('#bePt')) && !!(await t.$('#beRm')), 'Details of a BL before its gate pass: the port can be changed and the BL removed');
+    await t.fill('#beVs','SAMPLE VESSEL II'); await t.click('#beGo'); await t.waitForFunction(()=>!document.getElementById('pay'));
+    await t.waitForFunction(()=>/SAMPLE VESSEL II/.test(document.getElementById('acct').textContent));
+    ok(/SAMPLE VESSEL II 075N/.test(await tt('#acct .bs-bl:has-text("KBL7500001")')), 'a detail changed is saved on the card');
+    await t.click('#acct .bs-bl:has-text("259876543") [data-bse]'); await t.waitForSelector('#pay #beGo');
+    ok(await t.isDisabled('#bePt') && !(await t.$('#beRm')), 'after the gate pass: the port is fixed and the BL cannot be removed');
+    await t.click('#payX');
+    // ---- Containers: what is still with the broker shows WITH THE BROKER
+    await t.click('#tabs [data-t="c"]'); await t.waitForSelector('#list .c');
+    const wc = (await t.$$eval('#list .c', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()))).filter(x=>x.indexOf(A[0])===0)[0] || '';
+    ok(/WITH THE BROKER/.test(wc) && /With the broker: Duties paid · ETA Dec 20/.test(wc) && /KILO HARDWARE/.test(wc), 'the Containers tab shows a container still with the broker as WITH THE BROKER, with its status and ETA: ' + wc.slice(0,160));
+    await t.locator('#list .c:has-text("'+A[0]+'")').scrollIntoViewIfNeeded(); await t.screenshot({ path:'shots/b205-broker-with-the-broker.png' });
+    await t.click('#list .c:has-text("'+A[0]+'") button.no'); await t.waitForSelector('#det');
+    const dd = await tt('#det dl'), ds = await t.$$eval('#det #detSteps li b', xs=>xs.map(x=>x.textContent));
+    ok(/BL no\.KBL7500001/.test(dd) && /Consignee/.test(dd) && ds.join('>')==='BL uploaded>Duties paid · Paid at the bank', 'its details give the BL no. and the steps the broker went through, with the broker\'s notes (on 2C Broker only): ' + ds.join(' > '));
+    await t.click('#detX');
+    ok(t.errs.length===0, 'no page error on 2C Broker: ' + t.errs.join(' | '));
+    // ---- the board again: the two containers joined the Available list
+    await s.evaluate(()=>load(false)); await s.evaluate(()=>go('ship')); await s.waitForSelector('#spList tr:has-text("'+N[1]+'")');
+    const twoAv = await s.$$eval('#spList tr', (rs,N)=>rs.filter(r=>N.some(n=>r.textContent.indexOf(n)>-1)).map(r=>r.textContent.replace(/\s+/g,' ')), N);
+    ok(twoAv.length===2 && twoAv.every(x=>/2C Broker/.test(x) && /259876543/.test(x)) && (await st('#spBrkCount'))==='· 3', 'Shipments: after the gate pass both containers wait on the Available list (2C Broker), ready for Dispatch; 3 are still with the brokers');
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    try { fs.unlinkSync('tracktest75.html'); } catch (e) {}
+    await c75.close(); }
+
+  // ================= December 15 (step 76): Budget planning: the budget planner, Finance, the budget given to dispatch, the liquidation =================
+  console.log('— December 15 (step 76): Budget planning: the planner sends containers to Finance, Finance approves and transfers, the planner gives the budget to a dispatcher, the PDFs');
+  { const c76 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila', acceptDownloads:true }); await clockBack(c76);
+    await c76.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; });
+    const s = await c76.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const E=['TBPU7600011','TBPU7600022','TBPU7600033','TBPU7600044'];
+    // made-up: a budget planner and a Finance account; four empties on Shipments (a made-up rate matrix gives MICT 1,600 of which 500 fixed; one has 2,000 set; ATI has no budget)
+    await s.evaluate((E)=>{ setupPortal();
+      TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      __DB.getSheetByName('USERNAME').rows.push(['budget1','test-pass-5','Budget Planner','','owner@example.com','Planner Gia','',''], ['fin1','test-pass-6','Finance','','owner@example.com','Finance Hugo','','']);
+      delete __cache[OFFICE_ROLES_KEY];
+      shipBudgetPlan_=function(x,t){ return /^TBPU76/.test(x.containerNo) && t && /MICT/.test(String(t.drop)) ? { budget:1600, fixed:500 } : null; };
+      const ST=ownSheet_(SHIP_SHEET,SHIP_HEADERS), W=SHIP_HEADERS.length;
+      const sp=(id,no,dest,budget)=>{ const v=new Array(W).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-3600000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40'; v[SHC['STATUS']]='AVAILABLE';
+        v[SHC['DESTINATION']]=dest; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; v[SHC['CLIENT']]='KILO HARDWARE'; if(budget){ v[SHC['TRIP BUDGET']]=budget; v[SHC['FIXED EXPENSES']]=300; v[SHC['BUDGET BY']]='Encoder Eva'; v[SHC['BUDGET AT']]=new Date(); } return v; };
+      [sp('SB76-E1',E[0],'MICT'), sp('SB76-E2',E[1],'ATI'), sp('SB76-E3',E[2],'MICT',2000), sp('SB76-E4',E[3],'MICT')].forEach(v=>ST.appendRow(v)); }, E);
+    const st = async(sel)=>(await s.textContent(sel)).replace(/\s+/g,' ').trim(), it = async(sel)=>(await s.innerText(sel)).replace(/\s+/g,' ').trim();
+    const lastToast = ()=>s.$$eval('#toasts .toast', ts=>ts.length?ts[ts.length-1].textContent:'');
+    const noToast = ()=>s.evaluate(()=>{ const t=document.getElementById('toasts'); if (t) t.innerHTML=''; });
+    const logIn = async(u,pw)=>{ await s.fill('#liUser',u); await s.fill('#liPw',pw); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data); await s.waitForTimeout(200);
+      if (await s.$('#vnList')) await s.evaluate(()=>closeModal()); };
+    const logOut = async()=>{ await s.evaluate(()=>menu(true)); await s.click('#logoutBtn'); await s.waitForSelector('#loginView:not([hidden])'); };
+    const finItems = ()=>s.$$eval('#nav .dr-sec[data-sec="fin"] .dr-items > button[data-go]', xs=>xs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')).join(','));
+    const openBp = async()=>{ await s.evaluate(()=>go('bplan')); await s.waitForFunction(()=>BP.data && !BP.busy); await s.waitForTimeout(150); };
+    const tabsOn = ()=>s.$$eval('#bpTabs button', bs=>bs.map(b=>(b.classList.contains('on')?'*':'')+b.textContent.replace(/\s+/g,' ').trim()).join('|'));
+
+    // ---- the budget planner: the menu, step 1 and step 2
+    await logIn('budget1','test-pass-5');
+    ok((await finItems())==='bplan' && !(await s.$eval('#navBplan', x=>x.hidden)) && (await s.$$eval('#nav .dr-sec[data-sec="set"] .dr-items > button[data-go]', xs=>xs.every(x=>x.hidden))), 'the budget planner\'s menu: Budget planning in the Finance group (no money screens, none of the Setup screens)');
+    await openBp();
+    ok((await st('#sbTitle'))==='Budget planning' && (await tabsOn())==='*Containers 3|Requests|Disbursement', 'Budget planning opens on Containers: three containers whose trip budget the system gives');
+    const tiles0 = await it('#bpTiles');
+    ok(/3 To request ₱5,200\.00 of trip budgets/.test(tiles0) && /0 Waiting for Finance/.test(tiles0) && /₱0\.00 With the planner/.test(tiles0), 'the tiles: 3 to request (₱5,200.00), nothing waiting, nothing with the planner: ' + tiles0);
+    const rowTxt = async(no)=>(await s.$eval('#bpCList tr:has-text("'+no+'")', r=>r.innerText.replace(/\s+/g,' ').trim()).catch(()=>''));
+    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Shipments/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
+       'each container with its trip budget and fixed expenses, from the rate matrix or set on Shipments; the one to ATI (no budget) is not listed');
+    ok(await s.isDisabled('#bpSend'), 'Send is off until a container is ticked');
+    await s.check('#bpCList input[data-bpc="SB76-E1"]'); await s.check('#bpCList input[data-bpc="SB76-E3"]');
+    ok((await st('#bpSelSum'))==='2 containers ticked · ₱3,600.00' && !(await s.isDisabled('#bpSend')), 'two ticked: 2 containers ticked · ₱3,600.00');
+    await s.fill('#bpQ','0044'); await s.waitForTimeout(100);
+    ok((await s.$$('#bpCList tr[data-bpid]')).length===1 && (await st('#bpSelSum'))==='2 containers ticked · ₱3,600.00', 'the search narrows the list; the ticks stay');
+    await s.fill('#bpQ',''); await s.waitForTimeout(100);
+    await s.fill('#bpNote','Trips of Monday');
+    await s.screenshot({ path:'shots/b206-bplan-containers.png' });
+    await s.click('#bpSend'); await s.waitForFunction(()=>BP.tab==='r' && BP.data.requests.length===1);
+    ok(/^Budget request BR-\d{6}-\d{4} sent to Finance: 2 containers, ₱3,600\.00\.$/.test(await lastToast()) && (await tabsOn())==='Containers 1|*Requests 1|Disbursement', 'Step 2: sent to Finance as one request; the screen shows the Requests tab');
+    const R1 = await s.evaluate(()=>BP.data.requests[0].id), card1 = await st('.bp-req[data-req="'+R1+'"]');
+    ok(/WAITING FOR FINANCE/.test(card1) && /₱3,600\.00/.test(card1) && /by PLANNER GIA · 2 containers · Trips of Monday/.test(card1) && /TBPU7600011 40' · ₱1,600\.00/.test(card1) && /TBPU7600033 40' · ₱2,000\.00/.test(card1) &&
+       !!(await s.$('.bp-req [data-bpa="cancel"]')) && !(await s.$('.bp-req [data-bpa="ok"]')), 'the request: waiting for Finance, its containers and total; the planner can cancel it, not approve it');
+    { const [dl] = await Promise.all([s.waitForEvent('download'), s.click('.bp-req[data-req="'+R1+'"] [data-bpa="pdf"]')]);
+      ok(dl.suggestedFilename()==='2C_Budget_request_'+R1+'.pdf', 'PDF downloads the budget request: ' + dl.suggestedFilename()); }
+    // a second request (one container), for Finance to say no
+    await s.click('#bpTabs [data-bpt="c"]'); await s.check('#bpCList input[data-bpc="SB76-E4"]'); await s.click('#bpSend'); await s.waitForFunction(()=>BP.data.requests.length===2);
+    const R2 = await s.evaluate(()=>BP.data.requests[0].id);
+    await s.screenshot({ path:'shots/b207-bplan-requests.png' });
+    await logOut();
+
+    // ---- Finance: step 3
+    await logIn('fin1','test-pass-6');
+    ok((await finItems())==='bplan,ca,payroll,disb,billing,accts,mgmt' && (await st('#nBplan'))==='2', 'Finance\'s menu: Budget planning (2 requests waiting) and the money screens');
+    await openBp();
+    ok((await tabsOn())==='*Requests 2|Disbursement' && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="ok"]')) && !(await s.$('.bp-req [data-bpa="cancel"]')), 'Finance opens on Requests (no Containers tab): Approve and Not approved… on each');
+    await s.click('.bp-req[data-req="'+R2+'"] [data-bpa="no"]'); await s.waitForSelector('#bpWhy');
+    await s.click('[data-bpa="nogo"]');
+    ok(/Type why it is not approved/.test(await st('#bpFormMsg')), 'Not approved needs the reason');
+    await s.fill('#bpWhy','Budget too high for this route'); await s.click('[data-bpa="nogo"]'); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='REJECTED', R2);
+    ok(/NOT APPROVED/.test(await st('.bp-req[data-req="'+R2+'"]')) && /Why not: Budget too high for this route/.test(await st('.bp-req[data-req="'+R2+'"]')), 'not approved, with the reason on the card');
+    const okB = '.bp-req[data-req="'+R1+'"] [data-bpa="ok"]';
+    await s.click(okB);
+    ok((await st(okB))==='Press again to approve', 'Approve asks for a second press');
+    await s.click(okB); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='APPROVED', R1);
+    ok(/APPROVED · TO TRANSFER/.test(await st('.bp-req[data-req="'+R1+'"]')) && /Approved by FINANCE HUGO/.test(await st('.bp-req[data-req="'+R1+'"]')) && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="tr"]')), 'approved: Mark transferred… comes next');
+    await s.click('.bp-req[data-req="'+R1+'"] [data-bpa="tr"]'); await s.waitForSelector('#bpTrRef');
+    ok((await s.inputValue('#bpTrHow'))==='BANK' && !!(await s.inputValue('#bpTrDate')), 'the transfer form: Bank transfer and today first');
+    await s.click('[data-bpa="trgo"]');
+    ok(/Type the reference no\. of the transfer/.test(await st('#bpFormMsg')), 'a bank transfer needs its reference no.');
+    await s.fill('#bpTrRef','0012-778899');
+    await noToast(); await s.screenshot({ path:'shots/b208-bplan-transfer.png' });
+    await s.click('[data-bpa="trgo"]'); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='TRANSFERRED', R1);
+    const card2 = await st('.bp-req[data-req="'+R1+'"]');
+    ok(/TRANSFERRED/.test(card2) && /Bank transfer · ref 0012-778899 · marked by FINANCE HUGO/.test(card2) && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="liq"]')) && /is marked transferred/.test(await lastToast()) && (await s.isHidden('#nBplan')),
+       'Step 3: marked transferred, with how and the reference no.; nothing waits for Finance any more');
+    await logOut();
+
+    // ---- the budget planner: step 4 and step 5
+    await logIn('budget1','test-pass-5');
+    ok((await st('#nBplan'))==='2', 'the planner\'s menu counts the 2 containers to give to dispatch');
+    await openBp(); await s.click('#bpTabs [data-bpt="d"]'); await s.waitForSelector('#bpGList');
+    ok(/Received from Finance · BR-.* \(2 containers\)/.test(await st('.bp-led')) && /₱3,600\.00 With the planner/.test(await it('#bpTiles')) && (await s.$$('#bpGList tr[data-bpk]')).length===2 && (await s.isDisabled('#bpGive')),
+       'Step 3 on the planner\'s side: the transfer is on the Disbursement tab, both containers are to give out');
+    await s.check('#bpGAll');
+    ok((await st('#bpGSum'))==='2 containers ticked · ₱3,600.00', 'Tick all: both');
+    await s.click('#bpGive');
+    ok(/Choose the dispatcher/.test(await st('#bpGMsg')), 'the dispatcher is chosen first');
+    const tos = await s.$$eval('#bpTo option', os=>os.map(o=>o.value).filter(Boolean).join(','));
+    ok(/DISPATCHER ANA/.test(tos) && /PLANNER BEN/.test(tos) && !/HR CARLA|PLANNER GIA|FINANCE HUGO/.test(tos), 'the list holds the accounts with the dispatch right: ' + tos);
+    await s.selectOption('#bpTo','PLANNER BEN'); await s.selectOption('#bpHow','GCASH');
+    await s.click('#bpGive');
+    ok(/Type the reference no\./.test(await st('#bpGMsg')), 'by GCash: the reference no.');
+    await s.fill('#bpRef','0099887766'); await s.click('#bpGive');
+    ok((await st('#bpGive'))==='Press again to give ₱3,600.00 to PLANNER BEN', 'Give asks for a second press, with the amount and the dispatcher');
+    await s.click('#bpGive'); await s.waitForFunction(()=>BP.data.ledger.toGive.length===0);
+    const led = await st('.bp-led');
+    ok(/₱3,600\.00 given to PLANNER BEN for 2 containers/.test(await lastToast()) && /Given to PLANNER BEN · TBPU7600011, TBPU7600033/.test(led) && /GCash · ref 0099887766/.test(led) && /₱0\.00 With the planner/.test(await it('#bpTiles')) && (await s.isHidden('#nBplan')),
+       'Step 4: given to the dispatcher; the ledger shows what came in and went out, nothing is left with the planner');
+    await noToast(); await s.screenshot({ path:'shots/b209-bplan-disbursement.png' });
+    { const [dl] = await Promise.all([s.waitForEvent('download'), s.click('.bp-led [data-bpa="liq"]')]);
+      ok(dl.suggestedFilename()==='2C_Liquidation_'+R1+'.pdf', 'Step 5: Liquidation PDF from the Disbursement tab: ' + dl.suggestedFilename()); }
+    await s.click('.bp-led [data-bpa="takeback"]'); await s.waitForSelector('#bpBackWhy');
+    ok(!!(await s.$('[data-bpa="backgo"]')), 'Take back… asks why (a budget given by mistake)');
+    await s.click('[data-bpa="back"]');
+    await s.click('#bpTabs [data-bpt="r"]'); await s.waitForSelector('.bp-req');
+    ok(/GIVEN TO DISPATCH/.test(await st('.bp-req[data-req="'+R1+'"]')) && /NOT APPROVED/.test(await st('.bp-req[data-req="'+R2+'"]')) && /to PLANNER BEN/.test(await st('.bp-req[data-req="'+R1+'"] .bp-conts')),
+       'the requests: the first given to dispatch, the second not approved (its reason shown)');
+    await s.click('#bpTabs [data-bpt="c"]');
+    ok((await s.$$('#bpCList input[data-bpc="SB76-E4"]')).length===1 && (await tabsOn())==='*Containers 1|Requests|Disbursement', 'the container Finance did not approve can be asked for again');
+    await logOut();
+
+    // ---- Disbursements: the fund received by the dispatcher; the Users screen: the groups of the menu
+    await logIn('dispatch','test-pass-1');
+    ok((await finItems())==='bplan,ca,payroll,disb,billing,accts,mgmt', 'an Admin has Budget planning first in the Finance group');
+    await s.evaluate(()=>go('disb')); await s.waitForFunction(()=>DB.data && !DB.busy); await s.waitForTimeout(150);
+    const fd = await st('#fdList');
+    ok(/₱3,600\.00 · PLANNER BEN/.test(fd) && /from Budget planning · BRL-/.test(fd) && /ref 0099887766/.test(fd), 'Disbursements: a fund received by PLANNER BEN, from Budget planning: ' + fd.slice(0,140));
+    await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
+    await s.click('#usList tr[data-k="office|budget1"] .us-scr-btn'); await s.waitForSelector('#usList tr.us-scr-row');
+    const gs = await s.$$eval('#usList tr.us-scr-row .us-scr-g', gs=>gs.map(g=>g.querySelector('b').textContent + ':' + [...g.querySelectorAll('input')].map(i=>i.getAttribute('data-sk')).join('/')));
+    ok(gs.map(g=>g.split(':')[0]).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD,REPORTS,SETUP,ANALYTICS' && /^FINANCE:bplan\/ca\//.test(gs.find(g=>/^FINANCE/.test(g))||'') &&
+       (await s.$eval('#usList tr.us-scr-row label:has(input[data-sk="bplan"])', l=>l.classList.contains('def'))), 'Users: the screens are in the groups of the menu; Budget planning is first under Finance, marked as what a budget planner\'s account type gives');
+    // a phone: Budget planning of an Admin
+    await s.setViewportSize({ width:390, height:844 }); await openBp(); await s.click('#bpTabs [data-bpt="r"]'); await s.waitForTimeout(200);
+    await noToast(); await s.screenshot({ path:'shots/b210-bplan-phone.png' });
+    await s.setViewportSize({ width:1440, height:940 });
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c76.close(); }
 
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
