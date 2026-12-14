@@ -78,3 +78,5 @@ if (!window.__oldApp) OLD_APP_WARN = false;
 //   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
 //                The older checks click any screen of the menu: without __step75 every group starts open.
 if (!window.__step75) { BROKER_SHIP = false; window.__navAllOpen = true; }
+//   __step76     update step 76 (December 15): Budget planning (BUDGET_PLAN_ON), for the account types BUDGET PLANNER and FINANCE; an Admin has it too.
+if (!window.__step76) { BUDGET_PLAN_ON = false; }

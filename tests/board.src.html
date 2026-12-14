@@ -885,6 +885,27 @@
     .pl-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
     .pl-tabs button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
     .pl-tabs button.on { background:#b91c1c; color:#fff; border-color:#b91c1c; }
+    /* Budget planning (update 76) */
+    #bpTabs i { font-style:normal; font-weight:800; margin-left:2px; }
+    .bp-top { flex-wrap:wrap; align-items:flex-start; }
+    .bp-top .pl-tabs { margin:0; }
+    #bpBody { margin-top:10px; }
+    th.ck, td.ck { width:30px; }
+    tr.bp-in td { color:var(--sub); }
+    .bp-send { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+    .bp-req { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 10px; background:rgba(255,255,255,.72); }
+    .bp-req .row { flex-wrap:wrap; gap:8px; }
+    .bp-id { font-size:15px; }
+    .bp-why { color:#991b1b; font-weight:700; font-size:13px; margin-top:2px; }
+    .bp-conts { display:flex; flex-wrap:wrap; gap:4px 6px; margin:8px 0 4px; }
+    .bp-conts span { background:#f1f5f9; border-radius:8px; padding:2px 8px; font-size:12.5px; }
+    .bp-conts span.given { background:#dcfce7; }
+    .bp-acts { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+    .bp-form { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
+    .bp-h { margin:16px 0 4px; font-size:14px; }
+    .bp-h:first-child { margin-top:0; }
+    .bp-led tr.bpl-in td:first-child { box-shadow:inset 3px 0 0 var(--good); }
+    @media (max-width:700px) { .bp-top .pl-tabs { flex-basis:100%; } }
     .pl-steps { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
     .pl-steps span { font-size:12px; background:#f1f5f9; border-radius:999px; padding:2px 8px; }
     .pl-steps span.last { background:#fee2e2; color:#7f1d1d; font-weight:700; }
@@ -930,6 +951,7 @@
       <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="fin"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-fin"><span class="dr-gl">FINANCE</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-fin">
+      <button data-go="bplan" id="navBplan" hidden><span class="ic">📋</span><span class="tx"><b>Budget planning</b><small>Budget requests to Finance, budget to dispatch</small></span><i class="n" id="nBplan" hidden></i></button>
       <button data-go="ca" data-perm="money"><span class="ic">💵</span><span class="tx"><b>Cash advance</b><small>Requests from drivers</small></span><i class="n" id="nCa" hidden></i></button>
       <button data-go="payroll" data-perm="money"><span class="ic">💰</span><span class="tx"><b>Payroll</b><small>Payslips, release, withdrawals</small></span><i class="n" id="nPay" hidden></i></button>
       <button data-go="disb" data-perm="money" id="navDisb"><span class="ic">💸</span><span class="tx"><b>Disbursements</b><small>Money given out, fund, liquidation</small></span></button>
@@ -1402,6 +1424,15 @@
             <div class="scroll" id="lqList"></div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div data-tab="bplan" hidden>
+      <div class="tiles" id="bpTiles"></div>
+      <div class="card" id="bpCard">
+        <div class="row bp-top"><div class="pl-tabs grow" id="bpTabs"></div><span class="muted" id="bpAt"></span><button class="btn sm plain" id="bpRefresh">Refresh</button></div>
+        <div id="bpBody"></div>
+        <input type="file" id="bpPhotoIn" accept="image/*" hidden>
       </div>
     </div>
 
@@ -2109,6 +2140,7 @@ $("liBtn").onclick = async function() {
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
+  if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
   YD.data = null; ["cyTiles", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
@@ -2122,7 +2154,7 @@ $("logoutBtn").onclick = function() {
   ["anKpis", "anImprove", "anEnc", "anChart", "anTractors", "anDrivers", "anDests", "anFleetNow", "anViber"].forEach(function(id) { $(id).innerHTML = ""; });
   ["anPeriod", "anNote", "anImproveCount", "anEncCount", "anTypes", "anTractorsCount", "odState", "owState", "anFrom", "anTo"].forEach(function(id) { $(id).textContent = ""; $(id).value = ""; });
   dutyReset(); DT.data = null; DT.filter = "OPEN"; DT.doneId = "";
-  disbClear(); billClear(); $("dpClient").value = "";
+  disbClear(); billClear(); bpClear(); $("dpClient").value = "";
   ["dtState", "dtBoard", "dtTasks", "dtAtt", "tkTo"].forEach(function(id) { $(id).innerHTML = ""; });
   ["dtNoteIn", "tkText", "tkDue", "dtFrom", "dtTo"].forEach(function(id) { $(id).value = ""; });
   ["dtBoardCount", "dtTaskCount", "dtAttCount", "dtAttSum", "tkMsg"].forEach(function(id) { $(id).textContent = ""; });
@@ -2158,7 +2190,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 75;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 76;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2346,6 +2378,7 @@ function go(tab) {
   if (B.tab === "trips") loadTripList();
   if (B.tab === "duty") loadDuty(); else dutyReset();
   if (B.tab === "disb") loadDisb();
+  if (B.tab === "bplan") loadBplan();
   if (B.tab === "billing") loadBilling();
   if (B.tab === "mgmt") loadMgmt();
   if (B.tab === "rates") loadRates();
@@ -2419,6 +2452,7 @@ function applyPerms() {
   $("navAccts").hidden = !pa;
   $("navAcctsSub").textContent = pa && pa.pending ? pa.pending + " payment" + (pa.pending === 1 ? "" : "s") + " to check" : "Payments from brokers · e-wallets · client log-ins";
   $("navDuty").hidden = !(B.data && B.data.duty);            // DUTY_ON in Code.gs
+  $("navBplan").hidden = !(B.data && B.data.bplan);          // update 76: BUDGET_PLAN_ON in Code.gs, for the budget planner and Finance
   $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || (B.data.ship.budgetOn && can("budget"))));      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
   if (!(B.data && B.data.confirm)) $("navConfirm").hidden = true;                  // EIR_CONFIRM_ON in Code.gs
   if (!(B.data && B.data.money && B.data.money.disb)) $("navDisb").hidden = true;      // DISB_ON in Code.gs
@@ -2489,6 +2523,8 @@ function render() {
   badge("nCa", d.ca.filter(function(x) { return x.status === "PENDING"; }).length);
   badge("nPay", (d.withdrawals || []).filter(function(x) { return x.status === "PENDING"; }).length);
   badge("nDuty", d.duty ? d.duty.openTasks : 0);
+  badge("nBplan", (d.bplan && d.bplan.n) || 0);      // Finance: requests to approve or transfer; the planner: containers to give to dispatch
+  if (B.tab === "bplan" && BP.data && !BP.busy && !BP.act && !typing("bpCard") && !document.querySelector('[data-tab="bplan"] [data-armed="1"]')) loadBplan(true);
   var un = 0; d.chats.forEach(function(c) { un += c.unread; }); badge("nChat", un);
   menuCount();
 }
@@ -5785,6 +5821,236 @@ document.addEventListener("click", async function(e) {
   b.disabled = false;
 });
 
+/* ---------- Budget planning (update 76; MANU, December 14) ----------
+   The budget planner ticks the containers whose trip budget the system gives and sends them to Finance as one budget request (steps 1 and 2).
+   Finance approves it and marks it transferred (step 3): the money is then on the planner's Disbursement tab. The planner gives the budget of
+   chosen containers to a dispatcher (step 4): a fund received by that dispatcher on Disbursements. Each request has its liquidation PDF (step 5). */
+var BP = { data: null, busy: false, tab: "", sel: {}, give: {}, q: "", act: "", actFor: "", photo: "" };
+async function loadBplan(quietly) {
+  if (BP.busy || !B.token) return;
+  BP.busy = true;
+  try { BP.data = await call("boardBudgetPlan", B.token); softly(quietly ? 1 : 2, renderBplan); }
+  catch (e) { if (!quietly) fail(e); }
+  BP.busy = false;
+}
+function bpClear() {
+  BP.data = null; BP.tab = ""; BP.sel = {}; BP.give = {}; BP.q = ""; BP.act = BP.actFor = BP.photo = "";
+  ["bpTiles", "bpTabs", "bpBody"].forEach(function(id) { $(id).innerHTML = ""; }); $("bpAt").textContent = "";
+}
+var BP_WORDS = { REQUESTED: ["WAITING FOR FINANCE", "warn"], APPROVED: ["APPROVED · TO TRANSFER", "info"], TRANSFERRED: ["TRANSFERRED", "ok"], RELEASED: ["GIVEN TO DISPATCH", "ok"],
+  REJECTED: ["NOT APPROVED", "bad"], CANCELLED: ["CANCELLED", "off"] };
+var BP_HOWS = [["CASH", "Cash"], ["GCASH", "GCash"], ["BANK", "Bank transfer"], ["CHECK", "Check"]];
+function bpPill(st) { var w = BP_WORDS[st] || [st, "off"]; return '<span class="pill ' + w[1] + '">' + esc(w[0]) + '</span>'; }
+function bpSum(list, k) { return list.reduce(function(a, x) { return a + (Number(x[k]) || 0); }, 0); }
+function bpN(k, one, many) { return k + " " + (k === 1 ? one : many); }
+function bpNow(x) {      // where a container stands now
+  var s = x.state;
+  return s === "AVAILABLE" ? '<span class="pill off">WAITING</span>' : s === "ASSIGNED" ? '<span class="pill info">SENT</span>' + (x.driver ? '<div class="muted">' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</div>' : '')
+    : s === "RUNNING" ? '<span class="pill warn">ON THE WAY</span>' + (x.driver ? '<div class="muted">' + esc(x.driver) + '</div>' : '') : s === "DONE" ? '<span class="pill ok">DONE</span>' : s === "OFF" ? '<span class="pill off">OFF THE LIST</span>' : '';
+}
+function bpFree() { return BP.data ? BP.data.containers.filter(function(x) { return !x.req; }) : []; }
+function renderBplan() {
+  var d = BP.data; if (!d) return;
+  var tabs = (d.plan ? [["c", "Containers"]] : []).concat([["r", "Requests"], ["d", "Disbursement"]]);
+  if (!tabs.some(function(t) { return t[0] === BP.tab; })) BP.tab = d.plan && !(d.fin && d.waitFin) ? "c" : "r";
+  var free = bpFree(), L = d.ledger, toAp = d.requests.filter(function(g) { return g.status === "REQUESTED"; }), toTr = d.requests.filter(function(g) { return g.status === "APPROVED"; });
+  // drop the ticks of containers that left the lists
+  Object.keys(BP.sel).forEach(function(id) { if (!free.some(function(x) { return x.id === id; })) delete BP.sel[id]; });
+  Object.keys(BP.give).forEach(function(k) { if (!L.toGive.some(function(x) { return x.key === k; })) delete BP.give[k]; });
+  $("bpTiles").innerHTML = (d.plan ? '<div class="tile"><b>' + free.length + '</b>To request<span class="dl">' + esc(peso(bpSum(free, "budget"))) + ' of trip budgets</span></div>' : '') +
+    '<div class="tile"><b>' + toAp.length + '</b>Waiting for Finance<span class="dl">' + esc(peso(bpSum(toAp, "total"))) + '</span></div>' +
+    '<div class="tile"><b>' + toTr.length + '</b>Approved, to transfer<span class="dl">' + esc(peso(bpSum(toTr, "total"))) + '</span></div>' +
+    '<div class="tile"><b>' + L.toGive.length + '</b>To give to dispatch<span class="dl">' + esc(peso(bpSum(L.toGive, "budget"))) + '</span></div>' +
+    '<div class="tile' + (L.balance < 0 ? ' alert' : '') + '"><b>' + esc(peso(L.balance)) + '</b>With the planner<span class="dl">received from Finance less given to dispatch</span></div>';
+  var cnt = { c: free.length, r: toAp.length + toTr.length, d: L.toGive.length };
+  $("bpTabs").innerHTML = tabs.map(function(t) { return '<button type="button" data-bpt="' + t[0] + '"' + (BP.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + (cnt[t[0]] ? ' <i>' + cnt[t[0]] + '</i>' : '') + '</button>'; }).join("");
+  $("bpAt").textContent = "as of " + d.at;
+  $("bpBody").innerHTML = BP.tab === "c" ? bpConts(d) : BP.tab === "r" ? bpReqs(d) : bpDisb(d);
+  if (BP.tab === "c") bpConSum(); if (BP.tab === "d" && d.plan) bpGiveSum();
+  var fi = $("bpBody").querySelector("[data-bp-focus]"); if (fi) { fi.removeAttribute("data-bp-focus"); fi.focus(); }
+}
+// Step 1 and 2: the containers, and the request to Finance
+function bpConts(d) {
+  if (!d.containers.length) return '<div class="empty">No container waits with a trip budget. A container is listed here when the rate matrix gives its movement a trip budget (Rates), or a budget is set on Shipments.</div>';
+  return '<p class="sub">Step 1: tick the containers. Each shows the trip budget the system gives it: the rate matrix of its movement, or the budget set on Shipments. Step 2: send them to Finance as one budget request.</p>' +
+    '<div class="bar"><input type="search" id="bpQ" placeholder="Search container, client, route" maxlength="60" style="max-width:280px" aria-label="Search the containers" value="' + esc(BP.q) + '">' +
+    '<label class="chk"><input type="checkbox" id="bpAll"> Tick all shown</label><span class="grow"></span><span class="muted" id="bpSelSum"></span></div>' +
+    '<div class="scroll" id="bpCList">' + bpConList(d) + '</div>' +
+    '<div class="bp-send"><label for="bpNote">Note to Finance (optional)</label><input id="bpNote" maxlength="300" autocomplete="off" placeholder="For example: trips of Monday">' +
+    '<div class="row" style="margin-top:10px"><span class="muted grow" id="bpSendMsg"></span><button class="btn" id="bpSend" disabled>Send budget request to Finance</button></div></div>';
+}
+function bpShown(d) {
+  var q = BP.q.trim().toUpperCase();
+  return d.containers.filter(function(x) { return !q || [x.containerNo, x.client, x.route, x.trip, x.line, x.req, x.driver].join(" ").toUpperCase().indexOf(q) > -1; });
+}
+function bpConList(d) {
+  var list = bpShown(d);
+  if (!list.length) return '<div class="empty">No container matches the search.</div>';
+  return '<table><tr><th class="ck"></th><th>Container</th><th>Trip</th><th>Client</th><th>Now</th><th class="num">Fixed expenses</th><th class="num">Trip budget</th></tr>' + list.map(function(x) {
+    return '<tr data-bpid="' + esc(x.id) + '"' + (x.req ? ' class="bp-in"' : '') + '><td class="ck">' + (x.req ? '' : '<input type="checkbox" data-bpc="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (BP.sel[x.id] ? ' checked' : '') + '>') + '</td>' +
+      '<td><b>' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + "'" : "", x.line].filter(Boolean).join(" · ")) + '</div>' + (x.req ? '<div><span class="pill info">IN ' + esc(x.req) + '</span></div>' : '') + '</td>' +
+      '<td>' + esc(x.trip) + '<div class="muted">' + esc(x.route) + '</div></td><td>' + esc(x.client || "—") + '</td><td>' + bpNow(x) + '</td>' +
+      '<td class="num">' + esc(peso(x.fixed)) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b><div class="muted">' + (x.from === "SET" ? "set on Shipments" : "rate matrix") + '</div></td></tr>';
+  }).join("") + '</table>';
+}
+function bpConSum() {
+  var d = BP.data, ids = Object.keys(BP.sel), pick = d.containers.filter(function(x) { return BP.sel[x.id]; }), shown = bpShown(d).filter(function(x) { return !x.req; });
+  if ($("bpSelSum")) $("bpSelSum").textContent = ids.length ? bpN(ids.length, "container", "containers") + " ticked · " + peso(bpSum(pick, "budget")) : "";
+  if ($("bpSend")) $("bpSend").disabled = !ids.length;
+  if ($("bpAll")) { $("bpAll").checked = !!shown.length && shown.every(function(x) { return BP.sel[x.id]; }); $("bpAll").disabled = !shown.length; }
+}
+// The requests: Finance approves and transfers them; the planner cancels one that is waiting
+function bpReqs(d) {
+  var help = d.fin && d.plan ? "Finance approves each request (or says why not), then marks it transferred once the money is sent to the planner. The planner can cancel a request Finance has not answered."
+    : d.fin ? "Step 3: approve each request (or say why not), then mark it transferred once the money is sent to the planner. It then shows on the planner's Disbursement tab."
+    : "Each request waits for Finance: approved, then transferred. A request Finance has not answered can be cancelled.";
+  if (!d.requests.length) return '<p class="sub">' + esc(help) + '</p><div class="empty">No budget request yet.' + (d.plan ? ' Tick containers on the Containers tab and send them to Finance.' : '') + '</div>';
+  return '<p class="sub">' + esc(help) + '</p>' + d.requests.map(function(g) {
+    var open = BP.actFor === g.id ? BP.act : "", acts = '<button class="btn sm plain" data-bpa="pdf" data-req="' + esc(g.id) + '">PDF</button>';
+    if (g.status === "REQUESTED" && d.fin && !open) acts += '<button class="btn sm good" data-bpa="ok" data-req="' + esc(g.id) + '">Approve</button><button class="btn sm plain" data-bpa="no" data-req="' + esc(g.id) + '">Not approved…</button>';
+    if (g.status === "REQUESTED" && d.plan && !open) acts += '<button class="btn sm plain" data-bpa="cancel" data-req="' + esc(g.id) + '">Cancel request</button>';
+    if (g.status === "APPROVED" && d.fin && !open) acts += '<button class="btn sm good" data-bpa="tr" data-req="' + esc(g.id) + '">Mark transferred…</button>';
+    if (g.status === "TRANSFERRED" || g.status === "RELEASED") acts += '<button class="btn sm plain" data-bpa="liq" data-req="' + esc(g.id) + '">Liquidation PDF</button>';
+    var live = g.containers.filter(function(x) { return x.status !== "REJECTED" && x.status !== "CANCELLED"; }).length;
+    return '<div class="bp-req" data-req="' + esc(g.id) + '"><div class="row"><b class="bp-id">' + esc(g.id) + '</b>' + bpPill(g.status) +
+      (g.status === "TRANSFERRED" && g.nReleased ? ' <span class="muted">' + g.nReleased + ' of ' + live + ' given to dispatch</span>' : '') + '<span class="grow"></span><b class="amt">' + esc(peso(g.total)) + '</b></div>' +
+      '<div class="muted">' + esc(g.at) + ' · by ' + esc(g.planner) + ' · ' + bpN(g.n, "container", "containers") + (g.note ? ' · ' + esc(g.note) : '') + '</div>' +
+      (g.apBy ? '<div class="muted">' + (g.status === "REJECTED" ? 'Not approved by ' : 'Approved by ') + esc(g.apBy) + ' · ' + esc(g.apAt) + '</div>' : '') +
+      (g.why ? '<div class="bp-why">Why not: ' + esc(g.why) + '</div>' : '') +
+      (g.trAt ? '<div class="muted">Transferred ' + esc(g.trAt) + ' · ' + esc(g.trHow) + (g.trRef ? ' · ref ' + esc(g.trRef) : '') + (g.trBy ? ' · marked by ' + esc(g.trBy) : '') + '</div>' : '') +
+      '<div class="bp-conts">' + g.containers.map(function(x) {
+        return '<span' + (x.status === "RELEASED" ? ' class="given" title="Given to ' + esc(x.relTo) + ' · ' + esc(x.relAt) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size ? ' ' + esc(x.size) + "'" : '') + ' · ' + esc(peso(x.budget)) +
+          (x.status === "RELEASED" ? ' · to ' + esc(x.relTo) : '') + '</span>';
+      }).join("") + '</div>' +
+      '<div class="acts bp-acts">' + acts + '</div>' + (open ? bpForm(open, g, d) : '') + '</div>';
+  }).join("");
+}
+function bpForm(kind, g, d) {
+  if (kind === "no") return '<div class="bp-form"><label for="bpWhy">Why is it not approved? The planner reads it.</label><input id="bpWhy" maxlength="200" autocomplete="off" data-bp-focus>' +
+    '<div class="row" style="margin-top:8px"><span class="muted grow" id="bpFormMsg"></span><button class="btn sm bad" data-bpa="nogo" data-req="' + esc(g.id) + '">Not approved</button><button class="btn sm plain" data-bpa="back">Back</button></div></div>';
+  if (kind === "tr") return '<div class="bp-form"><b>Mark ' + esc(peso(g.total)) + ' transferred to the planner</b><div class="tf-grid">' +
+    '<div><label for="bpTrHow">How it was sent</label><select id="bpTrHow">' + BP_HOWS.map(function(h) { return '<option value="' + h[0] + '"' + (h[0] === "BANK" ? ' selected' : '') + '>' + h[1] + '</option>'; }).join("") + '</select></div>' +
+    '<div><label for="bpTrRef">Reference no.</label><input id="bpTrRef" maxlength="34" autocomplete="off" data-bp-focus></div>' +
+    '<div><label for="bpTrDate">Date</label><input type="date" id="bpTrDate" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div></div>' +
+    '<div class="db-photo"><button class="btn sm plain" data-bpa="photo">📷 Proof of transfer (optional)</button><img id="bpTrImg" alt="Proof of transfer"' + (BP.photo ? ' src="' + BP.photo + '"' : ' hidden') + '>' +
+    '<button class="btn sm plain" data-bpa="photox"' + (BP.photo ? '' : ' hidden') + '>Remove</button></div>' +
+    '<div class="row" style="margin-top:10px"><span class="muted grow" id="bpFormMsg"></span><button class="btn sm good" data-bpa="trgo" data-req="' + esc(g.id) + '">Mark transferred</button><button class="btn sm plain" data-bpa="back">Back</button></div></div>';
+  return "";
+}
+// Step 4 and the planner's Disbursement tab: received from Finance, given to dispatch
+function bpDisb(d) {
+  var L = d.ledger, h = '';
+  if (d.plan) {
+    h += '<h4 class="bp-h">Step 4: give the budget to a dispatcher</h4><p class="sub">Tick the containers whose budget Finance transferred, and choose the dispatcher. It is recorded on Disbursements as a fund received by that dispatcher, who sends the trip budgets to the drivers from it as before.</p>';
+    if (!L.toGive.length) h += '<div class="empty">Nothing to give out. A container comes here once Finance marks its request transferred.</div>';
+    else h += '<div class="bar"><label class="chk"><input type="checkbox" id="bpGAll"> Tick all</label><span class="grow"></span><span class="muted" id="bpGSum"></span></div>' +
+      '<div class="scroll" id="bpGList"><table><tr><th class="ck"></th><th>Container</th><th>Request</th><th>Trip</th><th>Client</th><th>Now</th><th class="num">Trip budget</th></tr>' + L.toGive.map(function(x) {
+        return '<tr data-bpk="' + esc(x.key) + '"><td class="ck"><input type="checkbox" data-bpg="' + esc(x.key) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (BP.give[x.key] ? ' checked' : '') + '></td>' +
+          '<td><b>' + esc(x.containerNo) + '</b>' + (x.size ? '<div class="muted">' + esc(x.size) + "'</div>" : '') + '</td><td class="nw">' + esc(x.req) + '</td><td>' + esc(x.trip) + '<div class="muted">' + esc(x.route) + '</div></td>' +
+          '<td>' + esc(x.client || "—") + '</td><td>' + bpNow(x) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b></td></tr>';
+      }).join("") + '</table></div>' +
+      '<div class="tf-grid"><div><label for="bpTo">Give to</label><select id="bpTo"><option value="">Choose the dispatcher</option>' + d.dispatchers.map(function(n) { return '<option>' + esc(n) + '</option>'; }).join("") + '</select></div>' +
+      '<div><label for="bpHow">How</label><select id="bpHow">' + BP_HOWS.map(function(x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join("") + '</select></div>' +
+      '<div><label for="bpRef">Reference no. (GCash, bank)</label><input id="bpRef" maxlength="34" autocomplete="off"></div></div>' +
+      '<label for="bpGNote">Note (optional)</label><input id="bpGNote" maxlength="200" autocomplete="off">' +
+      '<div class="row" style="margin-top:10px"><span class="muted grow" id="bpGMsg"></span><button class="btn good" id="bpGive" disabled>Give to the dispatcher</button></div>';
+  }
+  h += '<h4 class="bp-h">Received and given</h4>';
+  if (!L.lines.length) return h + '<div class="empty">Nothing received from Finance yet.</div>';
+  return h + '<p class="sub">Received from Finance ' + esc(peso(L.totalIn)) + ' · given to dispatch ' + esc(peso(L.totalOut)) + ' · with the planner ' + esc(peso(L.balance)) + '</p>' +
+    '<div class="scroll"><table class="bp-led"><tr><th>When</th><th>What</th><th>By</th><th>How · ref no.</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th></th></tr>' + L.lines.map(function(l) {
+      var acts = l.kind === "in" ? '<button class="btn sm plain" data-bpa="liq" data-req="' + esc(l.req) + '">Liquidation PDF</button>'
+        : !d.plan ? '' : BP.actFor === l.id && BP.act === "back" ? '<input id="bpBackWhy" maxlength="200" placeholder="Why is it taken back?" aria-label="Why the budget is taken back" data-bp-focus><button class="btn sm bad" data-bpa="backgo" data-rid="' + esc(l.id) + '">Take it back</button><button class="btn sm plain" data-bpa="back">Back</button>'
+        : '<button class="btn sm plain" data-bpa="takeback" data-rid="' + esc(l.id) + '">Take back…</button>';
+      return '<tr class="bpl-' + l.kind + '"><td class="nw">' + esc(l.at) + '</td><td>' + esc(l.what) + (l.fundVoid ? ' <span class="pill bad" title="Its fund received was made void on Disbursements">FUND VOID</span>' : '') + '</td><td>' + esc(l.who) + '</td>' +
+        '<td>' + esc([l.how, l.ref ? "ref " + l.ref : ""].filter(Boolean).join(" · ")) + '</td><td class="num">' + (l.kind === "in" ? '<b class="amt">' + esc(peso(l.amount)) + '</b>' : '') + '</td>' +
+        '<td class="num">' + (l.kind === "out" ? '<b class="amt">' + esc(peso(l.amount)) + '</b>' : '') + '</td><td class="num">' + esc(peso(l.balance)) + '</td><td><div class="acts">' + acts + '</div></td></tr>';
+    }).join("") + '</table></div>';
+}
+function bpGiveSum() {
+  var L = BP.data.ledger, pick = L.toGive.filter(function(x) { return BP.give[x.key]; });
+  if ($("bpGSum")) $("bpGSum").textContent = pick.length ? bpN(pick.length, "container", "containers") + " ticked · " + peso(bpSum(pick, "budget")) : "";
+  if ($("bpGive")) $("bpGive").disabled = !pick.length;
+  if ($("bpGAll")) $("bpGAll").checked = !!L.toGive.length && pick.length === L.toGive.length;
+}
+$("bpTabs").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-bpt]") : null; if (!b) return; BP.tab = b.getAttribute("data-bpt"); BP.act = BP.actFor = ""; renderBplan(); };
+$("bpRefresh").onclick = function() { loadBplan(); };
+$("bpBody").addEventListener("input", function(e) {
+  if (e.target.id !== "bpQ") return;
+  BP.q = e.target.value; $("bpCList").innerHTML = bpConList(BP.data); bpConSum();
+});
+$("bpBody").addEventListener("change", function(e) {
+  var t = e.target, id = t.getAttribute("data-bpc"), k = t.getAttribute("data-bpg");
+  if (id) { if (t.checked) BP.sel[id] = 1; else delete BP.sel[id]; bpConSum(); return; }
+  if (k) { if (t.checked) BP.give[k] = 1; else delete BP.give[k]; bpGiveSum(); return; }
+  if (t.id === "bpAll") { bpShown(BP.data).forEach(function(x) { if (x.req) return; if (t.checked) BP.sel[x.id] = 1; else delete BP.sel[x.id]; }); $("bpCList").innerHTML = bpConList(BP.data); bpConSum(); return; }
+  if (t.id === "bpGAll") { BP.data.ledger.toGive.forEach(function(x) { if (t.checked) BP.give[x.key] = 1; else delete BP.give[x.key]; }); Array.prototype.forEach.call($("bpBody").querySelectorAll("input[data-bpg]"), function(c) { c.checked = t.checked; }); bpGiveSum(); }
+});
+$("bpPhotoIn").onchange = async function() {
+  var file = this.files && this.files[0]; this.value = ""; if (!file) return;
+  try { BP.photo = await photoData(file, 1600); } catch (e) { BP.photo = ""; toast(e.message, true); }
+  var img = $("bpTrImg"); if (img) { img.hidden = !BP.photo; if (BP.photo) img.src = BP.photo; }
+  var x = $("bpBody").querySelector('[data-bpa="photox"]'); if (x) x.hidden = !BP.photo;
+};
+// The answer of an action: the new state of the screen, a message, and the tab to show
+function bpDone(r, tab) { BP.data = r; BP.act = BP.actFor = BP.photo = ""; if (tab) BP.tab = tab; softly(2, renderBplan); if (r.message) toast(r.message); if (r.warn) toast(r.warn, true); badge("nBplan", bpBadge(r)); menuCount(); }
+function bpBadge(d) { return d.fin ? d.requests.filter(function(g) { return g.status === "REQUESTED" || g.status === "APPROVED"; }).length : d.plan ? d.ledger.toGive.length : 0; }
+$("bpBody").addEventListener("click", async function(e) {
+  var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled) return;
+  var a = b.getAttribute("data-bpa"), req = b.getAttribute("data-req") || "", was = b.textContent;
+  if (b.id === "bpSend") {
+    var ids = Object.keys(BP.sel); if (!ids.length) return;
+    b.disabled = true; $("bpSendMsg").textContent = "Sending…";
+    try { var r = await call("boardBudgetRequest", B.token, { ids: ids, note: $("bpNote").value.trim() }); BP.sel = {}; bpDone(r, "r"); }
+    catch (er) { $("bpSendMsg").textContent = er.message; b.disabled = false; }
+    return;
+  }
+  if (b.id === "bpGive") {
+    var keys = Object.keys(BP.give), to = $("bpTo").value, how = $("bpHow").value, ref = $("bpRef").value.trim();
+    if (!keys.length) return;
+    if (!to) { $("bpGMsg").textContent = "Choose the dispatcher who receives the budget."; $("bpTo").focus(); return; }
+    if ((how === "GCASH" || how === "BANK") && ref.replace(/[^A-Za-z0-9]/g, "").length < 4) { $("bpGMsg").textContent = "Type the reference no. of the transfer."; $("bpRef").focus(); return; }
+    var amt = bpSum(BP.data.ledger.toGive.filter(function(x) { return BP.give[x.key]; }), "budget");
+    if (!pressTwice(b, "Press again to give " + peso(amt) + " to " + to)) return;
+    b.disabled = true; $("bpGMsg").textContent = "Saving…";
+    try { var r2 = await call("boardBudgetRelease", B.token, { keys: keys, to: to, how: how, ref: ref, note: $("bpGNote").value.trim() }); BP.give = {}; bpDone(r2); }
+    catch (er) { $("bpGMsg").textContent = er.message; b.disabled = false; b.textContent = "Give to the dispatcher"; }
+    return;
+  }
+  if (!a) return;
+  if (a === "back") { BP.act = BP.actFor = ""; BP.photo = ""; renderBplan(); return; }
+  if (a === "no" || a === "tr") { BP.act = a; BP.actFor = req; BP.photo = ""; renderBplan(); return; }
+  if (a === "takeback") { BP.act = "back"; BP.actFor = b.getAttribute("data-rid"); renderBplan(); return; }
+  if (a === "photo") { $("bpPhotoIn").click(); return; }
+  if (a === "photox") { BP.photo = ""; var img = $("bpTrImg"); if (img) { img.hidden = true; img.removeAttribute("src"); } b.hidden = true; return; }
+  if (a === "pdf" || a === "liq") {
+    b.disabled = true; b.textContent = "…";
+    try { var f = await call(a === "pdf" ? "boardBudgetRequestPdf" : "boardBudgetLiquidationPdf", B.token, req); saveBlob(b64Blob(f.base64, f.contentType), f.fileName); toast("Downloaded: " + f.fileName); }
+    catch (er) { fail(er); }
+    b.disabled = false; b.textContent = was;
+    return;
+  }
+  var msg = function(t) { var m = $("bpFormMsg"); if (m) m.textContent = t; else toast(t, true); };
+  try {
+    if (a === "ok") { if (!pressTwice(b, "Press again to approve")) return; b.disabled = true; bpDone(await call("boardBudgetDecide", B.token, req, true, "")); }
+    else if (a === "cancel") { if (!pressTwice(b, "Press again to cancel it")) return; b.disabled = true; bpDone(await call("boardBudgetCancel", B.token, req)); }
+    else if (a === "nogo") {
+      var why = $("bpWhy").value.trim(); if (why.length < 3) { msg("Type why it is not approved: the planner reads it."); $("bpWhy").focus(); return; }
+      b.disabled = true; bpDone(await call("boardBudgetDecide", B.token, req, false, why));
+    }
+    else if (a === "trgo") {
+      var how2 = $("bpTrHow").value, ref2 = $("bpTrRef").value.trim();
+      if (how2 !== "CASH" && ref2.replace(/[^A-Za-z0-9]/g, "").length < 4) { msg("Type the reference no. of the transfer."); $("bpTrRef").focus(); return; }
+      b.disabled = true; msg("Saving…");
+      bpDone(await call("boardBudgetTransferred", B.token, req, { how: how2, ref: ref2, date: $("bpTrDate").value, photo: BP.photo ? { data: BP.photo, type: "image/jpeg" } : null }));
+    }
+    else if (a === "backgo") {
+      var why2 = $("bpBackWhy").value.trim(); if (why2.length < 3) { toast("Say why the budget is taken back.", true); $("bpBackWhy").focus(); return; }
+      b.disabled = true; bpDone(await call("boardBudgetReleaseVoid", B.token, b.getAttribute("data-rid"), why2));
+    }
+  } catch (er) { b.disabled = false; b.textContent = was; if (a === "nogo" || a === "trgo") msg(er.message); else fail(er); }
+});
+
 /* ---------- billing ---------- */
 var BL = { data: null, busy: false, edit: {}, sel: {}, fClient: "", payNo: "", voidNo: "", open: "", openData: null };
 function countOf(k, one, many) { return k + " " + (k === 1 ? one : many); }
@@ -6358,11 +6624,11 @@ function renderUsers() {
   });
 }
 // update 73: the screens an office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
-var US_GROUPS = ["OVERVIEW", "OPERATIONS", "MONEY", "REPORTS", "SETUP"];
+var US_GROUPS = ["OPERATION", "CONTAINER YARD", "FINANCE", "POD", "REPORTS", "SETUP", "ANALYTICS"];      // the groups of the menu (update 75)
 function usScrPanel(u, sc) {
   var sel = US.scrSel;
   return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
-    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Money screen also gives the money rights; Planning, Dispatch, Confirm trips, Shipments and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planning, Dispatch, Confirm trips, Shipments and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
     '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
       var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
       return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {

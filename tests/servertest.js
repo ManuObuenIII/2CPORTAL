@@ -239,7 +239,7 @@ ok(bd.reports[0].pod.length===2&&bd.reports[0].pod[0].receivedBy==='ROD SANTOS',
 ok(getInitialAppData().podRequired===true,'the app is told to ask for proof of delivery');
 
 console.log('— board roles');
-ok(off.account==='Admin'&&off.perms.length===7&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1,'Admin account: '+off.perms.join(', '));
+ok(off.account==='Admin'&&off.perms.length===9&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
 const pl=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3'), gd=officeLogin('guard1','test-pass-4');
 ok(pl.perms.join()==='dispatch,repairs,chat'&&hr.perms.join()==='money,chat,budget'&&gd.perms.length===0,'Dispatcher / HR / Security rights: '+[pl.perms,hr.perms,gd.perms].map(x=>x.join('+')||'look only').join(' | '));
 let c3=requestCashAdvance({token:s3.token,qid:qid(),amount:700,reason:'Gamot'});
@@ -8509,8 +8509,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===31 && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='MONEY' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 31 screens of the board, and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===32 && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 32 screens of the board in the groups of the menu, and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -8915,6 +8915,153 @@ console.log('— December 15 (step 75): the shipments of a broker on 2C Broker: 
     ok(!/data-t="s"/.test(trackPage_('','BROKER')) && !boardShipments(adm.token).brokers, 'BROKER_SHIP = false: no tab, nothing on the board');
     throws(()=>brokerShipments(sk.token), /not open on 2C Broker yet/, 'and the tab cannot be read');
     BROKER_SHIP=true; }
+  restore();
+}
+console.log('— December 15 (step 76): Budget planning: the budget planner asks Finance for the trip budgets of containers, Finance approves and transfers, the planner gives them to dispatch, the liquidation');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const K76={ on:BUDGET_PLAN_ON, self:BPLAN_SELF_APPROVE, us:USER_SCREENS, plan:shipBudgetPlan_, tq:TRIP_QUEUE, eir:EIR_CONFIRM_ON, bc:BUDGET_CONFIRM_ON };
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); propsStale_(); workClear_();
+    BUDGET_PLAN_ON=K76.on; BPLAN_SELF_APPROVE=K76.self; USER_SCREENS=K76.us; uscrMemo_=null; shipBudgetPlan_=K76.plan; TRIP_QUEUE=K76.tq; EIR_CONFIRM_ON=K76.eir; BUDGET_CONFIRM_ON=K76.bc; };
+  ok(BUDGET_PLAN_ON===true && BPLAN_MAX===100 && BPLAN_DAYS===45 && BPLAN_SELF_APPROVE===false && APP_BUILD>=76 && BOARD_SCREENS.find(s=>s[0]==='bplan')[2]==='FINANCE' && USCR_PERMS.indexOf('bplan')>-1 && USCR_PERMS.indexOf('finance')>-1,
+     'as delivered: version 76 with Budget planning, a screen of the Finance group');
+  { const b76=boardChanges(officeLogin('dispatch','test-pass-1').token).list.find(x=>x.v===76)||{items:[]};
+    ok(b76.items.length===4 && /^Budget planning, a new screen in the Finance group/.test(b76.items[0]) && /^Finance, a new account type/.test(b76.items[1]) && /gives their budget to a dispatcher/.test(b76.items[2]) && /^Liquidation PDF of each budget request/.test(b76.items[3]),
+       'version 76 tells its four changes on the board'); }
+  USER_SCREENS=false; uscrMemo_=null; TRIP_QUEUE=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; workClear_();
+  // made-up office accounts: a budget planner and two Finance accounts
+  tab('USERNAME').rows.push(['budget1','test-pass-5','Budget Planner','','owner@example.com','Planner Gia','',''], ['fin1','test-pass-6','Finance','','owner@example.com','Finance Hugo','',''],
+    ['fin2','test-pass-7','Finance Officer','','owner@example.com','Finance Ivy','','']);
+  delete __cache[OFFICE_ROLES_KEY];
+  const adm=officeLogin('dispatch','test-pass-1'), pl=officeLogin('budget1','test-pass-5'), f1=officeLogin('fin1','test-pass-6'), f2=officeLogin('fin2','test-pass-7'), dsp=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3');
+  const srt=a=>a.slice().sort().join();
+  ok(pl.perms.join()==='bplan' && srt(f1.perms)==='finance,money' && srt(f2.perms)==='finance,money' && adm.perms.indexOf('bplan')>-1 && adm.perms.indexOf('finance')>-1 && dsp.perms.indexOf('bplan')<0 && hr.perms.indexOf('finance')<0 && hr.perms.indexOf('bplan')<0,
+     'the account types: BUDGET PLANNER has Budget planning; FINANCE (also "Finance Officer") approves and has the money screens; an Admin has both; a dispatcher and HR neither');
+  let bd=boardData(pl.token);
+  ok(bd.bplan && bd.bplan.on && bd.bplan.plan===true && bd.bplan.fin===false && bd.bplan.n===0 && boardData(dsp.token).bplan===null && boardData(f1.token).bplan.fin===true && boardData(f1.token).bplan.plan===false,
+     'the board of the planner and of Finance has Budget planning; a dispatcher\'s has not');
+  throws(()=>boardBudgetPlan(dsp.token), /cannot do this\. Ask an Admin/, 'a dispatcher cannot open Budget planning');
+  // made-up containers on Shipments: three to MICT (the made-up rate matrix gives 1,600 of which 500 fixed; one has 2,000 set on Shipments), one to ATI (no budget in the matrix)
+  shipBudgetPlan_=function(x,t){ return /^TBPU76/.test(x.containerNo) && t && /MICT/.test(String(t.drop)) ? { budget:1600, fixed:500 } : null; };
+  const E1='TBPU7600011', E2='TBPU7600022', E3='TBPU7600033', E4='TBPU7600044', ST=ownSheet_(SHIP_SHEET,SHIP_HEADERS), W=SHIP_HEADERS.length;
+  const sp=(id,no,dest,budget)=>{ const v=new Array(W).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-3600000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40'; v[SHC['STATUS']]='AVAILABLE';
+    v[SHC['DESTINATION']]=dest; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; v[SHC['CLIENT']]='KILO HARDWARE'; if(budget){ v[SHC['TRIP BUDGET']]=budget; v[SHC['FIXED EXPENSES']]=300; v[SHC['BUDGET BY']]='Encoder Eva'; v[SHC['BUDGET AT']]=new Date(); } return v; };
+  [sp('SB76-E1',E1,'MICT'), sp('SB76-E2',E2,'ATI'), sp('SB76-E3',E3,'MICT',2000), sp('SB76-E4',E4,'MICT')].forEach(v=>ST.appendRow(v));
+  // ---- Step 1: the containers whose trip budget the system gives
+  let d=boardBudgetPlan(pl.token);
+  const C=(no,dd)=>(dd||d).containers.find(x=>x.containerNo===no);
+  ok(C(E1) && C(E1).budget===1600 && C(E1).fixed===500 && C(E1).from==='MATRIX' && /MICT/.test(C(E1).route) && C(E1).client==='KILO HARDWARE' && C(E1).state==='AVAILABLE' && C(E1).req==='' &&
+     C(E3) && C(E3).budget===2000 && C(E3).fixed===300 && C(E3).from==='SET' && C(E4) && !C(E2),
+     'Step 1: the containers whose trip budget the system gives are listed with it: the rate matrix of the movement (1,600, of which 500 fixed), or the budget set on Shipments (2,000); one without a budget is not');
+  ok(d.plan===true && d.fin===false && d.me==='PLANNER GIA' && d.requests.length===0 && d.ledger.totalIn===0 && d.dispatchers.indexOf('DISPATCHER ANA')>-1 && d.dispatchers.indexOf('PLANNER BEN')>-1 && d.dispatchers.indexOf('HR CARLA')<0 && d.dispatchers.indexOf('PLANNER GIA')<0,
+     'the dispatchers who may receive the budget: the accounts with the dispatch right');
+  const df=boardBudgetPlan(f1.token);
+  ok(df.plan===false && df.fin===true && df.containers.length===0 && df.dispatchers.length===0, 'Finance sees the requests, not the containers to ask for');
+  // ---- Step 2: the budget request to Finance
+  throws(()=>boardBudgetRequest(f1.token,{ids:['SB76-E1']}), /Only the budget planner does this/, 'Finance cannot make a request');
+  throws(()=>boardBudgetRequest(pl.token,{ids:[]}), /Tick the containers of the request/, 'a request needs its containers');
+  throws(()=>boardBudgetRequest(pl.token,{ids:['SB76-E2']}), /no longer waiting with a trip budget/, 'a container without a trip budget cannot be asked for');
+  { const keep=BPLAN_MAX; BPLAN_MAX=1; throws(()=>boardBudgetRequest(pl.token,{ids:['SB76-E1','SB76-E3']}), /At most 1 containers in one request/, 'BPLAN_MAX: at most that many in one request'); BPLAN_MAX=keep; }
+  d=boardBudgetRequest(pl.token,{ids:['SB76-E1','SB76-E3','SB76-E1'], note:'For Monday'});
+  const R1=d.requests[0];
+  ok(/^Budget request BR-\d{6}-\d{4} sent to Finance: 2 containers, ₱3,600\.00\.$/.test(d.message) && R1.status==='REQUESTED' && R1.total===3600 && R1.n===2 && R1.planner==='PLANNER GIA' && R1.note==='For Monday' &&
+     R1.containers.map(x=>x.containerNo).join()===E1+','+E3 && C(E1).req===R1.id && C(E3).req===R1.id && C(E4).req==='',
+     'Step 2: the ticked containers go to Finance as one request (a container ticked twice counts once): '+R1.id);
+  throws(()=>boardBudgetRequest(pl.token,{ids:['SB76-E1']}), /TBPU7600011 is already in request BR-/, 'a container is in one request at a time');
+  { const BR=tab('BUDGET REQUESTS'), H=BR.rows[0];
+    ok(H.join('|')===BP_HEADERS.join('|') && BR.rows.length===3 && BR.rows[1][BPC['STATUS']]==='REQUESTED' && BR.rows[1][BPC['BUDGET']]===1600 && BR.rows[1][BPC['FIXED EXPENSES']]===500 && BR.rows[2][BPC['BUDGET']]===2000 && BR.rows[1][BPC['PLANNER']]==='PLANNER GIA',
+       'kept in the tab BUDGET REQUESTS, one row per container'); }
+  ok(boardData(f1.token).bplan.n===1 && boardData(f2.token).bplan.n===1 && boardData(pl.token).bplan.n===0, 'the menu of Finance counts the request waiting for them');
+  { const np=__pdfs.length, pdf=boardBudgetRequestPdf(pl.token,R1.id), body=__pdfs[__pdfs.length-1];
+    ok(pdf.fileName==='2C_Budget_request_'+R1.id+'.pdf' && pdf.contentType==='application/pdf' && /^JVBERi/.test(pdf.base64) && __pdfs.length===np+1 && /BUDGET REQUEST/.test(body) && /WAITING FOR FINANCE/.test(body) &&
+       body.indexOf(E1)>-1 && body.indexOf(E3)>-1 && /₱3,600\.00/.test(body) && /Prepared by<i>PLANNER GIA/.test(body), 'the request as a PDF: its containers, their budgets, the total, who prepared it'); }
+  // ---- Step 3: Finance approves it and marks it transferred: it is on the planner's Disbursement tab
+  throws(()=>boardBudgetDecide(pl.token,R1.id,true), /Only Finance does this/, 'the planner cannot approve it');
+  throws(()=>boardBudgetDecide(f1.token,R1.id,false,'no'), /Type why the request is not approved/, 'a no needs its reason');
+  throws(()=>boardBudgetTransferred(f1.token,R1.id,{how:'CASH'}), /is waiting for Finance/, 'it is approved before it is transferred');
+  d=boardBudgetDecide(f1.token,R1.id,true);
+  ok(/^Request BR-.* is approved \(₱3,600\.00\)\. Mark it transferred once the money is sent to the planner\.$/.test(d.message) && d.requests[0].status==='APPROVED' && d.requests[0].apBy==='FINANCE HUGO' && boardData(f1.token).bplan.n===1,
+     'Finance approves it (it still counts on the menu until it is transferred)');
+  throws(()=>boardBudgetDecide(f2.token,R1.id,true), /is approved already/, 'approved twice: refused');
+  throws(()=>boardBudgetCancel(pl.token,R1.id), /is approved already/, 'an approved request cannot be cancelled by the planner');
+  throws(()=>boardBudgetTransferred(f1.token,R1.id,{how:'GCASH',ref:'12'}), /Type the reference no\. of the transfer/, 'a GCash or bank transfer needs its reference no.');
+  throws(()=>boardBudgetTransferred(f1.token,R1.id,{how:'PESO'}), /Choose how the money was sent/, 'how the money was sent is one of the list');
+  d=boardBudgetTransferred(f1.token,R1.id,{how:'BANK',ref:'0012-778899'});
+  ok(/^₱3,600\.00 of request BR-.* is marked transferred\. It is on the Disbursement tab of the planner, to give to dispatch\.$/.test(d.message) && d.requests[0].status==='TRANSFERRED' && d.requests[0].trHow==='Bank transfer' && d.requests[0].trRef==='0012-778899' && d.requests[0].trBy==='FINANCE HUGO' &&
+     tab('BUDGET REQUESTS').rows[1][BPC['TRANSFER REF']]==='0012-778899' && boardData(f1.token).bplan.n===0 && boardData(pl.token).bplan.n===2,
+     'Finance marks it transferred, with how and the reference no. (kept as text); the planner\'s menu now counts 2 containers to give out');
+  d=boardBudgetPlan(pl.token);
+  ok(d.ledger.totalIn===3600 && d.ledger.totalOut===0 && d.ledger.balance===3600 && d.ledger.lines.length===1 && d.ledger.lines[0].kind==='in' && d.ledger.lines[0].amount===3600 && /^Received from Finance · BR-.* \(2 containers\)$/.test(d.ledger.lines[0].what) &&
+     d.ledger.toGive.length===2 && d.ledger.toGive.every(x=>x.req===R1.id && x.state==='AVAILABLE'),
+     'Step 3: the transfer is on the planner\'s Disbursement tab: received 3,600, both containers to give to dispatch');
+  // ---- Step 4: the planner gives the budget of chosen containers to a dispatcher
+  const k1=R1.id+'|SB76-E1', k3=R1.id+'|SB76-E3';
+  throws(()=>boardBudgetRelease(f1.token,{keys:[k1],to:'PLANNER BEN',how:'CASH'}), /Only the budget planner does this/, 'Finance does not give it out');
+  throws(()=>boardBudgetRelease(pl.token,{keys:[k1],to:'HR CARLA',how:'CASH'}), /Choose the dispatcher who receives the budget/, 'only to a dispatcher');
+  throws(()=>boardBudgetRelease(pl.token,{keys:[k1],to:'PLANNER BEN',how:'GCASH'}), /Type the reference no\. of the transfer/, 'by GCash: its reference no.');
+  d=boardBudgetRelease(pl.token,{keys:[k1], to:'Planner Ben', how:'CASH', note:'Hand to Ben'});
+  const F1=fundRows_().slice(-1)[0], rid1=d.ledger.lines[0].id;
+  ok(/^₱1,600\.00 given to PLANNER BEN for 1 container\. It is on Disbursements as a fund received by PLANNER BEN\.$/.test(d.message) && d.ledger.totalOut===1600 && d.ledger.balance===2000 && d.ledger.toGive.length===1 &&
+     d.ledger.lines[0].kind==='out' && /^BRL-\d{6}-\d{6}$/.test(rid1) && d.requests[0].status==='TRANSFERRED' && d.requests[0].nReleased===1 && d.requests[0].released===1600,
+     'Step 4: the budget of one container is given to a dispatcher: the planner has 2,000 left, one container to give out');
+  ok(F1.by==='PLANNER BEN' && F1.amount===1600 && F1.from==='Budget planning · '+rid1 && /Trip budgets of TBPU7600011 \(BR-.*\) · Hand to Ben/.test(F1.notes) && !F1.voided && F1.recBy==='PLANNER GIA' &&
+     boardDisbursements(adm.token,{}).funds.some(f=>f.id===F1.id), 'it is a fund received by that dispatcher on Disbursements, who sends the trip budgets to the drivers from it as before');
+  throws(()=>boardBudgetRelease(pl.token,{keys:[k1],to:'PLANNER BEN',how:'CASH'}), /TBPU7600011 was given out already/, 'a container is given out once');
+  throws(()=>boardBudgetReleaseVoid(pl.token,rid1,'x'), /Say why the budget is taken back/, 'taking it back needs the reason');
+  d=boardBudgetReleaseVoid(pl.token,rid1,'Wrong dispatcher');
+  ok(/^₱1,600\.00 given to PLANNER BEN is taken back: the fund F.* is void on Disbursements, and the containers are to give out again\.$/.test(d.message) && fundRows_().find(f=>f.id===F1.id).voided && fundRows_().find(f=>f.id===F1.id).voidNote==='Taken back on Budget planning: Wrong dispatcher' &&
+     d.ledger.toGive.length===2 && d.ledger.totalOut===0 && d.ledger.balance===3600, 'given by mistake: taken back (its fund is void on Disbursements), both containers are to give out again');
+  d=boardBudgetRelease(pl.token,{keys:[k1,k3], to:'DISPATCHER ANA', how:'GCASH', ref:'0099887766'});
+  const F2=fundRows_().slice(-1)[0];
+  ok(d.requests[0].status==='RELEASED' && d.ledger.totalOut===3600 && d.ledger.balance===0 && d.ledger.toGive.length===0 && F2.by==='DISPATCHER ANA' && F2.amount===3600 && F2.ref==='0099887766' && boardData(pl.token).bplan.n===0,
+     'both given to another dispatcher by GCash: the request is given to dispatch, nothing is left with the planner');
+  // ---- Step 5: the liquidation: received from Finance, given to dispatch, the trip budgets sent to the drivers for those containers
+  disbAdd_({ name:'JUAN DELA CRUZ', amount:1500, purpose:'TRIP BUDGET', trip:'', cont:E1, by:'Dispatcher Ana', method:'GCASH' });
+  disbAdd_({ name:'JUAN DELA CRUZ', amount:900, purpose:'DIESEL', trip:'', cont:E1, by:'Dispatcher Ana', method:'CASH' });      // not a trip budget: left out
+  { const r3=tab(SHIP_SHEET).rows.find(r=>r[SHC['SHIPMENT ID']]==='SB76-E3'); r3[SHC['DISPATCH ID']]='DX76'; }
+  disbAdd_({ name:'PEDRO SANTOS', amount:1200, purpose:'TRIP BUDGET', trip:'DISPATCH:DX76', by:'Dispatcher Ana', method:'GCASH' });      // for its trip, without a container
+  const lq=boardBudgetLiquidation(pl.token,R1.id), l1=lq.lines.find(l=>l.containerNo===E1), l3=lq.lines.find(l=>l.containerNo===E3);
+  ok(lq.totalIn===3600 && lq.gave===3600 && lq.left===0 && lq.sent===2700 && l1.sent===1500 && l1.drivers==='JUAN DELA CRUZ' && l1.to==='DISPATCHER ANA' && l3.sent===1200 && l3.drivers==='PEDRO SANTOS' && lq.trRef==='0012-778899' && lq.apBy==='FINANCE HUGO',
+     'Step 5: the liquidation: 3,600 received, 3,600 given to dispatch, 2,700 sent to the drivers (a budget for the container, and one for its trip)');
+  { const np=__pdfs.length, pdf=boardBudgetLiquidationPdf(pl.token,R1.id), body=__pdfs[__pdfs.length-1];
+    ok(pdf.fileName==='2C_Liquidation_'+R1.id+'.pdf' && /^JVBERi/.test(pdf.base64) && __pdfs.length===np+1 && /LIQUIDATION · BUDGET PLANNING/.test(body) && /Received from Finance/.test(body) && body.indexOf('DISPATCHER ANA')>-1 && /₱2,700\.00/.test(body) && body.indexOf('JUAN DELA CRUZ')>-1,
+       'and its PDF'); }
+  ok(boardBudgetLiquidation(f1.token,R1.id).totalIn===3600, 'Finance can read the liquidation too');
+  // ---- not approved, cancelled, approving one's own request
+  d=boardBudgetRequest(pl.token,{ids:['SB76-E4']}); const R2=d.requests[0].id;
+  d=boardBudgetDecide(f2.token,R2,false,'Budget too high for this route');
+  { const g=d.requests.find(x=>x.id===R2); ok(g.status==='REJECTED' && g.why==='Budget too high for this route' && g.apBy==='FINANCE IVY' && /is not approved\. The planner sees why\./.test(d.message) && C(E4,boardBudgetPlan(pl.token)).req==='',
+     'Finance says no, with the reason the planner reads; the container can be asked for again'); }
+  throws(()=>boardBudgetLiquidation(pl.token,R2), /has nothing transferred yet/, 'a request not transferred has no liquidation');
+  d=boardBudgetRequest(pl.token,{ids:['SB76-E4']}); const R3=d.requests[0].id;
+  ok(R3!==R2 && /^BR-\d{6}-\d{4}(-\d+)?$/.test(R3), 'a new request has its own id ('+R3+')');
+  d=boardBudgetCancel(pl.token,R3);
+  ok(d.requests.find(x=>x.id===R3).status==='CANCELLED' && /is cancelled\. Its containers can be requested again\./.test(d.message), 'the planner cancels a request Finance has not answered');
+  d=boardBudgetRequest(adm.token,{ids:['SB76-E4']}); const R4=d.requests[0].id;
+  throws(()=>boardBudgetDecide(adm.token,R4,true), /You made this request, so another Finance account approves it/, 'an Admin who made a request does not approve it as Finance');
+  BPLAN_SELF_APPROVE=true; d=boardBudgetDecide(adm.token,R4,true); BPLAN_SELF_APPROVE=false;
+  ok(d.requests.find(x=>x.id===R4).status==='APPROVED', 'BPLAN_SELF_APPROVE = true: it may');
+  { const rq=boardBudgetPlan(pl.token).requests; ok(rq[0].id===R4 && rq.map(x=>x.id).indexOf(R1.id)>-1, 'the requests, newest first'); }
+  { const keep=BPLAN_DAYS; BPLAN_DAYS=0; const rq=boardBudgetPlan(pl.token).requests.map(x=>x.id); BPLAN_DAYS=keep;
+    ok(rq.indexOf(R1.id)<0 && rq.indexOf(R2)<0 && rq.indexOf(R4)>-1, 'BPLAN_DAYS: a finished request (given out, not approved, cancelled) leaves the screen after that many days; an open one stays'); }
+  // ---- the screens an Admin ticks on Users
+  USER_SCREENS=true; uscrMemo_=null;
+  boardUserScreens(adm.token,{user:'hr1',screens:['bplan']});
+  { const c=officeCtx_(hr.token); ok(c.perms.indexOf('bplan')>-1 && c.perms.indexOf('money')<0 && c.perms.indexOf('finance')<0 && boardData(hr.token).screens.join()==='bplan' && boardBudgetPlan(hr.token).plan===true,
+     'Users: Budget planning ticked for HR gives the planner\'s rights only'); }
+  boardUserScreens(adm.token,{user:'fin2',screens:['bplan','disb']});
+  { const c=officeCtx_(f2.token); ok(c.perms.indexOf('finance')>-1 && c.perms.indexOf('bplan')<0 && c.perms.indexOf('money')>-1, 'ticked for Finance, it keeps the Finance rights (the first right its account type has)'); }
+  boardUserScreens(adm.token,{user:'budget1',screens:['live']});
+  throws(()=>boardBudgetPlan(pl.token), /cannot open this screen/, 'a planner whose ticked screens leave out Budget planning cannot open it');
+  ok(boardUsers(adm.token).screens.list.find(x=>x.k==='bplan').group==='FINANCE', 'the Users screen lists Budget planning in the Finance group');
+  USER_SCREENS=false; uscrMemo_=null;
+  // ---- the switch
+  BUDGET_PLAN_ON=false;
+  ok(boardData(adm.token).bplan===null, 'BUDGET_PLAN_ON = false: no Budget planning on the board');
+  throws(()=>boardBudgetPlan(adm.token), /Budget planning is turned off/, 'and nothing answers');
+  BUDGET_PLAN_ON=true;
   restore();
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

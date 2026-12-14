@@ -52,7 +52,7 @@ const D = [['2c-0001', 'NAA 1234', 'JUAN DELA CRUZ'], ['2c-0002', 'NBB 5678', 'P
 const off = officeLogin('dispatch', 'test-pass-1');
 let clock = Date.now() - 46 * 3600000, cn = 500000;
 const CPH = 'https://drive.google.com/file/d/TESTCONTAINERPHOTO/view';
-const tap = (d, status, extra) => { clock += 12 * 60000; const pod = status === 'Unloading End' ? { receivedBy: 'Rod Santos', noPhotoReason: 'Sira ang camera' } : status === 'Container Out' ? { containerPhotoUrl: CPH } : {};
+const tap = (d, status, extra) => { clock += 12 * 60000; const pod = status === 'Unloading End' ? { receivedBy: 'Rod Santos', noPhotoReason: 'Sira ang camera' } : status === 'Container Out' ? { containerPhotoUrl: CPH, sealNo: 'SL' + (clock % 1000000) } : {};      // a loaded container has its seal no. (update 56)
   return recordStatus(Object.assign({ token: d.token, plate: d.plate, status, qid: qid(), lat: 14.6, lon: 120.97, at: new Date(clock).toISOString() }, pod, extra || {})); };
 const report = (d, type, drop) => { const t = getMyPendingReports(d.token)[0]; if (!t) return;
   recordTripReport({ token: d.token, qid: qid(), tripId: t.tripId, plate: d.plate, containerNo: t.containerNo, size: '40', tripType: type, pickup: 'MICT', drop, budgetReceived: 1500, dieselAmount: 600, dieselLiters: 10, expenses: [{ purpose: 'Toll', amount: 300 }] }); };

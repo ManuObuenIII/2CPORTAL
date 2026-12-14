@@ -6334,6 +6334,147 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     try { fs.unlinkSync('tracktest75.html'); } catch (e) {}
     await c75.close(); }
 
+  // ================= December 15 (step 76): Budget planning: the budget planner, Finance, the budget given to dispatch, the liquidation =================
+  console.log('— December 15 (step 76): Budget planning: the planner sends containers to Finance, Finance approves and transfers, the planner gives the budget to a dispatcher, the PDFs');
+  { const c76 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila', acceptDownloads:true }); await clockBack(c76);
+    await c76.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; });
+    const s = await c76.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const E=['TBPU7600011','TBPU7600022','TBPU7600033','TBPU7600044'];
+    // made-up: a budget planner and a Finance account; four empties on Shipments (a made-up rate matrix gives MICT 1,600 of which 500 fixed; one has 2,000 set; ATI has no budget)
+    await s.evaluate((E)=>{ setupPortal();
+      TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      __DB.getSheetByName('USERNAME').rows.push(['budget1','test-pass-5','Budget Planner','','owner@example.com','Planner Gia','',''], ['fin1','test-pass-6','Finance','','owner@example.com','Finance Hugo','','']);
+      delete __cache[OFFICE_ROLES_KEY];
+      shipBudgetPlan_=function(x,t){ return /^TBPU76/.test(x.containerNo) && t && /MICT/.test(String(t.drop)) ? { budget:1600, fixed:500 } : null; };
+      const ST=ownSheet_(SHIP_SHEET,SHIP_HEADERS), W=SHIP_HEADERS.length;
+      const sp=(id,no,dest,budget)=>{ const v=new Array(W).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-3600000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40'; v[SHC['STATUS']]='AVAILABLE';
+        v[SHC['DESTINATION']]=dest; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; v[SHC['CLIENT']]='KILO HARDWARE'; if(budget){ v[SHC['TRIP BUDGET']]=budget; v[SHC['FIXED EXPENSES']]=300; v[SHC['BUDGET BY']]='Encoder Eva'; v[SHC['BUDGET AT']]=new Date(); } return v; };
+      [sp('SB76-E1',E[0],'MICT'), sp('SB76-E2',E[1],'ATI'), sp('SB76-E3',E[2],'MICT',2000), sp('SB76-E4',E[3],'MICT')].forEach(v=>ST.appendRow(v)); }, E);
+    const st = async(sel)=>(await s.textContent(sel)).replace(/\s+/g,' ').trim(), it = async(sel)=>(await s.innerText(sel)).replace(/\s+/g,' ').trim();
+    const lastToast = ()=>s.$$eval('#toasts .toast', ts=>ts.length?ts[ts.length-1].textContent:'');
+    const noToast = ()=>s.evaluate(()=>{ const t=document.getElementById('toasts'); if (t) t.innerHTML=''; });
+    const logIn = async(u,pw)=>{ await s.fill('#liUser',u); await s.fill('#liPw',pw); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data); await s.waitForTimeout(200);
+      if (await s.$('#vnList')) await s.evaluate(()=>closeModal()); };
+    const logOut = async()=>{ await s.evaluate(()=>menu(true)); await s.click('#logoutBtn'); await s.waitForSelector('#loginView:not([hidden])'); };
+    const finItems = ()=>s.$$eval('#nav .dr-sec[data-sec="fin"] .dr-items > button[data-go]', xs=>xs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')).join(','));
+    const openBp = async()=>{ await s.evaluate(()=>go('bplan')); await s.waitForFunction(()=>BP.data && !BP.busy); await s.waitForTimeout(150); };
+    const tabsOn = ()=>s.$$eval('#bpTabs button', bs=>bs.map(b=>(b.classList.contains('on')?'*':'')+b.textContent.replace(/\s+/g,' ').trim()).join('|'));
+
+    // ---- the budget planner: the menu, step 1 and step 2
+    await logIn('budget1','test-pass-5');
+    ok((await finItems())==='bplan' && !(await s.$eval('#navBplan', x=>x.hidden)) && (await s.$$eval('#nav .dr-sec[data-sec="set"] .dr-items > button[data-go]', xs=>xs.every(x=>x.hidden))), 'the budget planner\'s menu: Budget planning in the Finance group (no money screens, none of the Setup screens)');
+    await openBp();
+    ok((await st('#sbTitle'))==='Budget planning' && (await tabsOn())==='*Containers 3|Requests|Disbursement', 'Budget planning opens on Containers: three containers whose trip budget the system gives');
+    const tiles0 = await it('#bpTiles');
+    ok(/3 To request ₱5,200\.00 of trip budgets/.test(tiles0) && /0 Waiting for Finance/.test(tiles0) && /₱0\.00 With the planner/.test(tiles0), 'the tiles: 3 to request (₱5,200.00), nothing waiting, nothing with the planner: ' + tiles0);
+    const rowTxt = async(no)=>(await s.$eval('#bpCList tr:has-text("'+no+'")', r=>r.innerText.replace(/\s+/g,' ').trim()).catch(()=>''));
+    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Shipments/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
+       'each container with its trip budget and fixed expenses, from the rate matrix or set on Shipments; the one to ATI (no budget) is not listed');
+    ok(await s.isDisabled('#bpSend'), 'Send is off until a container is ticked');
+    await s.check('#bpCList input[data-bpc="SB76-E1"]'); await s.check('#bpCList input[data-bpc="SB76-E3"]');
+    ok((await st('#bpSelSum'))==='2 containers ticked · ₱3,600.00' && !(await s.isDisabled('#bpSend')), 'two ticked: 2 containers ticked · ₱3,600.00');
+    await s.fill('#bpQ','0044'); await s.waitForTimeout(100);
+    ok((await s.$$('#bpCList tr[data-bpid]')).length===1 && (await st('#bpSelSum'))==='2 containers ticked · ₱3,600.00', 'the search narrows the list; the ticks stay');
+    await s.fill('#bpQ',''); await s.waitForTimeout(100);
+    await s.fill('#bpNote','Trips of Monday');
+    await s.screenshot({ path:'shots/b206-bplan-containers.png' });
+    await s.click('#bpSend'); await s.waitForFunction(()=>BP.tab==='r' && BP.data.requests.length===1);
+    ok(/^Budget request BR-\d{6}-\d{4} sent to Finance: 2 containers, ₱3,600\.00\.$/.test(await lastToast()) && (await tabsOn())==='Containers 1|*Requests 1|Disbursement', 'Step 2: sent to Finance as one request; the screen shows the Requests tab');
+    const R1 = await s.evaluate(()=>BP.data.requests[0].id), card1 = await st('.bp-req[data-req="'+R1+'"]');
+    ok(/WAITING FOR FINANCE/.test(card1) && /₱3,600\.00/.test(card1) && /by PLANNER GIA · 2 containers · Trips of Monday/.test(card1) && /TBPU7600011 40' · ₱1,600\.00/.test(card1) && /TBPU7600033 40' · ₱2,000\.00/.test(card1) &&
+       !!(await s.$('.bp-req [data-bpa="cancel"]')) && !(await s.$('.bp-req [data-bpa="ok"]')), 'the request: waiting for Finance, its containers and total; the planner can cancel it, not approve it');
+    { const [dl] = await Promise.all([s.waitForEvent('download'), s.click('.bp-req[data-req="'+R1+'"] [data-bpa="pdf"]')]);
+      ok(dl.suggestedFilename()==='2C_Budget_request_'+R1+'.pdf', 'PDF downloads the budget request: ' + dl.suggestedFilename()); }
+    // a second request (one container), for Finance to say no
+    await s.click('#bpTabs [data-bpt="c"]'); await s.check('#bpCList input[data-bpc="SB76-E4"]'); await s.click('#bpSend'); await s.waitForFunction(()=>BP.data.requests.length===2);
+    const R2 = await s.evaluate(()=>BP.data.requests[0].id);
+    await s.screenshot({ path:'shots/b207-bplan-requests.png' });
+    await logOut();
+
+    // ---- Finance: step 3
+    await logIn('fin1','test-pass-6');
+    ok((await finItems())==='bplan,ca,payroll,disb,billing,accts,mgmt' && (await st('#nBplan'))==='2', 'Finance\'s menu: Budget planning (2 requests waiting) and the money screens');
+    await openBp();
+    ok((await tabsOn())==='*Requests 2|Disbursement' && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="ok"]')) && !(await s.$('.bp-req [data-bpa="cancel"]')), 'Finance opens on Requests (no Containers tab): Approve and Not approved… on each');
+    await s.click('.bp-req[data-req="'+R2+'"] [data-bpa="no"]'); await s.waitForSelector('#bpWhy');
+    await s.click('[data-bpa="nogo"]');
+    ok(/Type why it is not approved/.test(await st('#bpFormMsg')), 'Not approved needs the reason');
+    await s.fill('#bpWhy','Budget too high for this route'); await s.click('[data-bpa="nogo"]'); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='REJECTED', R2);
+    ok(/NOT APPROVED/.test(await st('.bp-req[data-req="'+R2+'"]')) && /Why not: Budget too high for this route/.test(await st('.bp-req[data-req="'+R2+'"]')), 'not approved, with the reason on the card');
+    const okB = '.bp-req[data-req="'+R1+'"] [data-bpa="ok"]';
+    await s.click(okB);
+    ok((await st(okB))==='Press again to approve', 'Approve asks for a second press');
+    await s.click(okB); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='APPROVED', R1);
+    ok(/APPROVED · TO TRANSFER/.test(await st('.bp-req[data-req="'+R1+'"]')) && /Approved by FINANCE HUGO/.test(await st('.bp-req[data-req="'+R1+'"]')) && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="tr"]')), 'approved: Mark transferred… comes next');
+    await s.click('.bp-req[data-req="'+R1+'"] [data-bpa="tr"]'); await s.waitForSelector('#bpTrRef');
+    ok((await s.inputValue('#bpTrHow'))==='BANK' && !!(await s.inputValue('#bpTrDate')), 'the transfer form: Bank transfer and today first');
+    await s.click('[data-bpa="trgo"]');
+    ok(/Type the reference no\. of the transfer/.test(await st('#bpFormMsg')), 'a bank transfer needs its reference no.');
+    await s.fill('#bpTrRef','0012-778899');
+    await noToast(); await s.screenshot({ path:'shots/b208-bplan-transfer.png' });
+    await s.click('[data-bpa="trgo"]'); await s.waitForFunction(id=>BP.data.requests.find(g=>g.id===id).status==='TRANSFERRED', R1);
+    const card2 = await st('.bp-req[data-req="'+R1+'"]');
+    ok(/TRANSFERRED/.test(card2) && /Bank transfer · ref 0012-778899 · marked by FINANCE HUGO/.test(card2) && !!(await s.$('.bp-req[data-req="'+R1+'"] [data-bpa="liq"]')) && /is marked transferred/.test(await lastToast()) && (await s.isHidden('#nBplan')),
+       'Step 3: marked transferred, with how and the reference no.; nothing waits for Finance any more');
+    await logOut();
+
+    // ---- the budget planner: step 4 and step 5
+    await logIn('budget1','test-pass-5');
+    ok((await st('#nBplan'))==='2', 'the planner\'s menu counts the 2 containers to give to dispatch');
+    await openBp(); await s.click('#bpTabs [data-bpt="d"]'); await s.waitForSelector('#bpGList');
+    ok(/Received from Finance · BR-.* \(2 containers\)/.test(await st('.bp-led')) && /₱3,600\.00 With the planner/.test(await it('#bpTiles')) && (await s.$$('#bpGList tr[data-bpk]')).length===2 && (await s.isDisabled('#bpGive')),
+       'Step 3 on the planner\'s side: the transfer is on the Disbursement tab, both containers are to give out');
+    await s.check('#bpGAll');
+    ok((await st('#bpGSum'))==='2 containers ticked · ₱3,600.00', 'Tick all: both');
+    await s.click('#bpGive');
+    ok(/Choose the dispatcher/.test(await st('#bpGMsg')), 'the dispatcher is chosen first');
+    const tos = await s.$$eval('#bpTo option', os=>os.map(o=>o.value).filter(Boolean).join(','));
+    ok(/DISPATCHER ANA/.test(tos) && /PLANNER BEN/.test(tos) && !/HR CARLA|PLANNER GIA|FINANCE HUGO/.test(tos), 'the list holds the accounts with the dispatch right: ' + tos);
+    await s.selectOption('#bpTo','PLANNER BEN'); await s.selectOption('#bpHow','GCASH');
+    await s.click('#bpGive');
+    ok(/Type the reference no\./.test(await st('#bpGMsg')), 'by GCash: the reference no.');
+    await s.fill('#bpRef','0099887766'); await s.click('#bpGive');
+    ok((await st('#bpGive'))==='Press again to give ₱3,600.00 to PLANNER BEN', 'Give asks for a second press, with the amount and the dispatcher');
+    await s.click('#bpGive'); await s.waitForFunction(()=>BP.data.ledger.toGive.length===0);
+    const led = await st('.bp-led');
+    ok(/₱3,600\.00 given to PLANNER BEN for 2 containers/.test(await lastToast()) && /Given to PLANNER BEN · TBPU7600011, TBPU7600033/.test(led) && /GCash · ref 0099887766/.test(led) && /₱0\.00 With the planner/.test(await it('#bpTiles')) && (await s.isHidden('#nBplan')),
+       'Step 4: given to the dispatcher; the ledger shows what came in and went out, nothing is left with the planner');
+    await noToast(); await s.screenshot({ path:'shots/b209-bplan-disbursement.png' });
+    { const [dl] = await Promise.all([s.waitForEvent('download'), s.click('.bp-led [data-bpa="liq"]')]);
+      ok(dl.suggestedFilename()==='2C_Liquidation_'+R1+'.pdf', 'Step 5: Liquidation PDF from the Disbursement tab: ' + dl.suggestedFilename()); }
+    await s.click('.bp-led [data-bpa="takeback"]'); await s.waitForSelector('#bpBackWhy');
+    ok(!!(await s.$('[data-bpa="backgo"]')), 'Take back… asks why (a budget given by mistake)');
+    await s.click('[data-bpa="back"]');
+    await s.click('#bpTabs [data-bpt="r"]'); await s.waitForSelector('.bp-req');
+    ok(/GIVEN TO DISPATCH/.test(await st('.bp-req[data-req="'+R1+'"]')) && /NOT APPROVED/.test(await st('.bp-req[data-req="'+R2+'"]')) && /to PLANNER BEN/.test(await st('.bp-req[data-req="'+R1+'"] .bp-conts')),
+       'the requests: the first given to dispatch, the second not approved (its reason shown)');
+    await s.click('#bpTabs [data-bpt="c"]');
+    ok((await s.$$('#bpCList input[data-bpc="SB76-E4"]')).length===1 && (await tabsOn())==='*Containers 1|Requests|Disbursement', 'the container Finance did not approve can be asked for again');
+    await logOut();
+
+    // ---- Disbursements: the fund received by the dispatcher; the Users screen: the groups of the menu
+    await logIn('dispatch','test-pass-1');
+    ok((await finItems())==='bplan,ca,payroll,disb,billing,accts,mgmt', 'an Admin has Budget planning first in the Finance group');
+    await s.evaluate(()=>go('disb')); await s.waitForFunction(()=>DB.data && !DB.busy); await s.waitForTimeout(150);
+    const fd = await st('#fdList');
+    ok(/₱3,600\.00 · PLANNER BEN/.test(fd) && /from Budget planning · BRL-/.test(fd) && /ref 0099887766/.test(fd), 'Disbursements: a fund received by PLANNER BEN, from Budget planning: ' + fd.slice(0,140));
+    await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
+    await s.click('#usList tr[data-k="office|budget1"] .us-scr-btn'); await s.waitForSelector('#usList tr.us-scr-row');
+    const gs = await s.$$eval('#usList tr.us-scr-row .us-scr-g', gs=>gs.map(g=>g.querySelector('b').textContent + ':' + [...g.querySelectorAll('input')].map(i=>i.getAttribute('data-sk')).join('/')));
+    ok(gs.map(g=>g.split(':')[0]).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD,REPORTS,SETUP,ANALYTICS' && /^FINANCE:bplan\/ca\//.test(gs.find(g=>/^FINANCE/.test(g))||'') &&
+       (await s.$eval('#usList tr.us-scr-row label:has(input[data-sk="bplan"])', l=>l.classList.contains('def'))), 'Users: the screens are in the groups of the menu; Budget planning is first under Finance, marked as what a budget planner\'s account type gives');
+    // a phone: Budget planning of an Admin
+    await s.setViewportSize({ width:390, height:844 }); await openBp(); await s.click('#bpTabs [data-bpt="r"]'); await s.waitForTimeout(200);
+    await noToast(); await s.screenshot({ path:'shots/b210-bplan-phone.png' });
+    await s.setViewportSize({ width:1440, height:940 });
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c76.close(); }
+
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

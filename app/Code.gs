@@ -104,14 +104,19 @@ var FREE_HOURS_CONSIGNEE = 4;
 //   dispatch = create / cancel trips · money = cash advances and payroll · repairs = SOS and repair requests
 //   chat = read and answer drivers · check = the sheet check · users = the Users screen (email addresses, "Email link")
 //   budget = set the trip budget of a container on Shipments (the encoder). An account type with ENCODER in its name has it too.
+//   bplan = Budget planning: ask Finance for the trip budgets of containers, give them to dispatch, make the liquidation (the budget planner)
+//   finance = Budget planning: approve the budget requests and mark them transferred (Finance)
+//   An account type with PLANNER in its name has bplan; one with FINANCE in its name has finance and money (update 76).
 // The Script Property BOARD_MONEY_USERS (usernames, comma separated) gives "money" to more people without changing their account type,
 // and BOARD_BUDGET_USERS gives "budget" the same way.
 var BOARD_ROLES = {
-  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget"],
+  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget", "bplan", "finance"],
   OPERATION: ["dispatch", "repairs", "chat"],
   DISPATCHER: ["dispatch", "repairs", "chat"],
   HR: ["money", "chat", "budget"],
   ENCODER: ["budget"],
+  "BUDGET PLANNER": ["bplan"],      // update 76
+  FINANCE: ["money", "finance"],    // update 76: the money screens, and the approval of the budget requests
   MAINTENANCE: ["repairs", "chat"],
   SECURITY: ["chat"],      // the chat of the Security room (December 12)
   TALA: []
@@ -241,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 75;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 76;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -253,6 +258,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 76, date: "Dec 15, 2026",
+    o: ["Budget planning, a new screen in the Finance group of the menu, for the new account type BUDGET PLANNER: tick the containers whose trip budget the system gives (the rate matrix of the movement, or the budget set on Shipments) and send them to Finance as one budget request, with its PDF.",
+        "Finance, a new account type: approves a budget request (or says why not), then marks it transferred with how the money was sent and the reference no. The money is then on the planner's Disbursement tab.",
+        "The planner ticks containers with a transferred budget and gives their budget to a dispatcher. It is recorded on Disbursements as a fund received by that dispatcher, who sends the trip budgets to the drivers as before.",
+        "Liquidation PDF of each budget request: received from Finance, given to dispatch, not given out yet, and the trip budgets sent to the drivers for those containers."],
+    d: [] },
   { v: 75, date: "Dec 15, 2026",
     o: ["2C Broker: a first tab, Shipments. The broker adds a bill of lading: chooses the client and the consignee, uploads the BL (a photo or a PDF), checks the details read from it, and moves each container through its status: BL uploaded, Entry lodged, Duties paid, Released by customs, Gate pass released.",
         "Shipments: a container whose gate pass the broker released joins the Available list (tagged 2C Broker) as a loaded container at its port, ready for Dispatch. The card Coming from brokers lists the containers still with the brokers, with their status and ETA.",
@@ -1000,6 +1011,15 @@ var BROKER_SHIP_MAX = 40;                 // containers in one bill of lading
 var BROKER_SHIP_DAYS = 45;                // a BL whose containers all had their gate pass stays on the tab this many days after the last one
 var BROKER_BL_READ = true;                // the BL (a photo or a PDF) is read by Google Drive and the fields are filled in; the broker checks them before saving
 var BROKER_BL_REQUIRED = true;            // a new shipment needs the file of its bill of lading
+// update 76 (MANU, Dec 14: "add a new tab for budget planning for user budget planner / step 1 - select containers with exisiting rate matrix and
+// assigned trip budget from system / step 2-generate budget request and send to finance for approval / step 3-when budget is confirmed and budget is
+// transferred, it will be added to the users disbursement tab / step 4-select containers with approved budget and disburse to dispatcher / step 5-generate
+// liquidation from disbursement in pdf"; "yes add finance account"): the screen Budget planning, in the Finance group of the menu, for the account types
+// BUDGET PLANNER and FINANCE (see BOARD_ROLES). Kept in the tab BUDGET REQUESTS. false = no screen, nothing is written.
+var BUDGET_PLAN_ON = true;
+var BPLAN_MAX = 100;                      // containers in one budget request
+var BPLAN_DAYS = 45;                      // a finished request leaves the screen this many days after its last change (its rows stay in the tab)
+var BPLAN_SELF_APPROVE = false;           // true = a Finance account may approve a request it made itself (an Admin has both rights)
 var SHIPPER_WAREHOUSES = true;            // the Warehouses tab of 2C Shipper and the delivery address of each container
 var WH_MAX = 30;                          // warehouses of one client
 var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago than this no longer counts (container numbers come back)
@@ -8595,7 +8615,12 @@ function officeRoles_() {
 }
 function permsFor_(accounts, username) {
   var perms = {};
-  (accounts || []).forEach(function(a) { (BOARD_ROLES[up_(a)] || []).forEach(function(p) { perms[p] = true; }); if (/ENCODER/.test(up_(a))) perms.budget = true; });
+  (accounts || []).forEach(function(a) {
+    (BOARD_ROLES[up_(a)] || []).forEach(function(p) { perms[p] = true; });
+    if (/ENCODER/.test(up_(a))) perms.budget = true;
+    if (/PLANNER/.test(up_(a))) perms.bplan = true;                            // update 76: BUDGET PLANNER, Budget-Planner, PLANNER
+    if (/FINANCE/.test(up_(a))) { perms.finance = true; perms.money = true; }      // FINANCE, FINANCE OFFICER
+  });
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
@@ -8651,17 +8676,18 @@ var USCR_HEADERS = ["USERNAME", "SCREENS", "UPDATED AT", "UPDATED BY"];
 var USCR_CACHE = "2c_uscr_v1";
 // key (the data-go of the menu), name, group of the menu, what it needs ("a|b": the first the account has, else a)
 var BOARD_SCREENS = [
-  ["stats", "Analytics", "OVERVIEW", ""], ["live", "Fleet", "OPERATIONS", ""], ["map", "Live map", "OPERATIONS", ""], ["chassis", "Chassis", "OPERATIONS", ""],
-  ["plan", "Planning", "OPERATIONS", "dispatch"], ["dispatch", "Dispatch", "OPERATIONS", "dispatch"], ["confirm", "Confirm trips", "OPERATIONS", "dispatch"],
-  ["ship", "Shipments", "OPERATIONS", "dispatch|budget"], ["track", "Track and trace", "OPERATIONS", "accounts|money"], ["yard", "Container yard", "OPERATIONS", "yard"],
-  ["trips", "Trips", "OPERATIONS", ""], ["pod", "Deliveries", "OPERATIONS", ""], ["por", "Proof of return", "OPERATIONS", ""], ["sos", "SOS & repairs", "OPERATIONS", "repairs"],
-  ["tala", "Tala moves", "OPERATIONS", ""], ["duty", "Duty & tasks", "OPERATIONS", ""],
-  ["ca", "Cash advance", "MONEY", "money"], ["payroll", "Payroll", "MONEY", "money"], ["disb", "Disbursements", "MONEY", "money"], ["billing", "Billing", "MONEY", "money"],
-  ["accts", "Portal accounts", "MONEY", "money"], ["mgmt", "Management fee", "MONEY", "money"],
+  ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Chassis", "OPERATION", ""],
+  ["plan", "Planning", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
+  ["ship", "Shipments", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
+  ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
+  ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
+  ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
+  ["ca", "Cash advance", "FINANCE", "money"], ["payroll", "Payroll", "FINANCE", "money"], ["disb", "Disbursements", "FINANCE", "money"], ["billing", "Billing", "FINANCE", "money"],
+  ["accts", "Portal accounts", "FINANCE", "money"], ["mgmt", "Management fee", "FINANCE", "money"],
   ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
   ["work", "Truck assignment", "SETUP", "dispatch"], ["rates", "Rates", "SETUP", "money"], ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
-var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts"];      // the rights that come from the screens when an account has a row
+var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance"];      // the rights that come from the screens when an account has a row
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
 // username (lower case) → the keys of its screens, from USER SCREENS
@@ -9100,7 +9126,7 @@ function boardData(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -12186,6 +12212,360 @@ function boardLiquidationPdf(token, from, to) {
   logBoard_(who, "LIQUIDATION PDF", q.from + " to " + q.to + " · " + q.lines.length + " entr" + (q.lines.length === 1 ? "y" : "ies"));
   return { fileName: fname + ".pdf", contentType: "application/pdf", base64: Utilities.base64Encode(htmlPdf_(html, fname).getBytes()), lines: q.lines.length };
 }
+
+/* ================= Budget planning (update 76; MANU, December 14) =================
+   "add a new tab for budget planning for user budget planner / step 1 - select containers with exisiting rate matrix and assigned trip budget from system /
+    step 2-generate budget request and send to finance for approval / step 3-when budget is confirmed and budget is transferred, it will be added to the users
+    disbursement tab / step 4-select containers with approved budget and disburse to dispatcher / step 5-generate liquidation from disbursement in pdf"
+   The budget planner (right "bplan") ticks containers of Shipments whose trip budget the system gives (the rate matrix, or set on Shipments) and sends one
+   budget request to Finance (right "finance"). Finance approves it (or does not, with the reason) and marks it transferred: it is then received on the
+   planner's Disbursement tab. The planner gives the budget of chosen containers to a dispatcher: that is recorded as a fund received by the dispatcher on
+   Disbursements, from which dispatch sends the trip budgets to the drivers as before. The liquidation PDF of a request shows what came from Finance,
+   what went to each dispatcher, and the trip budgets sent to the drivers for those containers.
+   One row per container in BUDGET REQUESTS: REQUESTED → APPROVED → TRANSFERRED → RELEASED, or REJECTED, or CANCELLED. */
+var BP_SHEET = "BUDGET REQUESTS";
+var BP_HEADERS = ["REQUESTED AT", "REQUEST ID", "SHIPMENT ID", "CONTAINER NO.", "SIZE", "KIND", "TRIP", "ROUTE", "CLIENT", "DISPATCH ID", "BUDGET", "FIXED EXPENSES",
+  "PLANNER", "NOTE", "STATUS", "STATUS AT", "APPROVED BY", "APPROVED AT", "REJECT REASON", "TRANSFERRED BY", "TRANSFERRED AT", "TRANSFER HOW", "TRANSFER REF", "TRANSFER PROOF",
+  "RELEASED TO", "RELEASED AT", "RELEASED BY", "RELEASE HOW", "RELEASE REF", "RELEASE ID", "FUND ID", "UPDATED AT"];
+var BPC = {}; BP_HEADERS.forEach(function(h, i) { BPC[h] = i; });
+TABS[BP_SHEET] = BP_HEADERS;
+var BP_HOW = { BANK: "Bank transfer", GCASH: "GCash", CASH: "Cash", CHECK: "Check" };
+function bpRows_() {
+  var sh = tab_(BP_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  var w = Math.min(BP_HEADERS.length, sh.getMaxColumns());
+  sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues().forEach(function(v, i) {
+    var g = function(h) { var k = BPC[h]; return k < w ? v[k] : ""; };
+    var req = clean_(g("REQUEST ID")), no = normKey_(g("CONTAINER NO."));
+    if (!req || !no) return;
+    var dt = function(h) { var x = g(h); return x instanceof Date ? x : null; };
+    out.push({ row: i + 2, req: req, at: dt("REQUESTED AT"), ship: clean_(g("SHIPMENT ID")), containerNo: no, size: clean_(g("SIZE")).replace(/\D/g, ""), kind: up_(g("KIND")),
+      trip: clean_(g("TRIP")), route: clean_(g("ROUTE")), client: clean_(g("CLIENT")), dispatchId: clean_(g("DISPATCH ID")), budget: r2_(Number(g("BUDGET")) || 0), fixed: r2_(Number(g("FIXED EXPENSES")) || 0),
+      planner: clean_(g("PLANNER")), note: clean_(g("NOTE")), status: up_(g("STATUS")) || "REQUESTED", statusAt: dt("STATUS AT"),
+      apBy: clean_(g("APPROVED BY")), apAt: dt("APPROVED AT"), why: clean_(g("REJECT REASON")),
+      trBy: clean_(g("TRANSFERRED BY")), trAt: dt("TRANSFERRED AT"), trHow: up_(g("TRANSFER HOW")), trRef: clean_(g("TRANSFER REF")), trProof: clean_(g("TRANSFER PROOF")),
+      relTo: clean_(g("RELEASED TO")), relAt: dt("RELEASED AT"), relBy: clean_(g("RELEASED BY")), relHow: up_(g("RELEASE HOW")), relRef: clean_(g("RELEASE REF")), relId: clean_(g("RELEASE ID")), fund: clean_(g("FUND ID")) });
+  });
+  return out;
+}
+// One read and one write per row; a reference no. is kept as text (a number would lose its first zeros)
+function bpSet_(sh, row, f) {
+  if (sh.getMaxColumns() < BP_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), BP_HEADERS.length - sh.getMaxColumns());
+  var r = sh.getRange(row, 1, 1, BP_HEADERS.length), v = r.getValues()[0];
+  Object.keys(f).forEach(function(h) { if (BPC[h] !== undefined) v[BPC[h]] = f[h]; });
+  v[BPC["UPDATED AT"]] = new Date();
+  r.setValues([v]);
+  ["TRANSFER REF", "RELEASE REF", "REQUEST ID"].forEach(function(h) { if (f[h]) sh.getRange(row, BPC[h] + 1).setNumberFormat("@").setValue(String(f[h])); });
+}
+// Who asks, and what they may do here: plan (the budget planner) and fin (Finance). An Admin has both.
+function bpCtx_(token, need) {
+  if (!BUDGET_PLAN_ON) throw new Error("Budget planning is turned off (BUDGET_PLAN_ON in Code.gs).");
+  screenNeed_(token, "bplan");      // update 73: the screens an Admin chose
+  var c = officeCtx_(token);
+  c.plan = c.perms.indexOf("bplan") > -1; c.fin = c.perms.indexOf("finance") > -1;
+  if (!c.plan && !c.fin) throw new Error("Your account (" + c.account + ") cannot do this. Ask an Admin.");
+  if (need === "plan" && !c.plan) throw new Error("Only the budget planner does this (account type BUDGET PLANNER). Ask an Admin.");
+  if (need === "fin" && !c.fin) throw new Error("Only Finance does this (account type FINANCE). Ask an Admin.");
+  return c;
+}
+function bpWho_(c) { return up_(c.name) || "OFFICE"; }
+// Shipment id → request id, for the containers that are in a request that still counts (not rejected or cancelled)
+function bpTaken_(rows) { var m = {}; rows.forEach(function(r) { if (r.ship && r.status !== "REJECTED" && r.status !== "CANCELLED") m[r.ship] = r.req; }); return m; }
+// Step 1: the containers whose trip budget the system gives (set on Shipments, or the rate matrix of their movement), waiting or sent and not started
+function bpPlannable_(taken) {
+  var m = master_(), dmap = shipDispatches_(), memo = {}, out = [];
+  shipRows_().forEach(function(s) {
+    var st = shipState_(s, dmap);
+    if (st !== "AVAILABLE" && st !== "ASSIGNED") return;
+    var d = st === "ASSIGNED" ? dmap[s.dispatchId] : null, t = st === "AVAILABLE" ? shipTrip_(s, m) : d ? { pickup: d.pickup, drop: d.drop, work: d.work, label: d.tripLabel } : null;
+    if (!t) return;
+    var b = null;
+    if (s.budget !== "" && Number(s.budget) > 0) b = { budget: Number(s.budget), fixed: Number(s.fixed) || 0, from: "SET" };
+    else { var p = shipBudgetPlan_(s, t, memo); if (p && p.budget > 0) b = { budget: p.budget, fixed: p.fixed || 0, from: "MATRIX" }; }
+    if (!b) return;
+    out.push({ id: s.id, containerNo: s.containerNo, size: s.size, kind: s.kind, trip: t.label || "", route: t.pickup && t.drop ? short_(t.pickup) + " → " + short_(t.drop) : "",
+      client: up_(s.client) || up_(s.broker), line: s.line, state: st, driver: d ? d.driver : "", plate: d ? d.plate : "", dispatchId: s.dispatchId || "",
+      budget: r2_(b.budget), fixed: r2_(b.fixed), from: b.from, lct: when_(s.lct), lctMs: s.lct instanceof Date ? s.lct.getTime() : 0, req: taken[s.id] || "" });
+  });
+  out.sort(function(a, b) { return (a.req ? 1 : 0) - (b.req ? 1 : 0) || (a.lctMs || 9e15) - (b.lctMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
+  return out;
+}
+// The requests, newest first; a request whose rows are all finished leaves the list BPLAN_DAYS days after its last change
+function bpGroups_(rows) {
+  var m = {}, order = [], now = Date.now();
+  rows.forEach(function(r) { var g = m[r.req]; if (!g) { g = m[r.req] = { rows: [] }; order.push(r.req); } g.rows.push(r); });
+  return order.reverse().map(function(k) {
+    var rs = m[k].rows, f = rs[0], n = {}, total = 0, last = 0;
+    rs.forEach(function(r) { n[r.status] = (n[r.status] || 0) + 1; total += r.budget; last = Math.max(last, r.statusAt ? r.statusAt.getTime() : 0, r.at ? r.at.getTime() : 0); });
+    var status = n.REQUESTED ? "REQUESTED" : n.APPROVED ? "APPROVED" : n.TRANSFERRED ? "TRANSFERRED" : n.RELEASED ? "RELEASED" : n.REJECTED ? "REJECTED" : "CANCELLED";
+    var live = rs.filter(function(r) { return r.status !== "REJECTED" && r.status !== "CANCELLED"; });
+    var tr = rs.filter(function(r) { return r.trAt; })[0] || null;
+    return { id: k, at: when_(f.at), ms: f.at ? f.at.getTime() : 0, planner: f.planner, note: f.note, status: status, total: r2_(total), n: rs.length,
+      released: r2_(rs.filter(function(r) { return r.status === "RELEASED"; }).reduce(function(a, r) { return a + r.budget; }, 0)), nReleased: n.RELEASED || 0,
+      apBy: f.apBy, apAt: when_(f.apAt), why: f.why, trBy: tr ? tr.trBy : "", trAt: tr ? when_(tr.trAt) : "", trHow: tr ? BP_HOW[tr.trHow] || tr.trHow : "", trRef: tr ? tr.trRef : "", trProof: tr ? tr.trProof : "",
+      done: !live.length || live.every(function(r) { return r.status === "RELEASED"; }), last: last,
+      containers: rs.map(function(r) { return { key: r.req + "|" + r.ship, ship: r.ship, containerNo: r.containerNo, size: r.size, kind: r.kind, trip: r.trip, route: r.route, client: r.client,
+        budget: r.budget, fixed: r.fixed, status: r.status, relTo: r.relTo, relAt: when_(r.relAt), relId: r.relId, relHow: BP_HOW[r.relHow] || r.relHow, relRef: r.relRef }; }) };
+  }).filter(function(g) { return !g.done || g.status === "TRANSFERRED" || now - g.last < BPLAN_DAYS * 86400000; });
+}
+// Step 3 and 4: the planner's Disbursement tab. In: each request transferred by Finance. Out: each release to a dispatcher. → { ins, outs, totalIn, totalOut, balance, toGive }
+function bpLedger_(rows, shipNow, voids) {
+  var ins = {}, outs = {}, toGive = [];
+  rows.forEach(function(r) {
+    if (r.trAt && (r.status === "TRANSFERRED" || r.status === "RELEASED")) {
+      var a = ins[r.req] || (ins[r.req] = { req: r.req, ms: r.trAt.getTime(), at: when_(r.trAt), by: r.trBy, how: BP_HOW[r.trHow] || r.trHow, ref: r.trRef, proof: r.trProof, amount: 0, n: 0 });
+      a.amount = r2_(a.amount + r.budget); a.n++;
+    }
+    if (r.status === "RELEASED" && r.relId) {
+      var o = outs[r.relId] || (outs[r.relId] = { id: r.relId, ms: r.relAt ? r.relAt.getTime() : 0, at: when_(r.relAt), to: r.relTo, by: r.relBy, how: BP_HOW[r.relHow] || r.relHow, ref: r.relRef, fund: r.fund, amount: 0, containers: [], reqs: [] });
+      o.amount = r2_(o.amount + r.budget); o.containers.push(r.containerNo); if (o.reqs.indexOf(r.req) < 0) o.reqs.push(r.req);
+    }
+    if (r.status === "TRANSFERRED") {
+      var now = shipNow ? shipNow[r.ship] : null;
+      toGive.push({ key: r.req + "|" + r.ship, req: r.req, containerNo: r.containerNo, size: r.size, trip: r.trip, route: r.route, client: r.client, budget: r.budget, fixed: r.fixed,
+        state: now ? now.state : "", driver: now ? now.driver : "" });
+    }
+  });
+  var li = Object.keys(ins).map(function(k) { return ins[k]; }), lo = Object.keys(outs).map(function(k) { return outs[k]; });
+  var tin = li.reduce(function(a, x) { return a + x.amount; }, 0), tout = lo.reduce(function(a, x) { return a + x.amount; }, 0);
+  var lines = li.map(function(x) { return { kind: "in", ms: x.ms, at: x.at, what: "Received from Finance · " + x.req + " (" + x.n + " container" + (x.n === 1 ? "" : "s") + ")", who: x.by, how: x.how, ref: x.ref, amount: x.amount, req: x.req }; })
+    .concat(lo.map(function(x) { return { kind: "out", ms: x.ms, at: x.at, what: "Given to " + x.to + " · " + x.containers.join(", "), who: x.by, how: x.how, ref: x.ref, amount: x.amount, id: x.id, to: x.to, reqs: x.reqs,
+      fund: x.fund, fundVoid: !!(voids && x.fund && voids[x.fund]) }; }));
+  lines.sort(function(a, b) { return a.ms - b.ms || (a.kind === b.kind ? 0 : a.kind === "in" ? -1 : 1); });
+  var bal = 0; lines.forEach(function(l) { bal = r2_(bal + (l.kind === "in" ? l.amount : -l.amount)); l.balance = bal; delete l.ms; });
+  return { lines: lines.reverse(), totalIn: r2_(tin), totalOut: r2_(tout), balance: r2_(tin - tout), toGive: toGive };
+}
+// The office accounts that may receive the budget: those with the dispatch right (Admin, Operation, Dispatcher; or the screens an Admin ticked on Users)
+function bpDispatchers_() {
+  var roles = officeRoles_(), out = [];
+  Object.keys(roles).forEach(function(k) {
+    var u = roles[k], base = permsFor_(u.accounts, u.user), sc = uscrOf_(u.user, u.accounts), p = sc ? uscrPerms_(base, sc) : base;
+    if (p.indexOf("dispatch") > -1) { var n = up_(u.nick || u.user); if (n && out.indexOf(n) < 0) out.push(n); }
+  });
+  return out.sort();
+}
+// Where each shipment stands now (for the Disbursement tab): shipment id → { state, driver }
+function bpShipNow_() {
+  var dmap = shipDispatches_(), m = {};
+  shipRows_().forEach(function(s) { var st = shipState_(s, dmap), d = dmap[s.dispatchId]; m[s.id] = { state: st, driver: d && st !== "AVAILABLE" ? d.driver : "" }; });
+  return m;
+}
+function bpData_(c, message) {
+  var rows = bpRows_(), taken = bpTaken_(rows), groups = bpGroups_(rows), voids = {};
+  if (rows.some(function(r) { return r.fund; })) fundRows_().forEach(function(f) { if (f.voided) voids[f.id] = 1; });      // a fund made void on Disbursements
+  var waitFin = groups.filter(function(g) { return g.status === "REQUESTED" || g.status === "APPROVED"; }).length;
+  return { ok: true, at: fmt_(new Date(), "MMM d, h:mm a"), today: fmt_(new Date(), "yyyy-MM-dd"), plan: c.plan, fin: c.fin, me: bpWho_(c), selfOk: BPLAN_SELF_APPROVE, max: BPLAN_MAX, days: BPLAN_DAYS,
+    containers: c.plan ? bpPlannable_(taken) : [], requests: groups, ledger: bpLedger_(rows, c.plan ? bpShipNow_() : null, voids), dispatchers: c.plan ? bpDispatchers_() : [],
+    waitFin: waitFin, message: message || "" };
+}
+// The board's first answer: the menu and its count (Finance: requests to approve or transfer; the planner: containers to give out)
+function bpBoard_(c) {
+  if (!BUDGET_PLAN_ON || !c) return null;
+  var plan = c.perms.indexOf("bplan") > -1, fin = c.perms.indexOf("finance") > -1;
+  if (!plan && !fin) return null;
+  var n = 0;
+  try {
+    var rows = bpRows_(), seen = {};
+    rows.forEach(function(r) {
+      if (fin && (r.status === "REQUESTED" || r.status === "APPROVED") && !seen[r.req]) { seen[r.req] = 1; n++; }
+      if (plan && !fin && r.status === "TRANSFERRED") n++;
+    });
+  } catch (e) {}
+  return { on: true, plan: plan, fin: fin, n: n };
+}
+function boardBudgetPlan(token) { return bpData_(bpCtx_(token)); }
+// Step 2: the budget request. p = { ids: [shipment ids], note }
+function boardBudgetRequest(token, p) {
+  var c = bpCtx_(token, "plan"), who = bpWho_(c);
+  p = p || {};
+  var seen = {}, ids = (Array.isArray(p.ids) ? p.ids : []).map(function(x) { return clean_(x); }).filter(function(id) { if (!id || seen[id]) return false; seen[id] = 1; return true; });
+  if (!ids.length) throw new Error("Tick the containers of the request.");
+  if (ids.length > BPLAN_MAX) throw new Error("At most " + BPLAN_MAX + " containers in one request.");
+  var res = withLock_(function() {
+    var sh = ownSheet_(BP_SHEET, BP_HEADERS, "#7c2d12"), rows = bpRows_(), taken = bpTaken_(rows), list = bpPlannable_(taken), now = new Date();
+    var pick = ids.map(function(id) {
+      var x = list.filter(function(y) { return y.id === id; })[0];
+      if (!x) throw new Error("A container you ticked is no longer waiting with a trip budget (it was started, taken off, or its budget is gone). Refresh.");
+      if (x.req) throw new Error(x.containerNo + " is already in request " + x.req + ".");
+      return x;
+    });
+    var base = "BR-" + fmt_(now, "yyMMdd-HHmm"), id = base, k = 1;
+    while (rows.some(function(r) { return r.req === id; })) id = base + "-" + (++k);
+    var note = txt_(p.note, 300);
+    pick.forEach(function(x) {
+      var v = BP_HEADERS.map(function() { return ""; });
+      v[BPC["REQUESTED AT"]] = now; v[BPC["REQUEST ID"]] = id; v[BPC["SHIPMENT ID"]] = x.id; v[BPC["CONTAINER NO."]] = x.containerNo; v[BPC["SIZE"]] = x.size; v[BPC["KIND"]] = x.kind;
+      v[BPC["TRIP"]] = x.trip; v[BPC["ROUTE"]] = x.route; v[BPC["CLIENT"]] = x.client; v[BPC["DISPATCH ID"]] = x.dispatchId; v[BPC["BUDGET"]] = x.budget; v[BPC["FIXED EXPENSES"]] = x.fixed;
+      v[BPC["PLANNER"]] = who; v[BPC["NOTE"]] = note; v[BPC["STATUS"]] = "REQUESTED"; v[BPC["STATUS AT"]] = now; v[BPC["UPDATED AT"]] = now;
+      sh.appendRow(v);
+    });
+    return { id: id, n: pick.length, total: r2_(pick.reduce(function(a, x) { return a + x.budget; }, 0)) };
+  });
+  logBoard_(who, "BUDGET REQUEST", res.id + " · " + res.n + " container" + (res.n === 1 ? "" : "s") + " · " + pesoText_(res.total));
+  return bpData_(c, "Budget request " + res.id + " sent to Finance: " + res.n + " container" + (res.n === 1 ? "" : "s") + ", " + pesoText_(res.total) + ".");
+}
+// The rows of one request, under the lock. want: the status every row must have
+function bpReqRows_(id, want) {
+  id = clean_(id);
+  var rows = bpRows_().filter(function(r) { return r.req === id; });
+  if (!rows.length) throw new Error("Request not found. Refresh.");
+  if (want && rows.some(function(r) { return r.status !== want; })) {
+    var st = rows[0].status;
+    throw new Error("Request " + id + " is " + ({ REQUESTED: "waiting for Finance", APPROVED: "approved already", TRANSFERRED: "transferred already", RELEASED: "given out already", REJECTED: "not approved", CANCELLED: "cancelled" }[st] || st.toLowerCase()) + ". Refresh.");
+  }
+  return rows;
+}
+function boardBudgetCancel(token, id) {
+  var c = bpCtx_(token, "plan"), who = bpWho_(c);
+  var rows = withLock_(function() { var rs = bpReqRows_(id, "REQUESTED"), sh = tab_(BP_SHEET), now = new Date(); rs.forEach(function(r) { bpSet_(sh, r.row, { STATUS: "CANCELLED", "STATUS AT": now }); }); return rs; });
+  logBoard_(who, "BUDGET REQUEST CANCELLED", rows[0].req);
+  return bpData_(c, "Request " + rows[0].req + " is cancelled. Its containers can be requested again.");
+}
+// Finance: approve (ok = true) or not (ok = false, with the reason the planner reads)
+function boardBudgetDecide(token, id, ok, reason) {
+  var c = bpCtx_(token, "fin"), who = bpWho_(c), why = clean_(reason);
+  if (!ok && why.length < 3) throw new Error("Type why the request is not approved: the planner reads it.");
+  var rows = withLock_(function() {
+    var rs = bpReqRows_(id, "REQUESTED"), sh = tab_(BP_SHEET), now = new Date();
+    if (ok && !BPLAN_SELF_APPROVE && up_(rs[0].planner) === who) throw new Error("You made this request, so another Finance account approves it (BPLAN_SELF_APPROVE in Code.gs).");
+    rs.forEach(function(r) { bpSet_(sh, r.row, ok ? { STATUS: "APPROVED", "STATUS AT": now, "APPROVED BY": who, "APPROVED AT": now } : { STATUS: "REJECTED", "STATUS AT": now, "APPROVED BY": who, "APPROVED AT": now, "REJECT REASON": txt_(why, 200) }); });
+    return rs;
+  });
+  var tot = r2_(rows.reduce(function(a, r) { return a + r.budget; }, 0));
+  logBoard_(who, ok ? "BUDGET REQUEST APPROVED" : "BUDGET REQUEST NOT APPROVED", rows[0].req + " · " + pesoText_(tot) + (ok ? "" : " · " + why.slice(0, 120)));
+  return bpData_(c, ok ? "Request " + rows[0].req + " is approved (" + pesoText_(tot) + "). Mark it transferred once the money is sent to the planner." : "Request " + rows[0].req + " is not approved. The planner sees why.");
+}
+// Finance: the money of an approved request was sent to the planner. p = { how: BANK|GCASH|CASH|CHECK, ref, date (yyyy-MM-dd), photo }
+function boardBudgetTransferred(token, id, p) {
+  var c = bpCtx_(token, "fin"), who = bpWho_(c);
+  p = p || {};
+  var how = up_(p.how), ref = refClean_(p.ref), now = new Date(), day = moneyDay_(p.date, now);
+  if (!BP_HOW[how]) throw new Error("Choose how the money was sent.");
+  if (how !== "CASH" && ref.length < 4) throw new Error("Type the reference no. of the transfer.");
+  var ph = moneyPhoto_(p.photo, "budget_transfer_" + clean_(id));
+  var rows = withLock_(function() {
+    var rs = bpReqRows_(id, "APPROVED"), sh = tab_(BP_SHEET), t = new Date();
+    rs.forEach(function(r) { bpSet_(sh, r.row, { STATUS: "TRANSFERRED", "STATUS AT": t, "TRANSFERRED BY": who, "TRANSFERRED AT": day, "TRANSFER HOW": how, "TRANSFER REF": ref, "TRANSFER PROOF": ph.url }); });
+    return rs;
+  });
+  var tot = r2_(rows.reduce(function(a, r) { return a + r.budget; }, 0));
+  logBoard_(who, "BUDGET TRANSFERRED", rows[0].req + " · " + pesoText_(tot) + " · " + BP_HOW[how] + (ref ? " · ref " + ref : ""));
+  var out = bpData_(c, pesoText_(tot) + " of request " + rows[0].req + " is marked transferred. It is on the Disbursement tab of the planner, to give to dispatch.");
+  out.warn = ph.warn;
+  return out;
+}
+// Step 4: the planner gives the budget of chosen containers to a dispatcher. p = { keys: ["request id|shipment id"], to, how, ref, note }
+// It is recorded as a fund received by that dispatcher on Disbursements (FROM "Budget planning …"), so dispatch sends the trip budgets from it as before.
+function boardBudgetRelease(token, p) {
+  var c = bpCtx_(token, "plan"), who = bpWho_(c);
+  p = p || {};
+  var keys = (Array.isArray(p.keys) ? p.keys : []).map(function(x) { return clean_(x); }).filter(Boolean), to = up_(p.to), how = up_(p.how), ref = refClean_(p.ref);
+  if (!keys.length) throw new Error("Tick the containers whose budget you give.");
+  if (!to || bpDispatchers_().indexOf(to) < 0) throw new Error("Choose the dispatcher who receives the budget.");
+  if (!BP_HOW[how]) throw new Error("Choose how the budget is given.");
+  if ((how === "GCASH" || how === "BANK") && ref.length < 4) throw new Error("Type the reference no. of the transfer.");
+  var res = withLock_(function() {
+    var rows = bpRows_(), sh = tab_(BP_SHEET), now = new Date();
+    var pick = keys.map(function(k) {
+      var r = rows.filter(function(x) { return x.req + "|" + x.ship === k; })[0];
+      if (!r) throw new Error("A container you ticked is not found. Refresh.");
+      if (r.status !== "TRANSFERRED") throw new Error(r.containerNo + (r.status === "RELEASED" ? " was given out already" : " has no budget transferred by Finance yet") + ". Refresh.");
+      return r;
+    });
+    var amt = r2_(pick.reduce(function(a, r) { return a + r.budget; }, 0)), nos = pick.map(function(r) { return r.containerNo; }), reqs = [];
+    pick.forEach(function(r) { if (reqs.indexOf(r.req) < 0) reqs.push(r.req); });
+    var rid = "BRL-" + fmt_(now, "yyMMdd-HHmmss");
+    var fs = ownSheet_(FUND_SHEET, FUND_HEADERS, "#166534"), fid = "F" + fmt_(now, "yyMMdd-HHmmss") + "-" + (fs.getLastRow() + 1);
+    fs.appendRow([now, fid, to, amt, "Budget planning · " + rid, "", "", txt_("Trip budgets of " + nos.join(", ") + " (" + reqs.join(", ") + ")" + (clean_(p.note) ? " · " + clean_(p.note) : ""), 300), now, who, "", "", ""]);
+    if (ref) fs.getRange(fs.getLastRow(), 6).setNumberFormat("@").setValue(ref);
+    pick.forEach(function(r) { bpSet_(sh, r.row, { STATUS: "RELEASED", "STATUS AT": now, "RELEASED TO": to, "RELEASED AT": now, "RELEASED BY": who, "RELEASE HOW": how, "RELEASE REF": ref, "RELEASE ID": rid, "FUND ID": fid }); });
+    return { rid: rid, fid: fid, amt: amt, n: pick.length };
+  });
+  logBoard_(who, "BUDGET GIVEN TO DISPATCH", res.rid + " · " + to + " · " + pesoText_(res.amt) + " · " + res.n + " container" + (res.n === 1 ? "" : "s") + " · fund " + res.fid);
+  return bpData_(c, pesoText_(res.amt) + " given to " + to + " for " + res.n + " container" + (res.n === 1 ? "" : "s") + ". It is on Disbursements as a fund received by " + to + ".");
+}
+// A release given by mistake: back to "to give out", and its fund received on Disbursements is made void. why: the reason, kept with the fund.
+function boardBudgetReleaseVoid(token, rid, note) {
+  var c = bpCtx_(token, "plan"), who = bpWho_(c), why = clean_(note);
+  if (why.length < 3) throw new Error("Say why the budget is taken back.");
+  var res = withLock_(function() {
+    var rows = bpRows_().filter(function(r) { return r.relId === clean_(rid) && r.status === "RELEASED"; }), sh = tab_(BP_SHEET), now = new Date();
+    if (!rows.length) throw new Error("Not found. Refresh.");
+    var f = fundRows_().filter(function(x) { return x.id === rows[0].fund; })[0];
+    if (f && !f.voided) tab_(FUND_SHEET).getRange(f.row, 11, 1, 3).setValues([["VOID", who, txt_("Taken back on Budget planning: " + why, 200)]]);
+    rows.forEach(function(r) { bpSet_(sh, r.row, { STATUS: "TRANSFERRED", "STATUS AT": now, "RELEASED TO": "", "RELEASED AT": "", "RELEASED BY": "", "RELEASE HOW": "", "RELEASE REF": "", "RELEASE ID": "", "FUND ID": "" }); });
+    return { n: rows.length, amt: r2_(rows.reduce(function(a, r) { return a + r.budget; }, 0)), to: rows[0].relTo, fund: rows[0].fund };
+  });
+  logBoard_(who, "BUDGET TAKEN BACK", clean_(rid) + " · " + res.to + " · " + pesoText_(res.amt) + " · " + why.slice(0, 120));
+  return bpData_(c, pesoText_(res.amt) + " given to " + res.to + " is taken back: the fund " + res.fund + " is void on Disbursements, and the containers are to give out again.");
+}
+function bpHead_(title, sub, logo) {
+  return '<table class="hd"><tr><td>' + (logo ? '<img class="logo" src="' + logo + '" alt="2C">' : '<b>2C CRYSTAL TRUCKING</b>') + '</td><td style="text-align:right"><h1>' + hx_(title) + '</h1>' +
+    sub.map(function(s) { return '<div class="sub">' + hx_(s) + '</div>'; }).join("") + '</td></tr></table>';
+}
+var BP_PDF_CSS = "@page{size:A4 landscape;margin:10mm}.sig td{border:0;padding-top:34px;width:33%}.sig span{display:block;border-top:1px solid #0f172a;margin-right:24px;padding-top:3px}.sig i{display:block;font-style:normal;color:#475569}" +
+  ".st{display:inline-block;border:1.5px solid #991b1b;color:#991b1b;font-weight:bold;padding:2px 8px;border-radius:4px;font-size:10px}";
+// The budget request as a PDF: its containers and their budgets, for Finance
+function boardBudgetRequestPdf(token, id) {
+  var c = bpCtx_(token), who = bpWho_(c), g = bpGroups_(bpRows_()).filter(function(x) { return x.id === clean_(id); })[0];
+  if (!g) throw new Error("Request not found. Refresh.");
+  var logo = logoDataUri_(), cell = function(v) { return '<td class="n">' + pesoText_(v) + '</td>'; };
+  var words = { REQUESTED: "WAITING FOR FINANCE", APPROVED: "APPROVED", TRANSFERRED: "TRANSFERRED", RELEASED: "GIVEN TO DISPATCH", REJECTED: "NOT APPROVED", CANCELLED: "CANCELLED" };
+  var html = '<html><head><meta charset="utf-8"><style>' + TRIPS_PDF_CSS + BP_PDF_CSS + '</style></head><body>' +
+    bpHead_("BUDGET REQUEST", [g.id + " · " + g.at, "Prepared by " + g.planner, "Made " + fmt_(new Date(), "MMM d, yyyy h:mm a") + " by " + who], logo) +
+    '<p><span class="st">' + hx_(words[g.status] || g.status) + '</span>' + (g.apBy ? ' &nbsp; ' + (g.status === "REJECTED" ? 'Not approved by ' : 'Approved by ') + hx_(g.apBy) + ' · ' + hx_(g.apAt) : '') +
+    (g.trAt ? ' &nbsp; Transferred ' + hx_(g.trAt) + ' · ' + hx_(g.trHow) + (g.trRef ? ' · ref ' + hx_(g.trRef) : '') : '') + (g.why ? '<br>Why: ' + hx_(g.why) : '') + (g.note ? '<br>Note: ' + hx_(g.note) : '') + '</p>' +
+    '<h2>Containers</h2><table><tr><th>#</th><th>Container</th><th>Size</th><th>Trip</th><th>From → to</th><th>Client</th><th class="n">Fixed expenses (part of it)</th><th class="n">Trip budget</th></tr>' +
+    g.containers.map(function(x, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + hx_(x.containerNo) + '</b></td><td>' + hx_(x.size ? x.size + "'" : "") + '</td><td>' + hx_(x.trip) + '</td><td>' + hx_(x.route) + '</td><td>' + hx_(x.client) + '</td>' + cell(x.fixed) + cell(x.budget) + '</tr>'; }).join("") +
+    '<tr class="tot"><td colspan="7">TOTAL · ' + g.n + ' container' + (g.n === 1 ? '' : 's') + '</td>' + cell(g.total) + '</tr></table>' +
+    '<table class="sig"><tr><td><span>Prepared by<i>' + hx_(g.planner) + '</i></span></td><td><span>Checked by</span></td><td><span>Approved by (Finance)' + (g.apBy && g.status !== "REJECTED" ? '<i>' + hx_(g.apBy) + '</i>' : '') + '</span></td></tr></table>' +
+    '<p class="mut">The trip budget of each container is the one the system gives it: the rate matrix of its movement, or the budget set on Shipments. From the 2C Driver Portal.</p></body></html>';
+  var fname = "2C_Budget_request_" + g.id;
+  logBoard_(who, "BUDGET REQUEST PDF", g.id);
+  return { fileName: fname + ".pdf", contentType: "application/pdf", base64: Utilities.base64Encode(htmlPdf_(html, fname).getBytes()) };
+}
+// Step 5: the liquidation of a request: received from Finance, given to each dispatcher, the trip budgets dispatch sent the drivers for those containers, what is left
+function bpLiq_(id) {
+  var rows = bpRows_().filter(function(r) { return r.req === clean_(id) && (r.status === "TRANSFERRED" || r.status === "RELEASED"); });
+  if (!rows.length) throw new Error("Request " + clean_(id) + " has nothing transferred yet, so there is nothing to liquidate.");
+  var disb = disbRows_(4000).filter(function(d) { return !d.voided && !d.plan && d.purpose === "TRIP BUDGET"; }), used = {}, dOf = {};
+  shipRows_().forEach(function(s) { dOf[s.id] = s.dispatchId; });      // the trip each container is on now
+  var lines = rows.map(function(r) {
+    var since = r.relAt ? r.relAt.getTime() - 86400000 : Infinity, did = dOf[r.ship] || r.dispatchId, key = did ? "DISPATCH:" + did : "";
+    // a trip budget recorded for that container; one recorded for its trip without a container counts once (the first container of that trip)
+    var sent = disb.filter(function(d) {
+      var k = d.id || "row" + d.row;
+      if (used[k] || d.recMs < since || !(d.cont ? d.cont === r.containerNo : !!key && d.trip === key)) return false;
+      used[k] = 1; return true;
+    });
+    return { containerNo: r.containerNo, size: r.size, trip: r.trip, route: r.route, client: r.client, budget: r.budget, status: r.status, to: r.relTo, at: when_(r.relAt), how: BP_HOW[r.relHow] || r.relHow, ref: r.relRef, relId: r.relId,
+      sent: r2_(sent.reduce(function(a, d) { return a + d.amount; }, 0)), drivers: sent.map(function(d) { return d.name; }).filter(function(n, i, a) { return a.indexOf(n) === i; }).join(", ") };
+  });
+  var tin = r2_(rows.reduce(function(a, r) { return a + r.budget; }, 0)), gave = r2_(lines.filter(function(l) { return l.status === "RELEASED"; }).reduce(function(a, l) { return a + l.budget; }, 0));
+  var sent = r2_(lines.reduce(function(a, l) { return a + l.sent; }, 0)), f = rows[0];
+  return { id: f.req, planner: f.planner, apBy: f.apBy, trAt: when_(f.trAt), trBy: f.trBy, trHow: BP_HOW[f.trHow] || f.trHow, trRef: f.trRef, lines: lines, totalIn: tin, gave: gave, left: r2_(tin - gave), sent: sent };
+}
+function boardBudgetLiquidationPdf(token, id) {
+  var c = bpCtx_(token), who = bpWho_(c), q = bpLiq_(id), logo = logoDataUri_(), cell = function(v) { return '<td class="n">' + (v === "" ? "" : pesoText_(v)) + '</td>'; };
+  var html = '<html><head><meta charset="utf-8"><style>' + TRIPS_PDF_CSS + BP_PDF_CSS + '</style></head><body>' +
+    bpHead_("LIQUIDATION · BUDGET PLANNING", [q.id + " · planner " + q.planner, "Made " + fmt_(new Date(), "MMM d, yyyy h:mm a") + " by " + who], logo) +
+    '<h2>Summary</h2><table><tr><th class="n">Received from Finance</th><th class="n">Given to dispatch</th><th class="n">Not given out yet</th><th class="n">Trip budgets sent to the drivers (Disbursements)</th></tr>' +
+    '<tr class="tot">' + cell(q.totalIn) + cell(q.gave) + cell(q.left) + cell(q.sent) + '</tr></table>' +
+    '<p>Received ' + hx_(q.trAt) + ' · ' + hx_(q.trHow) + (q.trRef ? ' · ref ' + hx_(q.trRef) : '') + (q.trBy ? ' · marked by ' + hx_(q.trBy) : '') + (q.apBy ? ' · approved by ' + hx_(q.apBy) : '') + '</p>' +
+    '<h2>Each container</h2><table><tr><th>Container</th><th>Trip</th><th>From → to</th><th>Client</th><th class="n">Budget</th><th>Given to</th><th>When</th><th>How · ref no.</th><th class="n">Sent to the driver</th><th>Driver</th></tr>' +
+    q.lines.map(function(l) {
+      return '<tr><td><b>' + hx_(l.containerNo) + '</b>' + (l.size ? ' · ' + hx_(l.size) + "'" : '') + '</td><td>' + hx_(l.trip) + '</td><td>' + hx_(l.route) + '</td><td>' + hx_(l.client) + '</td>' + cell(l.budget) +
+        '<td>' + (l.status === "RELEASED" ? hx_(l.to) : '<span class="mut">not given out yet</span>') + '</td><td>' + hx_(l.at) + '</td><td>' + hx_([l.how, l.ref].filter(Boolean).join(" · ")) + '</td>' +
+        cell(l.sent || "") + '<td>' + hx_(l.drivers) + '</td></tr>';
+    }).join("") + '<tr class="tot"><td colspan="4">TOTAL</td>' + cell(q.totalIn) + '<td colspan="3">Given to dispatch ' + pesoText_(q.gave) + '</td>' + cell(q.sent) + '<td></td></tr></table>' +
+    '<table class="sig"><tr><td><span>Prepared by<i>' + hx_(q.planner) + '</i></span></td><td><span>Checked by</span></td><td><span>Approved by (Finance)' + (q.apBy ? '<i>' + hx_(q.apBy) + '</i>' : '') + '</span></td></tr></table>' +
+    '<p class="mut">"Sent to the driver" adds the trip budgets of Disbursements for that container, or for its trip, from the day before it was given to dispatch (void entries left out). From the 2C Driver Portal.</p></body></html>';
+  var fname = "2C_Liquidation_" + q.id;
+  logBoard_(who, "BUDGET LIQUIDATION PDF", q.id);
+  return { fileName: fname + ".pdf", contentType: "application/pdf", base64: Utilities.base64Encode(htmlPdf_(html, fname).getBytes()), liq: q };
+}
+// The liquidation on screen (same figures as the PDF)
+function boardBudgetLiquidation(token, id) { bpCtx_(token); return bpLiq_(id); }
 
 /* ---- the receipt reader: amount, date and reference number from the photo of a GCash or bank receipt ---- */
 var RCPT_MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
