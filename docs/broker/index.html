@@ -38,7 +38,7 @@
 <div id="splash"><img src="../icons/2c-broker-512.png" alt="" width="120" height="120"><b>2C Broker</b><span id="msg">Opening 2C Broker…</span><a id="direct" href="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=track&as=broker" hidden>Open directly</a></div>
 <script>
 (function () {
-  var T = {"going": "Opening 2C Broker…", "slow": "Taking long. Check the internet, or open it directly:", "offline": "No internet. Try again when connected.", "direct": "Open directly", "install": "Install 2C Broker on this device", "installBtn": "Install", "ios": "To install: tap Share (⬆︎), then Add to Home Screen.", "inapp": "Works better in Chrome.", "chrome": "Open in Chrome", "close": "Close"}, ID = "2c-broker", ua = navigator.userAgent || "";
+  var T = {"going": "Opening 2C Broker…", "updating": "Opening the new version of 2C Broker…", "slow": "Taking long. Check the internet, or open it directly:", "offline": "No internet. Try again when connected.", "direct": "Open directly", "install": "Install 2C Broker on this device", "installBtn": "Install", "ios": "To install: tap Share (⬆︎), then Add to Home Screen.", "inapp": "Works better in Chrome.", "chrome": "Open in Chrome", "close": "Close"}, ID = "2c-broker", ua = navigator.userAgent || "";
   var $ = function (id) { return document.getElementById(id); };
   var mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
@@ -46,6 +46,15 @@
   var loaded = false;
   $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
   setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
+  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
+  window.addEventListener("message", function (e) {
+    var d = e.data, h = "";
+    try { h = new URL(e.origin).hostname; } catch (x) {}
+    if (!d || d.type !== "2c-reload" || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=track&as=broker&pwa=1";
+    loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
+    $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
+  });
   // installable: the service worker keeps this page and the icons
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(function () {});
   // the bar: install, the steps on an iPhone, or Chrome inside another app

@@ -170,6 +170,16 @@ var POR_PAY_HOLD = false;                 // true → a move is left out of the 
 var POR_PHOTO_REQUIRED = false;           // at least one photo of the returned papers. false (since December 12): the receiver's name and signature are enough
 var POR_PHOTO_FIELD = false;              // the Proof of Return asks for photos of the papers at all. false (since December 12): no photo field, the receiver types
                                           // the name and signs on the phone
+// update 74 (MANU, Dec 14: "name should be drop down from office staffs from the system and position should be what the position from the system"):
+// the receiver of a Proof of Return / Pick-up is picked from the office accounts (the USERS tab). The position is the POSITION column of the USERS
+// tab when it has one, else the POSITION in MANPOWER of the same name, else the account type. false = the receiver's name is typed, as before.
+var POR_RECEIVER_LIST = true;
+// update 74 (MANU: "only the receiver can confirm receipt"): on Confirm trips only the office account picked as the receiver on the trip's Proof of
+// Return / Pick-up may press EIR received for it. A trip without one (no hand-over yet, a receiver typed by an older app) stays as before.
+var POR_RECEIVER_ONLY = true;
+// update 74 (MANU: "Proof of return is for Empty Return / Proof of Pick-up is for Pick-Up loaded"): the hand-over of a trip that carried an empty
+// is the Proof of Return; of a trip that carried a loaded container, the Proof of Pick-up. The driver app keeps them apart. false = one name.
+var POR_PICKUP_NAME = true;
 var POR_DOCS = ["Pirmadong DR / delivery receipt", "EIR", "Gate pass", "Trip ticket", "Resibo (toll, parking, iba pa)"];
 var POR_EIR_PROOFS = false;               // (false since December 12: "no need to upload photo of eir") the EIR proofs of a trip. An Outgoing trip (an empty from the yard to a port or a CY) and an Incoming trip (a loaded
                                           // container from a port to the yard) ask for the photos of POR_PROOFS, with no signature. false → every trip is handed over as before
@@ -231,14 +241,33 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 73;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 74;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
+// update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
+// (a new version was deployed while the app was open) updates itself: "Updating the system…" with its steps, then "The system is updated" with
+// what is new. false = no pop-up; the page stays as it is until it is opened again.
+var UPDATE_POPUP = true;
 var VERSION_NOTES = true;                 // the version number at the top of the driver app and the office board; a tap opens what each version added
                                           // (APP_CHANGES, newest first). false → no number and no pop-up
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 74, date: "Dec 14, 2026",
+    o: ["Budget not received: when a driver presses \"Wala akong natatanggap na budget\", a pop-up stays on the board of dispatch and the money accounts until someone presses Budget sent (it can record the budget sent again in Disbursements and reverse the earlier entry). The driver's trip is on hold until the driver confirms the budget.",
+        "Disbursements: a trip budget the driver did not receive is marked NOT RECEIVED, with a Reverse button.",
+        "Wrong container: when the photo of the container shows another number than the assigned one, the driver cannot go on and reports \"Mali ang container na naipatong sa akin\". A pop-up on the board asks dispatch: the right container will be given, go on with the container on the photo, or the photo was misread.",
+        "Planning: tabs Plan, Status, Done and Cancelled. Status lists the trips the drivers started, each with every status the driver sent after it and when.",
+        "Chassis: the Chassis screen and the driver app ask for the chassis plate number.",
+        "Proof of Return (an empty return) and Proof of Pick-up (a loaded pick-up): the driver picks the receiver from the office staff and the position comes from the system. On Confirm trips only that receiver can press EIR received.",
+        "New version: when a new version is deployed while the board is open, it updates itself (Updating the system…), then shows what is new. The version beside the title shows whether the page and the server are on the same version."],
+    d: ["May pop-up na may detalye kapag may bagong byahe mula sa opisina.",
+        "Litrato: diretsong bumubukas ang camera. Pagkakuha, makikita ang litrato: Gamitin, Kunan ulit, o Pumili sa gallery.",
+        "Kapag iba ang container no. sa litrato kaysa sa naka-assign: hindi puwedeng ituloy. Pindutin ang \"Mali ang container na naipatong sa akin\" at hintayin ang sagot ng dispatch.",
+        "Chassis plate no. na lang ang tinatanong (plate number ng chassis).",
+        "\"Wala akong natatanggap na budget\": naipapaalam sa opisina; naka-hold ang byahe hanggang maipadala ang budget at makumpirma mo.",
+        "Proof of Return para sa Empty Return, Proof of Pick-up para sa Pick-up loaded. Piliin ang tumanggap sa listahan ng office staff; kusang lalabas ang posisyon.",
+        "Bagong version: kusang nag-a-update ang app (Ina-update ang system…) at ipinapakita ang mga bago."] },
   { v: 73, date: "Dec 14, 2026",
     o: ["2C Shipper: a client keeps the addresses of its warehouses (Warehouses tab) and chooses, for each of its containers, the warehouse it is delivered to, until the delivery leaves the pick-up. Its loaded containers that wait at the port or in the yard are on its page too. The address shows on Shipments, on the Dispatch form and on the driver's delivery card.",
         "2C Broker and 2C Shipper: the count tiles are filters (All, At the port, Scheduled, At the pick-up, On the way, At the destination, Done).",
@@ -412,6 +441,18 @@ var CA_GCASH_PHOTO = true;                // Approving a cash advance as sent by
                                           // kept as proof and sent to the driver as a message.
 var BUDGET_GCASH_PHOTO = true;            // Send budget by GCash asks for the photo of the transaction: the amount and the reference no. are read from it.
 // The driver confirms how much of a trip budget was received
+var BUDGET_NOT_RECEIVED = true;           // update 74: "Wala akong natatanggap na budget": the driver tells the office, the board shows a pop-up to dispatch and the money
+                                          // accounts until someone presses Budget sent, and the driver's trip is locked until the driver confirms the budget sent (tab DRIVER FLAGS)
+var WRONG_CONTAINER = true;               // update 74: the photo of the container shows another number than the assigned one: the driver cannot save Container Out and
+                                          // reports "Mali ang container na naipatong sa akin"; the board shows a pop-up to dispatch, who answers (swap, use it, photo misread)
+var FLAG_VIBER = true;                    // both are also posted to the Viber group (when Viber is set up)
+var FLAG_SHEET = "DRIVER FLAGS";
+var FLAG_HEADERS = ["AT", "FLAG ID", "KIND", "DRIVER", "PLATE", "DISPATCH ID", "TRIP ID", "CONTAINER NO.", "READ FROM PHOTO", "AMOUNT", "PHOTO", "DRIVER NOTE", "STATUS",
+  "ANSWERED BY", "ANSWERED AT", "OFFICE NOTE", "SENT AMOUNT", "METHOD", "REF NO", "NEW DISBURSEMENT", "REVERSED", "CLOSED AT", "ROUTE", "RELEASED"];
+var FLAG_TAIL_ROWS = 1500;                // the portal reads this many last rows of DRIVER FLAGS
+var NEW_TRIP_POPUP = true;                // update 74: a new trip from the office opens a pop-up with its details on the driver's phone (once per trip)
+var PHOTO_CAMERA_FIRST = true;            // update 74: a photo button opens the camera at once; then a preview: use it, take it again, or "Pumili sa gallery"
+var PLAN_HISTORY_DAYS = 3;                // update 74: Planning also lists the trips started (with the driver's statuses), done and cancelled in the last days; 0 = only the plan
 var BUDGET_CONFIRM_ON = true;             // a trip budget that Disbursements released is confirmed by its driver in the app, with the amount received. false = nobody is asked
 var BUDGET_CONFIRM_START = "";            // "" = the budgets recorded after this version is first opened (kept in Script Property BUDGET_CONFIRM_START). Or a day: "2026-12-09"
 var BUDGET_CONFIRM_DAYS = 14;             // the app asks for a budget that is not confirmed for this many days; after that it only shows as not confirmed on the board
@@ -598,7 +639,7 @@ var PAYROLL_HEADERS = ["WEEK", "WEEK START", "DRIVER", "ID NUMBER", "MOVES", "MO
 // Papers of finished trips handed back to the office (signed DR, EIR, gate pass …). One row per hand-over; PDF = details, signature and photos.
 var POR_SHEET = "PROOF OF RETURN";
 var POR_HEADERS = ["TIMESTAMP", "REF", "RETURN DATE", "DRIVER", "ID NUMBER", "PLATE", "TRIP IDS", "CONTAINERS", "DOCUMENTS", "DOC NUMBERS", "RECEIVED BY",
-  "RECEIVER POSITION", "NOTES", "PDF", "PHOTOS", "LATITUDE", "LONGITUDE", "MAP", "KIND", "PROOFS"];
+  "RECEIVER POSITION", "NOTES", "PDF", "PHOTOS", "LATITUDE", "LONGITUDE", "MAP", "KIND", "PROOFS", "RECEIVER USER", "TITLE"];      // update 74: the office account of the receiver, Proof of Return / Proof of Pick-up
 
 // Finished trips that dispatch confirmed when their EIR came in. One row per confirmation. A confirmation that was undone stays, marked UNDONE.
 // PENALTY: empty = none · an amount · 0 = a penalty whose amount is not known yet (PENALTY NOTE says what for).
@@ -678,6 +719,7 @@ var BELL_KINDS = {
   CASH:     { group: "MONEY",    perm: "money", go: "ca" },
   WALLET:   { group: "MONEY",    perm: "money", go: "payroll" },
   BUDGET:   { group: "MONEY",    perm: "money", go: "disb" },      // a driver confirmed how much of a trip budget was received
+  CONTAINER: { group: "TRIPS",   perm: "dispatch", go: "plan" },   // update 74: a driver reports that a wrong container was loaded
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
   ACCOUNT:  { group: "PROFILE",  perm: "",      go: "" },
@@ -832,7 +874,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [CONFIRM_SHEET, CONFIRM_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -2092,6 +2134,7 @@ function initData_() {
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
     places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -6044,7 +6087,7 @@ function porRows_() {             // every hand-over, oldest first
     if (!clean_(v[1])) return;
     out.push({ row: i + 2, at: when_(v[0]), ms: ms_(v[0]), ref: clean_(v[1]), returnDate: v[2] instanceof Date ? fmt_(v[2], "MMM d, yyyy") : clean_(v[2]), driver: clean_(v[3]), idNo: clean_(v[4]),
       plate: clean_(v[5]), tripIds: clean_(v[6]).split(/\s*,\s*/).filter(Boolean), containers: clean_(v[7]), documents: clean_(v[8]), docNumbers: clean_(v[9]), receivedBy: clean_(v[10]),
-      position: clean_(v[11]), notes: clean_(v[12]), pdf: clean_(v[13]), photos: Number(v[14]) || 0, map: clean_(v[17]), kind: up_(v[18]), proofs: clean_(v[19]) });
+      position: clean_(v[11]), notes: clean_(v[12]), pdf: clean_(v[13]), photos: Number(v[14]) || 0, map: clean_(v[17]), kind: up_(v[18]), proofs: clean_(v[19]), receiverUser: clean_(v[20]), title: clean_(v[21]) });
   });
   return out;
 }
@@ -6052,7 +6095,7 @@ function porRows_() {             // every hand-over, oldest first
 function porTrips_() {
   if (porMemo_) return porMemo_;
   var map = {};
-  porRows_().forEach(function(r) { r.tripIds.forEach(function(id) { if (!map[id]) map[id] = { ms: r.ms, ref: r.ref }; }); });
+  porRows_().forEach(function(r) { r.tripIds.forEach(function(id) { if (!map[id]) map[id] = { ms: r.ms, ref: r.ref, receiverUser: r.receiverUser || "", receivedBy: r.receivedBy, title: r.title || "" }; }); });
   return (porMemo_ = map);
 }
 // The EIR proofs a finished trip asks for: "OUTGOING" (an empty from the yard to a port or a CY), "INCOMING" (a loaded container from a port
@@ -6119,7 +6162,37 @@ function porWaiting_(statusVals, name) {      // finished trips whose papers are
 }
 function porOut_(r) {
   return { ref: r.ref, at: r.at, returnDate: r.returnDate, driver: r.driver, plate: r.plate, trips: r.tripIds.length, containers: r.containers, documents: r.documents, docNumbers: r.docNumbers,
-    receivedBy: r.receivedBy, position: r.position, notes: r.notes, photos: r.photos, hasPdf: !!fileId_(r.pdf), map: r.map, kind: r.kind || "", proofs: r.proofs || "" };
+    receivedBy: r.receivedBy, position: r.position, notes: r.notes, photos: r.photos, hasPdf: !!fileId_(r.pdf), map: r.map, kind: r.kind || "", proofs: r.proofs || "", receiverUser: r.receiverUser || "", title: r.title || porTitle_(null) };
+}
+// update 74: "Proof of Return" (the trips carried an empty), "Proof of Pick-up" (a loaded container), both names for a mix. trips null = the plain name
+function porTitle_(trips) {
+  if (!POR_PICKUP_NAME || !trips) return "Proof of Return";
+  var kinds = {};
+  trips.forEach(function(t) { var c = TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : ""; kinds[c === "LOADED" ? "L" : "E"] = 1; });
+  return kinds.L && kinds.E ? "Proof of Return / Pick-up" : kinds.L ? "Proof of Pick-up" : "Proof of Return";
+}
+// update 74: the office staff a driver picks as the receiver: [{ user, name, position }] by name. [] when POR_RECEIVER_LIST is off or no account
+function porStaff_() {
+  if (!POR_RECEIVER_LIST) return [];
+  var roles = officeRoles_(), pos = {}, out = [];
+  try { loadManpower_(db_()).people.forEach(function(x) { if (x.name && x.position && !pos[up_(x.name)]) pos[up_(x.name)] = clean_(x.position); }); } catch (e) {}
+  Object.keys(roles).forEach(function(k) {
+    var u = roles[k], name = clean_(u.nick || u.user);
+    if (!name) return;
+    out.push({ user: u.user, name: up_(name), position: clean_(u.position) || pos[up_(name)] || pos[up_(u.user)] || (u.accounts || []).join(" / ") || "Office staff" });
+  });
+  return out.sort(function(a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+}
+// The receiver a hand-over names: p.receiverUser must be on the list. An older app types the name: the account of that name, else null (kept as typed)
+function porReceiver_(p) {
+  var staff = porStaff_(), ru = clean_(p.receiverUser).toLowerCase(), byName = up_(p.receivedBy);
+  if (!staff.length) return null;
+  if (ru) {
+    var hit = staff.filter(function(x) { return x.user.toLowerCase() === ru; })[0];
+    if (!hit) throw new Error("Piliin sa listahan ng office staff ang tumanggap.");
+    return hit;
+  }
+  return byName ? staff.filter(function(x) { return x.name === byName; })[0] || null : null;
 }
 // Called by Aking Byahe: the trips whose papers are still out, and the driver's own hand-overs
 function getMyReturns(token) {
@@ -6127,6 +6200,7 @@ function getMyReturns(token) {
   if (!POR_ON) return { on: false, pending: [], done: [] };
   return { on: true, hold: POR_PAY_HOLD, docs: POR_DOCS, photoRequired: POR_PHOTO_FIELD && POR_PHOTO_REQUIRED, photoField: !!POR_PHOTO_FIELD, pending: porWaiting_(statusVals_(db_(), 6000), name).slice(0, 60),
     proofs: POR_EIR_PROOFS ? { OUTGOING: porProofs_("OUTGOING"), INCOMING: porProofs_("INCOMING") } : null,
+    staff: porStaff_(), pickupName: POR_PICKUP_NAME,      // update 74: the receiver is picked from the office staff; Proof of Return / Proof of Pick-up
     done: porRows_().filter(function(r) { return r.driver === name; }).slice(-20).reverse().map(porOut_) };
 }
 // p = { token, qid, returnDate, tripIds [], documents [], docNumbers, receivedBy, receiverPosition, notes, photos (how many), pdf: { data }, lat, lon }
@@ -6145,6 +6219,8 @@ function recordProofOfReturn(p) {
   if (eir && ids.length !== 1) throw new Error("Isang byahe lang ang bawat set ng EIR proof.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Kailangan ang petsa ng pagbalik.");
   if (!eir && !docs.length) throw new Error("Piliin kung anong dokumento ang ibinalik.");
+  var rcv = eir ? null : porReceiver_(p);      // update 74: the office account picked as the receiver (POR_RECEIVER_LIST)
+  if (rcv) { p.receivedBy = rcv.name; p.receiverPosition = rcv.position; }
   if (!eir && clean_(p.receivedBy).length < 2) throw new Error("Kailangan ang pangalan ng tumanggap.");
   if (!eir && POR_PHOTO_FIELD && POR_PHOTO_REQUIRED && !(Number(p.photos) > 0)) throw new Error("Kailangan ng litrato ng mga dokumento.");
   var data = clean_(p.pdf && p.pdf.data).replace(/^data:application\/pdf;base64,/, "");
@@ -6192,12 +6268,12 @@ function recordProofOfReturn(p) {
     sh.appendRow([clientTime_(p.at) || now, ref, day, name, person ? person.idNo : "", plate, left.map(function(t) { return t.tripId; }).join(", "),
       left.map(function(t) { return t.containerNo; }).filter(Boolean).join(", "), docs.join(", ").slice(0, 400), (eir ? eirNos.join(", ") : clean_(p.docNumbers)).slice(0, 200), eir ? "" : up_(p.receivedBy).slice(0, 80),
       eir ? "" : clean_(p.receiverPosition).slice(0, 80), clean_(p.notes).slice(0, 400), url, Number(p.photos) || 0, geo ? Number(p.lat) : "", geo ? Number(p.lon) : "",
-      geo ? "https://maps.google.com/?q=" + Number(p.lat) + "," + Number(p.lon) : "", kind, proofText]);
+      geo ? "https://maps.google.com/?q=" + Number(p.lat) + "," + Number(p.lon) : "", kind, proofText, rcv ? rcv.user : "", eir ? "" : porTitle_(left)]);
     sh.getRange(sh.getLastRow(), 3).setNumberFormat("@").setValue(day);
     porMemo_ = null;
     logDriver_(name, plate, "RETURN", eir ? "Proof of return " + ref + " · EIR proofs of an " + (kind === "INCOMING" ? "Incoming" : "Outgoing") + " trip" + (left[0].containerNo ? " · " + left[0].containerNo : "") + " · " + proofText
-      : "Proof of return " + ref + " · the papers of " + left.length + " trip" + (left.length === 1 ? "" : "s") + (clean_(p.receivedBy) ? " · received by " + up_(p.receivedBy).slice(0, 60) : ""), ref);
-    var res = { ok: true, ref: ref, trips: left.length, message: "Na-save ang Proof of Return." };
+      : porTitle_(left) + " " + ref + " · the papers of " + left.length + " trip" + (left.length === 1 ? "" : "s") + (clean_(p.receivedBy) ? " · received by " + up_(p.receivedBy).slice(0, 60) : ""), ref);
+    var res = { ok: true, ref: ref, trips: left.length, title: eir ? "" : porTitle_(left), message: "Na-save ang " + (eir ? "Proof of Return" : porTitle_(left)) + "." };
     markSent_(p.qid, res);
     return res;
   });
@@ -6447,7 +6523,7 @@ function dispatchObj_(r, row) {
     createdAt: ts instanceof Date ? fmt_(ts, "MMM d, h:mm a") : clean_(ts),
     order: planOrder_(r[DC["PLAN ORDER"]]), shownMs: sh instanceof Date ? sh.getTime() : (clean_(sh) ? 1 : 0), shownAt: when_(sh),
     budgetAsked: Number(num_(r[DC["BUDGET ASKED"]])) || 0, budgetSaid: /^(YES|NO)$/.test(up_(r[DC["DRIVER BUDGET"]])) ? up_(r[DC["DRIVER BUDGET"]]) : "",
-    tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]) };
+    tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]), updatedMs: ms_(r[DC["UPDATED AT"]]) };
 }
 // PLAN ORDER as a number, or "" when the cell is empty or holds something else
 function planOrder_(v) { var t = clean_(v); return t === "" || !isFinite(Number(t)) || Number(t) < 0 ? "" : Number(t); }
@@ -6671,7 +6747,24 @@ function planBoard_(dAll, ft, m) {
       cont: cont, items: q.items.map(item) };
   });
   dAll.forEach(function(d) { delete d.ride; });
-  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId };
+  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft) };
+}
+// update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): the trips the drivers started, with
+// every status sent after the start, and the trips done and cancelled in the last PLAN_HISTORY_DAYS days, newest first
+function planHist_(dAll, ft) {
+  if (!(PLAN_HISTORY_DAYS > 0)) return null;
+  var since = Date.now() - PLAN_HISTORY_DAYS * 86400000, out = { days: PLAN_HISTORY_DAYS, started: [], done: [], cancelled: [] };
+  dAll.forEach(function(d) {
+    var k = d.status === "ACCEPTED" ? "started" : d.status === "DONE" ? "done" : d.status === "CANCELLED" ? "cancelled" : "";
+    var ms = d.updatedMs || d.createdMs;
+    if (!k || !TRIP_TYPES[d.tripType] || (ms && ms < since && k !== "started") || (k === "started" && ms && ms < since - 7 * 86400000)) return;
+    var steps = d.tripId && ft && ft.tripSteps ? ft.tripSteps[d.tripId] || [] : [], last = steps.length ? steps[steps.length - 1] : null;
+    out[k].push({ id: d.id, driver: d.driver, plate: d.plate, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2,
+      containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, shippingLine: d.shippingLine, notes: d.notes, createdAt: d.createdAt, createdBy: d.createdBy,
+      tripId: d.tripId, ms: ms, at: ms ? fmt_(new Date(ms), "MMM d, h:mm a") : "", now: last ? last.s : "", nowAt: last ? last.at : "", steps: steps.slice(-14).map(function(x) { return { s: x.s, at: x.at }; }) });
+  });
+  ["started", "done", "cancelled"].forEach(function(k) { out[k].sort(function(a, b) { return b.ms - a.ms; }); out[k] = out[k].slice(0, 60); });
+  return out;
 }
 // The office changes the line of a driver. how: "UP" = one place earlier, "DOWN" = one place later, "NOW" = show it to the driver now (first in line, whatever the driver is doing)
 function planChange_(who, id, how) {
@@ -6721,7 +6814,10 @@ function boardPlanShow(token, id) { return planChange_(needOffice_(token, "dispa
 // running: the trip of a double transaction the driver is on now (the Status tab says which part it is).
 function getInbox(token, plate) {
   var name = needUser_(token), list = dispatchList_();
-  return { dispatch: inboxItems_(name, plate, list), running: inboxRunning_(name, plate, list), unread: chatUnread_(name), budgets: budgetConfirmOn_() ? budgetsBrief_(name) : null };
+  return { dispatch: inboxItems_(name, plate, list), running: inboxRunning_(name, plate, list), unread: chatUnread_(name), budgets: budgetConfirmOn_() ? budgetsBrief_(name) : null,
+    flags: driverFlags_(name),      // update 74: the budget follow-ups and wrong container reports of the driver
+    build: APP_BUILD,      // update 74: the version of the server, so an open app hears of a new version soon
+    budgetNo: flagOn_("BUDGET") ? list.filter(function(d) { return d.status === "ACCEPTED" && d.tripId && d.budgetSaid === "NO" && (d.driver === name || sameName_(d.driver, name)); }).map(function(d) { return d.tripId; }) : [] };      // trips started with "Hindi ko pa natatanggap"
 }
 // The pick-up loaded beside the return on the card: with its own budget lines (BUDGET_USE_PER_CONTAINER, update 69)
 function pairBrief_(o, withUse, memo) {
@@ -6796,6 +6892,13 @@ function notifications_(token, plate) {
     if (!budgetConfirmOn_()) return;
     budgetsBrief_(name).waiting.forEach(function(b) {
       add("BUDGET", true, "Kumpirmahin ang natanggap na budget", pesoText_(b.amount) + (b.method === "CASH" ? " · cash" : b.method === "GCASH" ? " · GCash" : "") + (b.dest ? " · para sa " + b.dest : "") + " · " + b.date, b.ms, "status", b.id);
+    });
+  });
+  part(function() {          // update 74: the budget sent again after "Wala akong natatanggap na budget", and the answers of dispatch to a wrong container
+    driverFlags_(name).forEach(function(f) {
+      if (f.kind === "BUDGET" && f.status === "SENT") add("FLAG", true, "Kumpirmahin: ipinadala ulit ang budget", pesoText_(f.sent || f.amount) + (f.method === "CASH" ? " · cash" : f.method === "GCASH" ? " · GCash" : "") + (f.route ? " · " + f.route : ""), f.byMs || f.ms, "status", f.id);
+      else if (f.kind === "BUDGET" && f.status === "OPEN") add("FLAG", false, "Hinihintay ang budget mula sa opisina", "Naka-hold ang byahe" + (f.route ? " · " + f.route : ""), f.ms, "status", f.id);
+      else if (f.kind === "CONTAINER" && f.status !== "OPEN") add("FLAG", false, "Sagot ng dispatch sa container", f.status === "SWAP" ? "Papalitan: ang tamang container ay " + f.containerNo : f.status === "USE" ? "Ituloy gamit ang " + (f.read || "container sa litrato") : "Tama ang naka-assign (" + f.containerNo + ")", f.ms, "status", f.id);
     });
   });
   part(function() {          // papers of finished trips that are not handed in yet
@@ -7745,22 +7848,23 @@ function officeUsers_() {
   if (!sh || sh.getLastRow() < 2) return out;
   var vals = sh.getDataRange().getDisplayValues(), h = vals[0];
   var uc = col_(h, [/^USERNAME$/i, /^USER$/i]), pc = col_(h, [/^PASSWORD$/i]), nc = col_(h, [/^NICKNAME$/i, /^NAME$/i]),
-      ac = col_(h, [/^ACCOUNT$/i, /^ACCOUNT\s*TYPE$/i, /^ROLE$/i]), ec = col_(h, [/^E-?MAIL(\s*ADDRESS)?$/i]);
+      ac = col_(h, [/^ACCOUNT$/i, /^ACCOUNT\s*TYPE$/i, /^ROLE$/i]), ec = col_(h, [/^E-?MAIL(\s*ADDRESS)?$/i]), qc = col_(h, [/^POSITION$/i, /^DESIGNATION$/i]);
   if (uc < 0 || pc < 0) return out;
   for (var i = 1; i < vals.length; i++) if (clean_(vals[i][uc]))
     out.push({ user: clean_(vals[i][uc]), pass: String(vals[i][pc] == null ? "" : vals[i][pc]), nick: nc > -1 ? clean_(vals[i][nc]) : "",
-               account: ac > -1 ? clean_(vals[i][ac]) : "", email: ec > -1 ? clean_(vals[i][ec]) : "" });
+               account: ac > -1 ? clean_(vals[i][ac]) : "", email: ec > -1 ? clean_(vals[i][ec]) : "", position: qc > -1 ? clean_(vals[i][qc]) : "" });
   return out;
 }
 // username (lower case) → { user, nick, accounts }. Kept 5 minutes; it never holds a password.
-var OFFICE_ROLES_KEY = "2c_office_roles_v2";
+var OFFICE_ROLES_KEY = "2c_office_roles_v3";      // v3 (update 74): with the position
 function officeRoles_() {
   var cache = CacheService.getScriptCache(), hit = cache.get(OFFICE_ROLES_KEY);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   var map = {};
   officeUsers_().forEach(function(x) {
-    var k = x.user.toLowerCase(), m = map[k] || (map[k] = { user: x.user, nick: "", accounts: [], email: "" });
+    var k = x.user.toLowerCase(), m = map[k] || (map[k] = { user: x.user, nick: "", accounts: [], email: "", position: "" });
     if (x.nick && !m.nick) m.nick = x.nick;
+    if (x.position && !m.position) m.position = x.position;
     if (x.email && !m.email) m.email = x.email;
     if (x.account && m.accounts.indexOf(x.account) < 0) m.accounts.push(x.account);      // one person may have more than one account type
   });
@@ -8133,7 +8237,7 @@ function boardSetStatusTime(token, p) {
 
 // For the Fleet cards: each tractor's latest trip details, and its finished trips of the last 14 days that have no trip report yet
 function fleetTrips_(ss) {
-  var st = tab_(STATUS_SHEET), out = { trip: {}, pending: {}, eir: 0, steps: {} };      // eir: finished trips in these rows that dispatch has not confirmed yet
+  var st = tab_(STATUS_SHEET), out = { trip: {}, pending: {}, eir: 0, steps: {}, tripSteps: {} };      // tripSteps: TRIP ID → its statuses, oldest first (Planning, update 74)      // eir: finished trips in these rows that dispatch has not confirmed yet
   if (!st || st.getLastRow() < 2) return out;
   var start = Math.max(2, st.getLastRow() - 3000);
   var vals = st.getRange(start, 1, st.getLastRow() - start + 1, Math.min(STATUS_HEADERS.length, st.getMaxColumns())).getValues();
@@ -8151,6 +8255,7 @@ function fleetTrips_(ss) {
         shippingLine: t.shippingLine, emptyReturnTo: t.emptyReturnTo, trailer: t.trailer, containerNo2: t.containerNo2 || "",
         status: t.status, driver: t.driver, containerNo: t.containerNo, ms: ts.getTime() };
     }
+    if (t.tripId && PLAN_HISTORY_DAYS > 0 && ts.getTime() >= Date.now() - (PLAN_HISTORY_DAYS + 5) * 86400000) (out.tripSteps[t.tripId] = out.tripSteps[t.tripId] || []).unshift({ s: t.status, at: when_(ts), ms: ts.getTime() });
     if (FLEET_TIMES && t.tripId) {       // the updates of the newest trip of the tractor, oldest first
       var sp = out.steps[pk] || (out.steps[pk] = { tripId: t.tripId, lastMs: ts.getTime(), done: t.status === S.DROPPED, size: t.size, two: !!t.containerNo2, list: [] });
       if (sp.tripId === t.tripId) sp.list.unshift(stepOut_(vals[i], start + i));
@@ -8273,7 +8378,7 @@ function boardData(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -9239,7 +9344,7 @@ function confirmOut_(c) {
 // The Confirm trips screen: the finished trips that wait for their EIR (the longest wait first), and the last confirmations
 function boardConfirmList(token) {
   screenNeed_(token, "confirm");      // update 73: the screens an Admin chose
-  needOffice_(token, "dispatch");
+  var ctxCf = needOfficeCtx_(token, "dispatch");
   if (!eirOn_()) return { on: false, hold: false, waiting: [], waitingCount: 0, done: [] };
   var now = Date.now(), start = eirStartMs_(), since = Math.max(start, now - EIR_CONFIRM_DAYS * 86400000), m = confirmMap_(), trips = eirTrips_(since);
   var rep = {}, por = POR_ON ? porTrips_() : {}, disp = {}, pair = {}, waiting = [];
@@ -9253,14 +9358,19 @@ function boardConfirmList(token) {
     var d = disp[t.tripId], r = rep[t.tripId];
     waiting.push({ tripId: t.tripId, date: t.date, days: Math.floor((now - t.ms) / 86400000), driver: t.driver, plate: t.plate, tripLabel: t.tripLabel, workLabel: t.workLabel, what: t.what,
       route: [t.pickup, t.drop].filter(Boolean).join(" → "), containerNo: t.containerNo, size: t.size, photos: t.photos.concat(r || []).slice(0, 8), reported: !!r,
-      por: por[t.tripId] ? por[t.tripId].ref : "", client: d ? d.client : "", dispatchId: d ? d.id : "", double: !!pair[t.tripId] });
+      por: por[t.tripId] ? por[t.tripId].ref : "", client: d ? d.client : "", dispatchId: d ? d.id : "", double: !!pair[t.tripId],
+      porTitle: por[t.tripId] ? por[t.tripId].title || "Proof of Return" : "", receiver: por[t.tripId] ? por[t.tripId].receivedBy : "", onlyBy: porOnly_(por[t.tripId]),
+      mine: porMay_(por[t.tripId], ctxCf) });
   });
   return { on: true, hold: eirHoldOn_(), start: fmt_(new Date(start), "MMM d, yyyy h:mm a"), days: EIR_CONFIRM_DAYS, waiting: waiting.slice(0, 300), waitingCount: waiting.length,
-    done: m.rows.slice(-80).reverse().map(confirmOut_), sheet: incomingOn_() && INCOMING_WRITE !== "NONE" };
+    done: m.rows.slice(-80).reverse().map(confirmOut_), sheet: incomingOn_() && INCOMING_WRITE !== "NONE", receiverOnly: POR_ON && POR_RECEIVER_ONLY, me: ctxCf.user || "" };
 }
+// update 74 ("only the receiver can confirm receipt"): the office account that alone may confirm a trip, "" = anyone with the dispatch rights
+function porOnly_(h) { return POR_ON && POR_RECEIVER_ONLY && h && h.receiverUser ? h.receiverUser : ""; }
+function porMay_(h, ctx) { var u = porOnly_(h); return !u || (!!ctx && !!ctx.user && ctx.user.toLowerCase() === u.toLowerCase()); }
 // items = [{ tripId, eirNo, penalty (pesos; "" = none; 0 = the amount is not known yet), penaltyNote, note }] → the EIR of each trip was received: the trips are confirmed
 function boardConfirmEir(token, items) {
-  var who = needOffice_(token, "dispatch");
+  var ctxCf = needOfficeCtx_(token, "dispatch"), who = ctxCf.name, porCf = POR_ON && POR_RECEIVER_ONLY ? porTrips_() : {};
   if (!eirOn_()) throw new Error("The confirmation by dispatch is turned off (EIR_CONFIRM_ON in Code.gs).");
   items = (Array.isArray(items) ? items : [items]).filter(function(x) { return x && clean_(x.tripId); }).slice(0, 100);
   if (!items.length) throw new Error("Tick the trips first.");
@@ -9281,6 +9391,7 @@ function boardConfirmEir(token, items) {
       if (taken[x.tripId]) return;
       if (c) { skipped.push((t ? t.containerNo : x.tripId) + ": already confirmed by " + c.by + ", " + c.at); return; }
       if (!t) { skipped.push(x.tripId + ": not a finished trip that waits for its EIR"); return; }
+      if (!porMay_(porCf[x.tripId], ctxCf)) { skipped.push(t.containerNo + ": only " + (porCf[x.tripId].receivedBy || porCf[x.tripId].receiverUser) + ", who received its papers, can confirm it"); return; }
       taken[x.tripId] = true;
       var row = CONFIRM_HEADERS.map(function() { return ""; });
       row[CFC["CONFIRMED AT"]] = now; row[CFC["TRIP ID"]] = t.tripId; row[CFC["TRIP DATE"]] = new Date(t.ms); row[CFC["PLATE"]] = t.plate; row[CFC["DRIVER"]] = t.driver;
@@ -10788,6 +10899,10 @@ function confirmBudget(token, id, amount, note) {
     if (!d) throw new Error("Hindi nakita ang budget na ito. I-refresh ang app.");
     if (d.got !== "") return { ok: true, duplicate: true, got: d.got, message: "Na-confirm mo na ito: " + pesoText_(d.got) + "." };
     budgetMark_(d, got, why);
+    if (/^FLAG:/.test(d.source) && flagOn_("BUDGET")) {      // update 74: the budget sent again after "Wala akong natatanggap na budget"
+      var fl = flagRows_().filter(function(x) { return x.id === d.source.slice(5) && x.status === "SENT"; })[0];
+      if (fl) { var fa = flagBudgetAnswer_(fl, name, got > 0, why, "on the budget card"); return { ok: true, got: got, diff: r2_(got - d.amount), flag: fa.status, message: fa.message }; }
+    }
     var diff = r2_(got - d.amount);
     logDriver_(name, d.plate, "BUDGET", "Budget received: " + pesoText_(got) + (Math.abs(diff) < 0.005 ? " (as released)" : " · the office released " + pesoText_(d.amount) + ", " + pesoText_(Math.abs(diff)) + (diff < 0 ? " less" : " more")) +
       (d.dest ? " · " + d.dest : "") + (why ? " · " + why : ""), d.id);
@@ -11057,7 +11172,20 @@ function fundSummary_(funds, disb) {
 function disbOut_(d) {
   return { id: d.id, ms: d.ms, day: d.day, date: d.date, name: d.name, amount: d.amount, purpose: d.purpose, plate: d.plate, trip: d.trip, dest: d.dest, gcash: d.gcash, ref: d.ref,
     proof: !!d.proof, remarks: d.remarks, auto: d.source !== "MANUAL", source: d.source, at: d.at, by: d.by, voided: d.voided, voidBy: d.voidBy, voidNote: d.voidNote, method: d.method || "",
-    confirm: budgetState_(d), follows: !!d.follows, cont: d.cont || "", contWait: !!d.contWait, contTied: !!d.contTied };
+    confirm: budgetState_(d), follows: !!d.follows, cont: d.cont || "", contWait: !!d.contWait, contTied: !!d.contTied,
+    notRec: disbFlagMap_ && disbFlagMap_[d.id] ? disbFlagMap_[d.id] : null };      // update 74: the driver said it was not received
+}
+// update 74: DISBURSEMENT ID → { id, status, again } of the budget follow-up it belongs to (set while the Disbursements screen is made)
+var disbFlagMap_ = null;
+function disbFlagMapMake_() {
+  var out = {};
+  if (!flagOn_("BUDGET")) return out;
+  flagRows_().forEach(function(f) {
+    if (f.kind !== "BUDGET") return;
+    f.released.forEach(function(id) { out[id] = { id: f.id, status: f.status, again: false }; });
+    if (f.disb) out[f.disb] = { id: f.id, status: f.status, again: true };
+  });
+  return out;
 }
 function fundOut_(f) {
   return { id: f.id, day: f.day, date: f.date, by: f.by, amount: f.amount, from: f.from, ref: f.ref, proof: !!f.proof, notes: f.notes, at: f.at, recBy: f.recBy,
@@ -11102,7 +11230,10 @@ function boardDisbursements(token, f) {
     people.push({ name: n, kind: u.accounts.join(" + ") || "Office", plate: "", gcash: lastGcash[n] || "" });
   });
   people.sort(function(a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
-  return { from: r.from, to: r.to, today: fmt_(new Date(), "yyyy-MM-dd"), rows: hits.slice(0, DISB_LIST_MAX).map(disbOut_), truncated: hits.length > DISB_LIST_MAX,
+  disbFlagMap_ = disbFlagMapMake_();
+  var outRows = hits.slice(0, DISB_LIST_MAX).map(function(d) { return disbOut_(d); });
+  disbFlagMap_ = null;
+  return { from: r.from, to: r.to, today: fmt_(new Date(), "yyyy-MM-dd"), rows: outRows, truncated: hits.length > DISB_LIST_MAX,
     total: r2_(total), count: count, voided: hits.length - count,
     byPurpose: Object.keys(byPurpose).map(function(k) { return { name: k, amount: r2_(byPurpose[k]) }; }).sort(function(a, b) { return b.amount - a.amount; }),
     names: Object.keys(names).sort(), purposes: DISB_PURPOSES, people: people, fund: fundSummary_(funds, all), funds: funds.slice(-30).reverse().map(fundOut_),
@@ -14307,4 +14438,265 @@ function moneyStats_(ss, from, to, sv, reports) {
   o.revenue = r2_(o.billed + o.estimated); o.costs = r2_(o.pay + o.expenses + o.fee + o.office); o.profit = r2_(o.revenue - o.costs);
   o.margin = o.revenue > 0 ? Math.round(o.profit / o.revenue * 1000) / 10 : "";
   return o;
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 74 (December 14): what a driver tells the office and must    */
+/* hear back on before going on (tab DRIVER FLAGS).                    */
+/*  · BUDGET: "Wala akong natatanggap na budget". The board shows a    */
+/*    pop-up to dispatch and to the money accounts that stays until    */
+/*    someone presses Budget sent; the driver's trip is locked until   */
+/*    the driver confirms the budget that was sent.                    */
+/*    STATUS: OPEN → SENT → CONFIRMED (a "no" puts it back to OPEN).   */
+/*  · CONTAINER: the photo of the container shows another number than  */
+/*    the assigned one: "Mali ang container na naipatong sa akin".     */
+/*    STATUS: OPEN → SWAP (the right container is given; the driver    */
+/*    takes its photo), USE (go on with the container on the photo) or */
+/*    OK (the photo was misread; go on with the assigned container).   */
+/* MANU, December 14: "add button to follow-up Budget 'wala akong      */
+/* natatanggap na budget'", "add pop-up notification if driver informs */
+/* that budget is not received, lock the system until dispatch confirms*/
+/* that budget is sent then driver will be notified again for          */
+/* confirmation. show Disbursement also in disbursement if budget is   */
+/* not received to reverse the previous disbursement of the trip       */
+/* budget", "yes until budget is confirmed"; "If container van picture */
+/* with the container number did not match the assigned container, it */
+/* should warn not to proceed and add button that Mali ang container na*/
+/* naipatong sa akin.(pop-up to board)".                               */
+/* ------------------------------------------------------------------ */
+function flagOn_(kind) { return kind === "BUDGET" ? !!BUDGET_NOT_RECEIVED && budgetConfirmOn_() : kind === "CONTAINER" ? !!WRONG_CONTAINER : false; }
+function flagRows_() {
+  var sh = tab_(FLAG_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  var first = Math.max(2, sh.getLastRow() - FLAG_TAIL_ROWS + 1);
+  sh.getRange(first, 1, sh.getLastRow() - first + 1, Math.min(FLAG_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    if (!clean_(v[1])) return;
+    var F = function(h) { return v[FLAG_HEADERS.indexOf(h)]; };
+    out.push({ row: first + i, ms: ms_(F("AT")), at: when_(F("AT")), id: clean_(F("FLAG ID")), kind: up_(F("KIND")), driver: up_(F("DRIVER")), plate: up_(F("PLATE")),
+      dispatchId: clean_(F("DISPATCH ID")), tripId: clean_(F("TRIP ID")), containerNo: normKey_(F("CONTAINER NO.")), read: normKey_(F("READ FROM PHOTO")),
+      amount: r2_(F("AMOUNT")), photo: links_(F("PHOTO"))[0] || "", note: clean_(F("DRIVER NOTE")), status: up_(F("STATUS")) || "OPEN",
+      by: clean_(F("ANSWERED BY")), byAt: when_(F("ANSWERED AT")), byMs: ms_(F("ANSWERED AT")), office: clean_(F("OFFICE NOTE")),
+      sent: F("SENT AMOUNT") === "" ? null : r2_(F("SENT AMOUNT")), method: payMethod_(F("METHOD")), ref: clean_(F("REF NO")), disb: clean_(F("NEW DISBURSEMENT")),
+      reversed: clean_(F("REVERSED")), closedMs: ms_(F("CLOSED AT")), route: clean_(F("ROUTE")), released: clean_(F("RELEASED")).split(/\s*,\s*/).filter(Boolean) });
+  });
+  return out;
+}
+function flagSet_(row, fields) {
+  var sh = ownSheet_(FLAG_SHEET, FLAG_HEADERS, "#b91c1c");
+  for (var k in fields) {
+    var c = sh.getRange(row, FLAG_HEADERS.indexOf(k) + 1);
+    if (k === "REF NO") c.setNumberFormat("@");
+    c.setValue(fields[k]);
+  }
+}
+// Is a flag waiting on someone? BUDGET: OPEN (the office) or SENT (the driver). CONTAINER: OPEN.
+function flagLive_(f) { return f.kind === "BUDGET" ? f.status === "OPEN" || f.status === "SENT" : f.status === "OPEN"; }
+function flagOf_(f, name) { return f.driver === up_(name) || sameName_(f.driver, name); }
+function flagOut_(f, full) {
+  var o = { id: f.id, kind: f.kind, at: f.at, ms: f.ms, driver: f.driver, plate: f.plate, dispatchId: f.dispatchId, tripId: f.tripId, containerNo: f.containerNo, read: f.read,
+    amount: f.amount, photo: f.photo, note: f.note, status: f.status, by: f.by, byAt: f.byAt, office: f.office, sent: f.sent, method: f.method, ref: f.ref, route: f.route };
+  if (full) { o.disb = f.disb; o.reversed = f.reversed; o.released = f.released; }
+  return o;
+}
+// The driver's flags the app needs: the ones still waiting, and the answers of the last day
+function driverFlags_(name) {
+  if (!flagOn_("BUDGET") && !flagOn_("CONTAINER")) return [];
+  var day = Date.now() - 86400000;
+  return flagRows_().filter(function(f) { return flagOf_(f, name) && flagOn_(f.kind) && (flagLive_(f) || f.byMs > day || f.closedMs > day); }).map(function(f) { return flagOut_(f); });
+}
+// The trip of a driver a flag is about: { dispatch row or null, tripId, plate }. p = { dispatchId, tripId, plate }
+function flagTrip_(name, p) {
+  var list = dispatchList_(1500), d = null, tripId = clean_(p.tripId), did = clean_(p.dispatchId), mine = function(x) { return !x.driver || up_(x.driver) === up_(name) || sameName_(x.driver, name); };
+  list.forEach(function(x) { if (x.status === "CANCELLED" || !mine(x)) return; if ((did && x.id === did) || (!did && tripId && x.tripId === tripId)) d = x; });
+  if (!tripId && !did && clean_(p.plate)) { var lt = latestOf_(p.plate); if (lt && lt.tripId && QUIET_STATUSES.indexOf(clean_(lt.status)) < 0) { tripId = lt.tripId; list.forEach(function(x) { if (x.tripId === tripId && mine(x)) d = x; }); } }
+  return { d: d, tripId: tripId || (d ? d.tripId : ""), plate: up_(p.plate) || (d ? d.plate : "") };
+}
+// The open trip budget rows of a trip (released by Disbursements, not voided): DISPATCH:<id> or the trip id
+function flagDisb_(name, t, rows) {
+  var hold = {}, want = {}, out = [];
+  if (t.d) want["DISPATCH:" + t.d.id] = true;
+  if (t.d && t.d.pair) { var x = doubleOf_(t.d, dispatchList_(1500)); if (x && x.other) want["DISPATCH:" + x.other.id] = true; }
+  (rows || disbRows_()).forEach(function(d) {
+    if (d.voided || d.purpose !== "TRIP BUDGET" || !(d.name === up_(name) || sameName_(d.name, name))) return;
+    if (want[d.trip] || (t.tripId && budgetTripOf_(d, hold) === t.tripId)) out.push(d);
+  });
+  return out;
+}
+// Driver app: "Wala akong natatanggap na budget". p = { plate, tripId, dispatchId, disbId (a budget on the card), note }
+function budgetNotReceived(token, p) {
+  var name = needUser_(token);
+  p = p || {};
+  if (!flagOn_("BUDGET")) throw new Error("Naka-off ang follow-up ng budget.");
+  var res = withLock_(function() {
+    var rows = disbRows_(), t, one = null;
+    if (clean_(p.disbId)) {
+      one = rows.filter(function(d) { return d.id === clean_(p.disbId) && !d.voided && d.purpose === "TRIP BUDGET" && (d.name === up_(name) || sameName_(d.name, name)); })[0];
+      if (!one) throw new Error("Hindi nakita ang budget na ito. I-refresh ang app.");
+      var tr = one.trip || "", byD = tr.indexOf("DISPATCH:") === 0 ? tr.slice(9) : "";
+      t = flagTrip_(name, { dispatchId: byD, tripId: byD ? "" : tr, plate: one.plate || p.plate });
+      if (!t.d && !t.tripId) t = { d: null, tripId: "", plate: one.plate || up_(p.plate) };
+    } else t = flagTrip_(name, p);
+    if (!one && !t.d && !t.tripId) throw new Error("Walang byahe na mapagbibigyan ng follow-up. I-refresh ang app.");
+    var have = flagRows_().filter(function(f) { return f.kind === "BUDGET" && flagLive_(f) && flagOf_(f, name) &&
+      ((one && f.released.indexOf(one.id) > -1) || (t.d && f.dispatchId === t.d.id) || (t.tripId && f.tripId === t.tripId)); })[0];
+    if (have) return { ok: true, duplicate: true, id: have.id, status: have.status, message: have.status === "SENT" ? "Naipadala na ulit ng opisina ang budget. Kumpirmahin kung natanggap mo." : "Naipaalam mo na ito sa opisina. Hintayin ang sagot ng dispatch." };
+    // how much: the open budgets released for the trip, and the budget of the trip the driver said no to (or that was never asked)
+    var open = one ? [one] : flagDisb_(name, t, rows).filter(function(d) { return d.got === "" || (d.got === 0 && /NOT RECEIVED/.test(d.gotNote)); }), sum = 0;
+    open.forEach(function(d) { sum += d.amount; });
+    var plan = 0;
+    if (!one && t.d && t.d.budgetSaid !== "YES") { try { plan = t.d.budgetAsked > 0 ? t.d.budgetAsked : (open.length ? 0 : planBudget_(t.d, null)); } catch (e) {} }
+    var amount = r2_(sum + plan), now = new Date(), sh = ownSheet_(FLAG_SHEET, FLAG_HEADERS, "#b91c1c"), id = "FB" + fmt_(now, "yyMMdd-HHmmss") + "-" + (sh.getLastRow() + 1);
+    var route = t.d ? [t.d.pickup, t.d.drop].filter(Boolean).join(" → ") + (t.d.containerNo ? " · " + t.d.containerNo : "") : one ? [one.cont, one.dest].filter(Boolean).join(" · ") : "";
+    var row = FLAG_HEADERS.map(function() { return ""; }), put = function(h, v) { row[FLAG_HEADERS.indexOf(h)] = v; };
+    put("AT", now); put("FLAG ID", id); put("KIND", "BUDGET"); put("DRIVER", up_(name)); put("PLATE", t.plate || up_(p.plate)); put("DISPATCH ID", t.d ? t.d.id : ""); put("TRIP ID", t.tripId);
+    put("CONTAINER NO.", t.d ? t.d.containerNo : (one ? one.cont : "")); put("AMOUNT", amount); put("DRIVER NOTE", txt_(p.note, 200)); put("STATUS", "OPEN");
+    put("ROUTE", txt_(route, 200)); put("RELEASED", open.map(function(d) { return d.id; }).join(", "));
+    sh.appendRow(row);
+    // the budgets released for it are marked: the driver received 0 (until the office sends it again)
+    open.forEach(function(d) { if (d.got === "") budgetMark_(d, 0, "NOT RECEIVED: follow-up " + id); });
+    logDriver_(name, t.plate || p.plate, "BUDGET", "Budget NOT received (follow-up): " + pesoText_(amount) + (route ? " · " + route : "") + (clean_(p.note) ? " · " + clean_(p.note) : ""), id);
+    return { ok: true, id: id, amount: amount, status: "OPEN", message: "Naipaalam sa opisina na wala kang natanggap na budget" + (amount > 0 ? " (" + pesoText_(amount) + ")" : "") + ". Naka-hold ang byahe hanggang maipadala ito at makumpirma mo." };
+  });
+  if (!res.duplicate && FLAG_VIBER) { try { postViber_("⚠️ 2C BUDGET NOT RECEIVED\nDriver: " + up_(name) + (p.plate ? "\nPlate: " + up_(p.plate) : "") + (res.amount ? "\nAmount: " + pesoText_(res.amount) : "") + "\nThe trip is on hold until dispatch sends the budget (board pop-up)."); } catch (e) {} }
+  return res;
+}
+// Driver app: the office sent the budget again; yes = received (the trip goes on), no = still not received (back to the office)
+function driverBudgetAnswer(token, id, yes, note) {
+  var name = needUser_(token);
+  if (!flagOn_("BUDGET")) throw new Error("Naka-off ang follow-up ng budget.");
+  return withLock_(function() {
+    var f = flagRows_().filter(function(x) { return x.id === clean_(id) && x.kind === "BUDGET" && flagOf_(x, name); })[0];
+    if (!f) throw new Error("Hindi nakita ang follow-up na ito. I-refresh ang app.");
+    if (f.status === "CONFIRMED") return { ok: true, duplicate: true, status: f.status, message: "Na-confirm mo na ito." };
+    if (f.status !== "SENT") return { ok: true, waiting: true, status: f.status, message: "Hindi pa naipapadala ng opisina. Hintayin ang sagot ng dispatch." };
+    return flagBudgetAnswer_(f, name, !!yes, note, "in the app");
+  });
+}
+// Call it with the lock held. f = a SENT budget flag.
+function flagBudgetAnswer_(f, name, yes, note, how) {
+  var rows = disbRows_(), why = txt_(note, 200), now = new Date();
+  if (!yes) {
+    if (f.disb) rows.forEach(function(d) { if (d.id === f.disb && !d.voided) budgetMark_(d, 0, "NOT RECEIVED: follow-up " + f.id); });
+    flagSet_(f.row, { "STATUS": "OPEN", "OFFICE NOTE": txt_((f.office ? f.office + " · " : "") + "the driver said again not received" + (why ? ": " + why : "") + " (" + fmt_(now, "MMM d, h:mm a") + ")", 300) });
+    logDriver_(name, f.plate, "BUDGET", "Budget still NOT received after the office sent it" + (f.sent ? " (" + pesoText_(f.sent) + ")" : "") + (why ? " · " + why : ""), f.id);
+    return { ok: true, status: "OPEN", message: "Naipaalam ulit sa opisina na wala pa rin ang budget." };
+  }
+  if (f.disb) rows.forEach(function(d) { if (d.id === f.disb && !d.voided) budgetMark_(d, d.amount, "received after follow-up " + f.id); });
+  else rows.forEach(function(d) { if (!d.voided && d.got === 0 && d.gotNote === "NOT RECEIVED: follow-up " + f.id) budgetMark_(d, d.amount, "received after follow-up " + f.id); });
+  if (f.dispatchId) {
+    var D = null; dispatchList_(1500).forEach(function(x) { if (x.id === f.dispatchId) D = x; });
+    if (D && D.budgetSaid !== "YES" && (D.budgetSaid === "NO" || D.status !== "ASSIGNED")) {
+      ownSheet_(DISPATCH_SHEET, DISPATCH_HEADERS, "#1e3a8a");
+      if (f.disb) dispatchMark_(D.row, { "BUDGET ASKED": 0, "DRIVER BUDGET": "YES", "DRIVER BUDGET AT": now });      // what was sent again takes the place of the budget of the trip
+      else if (D.budgetSaid === "NO") {
+        dispatchMark_(D.row, { "DRIVER BUDGET": "YES", "DRIVER BUDGET AT": now });
+        budgetPlanDisb_(name, f.plate, D, D.budgetAsked, "after the follow-up " + f.id);
+      }
+    }
+  }
+  flagSet_(f.row, { "STATUS": "CONFIRMED", "CLOSED AT": now });
+  logDriver_(name, f.plate, "BUDGET", "Budget received after the follow-up: " + pesoText_(f.sent || f.amount) + " (" + how + ")", f.id);
+  return { ok: true, status: "CONFIRMED", message: "Salamat! Na-confirm ang budget. Puwede nang ituloy ang byahe." };
+}
+// Driver app: the photo of the container shows another number than the assigned one. p = { plate, expect, read, photoUrl, note }
+function reportWrongContainer(token, p) {
+  var name = needUser_(token);
+  p = p || {};
+  if (!flagOn_("CONTAINER")) throw new Error("Naka-off ang report ng maling container.");
+  var read = normKey_(p.read), expect = normKey_(p.expect);
+  var res = withLock_(function() {
+    var t = flagTrip_(name, { plate: p.plate, tripId: p.tripId });
+    if (!expect && t.d) expect = t.d.containerNo;
+    var have = flagRows_().filter(function(f) { return f.kind === "CONTAINER" && f.status === "OPEN" && flagOf_(f, name) && f.tripId === t.tripId && f.containerNo === expect; })[0];
+    if (have) {
+      if (read && read !== have.read) flagSet_(have.row, { "READ FROM PHOTO": read });
+      return { ok: true, duplicate: true, id: have.id, status: "OPEN", message: "Naipaalam mo na ito. Hintayin ang sagot ng dispatch." };
+    }
+    var now = new Date(), sh = ownSheet_(FLAG_SHEET, FLAG_HEADERS, "#b91c1c"), id = "FC" + fmt_(now, "yyMMdd-HHmmss") + "-" + (sh.getLastRow() + 1);
+    var photo = CONTAINER_PHOTO_LINK.test(clean_(p.photoUrl)) ? clean_(p.photoUrl) : "";
+    var route = t.d ? [t.d.pickup, t.d.drop].filter(Boolean).join(" → ") : "";
+    var row = FLAG_HEADERS.map(function() { return ""; }), put = function(h, v) { row[FLAG_HEADERS.indexOf(h)] = v; };
+    put("AT", now); put("FLAG ID", id); put("KIND", "CONTAINER"); put("DRIVER", up_(name)); put("PLATE", t.plate || up_(p.plate)); put("DISPATCH ID", t.d ? t.d.id : ""); put("TRIP ID", t.tripId);
+    put("CONTAINER NO.", expect); put("READ FROM PHOTO", read); put("PHOTO", photo); put("DRIVER NOTE", txt_(p.note, 200)); put("STATUS", "OPEN"); put("ROUTE", txt_(route, 200));
+    sh.appendRow(row);
+    logDriver_(name, t.plate || p.plate, "CONTAINER", "Wrong container loaded: assigned " + (expect || "—") + ", the photo shows " + (read || "another number") + (route ? " · " + route : ""), id, "DISPATCH");
+    return { ok: true, id: id, status: "OPEN", message: "Naipaalam sa dispatch na mali ang container na naipatong sa iyo. Huwag munang umalis: hintayin ang sagot nila dito." };
+  });
+  if (!res.duplicate && FLAG_VIBER) { try { postViber_("⚠️ 2C WRONG CONTAINER\nDriver: " + up_(name) + (p.plate ? "\nPlate: " + up_(p.plate) : "") + "\nAssigned: " + (expect || "—") + "\nOn the photo: " + (read || "another number") + "\nAnswer on the board (pop-up)."); } catch (e) {} }
+  return res;
+}
+// The board: the flags that wait for the office, the budgets that wait for their driver, and the answers of the last day
+function flagsBoard_(ctx) {
+  var can = function(x) { return ctx.perms.indexOf(x) > -1; }, day = Date.now() - 86400000;
+  var mayB = flagOn_("BUDGET") && (can("dispatch") || can("money")), mayC = flagOn_("CONTAINER") && can("dispatch");
+  if (!mayB && !mayC) return null;
+  var list = flagRows_().filter(function(f) { return (f.kind === "BUDGET" ? mayB : f.kind === "CONTAINER" ? mayC : false) && (flagLive_(f) || f.byMs > day || f.closedMs > day); }).reverse();
+  return { on: true, money: can("money"), budget: mayB, container: mayC, open: list.filter(function(f) { return f.status === "OPEN"; }).map(function(f) { return flagOut_(f, true); }),
+    waiting: list.filter(function(f) { return f.kind === "BUDGET" && f.status === "SENT"; }).map(function(f) { return flagOut_(f, true); }),
+    done: list.filter(function(f) { return !flagLive_(f); }).slice(0, 20).map(function(f) { return flagOut_(f, true); }) };
+}
+// The board: "Budget sent". p = { amount, method: CASH | GCASH, ref, note, record: write it into Disbursements as a new trip budget (money accounts),
+//   reverse: void the earlier trip budget entries of this trip that the driver did not receive (money accounts) }
+function boardBudgetSent(token, id, p) {
+  var ctx = officeCtx_(token), who = ctx.name, money = ctx.perms.indexOf("money") > -1 && DISB_ON;
+  if (!(ctx.perms.indexOf("dispatch") > -1 || money)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!flagOn_("BUDGET")) throw new Error("The budget follow-up is off (BUDGET_NOT_RECEIVED in Code.gs).");
+  p = p || {};
+  var amt = clean_(p.amount) === "" ? 0 : moneyAmount_(p.amount), method = payMethod_(p.method), ref = method === "CASH" ? "" : refClean_(p.ref), note = txt_(p.note, 200);
+  if (p.record && !money) throw new Error("Only an account that handles money records a trip budget in Disbursements.");
+  if (p.reverse && !money) throw new Error("Only an account that handles money reverses a disbursement.");
+  if (p.record && !(amt > 0)) throw new Error("Type the amount sent.");
+  if (p.record && !method) throw new Error("Say how it was sent: Cash or GCash.");
+  if (ref && REF_BLOCK) { var hit = refBlocked_([ref]); if (hit) throw new Error(hit.message); }
+  var res = withLock_(function() {
+    var f = flagRows_().filter(function(x) { return x.id === clean_(id) && x.kind === "BUDGET"; })[0];
+    if (!f) throw new Error("Follow-up not found. Refresh the board.");
+    if (f.status !== "OPEN") throw new Error(f.status === "SENT" ? "Already marked as sent by " + f.by + " (" + f.byAt + "). The driver confirms it." : "This follow-up is closed.");
+    var reversed = [], newId = "", now = new Date();
+    if (p.reverse) {
+      var sh = tab_(DISB_SHEET), keep = f.released;
+      disbRows_().forEach(function(d) {
+        if (d.voided || d.purpose !== "TRIP BUDGET" || !(keep.indexOf(d.id) > -1 || d.gotNote === "NOT RECEIVED: follow-up " + f.id)) return;
+        if (/^(PAYROLL|MGMT):/.test(d.source)) return;
+        sh.getRange(d.row, 16, 1, 3).setValues([["VOID", who, txt_("Reversed: the driver did not receive it (follow-up " + f.id + ")", 200)]]);
+        reversed.push(d.id);
+      });
+    }
+    if (p.record) {
+      newId = disbAdd_({ name: f.driver, amount: amt, purpose: "TRIP BUDGET", plate: f.plate, trip: f.dispatchId ? "DISPATCH:" + f.dispatchId : f.tripId, dest: "", ref: ref,
+        remarks: "Sent again: the driver had not received the trip budget (follow-up " + f.id + ")" + (note ? " · " + note : ""), source: "FLAG:" + f.id, by: who, method: method, cont: f.containerNo });
+    }
+    flagSet_(f.row, { "STATUS": "SENT", "ANSWERED BY": who, "ANSWERED AT": now, "OFFICE NOTE": txt_((f.office ? f.office + " · " : "") + note, 300), "SENT AMOUNT": amt > 0 ? amt : f.amount,
+      "METHOD": method, "REF NO": ref, "NEW DISBURSEMENT": newId, "REVERSED": reversed.join(", ") });
+    return { f: f, newId: newId, reversed: reversed, amt: amt > 0 ? amt : f.amount };
+  });
+  logBoard_(who, "BUDGET SENT", res.f.id + " · " + res.f.driver + " · " + res.amt + (method ? " · " + method : "") + (ref ? " · ref " + ref : "") + (res.newId ? " · new " + res.newId : "") + (res.reversed.length ? " · reversed " + res.reversed.join(" ") : ""));
+  var told = disbTellDriver_(res.f.driver, "Naipadala na ulit ng opisina ang budget ng byahe mo: " + pesoText_(res.amt) + (method === "CASH" ? " (cash)" : method === "GCASH" ? " (GCash)" : "") + "." + (ref ? "\nReference no.: " + ref : "") +
+    (note ? "\nNote ng opisina: " + note : "") + "\nBuksan ang app at kumpirmahin kung natanggap mo: doon matatanggal ang hold ng byahe.", "", who);
+  return { ok: true, id: res.f.id, newDisb: res.newId, reversed: res.reversed, told: told,
+    message: "Marked as sent (" + pesoText_(res.amt) + "). " + res.f.driver + " is asked to confirm it in the app." + (res.newId ? " Recorded in Disbursements as " + res.newId + "." : "") + (res.reversed.length ? " Reversed: " + res.reversed.join(", ") + "." : "") };
+}
+// The board: the answer to a wrong container. how: SWAP | USE | OK
+function boardContainerAnswer(token, id, how, note) {
+  var who = needOffice_(token, "dispatch");
+  if (!flagOn_("CONTAINER")) throw new Error("The wrong container report is off (WRONG_CONTAINER in Code.gs).");
+  how = up_(how);
+  if (["SWAP", "USE", "OK"].indexOf(how) < 0) throw new Error("Choose an answer.");
+  var why = txt_(note, 200);
+  var f = withLock_(function() {
+    var x = flagRows_().filter(function(y) { return y.id === clean_(id) && y.kind === "CONTAINER"; })[0];
+    if (!x) throw new Error("Report not found. Refresh the board.");
+    if (x.status !== "OPEN") throw new Error("Already answered by " + x.by + " (" + x.byAt + ").");
+    flagSet_(x.row, { "STATUS": how, "ANSWERED BY": who, "ANSWERED AT": new Date(), "OFFICE NOTE": why, "CLOSED AT": new Date() });
+    return x;
+  });
+  logBoard_(who, "WRONG CONTAINER", f.id + " · " + f.driver + " · " + how + " · assigned " + f.containerNo + ", photo " + f.read + (why ? " · " + why : ""));
+  var text = how === "SWAP" ? "Sagot ng dispatch: papalitan ang container na naipatong sa iyo. Ang tamang container ay " + f.containerNo + ". Kapag naipatong na, kunan ulit ng litrato."
+    : how === "USE" ? "Sagot ng dispatch: ituloy ang byahe gamit ang container na nasa litrato" + (f.read ? " (" + f.read + ")" : "") + "."
+    : "Sagot ng dispatch: tama ang naka-assign na container (" + f.containerNo + "); mali lang ang basa ng litrato. Ituloy ang byahe.";
+  try {
+    withLock_(function() { chatAdd_({ thread: f.driver, from: "OFFICE", sender: who, text: text + (why ? "\nNote: " + why : ""), at: new Date(), room: "DEPT:" + (CHAT_DEPTS.DISPATCH ? "DISPATCH" : CHAT_DEFAULT_DEPT) }); });
+    notifyDriver_(f.driver, "2C: Sagot ng dispatch sa container", text, "wc_" + f.id);
+  } catch (e) {}
+  return { ok: true, id: f.id, status: how, message: how === "SWAP" ? "The driver is told the right container (" + f.containerNo + ") will be given." : how === "USE" ? "The driver goes on with " + (f.read || "the container on the photo") + "." : "The driver goes on with the assigned container." };
 }

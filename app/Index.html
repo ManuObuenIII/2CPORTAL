@@ -119,6 +119,49 @@
     .lock-note.other { color:#92400e; font-weight:600; }
     .seg button:disabled { opacity:.5; } .seg button.on:disabled { opacity:1; }
     .lock-bg { z-index:80; align-items:center; padding:16px; }
+    /* update 74: the preview of a photo, the pop-up of a new trip, the hold of a trip, the wrong container */
+    .pp-bg { z-index:95; align-items:center; padding:16px; }
+    .pp-img { width:100%; max-height:52vh; object-fit:contain; border-radius:12px; background:#0f172a; display:block; margin:6px 0 12px; }
+    .pp-none { padding:26px 12px; text-align:center; border:2px dashed #cbd5e1; border-radius:12px; margin:6px 0 12px; color:#475569; }
+    .tp-bg { z-index:70; align-items:center; padding:16px; }
+    /* update 74: "Updating the system…" and "The system is updated" (as in JMTI ERP, in the 2C red) */
+    .upd-bg { z-index:130; align-items:center; padding:16px; background:rgba(69,10,10,.55); }
+    .upd-box { max-width:420px; margin:0 auto; border-top:6px solid #d71920; }
+    .upd-top { display:flex; align-items:center; gap:14px; margin:4px 0 10px; }
+    .upd-top h2 { margin:0; }
+    .upd-sub { color:#64748b; font-size:13.5px; font-weight:600; margin:2px 0 0; }
+    .upd-spin { flex:0 0 auto; width:40px; height:40px; border-radius:50%; border:4px solid #fecaca; border-top-color:#d71920; animation:updSpin .8s linear infinite; }
+    .upd-spin.still { animation:none; border-color:#d71920; }
+    @keyframes updSpin { to { transform:rotate(360deg); } }
+    .upd-steps { list-style:none; margin:8px 0 10px; padding:0; }
+    .upd-steps li { display:flex; align-items:center; gap:10px; padding:7px 0; color:#94a3b8; font-weight:600; font-size:15px; }
+    .upd-steps li i { flex:0 0 auto; width:22px; height:22px; border-radius:50%; border:2px solid #e2e8f0; display:inline-flex; align-items:center; justify-content:center; font-style:normal; font-size:13px; }
+    .upd-steps li.run { color:#0f172a; } .upd-steps li.run i { border-color:#fecaca; border-top-color:#d71920; animation:updSpin .8s linear infinite; }
+    .upd-steps li.ok { color:#0f172a; } .upd-steps li.ok i { background:#16a34a; border-color:#16a34a; color:#fff; } .upd-steps li.ok i::before { content:"✓"; }
+    .upd-steps small { color:#64748b; font-weight:500; }
+    .upd-note { color:#64748b; font-size:13.5px; margin:4px 0 10px; }
+    .btn.upd-go { display:block; text-align:center; text-decoration:none; background:#d71920; border-color:#d71920; color:#fff; }
+    .upd-done { width:64px; height:64px; margin:6px auto 8px; border-radius:50%; background:#16a34a; color:#fff; font-size:36px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(22,163,74,.35); }
+    .upd-ttl { text-align:center; } .upd-ttl h2 { margin:0; } .upd-ttl .upd-sub { margin:4px 0 12px; }
+    .upd-new { background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:10px 12px; margin:0 0 14px; }
+    .upd-new b { color:#b91c1c; font-size:13px; text-transform:uppercase; letter-spacing:.3px; }
+    .upd-new ul { margin:6px 0 0; padding-left:18px; } .upd-new li { margin:4px 0; font-size:14px; }
+    .btn.upd-use { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .upd-ok { margin:0 0 10px; padding:9px 12px; border-radius:12px; background:#f0fdf4; color:#166534; font-weight:700; font-size:14px; }
+    .upd-old { margin:0 0 10px; padding:9px 12px; border-radius:12px; background:#fef2f2; color:#991b1b; font-weight:700; font-size:14px; }
+    .upd-old .btn { margin-top:8px; }
+    .tp-kv { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:8px 0 14px; font-size:15px; }
+    .tp-kv b { color:#64748b; font-weight:600; }
+    .tp-more { margin:-6px 0 12px; }
+    .bnr-lock { border:2px solid #f59e0b; background:#fffbeb; border-radius:14px; padding:12px; margin:4px 0 8px; }
+    .bnr-lock.sent { border-color:#16a34a; background:#f0fdf4; }
+    .bnr-lock p { margin:6px 0 8px; }
+    .bnr-lock .amt { font-size:22px; font-weight:800; margin:4px 0; }
+    .btn.bad, .btn.bnr { background:#b91c1c; color:#fff; border-color:#b91c1c; }
+    .btn.bnr.ghost { background:transparent; color:#b91c1c; }
+    .wc-box { border:2px solid #dc2626; background:#fef2f2; border-radius:12px; padding:10px 12px; margin:8px 0; color:#7f1d1d; }
+    .wc-box .btn { margin-top:8px; }
+    .wc-st { margin-top:6px; color:#1e293b; }
     .lock-sheet { border-radius:24px; max-width:440px; padding:22px 18px 18px; text-align:center; }
     .lock-sheet .amt { font-size:38px; font-weight:800; margin:10px 0 2px; color:var(--brand2); }
     .lock-sheet .btn { margin-top:10px; }
@@ -708,7 +751,7 @@
         <div id="pendingList"><div class="spinner"></div></div>
       </div>
       <div class="card" id="porCard" hidden>
-        <h3>📄 Proof of Return</h3>
+        <h3 id="porH3">📄 Proof of Return</h3>
         <p class="sub" id="porHint" style="margin:6px 0 0"></p>
         <div id="porAsk"></div>
         <button class="btn ghost" id="porBtn" style="margin-top:10px" hidden>+ Ibalik ang dokumento</button>
@@ -1383,9 +1426,36 @@ setInterval(async function() {
 /* =================================================================== */
 /* Photos: shrink on the phone before sending                           */
 /* =================================================================== */
-function pickPhoto(any, maxSide) { // any = true: the phone asks "camera or gallery"; otherwise straight to the camera
+// update 74 (PHOTO_CAMERA_FIRST, MANU: "Picture so it should be auto open camera but have option to Show Preview photos"): every photo button opens
+// the camera at once; then the photo shows: Gamitin, Kunan ulit, or Pumili sa gallery. Closing the camera without a photo offers the same.
+function pickPhoto(any, maxSide) { // any = true (without PHOTO_CAMERA_FIRST): the phone asks "camera or gallery"; otherwise straight to the camera
+  if (!(app.init && app.init.camFirst)) return pickRaw(any, maxSide);
+  return new Promise(function(resolve) {
+    var done = false;
+    function fin(v) { if (done) return; done = true; var b = $("ppBg"); if (b) b.parentNode.removeChild(b); resolve(v); }
+    function box(ph) {      // ph = the photo taken; null = the camera was closed without one
+      var old = $("ppBg"); if (old) old.parentNode.removeChild(old);
+      var bg = document.createElement("div"); bg.className = "sheet-bg pp-bg"; bg.id = "ppBg";
+      bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><h2>' + (ph ? '📷 Ito ba ang litrato?' : '📷 Walang nakuhang litrato') + '</h2>' +
+        (ph ? '<img class="pp-img" id="ppImg" alt="Litratong kinuha" src="' + ph.data + '">' : '<div class="pp-none">Isinara ang camera. Buksan ulit, o pumili ng litrato sa gallery.</div>') +
+        (ph ? '<button class="btn" id="ppUse">✅ Gamitin ang litratong ito</button>' : '') +
+        '<button class="btn ghost" id="ppAgain">📷 ' + (ph ? 'Kunan ulit' : 'Buksan ang camera') + '</button>' +
+        '<button class="btn ghost" id="ppGal">🖼️ Pumili sa gallery</button><button class="btn ghost" id="ppNo">Kanselahin</button></div>';
+      document.body.appendChild(bg);
+      if (ph) bg.querySelector("#ppUse").onclick = function() { fin(ph); };
+      bg.querySelector("#ppAgain").onclick = function() { shoot(false); };
+      bg.querySelector("#ppGal").onclick = function() { shoot(true); };
+      bg.querySelector("#ppNo").onclick = function() { fin(null); };
+    }
+    function shoot(gallery) { pickRaw(gallery, maxSide, function() { if (!done) box(null); }).then(function(ph) { if (!done) { if (ph) box(ph); else box(null); } }); }
+    shoot(false);
+  });
+}
+// The file chooser itself: gallery = true lets the phone offer its gallery (and the camera); otherwise the camera. onCancel: closed without a file
+function pickRaw(any, maxSide, onCancel) {
   return new Promise(function(resolve) {
     var inp = $(any ? "fileAny" : "fileIn"); inp.value = "";
+    inp.oncancel = onCancel ? function() { onCancel(); } : null;
     inp.onchange = function() {
       var f = inp.files && inp.files[0]; if (!f) return resolve(null);
       var img = new Image(), url = URL.createObjectURL(f);
@@ -1425,14 +1495,14 @@ function askLocked(html) {
 function askLockedDone() { var b = $("lockBg"); if (b) b.parentNode.removeChild(b); }
 function closeSheet() { chatStopMedia(); $("sheetRoot").innerHTML = ""; app.chatOpen = false; }
 function datalist(id, items) { return '<datalist id="' + id + '">' + (items || []).map(function(v) { return '<option value="' + esc(shortText(v)) + '">'; }).join("") + '</datalist>'; }
-// "Trailer / chassis no.": suggests the numbers of the office's list (the Chassis screen of the board). Any number can still be typed;
+// "Chassis plate no." (update 74; before "Trailer / chassis no."; MANU: "it is the plate number of the chassis"): suggests the numbers of the office's list (the Chassis screen of the board). Any number can still be typed;
 // one that is not on the list gets a line that asks the driver to look at the number again.
 function chKey(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 function chKnown(v) { var k = chKey(v), list = (app.init && app.init.chassis) || []; return !k || !list.length || list.some(function(x) { return chKey(x) === k; }); }
 function chassisField(id, label, value) {
   var list = (app.init && app.init.chassis) || [];
-  return '<label for="' + id + '">' + label + '</label><input id="' + id + '" autocapitalize="characters" autocomplete="off" value="' + esc(value || "") + '"' + (list.length ? ' list="' + id + 'List" data-chassis="1"' : '') + '>' +
-    (list.length ? datalist(id + "List", list) + '<div class="ch-hint" id="' + id + 'Hint"' + (chKnown(value) ? ' hidden' : '') + '>Wala sa listahan ng opisina ang numerong ito. Tingnan ulit ang numero sa chassis.</div>' : '');
+  return '<label for="' + id + '">' + label + '</label><input id="' + id + '" autocapitalize="characters" autocomplete="off" placeholder="hal. ABC 1234" value="' + esc(value || "") + '"' + (list.length ? ' list="' + id + 'List" data-chassis="1"' : '') + '>' +
+    (list.length ? datalist(id + "List", list) + '<div class="ch-hint" id="' + id + 'Hint"' + (chKnown(value) ? ' hidden' : '') + '>Wala sa listahan ng opisina ang plate number na ito. Tingnan ulit ang plate number ng chassis.</div>' : '');
 }
 document.addEventListener("input", function(e) {
   var t = e.target, h = t && t.getAttribute && t.getAttribute("data-chassis") ? document.getElementById(t.id + "Hint") : null;
@@ -1471,9 +1541,11 @@ async function startSession(s, pre) {
   }
   if (app.token !== s.token) return;          // logged out while it was under way
   pre = pre || {};
-  if (pre.init) { app.init = pre.init; app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); }
-  else if (!app.init) { try { app.init = await call("getInitialAppData", s.token); app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); } catch (e) {} }
+  var freshB = 0;      // update 74: the version of the server, from a fresh answer
+  if (pre.init) { app.init = pre.init; app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); freshB = app.init.build; }
+  else if (!app.init) { try { app.init = await call("getInitialAppData", s.token); app.initAt = Date.now(); localStorage.setItem("2c_init", JSON.stringify(app.init)); freshB = app.init.build; } catch (e) {} }
   renderHeader(); show("appView"); renderNet();
+  updDone(); verCheck(freshB);
   if (s.mustChange && !early) passwordSheet(true);
   if (pre.pretrip) app.pretrip = pre.pretrip;
   liveGot(pre.pulse);
@@ -1485,6 +1557,7 @@ async function boot() {
   try { app.init = JSON.parse(localStorage.getItem("2c_init") || "null"); } catch (e) {}
   try { app.dispatch = JSON.parse(localStorage.getItem("2c_dispatch") || "[]") || []; } catch (e) {}
   try { app.running = JSON.parse(localStorage.getItem("2c_running") || "null"); } catch (e) {}
+  try { var fl0 = JSON.parse(localStorage.getItem("2c_flags") || "null"); if (fl0) { app.flags = fl0.flags || []; app.budgetNo = fl0.no || []; } } catch (e) {}      // update 74: a trip on hold stays on hold offline
   try { app.bans = JSON.parse(localStorage.getItem("2c_bans") || "null"); } catch (e) {}
   fbApply();
   banners();
@@ -1531,7 +1604,7 @@ function renderHeader() {
   $("guideBtn").hidden = !g; if (g) $("guideBtn").href = g;
   if ($("staleLine")) $("staleLine").hidden = !(app.init && app.init.stale);
   var vb = $("verBtn"), bn = app.init && app.init.build;      // the version at the top (December 12): a tap shows what each version added
-  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + (bn || ""); }
+  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
   shortSetup(app.init && app.init.short);
   banners();
   $("noPlateCard").hidden = !!app.plate;
@@ -1555,7 +1628,7 @@ function loadStatusCache() { try { var c = JSON.parse(localStorage.getItem(LS.st
 function freshInit() {
   if (!navigator.onLine || !app.token || Math.abs(Date.now() - (app.initAt || 0)) < 10 * 60000) return;
   app.initAt = Date.now();
-  call("getInitialAppData", app.token).then(function(d) { app.init = d; localStorage.setItem("2c_init", JSON.stringify(d)); renderHeader(); }).catch(function() {});
+  call("getInitialAppData", app.token).then(function(d) { app.init = d; localStorage.setItem("2c_init", JSON.stringify(d)); renderHeader(); verCheck(d.build); }).catch(function() {});
 }
 async function refreshStatus(pre) {
   freshInit();
@@ -1618,7 +1691,7 @@ function renderStatus() {
     if (st.sealNo) kv.push(["Seal", st.sealNo]);
     if (eirDropOf(st) && !bareRun(st)) kv.push(["EIR", "Laging kunin ang EIR, at kunan ito ng litrato."]);
     if (st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE") kv.push(["Empty return", st.emptyReturnTo]);
-    if (st.trailer) kv.push(["Trailer", st.trailer]);
+    if (st.trailer) kv.push(["Chassis", st.trailer]);
     var rn = app.running;          // a double transaction is one trip with two parts
     if (rn && (rn.tripId === st.tripId || rn.tripId === "*")) kv.unshift(["Double", rn.part === 1
       ? "Bahagi 1 ng 2 · kasunod: pick-up loaded" + (rn.pick ? " sa " + rn.pick : "") + (rn.pair && rn.pair.containerNo ? " (" + rn.pair.containerNo + ")" : "")
@@ -1638,6 +1711,7 @@ function renderStatus() {
     return '<button class="' + cls + '" data-s="' + esc(s) + '">' + esc(tapLabel(s, st)) + '</button>';
   }).join("");
   Array.prototype.forEach.call($("nextBtns").querySelectorAll("button"), function(b) { b.onclick = function() { onTap(b.getAttribute("data-s")); }; });
+  bnrStatus(st, inTrip);      // update 74: "Wala akong natatanggap na budget" and the hold of the trip
   renderDispatch();
 }
 
@@ -1653,12 +1727,14 @@ function renderBudgets() {
   c.innerHTML = !w.length && !got.length ? "" : '<h3>💸 Budget mula sa opisina</h3><p class="sub">' + (w.length ? 'Kumpirmahin kung magkano ang natanggap mo.' : 'Natanggap mo na ang mga ito.') + '</p>' + w.map(function(b, i) {
     return '<div class="item"><div class="row"><div class="grow t">' + peso(b.amount) + '</div>' + (budgetHow(b) ? '<span class="pill warn">' + budgetHow(b) + '</span>' : '') + '</div>' +
       '<div class="muted">' + esc(b.at || b.date) + (b.cont || b.dest ? ' · para sa ' + esc([b.cont, b.dest].filter(Boolean).join(' · ')) : '') + (b.ref ? ' · Ref ' + esc(b.ref) : '') + '</div>' +
-      '<button class="btn small" style="margin-top:8px" data-bg="' + i + '">✅ Kumpirmahin ang natanggap</button></div>';
+      '<button class="btn small" style="margin-top:8px" data-bg="' + i + '">✅ Kumpirmahin ang natanggap</button>' +
+      (app.init && app.init.flagBudget ? '<button class="btn small bnr ghost" style="margin-top:8px" data-bnr-disb="' + esc(b.id) + '">📣 Wala akong natatanggap</button>' : '') + '</div>';
   }).join("") + got.map(function(b) {
     return '<div class="item bg-got" data-got="' + esc(b.id) + '"><div class="row"><div class="grow t">' + peso(b.amount) + '</div><span class="pill ok">✓ Natanggap</span></div>' +
       '<div class="muted">Natanggap mo: ' + peso(b.got) + (b.gotAt ? ' · ' + esc(b.gotAt) : '') + (budgetHow(b) ? ' · ' + budgetHow(b) : '') + '</div></div>';
   }).join("");
   Array.prototype.forEach.call(c.querySelectorAll("button[data-bg]"), function(x) { x.onclick = function() { budgetSheet(w[+x.getAttribute("data-bg")]); }; });
+  Array.prototype.forEach.call(c.querySelectorAll("button[data-bnr-disb]"), function(x) { x.onclick = function() { bnrSheet({ disbId: x.getAttribute("data-bnr-disb") }); }; });
 }
 function budgetSheet(b, back) {      // back: what opens after it (the conversation of the chat it came from)
   if (!b) return;
@@ -1667,8 +1743,9 @@ function budgetSheet(b, back) {      // back: what opens after it (the conversat
     '<label>Magkano ang natanggap mo? (₱)</label><input id="bgAmt" inputmode="decimal" value="' + esc(b.amount) + '">' +
     '<div class="muted">Palitan kung iba ang natanggap mo. Ilagay ang 0 kung wala kang natanggap.</div>' +
     '<label>Note (kung iba ang halaga)</label><input id="bgNote" maxlength="200" placeholder="Hal.: kulang ng 500">' +
-    '<button class="btn" id="bgGo">✅ Kumpirmahin</button><button class="btn ghost" id="bgNo">Mamaya na</button>');
+    '<button class="btn" id="bgGo">✅ Kumpirmahin</button>' + (app.init && app.init.flagBudget ? '<button class="btn bnr ghost" id="bgNone">📣 Wala akong natatanggap na budget</button>' : '') + '<button class="btn ghost" id="bgNo">Mamaya na</button>');
   el.querySelector("#bgNo").onclick = function() { closeSheet(); if (back) back(); };
+  var bn = el.querySelector("#bgNone"); if (bn) bn.onclick = function() { bnrSheet({ disbId: b.id }); };
   el.querySelector("#bgGo").onclick = async function() {
     var raw = el.querySelector("#bgAmt").value.replace(/[₱,\s]/g, ""), amt = parseFloat(raw);
     if (raw === "" || !(amt >= 0)) return toast("Ilagay kung magkano ang natanggap mo (0 kung wala).", true);
@@ -1697,15 +1774,21 @@ async function loadInbox(pre) {
       // trip budgets the office released: the driver confirms how much was received
       var bHad = {}; ((app.budgets && app.budgets.waiting) || []).forEach(function(x) { bHad[x.id] = true; });
       var bFresh = r.budgets ? r.budgets.waiting.filter(function(x) { return !bHad[x.id]; }).length : 0;
-      if (app.inboxSeen && fresh) { ping(); toast("📋 May bagong byahe mula sa dispatcher."); }
+      if (app.inboxSeen && fresh) { ping(); if (!(app.init && app.init.tripPopup)) toast("📋 May bagong byahe mula sa dispatcher."); }
       else if (app.inboxSeen && bFresh) { ping(); toast("💸 May budget mula sa opisina. Kumpirmahin kung magkano ang natanggap mo."); }
       else if (app.inboxSeen && unread > (app.unread || 0) && !app.chatOpen) { ping(); toast("💬 May bagong mensahe sa chat."); }
       var news = app.inboxSeen && (fresh > 0 || bFresh > 0 || unread !== (app.unread || 0));
       var bKey = function(b) { return b ? JSON.stringify([(b.waiting || []).map(function(x) { return x.id; }), (b.done || []).map(function(x) { return x.id + ":" + x.got; })]) : ""; }, bWas = bKey(app.budgets);
       app.budgets = r.budgets || null; renderBudgets();
+      var fWas = JSON.stringify(app.flags || []);
+      app.flags = r.flags || []; app.budgetNo = r.budgetNo || [];      // update 74: the budget follow-ups and wrong container reports
+      if (r.build) setTimeout(function() { verCheck(r.build); }, 0);      // update 74: a new version on the server
+      localStorage.setItem("2c_flags", JSON.stringify({ flags: app.flags, no: app.budgetNo }));
+      if (JSON.stringify(app.flags) !== fWas) { partChanged = true; flagsChanged(); }
       if (bKey(app.budgets) !== bWas && app.chatOpen && CHAT.room) renderChat();      // the Natanggap button of a budget message follows the budget
       app.inboxSeen = true; app.unread = unread;
       app.dispatch = r.dispatch || []; localStorage.setItem("2c_dispatch", JSON.stringify(app.dispatch));
+      tripPopCheck();      // update 74: a pop-up with the details of a new trip
       // the trip of a double transaction the driver is on. A start that is still in the outbox keeps what the phone knows.
       var ranBefore = JSON.stringify(app.running || null);
       app.running = r.running || (app.running && app.running.tripId === "*" && outbox().some(function(i) { return i.kind === "status"; }) ? app.running : null);
@@ -1787,14 +1870,15 @@ function renderDispatch() {
       (cargo ? '<p class="sub"' + (first ? ' id="adEmpty"' : '') + '>' + cargo + '</p>' : '') +
       (eirDropOf(d) || (d.pair && eirDropOf(d.pair)) ? '<p class="sub eir-remind">📄 Laging kunin ang EIR ng byaheng ito, at kunan ito ng litrato.</p>' : '') +
       '<div class="muted">' + esc(d.createdAt) + (d.createdBy ? ' · ' + esc(d.createdBy) : '') + '</div>' +
-      (ahead ? '</div>' : (first ? banNote() + chassisField("adTrailer", "Trailer / chassis no. (optional)", trailer) : '') +
-      '<button class="btn" data-i="' + i + '"' + (first ? ' id="adGo"' : '') + '>🚛 ' + (cont ? 'Ituloy: simulan ang pick-up loaded' : 'Simulan ang byahe') + '</button></div>');
+      (ahead ? '</div>' : (first ? banNote() + chassisField("adTrailer", "Chassis plate no. (optional)", trailer) : '') +
+      (bnrLockOf("", d.id) ? bnrHtml(bnrLockOf("", d.id)) : '<button class="btn" data-i="' + i + '"' + (first ? ' id="adGo"' : '') + '>🚛 ' + (cont ? 'Ituloy: simulan ang pick-up loaded' : 'Simulan ang byahe') + '</button>') + '</div>');
   }).join("");
   softly(1, function() { card.innerHTML = html; });      // drawn again with every reading: the field the driver is typing in keeps its cursor
   Array.prototype.forEach.call(card.querySelectorAll("button[data-i]"), function(b) { b.onclick = function() { startDispatch(list[+b.getAttribute("data-i")]); }; });
 }
 // The start of a trip the office sent: the pre-trip check when it is due, then the first status (On The Way Pickup). Nothing is accepted first.
 function startDispatch(d) {
+  if (bnrLockOf("", d.id)) return toast("Naka-hold ang byaheng ito: hinihintay ang budget mula sa opisina.", true);
   var tr = $("adTrailer"), trailer = tr ? tr.value.trim() : ((app.st && app.st.trailer) || "");
   pretripThen(trailer, function() {
     budgetAsk(d, function(said) {
@@ -1825,6 +1909,114 @@ function budgetAsk(d, then) {
     '<button class="btn" id="baYes">✅ Oo, natanggap ko</button><button class="btn ghost" id="baNo">❌ Hindi ko pa natatanggap</button>');
   el.querySelector("#baYes").onclick = function() { askLockedDone(); then("YES"); };
   el.querySelector("#baNo").onclick = function() { askLockedDone(); toast("Sasabihan ang opisina na wala pa ang budget."); then("NO"); };
+}
+
+/* ---- update 74: "Wala akong natatanggap na budget" ---- */
+// The budget follow-up that holds a trip (OPEN: the office has not sent it; SENT: the driver confirms it), by its trip id or its dispatch id
+function bnrLockOf(tripId, dispatchId) {
+  if (!(app.init && app.init.flagBudget)) return null;
+  var hit = null;
+  (app.flags || []).forEach(function(f) { if (f.kind === "BUDGET" && (f.status === "OPEN" || f.status === "SENT") && ((tripId && f.tripId === tripId) || (dispatchId && f.dispatchId === dispatchId))) hit = f; });
+  return hit;
+}
+function bnrHow(f) { return [f.method === "CASH" ? "Cash" : f.method === "GCASH" ? "GCash" : "", f.ref ? "Ref " + f.ref : "", f.by ? "ni " + f.by : "", f.byAt].filter(Boolean).join(" · "); }
+function bnrHtml(f) {
+  if (f.status === "SENT") return '<div class="bnr-lock sent" id="bnrLock" data-f="' + esc(f.id) + '"><b>💸 Naipadala na ulit ng opisina ang budget</b><div class="amt">' + peso(f.sent || f.amount) + '</div>' +
+    '<div class="muted">' + esc(bnrHow(f)) + (f.office ? '<br>Note: ' + esc(f.office) : '') + '</div><p><b>Natanggap mo na ba?</b> Matatanggal ang hold ng byahe kapag na-confirm mo.</p>' +
+    '<button class="btn" data-bnr="yes" data-f="' + esc(f.id) + '">✅ Oo, natanggap ko</button><button class="btn ghost" data-bnr="no" data-f="' + esc(f.id) + '">❌ Wala pa rin</button></div>';
+  return '<div class="bnr-lock" id="bnrLock" data-f="' + esc(f.id) + '"><b>⏳ Naka-hold ang byahe</b><p>Naipaalam mo sa opisina na wala kang natanggap na budget' + (f.amount > 0 ? ' (' + peso(f.amount) + ')' : '') +
+    '. Hintayin na maipadala ito ng dispatch: tutunog ang phone at lalabas dito ang sagot.</p><button class="btn ghost" data-bnr="chk">🔄 Tingnan ulit</button></div>';
+}
+// The status card: a trip on hold has no next step; a trip started with "Hindi ko pa natatanggap" has the follow-up button
+function bnrStatus(st, inTrip) {
+  var nb = $("nextBtns"), f = inTrip ? bnrLockOf(st.tripId, "") : null;
+  if (f) { nb.innerHTML = bnrHtml(f); return; }
+  var done = (app.flags || []).some(function(x) { return x.kind === "BUDGET" && x.tripId === st.tripId; });
+  if (inTrip && app.init && app.init.flagBudget && !done && (app.budgetNo || []).indexOf(st.tripId) > -1)
+    nb.insertAdjacentHTML("beforeend", '<button class="btn bnr ghost" id="bnrTrip" data-bnr="ask" data-trip="' + esc(st.tripId) + '">📣 Wala akong natatanggap na budget</button>');
+}
+// p = { tripId } or { disbId }: tells the office, then the trip is on hold
+function bnrSheet(p) {
+  var el = openSheet('<h2>📣 Wala akong natatanggap na budget</h2><p class="sub">Ipapaalam sa dispatch at sa disbursement na wala kang natanggap na budget para sa byaheng ito. ' +
+    '<b>Naka-hold ang byahe</b> hanggang maipadala ito ng opisina at makumpirma mo na natanggap mo.</p>' +
+    '<label>Note (optional)</label><input id="bnNote" maxlength="200" placeholder="Hal.: wala pa sa GCash ko">' +
+    '<button class="btn bad" id="bnGo">📣 Ipaalam sa opisina</button><button class="btn ghost" id="bnNo">Kanselahin</button>');
+  el.querySelector("#bnNo").onclick = closeSheet;
+  el.querySelector("#bnGo").onclick = async function() {
+    var b = this; b.disabled = true;
+    try {
+      if (!navigator.onLine) throw new Error("offline");
+      var r = await call("budgetNotReceived", app.token, Object.assign({ plate: app.plate, note: el.querySelector("#bnNote").value.trim() }, p));
+      closeSheet(); toast(r.message);
+      if (!(app.flags || []).some(function(f) { return f.id === r.id; })) app.flags = (app.flags || []).concat([{ id: r.id, kind: "BUDGET", status: r.status || "OPEN", tripId: p.tripId || "", dispatchId: "", amount: r.amount || 0 }]);
+      if (p.disbId && app.budgets) app.budgets.waiting = (app.budgets.waiting || []).filter(function(x) { return x.id !== p.disbId; });
+      renderBudgets(); renderStatus(); loadInbox(); loadNotifs(true);
+    } catch (e) { toast(isNetErr(e) || e.message === "offline" ? "Walang signal. Subukan ulit pag may signal." : e.message, true); b.disabled = false; }
+  };
+}
+async function bnrAnswer(id, yes, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    if (!navigator.onLine) throw new Error("offline");
+    var r = await call("driverBudgetAnswer", app.token, id, yes, "");
+    askLockedDone(); toast(r.message);
+    (app.flags || []).forEach(function(f) { if (f.id === id && r.status) f.status = r.status; });
+    renderStatus(); loadInbox(); loadNotifs(true);
+  } catch (e) { toast(isNetErr(e) || e.message === "offline" ? "Walang signal. Subukan ulit pag may signal." : e.message, true); if (btn) btn.disabled = false; }
+}
+document.addEventListener("click", function(e) {
+  var b = e.target && e.target.closest ? e.target.closest("[data-bnr]") : null;
+  if (!b) return;
+  var how = b.getAttribute("data-bnr"), id = b.getAttribute("data-f");
+  if (how === "ask") bnrSheet({ tripId: b.getAttribute("data-trip") });
+  else if (how === "yes" || how === "no") bnrAnswer(id, how === "yes", b);
+  else if (how === "chk") { b.disabled = true; loadInbox().then(function() { b.disabled = false; toast((app.flags || []).some(function(f) { return f.kind === "BUDGET" && f.status === "SENT"; }) ? "Naipadala na ng opisina ang budget." : "Wala pang sagot ang opisina."); }); }
+});
+// The flags changed (each reading of the inbox): the budget sent again asks the driver at once, once; an open Container Out follows its report
+function flagsChanged() {
+  app.bnrAsked = app.bnrAsked || {};
+  (app.flags || []).forEach(function(f) {
+    if (f.kind !== "BUDGET" || f.status !== "SENT" || app.bnrAsked[f.id] || $("lockBg")) return;
+    app.bnrAsked[f.id] = true; ping();
+    askLocked('<h2>💸 Budget mula sa opisina</h2>' + bnrHtml(f).replace(' id="bnrLock"', ' id="bnrAsk"') + '<button class="btn ghost" id="bnrLater">Mamaya na</button>');
+    var l = $("bnrLater"); if (l) l.onclick = askLockedDone;
+  });
+  if (app.onFlags) try { app.onFlags(); } catch (e) {}
+}
+
+/* ---- update 74: a pop-up with the details of a new trip (NEW_TRIP_POPUP; MANU: "Add notification pop-up with details when new planning is given to driver") ---- */
+function tripPopCheck() {
+  if (!(app.init && app.init.tripPopup) || $("tpBg") || $("lockBg")) return;
+  var seen = []; try { seen = JSON.parse(localStorage.getItem("2c_tripPop") || "[]"); } catch (e) {}
+  var cards = dispatchCards(), d = cards.filter(function(x) { return seen.indexOf(x.id) < 0; })[0];
+  if (!d) return;
+  cards.forEach(function(x) { if (seen.indexOf(x.id) < 0) seen.push(x.id); if (x.pair && seen.indexOf(x.pair.id) < 0) seen.push(x.pair.id); });
+  localStorage.setItem("2c_tripPop", JSON.stringify(seen.slice(-60)));
+  var kv = [], two = d.part === 1 && d.pair;
+  kv.push(["Byahe", (two ? "Double transaction · " : "") + tname(d.tripLabel || d.tripType, d.tripType, d.pickup) + (d.workLabel ? " · " + d.workLabel : "")]);
+  kv.push(["Pickup", d.pickup]); kv.push(["Drop", d.drop]);
+  if (d.drop2) kv.push(["2nd drop", d.drop2]);
+  if (d.containerNo) kv.push(["Container", contText(d) + (d.shippingLine ? " · " + d.shippingLine : "")]);
+  else if (d.size) kv.push(["Size", d.size + "'"]);
+  if (d.emptyReturnTo && d.emptyReturnTo !== d.drop) kv.push(["Empty return", d.emptyReturnTo]);
+  if (two) kv.push(["Kasunod", "Pick-up loaded sa " + d.pair.pickup + (d.pair.containerNo ? " · " + contText(d.pair) : "")]);
+  if (d.dto) kv.push(["Ihatid sa", d.dto]);
+  if (d.budget && Number(d.budget.amount) > 0) kv.push(["Budget", peso(d.budget.amount)]);
+  if (d.note || d.notes) kv.push(["Note", d.note !== undefined ? d.note : d.notes]);
+  var bg = document.createElement("div"); bg.className = "sheet-bg tp-bg"; bg.id = "tpBg";
+  bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><h2>📋 Bagong byahe mula sa dispatcher</h2>' +
+    '<div class="tp-kv">' + kv.map(function(p) { return '<b>' + esc(p[0]) + '</b><span>' + esc(p[1] || "—") + '</span>'; }).join("") + '</div>' +
+    '<p class="muted tp-more">' + esc([d.createdBy, d.createdAt].filter(Boolean).join(" · ")) + (cards.length > 1 ? ' · ' + cards.length + ' byahe ang nasa listahan' : '') + '</p>' +
+    '<button class="btn" id="tpGo">👀 Tingnan ang byahe</button><button class="btn ghost" id="tpOk">OK</button></div>';
+  document.body.appendChild(bg);
+  var close = function() { var b = $("tpBg"); if (b) b.parentNode.removeChild(b); };
+  bg.addEventListener("click", function(e) { if (e.target === bg) close(); });
+  $("tpOk").onclick = close;
+  $("tpGo").onclick = function() {
+    close();
+    var t = document.querySelector('.tabs button[data-go="status"]'); if (t) t.click();
+    var c = $("dispatchCard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 }
 
 /* ---- Pre-trip check: before the first trip of the day on this tractor ---- */
@@ -1995,7 +2187,7 @@ function newTripSheet() {
       '<label>Pickup</label><input id="ntPickup" list="dlPickup" placeholder="Port o Tala">' +
       '<div id="ntDropWrap"><label id="ntDropLbl">Consignee / warehouse</label><input id="ntDrop" list="dlDrop"><select id="ntDepot" hidden></select></div>' +
       '<div id="ntDrop2Wrap" hidden><label>2nd drop (optional, kung dalawa ang consignee)</label><input id="ntDrop2" list="dlDrop"></div>' +
-      chassisField("ntTrailer", "Trailer / chassis no. (optional)", (app.st && app.st.trailer) || "") +
+      chassisField("ntTrailer", "Chassis plate no. (optional)", (app.st && app.st.trailer) || "") +
       '<button class="btn" id="ntGo">Simulan ang byahe</button>' +
     '</div><button class="btn ghost" id="ntNo">Kanselahin</button>' +
     datalist("dlPickup", []) + datalist("dlDrop", []));
@@ -2056,6 +2248,9 @@ function containerSheet() {
   // PLAN_DETAILS_LOCKED: what the planner gave with the trip is not typed again; the photo of the container confirms it. differs: the driver says another container was given
   var norm = function(v) { return String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(); };
   var locked = !!init.planLocked && !!st.containerNo, differs = false, planNo = norm(st.containerNo), planNo2 = norm(st.containerNo2), planSize = size, sealRule = !!init.sealRule;
+  // update 74 (WRONG_CONTAINER): a photo that shows another number than the assigned one blocks the save; the driver reports
+  // "Mali ang container na naipatong sa akin" and dispatch answers on the board. mis = { read } while it blocks
+  var wc = !!init.flagContainer && !!planNo, mis = null;
   var HINT = "Kunan o i-upload ang litrato ng container (pinto o gilid, kita ang numero). Babasahin ng app ang container no." + (needC ? " Kailangan ito bago ma-save." : "");
   var el = openSheet('<h2>' + esc(tapLabel(S.CONTAINER_OUT, st)) + '</h2><p class="sub">' +
     (locked ? 'Galing sa planner ang detalye ng container ng byaheng ito, kaya hindi na ito tina-type. Kunan ng litrato ang container para makumpirma na tama.'
@@ -2072,7 +2267,7 @@ function containerSheet() {
     (sealRule ? '<div id="coSealBox"' + (empty ? ' hidden' : '') + '><label>Seal no. <span class="req">(kailangan: loaded ang container)</span></label><input id="coSeal" autocapitalize="characters"></div>'
       : '<label>Seal no.' + (empty ? " (wala kung empty)" : "") + '</label><input id="coSeal" autocapitalize="characters">') +
     (can2 && !empty ? '<div id="coSeal2Box"' + (size === "2x20" ? '' : ' hidden') + '><label>Seal no. ng pangalawang container' + (sealRule ? ' <span class="req">(kailangan)</span>' : '') + '</label><input id="coSeal2" autocapitalize="characters"></div>' : '') +
-    chassisField("coTrailer", "Trailer / chassis no.", st.trailer || "") +
+    chassisField("coTrailer", "Chassis plate no.", st.trailer || "") +
     (coEirAsk(st) ? '<label>Litrato ng EIR / gate pass</label><div class="photo-in" id="coPh"></div>' : '') +
     '<button class="btn" id="coGo">I-save</button><button class="btn ghost" id="coNoBtn">Kanselahin</button>');
   var inp = el.querySelector("#coNo"), inp2 = el.querySelector("#coNo2"), msg = el.querySelector("#coRead");
@@ -2093,7 +2288,9 @@ function containerSheet() {
     note.className = "lock-note" + (on ? "" : " other");
     note.innerHTML = on ? '🔒 Galing sa planner: container no.' + (planSize ? ', size' : '') + (st.shippingLine ? ', shipping line' : '') + '. <button class="lnk" id="coOther" type="button">Iba ang container na ibinigay sa iyo?</button>'
       : '⚠ Iba ang container sa plano (naka-assign: <b>' + esc(st.containerNo) + '</b>). Ipapaalam ito sa opisina. <button class="lnk" id="coPlan" type="button">Ibalik ang naka-assign</button>';
-    var o = el.querySelector("#coOther"); if (o) o.onclick = function() { differs = true; lockUI(); inp.value = ""; msg.innerHTML = ""; el.querySelector("#coWarn").innerHTML = ""; inp.focus(); };
+    var o = el.querySelector("#coOther"); if (o) o.onclick = function() {
+      if (wc) { mis = { read: "" }; wcDraw(); return; }      // update 74: dispatch decides, after "Mali ang container na naipatong sa akin"
+      differs = true; lockUI(); inp.value = ""; msg.innerHTML = ""; el.querySelector("#coWarn").innerHTML = ""; inp.focus(); };
     var b = el.querySelector("#coPlan"); if (b) b.onclick = function() {
       differs = false; inp.value = st.containerNo; if (inp2) inp2.value = st.containerNo2 || ""; ln.value = st.shippingLine || ""; setSize(planSize); el.querySelector("#coWarn").innerHTML = ""; msg.innerHTML = ""; lockUI();
     };
@@ -2140,7 +2337,11 @@ function containerSheet() {
         : "Na-save ang litrato. I-type ang container no.") + '</span>';
       return;
     }
-    var no = r.containerNo, cur = typed();
+    var no = r.containerNo, cur = typed(), fu = wc ? wcFlag() : null;
+    if (wc) {          // update 74: the assigned container, the second one of a 2×20, or the one dispatch said to use: the save is open; another number blocks it
+      if (no === planNo || (planNo2 && no === planNo2) || (fu && fu.status === "USE" && fu.read === no)) mis = null;
+      else { mis = { read: no }; wcDraw(); return; }
+    }
     if (locked && !differs) {          // the photo confirms the container of the plan, or shows another one
       if (no === planNo || (planNo2 && no === planNo2)) { msg.innerHTML = '<span class="pill ok" id="coSame">✓ Kumpirmado: tugma ang litrato sa container ng byahe (<b>' + esc(no) + '</b>)</span>'; return; }
       msg.innerHTML = '<span class="pill warn">📷 Nabasa sa litrato: <b>' + esc(no) + '</b>, iba sa naka-assign (' + esc(planNo) + ')</span>' +
@@ -2175,8 +2376,47 @@ function containerSheet() {
         : isNetErr(e) ? "Walang signal: i-type ang container no. Isasama ang litrato pag may signal na." : "Hindi nabasa ang litrato. I-type ang container no.") + '</span>';
     }
   }
+  // ---- update 74: the wrong container (report, answer of dispatch)
+  function wcFlag() { var l = (app.flags || []).filter(function(f) { return f.kind === "CONTAINER" && f.tripId === st.tripId && f.containerNo === planNo; }); return l.length ? l[l.length - 1] : null; }
+  function wcDraw() {
+    if (!wc || !mis || !document.body.contains(el)) return;
+    var f = wcFlag();
+    if (f && f.status === "USE" && (!mis.read || mis.read === f.read || !f.read)) {
+      mis = null; differs = true; lockUI(); if (f.read) inp.value = f.read; warn();
+      msg.innerHTML = '<span class="pill ok" id="coWcOk">✓ Sagot ng dispatch: ituloy gamit ang ' + esc(f.read || "container na naipatong sa iyo") + (f.read ? '' : '. I-type ang container no.') + '</span>';
+      return;
+    }
+    if (f && f.status === "OK" && (!mis.read || mis.read === f.read)) { mis = null; msg.innerHTML = '<span class="pill ok" id="coWcOk">✓ Sagot ng dispatch: tama ang naka-assign na ' + esc(planNo) + '. Ituloy.</span>'; return; }
+    var head = '<div class="wc-box" id="coWrong"><b>⛔ Huwag ituloy.</b> ' + (mis.read ? 'Nabasa sa litrato: <b>' + esc(mis.read) + '</b>, iba sa naka-assign na <b>' + esc(planNo) + '</b>.'
+      : 'Iba ang container na naipatong sa iyo? Naka-assign: <b>' + esc(planNo) + '</b>.');
+    var again = !f || (f.status !== "OPEN" && !!mis.read && mis.read !== f.read) || (f.status === "OK" || f.status === "USE");
+    msg.innerHTML = head + (f && f.status === "OPEN" ? '<div class="wc-st" id="coWcWait">📣 Naipaalam sa dispatch. Hintayin ang sagot nila dito.</div><button class="btn small ghost" id="coWcChk">🔄 Tingnan ang sagot</button>'
+        : f && f.status === "SWAP" ? '<div class="wc-st" id="coWcSwap">🔁 Sagot ng dispatch: papalitan. Hintayin ang tamang container (<b>' + esc(planNo) + '</b>) at kunan ito ng litrato.</div>'
+        : ' Kunan ulit nang mas malinaw kung tama naman ang container.') +
+      '<button class="btn small ghost" id="coRetake">📷 Kunan ulit</button>' + (again ? '<button class="btn bad" id="coWrongBtn">⚠️ Mali ang container na naipatong sa akin</button>' : '') + '</div>';
+    var rt = el.querySelector("#coRetake"); if (rt) rt.onclick = takeC;
+    var ck = el.querySelector("#coWcChk"); if (ck) ck.onclick = function() { ck.disabled = true; loadInbox().then(function() { wcDraw(); var f2 = wcFlag(); if (f2 && f2.status === "OPEN") toast("Wala pang sagot ang dispatch."); }); };
+    var wb = el.querySelector("#coWrongBtn"); if (wb) wb.onclick = function() { wcReport(wb); };
+  }
+  async function wcReport(b) {
+    b.disabled = true;
+    try {
+      if (!navigator.onLine) throw new Error("offline");
+      var r = await call("reportWrongContainer", app.token, { plate: app.plate, tripId: st.tripId, expect: planNo, read: mis ? mis.read : "", photoUrl: cUrl || "" });
+      toast(r.message);
+      if (!(app.flags || []).some(function(f) { return f.id === r.id; })) app.flags = (app.flags || []).concat([{ id: r.id, kind: "CONTAINER", status: "OPEN", tripId: st.tripId, containerNo: planNo, read: mis ? mis.read : "" }]);
+      else (app.flags || []).forEach(function(f) { if (f.id === r.id && mis && mis.read) f.read = mis.read; });
+      wcDraw(); loadInbox();
+    } catch (e) { toast(isNetErr(e) || e.message === "offline" ? "Walang signal. Subukan ulit pag may signal." : e.message, true); b.disabled = false; }
+  }
+  app.onFlags = function() { if (document.body.contains(el)) wcDraw(); else app.onFlags = null; };
+  if (wc) { var f0 = wcFlag(); if (f0) { mis = { read: f0.read }; wcDraw(); } }      // a report of this trip, from before the sheet was opened
   drawE(); drawC(); lockUI();
   el.querySelector("#coGo").onclick = function() {
+    if (wc && mis) {
+      var wbox = el.querySelector("#coWrong"); if (wbox) wbox.scrollIntoView({ block: "center" });
+      return toast("Hindi tugma ang container sa litrato. Huwag ituloy: kunan ulit, o pindutin ang \"Mali ang container na naipatong sa akin\".", true);
+    }
     var no = typed(), two = can2 && size === "2x20", no2 = two ? norm(inp2.value) : "", asPlan = locked && !differs, seal = el.querySelector("#coSeal").value.trim();
     if (needC && !cphoto) {
       var add = el.querySelector("#coCAdd"); if (add) { add.classList.add("need"); add.scrollIntoView({ block: "center" }); }
@@ -2461,7 +2701,7 @@ $("maintBtn").onclick = $("repairBtn").onclick = function() {
     '<label>Gaano kabilis?</label><div class="choice" id="mtUrg">' + Object.keys(init.maintUrgency || {}).map(function(k) {
       return '<button data-v="' + k + '">' + esc(init.maintUrgency[k]) + '</button>'; }).join("") + '</div>' +
     '<label>Ilarawan</label><textarea id="mtDesc"></textarea>' +
-    chassisField("mtTrailer", "Trailer / chassis no. (kung trailer ang may sira)", (app.st && app.st.trailer) || "") +
+    chassisField("mtTrailer", "Chassis plate no. (kung trailer ang may sira)", (app.st && app.st.trailer) || "") +
     '<label>Odometer (optional)</label><input id="mtOdo" inputmode="numeric">' +
     '<label>Litrato</label><div class="photo-in" id="mtPh"></div>' +
     '<button class="btn" id="mtGo">Ipadala</button><button class="btn ghost" id="mtNo">Kanselahin</button>');
@@ -2513,6 +2753,7 @@ async function loadReturns() {
   try {
     var r = await call("getMyReturns", app.token);
     POR.data = r; $("porCard").hidden = !r.on;
+    $("porH3").textContent = r.pickupName ? "📄 Proof of Return / Pick-up" : "📄 Proof of Return";      // update 74
     // a trip that asks for EIR proofs has its own button; the others are handed over with a signature, as before
     var asks = r.pending.filter(function(t) { return !!eirAsk(r, t); }), n = r.pending.length - asks.length;
     $("porHint").textContent = !r.pending.length ? "Naibalik na ang dokumento ng lahat ng tapos na byahe."
@@ -2531,7 +2772,7 @@ async function loadReturns() {
       return '<div class="item"><div class="row"><div class="grow t">' + esc(dayText(x.returnDate)) + ' · ' + x.trips + ' byahe</div><span class="pill ok">NAIBALIK</span></div>' +
         (x.containers ? '<div class="sub">' + esc(x.containers) + '</div>' : '') +
         (x.kind ? '<div class="muted">' + esc(EIR_KIND[x.kind] || x.kind) + ' · ' + esc(x.documents) + (x.docNumbers ? ' · ' + esc(x.docNumbers) : '') + '</div>'
-          : '<div class="muted">' + esc(x.documents) + (x.docNumbers ? ' · ' + esc(x.docNumbers) : '') + ' · Tinanggap ni ' + esc(x.receivedBy) + (x.position ? ' (' + esc(x.position) + ')' : '') + '</div>') +
+          : '<div class="muted">' + (r.pickupName && x.title ? '<b>' + esc(x.title) + '</b> · ' : '') + esc(x.documents) + (x.docNumbers ? ' · ' + esc(x.docNumbers) : '') + ' · Tinanggap ni ' + esc(x.receivedBy) + (x.position ? ' (' + esc(x.position) + ')' : '') + '</div>') +
         (x.hasPdf ? '<button class="btn small ghost" style="margin-top:8px" data-por="' + esc(x.ref) + '">📄 PDF</button>' : '') + '</div>';
     }).join("");
     Array.prototype.forEach.call($("porList").querySelectorAll("[data-por]"), function(b) {
@@ -2628,7 +2869,7 @@ async function porPdf(d, sigCanvas, photos) {
     g.fillStyle = fill; g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke();
   }
   var P = pdfPage(), g = P.g;
-  band(g, 230, "PROOF OF RETURN", "2C CRYSTAL TRUCKING  ·  Mga dokumento ng byahe na ibinalik sa opisina");
+  band(g, 230, String(d.title || "Proof of Return").toUpperCase(), "2C CRYSTAL TRUCKING  ·  Mga dokumento ng byahe na ibinalik sa opisina");
   var ky = 275, kh = 160, kw = (W - PAD * 2 - 30) / 2;
   [["RETURN DATE", d.dateText], ["TRACTOR", d.plate]].forEach(function(kv, i) {
     var kx = PAD + i * (kw + 30);
@@ -2683,33 +2924,56 @@ function openReturn() {
   if (!pending.length) return;
   var picked = {}, docs = {}, photos = [], ink = 0, last = null, sendId = qid(), now = new Date();
   var today = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
-  var el = openSheet('<h2>📄 Proof of Return</h2><p class="sub">Pagbalik sa opisina ng mga pirmadong dokumento ng byahe. Ang tumanggap ang pipirma dito sa phone.</p>' +
+  // update 74: Proof of Return = the trips that carried an empty, Proof of Pick-up = a loaded container (kept apart); the receiver is picked from the office staff
+  var two = !!d.pickupName, staff = d.staff && d.staff.length ? d.staff : null;
+  function kindOf(t) { return CARGO_KIND[t.tripType] === "LOADED" ? "L" : "E"; }
+  function titleOf(k) { return !two ? "Proof of Return" : k === "L" ? "Proof of Pick-up" : k === "E" ? "Proof of Return" : "Proof of Return / Pick-up"; }
+  var kinds = {}; pending.forEach(function(t) { kinds[kindOf(t)] = 1; });
+  var k0 = two && Object.keys(kinds).length === 1 ? Object.keys(kinds)[0] : "";
+  var el = openSheet('<h2 id="porTitle">📄 ' + esc(titleOf(k0)) + '</h2><p class="sub">Pagbalik sa opisina ng mga pirmadong dokumento ng byahe. Ang tumanggap ang pipirma dito sa phone.' +
+      (two ? '<br><b>Proof of Return</b> para sa Empty Return · <b>Proof of Pick-up</b> para sa Pick-up loaded.' : '') + '</p>' +
     '<label>Aling byahe?' + (pending.length > 1 ? '<button class="lnk" id="porAll" type="button">Piliin lahat</button>' : '') + '</label><div class="choice" id="porTrips">' + pending.map(function(t, i) {
-      return '<button data-i="' + i + '"><b>' + esc(t.containerNo || "Walang container no.") + (t.size ? " · " + esc(t.size) + "'" : "") + '</b><br><span class="muted">' + esc(t.date) + ' · ' + esc(t.tripLabel) + ' · ' + esc(t.drop) + '</span></button>';
+      return '<button data-i="' + i + '" data-k="' + kindOf(t) + '"><b>' + esc(t.containerNo || "Walang container no.") + (t.size ? " · " + esc(t.size) + "'" : "") + '</b>' +
+        (two ? ' <span class="pill ' + (kindOf(t) === "L" ? "warn" : "info") + '">' + (kindOf(t) === "L" ? "Loaded · Pick-up" : "Empty · Return") + '</span>' : '') +
+        '<br><span class="muted">' + esc(t.date) + ' · ' + esc(t.tripLabel) + ' · ' + esc(t.drop) + '</span></button>';
     }).join("") + '</div>' +
     '<label>Petsa ng pagbalik</label><input type="date" id="porDate" value="' + today + '" max="' + today + '">' +
     '<label>Anong dokumento ang ibinalik?</label><div class="choice" id="porDocs">' + d.docs.map(function(x, i) { return '<button data-i="' + i + '">' + esc(x) + '</button>'; }).join("") + '</div>' +
     '<label>DR / EIR number (optional)</label><input id="porNos" autocapitalize="characters">' +
     (d.photoField === false ? '' : '<label>Litrato ng mga dokumento' + (d.photoRequired ? '' : ' (optional)') + '</label><div class="photo-in" id="porPh"></div>') +
-    '<label>Pangalan ng tumanggap</label><input id="porRecv" autocapitalize="characters">' +
-    '<label>Posisyon ng tumanggap (optional)</label><input id="porPos" placeholder="hal. Admin staff, Guard">' +
+    (staff ? '<label>Pangalan ng tumanggap</label><select id="porRecv"><option value="">— Piliin ang office staff —</option>' + staff.map(function(x) {
+        return '<option value="' + esc(x.user) + '">' + esc(x.name) + '</option>'; }).join("") + '</select>' +
+      '<label>Posisyon ng tumanggap</label><input id="porPos" readonly placeholder="Lalabas pag napili ang tumanggap">'
+    : '<label>Pangalan ng tumanggap</label><input id="porRecv" autocapitalize="characters">' +
+      '<label>Posisyon ng tumanggap (optional)</label><input id="porPos" placeholder="hal. Admin staff, Guard">') +
     '<label>Pirma ng tumanggap</label><div class="sig-box" id="porSigBox"><canvas id="porSig"></canvas><span class="sig-hint" id="porSigHint">Pumirma dito gamit ang daliri</span></div>' +
     '<button class="btn small ghost" id="porSigClear" type="button" style="margin-top:8px">Burahin ang pirma</button>' +
     '<label>Notes (optional)</label><textarea id="porNotes"></textarea>' +
-    '<button class="btn" id="porGo">I-save ang Proof of Return</button><button class="btn ghost" id="porNo">Kanselahin</button>');
+    '<button class="btn" id="porGo">I-save ang ' + esc(titleOf(k0)) + '</button><button class="btn ghost" id="porNo">Kanselahin</button>');
   var q = function(id) { return el.querySelector(id); };
   q("#porNo").onclick = closeSheet;
+  function pickedKind() { var k = ""; pending.forEach(function(t, i) { if (picked[i]) k = kindOf(t); }); return k || k0; }
+  function porName() { var k = pickedKind(); q("#porTitle").textContent = "📄 " + titleOf(k); q("#porGo").textContent = "I-save ang " + titleOf(k); return titleOf(k); }
   function toggles(boxId, state) {
     Array.prototype.forEach.call(el.querySelectorAll(boxId + " button"), function(b) {
-      b.onclick = function() { var i = b.getAttribute("data-i"); state[i] = !state[i]; b.classList.toggle("on", !!state[i]); };
+      b.onclick = function() { var i = b.getAttribute("data-i"); state[i] = !state[i]; b.classList.toggle("on", !!state[i]);
+        if (state === picked && two && state[i]) {      // one kind per hand-over: a trip of the other kind clears the earlier ones
+          var k = b.getAttribute("data-k"), cleared = 0;
+          Array.prototype.forEach.call(el.querySelectorAll("#porTrips button"), function(o, j) { if (picked[j] && o.getAttribute("data-k") !== k) { picked[j] = false; o.classList.remove("on"); cleared++; } });
+          if (cleared) toast("Hiwalay ang Proof of Return (Empty) at ang Proof of Pick-up (Loaded). Isa-isang i-save.");
+        }
+        if (state === picked) porName(); };
     });
   }
   toggles("#porTrips", picked); toggles("#porDocs", docs);
   if (pending.length === 1) { picked[0] = true; q("#porTrips button").classList.add("on"); }
   if (q("#porAll")) q("#porAll").onclick = function() {
-    var all = pending.every(function(t, i) { return picked[i]; });
-    Array.prototype.forEach.call(el.querySelectorAll("#porTrips button"), function(b, i) { picked[i] = !all; b.classList.toggle("on", !all); });
+    var k = two ? pickedKind() || kindOf(pending[0]) : "", mine = function(t) { return !two || kindOf(t) === k; };
+    var all = pending.every(function(t, i) { return !mine(t) || picked[i]; });
+    Array.prototype.forEach.call(el.querySelectorAll("#porTrips button"), function(b, i) { picked[i] = mine(pending[i]) && !all; b.classList.toggle("on", picked[i]); });
+    porName();
   };
+  if (staff) q("#porRecv").onchange = function() { var x = staff.filter(function(s) { return s.user === q("#porRecv").value; })[0]; q("#porPos").value = x ? x.position : ""; };
   function drawPh() {
     var box = q("#porPh");
     if (!box) return;            // no photos: the receiver's name and signature are enough (POR_PHOTO_FIELD)
@@ -2744,11 +3008,14 @@ function openReturn() {
   sigReset();
   q("#porGo").onclick = async function() {
     var btn = this, trips = pending.filter(function(t, i) { return picked[i]; }), dl = d.docs.filter(function(x, i) { return docs[i]; });
-    var day = q("#porDate").value, recv = q("#porRecv").value.trim();
+    var day = q("#porDate").value, rUser = staff ? q("#porRecv").value : "", rPick = staff ? staff.filter(function(s) { return s.user === rUser; })[0] : null;
+    var recv = staff ? (rPick ? rPick.name : "") : q("#porRecv").value.trim(), title = porName();
     if (!trips.length) return toast("Piliin ang byahe na ibinabalik ang dokumento.", true);
     if (!day) return toast("Ilagay ang petsa ng pagbalik.", true);
     if (!dl.length) return toast("Piliin kung anong dokumento ang ibinalik.", true);
     if (d.photoRequired && !photos.length) return toast("Kunan ng litrato ang mga dokumento.", true);
+    if (two && trips.some(function(t) { return kindOf(t) !== kindOf(trips[0]); })) return toast("Hiwalay ang Proof of Return (Empty) at ang Proof of Pick-up (Loaded).", true);
+    if (staff && !rPick) return toast("Piliin ang tumanggap sa listahan ng office staff.", true);
     if (recv.length < 2) return toast("Ilagay ang pangalan ng tumanggap.", true);
     if (ink < 30) return toast("Kailangan ng pirma ng tumanggap.", true);
     btn.disabled = true; btn.textContent = "Kinukuha ang GPS…";
@@ -2756,18 +3023,18 @@ function openReturn() {
       var pos = await getPos(5000), when;
       try { when = new Date().toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (x) { when = new Date().toLocaleString(); }
       btn.textContent = "Ginagawa ang PDF…";
-      var blob = await porPdf({ dateText: dayText(day), plate: trips[0].plate || app.plate || "", driver: (app.user || {}).name || "", trips: trips, documents: dl, docNumbers: q("#porNos").value.trim(),
+      var blob = await porPdf({ title: title, dateText: dayText(day), plate: trips[0].plate || app.plate || "", driver: (app.user || {}).name || "", trips: trips, documents: dl, docNumbers: q("#porNos").value.trim(),
         receivedBy: recv, position: q("#porPos").value.trim(), notes: q("#porNotes").value.trim(), when: when, geo: pos ? pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5) : "" }, cv, photos);
       var b64 = await blobB64(blob);
       if (!navigator.onLine) throw new Error("offline");
       btn.textContent = "Ina-upload…";
       var r = await call("recordProofOfReturn", { token: app.token, qid: sendId, at: new Date().toISOString(), returnDate: day, tripIds: trips.map(function(t) { return t.tripId; }), documents: dl,
-        docNumbers: q("#porNos").value.trim(), receivedBy: recv, receiverPosition: q("#porPos").value.trim(), notes: q("#porNotes").value.trim(), photos: photos.length,
+        docNumbers: q("#porNos").value.trim(), receivedBy: recv, receiverUser: rUser, receiverPosition: q("#porPos").value.trim(), notes: q("#porNotes").value.trim(), photos: photos.length,
         pdf: { data: b64 }, lat: pos ? pos.lat : "", lon: pos ? pos.lon : "" });
-      closeSheet(); toast(r.message || "Na-save ang Proof of Return."); loadReturns();
+      closeSheet(); toast(r.message || "Na-save ang " + title + "."); loadReturns();
     } catch (e) {
       toast(isNetErr(e) || e.message === "offline" ? "Walang signal. Huwag isara ito: pindutin ulit ang I-save pag may signal na." : e.message, true);
-      btn.disabled = false; btn.textContent = "I-save ang Proof of Return";
+      btn.disabled = false; btn.textContent = "I-save ang " + title;
     }
   };
 }
@@ -3893,16 +4160,20 @@ function idSheet(p) {
 // The version number at the top: what each version added for the driver, newest first (asked once, then kept until the page is reloaded)
 var verNotes = null;
 async function openVersionNotes() {
-  var bn = (app.init && app.init.build) || "";
-  var el = openSheet('<h2>Version ' + esc(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' +
+  var bn = PAGE_BUILD, sb = Number(app.init && app.init.build) || 0;      // update 74: this page, and the server
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: version ' + PAGE_BUILD + ' ang page at ang server.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ May bagong version: ' + sb + ' (ang page na ito ay ' + PAGE_BUILD + ').' + (app.init.updPop === false ? '' : '<button class="btn small" id="vnUpd" type="button">🔄 I-update ngayon</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ Mas luma ang server (version ' + sb + ') kaysa sa page (version ' + PAGE_BUILD + '). Sabihan ang dispatcher.</div>';
+  var el = openSheet('<h2>What changed · Version ' + esc(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' + line +
     '<div id="vnList" style="margin:10px 0 12px"><p class="muted">Kinukuha…</p></div><button class="btn ghost" id="vnClose">Isara</button>');
   el.querySelector("#vnClose").onclick = closeSheet;
+  if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeSheet(); updRun(sb); };
   try {
     var r = verNotes || await call("getAppChanges", app.token);
     verNotes = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Wala pang nakasulat na bago.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (c.now ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -3910,6 +4181,85 @@ async function openVersionNotes() {
   }
 }
 $("verBtn").onclick = openVersionNotes;
+
+/* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
+   page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
+var PAGE_BUILD = 74;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var UPD = { busy: false, wait: 0 };
+var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
+function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+function updUrl() { var u = (app.init && app.init.appUrl) || ""; return u ? u + (IN_PWA ? (u.indexOf("?") < 0 ? "?" : "&") + "pwa=1" : "") : ""; }
+// sb: the version a fresh answer of the server carried (never the one kept on the phone)
+function verCheck(sb) {
+  sb = Number(sb) || 0;
+  if (!sb || sb <= PAGE_BUILD || UPD.busy || $("updBg") || (app.init && app.init.updPop === false)) return;
+  var t = updGet("2c_upd_try");
+  if (t && t.to === sb && t.n >= 2 && Date.now() - t.at < 30 * 60000) {      // two tries brought the old page back: no loop, the line at the top says it
+    if ($("staleLine")) { $("staleLine").hidden = false; $("staleLine").textContent = "⚠ May bagong version (" + sb + ") pero luma pa ang nabuksan. Isara ang app at buksan ulit."; }
+    return;
+  }
+  var busy = document.querySelector("#sheetRoot .sheet, .lock-bg, .pp-bg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+  if (busy) { clearTimeout(UPD.wait); UPD.wait = setTimeout(function() { verCheck(sb); }, 30000); return; }      // a form is open: after the driver is done with it
+  updRun(sb);
+}
+async function updRun(sb) {
+  if (UPD.busy || $("updBg")) return;
+  UPD.busy = true;
+  var t = updGet("2c_upd_try") || {};
+  try {
+    localStorage.setItem("2c_upd_try", JSON.stringify({ to: sb, n: t.to === sb ? (t.n || 0) + 1 : 1, at: Date.now() }));
+    localStorage.setItem("2c_upd", JSON.stringify({ from: PAGE_BUILD, to: sb, at: Date.now() }));
+  } catch (e) {}
+  var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
+  bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Ina-update ang system…</h2>' +
+    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
+    '<p class="upd-note" id="updNote">Huwag isara ang app. Ilang segundo lang ito.</p><div id="updAct"></div></div>';
+  document.body.appendChild(bg);
+  var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
+  var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
+  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(1, "run");
+  var left = outbox().length;
+  if (left && navigator.onLine) { try { await Promise.race([flush(), nap(8000)]); } catch (e) {} left = outbox().length; }      // what waits to be sent is sent first, or kept on the phone
+  await nap(500); step(1, "ok", left ? left + " naka-save sa phone, ipapadala pagkatapos" : "");
+  step(2, "run");
+  try { localStorage.removeItem("2c_init"); } catch (e) {}
+  try { if (window.caches && caches.keys) { var ks = await caches.keys(); await Promise.all(ks.map(function(k) { return caches.delete(k); })); } } catch (e) {}
+  await nap(600); step(2, "ok");
+  step(3, "run");
+  var url = updUrl(), framed = window.top !== window;
+  if (framed && IN_PWA) { try { window.top.postMessage({ type: "2c-reload", build: sb }, "*"); } catch (e) {} }      // the installed app (its page on GitHub) opens the app afresh
+  else if (framed && url) { try { window.top.location.href = url; } catch (e) {} }
+  await nap(IN_PWA ? 4000 : 1500);
+  step(3, "ok"); step(4, "run");
+  // still on this page: the phone needs a tap to open the new version (a browser lets a page open itself again only after a tap)
+  $("updSpin").className = "upd-spin still"; $("updNote").textContent = "Pindutin para buksan ang bagong version.";
+  $("updAct").innerHTML = url ? '<a class="btn upd-go" id="updGo" href="' + esc(url) + '" target="_top">🔄 I-restart ang app</a>' : '<button class="btn upd-go" id="updGo" type="button">🔄 I-restart ang app</button>';
+  $("updGo").addEventListener("click", function(e) { if (!url) { e.preventDefault(); location.reload(); } });
+}
+// After the update: "Updated na ang system" with what is new in this version
+function updDone() {
+  var u = updGet("2c_upd");
+  if (!u || !app.token || $("updBg")) return;
+  if (Math.abs(Date.now() - (u.at || 0)) > 86400000) { localStorage.removeItem("2c_upd"); return; }
+  if (PAGE_BUILD < u.to) return;      // the old page came back: verCheck tries again
+  localStorage.removeItem("2c_upd"); localStorage.removeItem("2c_upd_try");
+  var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
+  bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>Updated na ang system</h2>' +
+    '<p class="upd-sub" id="updOn">Version ' + PAGE_BUILD + ' ka na ngayon</p></div>' +
+    '<div class="upd-new"><b>Bago sa version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Kinukuha…</li></ul></div>' +
+    '<button class="btn upd-use" id="updUse">✅ Gamitin ang system</button></div>';
+  document.body.appendChild(bg);
+  $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
+  (verNotes ? Promise.resolve(verNotes) : call("getAppChanges", app.token)).then(function(r) {
+    verNotes = r;
+    var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
+    if (!box) return;
+    if (c && c.date && $("updOn")) $("updOn").textContent = "Version " + PAGE_BUILD + " ka na ngayon (" + c.date + ")";
+    box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Mga pagbabago sa opisina ang version na ito.</li>';
+  }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Pindutin ang version sa itaas para makita ang mga bago.</li>'; });
+}
 $("userChip").onclick = function(e) { if (e.target && e.target.id === "userIdBtn") idSheet(); else profileSheet(); };
 
 /* =================================================================== */
@@ -4021,7 +4371,7 @@ function passwordSheet(forced) {
 function logout() {
   if (outbox().length && !confirm("May " + outbox().length + " na hindi pa naipapadala. Mawawala ang mga ito kapag nag-log out. Ituloy?")) return;
   ["token", "outbox", "plate", "cache", "status"].forEach(function(k) { localStorage.removeItem(LS[k]); });
-  ["2c_dispatch", "2c_running", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs"].forEach(function(k) { localStorage.removeItem(k); });
+  ["2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs"].forEach(function(k) { localStorage.removeItem(k); });
   CHAT.rooms = null; CHAT.contacts = []; CHAT.me = null; CHAT.room = null; CHAT.msgs = []; CHAT.url = {}; CHAT.wait = {};
   location.reload();
 }
@@ -4030,7 +4380,7 @@ function logout() {
 /* Notifications: the bell. One list of everything that waits for the   */
 /* driver, and of what the office answered lately (getMyNotifications). */
 /* =================================================================== */
-var NT_ICON = { TRIP: "🚛", REPORT: "📝", BUDGET: "💸", RETURN: "📄", CHAT: "💬", PROFILE: "👤", CASH: "💵", REPAIR: "🛠️", PAY: "💰", WALLET: "📲", SOS: "🆘", OUTBOX: "📡" };
+var NT_ICON = { FLAG: "📣", TRIP: "🚛", REPORT: "📝", BUDGET: "💸", RETURN: "📄", CHAT: "💬", PROFILE: "👤", CASH: "💵", REPAIR: "🛠️", PAY: "💰", WALLET: "📲", SOS: "🆘", OUTBOX: "📡" };
 function ntKey() { var u = app.user || {}; return "2c_notif_seen_" + String(u.idNo || u.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_"); }
 function ntSeen() { return Number(localStorage.getItem(ntKey())) || 0; }
 function ntOff() { return (app.init && app.init.notifications === false) || (app.notifs && app.notifs.on === false); }

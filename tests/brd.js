@@ -5524,7 +5524,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#verBtn'); await s.waitForSelector('#vnList .vn-ver');
     const vh = await s.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const vall = (await s.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN+' ?this version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===BN-49,
+    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===BN-49,
        'a click opens what each version added, newest first, from '+BN+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
     ok(/2C calculator/.test(vall) && /Track and trace/.test(vall) && /reference no\. used before is blocked/.test(vall) && /CY Fixed Expenses/.test(vall), 'the lines of the office, in English');
     await s.screenshot({path:'shots/b169-version-notes.png'});
@@ -6036,6 +6036,124 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.evaluate(()=>document.body.style.zoom===''), 'Normal: as before');
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c73.close(); }
+
+  // ================= December 14 (step 74): the pop-up of what drivers report, Budget sent, Reverse on Disbursements, Planning Status / Done / Cancelled =================
+  console.log('— December 14 (step 74): budget not received and wrong container pop-up, Disbursements NOT RECEIVED + Reverse, Planning tabs');
+  { const c74 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c74);
+    await c74.addInitScript(()=>{ window.__budget=true; window.__step57=true; window.__step61=true; window.__step62=true; window.__step73=true; });
+    const s = await c74.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const C = await s.evaluate(()=>{ setupPortal();
+      TRIP_QUEUE=true; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=true; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; __props.BUDGET_CONFIRM_START=String(Date.now()-60000); propsStale_();
+      const tok=(id)=>{ const x=loginUser(id,'000000'); changePassword(x.token,'','secret1'); return x.token; };
+      const t1=tok('2c-0001'), t2=tok('2c-0002'), adm=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token;
+      let q=0; const tap=(t,pl,st,x)=>recordStatus(Object.assign({token:t,plate:pl,status:st,qid:'b74-'+(++q),lat:14.6,lon:120.97,at:new Date().toISOString()},x||{}));
+      const TALA=TALA_YARD_NAME;
+      const x1=boardCreateDispatch(adm,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:'MICT',containerNo:'MSKU1234565',size:'40'});
+      boardPlanShow(adm,x1.id);
+      const g1=boardDisbAdd(hr,{name:'JUAN DELA CRUZ',amount:1800,purpose:'TRIP BUDGET',method:'CASH'});
+      tap(t1,'NAA 1234','On The Way Pickup',{dispatchId:x1.id,tripType:'TALA_PORT',pickup:TALA,drop:'MICT',budgetSaid:'NO'});
+      const trip1=getLatestStatus(t1,'NAA 1234').tripId;
+      const f1=budgetNotReceived(t1,{plate:'NAA 1234',tripId:trip1,note:'wala pa po'});
+      const x2=boardCreateDispatch(adm,{driver:'PEDRO SANTOS',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:'MICT',containerNo:'TGHU1234567',size:'40'});
+      boardPlanShow(adm,x2.id);
+      tap(t2,'NBB 5678','On The Way Pickup',{dispatchId:x2.id,tripType:'TALA_PORT',pickup:TALA,drop:'MICT',budgetSaid:'YES'});
+      tap(t2,'NBB 5678','At Pickup',{});
+      const f2=reportWrongContainer(t2,{plate:'NBB 5678',expect:'TGHU1234567',read:'EMCU5002106',photoUrl:'https://drive.google.com/file/d/WRONGCONT74/view'});
+      const x3=boardCreateDispatch(adm,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'PORT_TALA',pickup:'MICT',containerNo:'TCLU9004113',size:'40'}); boardCancelDispatch(adm,x3.id);
+      return { f1:f1.id, f2:f2.id, g1:g1.id, x1:x1.id, x3:x3.id, trip1:trip1 }; });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.waitForSelector('#fpBg');
+    const fp = (await s.textContent('#fpBg')).replace(/\s+/g,' ');
+    ok(/2 drivers need an answer/.test(fp) && /Budget not received/.test(fp) && /JUAN DELA CRUZ/.test(fp) && /₱/.test(fp) && /“wala pa po”/.test(fp) && /Wrong container loaded/.test(fp) && /PEDRO SANTOS/.test(fp) && /Assigned ?TGHU1234567/.test(fp) && /On the photo ?EMCU5002106/.test(fp),
+       'the board opens with a pop-up of the two reports: budget not received (JUAN) and wrong container (PEDRO, assigned vs. photo)');
+    ok(await s.isVisible('#fpBg [data-frec]') && await s.isVisible('#fpBg [data-frev]') && /Reverse the earlier entry the driver did not receive \(/.test(fp), 'an account that handles money can record the budget sent and reverse the earlier entry');
+    await s.screenshot({ path:'shots/b191-driver-reports-popup.png' });
+    await s.evaluate(()=>{ document.getElementById('fpBg').click(); }); await s.keyboard.press('Escape');
+    ok(await s.isVisible('#fpBg'), 'it cannot be put aside: a click beside it or Escape does nothing');
+    await s.evaluate(()=>load(false)); await s.waitForTimeout(200);
+    ok(await s.isVisible('#fpBg'), 'and the minute refresh keeps it');
+    // the wrong container: use the container on the photo
+    await s.fill('#fpBg .fp-item[data-fid="'+C.f2+'"] [data-fn]','sige, gamitin na');
+    await s.click('#fpBg .fp-item[data-fid="'+C.f2+'"] [data-fca="USE"]');
+    await s.waitForFunction((id)=>!document.querySelector('#fpBg .fp-item[data-fid="'+id+'"]'), C.f2);
+    ok(/1 driver needs|A driver needs an answer/.test(await s.textContent('#fpBg')) && await s.evaluate((id)=>__DB.getSheetByName('DRIVER FLAGS').rows.find(r=>r[1]===id)[12], C.f2)==='USE', 'answered "use the container on the photo": it leaves the pop-up');
+    // budget sent, without reversing here
+    await s.selectOption('#fpBg [data-fm]','CASH'); await s.uncheck('#fpBg [data-frev]'); await s.fill('#fpBg [data-fn]','inabot ni Carla');
+    await s.click('#fpBg [data-fsend]'); await s.waitForFunction(()=>!document.getElementById('fpBg'));
+    const F1 = await s.evaluate((id)=>__DB.getSheetByName('DRIVER FLAGS').rows.find(r=>r[1]===id), C.f1);
+    ok(F1[12]==='SENT' && /^D/.test(F1[19]) && F1[20]==='' && F1[17]==='CASH', 'Budget sent: the pop-up closes; a new trip budget is recorded and the driver confirms it');
+    // Disbursements: NOT RECEIVED and Reverse
+    await s.evaluate(()=>go('disb')); await s.waitForFunction(()=>DB.data && !DB.busy);
+    const rowTxt = (id)=>s.evaluate((id)=>{ const b=document.querySelector('#dbList [data-void="'+id+'"], #dbList [data-rev="'+id+'"]'); return b ? b.closest('tr').textContent.replace(/\s+/g,' ') : ''; }, id);
+    const t1 = await rowTxt(C.g1), t2 = await rowTxt(F1[19]);
+    ok(/NOT RECEIVED BY THE DRIVER/.test(t1) && /sent again, the driver confirms it/.test(t1) && await s.isVisible('#dbList [data-rev="'+C.g1+'"]'), 'Disbursements: the first budget says NOT RECEIVED BY THE DRIVER, with a Reverse button');
+    ok(/SENT AGAIN/.test(t2), 'the budget sent again is marked SENT AGAIN');
+    await s.screenshot({ path:'shots/b192-disb-not-received.png' });
+    await s.click('#dbList [data-rev="'+C.g1+'"]');
+    ok((await s.inputValue('#dbList input[data-vnote]')).startsWith('Reversed: the driver did not receive it (follow-up '+C.f1), 'Reverse fills in why');
+    await s.click('#dbList button[data-vgo="'+C.g1+'"]'); await s.waitForFunction((id)=>DB.data && !DB.busy && DB.data.rows.find(x=>x.id===id).voided, C.g1);
+    ok(await s.evaluate((id)=>DB.data.rows.find(x=>x.id===id).voidNote.startsWith('Reversed:'), C.g1), 'reversed: the entry is void and no longer counts');
+    // Planning: Status, Done, Cancelled
+    await s.evaluate(()=>go('plan')); await s.waitForSelector('#plTabs button[data-plt="started"]');
+    const tabs = await s.$$eval('#plTabs button', a=>a.map(x=>x.textContent.trim()));
+    ok(tabs.length===4 && /^Plan · /.test(tabs[0]) && /^Status · 2$/.test(tabs[1]) && /^Done · /.test(tabs[2]) && /^Cancelled · 1$/.test(tabs[3]), 'Planning has the tabs Plan, Status, Done and Cancelled: ' + tabs.join(' | '));
+    await s.click('#plTabs button[data-plt="started"]'); await s.waitForSelector('.pl-hist');
+    const hs = (await s.textContent('#planList')).replace(/\s+/g,' ');
+    ok(/PEDRO SANTOS/.test(hs) && /At Pickup/.test(hs) && /On The Way Pickup ·/.test(hs) && /JUAN DELA CRUZ/.test(hs) && /MSKU1234565/.test(hs), 'Status: each started trip with the statuses the driver sent after it');
+    await s.screenshot({ path:'shots/b193-planning-status.png' });
+    await s.click('#plTabs button[data-plt="cancelled"]'); await s.waitForTimeout(100);
+    ok(/TCLU9004113/.test(await s.textContent('#planList')) && /CANCELLED/.test(await s.textContent('#planList')), 'Cancelled: the trip that was cancelled');
+    await s.click('#plTabs button[data-plt="plan"]'); await s.waitForTimeout(100);
+    ok(!(await s.$('.pl-hist')), 'Plan: the plan per driver, as before');
+    // ---- Confirm trips: only the receiver named on the Proof of Return / Pick-up (MANU: "only the receiver can confirm receipt")
+    const R = await s.evaluate(()=>{ EIR_CONFIRM_ON=true; __props.EIR_CONFIRM_START=String(Date.now()-3600000); propsStale_(); confirmMemo_=null; porMemo_=null;
+      const sh=__DB.getSheetByName('DRIVER STATUS'), add=(cont,type,mins)=>{ const v=STATUS_HEADERS.map(()=>''); v[0]=new Date(Date.now()-mins*60000); v[SC['PLATE']]='NAA 1234'; v[SC['DRIVER']]='JUAN DELA CRUZ';
+        v[SC['STATUS']]=S.DROPPED; v[SC['TRIP ID']]='T74B-'+cont; v[SC['TRIP TYPE']]=type; v[SC['PICKUP']]='MICT'; v[SC['DROP / CONSIGNEE']]='ABC WAREHOUSE'; v[SC['CONTAINER NO.']]=cont; v[SC['SIZE']]='40'; sh.rows.push(v); return v[SC['TRIP ID']]; };
+      const a=add('TGHU7400044','PORT_WH',50), e=add('TGHU7400055','EMPTY_RETURN',40), t=loginUser('2c-0001','secret1').token, day=fmt_(new Date(),'yyyy-MM-dd');
+      const p1=recordProofOfReturn({token:t,qid:'b74por1',returnDate:day,tripIds:[a],documents:['EIR'],receiverUser:'planner1',photos:0,pdf:{data:btoa('%PDF-1.4 test')}});
+      const p2=recordProofOfReturn({token:t,qid:'b74por2',returnDate:day,tripIds:[e],documents:['EIR'],receiverUser:'dispatch',photos:0,pdf:{data:btoa('%PDF-1.4 test')}});
+      return { a:a, e:e, p1:p1.title, p2:p2.title }; });
+    await s.evaluate(()=>load(false)); await s.evaluate(()=>go('confirm')); await s.waitForSelector('#ceWait tr[data-id="'+R.a+'"]');
+    const rA = (await s.textContent('#ceWait tr[data-id="'+R.a+'"]')).replace(/\s+/g,' '), rE = (await s.textContent('#ceWait tr[data-id="'+R.e+'"]')).replace(/\s+/g,' ');
+    ok(R.p1==='Proof of Pick-up' && R.p2==='Proof of Return' && await s.isDisabled('#ceWait tr[data-id="'+R.a+'"] [data-pick]') && /Only PLANNER BEN \(the receiver\) can confirm/.test(rA) && /Proof of Pick-up POR-\S+ · received by PLANNER BEN/.test(rA),
+       'Confirm trips: the Pick-up that Planner Ben received cannot be ticked by the Admin: ' + rA.slice(0,160));
+    ok(!(await s.isDisabled('#ceWait tr[data-id="'+R.e+'"] [data-pick]')) && /Proof of Return POR-\S+ · received by DISPATCHER ANA/.test(rE) && !/Only /.test(rE), 'the Return that the Admin received is the Admin\'s to confirm');
+    await s.check('#ceAll');
+    ok(await s.evaluate((x)=>!!CE.sel[x.e] && !CE.sel[x.a], R) && /EIR received \(1\)/.test(await s.textContent('#ceGo')), '"tick all" leaves out the trip of another receiver');
+    await s.uncheck('#ceAll');
+    await s.locator('#ceWait tr[data-id="'+R.a+'"]').scrollIntoViewIfNeeded(); await s.screenshot({ path:'shots/b194-confirm-only-receiver.png' });
+    await s.click('#ceWait tr[data-id="'+R.a+'"] button[data-det]'); await s.waitForSelector('#ceSave');
+    ok(await s.isDisabled('#ceSave') && /Only PLANNER BEN, who received the papers, can confirm this trip/.test(await s.textContent('#ceMsg')), 'its window says so and EIR received is off');
+    await s.evaluate(()=>closeModal());
+    await s.evaluate(()=>go('por')); await s.waitForFunction(()=>PR.data && !PR.busy && document.querySelector('#prList table'));
+    const prT = (await s.textContent('#prList')).replace(/\s+/g,' ');
+    ok(/Proof of Pick-up EIR/.test(prT) && /PLANNER BEN/.test(prT) && /DISPATCHER ANA/.test(prT), 'Proof of return screen: the Pick-up is named, with its receiver and the position from the system');
+    // ---- a new version on the server while the board is open: "Updating the system…", then "The system is updated" (as in JMTI ERP)
+    await s.evaluate(()=>{ if (document.activeElement) document.activeElement.blur(); VERSION_NOTES=true; APP_BUILD=75; return load(false); }); await s.waitForSelector('#updBg');
+    ok(/Updating the system/.test(await s.textContent('#updBg')) && /Version 74 → 75/.test(await s.textContent('#updBg')) && (await s.$$('#updSteps li')).length===5, 'the server answers with version 75: the board says it is updating, with its five steps');
+    await s.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await s.screenshot({ path:'shots/b195-updating-the-system.png' });
+    await s.waitForSelector('#updGo', {timeout:15000});
+    const US = await s.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
+    ok(US[0]==='ok: Checking for the newest version · version 75' && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
+       (await s.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec?page=board' && (await s.getAttribute('#updGo','target'))==='_top', 'each step is ticked; "Restart the app" opens the board link: ' + US.join(' | '));
+    await s.evaluate(()=>{ APP_BUILD=74; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_bupd', JSON.stringify({ from:73, to:74, at:Date.now() })); updDone(); });
+    await s.waitForSelector('#updNew li:not(.muted)');
+    const UD = (await s.textContent('#updBg')).replace(/\s+/g,' '), nNew = (await s.$$('#updNew li')).length;
+    ok(/The system is updated/.test(UD) && /You are now on version 74 \(Dec 14, 2026\)/.test(UD) && /New in version 74/.test(UD) && nNew===7 && /Proof of Pick-up/.test(UD) && /Use the system/.test(UD),
+       'the new version opens with "The system is updated", the version and its date, and what is new (' + nNew + ' lines)');
+    await s.screenshot({ path:'shots/b196-system-updated.png' });
+    await s.click('#updUse'); ok(!(await s.$('#updBg')) && await s.evaluate(()=>!localStorage.getItem('2c_bupd')), '"Use the system" closes it; it is shown once');
+    await s.evaluate(async()=>{ await load(false); openVersionNotes(); }); await s.waitForSelector('#vnList .vn-ver');
+    ok(/Up to date: page and server are both version 74/.test(await s.textContent('#vnState')) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version 74", the card of this version tagged');
+    await s.screenshot({ path:'shots/b197-what-changed.png' });
+    await s.evaluate(()=>closeModal());
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c74.close(); }
 
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();

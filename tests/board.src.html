@@ -69,6 +69,32 @@
     .vn-ver { border-top:1px solid var(--line); padding:10px 0 4px; }
     .vn-ver:first-child { border-top:0; padding-top:2px; }
     .vn-h { font-size:14.5px; } .vn-h small { color:var(--sub); font-weight:600; }
+    /* update 74: "Updating the system…" and "The system is updated" (as in JMTI ERP, in the 2C red) */
+    .upd-bg { position:fixed; inset:0; z-index:400; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(69,10,10,.55); }
+    .upd-box { width:100%; max-width:440px; background:#fff; border-radius:18px; border-top:6px solid #d71920; padding:20px 22px 18px; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+    .upd-top { display:flex; align-items:center; gap:14px; margin:0 0 10px; }
+    .upd-top h2 { margin:0; font-size:20px; }
+    .upd-sub { color:#64748b; font-size:13px; font-weight:600; margin:2px 0 0; }
+    .upd-spin { flex:0 0 auto; width:40px; height:40px; border-radius:50%; border:4px solid #fecaca; border-top-color:#d71920; animation:updSpin .8s linear infinite; }
+    .upd-spin.still { animation:none; border-color:#d71920; }
+    @keyframes updSpin { to { transform:rotate(360deg); } }
+    .upd-steps { list-style:none; margin:8px 0 10px; padding:0; }
+    .upd-steps li { display:flex; align-items:center; gap:10px; padding:6px 0; color:#94a3b8; font-weight:600; font-size:14.5px; }
+    .upd-steps li i { flex:0 0 auto; width:22px; height:22px; border-radius:50%; border:2px solid #e2e8f0; display:inline-flex; align-items:center; justify-content:center; font-style:normal; font-size:13px; }
+    .upd-steps li.run { color:#0f172a; } .upd-steps li.run i { border-color:#fecaca; border-top-color:#d71920; animation:updSpin .8s linear infinite; }
+    .upd-steps li.ok { color:#0f172a; } .upd-steps li.ok i { background:#16a34a; border-color:#16a34a; color:#fff; } .upd-steps li.ok i::before { content:"✓"; }
+    .upd-steps small { color:#64748b; font-weight:500; }
+    .upd-note { color:#64748b; font-size:13px; margin:4px 0 12px; }
+    .upd-go { display:block; width:100%; text-align:center; text-decoration:none; background:#d71920; color:#fff; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:800; cursor:pointer; }
+    .upd-done { width:64px; height:64px; margin:4px auto 8px; border-radius:50%; background:#16a34a; color:#fff; font-size:36px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(22,163,74,.35); }
+    .upd-ttl { text-align:center; } .upd-ttl h2 { margin:0; font-size:21px; } .upd-ttl .upd-sub { margin:4px 0 12px; }
+    .upd-new { background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:10px 14px; margin:0 0 14px; max-height:45vh; overflow:auto; }
+    .upd-new b { color:#b91c1c; font-size:12.5px; text-transform:uppercase; letter-spacing:.3px; }
+    .upd-new ul { margin:6px 0 0; padding-left:18px; } .upd-new li { margin:4px 0; font-size:13.5px; }
+    .upd-use { display:block; width:100%; background:#16a34a; color:#fff; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:800; cursor:pointer; }
+    .upd-ok { margin:10px 0 0; padding:9px 12px; border-radius:12px; background:#f0fdf4; color:#166534; font-weight:700; font-size:13.5px; }
+    .upd-old { margin:10px 0 0; padding:9px 12px; border-radius:12px; background:#fef2f2; color:#991b1b; font-weight:700; font-size:13.5px; }
+    .upd-old .btn { margin-left:8px; }
     .vn-now { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--brand2); color:#fff; font-size:11px; font-weight:800; vertical-align:1px; }
     .vn-items { margin:6px 0 4px 18px; padding:0; } .vn-items li { margin:3px 0; font-size:13.5px; line-height:1.45; overflow-wrap:anywhere; }
     .top .btn { background:#ffffff26; }
@@ -833,6 +859,25 @@
       body.fb:not(.embed) .page { margin-right:280px; }
     }
     /* FB-END */
+    /* update 74: the pop-up of what drivers report (budget not received, wrong container), Planning tabs */
+    .fp-bg { position:fixed; inset:0; z-index:400; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+    .fp-box { background:#fff; border-radius:18px; width:min(620px,100%); max-height:92vh; overflow:auto; padding:18px 20px; box-shadow:0 24px 60px rgba(0,0,0,.35); border-top:6px solid #b91c1c; }
+    .fp-box h2 { margin:0 0 4px; font-size:20px; }
+    .fp-item { border:1px solid #fecaca; background:#fff7f7; border-radius:12px; padding:12px; margin-top:12px; }
+    .fp-item .t { font-weight:800; font-size:16px; }
+    .fp-item .row { flex-wrap:wrap; gap:8px; margin-top:8px; }
+    .fp-item label.ck { display:flex; gap:6px; align-items:center; font-size:13px; margin-top:6px; }
+    .fp-item input[type=text], .fp-item input:not([type]), .fp-item select { min-width:120px; }
+    .fp-nums { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0; }
+    .fp-nums b { color:#64748b; font-weight:600; }
+    .btn.bad { background:#b91c1c; color:#fff; box-shadow:none; }
+    .ce-only { margin-top:4px; font-size:12px; font-weight:700; color:#b91c1c; }
+    .pl-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
+    .pl-tabs button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
+    .pl-tabs button.on { background:#b91c1c; color:#fff; border-color:#b91c1c; }
+    .pl-steps { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+    .pl-steps span { font-size:12px; background:#f1f5f9; border-radius:999px; padding:2px 8px; }
+    .pl-steps span.last { background:#fee2e2; color:#7f1d1d; font-weight:700; }
   </style>
 </head>
 <body>
@@ -950,6 +995,7 @@
         <div class="card" id="plCard">
           <div class="row"><h3 class="grow">Plan per driver</h3><span class="muted" id="plCount"></span></div>
           <p class="muted" id="plRule" style="margin:-4px 0 10px"></p>
+          <div class="pl-tabs" id="plTabs" hidden></div>
           <div id="planList"></div>
         </div>
       </div>
@@ -2064,16 +2110,20 @@ $("logoutBtn").onclick = function() {
 // The version beside the title: what each version added, newest first (asked once, then kept until the page is reloaded)
 var VN = null;
 async function openVersionNotes() {
-  var bn = (B.data && B.data.build) || "";
-  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 Version ' + esc(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
-    '<div id="vnList" style="margin-top:10px"><p class="muted">Loading…</p></div>');
+  var bn = PAGE_BUILD, sb = Number(B.data && B.data.build) || 0;      // update 74: this page, and the server
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: page and server are both version ' + PAGE_BUILD + '.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ A new version is out: ' + sb + ' (this page is ' + PAGE_BUILD + ').' + (B.data.updPop === false ? '' : '<button class="btn sm" id="vnUpd" type="button">🔄 Update now</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ The server (version ' + sb + ') is older than this page (version ' + PAGE_BUILD + ').</div>';
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 What changed · Version ' + esc(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
+    line + '<div id="vnList" style="margin-top:10px"><p class="muted">Loading…</p></div>');
   el.querySelector("#vnClose").onclick = closeModal;
+  if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeModal(); updRun(sb); };
   try {
     var r = VN || await call("boardChanges", B.token);
     VN = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Nothing is written down yet.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (c.now ? '<span class="vn-now">this version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">This version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -2081,6 +2131,79 @@ async function openVersionNotes() {
   }
 }
 $("verBtn").onclick = openVersionNotes;
+
+/* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
+   page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
+var PAGE_BUILD = 74;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var UPD = { busy: false, wait: 0, pwa: false, embed: false };
+var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
+function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board" + (UPD.pwa ? "&pwa=1" : "") : ""; }
+function updBusy() { return !!document.querySelector("#modalRoot .modal-bg, #fpBg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); }
+// sb: the version the server answered with (boardData)
+function verCheck(sb) {
+  sb = Number(sb) || 0;
+  if (!sb || sb <= PAGE_BUILD || UPD.busy || $("updBg") || (B.data && B.data.updPop === false)) return;
+  var t = updGet("2c_bupd_try");
+  if (t && t.to === sb && t.n >= 2 && Date.now() - t.at < 30 * 60000) return;      // two tries brought the old page back: no loop (the version beside the title says it)
+  if (updBusy()) { clearTimeout(UPD.wait); UPD.wait = setTimeout(function() { verCheck(sb); }, 30000); return; }      // a form is open or someone types: after that
+  updRun(sb);
+}
+async function updRun(sb) {
+  if (UPD.busy || $("updBg")) return;
+  UPD.busy = true;
+  var t = updGet("2c_bupd_try") || {};
+  try {
+    localStorage.setItem("2c_bupd_try", JSON.stringify({ to: sb, n: t.to === sb ? (t.n || 0) + 1 : 1, at: Date.now() }));
+    localStorage.setItem("2c_bupd", JSON.stringify({ from: PAGE_BUILD, to: sb, at: Date.now() }));
+  } catch (e) {}
+  var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
+  bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Updating the system…</h2>' +
+    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
+    '<p class="upd-note" id="updNote">Please wait, this takes a few seconds.</p><div id="updAct"></div></div>';
+  document.body.appendChild(bg);
+  var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
+  var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
+  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(1, "run"); await nap(600); step(1, "ok", "everything is saved in the spreadsheet");
+  step(2, "run");
+  try { if (window.caches && caches.keys) { var ks = await caches.keys(); await Promise.all(ks.map(function(k) { return caches.delete(k); })); } } catch (e) {}
+  await nap(600); step(2, "ok");
+  step(3, "run");
+  var url = updUrl(), framed = window.top !== window;
+  if (framed && UPD.pwa) { try { window.top.postMessage({ type: "2c-reload", build: sb }, "*"); } catch (e) {} }      // the installed 2C Board (its page on GitHub) opens the board afresh
+  else if (framed && url && !UPD.embed) { try { window.top.location.href = url; } catch (e) {} }
+  await nap(UPD.pwa ? 4000 : 1500);
+  step(3, "ok"); step(4, "run");
+  // still on this page: a click opens the new version (a browser lets a page open itself again only after a click)
+  $("updSpin").className = "upd-spin still";
+  $("updNote").textContent = UPD.embed ? "Reload this page (F5) to open the new version." : "Click to open the new version.";
+  $("updAct").innerHTML = url && !UPD.embed ? '<a class="upd-go" id="updGo" href="' + esc(url) + '" target="_top">🔄 Restart the app</a>' : '<button class="upd-go" id="updGo" type="button">🔄 Restart the app</button>';
+  $("updGo").addEventListener("click", function(e) { if (!url || UPD.embed) { e.preventDefault(); location.reload(); } });
+}
+// After the update: "The system is updated" with what is new in this version
+function updDone() {
+  var u = updGet("2c_bupd");
+  if (!u || !B.token || $("updBg")) return;
+  if (Math.abs(Date.now() - (u.at || 0)) > 86400000) { localStorage.removeItem("2c_bupd"); return; }
+  if (PAGE_BUILD < u.to) return;      // the old page came back: verCheck tries again
+  localStorage.removeItem("2c_bupd"); localStorage.removeItem("2c_bupd_try");
+  var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
+  bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>The system is updated</h2>' +
+    '<p class="upd-sub" id="updOn">You are now on version ' + PAGE_BUILD + '</p></div>' +
+    '<div class="upd-new"><b>New in version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Loading…</li></ul></div>' +
+    '<button class="upd-use" id="updUse" type="button">✅ Use the system</button></div>';
+  document.body.appendChild(bg);
+  $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
+  (VN ? Promise.resolve(VN) : call("boardChanges", B.token)).then(function(r) {
+    VN = r;
+    var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
+    if (!box) return;
+    if (c && c.date && $("updOn")) $("updOn").textContent = "You are now on version " + PAGE_BUILD + " (" + c.date + ")";
+    box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
+  }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
+}
 $("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "work") loadTruckWork(); if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
 
 async function start() {
@@ -2097,6 +2220,8 @@ async function load(manual, bg) {
     var first = !B.data;
     B.data = await call("boardData", B.token);
     liveGot(B.data.pulse);
+    if (first) setTimeout(updDone, 300);
+    setTimeout(function() { if (B.data) verCheck(B.data.build); }, 0);      // update 74: a new version on the server
     softly(first ? 0 : bg ? 1 : 2, function() {
       if (first) fillForms(); else if (!typing("dpFormCard")) { dpDriverOptions(); dpShipOptions(); if (B.dpPortPick) sizeChanged(); }
       render();
@@ -2278,7 +2403,7 @@ function render() {
   fbLook();
   shortSetup(d.short); renderOldApp();
   var vb = $("verBtn");      // the version beside the title (December 12): a click shows what each version added
-  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + (d.build || ""); }
+  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
   $("who").textContent = d.me + " · " + d.account + " · updated " + new Date(d.nowMs).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) +
     (d.duty && d.duty.onDuty ? " · on duty since " + d.duty.since : "");
   $("drWho").textContent = d.me + " · " + d.account;
@@ -2286,6 +2411,7 @@ function render() {
   var viaChat = d.dispatchChat !== false, viaMail = d.driverAlerts !== "OFF";
   $("dpAlertNote").textContent = d.plan ? (viaChat ? "When a trip shows, its details are written to the driver in the chat (Dispatch)" + (viaMail ? ", and sent by email." : ".") : viaMail ? "When a trip shows, its details are sent to the driver by email." : "")
     : viaChat ? "The details of the trip are also written to the driver in the chat (Dispatch)" + (viaMail ? ", and sent by email." : ".") : viaMail ? "The details of the trip are also sent to the driver by email." : "";
+  renderFlags();      // update 74: what drivers report (budget not received, wrong container)
   renderLive(); renderDispatch(); renderPlan(); renderPods(); renderThreads(); renderTala(); fbContacts();
   // Do not redraw a list while someone is typing in it (the board refreshes every minute)
   if (!typing("sosList") && !typing("maintList")) renderSos();
@@ -3251,13 +3377,42 @@ function planSaid(r, pl, driver) {
   if (pl.shown) return what + ", and shown to " + driver + " now.";
   return what + ": trip " + pl.pos + " of " + pl.of + " in the line of " + driver + ". The driver sees it " + (pl.pos > 1 ? "after the trip" + (pl.pos > 2 ? "s" : "") + " before it, " : "") + plWhen(pl.shows) + ".";
 }
+// update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): tabs above the plan
+var PLT = { tab: "plan" };
+function plTabs(p) {
+  var h = p && p.hist, el = $("plTabs");
+  el.hidden = !h;
+  if (!h) { PLT.tab = "plan"; return; }
+  var n = 0; p.drivers.forEach(function(g) { n += g.items.length; });
+  el.innerHTML = [["plan", "Plan", n], ["started", "Status", h.started.length], ["done", "Done", h.done.length], ["cancelled", "Cancelled", h.cancelled.length]].map(function(t) {
+    return '<button type="button" data-plt="' + t[0] + '"' + (PLT.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + ' · ' + t[2] + '</button>'; }).join("");
+}
+function plHist(p) {
+  var h = p.hist, k = PLT.tab, list = h[k] || [];
+  $("plRule").textContent = k === "started" ? "Trips the drivers started, newest first, with every status the driver sent after the start and when." :
+    k === "done" ? "Trips that ended in the last " + h.days + " days, with the statuses of the driver." : "Trips cancelled in the last " + h.days + " days.";
+  $("planList").innerHTML = list.length ? list.map(function(x) {
+    var st = x.steps || [];
+    return '<div class="pl-drv pl-hist" data-id="' + esc(x.id) + '"><div class="pl-head"><b>' + esc(x.driver || "No driver named") + '</b><span class="muted">' + esc(x.plate || "") + '</span>' +
+      (k === "cancelled" ? '<span class="pill off">CANCELLED</span>' : k === "done" ? '<span class="pill ok">DONE</span>' : '<span class="pill info">' + esc(x.now || "STARTED") + '</span>') +
+      '<span class="muted">' + esc(k === "started" ? (x.nowAt ? "since " + x.nowAt : "") : x.at) + '</span></div>' +
+      '<div class="pl-body"><b>' + esc(plName(x)) + '</b>' + kindTag(x) + '<div>' + plRoute(x) + plBox(x) + (x.shippingLine ? ' · ' + esc(x.shippingLine) : '') + '</div>' +
+      (x.notes ? '<div>Note: ' + esc(x.notes) + '</div>' : '') +
+      (st.length ? '<div class="pl-steps">' + st.map(function(s, i) { return '<span' + (i === st.length - 1 ? ' class="last"' : '') + '>' + esc(s.s) + ' · ' + esc(s.at) + '</span>'; }).join("") + '</div>'
+        : k === "cancelled" ? '' : '<div class="muted">No status from the driver yet.</div>') +
+      '<div class="muted">Planned ' + esc(x.createdAt) + (x.createdBy ? ' · ' + esc(x.createdBy) : '') + (x.tripId ? ' · ' + esc(x.tripId) : '') + '</div></div></div>';
+  }).join("") : '<div class="empty">' + (k === "started" ? "No trip is running." : k === "done" ? "No trip ended in the last " + h.days + " days." : "No trip was cancelled in the last " + h.days + " days.") + '</div>';
+}
+$("plTabs").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-plt]") : null; if (!b) return; PLT.tab = b.getAttribute("data-plt"); renderPlan(); };
 function renderPlan() {
   var p = B.data.plan, ok = can("dispatch");
+  plTabs(p);
   if (!p) { $("planList").innerHTML = ""; $("dqList").innerHTML = ""; $("plRule").textContent = $("plCount").textContent = $("dqRule").textContent = $("dqCount").textContent = ""; return; }
   var trips = 0, seen = 0;
   p.drivers.forEach(function(g) { trips += g.items.length + g.cont.length; seen += g.cont.length + g.items.filter(function(x) { return x.shown; }).length; });
   $("plRule").textContent = plRule(p.shows) + " Set the order of a driver's trips with ▲ and ▼.";
   $("plCount").textContent = p.drivers.length ? p.drivers.length + " driver" + (p.drivers.length === 1 ? "" : "s") + " · " + trips + " trip" + (trips === 1 ? "" : "s") + " planned" : "";
+  if (PLT.tab !== "plan" && p.hist) plHist(p); else
   $("planList").innerHTML = p.drivers.length ? p.drivers.map(function(g) {
     var n = g.items.length;
     return '<div class="pl-drv" data-drv="' + esc(g.driver || g.plate) + '"><div class="pl-head"><b>' + esc(g.driver || "No driver named") + '</b><span class="muted">' + esc(g.plate || "no tractor") + '</span>' +
@@ -3311,6 +3466,50 @@ async function planAct(b) {
   } catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
 }
 $("planList").onclick = $("dqList").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
+
+/* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */
+// MANU: "add pop-up notification if driver informs that budget is not received, lock the system until dispatch confirms that budget is sent";
+// "If container van picture with the container number did not match the assigned container ... Mali ang container na naipatong sa akin.(pop-up to board)"
+var FP = { open: "" };
+function renderFlags() {
+  var f = B.data.flags, open = f && f.open ? f.open : [], key = open.map(function(x) { return x.id + ":" + x.status; }).join();
+  var bg = $("fpBg");
+  if (!open.length) { if (bg) bg.parentNode.removeChild(bg); FP.open = ""; return; }
+  if (bg && FP.open === key) return;            // the same list: what is typed in it stays
+  if (bg && typing("fpBg")) return;
+  FP.open = key;
+  if (!bg) { bg = document.createElement("div"); bg.className = "fp-bg"; bg.id = "fpBg"; bg.setAttribute("role", "alertdialog"); bg.setAttribute("aria-modal", "true"); document.body.appendChild(bg); }
+  bg.innerHTML = '<div class="fp-box"><h2>⚠️ ' + (open.length === 1 ? "A driver needs an answer" : open.length + " drivers need an answer") + '</h2>' +
+    '<p class="muted">This stays on the screen until it is answered.</p>' + open.map(function(x) {
+      var head = '<div class="t">' + (x.kind === "BUDGET" ? "💸 Budget not received" : "📦 Wrong container loaded") + '</div>' +
+        '<div class="fp-nums"><b>Driver</b><span>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</span>' + (x.route ? '<b>Trip</b><span>' + esc(x.route) + '</span>' : '') +
+        (x.kind === "BUDGET" ? '<b>Budget</b><span>' + esc(peso(x.amount)) + '</span>' : '<b>Assigned</b><span><b>' + esc(x.containerNo || "—") + '</b></span><b>On the photo</b><span><b>' + esc(x.read || "not read") + '</b>' + (x.photo ? ' · <a href="' + esc(x.photo) + '" target="_blank" rel="noopener">Photo</a>' : '') + '</span>') +
+        '<b>When</b><span>' + esc(x.at) + '</span>' + (x.note ? '<b>Driver</b><span>“' + esc(x.note) + '”</span>' : '') + (x.office ? '<b>Before</b><span>' + esc(x.office) + '</span>' : '') + '</div>';
+      if (x.kind === "BUDGET") return '<div class="fp-item" data-fid="' + esc(x.id) + '">' + head +
+        '<div class="row"><input data-fa inputmode="decimal" value="' + esc(x.amount || "") + '" aria-label="Amount sent" style="width:120px"><select data-fm aria-label="How"><option value="">How?</option><option value="CASH">Cash</option><option value="GCASH">GCash</option></select>' +
+        '<input data-fr placeholder="Ref no. (GCash)" maxlength="40"><input data-fn placeholder="Note for the driver" maxlength="200"></div>' +
+        (f.money ? '<label class="ck"><input type="checkbox" data-frec checked> Record it in Disbursements as a new trip budget</label>' +
+          ((x.released || []).length ? '<label class="ck"><input type="checkbox" data-frev checked> Reverse the earlier entry the driver did not receive (' + esc(x.released.join(", ")) + ')</label>' : '') : '<div class="muted">Disbursements is updated by an account that handles money.</div>') +
+        '<div class="row"><button class="btn" data-fsend>✅ Budget sent</button></div></div>';
+      return '<div class="fp-item" data-fid="' + esc(x.id) + '">' + head + '<div class="row"><input data-fn placeholder="Note for the driver" maxlength="200"></div>' +
+        '<div class="row"><button class="btn" data-fca="SWAP">🔁 The right container will be given</button><button class="btn plain" data-fca="USE">Use the container on the photo</button><button class="btn plain" data-fca="OK">Photo misread: go on with the assigned</button></div></div>';
+    }).join("") + '</div>';
+}
+document.addEventListener("click", async function(e) {
+  var b = e.target && e.target.closest ? e.target.closest("#fpBg button[data-fsend], #fpBg button[data-fca]") : null;
+  if (!b) return;
+  var it = b.closest(".fp-item"), id = it.getAttribute("data-fid"), q = function(s) { return it.querySelector(s); };
+  b.disabled = true;
+  try {
+    var r;
+    if (b.hasAttribute("data-fsend")) {
+      var rec = q("[data-frec]"), rev = q("[data-frev]");
+      r = await call("boardBudgetSent", B.token, id, { amount: q("[data-fa]").value, method: q("[data-fm]").value, ref: q("[data-fr]").value, note: q("[data-fn]").value, record: !!(rec && rec.checked), reverse: !!(rev && rev.checked) });
+    } else r = await call("boardContainerAnswer", B.token, id, b.getAttribute("data-fca"), q("[data-fn]").value);
+    toast(r.message); FP.open = ""; await load(false);
+    if (B.tab === "disb" && typeof loadDisb === "function") loadDisb(true);
+  } catch (err) { fail(err); b.disabled = false; }
+});
 
 /* ---------- proof of delivery ---------- */
 function proofCell(p) {
@@ -4658,8 +4857,10 @@ function eirPill(e) {
     : '<span class="pill warn" title="Dispatch has not confirmed the EIR of this trip yet (Confirm trips)">EIR NOT CONFIRMED</span>';
 }
 function ceShown() { return CE.data ? CE.data.waiting.filter(ceHit) : []; }
+// update 74 ("only the receiver can confirm receipt"): a trip whose papers an office account received is confirmed by that account only
+function ceMay(t) { return t.mine !== false; }
 function ceSelInfo() {
-  var rows = ceShown(), k = rows.filter(function(t) { return CE.sel[t.tripId]; }).length;
+  var rows = ceShown().filter(ceMay), k = rows.filter(function(t) { return CE.sel[t.tripId]; }).length;
   $("ceGo").disabled = !k; $("ceGo").textContent = k ? "EIR received (" + k + ")" : "EIR received";
   $("ceAll").checked = rows.length > 0 && k === rows.length; $("ceAll").disabled = !rows.length;
 }
@@ -4667,7 +4868,7 @@ function renderConfirm() {
   var d = CE.data; if (!d) return;
   if (!d.on) { $("ceLabel").textContent = "The confirmation by dispatch is turned off."; $("ceTiles").innerHTML = $("ceWait").innerHTML = $("ceDone").innerHTML = ""; $("ceNote").hidden = true; return; }
   var have = {}, oldest = 0, per = {}, pens = 0;
-  d.waiting.forEach(function(t) { have[t.tripId] = true; if (t.days > oldest) oldest = t.days; per[t.driver] = 1; });
+  d.waiting.forEach(function(t) { if (ceMay(t)) have[t.tripId] = true; if (t.days > oldest) oldest = t.days; per[t.driver] = 1; });
   Object.keys(CE.sel).forEach(function(id) { if (!have[id]) delete CE.sel[id]; });
   d.done.forEach(function(x) { if (x.status === "CONFIRMED" && x.penalty !== "") pens++; });
   var wait = ceShown(), done = d.done.filter(ceHit), note = [];
@@ -4682,12 +4883,15 @@ function renderConfirm() {
     '<div class="tile"><b>' + pens + '</b><span class="sub">With a penalty, of the last ' + d.done.length + ' confirmed</span></div>';
   $("ceCount").textContent = d.waitingCount ? "· " + d.waitingCount + (wait.length !== d.waiting.length ? " · " + wait.length + " shown" : "") + (d.waitingCount > d.waiting.length ? " · the " + d.waiting.length + " that wait longest are listed" : "") : "";
   $("ceWait").innerHTML = wait.length ? '<table><tr><th></th><th>Finished</th><th class="num">Days</th><th>Container</th><th>Trip</th><th>Tractor</th><th>From the driver</th><th></th></tr>' + wait.map(function(t) {
-    return '<tr data-id="' + esc(t.tripId) + '"' + (t.days >= 3 ? ' class="idle"' : '') + '><td><input type="checkbox" data-pick aria-label="Tick this trip"' + (CE.sel[t.tripId] ? " checked" : "") + '></td>' +
+    var may = ceMay(t);
+    return '<tr data-id="' + esc(t.tripId) + '"' + (t.days >= 3 ? ' class="idle"' : '') + '><td><input type="checkbox" data-pick aria-label="Tick this trip"' + (may && CE.sel[t.tripId] ? " checked" : "") +
+        (may ? '' : ' disabled title="Only ' + esc(t.receiver || t.onlyBy) + ', who received the papers, can confirm this trip"') + '></td>' +
       '<td class="nw">' + esc(t.date) + '</td><td class="num"><span class="pill ' + (t.days >= 3 ? "bad" : t.days >= 1 ? "warn" : "off") + '">' + t.days + '</span></td>' +
       '<td class="nw"><b>' + esc(t.containerNo) + '</b>' + (t.size ? " · " + esc(t.size) + "'" : "") + ceWhat(t) + '</td>' +
       '<td>' + esc(t.tripLabel) + (t.double ? ' <span class="pill info">Double transaction</span>' : '') + '<div class="muted">' + esc(t.route) + (t.client ? " · " + esc(t.client) : "") + '</div></td>' +
       '<td class="nw"><b>' + esc(t.plate) + '</b><div class="muted">' + who(t.driver) + '</div></td>' +
-      '<td>' + (t.photos.length ? links(t.photos, "EIR photo") : '<span class="muted">no photo of the EIR</span>') + (t.por ? '<div class="muted">Proof of Return ' + esc(t.por) + '</div>' : '') +
+      '<td>' + (t.photos.length ? links(t.photos, "EIR photo") : '<span class="muted">no photo of the EIR</span>') + (t.por ? '<div class="muted">' + esc(t.porTitle || "Proof of Return") + ' ' + esc(t.por) + (t.receiver ? ' · received by <b>' + esc(t.receiver) + '</b>' : '') + '</div>' : '') +
+        (may ? '' : '<div class="ce-only">🔒 Only ' + esc(t.receiver || t.onlyBy) + ' (the receiver) can confirm</div>') +
         (t.reported ? '' : '<div class="muted">no trip report yet</div>') + '</td>' +
       '<td class="nw"><button class="btn sm plain" data-det="' + esc(t.tripId) + '">Details</button></td></tr>';
   }).join("") + '</table>'
@@ -4735,7 +4939,8 @@ function ceDetails(id) {
     '<div id="cePenWrap" hidden><label for="ceAmt">Amount (₱). Leave empty when it is not known yet</label><input id="ceAmt" inputmode="decimal" autocomplete="off">' +
       '<label for="ceWhy">What the penalty is for</label><input id="ceWhy" maxlength="200" autocomplete="off" placeholder="For example: late return, storage, damage"></div>' +
     '<label for="ceRemark">Note (optional)</label><input id="ceRemark" maxlength="200" autocomplete="off">' +
-    '<div class="row" style="margin-top:14px"><span class="grow muted" id="ceMsg"></span><button class="btn" id="ceSave">EIR received</button></div></div>');
+    '<div class="row" style="margin-top:14px"><span class="grow muted" id="ceMsg">' + (ceMay(t) ? '' : '🔒 Only ' + esc(t.receiver || t.onlyBy) + ', who received the papers, can confirm this trip.') + '</span>' +
+      '<button class="btn" id="ceSave"' + (ceMay(t) ? '' : ' disabled') + '>EIR received</button></div></div>');
   $("ceClose").onclick = closeModal;
   $("cePen").onchange = function() { $("cePenWrap").hidden = !this.value; $("ceMsg").textContent = ""; if (this.value) $("ceAmt").focus(); };
   ["ceNo", "ceAmt", "ceWhy", "ceRemark"].forEach(function(k) { $(k).oninput = function() { $("ceMsg").textContent = ""; }; });
@@ -4750,8 +4955,8 @@ function ceDetails(id) {
   $("ceNo").focus();
 }
 $("ceFind").oninput = function() { CE.find = this.value.trim().toUpperCase(); renderConfirm(); };
-$("ceAll").onchange = function() { var on = this.checked; ceShown().forEach(function(t) { if (on) CE.sel[t.tripId] = true; else delete CE.sel[t.tripId]; }); renderConfirm(); };
-$("ceGo").onclick = function() { ceSend(ceShown().filter(function(t) { return CE.sel[t.tripId]; }).map(function(t) { return { tripId: t.tripId }; }), this); };
+$("ceAll").onchange = function() { var on = this.checked; ceShown().filter(ceMay).forEach(function(t) { if (on) CE.sel[t.tripId] = true; else delete CE.sel[t.tripId]; }); renderConfirm(); };
+$("ceGo").onclick = function() { ceSend(ceShown().filter(function(t) { return ceMay(t) && CE.sel[t.tripId]; }).map(function(t) { return { tripId: t.tripId }; }), this); };
 $("ceWait").onchange = function(e) {
   var c = e.target, tr = c && c.closest ? c.closest("tr[data-id]") : null;
   if (!tr || !c.hasAttribute("data-pick")) return;
@@ -4819,7 +5024,7 @@ function renderPor() {
         '<td>' + esc(x.containers || "—") + '<div class="muted">' + x.trips + ' trip' + (x.trips === 1 ? '' : 's') + '</div></td>' +
         (x.kind ? '<td class="pr-kind"><span class="pill ' + (x.kind === "INCOMING" ? "LOADED" : "EMPTY") + '">' + esc(PR_KIND[x.kind] || x.kind) + '</span>' +
             String(x.proofs || x.documents).split(" | ").map(function(p) { return '<div class="pr-proof">' + esc(p) + '</div>'; }).join("") + '</td><td><span class="muted">EIR proofs, no signature</span></td><td>' + esc(x.notes) + '</td>'
-          : '<td>' + esc(x.documents) + (x.docNumbers ? '<div class="muted">' + esc(x.docNumbers) + '</div>' : '') + '</td>' +
+          : '<td>' + (x.title && x.title !== "Proof of Return" ? '<span class="pill info">' + esc(x.title) + '</span> ' : '') + esc(x.documents) + (x.docNumbers ? '<div class="muted">' + esc(x.docNumbers) + '</div>' : '') + '</td>' +      // update 74: Proof of Pick-up
         '<td><b>' + esc(x.receivedBy) + '</b>' + (x.position ? '<div class="muted">' + esc(x.position) + '</div>' : '') + '</td><td>' + esc(x.notes) + '</td>') +
         '<td>' + (x.hasPdf ? '<button class="btn sm plain" data-rpdf="' + esc(x.ref) + '" title="The signed Proof of Return with the photos of the documents">PDF</button> ' : '<span class="pill warn">NO PDF</span> ') +
         (x.map ? '<a href="' + esc(x.map) + '" target="_blank" rel="noopener">Map</a>' : '') + '<div class="muted">' + x.photos + ' photo' + (x.photos === 1 ? '' : 's') + '</div></td></tr>';
@@ -5308,7 +5513,11 @@ function disbSource(src) {
 }
 // What the driver confirmed of a trip budget (x.confirm: null when nothing is asked)
 function disbConf(x) {
-  var c = x.confirm; if (!c) return "";
+  var c = x.confirm, nr = x.notRec && !x.voided ? x.notRec : null;
+  if (nr && !nr.again) return '<div class="db-conf db-nr"><span class="pill bad" title="The driver pressed Wala akong natatanggap na budget">NOT RECEIVED BY THE DRIVER</span> <span class="muted">' +
+    (nr.status === "OPEN" ? 'waits for Budget sent' : nr.status === "SENT" ? 'sent again, the driver confirms it' : nr.status === "CONFIRMED" ? 'the budget sent again was received' : '') + ' · ' + esc(nr.id) + '</span></div>';
+  if (nr && nr.again && (!c || c.state === "WAITING")) return '<div class="db-conf"><span class="pill info">SENT AGAIN</span> <span class="muted">after the driver did not receive the budget · ' + esc(nr.id) + '</span></div>';
+  if (!c) return "";
   if (c.state === "WAITING") return '<div class="db-conf"><span class="pill warn" title="The driver has not confirmed in the app how much was received">NOT CONFIRMED BY THE DRIVER</span></div>';
   var tail = ' <span class="muted">' + esc(c.at) + (c.note ? ' · ' + esc(c.note) : '') + '</span>';
   if (c.state === "CONFIRMED") return '<div class="db-conf"><span class="pill ok">DRIVER CONFIRMED ' + esc(peso(c.got)) + '</span>' + tail + '</div>';
@@ -5349,8 +5558,8 @@ function renderDisb() {
     (d.truncated ? ' <span class="muted">Only the newest ' + d.rows.length + ' are listed. Narrow the dates to see the rest.</span>' : '') + disbConfSum(d.budgetConfirm);
   $("dbList").innerHTML = d.rows.length ? '<table><tr><th>Date</th><th>Name</th><th>For</th><th>GCash · Ref no.</th><th class="num">Amount</th><th>Recorded by</th><th></th></tr>' + d.rows.map(function(x) {
     var acts = x.proof ? '<button class="btn sm plain" data-proof="disb" data-id="' + esc(x.id) + '">Photo</button>' : '';
-    if (!x.voided) acts += DB.voidId === x.id ? '<input data-vnote placeholder="Why is it wrong?" maxlength="200"><button class="btn sm" data-vgo="' + esc(x.id) + '">Void it</button><button class="btn sm plain" data-vback>Back</button>'
-      : '<button class="btn sm plain" data-void="' + esc(x.id) + '">Void</button>';
+    if (!x.voided) acts += DB.voidId === x.id ? '<input data-vnote placeholder="Why is it wrong?" maxlength="200" value="' + esc(DB.voidPre || "") + '"><button class="btn sm" data-vgo="' + esc(x.id) + '">' + (DB.voidPre ? 'Reverse it' : 'Void it') + '</button><button class="btn sm plain" data-vback>Back</button>'
+      : (x.notRec && !x.notRec.again ? '<button class="btn sm bad" data-rev="' + esc(x.id) + '" data-fl="' + esc(x.notRec.id) + '">Reverse</button>' : '') + '<button class="btn sm plain" data-void="' + esc(x.id) + '">Void</button>';
     return '<tr' + (x.voided ? ' class="voided"' : '') + '><td class="nw">' + esc(x.date) + '</td><td><b>' + esc(x.name) + '</b>' + (x.plate ? '<div class="muted">' + esc(x.plate) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.purpose) + (x.auto ? ' <span class="pill info" title="' + esc(disbSource(x.source)) + '">AUTO</span>' : '') + (x.dest ? '<div class="muted">' + esc(x.dest) + '</div>' : '') + (x.cont ? '<div class="muted db-cont">Container ' + esc(x.cont) + '</div>' : '') +
       (x.remarks ? '<div class="muted">' + esc(x.remarks) + '</div>' : '') + (x.voided ? '<div><span class="pill bad">VOID</span> <span class="muted">' + esc(x.voidBy) + ': ' + esc(x.voidNote) + '</span></div>' : '') + disbConf(x) +
@@ -5460,7 +5669,8 @@ $("dbFName").onchange = function() { DB.f.name = this.value; loadDisb(); };
 $("dbFPurpose").onchange = function() { DB.f.purpose = this.value; loadDisb(); };
 $("dbList").onclick = async function(e) {
   var b = e.target.closest("button"); if (!b) return;
-  if (b.hasAttribute("data-void")) { DB.voidId = b.getAttribute("data-void"); return renderDisb(); }
+  if (b.hasAttribute("data-void")) { DB.voidId = b.getAttribute("data-void"); DB.voidPre = ""; return renderDisb(); }
+  if (b.hasAttribute("data-rev")) { DB.voidId = b.getAttribute("data-rev"); DB.voidPre = "Reversed: the driver did not receive it (follow-up " + b.getAttribute("data-fl") + ")"; return renderDisb(); }
   if (b.hasAttribute("data-vback")) { DB.voidId = ""; return renderDisb(); }
   if (!b.hasAttribute("data-vgo")) return;
   var note = ($("dbList").querySelector("input[data-vnote]") || {}).value || "";
@@ -6809,7 +7019,7 @@ $("spClear").onclick = async function() {
 // The list comes with every refresh of the board (B.data.bell). What counts as new is kept in this browser, per account.
 var NB = { open: false, group: "", mark: 0, shown: 0, first: true, ac: null };
 var BELL_GROUPS = [["", "All"], ["DUE", "Storage days"], ["TRIPS", "Trips"], ["REPORTS", "Reports"], ["REQUESTS", "SOS & repairs"], ["MONEY", "Money"], ["CHAT", "Chat"], ["PROFILE", "Profile"]];
-var BELL_ICON = { STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳" };
+var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳" };
 function bellKey() { return "2c_bell_seen_" + String((B.data && B.data.me) || "").toLowerCase().replace(/[^a-z0-9]+/g, "_"); }
 function bellSeen() { var v = Number(store.get(bellKey())); return v > 0 ? v : 0; }
 function bellItems() { return (B.data && B.data.bell && B.data.bell.items) || []; }
@@ -7999,7 +8209,8 @@ $("pbCopy").onclick = async function() {
 try {
   google.script.url.getLocation(function(loc) {
     var q = (loc && loc.parameter) || {};
-    if (/^(1|yes|true)$/i.test(String(q.embed || ""))) document.body.classList.add("embed");
+    if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
+    if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });
 } catch (e) {}

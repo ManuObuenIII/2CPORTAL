@@ -35,8 +35,8 @@ ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS=
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
 ok(SHIP_BUDGET_ON===true && SHIP_BUDGET_REQUIRED===true,'as delivered: the encoder sets the trip budget of a container on Shipments, and a container is assigned only once it is tagged BUDGETED');
 SHIP_BUDGET_REQUIRED=false;   // the older sections assign containers that nobody budgeted; the section at the end turns it on again
-ok(APP_BUILD===73 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
-  'as delivered (December 14): version 73 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
+ok(APP_BUILD===74 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
+  'as delivered (December 14): version 74 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
 ok(INCOMING_2X20===true && SHIP_DETAILS_LOCKED===true && TRIP_NAME_FLOW===true && TRIP_STATE_WORDS===true && EIR_AT_DROP===true,
   'as delivered (December 10, step 56): an Incoming trip can carry two 20-footers, the line and the client of a chosen container are locked, a yard movement is named Incoming or Outgoing, a waiting trip is NOT YET STARTED or PLANNED, Container Dropped asks for the photo of the EIR');
 INCOMING_2X20=false; SHIP_DETAILS_LOCKED=false; TRIP_NAME_FLOW=false; TRIP_STATE_WORDS=false; EIR_AT_DROP=false;      // the older sections were written without them; the section of step 56 at the end turns them on again
@@ -6306,7 +6306,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     throws(()=>give([tA,tB],[{key:'MT_RETURN',photo:true},{key:'OUT_EIR',photo:true}]),/Isang byahe lang ang bawat set ng EIR proof/,'the proofs are for one trip at a time');
     const n0=rows('PROOF OF RETURN').length, PH=()=>rows('PROOF OF RETURN')[0], pl=()=>rows('PROOF OF RETURN').slice(-1)[0], pc2=h=>pl()[PH().indexOf(h)];
     const g1=give([tA],[{key:'MT_RETURN',photo:true,no:'e-12345'},{key:'OUT_EIR',why:'Walang ibinigay ang guard'}]);
-    ok(g1.ok && rows('PROOF OF RETURN').length===n0+1 && PH().slice(-2).join()==='KIND,PROOFS' && pc2('KIND')==='OUTGOING' && pc2('DOCUMENTS')==='MT Return EIR, Outgoing EIR' && pc2('DOC NUMBERS')==='MT Return EIR E-12345' &&
+    ok(g1.ok && rows('PROOF OF RETURN').length===n0+1 && PH().slice(18,20).join()==='KIND,PROOFS' && pc2('KIND')==='OUTGOING' && pc2('DOCUMENTS')==='MT Return EIR, Outgoing EIR' && pc2('DOC NUMBERS')==='MT Return EIR E-12345' &&
        pc2('PROOFS')==='Proof of Destination: MT Return EIR: photo, EIR no. E-12345 | Proof of TCSI: Outgoing EIR: no photo (Walang ibinigay ang guard)' && pc2('RECEIVED BY')==='' && pc2('PHOTOS')===1 && pc2('CONTAINERS')===cA,
        'saved with no receiver and no signature: kind OUTGOING, each proof with its photo or its reason, the EIR no. typed');
     throws(()=>give([tA],[{key:'MT_RETURN',photo:true},{key:'OUT_EIR',photo:true}]),/May Proof of Return na ang byahe na ito/,'the same trip is not saved twice');
@@ -8327,12 +8327,12 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   ok(brokerLoginOn_() && CLIENT_LOGIN && whOn_(), 'the test runs with both sign-ins and the warehouses on (brokers from a made-up calculator)');
 
   // ---- what version 73 says
-  const bl=boardChanges(adm.token).list;
+  const bl=boardChanges(adm.token).list.filter(x=>x.v<=73);
   ok(bl[0].v===73 && bl[0].items.length===10 && /photo of the driver/.test(bl[0].items[8]) && /font size/.test(bl[0].items[9]) && /size/.test(bl[0].items[5]) && /broker and client accounts/.test(bl[0].items[6]) && /Screens: an Admin chooses/.test(bl[0].items[7]) && /2C Shipper: a client keeps the addresses of its warehouses/.test(bl[0].items[0]) && /count tiles are filters/.test(bl[0].items[1]) && /a Users tab/.test(bl[0].items[2]) &&
      /the password is never in an email/.test(bl[0].items[3]) && /Dispatched trips: status counters/.test(bl[0].items[4]), 'version 73 tells its ten changes on the board');
   const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
   const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
-  ok(dl[0].v===73 && /Ihatid sa/.test(dl[0].items[0]) && /GPS/.test(dl[0].items[1]) && /Ayusin/.test(dl[0].items[1]), 'and the driver app the warehouse on a delivery and the GPS (in Tagalog)');
+  ok(dl[1].v===73 && /Ihatid sa/.test(dl[1].items[0]) && /GPS/.test(dl[1].items[1]) && /Ayusin/.test(dl[1].items[1]), 'and the driver app the warehouse on a delivery and the GPS (in Tagalog)');
 
   // ---- made-up data: a client with a log-in, its containers on Shipments and on trips
   if(!tab('CLIENTS')) ownSheet_(CLIENT_SHEET, CLIENT_HEADERS, '#1e40af');
@@ -8559,6 +8559,211 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   BROKER_LOGIN=K73.bl; CLIENT_LOGIN=K73.cl; TRACK_ON=K73.tr; CALC_ON=K73.con; BROKER_ACCOUNT=K73.ba; BILLING_ON=K73.bo; TRACK_SCREEN=K73.ts; PLACE_SHORT=K73.short; shortMemo_=null;
   BROKER_OWN_PASSWORD=K73.own; PW_CHANGE_EMAIL=K73.pwm; PORTAL_TEAM=K73.team; SHIPPER_WAREHOUSES=K73.wh; TRACK_WAITING=K73.wt; ACCT_MAIL_TEMP=K73.am; TRACK_TAB_CONTAINERS=K73.tc; APP_LINKS_GITHUB=K73.gh; USER_SCREENS=K73.us; uscrMemo_=null;
   __props.CALC_SHEET_ID=K73.cid; propsStale_(); calcMemo_=null;
+}
+console.log('— December 14 (step 74): "Wala akong natatanggap na budget", the wrong container report, Planning Status / Done / Cancelled');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const K74={bc:BUDGET_CONFIRM_ON, tq:TRIP_QUEUE, dc:DISPATCH_CHAT, ds:DRIVER_STARTS_TRIPS, eir:EIR_CONFIRM_ON, us:USER_SCREENS};
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); confirmMemo_=null; porMemo_=null; __mailQuota=100;
+    BUDGET_CONFIRM_ON=K74.bc; TRIP_QUEUE=K74.tq; DISPATCH_CHAT=K74.dc; DRIVER_STARTS_TRIPS=K74.ds; EIR_CONFIRM_ON=K74.eir; USER_SCREENS=K74.us; uscrMemo_=null; };
+  const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), mrow=n=>mpw.rows.find(r=>r[0]===n);
+  ['JUAN DELA CRUZ','PEDRO SANTOS'].forEach(n=>{ mrow(n)[pc]='000000'; });
+  __props.INCOMING_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1']; __mailQuota=100;
+  USER_SCREENS=false; uscrMemo_=null;
+  const adm=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), gd=officeLogin('guard1','test-pass-4'), pl=officeLogin('planner1','test-pass-2');
+  const d1=loginUser('2C-0001','000000'), d2=loginUser('2C-0002','000000'), P1='NAA 1234', P2='NBB 5678', TALA=TALA_YARD_NAME, MICT=PORTS[0];
+  let q=0; const tap=(d,pl,st,x)=>recordStatus(Object.assign({token:d.token,plate:pl,status:st,qid:'f74-'+(++q)+'-'+Date.now(),lat:14.6,lon:120.97,at:new Date().toISOString()},x||{}));
+  const fields=(st,cont)=>Object.assign({receivedBy:'Rod Santos',noPhotoReason:'Sira ang camera',emptyReturnTo:TALA}, st==='Container Out'?{containerNo:cont,size:'40',forceContainer:true,containerPhotoUrl:'https://drive.google.com/file/d/TESTCONTAINERPHOTO/view'}:{});
+  const now=(d,pl)=>getLatestStatus(d.token,pl).status, free=(d,pl)=>getLatestStatus(d.token,pl).allowed.indexOf('On The Way Pickup')>-1;
+  const until=(d,pl,st,cont)=>{ for(let i=0;i<16&&now(d,pl)!==st;i++){ const a=getLatestStatus(d.token,pl).allowed[0]; tap(d,pl,a,fields(a,cont||'MSKU1234565')); } return now(d,pl)===st; };
+  const clear=(d,pl)=>{ dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm.token,x.id)); if(!free(d,pl)) until(d,pl,'Container Dropped'); return free(d,pl); };
+  const DH=n=>DISB_HEADERS.indexOf(n), drow=id=>rows('DISBURSEMENTS').find(r=>r[DH('DISBURSEMENT ID')]===id);
+  const FH=n=>FLAG_HEADERS.indexOf(n), frow=id=>rows('DRIVER FLAGS').find(r=>r[FH('FLAG ID')]===id);
+  const give=(name,amt,extra)=>boardDisbAdd(hr.token,Object.assign({name:name,amount:amt,purpose:'TRIP BUDGET',method:'CASH'},extra||{}));
+  const inbox=d=>getInbox(d.token,d===d1?P1:P2), scr=()=>boardDisbursements(hr.token), brow=id=>scr().rows.find(x=>x.id===id), pause=()=>{ const t=Date.now(); while(Date.now()-t<6); };
+  TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=true; workClear_();
+  __props.BUDGET_CONFIRM_START=String(Date.now()-1000); propsStale_();
+  ok(clear(d1,P1) && clear(d2,P2), '(the two tractors are free and no trip waits)');
+  ok(APP_BUILD===74 && BUDGET_NOT_RECEIVED===true && WRONG_CONTAINER===true && NEW_TRIP_POPUP===true && PHOTO_CAMERA_FIRST===true && PLAN_HISTORY_DAYS===3 && UPDATE_POPUP===true && POR_RECEIVER_LIST===true && POR_RECEIVER_ONLY===true && POR_PICKUP_NAME===true, 'as delivered: version 74 with its switches on');
+  const ini=getInitialAppData(d1.token);
+  ok(ini.flagBudget===true && ini.flagContainer===true && ini.tripPopup===true && ini.camFirst===true && ini.updPop===true && ini.build===74, 'the driver app hears of them');
+  ok(getInbox(d1.token,P1).build===74 && boardData(adm.token).build===74 && boardData(adm.token).updPop===true && boardData(adm.token).appUrl===__appUrl, 'the inbox and the board say the version of the server (an open page that is older updates itself)');
+  UPDATE_POPUP=false; ok(getInitialAppData(d1.token).updPop===false && boardData(adm.token).appUrl==='', 'UPDATE_POPUP = false: no pop-up'); UPDATE_POPUP=true;
+  { const pb=f=>{ const m=fs.readFileSync(f,'utf8').match(/var PAGE_BUILD = (\d+);/); return m ? Number(m[1]) : 0; };
+    ok(pb('../app/Index.html')===APP_BUILD && pb('board.src.html')===APP_BUILD && pb('../app/Board.html')===APP_BUILD, 'PAGE_BUILD of the driver app and of the board is APP_BUILD (raise the three together, or an open page keeps asking to update)'); }
+  const bl=boardChanges(adm.token).list, b74=bl[0];
+  ok(b74.v===74 && b74.items.length===7 && /Budget not received/.test(b74.items[0]) && /NOT RECEIVED/.test(b74.items[1]) && /Wrong container/.test(b74.items[2]) && /Planning: tabs/.test(b74.items[3]) && /chassis plate number/.test(b74.items[4]) && /Proof of Pick-up/.test(b74.items[5]) && /New version/.test(b74.items[6]), 'version 74 tells its seven changes on the board');
+  const dl=getAppChanges(d1.token).list;
+  ok(dl[0].v===74 && dl[0].items.length===7 && /pop-up/.test(dl[0].items[0]) && /camera/.test(dl[0].items[1]) && /Mali ang container/.test(dl[0].items[2]) && /Chassis plate no/.test(dl[0].items[3]) && /Wala akong natatanggap/.test(dl[0].items[4]) && /Proof of Pick-up/.test(dl[0].items[5]) && /Bagong version/.test(dl[0].items[6]), 'and seven in Tagalog in the driver app');
+
+  // ---- "Wala akong natatanggap na budget" on a trip that was started after a "no" at the start
+  pause();
+  const x1=boardCreateDispatch(adm.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:'EMCU5002106',size:'40'});
+  const g1=give('JUAN DELA CRUZ',2000,{remarks:'toll'});
+  ok(g1.ok && inbox(d1).budgets.waiting.length===1 && inbox(d1).flags.length===0, '(a budget of 2,000 released for the trip waiting for JUAN; no follow-up yet)');
+  tap(d1,P1,'On The Way Pickup',{dispatchId:x1.id,tripType:'TALA_PORT',pickup:TALA,drop:MICT,budgetSaid:'NO'});
+  const trip1=getLatestStatus(d1.token,P1).tripId;
+  ok(!!trip1 && dispatchById_(x1.id).budgetSaid==='NO', '(JUAN started it and said the budget had not arrived)');
+  ok(inbox(d1).budgetNo.indexOf(trip1)>-1 && inbox(d2).budgetNo.length===0, 'the driver app hears that this trip was started with a "no" (the button "Wala akong natatanggap na budget" shows on it)');
+  throws(()=>budgetNotReceived(adm.token,{plate:P1}), /session|Mag-log in/i, 'an office log-in cannot send it');
+  throws(()=>budgetNotReceived(d2.token,{plate:P2}), /Walang byahe/, 'a driver without a trip has nothing to follow up');
+  const ask1=dispatchById_(x1.id).budgetAsked, want1=2000+ask1;
+  const f1=budgetNotReceived(d1.token,{plate:P1,tripId:trip1,note:'wala pa sa GCash'});
+  const fr=frow(f1.id);
+  ok(f1.ok && f1.status==='OPEN' && /^FB/.test(f1.id) && f1.amount===want1 && /Naka-hold ang byahe/.test(f1.message) && rows('DRIVER FLAGS')[0].join()===FLAG_HEADERS.join() && fr[FH('KIND')]==='BUDGET' && fr[FH('DRIVER')]==='JUAN DELA CRUZ' && fr[FH('DISPATCH ID')]===x1.id && fr[FH('TRIP ID')]===trip1 && fr[FH('STATUS')]==='OPEN' && fr[FH('RELEASED')]===g1.id && fr[FH('DRIVER NOTE')]==='wala pa sa GCash',
+     'the follow-up is kept in DRIVER FLAGS (OPEN, the trip, the 2,000 released plus the budget of the trip the driver said no to, the driver\'s note): ' + f1.message);
+  ok(drow(g1.id)[19]===0 && /^NOT RECEIVED: follow-up FB/.test(drow(g1.id)[21]) && inbox(d1).budgets.waiting.length===0, 'the released budget is marked: received 0 (it leaves the budget card)');
+  const dup=budgetNotReceived(d1.token,{plate:P1,tripId:trip1});
+  ok(dup.duplicate===true && dup.id===f1.id && rows('DRIVER FLAGS').length===2, 'pressed twice: one follow-up');
+  const ib=inbox(d1).flags;
+  ok(ib.length===1 && ib[0].id===f1.id && ib[0].kind==='BUDGET' && ib[0].status==='OPEN' && ib[0].tripId===trip1 && inbox(d2).flags.length===0, 'the driver app gets it (to lock the trip); another driver does not');
+  const nt=getMyNotifications(d1.token,P1).items.filter(x=>x.kind==='FLAG');
+  ok(nt.length===1 && nt[0].todo===false && /Hinihintay ang budget/.test(nt[0].title), 'the bell says the budget is awaited');
+  ok(rows('DRIVER ACTIVITY').slice(1).some(r=>r[3]==='BUDGET' && /Budget NOT received \(follow-up\): ₱/.test(r[4])), 'the board bell hears of it');
+  // the board
+  let bd=boardData(pl.token).flags;
+  ok(bd && bd.on && bd.budget===true && bd.container===true && bd.money===false && bd.open.length===1 && bd.open[0].id===f1.id && bd.open[0].amount===want1 && bd.waiting.length===0, 'the board of dispatch has it in its pop-up list (open)');
+  ok(boardData(hr.token).flags.money===true && boardData(hr.token).flags.open.length===1 && boardData(hr.token).flags.container===false, 'HR (money) has it too, without the container reports');
+  ok(boardData(gd.token).flags===null, 'Security has no pop-up');
+  // Disbursements: NOT RECEIVED
+  ok(brow(g1.id).notRec && brow(g1.id).notRec.id===f1.id && brow(g1.id).notRec.status==='OPEN' && brow(g1.id).notRec.again===false && brow(g1.id).confirm.state==='DIFFERS', 'Disbursements marks the entry NOT RECEIVED (with its follow-up)');
+  throws(()=>boardBudgetSent(gd.token,f1.id,{}), /cannot do this/, 'Security cannot answer');
+  throws(()=>boardBudgetSent(pl.token,f1.id,{amount:2000,method:'CASH',record:true}), /Only an account that handles money records/, 'dispatch without money cannot record a disbursement');
+  throws(()=>boardBudgetSent(hr.token,f1.id,{record:true,method:'CASH'}), /Type the amount/, 'recording needs the amount');
+  throws(()=>boardBudgetSent(hr.token,f1.id,{record:true,amount:2000}), /Cash or GCash/, 'and how');
+  const s1=boardBudgetSent(hr.token,f1.id,{amount:want1,method:'GCASH',ref:'7012345678901',note:'sent again',record:true,reverse:true});
+  const fr2=frow(f1.id);
+  ok(s1.ok && /^D/.test(s1.newDisb) && s1.reversed.join()===g1.id && fr2[FH('STATUS')]==='SENT' && fr2[FH('ANSWERED BY')] && fr2[FH('SENT AMOUNT')]===want1 && fr2[FH('METHOD')]==='GCASH' && fr2[FH('REF NO')]==='7012345678901' && fr2[FH('NEW DISBURSEMENT')]===s1.newDisb && fr2[FH('REVERSED')]===g1.id,
+     'Budget sent (HR): a new trip budget is recorded and the earlier entry reversed: ' + s1.message);
+  ok(drow(g1.id)[15]==='VOID' && /did not receive it/.test(drow(g1.id)[17]) && drow(s1.newDisb)[4]==='TRIP BUDGET' && drow(s1.newDisb)[6]==='DISPATCH:'+x1.id && drow(s1.newDisb)[12]==='FLAG:'+f1.id && drow(s1.newDisb)[3]===want1,
+     'the old entry is void (reversed), the new one is tied to the trip');
+  ok(brow(s1.newDisb).notRec.again===true && brow(g1.id).voided===true, 'Disbursements shows the new entry as the budget sent again');
+  throws(()=>boardBudgetSent(adm.token,f1.id,{}), /Already marked as sent/, 'pressed twice is refused');
+  ok(rows('DRIVER CHAT').slice(1).some(r=>r[1]==='JUAN DELA CRUZ' && /Naipadala na ulit ng opisina ang budget/.test(r[4])), 'the driver is told in the chat');
+  bd=boardData(adm.token).flags;
+  ok(bd.open.length===0 && bd.waiting.length===1 && bd.waiting[0].status==='SENT', 'the pop-up goes; the board lists it as waiting for the driver');
+  const ib2=inbox(d1).flags[0];
+  ok(ib2.status==='SENT' && ib2.sent===want1 && ib2.method==='GCASH', 'the driver app gets the budget sent (the trip stays locked until the driver confirms)');
+  ok(getMyNotifications(d1.token,P1).items.filter(x=>x.kind==='FLAG' && x.todo).length===1, 'the bell asks the driver to confirm it');
+  // the driver says no: back to the office
+  const n1=driverBudgetAnswer(d1.token,f1.id,false,'wala pa rin');
+  ok(n1.status==='OPEN' && frow(f1.id)[FH('STATUS')]==='OPEN' && /wala pa rin/.test(frow(f1.id)[FH('OFFICE NOTE')]) && drow(s1.newDisb)[19]===0 && boardData(adm.token).flags.open.length===1, 'still not received: the follow-up is open again and the pop-up is back');
+  // sent again (dispatch only marks it), the driver says yes on the budget card
+  const s2=boardBudgetSent(pl.token,f1.id,{note:'ibinigay na cash ni Ana'});
+  ok(s2.ok && !s2.newDisb && frow(f1.id)[FH('STATUS')]==='SENT', 'dispatch presses Budget sent without recording (no money rights)');
+  throws(()=>driverBudgetAnswer(d2.token,f1.id,true), /Hindi nakita/, 'another driver cannot answer it');
+  const y1=driverBudgetAnswer(d1.token,f1.id,true);
+  ok(y1.status==='CONFIRMED' && frow(f1.id)[FH('STATUS')]==='CONFIRMED' && frow(f1.id)[FH('CLOSED AT')] instanceof Date && drow(s1.newDisb)[19]===want1 && boardData(adm.token).flags.waiting.length===0 && boardData(adm.token).flags.done[0].id===f1.id,
+     'received: closed, the budget sent again counts as received: ' + y1.message);
+  ok(rows('DISPATCH').find(r=>r[DISPATCH_HEADERS.indexOf('DISPATCH ID')]===x1.id)[DISPATCH_HEADERS.indexOf('DRIVER BUDGET')]==='YES', 'the trip says the budget was received');
+  ok(driverBudgetAnswer(d1.token,f1.id,true).duplicate===true, 'answered twice: nothing changes');
+  ok(inbox(d1).flags.length===1 && inbox(d1).flags[0].status==='CONFIRMED', 'the app keeps the answer of the last day (the lock is gone)');
+
+  // ---- from the budget card, before the trip starts; confirmed on the budget card after the office sent it
+  until(d1,P1,'Container Dropped','EMCU5002106'); pause();
+  const x2=boardCreateDispatch(adm.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:'EMCU5002111',size:'40'});
+  const g2=give('JUAN DELA CRUZ',1500);
+  throws(()=>budgetNotReceived(d2.token,{disbId:g2.id}), /Hindi nakita ang budget/, 'another driver cannot use the budget of JUAN');
+  const f2=budgetNotReceived(d1.token,{disbId:g2.id,plate:P1});
+  ok(f2.ok && f2.amount===1500 && frow(f2.id)[FH('DISPATCH ID')]===x2.id && frow(f2.id)[FH('TRIP ID')]==='' && drow(g2.id)[19]===0, 'from the card of a budget: tied to the trip waiting for the driver (not started yet)');
+  ok(budgetNotReceived(d1.token,{disbId:g2.id}).duplicate===true, 'once');
+  const s3=boardBudgetSent(hr.token,f2.id,{amount:1500,method:'CASH',record:true});
+  const w3=getMyBudgets(d1.token).waiting.find(b=>b.id===s3.newDisb);
+  ok(s3.ok && w3 && w3.amount===1500, 'the budget sent again is on the driver\'s budget card');
+  const c3=confirmBudget(d1.token,s3.newDisb,1500,'');
+  ok(c3.ok && c3.flag==='CONFIRMED' && frow(f2.id)[FH('STATUS')]==='CONFIRMED' && /Puwede nang ituloy/.test(c3.message), 'confirmed on the budget card: the follow-up closes too');
+  ok(drow(g2.id)[15]!=='VOID' && drow(g2.id)[19]===0, 'the first entry was not reversed: it stays as received 0 (the money accounts can still reverse it on Disbursements)');
+  boardCancelDispatch(adm.token,x2.id);
+  BUDGET_NOT_RECEIVED=false;
+  ok(inbox(d1).flags.length===0 && boardData(adm.token).flags===null || (boardData(adm.token).flags && boardData(adm.token).flags.budget===false), 'BUDGET_NOT_RECEIVED = false: nothing is shown');
+  throws(()=>budgetNotReceived(d1.token,{plate:P1}), /Naka-off/, 'and it cannot be sent');
+  BUDGET_NOT_RECEIVED=true;
+
+  // ---- the wrong container
+  pause();
+  const x3=boardCreateDispatch(adm.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:'MSKU1234565',size:'40'});
+  tap(d1,P1,'On The Way Pickup',{dispatchId:x3.id,tripType:'TALA_PORT',pickup:TALA,drop:MICT,budgetSaid:'YES'});
+  const trip3=getLatestStatus(d1.token,P1).tripId;
+  const w1=reportWrongContainer(d1.token,{plate:P1,expect:'MSKU1234565',read:'EMCU5002106',photoUrl:'https://drive.google.com/file/d/WRONGPHOTO/view'});
+  const wr=frow(w1.id);
+  ok(w1.ok && /^FC/.test(w1.id) && wr[FH('KIND')]==='CONTAINER' && wr[FH('CONTAINER NO.')]==='MSKU1234565' && wr[FH('READ FROM PHOTO')]==='EMCU5002106' && wr[FH('TRIP ID')]===trip3 && wr[FH('DISPATCH ID')]===x3.id && /WRONGPHOTO/.test(wr[FH('PHOTO')]) && /Huwag munang umalis/.test(w1.message),
+     '"Mali ang container na naipatong sa akin": kept with the assigned number, the number on the photo and the photo');
+  ok(reportWrongContainer(d1.token,{plate:P1,expect:'MSKU1234565',read:'EMCU5002111'}).duplicate===true && frow(w1.id)[FH('READ FROM PHOTO')]==='EMCU5002111', 'pressed again with another photo: the same report, the new number');
+  ok(rows('DRIVER ACTIVITY').slice(1).some(r=>r[3]==='CONTAINER' && /Wrong container loaded: assigned MSKU1234565/.test(r[4])) && BELL_KINDS.CONTAINER.perm==='dispatch', 'the board bell hears of it (dispatch)');
+  bd=boardData(adm.token).flags;
+  ok(bd.open.length===1 && bd.open[0].kind==='CONTAINER' && bd.open[0].read==='EMCU5002111' && boardData(hr.token).flags.open.length===0, 'the pop-up of dispatch has it; HR (money only) does not');
+  ok(inbox(d1).flags.some(f=>f.id===w1.id && f.status==='OPEN'), 'the driver app gets it (Container Out stays blocked)');
+  throws(()=>boardContainerAnswer(hr.token,w1.id,'OK'), /cannot do this/, 'only dispatch answers');
+  throws(()=>boardContainerAnswer(adm.token,w1.id,'MAYBE'), /Choose an answer/, 'one of the three answers');
+  const a1=boardContainerAnswer(adm.token,w1.id,'SWAP','papalitan sa yard');
+  ok(a1.ok && frow(w1.id)[FH('STATUS')]==='SWAP' && /MSKU1234565/.test(a1.message) && rows('DRIVER CHAT').slice(1).some(r=>r[1]==='JUAN DELA CRUZ' && /papalitan ang container/.test(r[4])), 'dispatch answers: the right container will be given (told in the chat)');
+  throws(()=>boardContainerAnswer(adm.token,w1.id,'OK'), /Already answered/, 'answered once');
+  ok(inbox(d1).flags.find(f=>f.id===w1.id).status==='SWAP' && getMyNotifications(d1.token,P1).items.some(x=>x.kind==='FLAG' && /Papalitan/.test(x.text)), 'the driver app and the bell get the answer');
+  const w2=reportWrongContainer(d1.token,{plate:P1,expect:'MSKU1234565',read:'TGHU1234567'});
+  ok(w2.id!==w1.id && boardContainerAnswer(adm.token,w2.id,'USE').status==='USE' && inbox(d1).flags.find(f=>f.id===w2.id).status==='USE', 'a new report after the swap, answered "use the container on the photo"');
+
+  // ---- Planning: Status, Done, Cancelled
+  for(let k=0;k<8&&now(d1,P1)!=='Container Out';k++){ const a0=getLatestStatus(d1.token,P1).allowed[0]; tap(d1,P1,a0,Object.assign(fields(a0,'TGHU1234567'),{planDiffers:true})); }
+  TRIP_QUEUE=true;
+  const ph=boardData(adm.token).plan;
+  ok(ph && ph.hist && ph.hist.days===3, 'Planning gets the trips started, done and cancelled of the last 3 days');
+  const st3=ph.hist.started.find(x=>x.id===x3.id);
+  ok(st3 && st3.tripId===trip3 && st3.now==='Container Out' && st3.steps.length>=3 && st3.steps[0].s==='On The Way Pickup' && st3.steps[st3.steps.length-1].s==='Container Out' && !!st3.nowAt, 'Status: the started trip with each status the driver sent after it (On The Way Pickup … Container Out)');
+  ok(ph.hist.done.some(x=>x.id===x1.id && x.now==='Container Dropped' && x.steps.length>=3), 'Done: the trip that ended, with its statuses up to Container Dropped');
+  ok(ph.hist.cancelled.some(x=>x.id===x2.id), 'Cancelled: the trip that was cancelled');
+  PLAN_HISTORY_DAYS=0;
+  ok(boardData(adm.token).plan.hist===null, 'PLAN_HISTORY_DAYS = 0: only the plan, as before');
+  PLAN_HISTORY_DAYS=3;
+  until(d1,P1,'Container Dropped','TGHU1234567');
+  restore();
+}
+console.log('— December 14 (step 74): Proof of Return / Pick-up, the receiver from the office staff, only the receiver confirms');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const K={eir:EIR_CONFIRM_ON, ps:POR_START};
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); confirmMemo_=null; porMemo_=null;
+    EIR_CONFIRM_ON=K.eir; POR_START=K.ps; POR_RECEIVER_LIST=true; POR_RECEIVER_ONLY=true; POR_PICKUP_NAME=true; USER_SCREENS=true; uscrMemo_=null; };
+  const mpw=tab('MANPOWER'), pcol=mpw.rows[0].indexOf('PORTAL PASSWORD'); mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ')[pcol]='000000';
+  USER_SCREENS=false; uscrMemo_=null; EIR_CONFIRM_ON=true; POR_START=''; __props.EIR_CONFIRM_START=String(Date.now()-3600000); delete __cache['2c_office_roles_v3'];
+  // a position for "Planner Ben" in MANPOWER (the USERNAME tab has none); "HR Carla" has none anywhere
+  const mh=mpw.rows[0], nr=mh.map(()=>''); nr[0]='PLANNER BEN'; nr[mh.findIndex(h=>/^POSITION/i.test(h))]='Dispatch Supervisor'; mpw.rows.push(nr);
+  const adm=officeLogin('dispatch','test-pass-1'), pl=officeLogin('planner1','test-pass-2'), d1=loginUser('2C-0001','000000');
+  const fin=(cont,type,mins)=>{ const v=STATUS_HEADERS.map(()=>''); v[0]=new Date(Date.now()-mins*60000); v[SC['PLATE']]='NAA 1234'; v[SC['DRIVER']]='JUAN DELA CRUZ'; v[SC['STATUS']]=S.DROPPED;
+    v[SC['TRIP ID']]='T74-'+cont; v[SC['TRIP TYPE']]=type; v[SC['PICKUP']]='MICT'; v[SC['DROP / CONSIGNEE']]='ABC WAREHOUSE'; v[SC['CONTAINER NO.']]=cont; v[SC['SIZE']]='40'; tab('DRIVER STATUS').rows.push(v); return v[SC['TRIP ID']]; };
+  const tL=fin('TGHU7400011','PORT_WH',30), tE=fin('TGHU7400022','EMPTY_RETURN',20), tE2=fin('TGHU7400033','EMPTY_RETURN',10);
+  porMemo_=null;
+  const r0=getMyReturns(d1.token), st=r0.staff, ben=st.find(x=>x.user==='planner1'), ana=st.find(x=>x.user==='dispatch'), carla=st.find(x=>x.user==='hr1');
+  ok(r0.pickupName===true && st.length===4 && st.map(x=>x.name).join()==='DISPATCHER ANA,GUARD DAN,HR CARLA,PLANNER BEN', 'the driver app gets the office staff by name: ' + st.map(x=>x.name).join(', '));
+  ok(ben.position==='Dispatch Supervisor' && carla.position==='HR' && ana.position==='Admin' && !('pass' in ben) && !('email' in ben), 'the position comes from the system: MANPOWER when the name is there, else the account type; no password or email');
+  const PDFB=Buffer.from('%PDF-1.4 test').toString('base64');
+  const give=(ids,o)=>recordProofOfReturn(Object.assign({token:d1.token,qid:qid(),returnDate:fmt_(new Date(),'yyyy-MM-dd'),tripIds:ids,documents:['EIR'],photos:1,pdf:{data:PDFB}},o||{}));
+  throws(()=>give([tL],{receiverUser:'nobody',receivedBy:'X'}), /Piliin sa listahan ng office staff/, 'a receiver not on the list is refused');
+  const g1=give([tL],{receiverUser:'planner1',receivedBy:'typed by hand',receiverPosition:'anything'});
+  const PH=()=>rows('PROOF OF RETURN')[0], last=()=>rows('PROOF OF RETURN').slice(-1)[0], c=h=>last()[PH().indexOf(h)];
+  ok(g1.ok && g1.title==='Proof of Pick-up' && /Na-save ang Proof of Pick-up/.test(g1.message) && c('RECEIVED BY')==='PLANNER BEN' && c('RECEIVER POSITION')==='Dispatch Supervisor' && c('RECEIVER USER')==='planner1' && c('TITLE')==='Proof of Pick-up',
+     'a loaded trip: Proof of Pick-up, the name and position written from the system (not what the phone sent)');
+  const g2=give([tE],{receivedBy:'hr carla'});
+  ok(g2.title==='Proof of Return' && c('RECEIVER USER')==='hr1' && c('RECEIVED BY')==='HR CARLA' && c('RECEIVER POSITION')==='HR', 'an empty return: Proof of Return; an older app that types the name of an office account gets that account');
+  const g3=give([tE2],{receivedBy:'Liza Ramos',receiverPosition:'Guard'});
+  ok(g3.ok && c('RECEIVER USER')==='' && c('RECEIVED BY')==='LIZA RAMOS', 'a typed name that is no office account is kept as typed (an older app)');
+  ok(getMyReturns(d1.token).done[0].title==='Proof of Return' && getMyReturns(d1.token).done.some(x=>x.title==='Proof of Pick-up'), 'the driver\'s hand-overs carry their name');
+  // ---- Confirm trips: only the receiver
+  const L=t=>boardConfirmList(t).waiting, wa=id=>L(adm.token).find(x=>x.tripId===id), wb=id=>L(pl.token).find(x=>x.tripId===id);
+  ok(wa(tL).mine===false && wa(tL).onlyBy==='planner1' && wa(tL).receiver==='PLANNER BEN' && wa(tL).porTitle==='Proof of Pick-up' && wb(tL).mine===true, 'Confirm trips: the Pick-up received by Planner Ben is his to confirm, not the Admin\'s');
+  ok(wa(tE).mine===false && wb(tE).mine===false && wa(tE2).mine===true && wb(tE2).mine===true && boardConfirmList(adm.token).receiverOnly===true, 'the one HR Carla received is hers; a receiver typed by hand (no account) can be confirmed by dispatch as before');
+  throws(()=>boardConfirmEir(adm.token,[{tripId:tL}]), /only PLANNER BEN, who received its papers, can confirm it/, 'the Admin cannot confirm it');
+  const cf=boardConfirmEir(pl.token,[{tripId:tL},{tripId:tE},{tripId:tE2}]);
+  ok(cf.confirmed===2 && cf.skipped.length===1 && /TGHU7400022: only HR CARLA/.test(cf.skipped[0]), 'the receiver confirms his own; the one received by another is skipped and said why');
+  POR_RECEIVER_ONLY=false;
+  ok(wa(tE).mine===true && boardConfirmEir(adm.token,[{tripId:tE}]).confirmed===1, 'POR_RECEIVER_ONLY = false: anyone with the dispatch rights, as before');
+  POR_RECEIVER_LIST=false; POR_PICKUP_NAME=false;
+  const r1=getMyReturns(d1.token);
+  ok(r1.staff.length===0 && r1.pickupName===false && r1.done[0].title==='Proof of Return', 'POR_RECEIVER_LIST and POR_PICKUP_NAME off: the name is typed and there is one name, as before');
+  restore();
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);
