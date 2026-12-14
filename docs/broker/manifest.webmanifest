@@ -1,0 +1,31 @@
+{
+  "id": "2c-broker",
+  "name": "2C Broker",
+  "short_name": "2C Broker",
+  "description": "The portal of the brokers of 2C Crystal Trucking: containers, billing, CY charges and e-wallet.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#1e40af",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "../icons/2c-broker-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/2c-broker-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,8 +1,9 @@
-// The service worker of the 2C Driver and 2C Board pages (made by docs/make_pages.py): it keeps the two pages, their manifests and the icons,
+// The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
 // so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
-var CACHE = "2c-pages-7a97c3e65f";
-var FILES = ["./", "./driver/", "./board/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest",
-  "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png"];
+var CACHE = "2c-pages-a04071c2a3";
+var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest",
+  "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
+  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).catch(function () {}));
   self.skipWaiting();
@@ -18,5 +19,5 @@ self.addEventListener("fetch", function (e) {
   e.respondWith(fetch(r).then(function (res) {
     if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, copy); }); }
     return res;
-  }).catch(function () { return caches.match(r).then(function (m) { return m || caches.match(r.mode === "navigate" ? (/\/board\//.test(r.url) ? "./board/" : "./driver/") : r); }); }));
+  }).catch(function () { return caches.match(r).then(function (m) { return m || caches.match(r.mode === "navigate" ? (/\/board\//.test(r.url) ? "./board/" : /\/broker\//.test(r.url) ? "./broker/" : /\/shipper\//.test(r.url) ? "./shipper/" : "./driver/") : r); }); }));
 });

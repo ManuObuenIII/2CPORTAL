@@ -35,8 +35,8 @@ ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS=
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
 ok(SHIP_BUDGET_ON===true && SHIP_BUDGET_REQUIRED===true,'as delivered: the encoder sets the trip budget of a container on Shipments, and a container is assigned only once it is tagged BUDGETED');
 SHIP_BUDGET_REQUIRED=false;   // the older sections assign containers that nobody budgeted; the section at the end turns it on again
-ok(APP_BUILD===71 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
-  'as delivered (December 13): version 71 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
+ok(APP_BUILD===72 && UI_LOOK==='SOCIAL' && BUDGET_USE_PER_CONTAINER===true && SHIP_BUDGET_PREFILL===true && OLD_APP_WARN===true && POR_EIR_PROOFS===false && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && YARD_SHORT==='TCSI',
+  'as delivered (December 14): version 72 marks each status, the new look, no EIR proofs (the receiver signs), the planner\'s container details are locked, a loaded container needs its seal no., the budget is asked at the start of a trip and locked on the report, places are shown by their short names (TCSI)');
 ok(INCOMING_2X20===true && SHIP_DETAILS_LOCKED===true && TRIP_NAME_FLOW===true && TRIP_STATE_WORDS===true && EIR_AT_DROP===true,
   'as delivered (December 10, step 56): an Incoming trip can carry two 20-footers, the line and the client of a chosen container are locked, a yard movement is named Incoming or Outgoing, a waiting trip is NOT YET STARTED or PLANNED, Container Dropped asks for the photo of the EIR');
 INCOMING_2X20=false; SHIP_DETAILS_LOCKED=false; TRIP_NAME_FLOW=false; TRIP_STATE_WORDS=false; EIR_AT_DROP=false;      // the older sections were written without them; the section of step 56 at the end turns them on again
@@ -8228,10 +8228,77 @@ console.log('— December 13 (step 71): 2C Driver and 2C Board can be installed 
   const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
   const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
   const bl=boardChanges(adm.token).list;
-  ok(bl[0].v===71 && /installed as apps on a phone, a tablet or a computer/.test(bl[0].items[0]) && dl[0].v===71 && /i-install ang 2C Driver bilang app/.test(dl[0].items[0]),
+  ok(bl[0].v===APP_BUILD && bl.find(x=>x.v===71) && /installed as apps on a phone, a tablet or a computer/.test(bl.find(x=>x.v===71).items[0]) && dl[0].v===APP_BUILD && dl.find(x=>x.v===71) && /i-install ang 2C Driver bilang app/.test(dl.find(x=>x.v===71).items[0]),
      'the version number: 71 tells the change on the board and, in Tagalog, in the driver app');
   ok(doGet({parameter:{pwa:'1'}}).file==='Index' && doGet({parameter:{page:'board',pwa:'1'}}).file==='Board' && doGet({parameter:{pwa:'1'}}).frame==='ALLOWALL',
      'the address the installed apps open (…/exec?pwa=1) serves the two apps, and they may be shown inside the installed app (ALLOWALL)');
+}
+console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate portals (the tracking page with as=broker / as=shipper)');
+{ const adm=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3');
+  const KEEP72={bl:BROKER_LOGIN, cl:CLIENT_LOGIN, tr:TRACK_ON, con:CALC_ON, cid:__props.CALC_SHEET_ID, ba:BROKER_ACCOUNT}; BROKER_LOGIN=true; CLIENT_LOGIN=true; TRACK_ON=true; BROKER_ACCOUNT=true;
+  const salt72='Q8r2Zt6Lp0Wm4Kx1', CID72='CALCTESTBOOK0000000000000072';      // a made-up calculator: broker C with its portal user
+  const book72=new __SS([
+    new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],
+      ['BRK-2','Sample Broker C','Ben Sample','09170000002','5000','','broker.c@example.com','','','','','AC2']]),
+    new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code'],['CL-2','BRK-2','Sample Client D','','','','','','SCD']]),
+    new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+    new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By'],['broker.c@example.com','BRK-2',calcHash_('Broker#Pass1',salt72),salt72,'','2026-12-01 10:00','','']])]);
+  book72.title='RATE CALCULATOR (made-up)'; __BOOKS[CID72]=book72;
+  CALC_ON=true; __props.CALC_SHEET_ID=CID72; propsStale_(); calcMemo_=null;
+  ok(brokerLoginOn_() && CLIENT_LOGIN, 'the test runs with both sign-ins on (brokers from a made-up calculator, clients from 2C)');
+  const bl=boardChanges(adm.token).list;
+  ok(bl[0].v===72 && /2C Broker and 2C Shipper, two separate apps/.test(bl[0].items[0]) && /2CPORTAL\/broker/.test(bl[0].items[0]) && /…\/shipper/.test(bl[0].items[0]), 'the version number: 72 tells the change on the board');
+  const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
+  const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
+  ok(dl[0].v===72 && /^Walang bago sa app ng driver/.test(dl[0].items[0]) && dl[1].v===71, 'the driver app lists version 72 with "nothing new for the driver" (no driver line)');
+  // the pages
+  const pb=doGet({parameter:{page:'track',as:'broker',pwa:'1'}}), hb=pb.getContent();
+  ok(pb.title==='2C Broker' && pb.meta['apple-mobile-web-app-title']==='2C Broker' && /\/icons\/2c-broker-192\.png$/.test(pb.favicon) && pb.frame==='ALLOWALL',
+     'as=broker: the name 2C Broker, its own icon, and it may be shown inside the installed app (ALLOWALL)');
+  ok(/<h1>Broker portal<\/h1>/.test(hb) && hb.indexOf('<h2>Brokers: sign in</h2>')>0 && hb.indexOf('Use the email and password of the 2C calculator portal.')>0 && hb.indexOf('Brokers and clients')<0 &&
+     hb.indexOf('id="chg"')<0 && hb.indexOf('id="tabs"')>0 && hb.indexOf('AS="BROKER",TK="2c_btok_b"')>0 && hb.indexOf('brokerSignIn(e,p,AS)')>0 && hb.indexOf('brokerTrackData(TOK,AS)')>0,
+     'as=broker: the broker portal: brokers sign in (the calculator account), Billing, CY charges and E-wallet are there, no client password form, its own sign-in kept apart');
+  const ps=doGet({parameter:{page:'track',as:'shipper',pwa:'1'}}), hs=ps.getContent();
+  ok(ps.title==='2C Shipper' && ps.meta['apple-mobile-web-app-title']==='2C Shipper' && /\/icons\/2c-shipper-192\.png$/.test(ps.favicon) && ps.frame==='ALLOWALL',
+     'as=shipper: the name 2C Shipper, its own icon, shown inside the installed app');
+  ok(/<h1>Shipper portal<\/h1>/.test(hs) && hs.indexOf('<h2>Shippers: sign in</h2>')>0 && hs.indexOf('Use the email and password that 2C Crystal Trucking gave you.')>0 && hs.indexOf('Brokers and clients')<0 &&
+     hs.indexOf('id="chg"')>0 && hs.indexOf('id="tabs"')<0 && hs.indexOf('id="tmpNote"')<0 && hs.indexOf('AS="SHIPPER",TK="2c_btok_s"')>0,
+     'as=shipper: the shipper portal: shippers sign in (the account 2C gave them), with the first-time password; no broker tabs; its own sign-in kept apart');
+  const p0=doGet({parameter:{page:'track'}}), h0=p0.getContent();
+  ok(p0.title==='2C Container tracking' && !p0.favicon && /<h1>Container tracking<\/h1>/.test(h0) && h0.indexOf('<h2>Brokers and clients: sign in</h2>')>0 && h0.indexOf('AS="",TK="2c_btok"')>0 &&
+     doGet({parameter:{page:'track',as:'other'}}).getContent()===h0, 'without as= (or with another word) the tracking page is as before (both kinds, the same kept sign-in)');
+  ok(doGet({parameter:{page:'track',as:'client'}}).title==='2C Shipper' && trackAs_(' Brokers ')==='BROKER' && trackAs_('')==='', 'as=client counts as shipper; the word may be written in any case');
+  const K72='0123456789abcdef0123456789abcdef', kb=doGet({parameter:{page:'track',k:K72,as:'broker'}}).getContent();
+  ok(kb===doGet({parameter:{page:'track',k:K72}}).getContent() && kb.indexOf('var KEY="'+K72+'"')>0, 'a tracking link with a key (k=) is the same page with or without as=');
+  // the sign-in: each portal its own accounts
+  const cl=boardClientLogin(hr.token,{action:'ADD',email:'shipper.e@example.com',client:'SAMPLE CLIENT D'});
+  throws(()=>brokerSignIn('shipper.e@example.com',cl.temp,'broker'), /This is 2C Broker, the portal of the brokers\. Shippers sign in on 2C Shipper: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/shipper\//,
+     'a client on 2C Broker is refused, with the link of 2C Shipper');
+  ok(brokerSignIn('shipper.e@example.com',cl.temp,'shipper').change===true, 'on 2C Shipper the client signs in, and chooses a password the first time');
+  const ct=clientNewPassword('shipper.e@example.com',cl.temp,'Shipper#2026');
+  const st=brokerSignIn('shipper.e@example.com','Shipper#2026','shipper');
+  ok(ct.ok && st.ok && st.kind==='CLIENT' && brokerTrackData(st.token,'shipper').ok===true && brokerTrackData(st.token).ok===true, 'the shipper portal reads the containers of the client');
+  throws(()=>brokerTrackData(st.token,'broker'), /Session expired/, 'a client session is not read on 2C Broker');
+  throws(()=>brokerSignIn('shipper.e@example.com','Shipper#2026','broker'), /This is 2C Broker/, 'the client\'s own password does not open 2C Broker either');
+  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','shipper'), /This is 2C Shipper, the portal of the shippers\. Brokers sign in on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\//,
+     'a broker on 2C Shipper is refused, with the link of 2C Broker');
+  throws(()=>brokerSignIn('broker.c@example.com','wrong-pass','shipper'), /Wrong email or password/, 'a broker email with a wrong password on 2C Shipper only says wrong (nothing tells it is a broker)');
+  const sb=brokerSignIn('broker.c@example.com','Broker#Pass1','broker');
+  ok(sb.ok && sb.kind==='BROKER' && brokerTrackData(sb.token,'broker').ok===true, 'on 2C Broker the broker signs in and reads its containers');
+  throws(()=>brokerTrackData(sb.token,'shipper'), /Session expired/, 'a broker session is not read on 2C Shipper');
+  ok(brokerSignIn('broker.c@example.com','Broker#Pass1').kind==='BROKER' && brokerSignIn('shipper.e@example.com','Shipper#2026').kind==='CLIENT', 'the tracking page without as= still takes both');
+  throws(()=>brokerSignIn('nobody.72@example.com','x','shipper'), /Wrong email or password/, 'an unknown email is wrong on 2C Shipper');
+  CLIENT_LOGIN=false;
+  throws(()=>brokerSignIn('shipper.e@example.com','Shipper#2026','shipper'), /The shipper sign-in is turned off/, 'CLIENT_LOGIN = false: 2C Shipper says its sign-in is off');
+  ok(doGet({parameter:{page:'track',as:'shipper'}}).getContent().indexOf('id="bGo" hidden')>0, 'and its page has no sign-in form');
+  CLIENT_LOGIN=true; BROKER_LOGIN=false;
+  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','broker'), /The broker sign-in is turned off/, 'BROKER_LOGIN = false: 2C Broker says its sign-in is off');
+  BROKER_LOGIN=true;
+  setProp_('APP_ICON_SHIPPER_URL','https://example.com/s.png');
+  ok(doGet({parameter:{page:'track',as:'shipper'}}).favicon==='https://example.com/s.png', 'the Script Property APP_ICON_SHIPPER_URL is the icon when it is set');
+  setProp_('APP_ICON_SHIPPER_URL','');
+  boardClientLogin(hr.token,{action:'REMOVE',email:'shipper.e@example.com'});
+  BROKER_LOGIN=KEEP72.bl; CLIENT_LOGIN=KEEP72.cl; TRACK_ON=KEEP72.tr; CALC_ON=KEEP72.con; BROKER_ACCOUNT=KEEP72.ba; __props.CALC_SHEET_ID=KEEP72.cid; propsStale_(); calcMemo_=null;
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

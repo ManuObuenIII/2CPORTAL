@@ -1,10 +1,10 @@
-# The app icons of the two web apps: the 2C logo (truck and 2C) over a band with the name of the app. Run: python3 make_icons.py
+# The app icons of the web apps (2C Driver, 2C Board, 2C Broker, 2C Shipper): the 2C logo (truck and 2C) over a band with the name of the app. Run: python3 make_icons.py
 from PIL import Image, ImageDraw, ImageFont
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGO = os.path.join(HERE, '2c-logo.png')      # the 2C Trucking logo
 FONT = '/usr/share/fonts/opentype/inter/InterDisplay-Black.otf'
-RED, INK = (217, 49, 36), (17, 17, 17)
+RED, INK, BLUE, GREEN = (217, 49, 36), (17, 17, 17), (30, 64, 175), (4, 120, 87)      # BLUE: 2C Broker, GREEN: 2C Shipper (MANU, December 14)
 logo = Image.open(LOGO).convert('RGBA').crop((0, 0, 1062, 506))
 def icon(word, band, size=1024):
     im = Image.new('RGB', (size, size), (255, 255, 255)); d = ImageDraw.Draw(im)
@@ -21,7 +21,7 @@ def icon(word, band, size=1024):
     bh = size - int(size * 0.06) - y0; tw, th = bb[2] - bb[0], bb[3] - bb[1]
     d.text(((size - tw) // 2 - bb[0], y0 + (bh - th) // 2 - bb[1]), word, font=f, fill=(255, 255, 255))
     return im
-for name, word, band in [('2c-driver', 'DRIVER', RED), ('2c-board', 'BOARD', INK)]:
+for name, word, band in [('2c-driver', 'DRIVER', RED), ('2c-board', 'BOARD', INK), ('2c-broker', 'BROKER', BLUE), ('2c-shipper', 'SHIPPER', GREEN)]:
     big = icon(word, band)
     for s in (512, 192, 180, 32):
         big.resize((s, s), Image.LANCZOS).save(os.path.join(HERE, '%s-%d.png' % (name, s)), optimize=True)

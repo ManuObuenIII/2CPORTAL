@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # The installable apps 2C Driver and 2C Board on GitHub Pages (MANU, December 13: "it should be an installable app on phone, tablet and pc").
 #   manuobueniii.github.io/2CPORTAL/driver/  → 2C Driver      manuobueniii.github.io/2CPORTAL/board/ → 2C Board
+#   manuobueniii.github.io/2CPORTAL/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
+#   manuobueniii.github.io/2CPORTAL/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
 #   manuobueniii.github.io/2CPORTAL/         → goes on to driver/ (the first link that was given out)
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.
 # Inside, the app itself runs full screen from Apps Script (…/exec?pwa=1, in a frame that may use the GPS, the camera and the microphone).
@@ -21,6 +23,18 @@ APPS = [
        url=APP_URL + '?page=board&pwa=1', direct=APP_URL + '?page=board', desc='The office board of 2C Crystal Trucking.',
        t=dict(going='Opening 2C Board…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Board on this device', installBtn='Install',
+              ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
+  dict(dir='broker', id='2c-broker', name='2C Broker', icon='2c-broker', color='#1e40af', lang='en',
+       url=APP_URL + '?page=track&as=broker&pwa=1', direct=APP_URL + '?page=track&as=broker',
+       desc='The portal of the brokers of 2C Crystal Trucking: containers, billing, CY charges and e-wallet.',
+       t=dict(going='Opening 2C Broker…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+              direct='Open directly', install='Install 2C Broker on this device', installBtn='Install',
+              ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
+  dict(dir='shipper', id='2c-shipper', name='2C Shipper', icon='2c-shipper', color='#047857', lang='en',
+       url=APP_URL + '?page=track&as=shipper&pwa=1', direct=APP_URL + '?page=track&as=shipper',
+       desc='The portal of the shippers of 2C Crystal Trucking: where each container is.',
+       t=dict(going='Opening 2C Shipper…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+              direct='Open directly', install='Install 2C Shipper on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
 ]
 PAGE = '''<!DOCTYPE html>
@@ -109,14 +123,15 @@ HOME = '''<!DOCTYPE html>
 <meta http-equiv="refresh" content="0; url=driver/">
 <script>location.replace("driver/" + location.search + location.hash);</script>
 </head>
-<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a></p></body>
+<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a></p></body>
 </html>
 '''
-SW = '''// The service worker of the 2C Driver and 2C Board pages (made by docs/make_pages.py): it keeps the two pages, their manifests and the icons,
+SW = '''// The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
 // so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
 var CACHE = "2c-pages-{ver}";
-var FILES = ["./", "./driver/", "./board/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest",
-  "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png"];
+var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest",
+  "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
+  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png"];
 self.addEventListener("install", function (e) {{
   e.waitUntil(caches.open(CACHE).then(function (c) {{ return c.addAll(FILES); }}).catch(function () {{}}));
   self.skipWaiting();
@@ -132,7 +147,7 @@ self.addEventListener("fetch", function (e) {{
   e.respondWith(fetch(r).then(function (res) {{
     if (res && res.ok) {{ var copy = res.clone(); caches.open(CACHE).then(function (c) {{ c.put(r, copy); }}); }}
     return res;
-  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : "./driver/") : r); }}); }}));
+  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : /\\/broker\\//.test(r.url) ? "./broker/" : /\\/shipper\\//.test(r.url) ? "./shipper/" : "./driver/") : r); }}); }}));
 }});
 '''
 def write(path, text):

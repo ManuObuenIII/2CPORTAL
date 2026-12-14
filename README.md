@@ -24,14 +24,16 @@ The number at the top of both apps (for example **v71**) is the version; pressin
 |---|---|
 | 2C Driver | https://manuobueniii.github.io/2CPORTAL/driver/ (https://manuobueniii.github.io/2CPORTAL/ goes there too) |
 | 2C Board | https://manuobueniii.github.io/2CPORTAL/board/ |
+| 2C Broker | https://manuobueniii.github.io/2CPORTAL/broker/ (the brokers: sign-in with the 2C calculator account) |
+| 2C Shipper | https://manuobueniii.github.io/2CPORTAL/shipper/ (the shippers, the clients: sign-in with the account 2C gave them) |
 
-Each page is an installable web app (manifest and service worker) with its own name and icon: on Android and on a computer, Chrome or Edge offers **Install** (the red or black bar at the top, or the install icon in the address bar); on an iPhone or iPad: Share → Add to Home Screen. Inside, the app runs full screen from Apps Script (`…/exec?pwa=1`), in a frame that may use the GPS, the camera and the microphone. Opened inside Viber or Facebook on Android, the bar offers Chrome.
+Each page is an installable web app (manifest and service worker) with its own name and icon: on Android and on a computer, Chrome or Edge offers **Install** (the coloured bar at the top, or the install icon in the address bar); on an iPhone or iPad: Share → Add to Home Screen. Inside, the app runs full screen from Apps Script (`…/exec?pwa=1`), in a frame that may use the GPS, the camera and the microphone. Opened inside Viber or Facebook on Android, the bar offers Chrome.
 
 The pages are made by `docs/make_pages.py` and written to both `/` and `/docs`, so either Pages folder works (Settings → Pages, branch `main`). If the Apps Script link ever changes, change `APP_URL` there and run it again.
 
 ## Icons
 
-`icons/` holds the icons of the two apps: `2c-driver-*.png` (red band DRIVER) and `2c-board-*.png` (black band BOARD), in 512, 192, 180 and 32 pixels, drawn from the 2C logo by `icons/make_icons.py`.
+`icons/` holds the icons of the apps: `2c-driver-*.png` (red band DRIVER), `2c-board-*.png` (black band BOARD), `2c-broker-*.png` (blue band BROKER) and `2c-shipper-*.png` (green band SHIPPER), in 512, 192, 180 and 32 pixels, drawn from the 2C logo by `icons/make_icons.py`.
 `Code.gs` sets them as the icon of the browser tab and of a phone's home screen from `APP_ICON_BASE` (this repository's `icons/` folder, which works while the repository is public), or from the Script Properties `APP_ICON_DRIVER_URL` / `APP_ICON_BOARD_URL`.
 
 ## Tests
