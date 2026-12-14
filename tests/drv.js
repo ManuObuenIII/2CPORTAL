@@ -5,6 +5,7 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
 (async () => {
   const b = await chromium.launch({ args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'] }); /* WRAP-HOOK */ const WRAPFOUND = {}, WRAPSEEN = { n:0 }; { const wrapCheck = require('./wrapcheck.js'), IGN = '.leaflet-container, .toast, .gc-fab, .thumb';     const hook = pg => { const shot = pg.screenshot.bind(pg); pg.screenshot = async o => { if (!process.env.NOWRAP) { try { const list = await pg.evaluate(wrapCheck, { ignore:IGN }); WRAPSEEN.n++;         list.forEach(f => { const k = f.kind + ' | ' + f.el + ' | in ' + f.box; (WRAPFOUND[k] = WRAPFOUND[k] || { text:f.text, px:f.px, at:[] }).at.push(path.basename((o && o.path) || '?').replace(/\.png$/, '')); }); } catch (e) {} } return shot(o); }; return pg; };     const nc = b.newContext.bind(b), np0 = b.newPage.bind(b); b.newPage = async (...a) => hook(await np0(...a));     b.newContext = async (...a) => { const c = await nc(...a), np = c.newPage.bind(c); c.newPage = async (...x) => hook(await np(...x)); return c; };     const log0 = console.log; let told = false;     console.log = (...a) => { if (!told && typeof a[0] === 'string' && /ALL PASSED|\d+ FAILED/.test(a[0])) { told = true; const keys = Object.keys(WRAPFOUND).sort();         keys.forEach(k => { const f = WRAPFOUND[k]; log0('  ' + k + '\n      "' + f.text + '" · ' + f.px + ' px · ' + (f.at.length > 6 ? f.at.slice(0, 6).join(' ') + ' … (' + f.at.length + ')' : f.at.join(' '))); });         if (!process.env.NOWRAP) ok(keys.length === 0, 'in none of the ' + WRAPSEEN.n + ' pictures is a text, a pill or a button cut off or past the edge of its box' + (keys.length ? ': ' + keys.length + ' places, listed above' : ''));         return log0(fails ? ('\n' + fails + ' FAILED') : a[0]); } return log0(...a); }; }
+  /* UPD74-HOOK: update 74 opens a pop-up with each new trip (its OK is pressed whenever it stands in the way) and shows each photo before it is used (PPU presses Gamitin) */ { const nc2 = b.newContext.bind(b); b.newContext = async (...a) => { const c = await nc2(...a), np = c.newPage.bind(c); c.newPage = async (...x) => { const pg = await np(...x); await pg.addLocatorHandler(pg.locator('#tpBg'), async () => { await pg.click('#tpOk'); }, { noWaitAfter:true }); return pg; }; return c; }; } const PPU = async pg => { await pg.click('#ppUse', { timeout:8000 }); };
   const ctx = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97}, permissions:['geolocation','microphone'] });
   await ctx.addInitScript(()=>{ window.__driverStarts = true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); }catch(e){} });      // these checks have the driver start the trips
   const p = await ctx.newPage();
@@ -43,7 +44,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await p.evaluate(()=>{ window.__realNow=Date.now; const t=new Date('2026-11-25T06:30:00+08:00').getTime(); Date.now=()=>t; });
   await p.evaluate(()=>loadBans()); await p.waitForTimeout(200);
   const note = await p.$eval('#dispatchCard', e=>e.textContent.replace(/\s+/g,' '));
-  ok(/Truck ban ngayon/.test(note) && /EDSA/.test(note) && /Byahe mo mula sa dispatcher/.test(note) && !/Tanggapin/.test(note) && (await p.textContent('#adGo')).trim()==='🚛 Simulan ang byahe' && !(await p.$('.sheet')),
+  ok(/Truck ban ngayon/.test(note) && /EDSA/.test(note) && /Byahe mo mula sa dispatcher/.test(note) && !/Tanggapin/.test(note) && (await p.textContent('#adGo')).trim()==='🚛 Simulan ang byahe' && !(await p.$('#sheetRoot .sheet')),
      'the card of the trip carries the truck ban note and the button "Simulan ang byahe": there is nothing to accept, and no sheet opens');
   await p.screenshot({path:'shots/d2-accept.png'});
   await p.evaluate(()=>{ Date.now=window.__realNow; });
@@ -59,8 +60,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok(await p.$eval('#coSize button.on', e=>e.getAttribute('data-v')).catch(()=>null)==='40', 'size prefilled 40');
   // ---- Photo of the container: the app reads the container number from it
   const cpng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN49uwOSYhhVMOohuGrAQCKD6gfFixt8QAAAABJRU5ErkJggg==','base64');
-  const shoot = async () => { const [f] = await Promise.all([p.waitForEvent('filechooser'), p.click('#coCAdd')]); await f.setFiles({ name:'container.png', mimeType:'image/png', buffer: cpng }); };
-  const shootIn = async (pg) => { const [f] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#coCAdd')]); await f.setFiles({ name:'container.png', mimeType:'image/png', buffer: cpng });
+  const shoot = async () => { const [f] = await Promise.all([p.waitForEvent('filechooser'), p.click('#coCAdd')]); await f.setFiles({ name:'container.png', mimeType:'image/png', buffer: cpng }); await PPU(p); };
+  const shootIn = async (pg) => { const [f] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#coCAdd')]); await f.setFiles({ name:'container.png', mimeType:'image/png', buffer: cpng }); await PPU(pg);
     await pg.waitForFunction(()=>{ const t=document.getElementById('coRead').textContent; return !!document.querySelector('#coCPh .thumb') && !!t && !/Binabasa/.test(t); }); };
   const toastSays = (pg, re) => pg.evaluate((src)=>Array.prototype.some.call(document.querySelectorAll('.toast'), t=>new RegExp(src).test(t.textContent)), re.source);
   const readSays = async (re) => p.waitForFunction((src)=>new RegExp(src).test(document.getElementById('coRead').textContent), re.source, {timeout:5000});
@@ -108,7 +109,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok(await p.isVisible('#pdBy'), 'proof of delivery needs a photo or a reason');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN49uwOSYhhVMOohuGrAQCKD6gfFixt8QAAAABJRU5ErkJggg==','base64');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#pdAdd')]);
-  await fc.setFiles({ name:'dr.png', mimeType:'image/png', buffer: png });
+  await fc.setFiles({ name:'dr.png', mimeType:'image/png', buffer: png }); await PPU(p);
   await p.waitForSelector('#pdPh .thumb');
   await p.fill('#pdNote','Kulang ng 2 karton');
   await p.screenshot({path:'shots/d3b-proof.png'});
@@ -280,7 +281,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await p.fill('#peLicExp','2028-05-14');
   await p.fill('#peMotto','Ingat sa daan, uuwi para sa pamilya.');
   ok((await p.textContent('#pePct')).trim()==='86%' && !(await p.isVisible('#peLicWarn')), 'the bar moves while typing: ' + (await p.textContent('#pePct')).trim());
-  { const [lf] = await Promise.all([p.waitForEvent('filechooser'), p.click('#peLicBtn')]); await lf.setFiles({ name:'license.png', mimeType:'image/png', buffer: png }); }
+  { const [lf] = await Promise.all([p.waitForEvent('filechooser'), p.click('#peLicBtn')]); await lf.setFiles({ name:'license.png', mimeType:'image/png', buffer: png }); await PPU(p); }
   await p.waitForSelector('#peLicImg:not([hidden])');
   ok((await p.textContent('#pePct')).trim()==='100%', 'with the license photo the profile is complete');
   await p.screenshot({path:'shots/d14c-profile-edit.png', fullPage:false});
@@ -402,7 +403,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const lastMsg = ()=>p.$$eval('#chatBox .msg', xs=>xs[xs.length-1].textContent);
   const chatRow = ()=>p.evaluate(()=>{ const t=__DB.getSheetByName('DRIVER CHAT'), r=t.rows[t.getLastRow()-1]; return { n:t.getLastRow(), text:r[4], photo:String(r[10]||''), voice:String(r[11]||''), secs:r[12] }; });
   await p.fill('#chatIn','Ito po ang seal ng container');
-  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#chatPhotoBtn')]); await fc.setFiles({ name:'seal.png', mimeType:'image/png', buffer: png }); }
+  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#chatPhotoBtn')]); await fc.setFiles({ name:'seal.png', mimeType:'image/png', buffer: png }); await PPU(p); }
   await p.waitForSelector('#chatBox .msg.me img.msg-img', {timeout:8000});
   let cr = await chatRow();
   ok(/Ito po ang seal/.test(await lastMsg()) && cr.text==='Ito po ang seal ng container' && /^https:\/\/drive/.test(cr.photo) && (await p.inputValue('#chatIn'))==='', 'a photo is sent, with the words typed as its caption');
@@ -434,7 +435,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await p.waitForTimeout(300); await p.screenshot({path:'shots/d11d-chat-photo-voice.png'});
   // no signal: a photo waits in the phone, a voice message is not started
   await p.evaluate(()=>{ window.__offline=true; }); await ctx.setOffline(true);
-  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#chatPhotoBtn')]); await fc.setFiles({ name:'pila.png', mimeType:'image/png', buffer: png }); }
+  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#chatPhotoBtn')]); await fc.setFiles({ name:'pila.png', mimeType:'image/png', buffer: png }); await PPU(p); }
   await p.waitForFunction(()=>/naka-pila/.test(document.querySelector('#chatBox').textContent), null, {timeout:5000});
   ok((await p.$$eval('#chatBox .msg.me img.msg-img', xs=>xs[xs.length-1].src)).indexOf('data:image/jpeg')===0, 'with no signal a photo waits in the phone and already shows');
   const nBefore = (await chatRow()).n;
@@ -453,10 +454,11 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const dp2 = await p.evaluate((t)=>boardCreateDispatch(t,{driver:'JUAN DELA CRUZ',tripType:'PORT_TALA',pickup:'MICT',drop:'TALA CONTAINER YARD',notes:'Pagkatapos ng byahe mo ngayon'}), tok);
   ok(dp2.ok && /email sent/.test(dp2.alert||''), 'office dispatch says the driver alert was emailed: ' + dp2.alert);
   await p.evaluate(()=>loadInbox()); await p.waitForTimeout(300);
-  const toasts = await p.$$eval('.toast', ts=>ts.map(t=>t.textContent));
-  ok(toasts.some(t=>/May bagong byahe/.test(t)), 'new dispatch shows a toast: ' + toasts.join(' | '));
+  const tp = (await p.textContent('#tpBg').catch(()=>'')).replace(/\s+/g,' ');
+  ok(/Bagong byahe mula sa dispatcher/.test(tp) && /Pickup ?MICT/.test(tp) && /Pagkatapos ng byahe mo ngayon/.test(tp) && /Tingnan ang byahe/.test(tp), 'update 74: a new dispatch opens a pop-up with its details (no toast): ' + tp.slice(0,200));
   ok(await p.evaluate(()=>window.__buzz)>=1, 'new dispatch makes the phone buzz');
   await p.screenshot({path:'shots/d12-new-dispatch-toast.png'});
+  await p.evaluate(()=>document.getElementById('tpOk').click()); ok(!(await p.$('#tpBg')), 'OK closes it');
   await p.evaluate(([t,id])=>boardCancelDispatch(t,id), [tok, dp2.id]);
 
   // ---- Payroll: the office adds an adjustment and marks the week paid; the driver sees it in Sahod
@@ -525,7 +527,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await p.evaluate(()=>{ POR_START = fmt_(new Date(Date.now()+86400000),'yyyy-MM-dd'); });      // a start day that has not come yet
   await p.click('.tabs button[data-go="trips"]'); await p.waitForSelector('#porCard:not([hidden])'); await p.waitForTimeout(500);
   ok(await p.isHidden('#porBtn') && /Naibalik na ang dokumento ng lahat/.test(await p.textContent('#porHint')), 'trips finished before POR_START are not asked for');
-  await p.evaluate(()=>{ POR_START=''; }); await p.evaluate(()=>loadReturns()); await p.waitForSelector('#porBtn:not([hidden])');
+  await p.evaluate(()=>{ POR_START=''; POR_RECEIVER_LIST=false; }); await p.evaluate(()=>loadReturns()); await p.waitForSelector('#porBtn:not([hidden])');      // (the receiver typed, as before update 74)
   const nPor = await p.evaluate(()=>POR.data.pending.length);
   ok(nPor>=4 && new RegExp('^'+nPor+' byahe ang hindi pa naibabalik').test(await p.textContent('#porHint')), 'Aking Byahe says ' + nPor + ' trips still have their papers out');
   await p.locator('#porCard').scrollIntoViewIfNeeded(); await p.screenshot({path:'shots/d21-return-card.png'});
@@ -545,7 +547,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     g.strokeStyle='#999'; for(let i=0;i<9;i++){ g.beginPath(); g.moveTo(-330,-200+i*60); g.lineTo(330,-200+i*60); g.stroke(); }
     g.fillText('Received in good order by:',-330,400); g.strokeStyle='#1e3a8a'; g.lineWidth=4; g.beginPath(); g.moveTo(-40,430); g.bezierCurveTo(20,340,60,480,120,400); g.bezierCurveTo(160,350,200,470,280,390); g.stroke();
     g.restore(); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
-  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#porPh .addphoto')]); await fc.setFiles({ name:'dr-signed.png', mimeType:'image/png', buffer: drPng }); }
+  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#porPh .addphoto')]); await fc.setFiles({ name:'dr-signed.png', mimeType:'image/png', buffer: drPng }); await PPU(p); }
   await p.waitForSelector('#porPh .thumb');
   await p.fill('#porRecv','Liza Ramos'); await p.fill('#porPos','Admin staff');
   await p.locator('#porTrips').scrollIntoViewIfNeeded(); await p.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
@@ -568,6 +570,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const prow = await p.evaluate(()=>{ const r=__DB.getSheetByName('PROOF OF RETURN').rows; return r[r.length-1].map(x=>x instanceof Date?'DATE':x); });
   ok(prow[3]==='JUAN DELA CRUZ' && prow[5]==='NAA 1234' && prow[6].split(', ').sort().join()==='T-OLD-TEMU1111110,T-OLD-TEMU2222220' && prow[7].split(', ').sort().join()==='TEMU1111110,TEMU2222220' && prow[8]==='Pirmadong DR / delivery receipt, EIR' && prow[9]==='DR 5521 / EIR 88012' &&
      prow[10]==='LIZA RAMOS' && prow[11]==='Admin staff' && prow[14]===1 && prow[15]===14.59 && /^https:\/\/drive\.google\.com/.test(prow[13]), 'saved in the PROOF OF RETURN tab: ' + prow[1] + ' · ' + prow[7]);
+  await p.evaluate(()=>{ POR_RECEIVER_LIST=true; });
   const up = await p.evaluate(()=>{ const k=Object.keys(__blobs).filter(k=>/^RETURN_/.test(__blobs[k].name)).pop(), b=__blobs[k]; return { name:b.name, b64: Utilities.base64Encode(b.data) }; });
   fsx.mkdirSync('out', {recursive:true}); fsx.writeFileSync('out/proof-of-return.pdf', Buffer.from(up.b64,'base64'));
   const pdfBytes = fsx.readFileSync('out/proof-of-return.pdf'), pdfHead = pdfBytes.slice(0,8).toString('latin1'), pdfAll = pdfBytes.toString('latin1');
@@ -858,6 +861,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok((await o.inputValue('#coNo'))==='TCLU9004113' && await o.$eval('#coSize button[data-v="40"]', e=>e.classList.contains('on')) && /Galing sa dispatcher ang nakalagay/.test(await o.textContent('.sheet')), 'the yard out comes filled with the container and the size the office assigned');
     await o.click('#coGo'); await o.waitForTimeout(250);
     ok(await o.isVisible('#coGo') && await toastSays(o, /Kunan muna ang litrato ng container/), 'a container the office assigned still needs its photo at the yard out');
+    await o.evaluate(()=>{ window.__ocrText='TCLU 900411 3\n45G1'; });      // update 74: the photo shows the assigned container (another number blocks the save)
     await shootIn(o);
     await o.click('#coGo'); await o.waitForFunction(()=>app.st.status==='Container Out' && !app.st.queued);
     await tapO('Papunta sa Port'); await o.waitForFunction(()=>app.st.status==='On The Way Drop' && !app.st.queued);
@@ -877,6 +881,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await o.click('#nextBtns button:has-text("Yard out sa Tala")'); await o.waitForSelector('#coGo');
     ok((await o.inputValue('#coNo'))==='EMCU5002106' && (await o.inputValue('#coNo2'))==='EMCU5002111' && await o.$eval('#coSize button[data-v="2x20"]', e=>e.classList.contains('on')) && await o.isVisible('#coTwo'),
        'the yard out comes filled with both numbers and 2×20 chosen');
+    await o.evaluate(()=>{ window.__ocrText='EMCU 500210 6\n22G1'; });      // update 74: the photo shows one of the two assigned containers
     await shootIn(o);
     await o.click('#coGo'); await o.waitForFunction(()=>app.st.status==='Container Out' && app.st.containerNo2==='EMCU5002111' && !app.st.queued);
     await tapO('Papunta sa Port'); await o.waitForFunction(()=>app.st.status==='On The Way Drop' && !app.st.queued);
@@ -1365,8 +1370,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await h.waitForFunction(()=>{ if(!document.getElementById('dispatchCard').hidden && /MSKU1234565/.test(document.getElementById('dispatchCard').textContent)){ window.__took=window.__took||Date.now()-__t0; return true; } return false; }, null, {timeout:9000});
     await h.waitForTimeout(300);
     const tr = await h.evaluate(()=>({ took:__took, asked:__asked.join(), hits:LV.hits, wait:document.getElementById('assignWait').textContent, kept:[...document.querySelectorAll('#nextBtns button')].every(b=>b.__kept===true), nb:document.querySelectorAll('#nextBtns button').length===__nb && __nb>0,
-      toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | '), bell:(app.notifs.items||[]).filter(x=>x.kind==='TRIP'&&x.todo).length }));
-    ok(tr.took<4500 && /May byahe para sa iyo/.test(tr.wait) && /May bagong byahe mula sa dispatcher/.test(tr.toast), 'a trip the office sends is on the screen ' + (tr.took/1000).toFixed(1) + ' seconds later, with the sound and the message "May bagong byahe" (it took up to a minute before)');
+      toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ') + ' | ' + ((document.getElementById('tpBg')||{}).textContent||''), bell:(app.notifs.items||[]).filter(x=>x.kind==='TRIP'&&x.todo).length }));
+    ok(tr.took<4500 && /May byahe para sa iyo/.test(tr.wait) && /Bagong byahe mula sa dispatcher/.test(tr.toast), 'a trip the office sends is on the screen ' + (tr.took/1000).toFixed(1) + ' seconds later, with the sound and the message "May bagong byahe" (it took up to a minute before)');
     ok(tr.asked==='getFresh' && tr.hits===1 && tr.bell===1, 'it came in ONE request (status, inbox and bell together), and the bell lists the trip');
     ok(tr.kept && tr.nb, 'only what changed was touched: the status buttons are the same elements as before');
     await h.screenshot({path:'shots/72-live-refresh-trip.png'});
@@ -1905,7 +1910,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const dt = async(sel)=>(await d.textContent(sel)).replace(/\s+/g,' ').trim();
     const said = re=>d.evaluate((src)=>Array.prototype.some.call(document.querySelectorAll('.toast'), t=>new RegExp(src).test(t.textContent)), re.source);
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN49uwOSYhhVMOohuGrAQCKD6gfFixt8QAAAABJRU5ErkJggg==','base64');
-    const pick = async(sel)=>{ const [f] = await Promise.all([d.waitForEvent('filechooser'), d.click(sel)]); await f.setFiles({ name:'photo.png', mimeType:'image/png', buffer: png }); };
+    const pick = async(sel)=>{ const [f] = await Promise.all([d.waitForEvent('filechooser'), d.click(sel)]); await f.setFiles({ name:'photo.png', mimeType:'image/png', buffer: png }); await PPU(d); };
     ok(await d.evaluate(()=>POR_EIR_PROOFS===true && PLAN_DETAILS_LOCKED===true && SEAL_NO_REQUIRED===true && BUDGET_ASK_AT_START===true && BUDGET_LOCKED===true && PLACE_SHORT===true && app.init.planLocked===true && app.init.sealRule===true &&
         app.init.budgetAsk===true && app.init.budgetLocked===true && app.init.por.eir===true && app.init.short.yard==='TCSI' && app.init.stale===false && app.init.build===APP_BUILD),
        'as delivered: EIR proofs, the locked details of the planner, the seal no. rule, the budget question and the short names are on, and the app knows its version');
@@ -1984,17 +1989,24 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await dq(); await d.click('#nextBtns button'); await d.waitForSelector('#coGo');
     ok(await d.isVisible('#coSeal') && /Seal no\. \(kailangan: loaded ang container\)/.test(await dt('#coSealBox')) && (await d.inputValue('#coNo'))===C.cB, 'Container Out of a loaded container has the seal no. field, marked as needed');
     await d.evaluate((c)=>{ window.__ocrText='HAPAG\n'+c.slice(0,4)+' '+c.slice(4,10)+' '+c.slice(10)+'\n22G1'; }, C.cC);
-    await pick('#coCAdd'); await d.waitForSelector('#coUse');
+    await pick('#coCAdd'); await d.waitForSelector('#coWrong');
     const diff = await dt('#coRead');
-    ok(new RegExp('Nabasa sa litrato: '+C.cC+', iba sa naka-assign \\('+C.cB+'\\)').test(diff) && new RegExp('Iba ang container: gamitin ang '+C.cC).test(diff) && (await d.inputValue('#coNo'))===C.cB,
-       'a photo that shows another container says so and offers it; nothing changes until the driver chooses: ' + diff.slice(0,110));
-    await d.click('#coUse');
-    const U = await d.evaluate(()=>({ ro:document.getElementById('coNo').readOnly, val:document.getElementById('coNo').value, note:document.getElementById('coLockNote').textContent, sizeOpen:!document.querySelector('#coSize button').disabled, lineRo:document.getElementById('coLine').readOnly }));
-    ok(U.ro===false && U.val===C.cC && U.sizeOpen && U.lineRo===false && new RegExp('Iba ang container sa plano \\(naka-assign: '+C.cB+'\\)\\. Ipapaalam ito sa opisina\\.').test(U.note), '"Iba ang container" takes the number of the photo, opens size and shipping line, and says the office will be told');
-    await d.click('#coPlan');
-    const back = await d.evaluate(()=>({ ro:document.getElementById('coNo').readOnly, val:document.getElementById('coNo').value }));
-    await d.click('#coOther'); await d.fill('#coNo', C.cC); await d.click('#coSize button[data-v="40"]'); await d.fill('#coLine','Other Line');
-    ok(back.ro===true && back.val===C.cB && !(await d.evaluate(()=>document.getElementById('coNo').readOnly)), '"Ibalik ang naka-assign" locks the planner\'s number again, and "Iba ang container na ibinigay sa iyo?" opens the field to type one');
+    ok(new RegExp('Huwag ituloy\\. Nabasa sa litrato: '+C.cC+', iba sa naka-assign na '+C.cB).test(diff) && /Mali ang container na naipatong sa akin/.test(diff) && !(await d.$('#coUse')) && (await d.inputValue('#coNo'))===C.cB,
+       'update 74: a photo that shows another container blocks the step, with "Mali ang container na naipatong sa akin": ' + diff.slice(0,150));
+    await d.locator('#coWrong').scrollIntoViewIfNeeded(); await d.screenshot({path:'shots/d86-wrong-container.png'});
+    await d.click('#coGo');
+    ok(await d.isVisible('#coGo') && await said(/Hindi tugma ang container sa litrato/), 'Container Out is not saved while the photo shows another container');
+    await d.click('#coWrongBtn'); await d.waitForSelector('#coWcWait');
+    const W = await d.evaluate(()=>{ const r=__DB.getSheetByName('DRIVER FLAGS').rows; return { n:r.length-1, last:r[r.length-1] }; });
+    ok(W.n>=1 && W.last[2]==='CONTAINER' && W.last[7]===C.cB && W.last[8]===C.cC && W.last[12]==='OPEN' && await said(/Naipaalam sa dispatch/), 'pressed: the board gets the report (DRIVER FLAGS: the assigned number and the one on the photo), and the driver waits for the answer');
+    await d.locator('#coWrong').scrollIntoViewIfNeeded(); await d.screenshot({path:'shots/d87-wrong-container-sent.png'});
+    await d.click('#coGo'); ok(await d.isVisible('#coGo'), 'still blocked while dispatch has not answered');
+    await d.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token, f=boardData(t).flags.open.find(x=>x.kind==='CONTAINER'); boardContainerAnswer(t,f.id,'USE','gamitin na'); });
+    await d.click('#coWcChk'); await d.waitForSelector('#coWcOk');
+    const U = await d.evaluate(()=>({ ro:document.getElementById('coNo').readOnly, val:document.getElementById('coNo').value, note:document.getElementById('coLockNote').textContent, sizeOpen:!document.querySelector('#coSize button').disabled, lineRo:document.getElementById('coLine').readOnly, ok:document.getElementById('coWcOk').textContent }));
+    ok(U.ro===false && U.val===C.cC && U.sizeOpen && U.lineRo===false && new RegExp('ituloy gamit ang '+C.cC).test(U.ok) && new RegExp('Iba ang container sa plano \\(naka-assign: '+C.cB+'\\)\\. Ipapaalam ito sa opisina\\.').test(U.note),
+       'dispatch answers "use the container on the photo": its number is taken, size and shipping line open');
+    await d.click('#coSize button[data-v="40"]'); await d.fill('#coLine','Other Line');
     await d.click('#coGo');
     ok(await d.isVisible('#coGo') && await said(/Ilagay ang seal no\. ng loaded na container\./), 'a loaded container is not saved without its seal no.');
     await dq(); await d.fill('#coSeal','SL-778899'); await d.locator('#coSeal').scrollIntoViewIfNeeded(); await d.screenshot({path:'shots/93-container-out-other-container-seal.png'});
@@ -2173,7 +2185,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const dt = async(sel)=>(await d.textContent(sel)).replace(/\s+/g,' ').trim();
     const said = re=>d.evaluate((src)=>Array.prototype.some.call(document.querySelectorAll('.toast'), t=>new RegExp(src).test(t.textContent)), re.source);
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN49uwOSYhhVMOohuGrAQCKD6gfFixt8QAAAABJRU5ErkJggg==','base64');
-    const pick = async(sel)=>{ const [f] = await Promise.all([d.waitForEvent('filechooser'), d.click(sel)]); await f.setFiles({ name:'photo.png', mimeType:'image/png', buffer: png }); };
+    const pick = async(sel)=>{ const [f] = await Promise.all([d.waitForEvent('filechooser'), d.click(sel)]); await f.setFiles({ name:'photo.png', mimeType:'image/png', buffer: png }); await PPU(d); };
     const lastS = h=>d.evaluate(h=>{ const r=__DB.getSheetByName('DRIVER STATUS').rows; return String(r[r.length-1][r[0].indexOf(h)]); }, h);
     // two loaded 20-footers that wait at MICT go to the yard in one Incoming trip; behind it an Outgoing trip with an empty 20 for MICT
     const C = await d.evaluate(async()=>{
@@ -2569,7 +2581,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     // ---- Container Out from the yard: no photo of the EIR / gate pass
     await d.click('#nextBtns button:has-text("Yard out sa Tala")'); await d.waitForSelector('#coGo');
     const coTxt = await d.textContent('.sheet');
-    ok(!(await d.$('#coPh')) && !/Litrato ng EIR \/ gate pass/.test(coTxt) && !!(await d.$('#coCPh')) && /Trailer \/ chassis no\./.test(coTxt),
+    ok(!(await d.$('#coPh')) && !/Litrato ng EIR \/ gate pass/.test(coTxt) && !!(await d.$("#coCPh")) && /Chassis plate no\./.test(coTxt),
        'Container Out when the container leaves the yard (TCSI) asks for no photo of the EIR / gate pass; the photo of the container stays');
     await d.evaluate(()=>{ const s=document.querySelector('#sheetRoot .sheet'); s.scrollTop=s.scrollHeight; }); await d.waitForTimeout(200);
     await d.screenshot({path:'shots/116-container-out-yard-no-eir.png'});
@@ -2595,7 +2607,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.screenshot({path:'shots/117-trip-report-no-eir.png'});
     await d.evaluate(()=>closeSheet());
     // ---- the Proof of Return: the receiver's name and signature, no photo
-    await d.evaluate(async()=>{ await loadReturns(); });
+    await d.evaluate(async()=>{ POR_RECEIVER_LIST=false; await loadReturns(); });      // (the receiver typed, as before update 74)
     await d.waitForFunction(()=>POR.data && (POR.data.pending||[]).some(t=>t.containerNo==='MSKU1234565'));
     await d.evaluate(()=>openReturn()); await d.waitForSelector('#porGo');
     const porTxt = await d.textContent('.sheet');
@@ -2617,6 +2629,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const prow = await d.evaluate(()=>{ const r=__DB.getSheetByName('PROOF OF RETURN').rows; return r[r.length-1].map(x=>x instanceof Date?'DATE':x); });
     ok(prow[7]==='MSKU1234565' && prow[10]==='LIZA RAMOS' && prow[14]===0 && /^https:\/\/drive\.google\.com/.test(prow[13]),
        'saved with no photo: the container, the receiver and the PDF with the signature: ' + prow[1] + ' · ' + prow[10] + ' · photos ' + prow[14]);
+    await d.evaluate(()=>{ POR_RECEIVER_LIST=true; });
     console.log('ERRORS (step 61, driver app)', derrs);
     ok(!derrs.length, 'no page errors with the Condition line, Container Out, the trip report and the Proof of Return');
     await c25.close();
@@ -2732,7 +2745,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.click('#verBtn'); await d.waitForSelector('#vnList .vn-ver');
     const vh = await d.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const all = (await d.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+BN+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0,
+    ok(new RegExp('^What changed · Version '+BN).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+BN+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0,
        'a tap opens what each version added, the newest first and marked: ' + vh.slice(0,3).join(' / '));
     ok(/Hiwalay na ang chat/.test(all) && /Mukha nang payslip ang Aking Sahod/.test(all) && !vh.some(x=>/^Version 58\b/.test(x)) && !/2C calculator/.test(all),
        'only what a driver sees, in Tagalog: a version with nothing for the driver (58) is not listed (' + vh.length + ' versions)');
@@ -2891,6 +2904,132 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.screenshot({ path:'shots/85-delivery-to-client-warehouse.png' });
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c31.close(); }
+
+  // ================= update 74: new trip pop-up, "Wala akong natatanggap na budget", the camera first =================
+  { const c32 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97}, permissions:['geolocation'] });
+    await c32.addInitScript(()=>{ window.__budget=true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+    const d = await c32.newPage(), derrs=[];
+    await d.removeLocatorHandler(d.locator('#tpBg'));      // this test looks at the pop-up itself
+    d.on('pageerror', e=>derrs.push('PAGEERR '+e.message));
+    await d.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await d.route(/googleapis|gstatic|openstreetmap|drive\.google\.com/, r=>r.abort());
+    await d.goto('file://' + path.resolve('test.html'));
+    await d.waitForSelector('#loginView:not([hidden])');
+    await d.fill('#liId','2c-0001'); await d.fill('#liPw','000000'); await d.click('#liBtn'); await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo'); await d.waitForTimeout(600);
+    const dt = async(sel)=>(await d.textContent(sel)).replace(/\s+/g,' ').trim();
+    const said = re=>d.evaluate((src)=>Array.prototype.some.call(document.querySelectorAll('.toast'), t=>new RegExp(src).test(t.textContent)), re.source);
+    const X = await d.evaluate(()=>{ const adm=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token; boardData(hr);
+      const x=boardCreateDispatch(adm,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:getInitialAppData().tala,drop:'MICT',containerNo:'MSKU1234565',size:'40',shippingLine:'MAERSK',notes:'Gate 3, dalhin ang EIR'});
+      const g=boardDisbAdd(hr,{name:'JUAN DELA CRUZ',amount:1500,purpose:'TRIP BUDGET',method:'CASH'}); return { x:x.id, g:g.id, ok:x.ok&&g.ok, hr:hr, adm:adm }; });
+    ok(X.ok, '(the office sends JUAN a trip and a trip budget of ₱1,500)');
+    await d.evaluate(()=>loadInbox()); await d.waitForSelector('#tpBg');
+    const tp = await dt('#tpBg');
+    ok(/Bagong byahe mula sa dispatcher/.test(tp) && /MSKU1234565 · 40' · MAERSK/.test(tp) && /Pickup/.test(tp) && /MICT/.test(tp) && /Gate 3, dalhin ang EIR/.test(tp) && /Dispatcher Ana/.test(tp) && /Tingnan ang byahe/.test(tp),
+       'a new trip opens a pop-up with its details (route, container, note, who sent it): ' + tp.slice(0,160));
+    await d.screenshot({ path:'shots/126-new-trip-popup.png' });
+    await d.click('#tpGo'); ok(!(await d.$('#tpBg')) && await d.isVisible('#dispatchCard'), '"Tingnan ang byahe" closes it and shows the trip card');
+    await d.evaluate(()=>loadInbox()); await d.waitForTimeout(200);
+    ok(!(await d.$('#tpBg')), 'the pop-up comes once for a trip');
+    // ---- "Wala akong natatanggap na budget" from the budget card
+    await d.waitForSelector('#budgetCard [data-bnr-disb]');
+    ok(/Wala akong natatanggap/.test(await dt('#budgetCard')), 'the budget card has "Wala akong natatanggap" beside Kumpirmahin');
+    await d.click('#budgetCard [data-bnr-disb]'); await d.waitForSelector('#bnGo');
+    ok(/Naka-hold ang byahe/.test(await dt('.sheet')), 'the sheet says the trip is on hold until the budget is sent and confirmed');
+    await d.fill('#bnNote','wala pa sa akin'); await d.click('#bnGo');
+    await d.waitForSelector('#dispatchCard #bnrLock');
+    const lk = await dt('#dispatchCard');
+    ok(!(await d.$('#adGo')) && /Naka-hold ang byahe/.test(lk) && /₱1,500\.00/.test(lk) && await said(/Naipaalam sa opisina/), 'sent: the trip card has no Simulan ang byahe, only the hold: ' + lk.slice(-150));
+    await d.locator('#dispatchCard').scrollIntoViewIfNeeded(); await d.screenshot({ path:'shots/127-trip-on-hold-budget.png' });
+    const F = await d.evaluate(()=>{ const r=__DB.getSheetByName('DRIVER FLAGS').rows; return r[r.length-1]; });
+    ok(F[2]==='BUDGET' && F[12]==='OPEN' && F[11]==='wala pa sa akin', 'the board gets it (DRIVER FLAGS, open)');
+    // the office sends it again: the driver is asked at once
+    await d.evaluate((x)=>{ const f=boardData(x.hr).flags.open[0]; boardBudgetSent(x.hr,f.id,{amount:1500,method:'GCASH',ref:'7019998887776',record:true,reverse:true}); }, X);
+    await d.evaluate(()=>loadInbox()); await d.waitForSelector('#lockBg #bnrAsk');
+    const ask = await dt('#lockBg');
+    ok(/Naipadala na ulit ng opisina ang budget/.test(ask) && /₱1,500\.00/.test(ask) && /GCash · Ref 7019998887776/.test(ask) && /Natanggap mo na ba\?/.test(ask), 'the budget sent again pops up at once: ' + ask.slice(0,170));
+    await d.screenshot({ path:'shots/128-budget-sent-again.png' });
+    await d.click('#lockBg [data-bnr="yes"]'); await d.waitForSelector('#adGo');
+    ok(!(await d.$('#lockBg')) && !(await d.$('#bnrLock')) && await said(/Na-confirm ang budget/) && await d.evaluate(()=>__DB.getSheetByName('DRIVER FLAGS').rows.slice(-1)[0][12])==='CONFIRMED', '"Oo, natanggap ko": the hold is gone and Simulan ang byahe is back');
+    // ---- the chassis plate no. and the camera first
+    ok(/Chassis plate no\./.test(await dt('#dispatchCard')) && (await d.getAttribute('#adTrailer','placeholder'))==='hal. ABC 1234', 'the trip card asks for the chassis plate no.');
+    await d.click('#adGo'); await d.waitForTimeout(300);
+    if (await d.$('#baYes')) await d.click('#baYes');
+    await d.waitForFunction(()=>app.st && app.st.status==='On The Way Pickup' && !app.st.queued);
+    await d.click('#nextBtns button:has-text("Nasa pickup na")'); await d.waitForSelector('#cfGo'); await d.click('#cfGo'); await d.waitForFunction(()=>app.st.status==='At Pickup' && !app.st.queued);
+    await d.click('#nextBtns button:has-text("Yard out")'); await d.waitForSelector('#coGo');
+    ok(/Chassis plate no\./.test(await dt('.sheet')), 'Container Out asks for the chassis plate no.');
+    let [fc] = await Promise.all([d.waitForEvent('filechooser'), d.click('#coCAdd')]);
+    ok(await fc.element().evaluate(e=>e.id==='fileIn' && e.getAttribute('capture')==='environment'), 'the photo button opens the camera at once');
+    await d.evaluate(()=>document.getElementById('fileIn').dispatchEvent(new Event('cancel'))); await d.waitForSelector('#ppBg');
+    ok(/Walang nakuhang litrato/.test(await dt('#ppBg')) && await d.isVisible('#ppGal') && !(await d.$('#ppUse')), 'the camera closed without a photo: open it again, or Pumili sa gallery');
+    const cpng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN49uwOSYhhVMOohuGrAQCKD6gfFixt8QAAAABJRU5ErkJggg==','base64');
+    await d.evaluate(()=>{ window.__ocrText='MAERSK\nMSKU 123456 5\n45G1'; });
+    [fc] = await Promise.all([d.waitForEvent('filechooser'), d.click('#ppGal')]);
+    ok(await fc.element().evaluate(e=>e.id==='fileAny'), '"Pumili sa gallery" opens the gallery');
+    await fc.setFiles({ name:'container.png', mimeType:'image/png', buffer: cpng }); await d.waitForSelector('#ppImg');
+    ok(/Ito ba ang litrato\?/.test(await dt('#ppBg')) && await d.isVisible('#ppUse') && /Kunan ulit/.test(await dt('#ppAgain')), 'the photo shows first: Gamitin, Kunan ulit, Pumili sa gallery');
+    await d.screenshot({ path:'shots/129-photo-preview.png' });
+    await d.click('#ppUse'); await d.waitForFunction(()=>{ const t=document.getElementById('coRead').textContent; return !!document.querySelector('#coCPh .thumb') && !!t && !/Binabasa/.test(t); });
+    const rd = await dt('#coRead');
+    ok(!(await d.$('#ppBg')) && /MSKU1234565/.test(rd) && !(await d.$('#coWrong')), '"Gamitin" puts it on the form, and it is read (the assigned container): ' + rd);
+    // ---- Proof of Return (Empty) / Proof of Pick-up (Loaded): the receiver is picked from the office staff, the position comes from the system
+    await d.evaluate(()=>closeSheet());
+    await d.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'), add=(cont,type,mins)=>{ const v=STATUS_HEADERS.map(()=>''); v[0]=new Date(Date.now()-mins*60000); v[SC['PLATE']]='NAA 1234'; v[SC['DRIVER']]='JUAN DELA CRUZ';
+      v[SC['STATUS']]=S.DROPPED; v[SC['TRIP ID']]='T74-'+cont; v[SC['TRIP TYPE']]=type; v[SC['PICKUP']]='MICT'; v[SC['DROP / CONSIGNEE']]='ABC WAREHOUSE'; v[SC['CONTAINER NO.']]=cont; v[SC['SIZE']]='40'; sh.rows.splice(1,0,v); };
+      add('TGHU7400011','PORT_WH',90); add('TGHU7400022','EMPTY_RETURN',60); });
+    await d.click('.tabs button[data-go="trips"]'); await d.evaluate(()=>{ POR_PHOTO_REQUIRED=false; POR_PHOTO_FIELD=false; return loadReturns(); }); await d.waitForSelector('#porBtn:not([hidden])');      // (as delivered since update 61: no photo field)
+    ok(/Proof of Return \/ Pick-up/.test(await dt('#porH3')), 'the card is called Proof of Return / Pick-up');
+    await d.click('#porBtn'); await d.waitForSelector('#porGo');
+    await d.click('#porTrips button:has-text("TGHU7400011")');
+    ok(/Proof of Pick-up/.test(await dt('#porTitle')) && /I-save ang Proof of Pick-up/.test(await dt('#porGo')) && /Loaded · Pick-up/.test(await dt('#porTrips button:has-text("TGHU7400011")')), 'a loaded trip: the form is the Proof of Pick-up');
+    await d.click('#porTrips button:has-text("TGHU7400022")');
+    ok((await dt('#porTitle'))==='📄 Proof of Return' && !(await d.$eval('#porTrips button:has-text("TGHU7400011")', b=>b.classList.contains('on'))) && await said(/Hiwalay ang Proof of Return/),
+       'an empty return picked after it: the Proof of Return, and the loaded trip is unticked (one kind per hand-over)');
+    const opts = await d.$$eval('#porRecv option', os=>os.map(o=>o.textContent));
+    ok(await d.evaluate(()=>document.getElementById('porRecv').tagName)==='SELECT' && opts.join('|')==='— Piliin ang office staff —|DISPATCHER ANA|GUARD DAN|HR CARLA|PLANNER BEN', 'the receiver is a list of the office staff: ' + opts.slice(1).join(', '));
+    await d.click('#porDocs button >> nth=0');
+    await d.click('#porGo'); await d.waitForTimeout(150);
+    ok(await said(/Piliin ang tumanggap sa listahan ng office staff/), 'a receiver must be picked: ' + (await d.$$eval('.toast', ts=>ts.map(t=>t.textContent))).join(' | '));
+    await d.selectOption('#porRecv','hr1');
+    ok((await d.inputValue('#porPos'))==='HR' && (await d.getAttribute('#porPos','readonly'))!==null, 'the position fills itself from the system and cannot be typed over: HR');
+    await d.locator('#porSig').scrollIntoViewIfNeeded(); await d.waitForTimeout(200);
+    { const r = await d.locator('#porSig').boundingBox(); const x0=r.x+40, y0=r.y+r.height*0.62;
+      await d.mouse.move(x0,y0); await d.mouse.down(); for(let i=1;i<=60;i++) await d.mouse.move(x0+i*4.2, y0-Math.sin(i/4.5)*(34-i*0.3)-i*0.25, {steps:2}); await d.mouse.up(); }
+    await d.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:8000}).catch(()=>{});
+    await d.evaluate(()=>document.getElementById('porTitle').scrollIntoView({block:'start'})); await d.screenshot({ path:'shots/130-proof-of-return-staff.png' });
+    await d.evaluate(()=>document.getElementById('porRecv').previousElementSibling.scrollIntoView({block:'start'})); await d.screenshot({ path:'shots/130b-proof-of-return-receiver.png' });
+    const nP = await d.evaluate(()=>{ const t=__DB.getSheetByName('PROOF OF RETURN'); return t ? t.rows.length : 0; });
+    await d.click('#porGo'); await d.waitForFunction(n=>{ const t=__DB.getSheetByName('PROOF OF RETURN'); return t && t.rows.length>n && !document.querySelector('#sheetRoot .sheet'); }, nP, {timeout:20000})
+      .catch(async e=>{ throw new Error('not saved: ' + (await d.$$eval('.toast', ts=>ts.map(t=>t.textContent))).join(' | ')); });
+    const PR = await d.evaluate(()=>{ const r=__DB.getSheetByName('PROOF OF RETURN').rows, h=r[0], l=r[r.length-1]; return { by:l[h.indexOf('RECEIVED BY')], pos:l[h.indexOf('RECEIVER POSITION')], user:l[h.indexOf('RECEIVER USER')], title:l[h.indexOf('TITLE')], cont:l[h.indexOf('CONTAINERS')] }; });
+    ok(PR.by==='HR CARLA' && PR.pos==='HR' && PR.user==='hr1' && PR.title==='Proof of Return' && PR.cont==='TGHU7400022' && await said(/Na-save ang Proof of Return/), 'saved: the receiver, the position and the account from the system, called Proof of Return: ' + JSON.stringify(PR));
+    await d.waitForSelector('#porList .item'); ok(/Proof of Return · /.test(await dt('#porList .item')), 'the hand-over is listed with its name');
+    // ---- a new version on the server while the app is open: "Ina-update ang system…", then "Updated na ang system"
+    await d.click('.tabs button[data-go="status"]'); await d.waitForTimeout(200);
+    await d.evaluate(()=>{ APP_BUILD=75; return loadInbox(); }); await d.waitForSelector('#updBg');
+    ok(/Ina-update ang system/.test(await dt('#updBg')) && /Version 74 → 75/.test(await dt('#updBg')) && (await d.$$('#updSteps li')).length===5, 'the server answers with version 75: the app says it is updating, with its five steps');
+    await d.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await d.screenshot({ path:'shots/131-updating-the-system.png' });
+    await d.waitForSelector('#updGo', {timeout:15000});
+    const US = await d.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
+    ok(US[0]==='ok: Hinahanap ang pinakabagong version · version 75' && /^ok: Itinatabi ang mga hindi pa naipapadala/.test(US[1]) && /^ok: Binubura ang lumang kopya/.test(US[2]) && /^ok: Dina-download/.test(US[3]) && /^run: Ini-restart ang app/.test(US[4]) &&
+       (await d.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec' && (await d.getAttribute('#updGo','target'))==='_top', 'each step is ticked; the last one needs a tap: "I-restart ang app" opens the link of the app: ' + US.join(' | '));
+    ok(await d.evaluate(()=>JSON.parse(localStorage.getItem('2c_upd')).to===75 && !localStorage.getItem('2c_init')), 'the phone remembers what it updates to; the old copy of the lists is gone');
+    await d.screenshot({ path:'shots/132-update-restart.png' });
+    await d.evaluate(()=>{ APP_BUILD=74; VERSION_NOTES=true; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_upd', JSON.stringify({ from:73, to:74, at:Date.now() })); updDone(); });
+    await d.waitForSelector('#updNew li:not(.muted)').catch(async e=>{ throw new Error('no list: ' + (await d.evaluate(()=>{ const b=document.getElementById('updBg'); return b ? b.textContent : 'NO updBg; 2c_upd=' + localStorage.getItem('2c_upd') + ' token=' + !!app.token; }))); });
+    const UD = await dt('#updBg'), nNew = (await d.$$('#updNew li')).length;
+    ok(/Updated na ang system/.test(UD) && /Version 74 ka na ngayon \(Dec 14, 2026\)/.test(UD) && /Bago sa version 74/.test(UD) && nNew===7 && /Proof of Pick-up/.test(UD) && /Gamitin ang system/.test(UD),
+       'the new version opens with "Updated na ang system", the version and its date, and what is new (' + nNew + ' lines)');
+    await d.screenshot({ path:'shots/133-system-updated.png' });
+    await d.click('#updUse'); ok(!(await d.$('#updBg')) && await d.evaluate(()=>!localStorage.getItem('2c_upd')), '"Gamitin ang system" closes it; it is shown once');
+    await d.evaluate(()=>openVersionNotes()); await d.waitForSelector('#vnList .vn-ver');      // (what the version at the top opens)
+    ok(/Up to date: version 74 ang page at ang server/.test(await dt('#vnState')) && /ito ang version mo/.test(await dt('#vnList .vn-ver')), 'the version at the top: page and server are both 74');
+    await d.evaluate(()=>{ closeSheet(); app.init.build=75; openVersionNotes(); }); await d.waitForSelector('#vnUpd');
+    ok(/May bagong version: 75/.test(await dt('#vnState')), 'when the server is newer it says so, with "I-update ngayon"');
+    await d.evaluate(()=>{ app.init.build=74; closeSheet(); });
+    ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
+    await c32.close(); }
 
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();

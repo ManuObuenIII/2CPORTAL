@@ -1,6 +1,6 @@
 // The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
 // so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
-var CACHE = "2c-pages-a04071c2a3";
+var CACHE = "2c-pages-8a61c7d8a3";
 var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
   "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png"];

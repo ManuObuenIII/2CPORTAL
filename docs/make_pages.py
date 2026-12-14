@@ -7,6 +7,7 @@
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.
 # Inside, the app itself runs full screen from Apps Script (…/exec?pwa=1, in a frame that may use the GPS, the camera and the microphone).
 # A bar offers "Install" where the browser can (Chrome, Edge), the steps on an iPhone or iPad, and Chrome when opened inside Viber or Facebook.
+# Update 74: when the app inside sees a newer version on the server, it posts {type: "2c-reload"} to this page, which loads the app afresh.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
 import hashlib, json, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,24 +17,24 @@ APP_URL = 'https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKz
 APPS = [
   dict(dir='driver', id='2c-driver', name='2C Driver', icon='2c-driver', color='#d93124', lang='tl',
        url=APP_URL + '?pwa=1', direct=APP_URL, desc='Ang app ng mga driver ng 2C Crystal Trucking.',
-       t=dict(going='Binubuksan ang 2C Driver…', slow='Matagal bumukas. Tingnan ang internet, o buksan nang diretso:', offline='Walang internet. Subukan muli kapag may signal.',
+       t=dict(going='Binubuksan ang 2C Driver…', updating='Binubuksan ang bagong version ng 2C Driver…', slow='Matagal bumukas. Tingnan ang internet, o buksan nang diretso:', offline='Walang internet. Subukan muli kapag may signal.',
               direct='Buksan nang diretso', install='I-install ang 2C Driver sa device na ito', installBtn='I-install',
               ios='Para i-install: pindutin ang Share (⬆︎) at piliin ang Add to Home Screen.', inapp='Mas maayos ang camera at GPS sa Chrome.', chrome='Buksan sa Chrome', close='Isara')),
   dict(dir='board', id='2c-board', name='2C Board', icon='2c-board', color='#111111', lang='en',
        url=APP_URL + '?page=board&pwa=1', direct=APP_URL + '?page=board', desc='The office board of 2C Crystal Trucking.',
-       t=dict(going='Opening 2C Board…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+       t=dict(going='Opening 2C Board…', updating='Opening the new version of 2C Board…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Board on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
   dict(dir='broker', id='2c-broker', name='2C Broker', icon='2c-broker', color='#1e40af', lang='en',
        url=APP_URL + '?page=track&as=broker&pwa=1', direct=APP_URL + '?page=track&as=broker',
        desc='The portal of the brokers of 2C Crystal Trucking: containers, billing, CY charges and e-wallet.',
-       t=dict(going='Opening 2C Broker…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+       t=dict(going='Opening 2C Broker…', updating='Opening the new version of 2C Broker…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Broker on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
   dict(dir='shipper', id='2c-shipper', name='2C Shipper', icon='2c-shipper', color='#047857', lang='en',
        url=APP_URL + '?page=track&as=shipper&pwa=1', direct=APP_URL + '?page=track&as=shipper',
        desc='The portal of the shippers of 2C Crystal Trucking: where each container is.',
-       t=dict(going='Opening 2C Shipper…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+       t=dict(going='Opening 2C Shipper…', updating='Opening the new version of 2C Shipper…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Shipper on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
 ]
@@ -85,6 +86,15 @@ PAGE = '''<!DOCTYPE html>
   var loaded = false;
   $("app").addEventListener("load", function () {{ loaded = true; $("splash").style.opacity = "0"; setTimeout(function () {{ $("splash").hidden = true; }}, 320); }});
   setTimeout(function () {{ if (!loaded) {{ $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; }} }}, 15000);
+  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
+  window.addEventListener("message", function (e) {{
+    var d = e.data, h = "";
+    try {{ h = new URL(e.origin).hostname; }} catch (x) {{}}
+    if (!d || d.type !== "2c-reload" || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    var u = "{url}";
+    loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
+    $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
+  }});
   // installable: the service worker keeps this page and the icons
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("../sw.js", {{ scope: "../" }}).catch(function () {{}});
   // the bar: install, the steps on an iPhone, or Chrome inside another app
