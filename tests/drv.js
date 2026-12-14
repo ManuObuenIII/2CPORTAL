@@ -3034,6 +3034,188 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c32.close(); }
 
+  // ================= update 77: the quick speed wins: a save shows at once, Aking Byahe and Sahod kept in the app's memory, the lists only when they changed =================
+  { const c33 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97}, permissions:['geolocation'] });
+    await c33.addInitScript(()=>{
+      // what the page saved is carried over a reload in window.name, with the server's key and the driver's password (as in the speed check above)
+      try{ const o=JSON.parse(window.name||'null'); window.name=''; if(o){ localStorage.clear(); Object.keys(o).forEach(k=>localStorage.setItem(k,o[k])); } }catch(e){}
+      try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){}
+      window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step73=true; window.__step77=true; window.__budget=true;
+      let g; Object.defineProperty(window,'google',{ configurable:true, get(){ return g; }, set(v){
+        try{ const k=JSON.parse(localStorage.getItem('__keep')||'null'); if(k){ __props.SESSION_SECRET=k.secret; const s=loginUser('2c-0001','000000'); changePassword(s.token,'','secret1'); } }catch(e){ console.log('KEEP ERR',e.message); }
+        // the answers of the start: did the lists come with it?
+        const o=window.getStart; window.getStart=function(){ const r=o.apply(this,arguments); window.__starts=(window.__starts||[]).concat([{ init:!!(r&&r.init), same:!!(r&&r.initSame), have:String(arguments[2]||'') }]); return r; };
+        g=v; } });
+    });
+    const d = await c33.newPage(), derrs=[];
+    d.on('pageerror', e=>derrs.push('PAGEERR '+e.message));
+    d.on('console', m=>{ if(/ERR/.test(m.text()) && !/Failed to load resource|SERVER ERR/.test(m.text())) derrs.push(m.text()); });
+    await d.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await d.route(/googleapis|gstatic|openstreetmap|drive\.google\.com/, r=>r.abort());
+    await d.goto('file://' + path.resolve('test.html'));
+    await d.waitForSelector('#loginView:not([hidden])');
+    await d.fill('#liId','2c-0001'); await d.fill('#liPw','000000'); await d.click('#liBtn'); await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo');
+    await d.waitForFunction(()=>app.notifs && app.st && !document.querySelector('#sheetRoot .sheet'));
+    const dt = async(sel)=>(await d.textContent(sel)).replace(/\s+/g,' ').trim();
+    const said = re=>d.evaluate((src)=>Array.prototype.some.call(document.querySelectorAll('.toast'), t=>new RegExp(src).test(t.textContent)), re.source);
+    const slow = (fn, ms)=>d.evaluate(([f,m])=>{ window.__slowFns=Object.assign(window.__slowFns||{}, { [f]:m }); }, [fn, ms]);
+    const noToast = ()=>d.evaluate(()=>{ const t=document.getElementById('toasts'); if (t) t.innerHTML=''; Array.prototype.forEach.call(document.querySelectorAll('.toast'), x=>x.remove()); });
+    const statusRows = (st)=>d.evaluate((s)=>{ const t=__DB.getSheetByName('DRIVER STATUS'); return t ? t.rows.filter(r=>r[1]==='NAA 1234' && r[3]===s).map(r=>r[0] instanceof Date ? r[0].toISOString() : String(r[0])) : []; }, st);
+    ok(await d.evaluate(()=>FAST_SAVE===true && KEEP_SECS===60 && INIT_SAME===true && app.init.fastSave===true && app.init.keepSecs===60 && /^[A-Za-z0-9]{16}$/.test(app.init.v)),
+       'as delivered: the app is told that its saves show at once and that its lists are kept 60 seconds; its lists carry their mark');
+
+    // ---- a status tap shows at once; the portal answers later (a slow signal)
+    await slow('recordStatus', 6000);
+    await d.click('#nextBtns button:has-text("Undermaintenance")'); await d.waitForSelector('#cfGo');
+    let t0 = Date.now(); await d.click('#cfGo');
+    await d.waitForFunction(()=>document.getElementById('curStatus').textContent==='Undermaintenance', null, {timeout:2000});
+    const F1 = { ms:Date.now()-t0, time:await dt('#curTime'), dis:await d.$$eval('#nextBtns button', bs=>bs.length>0 && bs.every(x=>x.disabled)), rows:(await statusRows('Undermaintenance')).length,
+      tap:await d.evaluate(()=>JSON.parse(localStorage.getItem('2c_live_tap')||'null')), mark:await d.evaluate(()=>app.init.v) };
+    ok(F1.ms < 2000 && /ipinapadala…/.test(F1.time) && F1.dis && F1.rows===0 && F1.tap && F1.tap.status==='Undermaintenance',
+       'the tap shows on the card at once (' + F1.ms + ' ms), marked "ipinapadala…", before the portal has it; the next buttons wait for the answer, and the tap is kept on the phone: ' + F1.time);
+    await noToast(); await d.screenshot({ path:'shots/134-status-shows-at-once.png' });
+    // ---- the app is closed before the portal answered: at the next opening the tap goes in the line of the phone and is sent
+    await d.evaluate(()=>{ localStorage.setItem('__keep', JSON.stringify({ secret: __props.SESSION_SECRET })); window.name=JSON.stringify(localStorage); });
+    await d.reload().catch(()=>{});
+    await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForFunction(()=>app.st && app.st.status==='Undermaintenance' && !app.st.queued && !app.saving && outbox().length===0 && !!__DB.getSheetByName('DRIVER STATUS') && __DB.getSheetByName('DRIVER STATUS').rows.some(r=>r[3]==='Undermaintenance'), null, {timeout:15000})
+      .catch(async e=>{ throw new Error('not sent after the reopening: ' + JSON.stringify(await d.evaluate(()=>({ st:app.st&&app.st.status, q:outbox().length, live:localStorage.getItem('2c_live_tap'), saving:app.saving })))); });
+    const B1 = await d.evaluate(()=>({ time:document.getElementById('curTime').textContent, live:localStorage.getItem('2c_live_tap'), starts:window.__starts||[] }));
+    const R1 = await statusRows('Undermaintenance');
+    ok(R1.length===1 && R1[0]===F1.tap.at && !/ipinapadala|naka-pila/.test(B1.time) && !B1.live,
+       'the app was closed before the answer: at the next opening the tap is sent from the line of the phone; the portal has it once, with the time of the tap, and the card is as the portal says');
+    ok(B1.starts.length===1 && B1.starts[0].same && !B1.starts[0].init && B1.starts[0].have===F1.mark,
+       'opened again, the lists the phone kept are not downloaded again: the portal answers that they are the same (mark ' + F1.mark + ')');
+
+    // ---- a trip from the office: "Simulan ang byahe" shows the trip started at once
+    await d.click('#nextBtns button:has-text("Standby")'); await d.click('#cfGo');
+    await d.waitForFunction(()=>app.st && app.st.status==='Standby' && !app.saving, null, {timeout:6000});
+    const X = await d.evaluate(()=>{ const adm=officeLogin('dispatch','test-pass-1').token;
+      const x=boardCreateDispatch(adm,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:getInitialAppData().tala,drop:'MICT',containerNo:'MSKU1234565',size:'40',shippingLine:'MAERSK'}); return { ok:x.ok, id:x.id }; });
+    ok(X.ok, '(the office sends JUAN a trip)');
+    await d.evaluate(()=>loadInbox()); await d.waitForSelector('#adGo');
+    await slow('recordStatus', 2500);
+    t0 = Date.now(); await d.click('#adGo');
+    await d.waitForFunction(()=>document.getElementById('curStatus').textContent==='On The Way Pickup', null, {timeout:2000});
+    const F2 = { ms:Date.now()-t0, time:await dt('#curTime'), started:(await statusRows('On The Way Pickup')).length };
+    ok(F2.ms < 2000 && /ipinapadala…/.test(F2.time) && F2.started===0, 'Simulan ang byahe: the trip shows as started at once (' + F2.ms + ' ms), "ipinapadala…"');
+    await d.waitForFunction(()=>!app.saving && app.st && app.st.tripId && app.st.tripId!=='pending', null, {timeout:8000});
+    const A2 = await d.evaluate(()=>({ trip:app.st.tripId, time:document.getElementById('curTime').textContent, dis:Array.prototype.some.call(document.querySelectorAll('#nextBtns button'), x=>x.disabled) }));
+    ok(!/ipinapadala/.test(A2.time) && !A2.dis && (await statusRows('On The Way Pickup')).length===1, 'when the portal answers, its answer takes the place of what the phone showed: trip ' + A2.trip + ', and the next buttons are free again');
+
+    // ---- the portal refuses a tap: the card goes back and says why
+    await d.evaluate(()=>{ window.__realRecord=window.recordStatus; window.recordStatus=function(){ throw new Error('Hindi puwede: sarado pa ang gate (test)'); }; });
+    await slow('recordStatus', 1500); await noToast();
+    await d.click('#nextBtns button:has-text("Nasa pickup na")'); await d.click('#cfGo');
+    await d.waitForFunction(()=>document.getElementById('curStatus').textContent==='At Pickup', null, {timeout:2000});
+    ok(/ipinapadala…/.test(await dt('#curTime')), '(the next tap, At Pickup, shows at once too)');
+    await d.waitForFunction(()=>!app.saving, null, {timeout:6000});
+    ok((await dt('#curStatus'))==='On The Way Pickup' && await said(/sarado pa ang gate/) && await d.evaluate(()=>!localStorage.getItem('2c_live_tap') && outbox().length===0 && !app.st.saving),
+       'the portal refuses it: the card goes back to On The Way Pickup and the reason is shown; nothing waits on the phone');
+    await d.screenshot({ path:'shots/135-refused-goes-back.png' });
+    await d.evaluate(()=>{ window.recordStatus=window.__realRecord; });
+    // ---- the signal is lost on the way: the tap waits in the line of the phone, as one made without signal
+    await slow('recordStatus', 1500); await noToast();
+    await d.click('#nextBtns button:has-text("Nasa pickup na")'); await d.click('#cfGo');
+    await d.waitForFunction(()=>document.getElementById('curStatus').textContent==='At Pickup', null, {timeout:2000});
+    await d.evaluate(()=>{ window.__offline=true; });
+    await d.waitForFunction(()=>!app.saving, null, {timeout:6000});
+    const Q1 = await d.evaluate(()=>({ q:outbox().length, st:app.st.status, queued:!!app.st.queued, time:document.getElementById('curTime').textContent }));
+    ok(Q1.q===1 && Q1.st==='At Pickup' && Q1.queued && /naka-pila pa/.test(Q1.time) && await said(/Walang signal\. Naka-pila/), 'the signal is lost before the answer: the tap waits in the line of the phone ("naka-pila pa"), as before');
+    await d.evaluate(()=>{ window.__offline=false; window.__slowFns={}; return flush(); });
+    await d.waitForFunction(()=>outbox().length===0 && app.st && app.st.status==='At Pickup' && !app.st.queued, null, {timeout:8000});
+    ok((await statusRows('At Pickup')).length===1, 'with signal again it is sent once: the portal has At Pickup');
+
+    // ---- a chat message shows at once
+    await slow('sendChat', 2000);
+    await d.click('#chatFab'); await d.waitForSelector('.gc-conv[data-room="DEPT:DISPATCH"]'); await d.click('.gc-conv[data-room="DEPT:DISPATCH"]'); await d.waitForSelector('#chatIn');
+    const chatRows = ()=>d.evaluate(()=>((__DB.getSheetByName('DRIVER CHAT')||{rows:[]}).rows).map(r=>r.find(c=>/^(Nasa gate na po ako|Mahaba ang pila|Hindi ito maipapadala)$/.test(String(c)))).filter(Boolean));
+    await d.fill('#chatIn','Nasa gate na po ako'); t0 = Date.now(); await d.click('#chatSend');
+    await d.waitForFunction(()=>/Nasa gate na po ako/.test(document.getElementById('chatBox').textContent), null, {timeout:1500});
+    const C1 = { ms:Date.now()-t0, box:await dt('#chatBox'), inp:await d.inputValue('#chatIn'), rows:(await chatRows()).length };
+    ok(C1.ms < 1500 && /Nasa gate na po ako\s*ipinapadala…/.test(C1.box) && C1.inp==='' && C1.rows===0,
+       'a chat message shows in the conversation at once (' + C1.ms + ' ms, "ipinapadala…") and the box is free for the next one, before the portal has it');
+    await d.fill('#chatIn','Mahaba ang pila'); await d.click('#chatSend');      // a second one while the first is on its way
+    await d.waitForFunction(()=>/Mahaba ang pila/.test(document.getElementById('chatBox').textContent), null, {timeout:1500});
+    await noToast(); await d.screenshot({ path:'shots/136-chat-shows-at-once.png' });
+    await d.waitForFunction(()=>!(CHAT.pend||[]).length && !/ipinapadala/.test(document.getElementById('chatBox').textContent), null, {timeout:12000});
+    const C2 = await chatRows();
+    ok(C2.join(' | ')==='Nasa gate na po ako | Mahaba ang pila' && /Nasa gate na po ako/.test(await dt('#chatBox')) && /Mahaba ang pila/.test(await dt('#chatBox')),
+       'both are sent one after the other, in the order typed, and the conversation then shows them as the portal has them: ' + C2.join(' | '));
+    await d.evaluate(()=>{ window.__realChat=window.sendChat; window.sendChat=function(){ throw new Error('Hindi naipadala: sarado ang chat (test)'); }; window.__slowFns={}; });
+    await d.fill('#chatIn','Hindi ito maipapadala'); await d.click('#chatSend');
+    await d.waitForFunction(()=>document.getElementById('chatIn').value==='Hindi ito maipapadala', null, {timeout:5000});
+    ok(!/Hindi ito maipapadala/.test(await dt('#chatBox')) && await said(/sarado ang chat/) && (await chatRows()).length===2,
+       'a message the portal refuses leaves the conversation, its words go back in the box, and the reason is shown');
+    await d.evaluate(()=>{ window.sendChat=window.__realChat; closeSheet(); });
+
+    // ---- a budget the driver confirms shows as received at once
+    const G = await d.evaluate(()=>{ const hr=officeLogin('hr1','test-pass-3').token; boardData(hr); const g=boardDisbAdd(hr,{name:'JUAN DELA CRUZ',amount:1500,purpose:'TRIP BUDGET',method:'CASH'}); return { ok:g.ok, hr }; });
+    ok(G.ok, '(HR releases a trip budget of ₱1,500 to JUAN)');
+    await d.evaluate(()=>loadInbox()); await d.waitForSelector('#budgetCard button[data-bg]');
+    await slow('confirmBudget', 2500); await noToast();
+    await d.click('#budgetCard button[data-bg]'); await d.waitForSelector('#bgGo'); t0 = Date.now(); await d.click('#bgGo');
+    await d.waitForFunction(()=>!document.querySelector('#sheetRoot .sheet') && !document.querySelector('#budgetCard button[data-bg]'), null, {timeout:2000});
+    const waitingOnServer = ()=>d.evaluate(()=>getInbox(app.token, app.plate).budgets.waiting.filter(x=>Number(x.amount)===1500).length);
+    const G1 = { ms:Date.now()-t0, card:await d.isVisible('#budgetCard') ? await dt('#budgetCard') : '', server:await waitingOnServer() };
+    ok(G1.ms < 2000 && G1.server===1 && (!G1.card || /Natanggap/.test(G1.card) && /ipinapadala…/.test(G1.card)),
+       'Kumpirmahin: the budget shows as received at once (' + G1.ms + ' ms) while the portal does not have it yet: ' + (G1.card || '(card closed)').slice(0,120));
+    if (G1.card) await d.screenshot({ path:'shots/138-budget-received-at-once.png' });
+    await d.evaluate(()=>loadInbox()); await d.waitForTimeout(300);
+    ok(!(await d.$('#budgetCard button[data-bg]')), 'an inbox read while the confirmation is on its way does not put the budget back');
+    await d.waitForFunction(()=>!Object.keys(BG_SAVING).length, null, {timeout:8000});
+    ok((await waitingOnServer())===0 && !(await d.$('#budgetCard button[data-bg]')), 'then the portal has it: the budget is received');
+    // a confirmation the portal refuses puts the budget back on the card
+    await d.evaluate((hr)=>boardDisbAdd(hr,{name:'JUAN DELA CRUZ',amount:800,purpose:'TRIP BUDGET',method:'CASH'}), G.hr);
+    await d.evaluate(()=>loadInbox()); await d.waitForSelector('#budgetCard button[data-bg]');
+    await d.evaluate(()=>{ window.__realConfirm=window.confirmBudget; window.confirmBudget=function(){ throw new Error('Hindi pa puwede: test'); }; window.__slowFns={ confirmBudget:1200 }; });
+    await noToast(); await d.click('#budgetCard button[data-bg]'); await d.waitForSelector('#bgGo'); await d.click('#bgGo');
+    await d.waitForFunction(()=>!document.querySelector('#budgetCard button[data-bg]'), null, {timeout:2000});
+    await d.waitForFunction(()=>!!document.querySelector('#budgetCard button[data-bg]'), null, {timeout:6000});
+    ok(await said(/Hindi pa puwede/) && /₱800/.test(await dt('#budgetCard')), 'a confirmation the portal refuses puts the budget back on the card, with the reason');
+    await d.evaluate(()=>{ window.confirmBudget=window.__realConfirm; window.__slowFns={}; });
+
+    // ---- Aking Byahe and Sahod: what was kept shows at once; the portal is asked again only after a minute
+    await d.evaluate(()=>{ window.__n={}; ['getMyTrips','getMyReturns','getMyPendingReports','getMyPay','getMyCashAdvances'].forEach(f=>{ const o=window[f]; window[f]=function(){ window.__n[f]=(window.__n[f]||0)+1; return o.apply(this,arguments); }; }); });
+    const tabTo = t=>d.click('.tabs button[data-go="'+t+'"]'), N = ()=>d.evaluate(()=>Object.assign({ getMyTrips:0, getMyReturns:0, getMyPendingReports:0, getMyPay:0, getMyCashAdvances:0 }, window.__n));
+    await tabTo('trips'); await d.waitForFunction(()=>window.__n.getMyTrips===1 && !document.querySelector('#tripList .spinner'), null, {timeout:6000});
+    await tabTo('status'); let n0 = await N(); await tabTo('trips');
+    let K1 = await d.evaluate(()=>!!document.querySelector('#tripList .spinner')), n1 = await N(); await d.waitForTimeout(400); n1 = await N();
+    ok(!K1 && n1.getMyTrips===n0.getMyTrips && n1.getMyReturns===n0.getMyReturns && n1.getMyPendingReports===n0.getMyPendingReports,
+       'Aking Byahe opened again within a minute shows its lists at once (no spinner) and asks the portal nothing');
+    await tabTo('pay'); await d.waitForFunction(()=>window.__n.getMyPay===1 && !document.querySelector('#payBody .spinner'), null, {timeout:6000});
+    await tabTo('status'); n0 = await N(); await tabTo('pay');
+    K1 = await d.evaluate(()=>!!document.querySelector('#payBody .spinner')); await d.waitForTimeout(400); n1 = await N();
+    ok(!K1 && n1.getMyPay===n0.getMyPay && n1.getMyCashAdvances===n0.getMyCashAdvances, 'Sahod too: shown at once from the app\'s memory, nothing asked of the portal');
+    await noToast(); await d.screenshot({ path:'shots/137-sahod-shown-at-once.png' });
+    // kept for more than a minute: shown at once, and asked again in the background; a change then shows
+    await d.evaluate(()=>{ Object.keys(KEEP).forEach(k=>{ KEEP[k].at-=61000; });
+      const o=window.getMyTrips; window.getMyTrips=function(){ return [{ containerNo:'TEST7700001', size:'40', total:999, tripLabel:'Test', tripType:'PORT_TALA', pickup:'MICT', drop:'TCSI', tripDate:'Dec 15', plate:'NAA 1234', budget:0 }].concat(o.apply(this,arguments)); }; });
+    await tabTo('status'); n0 = await N(); await tabTo('trips');
+    K1 = await d.evaluate(()=>!!document.querySelector('#tripList .spinner'));
+    await d.waitForFunction(()=>/TEST7700001/.test(document.getElementById('tripList').textContent), null, {timeout:6000});
+    n1 = await N();
+    ok(!K1 && n1.getMyTrips===n0.getMyTrips+1, 'kept for more than a minute: the list shows at once, the portal is asked again in the background, and what changed then shows');
+    // what the driver saves asks afresh
+    n0 = await N(); await d.evaluate(()=>loadCA()); await d.waitForFunction((n)=>window.__n.getMyCashAdvances===n+1, n0.getMyCashAdvances, {timeout:4000}).catch(()=>{});
+    ok((await N()).getMyCashAdvances===n0.getMyCashAdvances+1, 'after a save (a cash advance asked, a report sent) the list is asked afresh, even when the kept one is new');
+    await d.evaluate(()=>{ KEEP_SECS=0; app.init=getInitialAppData(app.token); });
+    await tabTo('status'); n0 = await N(); await tabTo('pay');
+    await d.waitForFunction((n)=>window.__n.getMyPay===n+1, n0.getMyPay, {timeout:4000}).catch(()=>{});
+    ok((await N()).getMyPay===n0.getMyPay+1, 'KEEP_SECS = 0: each opening of a tab asks the portal, as before');
+    await d.evaluate(()=>{ KEEP_SECS=60; app.init=getInitialAppData(app.token); });
+
+    // ---- ten minutes later the app asks for its lists with their mark: nothing changed, so only "same" comes back
+    await tabTo('status');
+    await d.evaluate(()=>{ window.__ia=[]; const o=window.getInitialAppData; window.getInitialAppData=function(){ const r=o.apply(this,arguments); window.__ia.push({ have:String(arguments[1]||''), same:!!(r&&r.same) }); return r; }; app.initAt=Date.now()-11*60000; });
+    const v0 = await d.evaluate(()=>app.init.v);
+    await d.evaluate(()=>refreshStatus()); await d.waitForFunction(()=>window.__ia.length===1, null, {timeout:5000});
+    const IA = await d.evaluate(()=>({ a:window.__ia[0], v:app.init.v, plates:(app.init.plates||[]).length, saved:JSON.parse(localStorage.getItem('2c_init')||'{}').v }));
+    ok(IA.a.have===v0 && IA.a.same && IA.v===v0 && IA.plates>0 && IA.saved===v0, 'ten minutes later the app asks for its lists with their mark; nothing changed, so only "same" comes back and the lists stay as they are');
+    ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
+    await c33.close(); }
+
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });

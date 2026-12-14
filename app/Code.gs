@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 76;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 77;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 77, date: "Dec 15, 2026",
+    o: ["Driver app, faster: a status tap, a chat message and a budget the driver confirms show on the phone at once and are saved in the background. If the portal refuses one, the phone goes back and says why; without signal it waits on the phone as before.",
+        "Driver app: Aking Byahe and Sahod show at once what the app kept from the last time, and ask the portal again only after a minute. Fewer requests from the phones keep the portal quicker for everyone.",
+        "Driver app: the lists it starts with (trucks, ports, depots, yards) are downloaded again only when the office changed them."],
+    d: ["Mas mabilis: agad lumalabas ang status na pinindot mo, ang chat na ipinadala mo at ang budget na kinumpirma mo. Kusang ipinapadala ito sa system.",
+        "Kapag hindi ito tinanggap ng system, babalik ang dati at sasabihin kung bakit. Kapag walang signal, naka-pila ito sa phone gaya ng dati.",
+        "Agad nang lumalabas ang Aking Byahe at Sahod. Kusang ina-update ang mga ito."] },
   { v: 76, date: "Dec 15, 2026",
     o: ["Budget planning, a new screen in the Finance group of the menu, for the new account type BUDGET PLANNER: tick the containers whose trip budget the system gives (the rate matrix of the movement, or the budget set on Shipments) and send them to Finance as one budget request, with its PDF.",
         "Finance, a new account type: approves a budget request (or says why not), then marks it transferred with how the money was sent and the reference no. The money is then on the planner's Disbursement tab.",
@@ -1020,6 +1027,16 @@ var BUDGET_PLAN_ON = true;
 var BPLAN_MAX = 100;                      // containers in one budget request
 var BPLAN_DAYS = 45;                      // a finished request leaves the screen this many days after its last change (its rows stay in the tab)
 var BPLAN_SELF_APPROVE = false;           // true = a Finance account may approve a request it made itself (an Admin has both rights)
+// update 77 (MANU, Dec 14: "i want it to be as fast as facebook", then "Quick wins only for now" on the card of the plan): what a driver saves shows on the
+// phone at once and is sent in the background, and the lists that rarely change stay in the app's memory instead of being asked for each time.
+var FAST_SAVE = true;                     // a status tap, a chat message and a budget the driver confirms show on the phone at once ("ipinapadala…"); the phone sends
+                                          // them in the background and shows the portal's answer when it comes. A refusal puts the screen back as it was and says why;
+                                          // without signal the save waits in the line of the phone as before. false = the phone waits for the answer first (as before)
+var KEEP_SECS = 60;                       // Aking Byahe and Sahod show at once the lists the app kept from the last time they were opened, and ask the portal again only
+                                          // when those are older than this many seconds. What the driver sends there (a trip report, a cash advance) asks afresh.
+                                          // 0 = asked every time a tab is opened (as before)
+var INIT_SAME = true;                     // the lists the driver app starts with (trucks, ports, depots, yards, trip types …) are sent again only when they changed
+                                          // since the phone got them. false = they come with every opening of the app (as before)
 var SHIPPER_WAREHOUSES = true;            // the Warehouses tab of 2C Shipper and the delivery address of each container
 var WH_MAX = 30;                          // warehouses of one client
 var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago than this no longer counts (container numbers come back)
@@ -2150,10 +2167,23 @@ function versionNotes_(k) {
 function getAppChanges(token) { needUser_(token); return versionNotes_("d"); }
 // Called by the office board when the version number beside "Office Board" is clicked (any board account)
 function boardChanges(token) { officeCtx_(token); return versionNotes_("o"); }
-function getInitialAppData(token) {
+// have (update 77): the mark of the lists the phone kept (initMark_). The same mark → { same: mark }, and the phone keeps its own.
+function getInitialAppData(token, have) {
   var until = LISTS_NEED_LOGIN ? listsOpenUntil_() : 0;
   if (LISTS_NEED_LOGIN && !verifyToken_(token) && Date.now() > until) throw new Error("Nag-expire na ang session. Mag-log in ulit.");
-  return initData_();
+  var r = initFor_(have);
+  return r.same ? { same: r.same } : r.init;
+}
+// A short mark of the lists: what they say, in 16 letters. Any change in them (a depot added, a switch, a new version) gives another mark.
+function initMark_(init) {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(init), Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(b).replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
+}
+// The lists for a phone that kept those of the mark have: { init } (the mark in init.v), or { same: mark } when the phone's are still the same (INIT_SAME)
+function initFor_(have) {
+  var init = initData_(), v = initMark_(init);
+  init.v = v;
+  return INIT_SAME && have && String(have) === v ? { same: v } : { init: init };
 }
 function initData_() {
   var m = master_();
@@ -2173,6 +2203,7 @@ function initData_() {
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
     places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
+    fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -7710,7 +7741,8 @@ function notifications_(token, plate) {
 /* read is left out, and the app asks for that one alone.              */
 /* null = the log-in is no longer good.                                */
 /* ------------------------------------------------------------------ */
-function getStart(token, plate) {
+// have (update 77): the mark of the lists the phone kept. When they are still the same, the answer has initSame (the mark) instead of init.
+function getStart(token, plate, have) {
   var s = getSession(token);
   if (!s) return null;
   var pl = clean_(s.plate) || clean_(plate), out = { session: s, plate: pl, at: Date.now() };
@@ -7718,7 +7750,7 @@ function getStart(token, plate) {
   var part = function(k, fn) { try { out[k] = fn(); } catch (e) {} };
   statusShared_(6000, function() {
     if (LISTS_NEED_LOGIN) listsOpenUntil_();
-    part("init", function() { return initData_(); });
+    try { var ir = initFor_(have); if (ir.same) out.initSame = ir.same; else out.init = ir.init; } catch (e) {}
     if (pl) part("status", function() { return getLatestStatus(token, pl); });
     part("pending", function() { return getMyPendingReports(token); });
     part("inbox", function() { return getInbox(token, pl); });

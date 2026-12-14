@@ -9064,5 +9064,56 @@ console.log('— December 15 (step 76): Budget planning: the budget planner asks
   BUDGET_PLAN_ON=true;
   restore();
 }
+console.log('— December 15 (step 77): the quick speed wins: the driver app shows a save at once (FAST_SAVE), keeps Aking Byahe and Sahod in its memory (KEEP_SECS), and gets the lists of the start only when they changed (INIT_SAME)');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const K77={ fast:FAST_SAVE, keep:KEEP_SECS, same:INIT_SAME, build:APP_BUILD };
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); propsStale_(); workClear_();
+    FAST_SAVE=K77.fast; KEEP_SECS=K77.keep; INIT_SAME=K77.same; APP_BUILD=K77.build; };
+  ok(FAST_SAVE===true && KEEP_SECS===60 && INIT_SAME===true && APP_BUILD>=77,
+     'as delivered: version 77; a save shows at once, Aking Byahe and Sahod are kept 60 seconds, the lists of the start are sent only when they changed');
+  { const c=APP_CHANGES.find(x=>x.v===77)||{o:[],d:[]};
+    ok(c.o.length===3 && c.d.length===3 && /^Driver app, faster/.test(c.o[0]) && /Aking Byahe and Sahod/.test(c.o[1]) && /downloaded again only when the office changed them/.test(c.o[2]) &&
+       /^Mas mabilis/.test(c.d[0]) && /naka-pila/.test(c.d[1]) && /Aking Byahe at Sahod/.test(c.d[2]), 'version 77 tells its changes: three lines on the board, three in Tagalog in the driver app'); }
+  // two drivers with a password set by hand (the log-ins of the earlier checks may have changed)
+  const mp=tab('MANPOWER'), pwc=mp.rows[0].findIndex(x=>/PORTAL PASSWORD/i.test(x)), rowOf=id=>mp.rows.findIndex(r=>up_(r[9])===id);
+  mp.rows[rowOf('2C-0003')][pwc]='plain77'; mp.rows[rowOf('2C-0002')][pwc]='plain77b';
+  const s3=loginUser('2C-0003','plain77'), s2=loginUser('2C-0002','plain77b'), tk=s3.token, pl3=s3.plate;
+  ok(!!tk && !!s2.token && !!pl3, '(two drivers logged in: ' + pl3 + ', ' + s2.plate + ')');
+  const i1=getInitialAppData(tk);
+  ok(i1.fastSave===true && i1.keepSecs===60 && /^[A-Za-z0-9]{16}$/.test(i1.v), 'the lists tell the app both switches, and carry their mark: ' + i1.v);
+  { const o=Object.assign({},i1); delete o.v; ok(initMark_(o)===i1.v, 'the mark is made from the lists themselves'); }
+  ok(getInitialAppData(s2.token).v===i1.v, 'every driver has the same lists, so the same mark');
+  const same=getInitialAppData(tk, i1.v);
+  ok(same && same.same===i1.v && Object.keys(same).join()==='same', 'asked with the mark it has, the app gets only { same }: the lists it kept stay');
+  { const o=getInitialAppData(tk,'OLDMARK123456789'); ok(o.v===i1.v && o.tripTypes.length>0 && Array.isArray(o.plates), 'with another mark (lists from before) it gets the whole lists'); }
+  const st1=getStart(tk, pl3), st2=getStart(tk, pl3, i1.v);
+  ok(st1.init && st1.init.v===i1.v && !st1.initSame, 'the start of an app without a mark (or of a page of an older version) gets the lists as before');
+  ok(!st2.init && st2.initSame===i1.v && st2.session && st2.session.user && ('status' in st2) && Array.isArray(st2.pending) && !!st2.inbox && !!st2.notifs && !!st2.pulse === !!st1.pulse,
+     'the start with the same mark has no lists (initSame), and everything else as before');
+  ok(JSON.stringify(st2).length < JSON.stringify(st1).length - 1000, 'so the answer is shorter: ' + JSON.stringify(st1).length + ' → ' + JSON.stringify(st2).length + ' characters with the made-up lists (the real ones are longer)');
+  // what the office changes in the lists gives another mark
+  const adm=officeLogin('dispatch','test-pass-1');
+  boardChassisSave(adm.token, { many:'TRL-77A' });
+  const st3=getStart(tk, pl3, i1.v);
+  ok(st3.init && !st3.initSame && st3.init.v!==i1.v && (st3.init.chassis||[]).some(x=>/TRL-77A/.test(x)), 'a chassis the office adds changes the mark: the next start brings the new lists');
+  ok(getStart(tk, pl3, st3.init.v).initSame===st3.init.v, 'and the start after it has the new mark again');
+  { const v0=getInitialAppData(tk).v; APP_BUILD=K77.build+1; const v1=getInitialAppData(tk).v; APP_BUILD=K77.build;
+    ok(v0!==v1, 'a new version gives another mark: the phone gets the new lists and sees the new version'); }
+  INIT_SAME=false;
+  { const a=getStart(tk, pl3, st3.init.v), g=getInitialAppData(tk, st3.init.v);
+    ok(!!a.init && !a.initSame && Array.isArray(g.tripTypes) && !g.same, 'INIT_SAME = false: the lists come with every start, as before'); }
+  INIT_SAME=true;
+  FAST_SAVE=false; KEEP_SECS=0;
+  { const i0=getInitialAppData(tk); ok(i0.fastSave===false && i0.keepSecs===0 && i0.v!==st3.init.v, 'FAST_SAVE = false and KEEP_SECS = 0: the app is told so (it waits for each answer and asks again for each tab, as before), and the lists have another mark'); }
+  FAST_SAVE=K77.fast; KEEP_SECS=K77.keep;
+  // a status sent twice (the tap the app was closed on is sent again at the next opening) is saved once: its qid
+  { const nx=(getLatestStatus(tk,pl3).allowed||[]).filter(x=>x!==S.OTW_PICKUP)[0]||S.STANDBY, before=tab('DRIVER STATUS').rows.length, p={ token:tk, plate:pl3, status:nx, qid:'fast77-1', at:new Date().toISOString(), lat:14.6, lon:120.97 };
+    const r1=recordStatus(Object.assign({},p)), r2=recordStatus(Object.assign({},p));
+    ok(r1.status===nx && r2.status===nx && tab('DRIVER STATUS').rows.length===before+1, 'a tap that reaches the portal twice (sent again after the app was closed) is written once'); }
+  restore();
+}
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

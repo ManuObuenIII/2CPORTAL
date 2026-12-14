@@ -6,7 +6,8 @@ window.google={script:{url:{getLocation:function(cb){ var q={}; location.search.
       // As on Apps Script: a name that ends with "_" cannot be called from the page, and while the call runs nobody is known to be looking at it.
       try{ if(/_$/.test(String(k))||typeof window[k]!=="function") throw new Error("google.script.run."+String(k)+" is not a function");
         let r; window.__webCall=true; try{ r=window[k].apply(null,a); } finally{ window.__webCall=false; }
-        ok&&ok(r===undefined?null:JSON.parse(JSON.stringify(r))); }catch(e){ console.log("SERVER ERR",k,e.message); fail&&fail(e); } },30); };
+        ok&&ok(r===undefined?null:JSON.parse(JSON.stringify(r))); }catch(e){ console.log("SERVER ERR",k,e.message); fail&&fail(e); } },(window.__slowFns&&window.__slowFns[k])||30); };
+// window.__slowFns = { recordStatus: 3000 }: a call of that function reaches the "server" only after so many milliseconds (a slow signal; update 77)
 }});})()}};
 // Older checks have the drivers start their own trips. A test page that sets window.__driverStarts before it loads gets that switch on.
 // They start deliveries too, so the list of office-only trip types is emptied, unless the page asks for the list as delivered (__driverStarts = "two").
@@ -80,3 +81,7 @@ if (!window.__oldApp) OLD_APP_WARN = false;
 if (!window.__step75) { BROKER_SHIP = false; window.__navAllOpen = true; }
 //   __step76     update step 76 (December 15): Budget planning (BUDGET_PLAN_ON), for the account types BUDGET PLANNER and FINANCE; an Admin has it too.
 if (!window.__step76) { BUDGET_PLAN_ON = false; }
+//   __step77     update step 77 (December 15): the quick speed wins of the driver app: a status tap, a chat message and a budget the driver confirms show at
+//                once and are saved in the background (FAST_SAVE); Aking Byahe and Sahod show the lists kept from the last time (KEEP_SECS).
+//                The lists of the start sent only when they changed (INIT_SAME) stays on for every check: nothing on the screen depends on it.
+if (!window.__step77) { FAST_SAVE = false; KEEP_SECS = 0; }
