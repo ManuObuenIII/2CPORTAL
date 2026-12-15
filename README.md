@@ -28,6 +28,9 @@ Since version 74 an app that is open while a new version is deployed updates its
 | 2C Board | https://manuobueniii.github.io/2CPORTAL/board/ |
 | 2C Broker | https://manuobueniii.github.io/2CPORTAL/broker/ (the brokers: sign-in with the 2C calculator account) |
 | 2C Shipper | https://manuobueniii.github.io/2CPORTAL/shipper/ (the shippers, the clients: sign-in with the account 2C gave them) |
+| 2C Portal | https://manuobueniii.github.io/2CPORTAL/login/ (one log-in for everyone: it opens the app of the account; `…/exec?page=login`) |
+
+Since version 78 the log-in of every app takes any 2C account and opens the app of that account (a driver's ID number, an office username, a broker's or shipper's email).
 
 Each page is an installable web app (manifest and service worker) with its own name and icon: on Android and on a computer, Chrome or Edge offers **Install** (the coloured bar at the top, or the install icon in the address bar); on an iPhone or iPad: Share → Add to Home Screen. Inside, the app runs full screen from Apps Script (`…/exec?pwa=1`), in a frame that may use the GPS, the camera and the microphone. Opened inside Viber or Facebook on Android, the bar offers Chrome.
 

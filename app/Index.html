@@ -407,6 +407,9 @@
     .sig-box .sig-hint { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; color:var(--muted); font-size:13px; pointer-events:none; }
     .lnk { border:0; background:none; color:var(--brand2); font:inherit; font-size:13px; font-weight:700; padding:0 0 0 8px; }
     #porTrips button b { font-size:15px; } #porTrips button span { font-size:12.5px; font-weight:500; }
+    /* update 78: one log-in for every app */
+    .li-all { font-size:12.5px; margin:-6px 0 10px; }
+    a.li-open { text-align:center; text-decoration:none; margin-top:10px; box-sizing:border-box; }
     /* LOOK-BEGIN */
     /* ================= LOOK (2026-12-05): glass, depth and motion =================
        Only how the app looks and moves. No screen, field or wording changes with it.
@@ -667,12 +670,14 @@
       <div class="logo2c login-logo" role="img" aria-label="2C Trucking"></div>
       <h2 class="center">2C Driver Portal</h2>
       <p class="muted center">Mag-log in gamit ang inyong ID number</p>
+      <p class="muted center li-all" id="liAll">Isang log-in para sa lahat: dito na rin ang opisina (username), broker at shipper (email).</p>
       <label for="liId">ID number</label>
       <input id="liId" autocomplete="username" placeholder="hal. 2C-0059" autocapitalize="characters">
       <label for="liPw">Password</label>
       <input id="liPw" type="password" autocomplete="current-password" placeholder="Unang log-in: 000000">
       <button class="btn" id="liBtn">Log in</button>
       <p class="muted center" id="liMsg"></p>
+      <a class="btn li-open" id="liOpen" href="#" target="_top" hidden></a>
       <div id="iabLogin"></div>
     </div>
   </section>
@@ -1517,10 +1522,24 @@ $("liBtn").onclick = async function() {
   var id = $("liId").value.trim(), pw = $("liPw").value;
   if (!id || !pw) { $("liMsg").textContent = "Ilagay ang ID number at password."; return; }
   this.disabled = true; $("liMsg").textContent = "Sandali lang…";
-  try { var s = await call("loginUser", id, pw); startSession(s); }
+  // update 78: one log-in for every account of 2C. A driver opens here as before; an office, broker or shipper account opens its own app.
+  try { var r = await call("portalSignIn", id, pw, "driver"); if (r && r.here === false) openedOther(r); else startSession(r && r.here ? r.r : r); }
   catch (e) { $("liMsg").textContent = e.message; }
   finally { this.disabled = false; }
 };
+function openedOther(r) {
+  var u = IN_PWA && r.pages ? r.pages : r.url, a = $("liOpen");
+  $("liPw").value = ""; $("liMsg").textContent = "Account ito ng " + r.name + ". Binubuksan ang " + r.name + "…";
+  a.hidden = !u; a.href = u || "#"; a.textContent = "Buksan ang " + r.name;
+  if (IN_PWA && r.pages) { try { window.top.postMessage({ type: "2c-go", url: r.pages }, "*"); } catch (e) {} }
+  else if (u) { try { window.open(u, "_top"); } catch (e) {} }
+}
+// …/exec?go=<code>: a driver who logged in on another app (2C Portal, 2C Board …). The code works once.
+async function goIn(code) {
+  show("loadingView");
+  try { var s = await call("portalGo", code, "driver"); app.token = ""; await startSession(s); }
+  catch (e) { if (!app.token) { show("loginView"); $("liMsg").textContent = e.message; } else show("appView"); }
+}
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
 
 async function startSession(s, pre) {
@@ -3548,6 +3567,7 @@ var IN_PWA = false;
 try {
   google.script.url.getLocation(function(loc) {
     var q = (loc && loc.parameter) || {};
+    if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) goIn(String(q.go));      // update 78
     if (!/^(1|yes|true)$/i.test(String(q.pwa || ""))) return;
     IN_PWA = true;
     try { localStorage.setItem("2c_install", "done"); } catch (e) {}
@@ -4325,7 +4345,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 77;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }

@@ -1058,7 +1058,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await z.fill('#liId','2c-0001'); await z.fill('#liPw','000000'); await z.click('#liBtn');
     await z.waitForSelector('#pwNew'); await ready();
     let cl = await calls();
-    ok(cl.join()==='getAppLink,loginUser,getStart', 'before the log-in the page asks only for its own link, and after it the app sends ONE request for everything it shows: ' + cl.join(', '));
+    ok(cl.join()==='getAppLink,portalSignIn,getStart', 'before the log-in the page asks only for its own link, and after it the app sends ONE request for everything it shows: ' + cl.join(', '));
     await z.fill('#pwNew','secret1'); await z.fill('#pwNew2','secret1'); await z.click('#pwGo');
     await z.waitForFunction(()=>!document.querySelector('#sheetRoot .sheet'));
     ok(await z.evaluate(()=>!!app.init && Array.isArray(app.pending) && !!app.bans && Array.isArray(app.repairs) && app.notifs.on===true && !!app.st), 'and has the lists, the status, the trips without report, the inbox, the truck bans, the repairs and the bell from it');
@@ -3216,6 +3216,51 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c33.close(); }
 
+  // ================= update 78: one log-in for every app =================
+  console.log('— update 78: one log-in for every app (the log-in of the driver app takes any 2C account)');
+  { const c78 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' });
+    await c78.addInitScript(()=>{ try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){}
+      window.__winOpen=[]; window.open=function(u,t){ window.__winOpen.push([String(u),String(t)]); return null; }; });
+    const d = await c78.newPage(), derrs=[];
+    d.on('pageerror', e=>derrs.push('PAGEERR '+e.message));
+    await d.route(/googleapis|gstatic|openstreetmap|drive\.google\.com|unpkg/, r=>r.abort());
+    await d.goto('file://' + path.resolve('test.html'));
+    await d.waitForSelector('#loginView:not([hidden])');
+    ok(/Isang log-in para sa lahat/.test(await d.textContent('#liAll')) && await d.isHidden('#liOpen'), 'the log-in says it is one log-in for all (office: username, broker and shipper: email)');
+    // an office account typed in the driver app
+    await d.fill('#liId','dispatch'); await d.fill('#liPw','test-pass-1'); await d.click('#liBtn');
+    await d.waitForSelector('#liOpen:not([hidden])');
+    const O = await d.evaluate(()=>({ msg:document.getElementById('liMsg').textContent, href:document.getElementById('liOpen').getAttribute('href'), txt:document.getElementById('liOpen').textContent,
+      opened:window.__winOpen.slice(), pw:document.getElementById('liPw').value, token:localStorage.getItem('2c_token'), view:!document.getElementById('loginView').hidden }));
+    ok(/^Account ito ng 2C Board\. Binubuksan ang 2C Board…$/.test(O.msg) && /\?page=board&go=[A-Za-z0-9]{40}$/.test(O.href) && O.txt==='Buksan ang 2C Board' && O.view && !O.token && O.pw==='',
+       'an office username in 2C Driver: "Account ito ng 2C Board", a button to open it, no driver session, the password cleared');
+    ok(O.opened.length===1 && O.opened[0][0]===O.href && O.opened[0][1]==='_top', 'and 2C Board is opened at once in the same window (the button stays for a browser that refuses)');
+    await d.screenshot({ path:'shots/d139-one-login-office-in-driver-app.png' });
+    // inside the installed app: the GitHub page of 2C Board, asked of the page around the app
+    await d.evaluate(()=>{ IN_PWA=true; window.__posted=[]; window.top.postMessage=function(m){ window.__posted.push(m); }; window.__winOpen=[]; });
+    await d.fill('#liId','dispatch'); await d.fill('#liPw','test-pass-1'); await d.click('#liBtn');
+    await d.waitForFunction(()=>window.__posted.length===1);
+    const P = await d.evaluate(()=>({ p:window.__posted[0], href:document.getElementById('liOpen').getAttribute('href'), opened:window.__winOpen.length }));
+    ok(P.p.type==='2c-go' && /^https:\/\/manuobueniii\.github\.io\/2CPORTAL\/board\/\?go=[A-Za-z0-9]{40}$/.test(P.p.url) && P.href===P.p.url && P.opened===0, 'inside the installed app: the page of the installed 2C Board on GitHub, asked of the page around the app');
+    await d.evaluate(()=>{ IN_PWA=false; });
+    // a driver who logged in on another app arrives with the one-time code
+    const code = await d.evaluate(()=>portalSignIn('2c-0001','000000','board').go);
+    await d.evaluate((c)=>goIn(c), code);
+    await d.waitForSelector('#appView:not([hidden])');
+    await d.waitForSelector('#pwNew');
+    ok(await d.evaluate(()=>app.user && app.user.idNo==='2C-0001' && localStorage.getItem('2c_token')===app.token), 'a driver with the code of another app: logged in here, and asked to choose a password as at a first log-in');
+    await d.fill('#pwNew','secret78'); await d.fill('#pwNew2','secret78'); await d.click('#pwGo');
+    await d.waitForFunction(()=>!document.querySelector('#sheetRoot .sheet'));
+    // the code works once
+    await d.evaluate(()=>{ localStorage.removeItem('2c_token'); app.token=''; show('loginView'); document.getElementById('liMsg').textContent=''; });
+    await d.evaluate((c)=>goIn(c), code);
+    await d.waitForFunction(()=>/Nag-expire na ang pag-log in/.test(document.getElementById('liMsg').textContent));
+    ok(await d.isVisible('#loginView'), 'the same code a second time: "Nag-expire na ang pag-log in", and the log-in screen');
+    // a driver in the driver app: as before
+    await d.fill('#liId','2C-0001'); await d.fill('#liPw','secret78'); await d.click('#liBtn'); await d.waitForSelector('#appView:not([hidden])');
+    ok(await d.evaluate(()=>app.user.idNo==='2C-0001'), 'a driver logs in as before');
+    ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
+    await c78.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });

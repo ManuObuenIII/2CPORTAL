@@ -17,7 +17,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const ctx = await b.newContext({ reducedMotion:'reduce', viewport:{width:1366,height:860}, timezoneId:'Asia/Manila', geolocation:{latitude:14.7561,longitude:121.0449}, permissions:['microphone','camera','geolocation'] }); await clockBack(ctx);
   await ctx.addInitScript(()=>{ window.__driverStarts = true; window.__dispatchChat = true; });      // the seed below has the drivers start their own trips; the details of a trip go to the driver's chat, as delivered
   const p = await ctx.newPage();
-  const errs=[]; p.on('pageerror', e=>errs.push('PAGEERR '+e.message)); p.on('console', m=>{ if(/ERR/.test(m.text()) && !/Failed to load resource|SERVER ERR officeLogin Wrong|SERVER ERR boardBillingReady Choose the client|SERVER ERR boardPayrollMark Say what|SERVER ERR boardDecideWithdrawal Say why|SERVER ERR boardResendRepair MyMekaniko: Unit not found|SERVER ERR boardDepotSave The Tala yard|SERVER ERR boardCreateDispatch A 2×20 return carries two containers|SERVER ERR boardRateSave 2 × 20ft is for empties returned from the Tala yard|SERVER ERR boardCreateDispatch Where is the pickup\?|SERVER ERR boardCreateDispatch \w+ is no longer on the list of available shipments/.test(m.text())) errs.push(m.text()); });
+  const errs=[]; p.on('pageerror', e=>errs.push('PAGEERR '+e.message)); p.on('console', m=>{ if(/ERR/.test(m.text()) && !/Failed to load resource|SERVER ERR officeLogin Wrong|SERVER ERR portalSignIn Wrong username|SERVER ERR boardBillingReady Choose the client|SERVER ERR boardPayrollMark Say what|SERVER ERR boardDecideWithdrawal Say why|SERVER ERR boardResendRepair MyMekaniko: Unit not found|SERVER ERR boardDepotSave The Tala yard|SERVER ERR boardCreateDispatch A 2×20 return carries two containers|SERVER ERR boardRateSave 2 × 20ft is for empties returned from the Tala yard|SERVER ERR boardCreateDispatch Where is the pickup\?|SERVER ERR boardCreateDispatch \w+ is no longer on the list of available shipments/.test(m.text())) errs.push(m.text()); });
   p.on('dialog', d=>{ console.log('DIALOG', d.message()); d.accept(); });
   const online = process.env.MAP === '1';
   const LF = path.resolve('leaflet');
@@ -5511,7 +5511,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const cards = await t.$$eval('#list .c', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     ok((await t.textContent('#who'))==='SAMPLE BROKER C · 2C Crystal Trucking' && cards.length===1 && /^MSKU6410013/.test(cards[0]) && await t.isVisible('#out') && await t.isHidden('#sign'),
        'signed in: the containers of the broker\'s clients, with Sign out: ' + cards.join(' / '));
-    ok(await t.evaluate(()=>!!localStorage.getItem('2c_btok') && window.__calls.join()==='brokerSignIn,brokerSignIn,brokerTrackData'), 'the phone keeps the sign-in, and the page asked only for the sign-in and the list');
+    ok(await t.evaluate(()=>!!localStorage.getItem('2c_btok') && window.__calls.join()==='portalSignIn,portalSignIn,brokerTrackData'), 'the phone keeps the sign-in, and the page asked only for the sign-in and the list');
     await t.screenshot({path:'shots/b168-broker-containers.png'});
     await t.reload(); await t.waitForSelector('#list .c');
     ok(await t.isHidden('#sign'), 'opening the page again on the same phone needs no new sign-in');
@@ -6475,6 +6475,49 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c76.close(); }
 
+  // ================= update 78: one log-in for every app =================
+  console.log('— update 78: one log-in for every app (the board takes any 2C account; the page 2C Portal)');
+  { const fs = require('fs'); const c78 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1280,height:860}, timezoneId:'Asia/Manila' }); await clockBack(c78);
+    await c78.addInitScript(()=>{ window.__winOpen=[]; window.open=function(u,t){ window.__winOpen.push([String(u),String(t)]); return null; }; });
+    const s = await c78.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message));
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    ok(/One log-in for all of 2C/.test(await s.textContent('#liAll')), 'the log-in of the board says drivers, brokers and shippers can log in there too');
+    await s.fill('#liUser','2C-0002'); await s.fill('#liPw','000000'); await s.click('#liBtn');
+    await s.waitForSelector('#liOpen:not([hidden])');
+    const O = await s.evaluate(()=>({ msg:document.getElementById('liMsg').textContent, href:document.getElementById('liOpen').getAttribute('href'), txt:document.getElementById('liOpen').textContent, opened:window.__winOpen.slice(), tok:localStorage.getItem('2c_office_token') }));
+    ok(O.msg==='This is a 2C Driver account. Opening 2C Driver…' && /\/exec\?go=[A-Za-z0-9]{40}$/.test(O.href) && O.txt==='Open 2C Driver' && !O.tok && O.opened.length===1 && O.opened[0][0]===O.href && O.opened[0][1]==='_top',
+       'a driver\'s ID number on the board: "This is a 2C Driver account", 2C Driver opened in the same window, a button for a browser that refuses; no board session');
+    await s.screenshot({ path:'shots/b211-one-login-driver-on-board.png' });
+    await s.fill('#liUser','2C-0002'); await s.fill('#liPw','wrong-one'); await s.click('#liBtn');
+    await s.waitForFunction(()=>/Mali ang ID number o password/.test(document.getElementById('liMsg').textContent));
+    ok(true, 'a driver\'s ID number with a wrong password: refused');
+    // an office account that logged in on another app arrives with the code
+    const code = await s.evaluate(()=>portalSignIn('dispatch','test-pass-1','login').go);
+    await s.evaluate((c)=>liGo(c), code);
+    await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    ok(await s.evaluate(()=>!!B.token && localStorage.getItem('2c_office_token')===B.token && officeCtx_(B.token).user==='dispatch'), 'an office account with the code of 2C Portal: the board opens, logged in');
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    // the page 2C Portal (?page=login), with the server of this page
+    const html = await s.evaluate(()=>loginPage_(false));
+    fs.writeFileSync('logintest78.html', html.replace('<script>', '<script>window.google={script:{run:(function mk(ok,fail){ return new Proxy({},{get(_,k){ if(k==="withSuccessHandler")return f=>mk(f,fail); if(k==="withFailureHandler")return f=>mk(ok,f); return function(){ const a=[].slice.call(arguments); window.__ask(k,a).then(r=>{ if(r.e) fail&&fail(new Error(r.e)); else ok&&ok(r.v); }); }; }}); })()}};window.open=function(u,t){window.__winOpen=[u,t]};</script><script>'));
+    const L = await c78.newPage();
+    await L.exposeFunction('__ask', async (k,a)=>{ try { return { v: await s.evaluate(([k,a])=>window[k].apply(null,a), [k,a]) }; } catch(e) { return { e: String(e.message).split('\n')[0].replace(/^.*?Error: /,'') }; } });
+    await L.goto('file://' + path.resolve('logintest78.html'));
+    ok(await L.isVisible('#uId') && await L.isVisible('#uPw') && /One log-in for every 2C account/.test(await L.textContent('.sub')), '2C Portal: one field for the ID number, username or email, and the password');
+    await L.screenshot({ path:'shots/b212-2c-portal-login.png' });
+    await L.fill('#uId','nobody'); await L.fill('#uPw','x'); await L.click('#uGo');
+    await L.waitForFunction(()=>/Wrong ID number, username, email or password/.test(document.getElementById('uErr').textContent));
+    ok(true, '2C Portal: an id nobody has is refused');
+    await L.fill('#uId','planner1'); await L.fill('#uPw','test-pass-2'); await L.click('#uGo');
+    await L.waitForSelector('#gone:not([hidden])');
+    const G = await L.evaluate(()=>({ t:document.getElementById('goneT').textContent, href:document.getElementById('goneA').getAttribute('href'), op:window.__winOpen }));
+    ok(G.t==='Opening 2C Board…' && /\?page=board&go=[A-Za-z0-9]{40}$/.test(G.href) && G.op && G.op[0]===G.href && G.op[1]==='_top', '2C Portal: an office account opens 2C Board');
+    await L.screenshot({ path:'shots/b213-2c-portal-opening-board.png' });
+    fs.unlinkSync('logintest78.html');
+    await c78.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });
