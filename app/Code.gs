@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 77;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 78;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 78, date: "Dec 15, 2026",
+    o: ["One log-in for every app: the log-in of 2C Driver, 2C Board, 2C Broker and 2C Shipper takes any 2C account (a driver's ID number, an office username, a broker's or shipper's email) and opens the app of that account.",
+        "New page 2C Portal (…/exec?page=login, and the installable app on GitHub): one log-in for everyone, for the link that goes to all."],
+    d: ["Isang log-in para sa lahat: kahit saang 2C app mag-log in, bubuksan ang app ng account mo. Ang driver ay ID number at password pa rin."] },
   { v: 77, date: "Dec 15, 2026",
     o: ["Driver app, faster: a status tap, a chat message and a budget the driver confirms show on the phone at once and are saved in the background. If the portal refuses one, the phone goes back and says why; without signal it waits on the phone as before.",
         "Driver app: Aking Byahe and Sahod show at once what the app kept from the last time, and ask the portal again only after a minute. Fewer requests from the phones keep the portal quicker for everyone.",
@@ -1538,9 +1542,17 @@ function appIconUrl_(board) {
 }
 // …/exec → driver app · …/exec?page=board → office board (can be linked or put in an iframe on the admin site)
 function doGet(e) {
+  var pwa1 = !!(e && e.parameter && /^(1|yes|true)$/i.test(String(e.parameter.pwa || "")));
+  if (e && e.parameter && /^login$/i.test(String(e.parameter.page || ""))) {      // update 78: one log-in for every app
+    var lout = HtmlService.createHtmlOutput(loginPage_(pwa1)).setTitle(APP_NAME_PORTAL)
+        .addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    try { lout.addMetaTag("apple-mobile-web-app-title", APP_NAME_PORTAL); } catch (x) {}
+    try { if (/^https:\/\//i.test(APP_ICON_BASE)) lout.setFaviconUrl(APP_ICON_BASE.replace(/\/?$/, "/") + "2c-portal-192.png"); } catch (x) {}
+    return lout;
+  }
   if (e && e.parameter && /^track$/i.test(String(e.parameter.page || ""))) {
     var as = trackAs_(e.parameter.as), tname = as === "BROKER" ? APP_NAME_BROKER : as === "SHIPPER" ? APP_NAME_SHIPPER : "2C Container tracking";
-    var tout = HtmlService.createHtmlOutput(trackPage_(e.parameter.k, as)).setTitle(tname)
+    var tout = HtmlService.createHtmlOutput(trackPage_(e.parameter.k, as, { go: e.parameter.go, pwa: pwa1 })).setTitle(tname)
         .addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     if (as) {      // update 72: 2C Broker / 2C Shipper
       try { tout.addMetaTag("apple-mobile-web-app-title", tname); } catch (x) {}
@@ -2138,6 +2150,151 @@ function changePassword(token, currentPassword, newPassword) {
     logDriver_(name, "", "ACCOUNT", temp ? "Set their own password in place of the first one" : "Changed their password");
     return { ok: true };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* One log-in for every app (update 78)                               */
+/* ------------------------------------------------------------------ */
+/* MANU, December 15: "I want a unified log-in". Every log-in screen (2C Driver, 2C Board, 2C Broker, 2C Shipper) and the new page
+   …/exec?page=login ("2C Portal") take any account of 2C:
+    · a driver: the ID number (2C-0059) or the email of MANPOWER, with the portal password;
+    · the office: the username of the admin site (the USERNAME tab), or its email when that tab has an email column;
+    · a broker, a shipper (client) or a user they added: the email and password of 2C Broker / 2C Shipper.
+   portalSignIn finds which account it is. An account of the app it was typed in opens there, as before. Any other account opens its own app:
+   the portal keeps the log-in under a one-time code for GO_SECS seconds, and the page opens the other app with ?go=<code>, which signs in
+   with that code once (portalGo). Each kind of account keeps its own password, its own wrong-try count and its own rules.
+   UNIFIED_LOGIN = false: each app takes its own accounts only, as before (the page ?page=login then says it is off). */
+var UNIFIED_LOGIN = true;
+var GO_SECS = 120;                        // how long the one-time code of a log-in that opens another app is good (seconds)
+var APP_NAME_PORTAL = "2C Portal";        // the name of the page ?page=login
+
+function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) ? v : "login"; }
+function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
+// The Apps Script address of an app ("" when the portal does not know its own link)
+function portalUrl_(app) {
+  var u = appUrl_();
+  if (!u) return "";
+  return u + ({ driver: "", board: "?page=board", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
+}
+// Its page on GitHub (the installed app), or ""
+function portalPagesUrl_(app) {
+  var base = /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") : "";
+  return base && /^(driver|board|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
+}
+// Does an account of app open on the page here? (the tracking page without as= takes brokers and shippers alike)
+function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")); }
+function portalMsg_(here, what) {
+  var tl = here === "driver";
+  if (what === "empty") return tl ? "Ilagay ang ID number at password." : here === "board" ? "Enter your username and password." : here === "login" ? "Enter your ID number, username or email, and your password." : "Enter your email and password.";
+  if (what === "wrong") return tl ? "Mali ang ID number o password." : here === "board" ? "Wrong username or password." : here === "login" ? "Wrong ID number, username, email or password." : "Wrong email or password.";
+  if (what === "many") return tl ? "Sobrang daming maling subok. Maghintay ng 15 minuto." : "Too many wrong tries. Wait 15 minutes.";
+  if (what === "gone") return tl ? "Nag-expire na ang pag-log in. Mag-log in ulit." : "Session expired. Please log in again.";
+  return "";
+}
+// The accounts the typed id names, in the order this app tries them: [{ kind: "driver" | "board" | "track", id }]
+function portalKinds_(id, here) {
+  var s = clean_(id), low = s.toLowerCase(), email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? low : "", key = normKey_(s), drv = "", off = "";
+  try { loadManpower_(db_()).people.forEach(function(p) {
+    if (!drv && DRIVER_POSITION_RE.test(p.position) && p.idNo && ((key && normKey_(p.idNo) === key) || (email && clean_(p.email).toLowerCase() === email))) drv = p.idNo; }); } catch (e) {}
+  try { officeUsers_().forEach(function(x) { if (!off && (x.user.toLowerCase() === low || (email && x.email && x.email.toLowerCase() === email))) off = x.user; }); } catch (e) {}
+  var have = { driver: drv, board: off, track: email && TRACK_ON && (brokerLoginOn_() || CLIENT_LOGIN) ? email : "" };
+  var order = here === "board" ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
+  return order.filter(function(k) { return !!have[k]; }).map(function(k) { return { kind: k, id: have[k] }; });
+}
+// The app of an account the tracking sign-in answered (a broker, a shipper, or a user one of them added)
+function portalTrackApp_(r, email) {
+  if (r && r.change) {
+    if (r.change === "CLIENT") return "shipper";
+    if (r.change === "TEAM") { var tm = teamOf_(email); return tm && tm.kind === "CLIENT" ? "shipper" : "broker"; }
+    return "broker";
+  }
+  return r && r.kind === "CLIENT" ? "shipper" : "broker";
+}
+// The answer of a log-in: { here: true, app, r } when it opens on this page (r = what the app's own log-in gives), else the one-time code of the other app
+function portalOut_(app, r, here, keep) {
+  if (portalFits_(app, here)) return { here: true, app: app, r: r };
+  var code = (Utilities.getUuid() + Utilities.getUuid()).replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+  CacheService.getScriptCache().put("2c_go_" + code, JSON.stringify({ app: app, r: keep || r }), Math.max(30, Math.min(600, Number(GO_SECS) || 120)));
+  var url = portalUrl_(app), pg = portalPagesUrl_(app);
+  return { here: false, app: app, name: portalAppName_(app), go: code,
+    url: url ? url + (url.indexOf("?") < 0 ? "?" : "&") + "go=" + code : "", pages: pg ? pg + "?go=" + code : "" };
+}
+// The log-in of every app. here: "driver", "board", "broker", "shipper", "track" (the tracking page without as=) or "login" (the page ?page=login).
+function portalSignIn(id, password, here) {
+  here = portalHere_(here);
+  var s = clean_(id), pw = String(password == null ? "" : password);
+  if (!s || !pw) throw new Error(portalMsg_(here, "empty"));
+  var as = here === "broker" ? "BROKER" : here === "shipper" ? "SHIPPER" : "";
+  if (!UNIFIED_LOGIN) {      // as before: each app its own accounts
+    if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
+    if (here === "board") return { here: true, app: "board", r: officeLogin(s, pw) };
+    if (here === "login") throw new Error("The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.");
+    return { here: true, app: here, r: brokerSignIn(s, pw, as) };
+  }
+  var fk = "portal_" + normKey_(s);
+  if (loginFails_(fk, 0) >= MAX_LOGIN_FAILS * 2) throw new Error(portalMsg_(here, "many"));
+  var kinds = portalKinds_(s, here), first = null;
+  for (var i = 0; i < kinds.length; i++) {
+    var k = kinds[i];
+    try {
+      if (k.kind === "driver") return portalOut_("driver", loginUser(k.id, pw), here);
+      if (k.kind === "board") return portalOut_("board", officeLogin(k.id, pw), here);
+      var tr = brokerSignIn(k.id, pw, ""), app = portalTrackApp_(tr, k.id);
+      // a first password chosen on the other page: that page needs the email and the password typed, once, to ask for the new one
+      return portalOut_(app, tr, here, tr && tr.change ? { ok: true, change: tr.change, email: k.id, p: pw } : null);
+    } catch (e) { if (!first) first = e; }
+  }
+  if (first) { loginFails_(fk, 1); throw first; }
+  // no account has this id: the app's own log-in answers, as before (its wrong-try count, the shared password of the board)
+  if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
+  if (here === "board") return { here: true, app: "board", r: officeLogin(s, pw) };
+  if (here === "login" && prop_("BOARD_PASSWORD") && !/@/.test(s)) return portalOut_("board", officeLogin(s, pw), here);
+  if (here !== "login" && /@/.test(s)) return { here: true, app: here, r: brokerSignIn(s, pw, as) };
+  loginFails_(fk, 1);
+  throw new Error(portalMsg_(here, "wrong"));
+}
+// The other app signs in with the one-time code (…?go=<code>): what its own log-in gives. The code works once, on the app it was made for.
+function portalGo(code, here) {
+  here = portalHere_(here);
+  var c = String(code == null ? "" : code), cache = CacheService.getScriptCache(), raw = null, g = null;
+  if (!/^[A-Za-z0-9]{24,64}$/.test(c)) throw new Error(portalMsg_(here, "gone"));
+  try { raw = cache.get("2c_go_" + c); g = raw ? JSON.parse(raw) : null; } catch (e) { g = null; }
+  if (!g || !g.r || !portalFits_(g.app, here)) throw new Error(portalMsg_(here, "gone"));
+  cache.remove("2c_go_" + c);
+  return g.r;
+}
+// The page …/exec?page=login: one log-in for every account of 2C. It signs in and opens the app of the account.
+function loginPage_(pwa) {
+  var logo = "";
+  try { logo = logoDataUri_(); } catch (e) {}
+  return '<!DOCTYPE html><html lang="en"><head><base target="_top"><meta charset="utf-8"><title>' + APP_NAME_PORTAL + '</title><style>' +
+    '*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a;font-size:15px;line-height:1.4;' +
+    'background:radial-gradient(520px 420px at 8% 4%,rgba(248,113,113,.55),transparent 62%),radial-gradient(560px 520px at 108% 30%,rgba(127,29,29,.45),transparent 66%),#f7f5f5;display:flex;align-items:center;justify-content:center;padding:18px}' +
+    '.box{background:#fff;border-radius:20px;box-shadow:0 12px 40px rgba(15,23,42,.16);padding:24px 22px;width:100%;max-width:400px}' +
+    '.lg{display:block;width:150px;height:auto;margin:0 auto 6px}.b2{width:64px;height:64px;border-radius:16px;background:#d71920;color:#fff;font-weight:900;font-size:26px;display:grid;place-items:center;margin:0 auto 8px}' +
+    'h1{font-size:21px;margin:4px 0 2px;text-align:center}.sub{margin:0 0 14px;text-align:center;color:#475569;font-size:13.5px}' +
+    'label{display:block;font-weight:700;font-size:13px;margin:0 0 4px;color:#334155}input{width:100%;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;font:inherit;margin-bottom:12px;background:#fff}' +
+    'input:focus{outline:2px solid #fecaca;border-color:#d71920}button,.go{display:block;width:100%;border:0;border-radius:12px;padding:13px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer;text-align:center;text-decoration:none}' +
+    'button:disabled{opacity:.6}.er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;text-align:center;overflow-wrap:anywhere}' +
+    '.who{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid #f1f5f9;font-size:12.5px;color:#475569}.who b{color:#0f172a}' +
+    '#gone{text-align:center}#gone p{margin:6px 0 14px;color:#475569}' +
+    '</style></head><body><main class="box">' + (logo ? '<img class="lg" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b2">2C</div>') +
+    '<h1>' + APP_NAME_PORTAL + '</h1><p class="sub">One log-in for every 2C account · Isang log-in para sa lahat</p>' +
+    (UNIFIED_LOGIN
+      ? '<div id="form"><label for="uId">ID number, username or email</label><input id="uId" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="2C-0059 · username · name@email.com">' +
+        '<label for="uPw">Password</label><input id="uPw" type="password" autocomplete="current-password" placeholder="Password">' +
+        '<button type="button" id="uGo">Log in</button><div class="er" id="uErr" role="alert"></div>' +
+        '<div class="who"><b>Driver</b><span>ID number (first log-in: 000000)</span><b>Office</b><span>username of the admin site</span><b>Broker</b><span>email of 2C Broker</span><b>Shipper</b><span>email that 2C gave you</span></div></div>' +
+        '<div id="gone" hidden><p id="goneT"></p><a class="go" id="goneA" href="#" target="_top">Open</a></div>'
+      : '<p class="er">The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.</p>') +
+    '</main><script>var PWA=' + (pwa ? 'true' : 'false') + ';function $(i){return document.getElementById(i)}' +
+    'function opened(r){var u=PWA&&r.pages?r.pages:r.url;$("form").hidden=true;$("gone").hidden=false;$("goneT").textContent="Opening "+r.name+"…";$("goneA").textContent="Open "+r.name;$("goneA").href=u||"#";' +
+    'if(PWA&&r.pages){try{window.top.postMessage({type:"2c-go",url:r.pages},"*")}catch(x){}}else if(u){try{window.open(u,"_top")}catch(x){}}}' +
+    'function go(){var i=$("uId").value.trim(),p=$("uPw").value;if(!i||!p){$("uErr").textContent="Enter your ID number, username or email, and your password.";return}$("uGo").disabled=true;$("uErr").textContent="One moment…";' +
+    'google.script.run.withSuccessHandler(function(r){$("uGo").disabled=false;$("uErr").textContent="";$("uPw").value="";opened(r)})' +
+    '.withFailureHandler(function(e){$("uGo").disabled=false;$("uErr").textContent=String(e&&e.message||"Could not log in.").split("\\n")[0].replace(/^.*?Error: /,"")}).portalSignIn(i,p,"login")}' +
+    'if($("uGo")){$("uGo").onclick=go;$("uPw").addEventListener("keydown",function(e){if(e.key==="Enter")go()});$("uId").addEventListener("keydown",function(e){if(e.key==="Enter")$("uPw").focus()})}' +
+    '<\/script></body></html>';
 }
 
 /* ------------------------------------------------------------------ */
@@ -5796,14 +5953,17 @@ var BS_CSS = ".bs-tiles{grid-template-columns:repeat(auto-fill,minmax(118px,1fr)
 
 var TRACK_ACCT_CSS = ".tmpn{background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.tabs button{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;color:#475569;box-shadow:0 2px 8px rgba(15,23,42,.06);cursor:pointer;white-space:nowrap}.tabs button.on{background:#d71920;color:#fff}.act{border:0;border-radius:10px;padding:9px 14px;background:#d71920;color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:10px}.pill.red{background:#fee2e2;color:#991b1b}.pill.sent{background:#e2e8f0;color:#334155}.amt{font-weight:800;font-size:17px;margin-top:6px}.stop{margin-top:8px;color:#991b1b;font-weight:600;font-size:13.5px}.okm{background:#ecfdf5;color:#065f46;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;overflow-wrap:anywhere}.h3{font-size:15px;margin:16px 0 8px}.hist{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(15,23,42,.06);overflow:hidden;margin-bottom:10px}.hist .hr{display:flex;gap:10px;padding:10px 14px;border-top:1px solid #f1f5f9;font-size:13.5px}.hist .hr:first-child{border-top:0}.hist .grow{flex:1;min-width:0;overflow-wrap:anywhere}.hist .m{font-weight:700;white-space:nowrap}.hist .m.plus{color:#065f46}.dt label{display:block;font-size:13px;color:#475569;margin:4px 0;font-weight:600}.dt .go{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.dt .go:disabled{opacity:.6}.dt .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}.dt p.r{margin:6px 0 12px}.dt table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.dt td,.dt th{padding:6px 4px;border-top:1px solid #f1f5f9;text-align:left;vertical-align:top;overflow-wrap:anywhere}.dt td.n,.dt th.n{text-align:right;white-space:nowrap}#acct .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#acct .tile{min-width:0;overflow-wrap:anywhere}#acct .tile b{font-size:18px}";
 var TRACK_ACCT_JS = "var A=null,TAB=\"c\",AT=null,FL=\"\",CE=\"\",CP=\"\",CK=\"CLIENT\",PWM=\"\";\nfunction em(er,d){return String(er&&er.message||d).split(\"\\n\")[0].replace(/^.*?Error: /,\"\")}\nfunction peso(n){n=Number(n)||0;return(n<0?\"\u2212\":\"\")+\"\u20b1\"+Math.abs(n).toLocaleString(\"en-PH\",{minimumFractionDigits:2,maximumFractionDigits:2})}\n/* the first sign-in of a client: the password from 2C works once, to choose their own */\nfunction chg(e,p,k){CE=e;CP=p;CK=k===\"BROKER\"||k===\"TEAM\"?k:\"CLIENT\";$(\"sign\").hidden=true;$(\"chg\").hidden=false;$(\"cErr\").textContent=\"\";$(\"bN\").value=\"\";$(\"bN2\").value=\"\";var t=$(\"chgT\");if(t)t.textContent=CK===\"BROKER\"?\"You signed in with a temporary password. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"TEAM\"?\"The temporary password in your email works once. Choose your own, of at least 8 characters.\":\"The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.\";$(\"bN\").focus()}\nfunction setPw(){var a=$(\"bN\").value,b=$(\"bN2\").value;if(a.length<8){$(\"cErr\").textContent=\"Choose a password of at least 8 characters.\";return}\nif(a!==b){$(\"cErr\").textContent=\"The two passwords are not the same.\";return}\n$(\"bSet\").disabled=true;$(\"cErr\").textContent=\"Saving\u2026\";\ngoogle.script.run.withSuccessHandler(function(r){$(\"bSet\").disabled=false;$(\"bN\").value=\"\";$(\"bN2\").value=\"\";$(\"bP\").value=\"\";CP=\"\";TOK=r.token;try{localStorage.setItem(TK,TOK);localStorage.removeItem(\"2c_btemp\")}catch(x){}PWM=\"Your new password is saved.\"+(r.emailed?\" We sent you an email that it was changed.\":\"\");setTimeout(function(){PWM=\"\";pwNote()},20000);\n$(\"chg\").hidden=true;off(\"Reading your containers\u2026\");load()}).withFailureHandler(function(er){$(\"bSet\").disabled=false;$(\"cErr\").textContent=em(er,\"Could not save.\")})[CK===\"BROKER\"?\"brokerNewPassword\":CK===\"TEAM\"?\"teamNewPassword\":\"clientNewPassword\"](CE,CP,a)}\nif($(\"bSet\")){$(\"bSet\").onclick=setPw;$(\"bN2\").addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")setPw()})}\n/* a broker signed in: Containers, Billing, CY charges, E-wallet */\nvar _draw=draw;draw=function(){_draw();tmpNote();pwNote();acctShow()};\nfunction pwNote(){var n=$(\"pwOk\");if(!n)return;n.hidden=!PWM||!D||!D.ok;n.textContent=PWM}\nfunction tmpNote(){var n=$(\"tmpNote\");if(!n)return;var on=false;try{on=!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"&&localStorage.getItem(\"2c_btemp\")===\"1\"}catch(x){}n.hidden=!on}\nvar _sf=signForm;signForm=function(t){A=null;PWM=\"\";try{localStorage.removeItem(\"2c_btemp\")}catch(x){}if($(\"tmpNote\"))$(\"tmpNote\").hidden=true;TAB=\"c\";FL=\"\";if($(\"chg\"))$(\"chg\").hidden=true;if($(\"tabs\")){$(\"tabs\").hidden=true;$(\"acct\").hidden=true}_sf(t)};\nfunction isB(){return BA&&!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"}\nfunction acctShow(){var tb=$(\"tabs\");if(!tb)return;if(!isB()){tb.hidden=true;$(\"acct\").hidden=true;return}tb.hidden=false;\nArray.prototype.forEach.call(tb.querySelectorAll(\"button\"),function(b){var on=b.getAttribute(\"data-t\")===TAB;b.className=on?\"on\":\"\";b.setAttribute(\"aria-selected\",on?\"true\":\"false\")});\nif(!A||Date.now()-A._t>120000)loadAcct();\nif(TAB===\"c\"){$(\"acct\").hidden=true;return}\n$(\"tiles\").hidden=true;$(\"find\").hidden=true;$(\"list\").innerHTML=\"\";$(\"msg\").hidden=true;$(\"foot\").textContent=\"\";$(\"acct\").hidden=false;renderAcct()}\nfunction loadAcct(){if(AT)return;AT=1;google.script.run.withSuccessHandler(function(a){AT=null;A=a;A._t=Date.now();badge();if(TAB!==\"c\")renderAcct()})\n.withFailureHandler(function(e){AT=null;if(/Session expired/.test(em(e,\"\")))return;if(TAB!==\"c\"&&!A)$(\"acct\").innerHTML='<div class=\"msg\">'+esc(em(e,\"Your account could not be read just now.\"))+\"<\/div>\"}).brokerAccount(TOK)}\nfunction badge(){var b=document.querySelector('#tabs [data-t=\"b\"]'),y=document.querySelector('#tabs [data-t=\"y\"]');if(!A||!b)return;\nb.textContent=\"Billing\"+(A.billing&&A.billing.count?\" (\"+A.billing.count+\")\":\"\");y.textContent=\"CY charges\"+(A.cy&&A.cy.stopped?\" (!)\":\"\")}\nfunction tiles(x){return'<div class=\"tiles\">'+x.map(function(t){return'<div class=\"tile\"><b>'+t[0]+\"<\/b>\"+esc(t[1])+\"<\/div>\"}).join(\"\")+\"<\/div>\"}\nfunction renderAcct(){if(TAB===\"s\"&&window.shipView){window.shipView($(\"acct\"));return}if(TAB===\"u\"&&window.teamView){window.teamView($(\"acct\"));return}var a=A,h=\"\";if(!a){$(\"acct\").innerHTML='<div class=\"msg\">Reading your account\u2026<\/div>';return}\nif(FL)h+='<div class=\"okm\" role=\"status\">'+esc(FL)+\"<\/div>\";\nif(TAB===\"b\")h+=billHtml(a);else if(TAB===\"y\")h+=cyHtml(a);else h+=walletHtml(a);\nh+='<p class=\"foot\">Read '+esc(a.at)+\". The history goes back \"+a.days+\" days.<\/p>\";$(\"acct\").innerHTML=h}\nfunction billHtml(a){var b=a.billing;if(!b)return'<div class=\"msg\">Billing is not open on this page yet.<\/div>';\nvar h=tiles([[peso(b.unpaid),\"Balance to pay\"],[peso(b.overdue),\"Overdue\"],[esc(b.next||\"\u2014\"),\"Next due date\"]]);\nif(!b.list.length)h+='<div class=\"msg\">No statement of account yet.<\/div>';\nh+=b.list.map(function(x,i){var st=x.paid?[\"PAID\",\"s5\"]:x.sent?[\"PAYMENT SENT\",\"sent\"]:x.overdue?[\"OVERDUE\",\"red\"]:[\"TO PAY\",\"s0\"];\nreturn'<div class=\"c\"><div class=\"top\"><button type=\"button\" class=\"no\" data-st=\"'+esc(x.no)+'\" title=\"See the moves of this statement\">'+esc(x.no)+'<\/button><span class=\"pill '+st[1]+'\">'+st[0]+\"<\/span><\/div>\"+\n'<div class=\"amt\">'+peso(x.total)+'<\/div><div class=\"r\">'+esc(x.client)+\" \u00b7 \"+x.count+\" move\"+(x.count===1?\"\":\"s\")+(x.period?\" \u00b7 \"+esc(x.period):\"\")+\"<\/div>\"+\n'<div class=\"r\">'+(x.paid?\"Paid \"+esc(x.paidOn):\"Statement of \"+esc(x.date)+\" \u00b7 due \"+esc(x.due))+\"<\/div>\"+\n(x.sent?'<div class=\"r\">You sent '+peso(x.sent.amount)+\" on \"+esc(x.sent.at)+\" (ref \"+esc(x.sent.ref)+\"). 2C Crystal Trucking will confirm it.<\/div>\":\"\")+\n(!x.paid&&!x.sent?'<button type=\"button\" class=\"act\" data-pay=\"'+i+'\">Send proof of payment<\/button>':\"\")+\"<\/div>\"}).join(\"\");\nif(a.sent&&a.sent.length)h+='<h3 class=\"h3\">Payments you sent<\/h3><div class=\"hist\">'+a.sent.map(function(p){\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(p.no)+\"<\/b> \u00b7 ref \"+esc(p.ref)+'<div class=\"r\">'+esc(p.at)+\" \u00b7 \"+(p.status===\"CONFIRMED\"?\"confirmed\":p.status===\"REJECTED\"?\"not accepted: \"+esc(p.note):\"waiting for confirmation\")+'<\/div><\/div><div class=\"m\">'+peso(p.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction itemsText(x){return x.items.map(function(i){return esc(i.label)+\" \"+(i.perDay?i.n+\" \u00d7 \"+peso(i.each)+\" = \":\"\")+peso(i.amount)}).join(\" \u00b7 \")}\nfunction cyHtml(a){var y=a.cy;if(!y)return'<div class=\"msg\">CY charges are not open on this page yet.<\/div>';\nvar h=tiles([[peso(y.payable),\"To pay now, in the yard\"],[y.inYard.length,\"In the yard (\"+y.yard+\")\"],[y.stopped,\"Cannot leave yet\"]]);\nif(!y.rated)h+='<div class=\"msg\">The CY rates are not set yet: the days are counted, the charges come later.<\/div>';\nh+=y.inYard.length?y.inYard.map(function(x){return'<div class=\"c\"><div class=\"top\"><span class=\"no\">'+esc(x.containerNo)+\"<\/span>\"+(x.size?'<span class=\"sz\">'+esc(x.size)+\" ft<\/span>\":\"\")+\n'<span class=\"pill '+(x.covered?\"s0\":\"red\")+'\">'+(x.covered?\"IN THE YARD\":\"BOOKING STOPPED\")+\"<\/span><\/div>\"+'<div class=\"amt\">'+peso(x.total)+' <span class=\"sz\">so far<\/span><\/div>'+\n'<div class=\"r\">'+(x.client?esc(x.client)+\" \u00b7 \":\"\")+\"grounded \"+esc(x.inAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+\"<\/div>\"+(x.items.length?'<div class=\"r\">'+itemsText(x)+\"<\/div>\":\"\")+\n(x.covered?\"\":'<div class=\"stop\">Your e-wallet does not cover this container, so it cannot leave the yard. Deposit to your e-wallet.<\/div>')+\"<\/div>\"}).join(\"\"):'<div class=\"msg\">None of your containers is in the yard.<\/div>';\nif(y.out.length)h+='<h3 class=\"h3\">Out of the yard<\/h3><div class=\"hist\">'+y.out.map(function(x){return'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.containerNo)+\"<\/b>\"+(x.size?\" \u00b7 \"+esc(x.size)+\" ft\":\"\")+\n'<div class=\"r\">'+esc(x.inAt)+\" \u2192 \"+esc(x.outAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+(a.wallet?\" \u00b7 paid from your e-wallet\":\"\")+'<\/div><\/div><div class=\"m\">'+peso(x.total)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction walletHtml(a){var w=a.wallet;if(!w)return'<div class=\"msg\">The e-wallet is not open on this page yet.<\/div>';\nvar h=tiles([[peso(w.balance),\"Balance\"],[peso(w.running),\"CY charges so far\"],[peso(w.pending),\"Waiting for confirmation\"]]);\nh+='<div class=\"c\"><div class=\"r\">The CY charges of each container are paid from your e-wallet when it leaves the yard.'+(w.stop?\" A container can leave when your balance covers its charges; the containers that went in first are covered first.\":\"\")+\"<\/div>\"+\n(w.stopped?'<div class=\"stop\">'+w.stopped+\" container\"+(w.stopped===1?\"\":\"s\")+\" cannot leave the yard now. Deposit at least \"+peso(-w.available)+\".<\/div>\":\"\")+\n'<button type=\"button\" class=\"act\" data-dep=\"1\">Deposit<\/button><\/div>';\nh+='<h3 class=\"h3\">History<\/h3>'+(w.history.length?'<div class=\"hist\">'+w.history.map(function(x){var st=x.status===\"PENDING\"?\"waiting for confirmation\":x.status===\"REJECTED\"?\"not accepted: \"+esc(x.note):x.status===\"CONFIRMED\"?\"confirmed\":\"\";\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.what)+\"<\/b>\"+(x.ref?\" \u00b7 ref \"+esc(x.ref):\"\")+'<div class=\"r\">'+esc(x.at)+(st?\" \u00b7 \"+st:\"\")+'<\/div><\/div><div class=\"m'+(x.amount>0&&x.status===\"CONFIRMED\"?\" plus\":\"\")+'\">'+(x.amount>0?\"+\":\"\")+peso(x.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\":'<div class=\"msg\">Nothing yet.<\/div>');\nreturn h}\nfunction sheet(label,inner){var b=document.createElement(\"div\");b.className=\"dt-bg\";b.id=\"pay\";\nb.innerHTML='<div class=\"dt\" role=\"dialog\" aria-modal=\"true\" aria-label=\"'+esc(label)+'\"><button type=\"button\" class=\"x\" id=\"payX\" aria-label=\"Close\">\u00d7<\/button>'+inner+\"<\/div>\";document.body.appendChild(b);\nvar shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};$(\"payX\").onclick=shut;b.onclick=function(e){if(e.target===b)shut()};$(\"payX\").focus();return shut}\nfunction shrink(f,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement(\"canvas\");\nc.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext(\"2d\").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.82))};\nim.onerror=function(){cb(String(r.result))};im.src=String(r.result)};r.readAsDataURL(f)}\nfunction payForm(st){var dep=!st,shut=sheet(dep?\"Deposit to your e-wallet\":\"Payment of \"+st.no,\n\"<h2>\"+(dep?\"Deposit to your e-wallet\":\"Payment of \"+esc(st.no))+'<\/h2><p class=\"r\">'+(dep?\"Deposit by bank transfer or GCash to 2C Crystal Trucking, then send the proof here. It goes into your e-wallet once 2C Crystal Trucking confirms it.\"\n:\"Pay \"+peso(st.total)+\" to 2C Crystal Trucking, then send the proof here. The statement is marked paid once 2C Crystal Trucking confirms it.\")+\"<\/p>\"+\n'<label for=\"pAmt\">Amount paid (\u20b1)<\/label><input id=\"pAmt\" type=\"number\" inputmode=\"decimal\" min=\"1\" step=\"0.01\" value=\"'+(st?st.total:\"\")+'\">'+\n'<label for=\"pRef\">Reference no.<\/label><input id=\"pRef\" type=\"text\" autocomplete=\"off\" maxlength=\"30\" placeholder=\"As on the receipt or the screenshot\">'+\n'<label for=\"pPh\">Photo or screenshot of the proof<\/label><input id=\"pPh\" type=\"file\" accept=\"image/*\">'+\n'<button type=\"button\" class=\"go\" id=\"pGo\">Send<\/button><div class=\"er\" id=\"pErr\" role=\"alert\"><\/div>');\nvar er=function(t){$(\"pErr\").textContent=t};\n$(\"pGo\").onclick=function(){var amt=Number($(\"pAmt\").value),ref=$(\"pRef\").value.trim(),f=$(\"pPh\").files&&$(\"pPh\").files[0],g=$(\"pGo\");\nif(!(amt>0))return er(\"Type the amount you paid.\");if(ref.replace(/[^A-Za-z0-9]/g,\"\").length<4)return er(\"Type the reference no. of your payment.\");if(!f)return er(\"Add a photo or a screenshot of the proof of payment.\");\ng.disabled=true;er(\"Sending\u2026\");\nshrink(f,function(data){google.script.run.withSuccessHandler(function(r){shut();FL=r.message||\"Sent.\";A=null;loadAcct();renderAcct()})\n.withFailureHandler(function(e){g.disabled=false;er(em(e,\"Could not send.\"))}).brokerSendPayment(TOK,{kind:dep?\"DEPOSIT\":\"STATEMENT\",no:st?st.no:\"\",amount:amt,ref:ref,photo:{data:data,type:\"image/jpeg\"}})})}}\nfunction stmt(no){var shut=sheet(\"Statement \"+no,\"<h2>\"+esc(no)+'<\/h2><div id=\"stBody\" class=\"r\">Reading\u2026<\/div>');\ngoogle.script.run.withSuccessHandler(function(x){var e=$(\"stBody\");if(!e)return;e.className=\"\";e.innerHTML='<p class=\"r\">'+esc(x.client)+\" \u00b7 \"+esc(x.date)+(x.paid?\" \u00b7 paid \"+esc(x.paidOn):\" \u00b7 due \"+esc(x.due))+\"<\/p>\"+\n'<table><tr><th>Date<\/th><th>Container<\/th><th>From \u2192 to<\/th><th class=\"n\">Amount<\/th><\/tr>'+x.rows.map(function(r){return\"<tr><td>\"+esc(r.date)+\"<\/td><td>\"+esc(r.cont)+(r.size?\" \u00b7 \"+esc(r.size)+\"'\":\"\")+\"<\/td><td>\"+esc(r.from)+\" \u2192 \"+esc(r.to)+'<\/td><td class=\"n\">'+peso(r.total)+\"<\/td><\/tr>\"}).join(\"\")+\n'<tr><td colspan=\"3\"><b>Total<\/b><\/td><td class=\"n\"><b>'+peso(x.total)+\"<\/b><\/td><\/tr><\/table>\"}).withFailureHandler(function(er){var e=$(\"stBody\");if(e)e.textContent=em(er,\"Could not be read.\")}).brokerStatement(TOK,no)}\nif($(\"tabs\")){$(\"tabs\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button[data-t]\"):null;if(!t)return;TAB=t.getAttribute(\"data-t\");FL=\"\";draw()});\n$(\"acct\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button\"):null;if(!t||!A)return;\nif(t.hasAttribute(\"data-pay\")&&A.billing)payForm(A.billing.list[+t.getAttribute(\"data-pay\")]);else if(t.hasAttribute(\"data-dep\"))payForm(null);else if(t.hasAttribute(\"data-st\"))stmt(t.getAttribute(\"data-st\"))})}\n";
-function trackPage_(key, as) {
+function trackPage_(key, as, opt) {
   var k = trackKeyOk_(key) ? String(key) : "", logo = "";
+  opt = opt || {};
+  var GO = !k && /^[A-Za-z0-9]{24,64}$/.test(String(opt.go || "")) ? String(opt.go) : "";      // update 78: signed in on another app
   as = k ? "" : trackAs_(as);      // update 72: "BROKER" (2C Broker), "SHIPPER" (2C Shipper) or "" (both, as before); a link with a key is the same for everyone
   var bOn = brokerLoginOn_() && as !== "SHIPPER", cOn = CLIENT_LOGIN && as !== "BROKER";
   var SIGN = !k && TRACK_ON && (bOn || cOn), CL = SIGN && cOn, BAON = SIGN && BROKER_ACCOUNT && bOn;      // update 66
   var signTitle = bOn && cOn ? "Brokers and clients: sign in" : bOn ? "Brokers: sign in" : as === "SHIPPER" ? "Shippers: sign in" : "Clients: sign in";
   var signText = bOn && cOn ? "Brokers: the email and password of the 2C calculator portal. Clients: the email and password that 2C Crystal Trucking gave you."
     : bOn ? "Use the email and password of the 2C calculator portal." : "Use the email and password that 2C Crystal Trucking gave you.";
+  var HERE = as === "BROKER" ? "broker" : as === "SHIPPER" ? "shipper" : "track";      // update 78: what portalSignIn is told
   var TK = "2c_btok" + (as === "BROKER" ? "_b" : as === "SHIPPER" ? "_s" : ""), head = as === "BROKER" ? "Broker portal" : as === "SHIPPER" ? "Shipper portal" : "Container tracking";
   try { logo = logoDataUri_(); } catch (e) {}      // the logo of the two apps, read from the Index file; without it the letters 2C stand there
   return '<!DOCTYPE html><html lang="en"><head><base target="_top"><meta charset="utf-8"><title>2C Container tracking</title><style>' +
@@ -5833,12 +5993,14 @@ function trackPage_(key, as) {
     '.out{margin-left:auto;border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;flex:none}' +
     '.sg{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(15,23,42,.06);max-width:420px;margin:12px auto}.sg h2{margin:0 0 4px;font-size:18px}' +
     '.sg p{margin:0 0 12px;color:#475569;font-size:13.5px}.sg button{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}' +
-    '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS +
+    '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' +
+    '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS +
     '</style></head><body><header>' + (logo ? '<img class="lg" id="logo" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b">2C</div>') + '<div><h1>' + head + '</h1><p id="who">2C Crystal Trucking</p></div><button type="button" class="out" id="out" hidden>Sign out</button></header><main>' +
     (SIGN      // the sign-in of a broker (and of a client, update 66): only on the page without a link; elsewhere the same ids, empty and hidden
       ? '<div id="sign" class="sg" hidden><h2>' + signTitle + '</h2><p>' + signText + '</p>' +
-        '<input id="bE" type="email" autocomplete="username" placeholder="Email" aria-label="Email"><input id="bP" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">' +
-        '<button type="button" id="bGo">Sign in</button><div class="er" id="bErr" role="alert"></div></div>' +
+        (UNIFIED_LOGIN ? '<p id="bAll" class="all">One log-in for all of 2C: office staff (username) and drivers (ID number) can log in here too.</p>' : '') +
+        '<input id="bE" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Email" aria-label="Email"><input id="bP" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">' +
+        '<button type="button" id="bGo">Sign in</button><div class="er" id="bErr" role="alert"></div><a class="opn" id="bOpen" href="#" target="_top" hidden></a></div>' +
         // update 73: every account on a temporary password chooses its own here (a client, a broker, a user of an account)
         (CL || (bOn && BROKER_OWN_PASSWORD) || PORTAL_TEAM ? '<div id="chg" class="sg" hidden><h2>Choose your password</h2><p id="chgT">The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.</p>' +
           (PW_CHANGE_EMAIL ? '<p id="chgE">Type it twice. Once it is saved we send you an email that your password was changed.</p>' : '<p id="chgE">Type it twice.</p>') +
@@ -5856,11 +6018,17 @@ function trackPage_(key, as) {
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
     '<input id="find" type="search" placeholder="Search a container number or a place" aria-label="Search" hidden><div id="list"></div><p class="foot" id="foot"></p></main>' +
     '<script>(' + trackTilesJs_.toString() + ')();<\/script><script>' +
-    'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
+    'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',HERE=' + JSON.stringify(HERE) + ',GO=' + JSON.stringify(GO) + ',PWA=' + (opt.pwa ? 'true' : 'false') + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
     'function signForm(t){off("");$("msg").hidden=true;$("sign").hidden=false;$("out").hidden=true;$("bErr").textContent=t||""}' +
     'function signIn(){var e=$("bE").value.trim(),p=$("bP").value;if(!e||!p){$("bErr").textContent="Enter your email and password.";return}$("bGo").disabled=true;$("bErr").textContent="Signing in…";' +
-    'google.script.run.withSuccessHandler(function(r){$("bGo").disabled=false;if(r&&r.change)return chg(e,p,r.change);$("bP").value="";TOK=r.token;try{localStorage.setItem(TK,TOK);if(r.temp)localStorage.setItem("2c_btemp","1");else localStorage.removeItem("2c_btemp")}catch(x){}$("sign").hidden=true;off("Reading your containers…");load()})' +
-    '.withFailureHandler(function(er){$("bGo").disabled=false;var m=String(er&&er.message||"Could not sign in.").split("\\n")[0].replace(/^.*?Error: /,"");$("bErr").textContent=m}).brokerSignIn(e,p,AS)}' +
+    'google.script.run.withSuccessHandler(function(r){$("bGo").disabled=false;if(r&&r.here===false)return opened(r);if(r&&r.here)r=r.r;if(r&&r.change)return chg(e,p,r.change);$("bP").value="";TOK=r.token;try{localStorage.setItem(TK,TOK);if(r.temp)localStorage.setItem("2c_btemp","1");else localStorage.removeItem("2c_btemp")}catch(x){}$("sign").hidden=true;off("Reading your containers…");load()})' +
+    '.withFailureHandler(function(er){$("bGo").disabled=false;var m=String(er&&er.message||"Could not sign in.").split("\\n")[0].replace(/^.*?Error: /,"");$("bErr").textContent=m}).portalSignIn(e,p,HERE)}' +
+    // update 78: an account of another app opens that app (its own page on GitHub inside the installed app)
+    'function opened(r){var u=PWA&&r.pages?r.pages:r.url,a=$("bOpen");$("bP").value="";$("bErr").textContent="This is a "+r.name+" account. Opening "+r.name+"…";if(a){a.hidden=!u;a.href=u||"#";a.textContent="Open "+r.name}' +
+    'if(PWA&&r.pages){try{window.top.postMessage({type:"2c-go",url:r.pages},"*")}catch(x){}}else if(u){try{window.open(u,"_top")}catch(x){}}}' +
+    'function goIn(){off("Signing in…");google.script.run.withSuccessHandler(function(r){if(r&&r.change&&typeof chg==="function"){off("");$("msg").hidden=true;$("bE").value=r.email||"";return chg(r.email,r.p,r.change)}' +
+    'TOK=r.token;try{localStorage.setItem(TK,TOK);if(r.temp)localStorage.setItem("2c_btemp","1");else localStorage.removeItem("2c_btemp")}catch(x){}load()})' +
+    '.withFailureHandler(function(er){signForm(String(er&&er.message||"Please sign in again.").split("\\n")[0].replace(/^.*?Error: /,""))}).portalGo(GO,HERE)}' +
     'function $(i){return document.getElementById(i)}' +
     'function esc(s){return String(s==null?"":s).replace(/[&<>"\']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;","\'":"&#39;"}[c]})}' +
     'function off(t){$("msg").hidden=false;$("msg").textContent=t;$("tiles").hidden=true;$("find").hidden=true;$("list").innerHTML="";$("foot").textContent=""}' +
@@ -5892,7 +6060,7 @@ function trackPage_(key, as) {
     'document.body.appendChild(b);var x0=$("detX");x0.focus();var shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};x0.onclick=shut;b.onclick=function(e){if(e.target===b)shut()};' +
     'document.addEventListener("keydown",function k(e){if(e.key==="Escape"){shut();document.removeEventListener("keydown",k)}})}' +
     '$("list").addEventListener("click",function(e){var t=e.target.closest?e.target.closest("button.no"):null;if(t&&R[+t.getAttribute("data-n")])det(R[+t.getAttribute("data-n")])});' +
-    '$("find").addEventListener("input",function(){draw()});document.addEventListener("visibilitychange",function(){if(!document.hidden&&D&&D.ok)load()});load();' +
+    '$("find").addEventListener("input",function(){draw()});document.addEventListener("visibilitychange",function(){if(!document.hidden&&D&&D.ok)load()});if(GO&&BL)goIn();else load();' +
     '$("bGo").onclick=signIn;$("bP").addEventListener("keydown",function(e){if(e.key==="Enter")signIn()});' +
     '$("out").onclick=function(){var t=TOK;TOK="";D=null;clearTimeout(T);try{localStorage.removeItem(TK)}catch(x){}if(t)google.script.run.withFailureHandler(function(){}).brokerSignOut(t);signForm("")};' +
     '<\/script>' + (SIGN ? '<script>' + TRACK_ACCT_JS + '<\/script><script>(' + portalPageJs_.toString() + ')();<\/script>' : '') +

@@ -3896,13 +3896,13 @@ console.log('— functions for the editor and the timers: the web page cannot ca
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
   const OPEN=['doGet','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
-  const LOGIN=['brokerNewPassword','brokerSignIn','clientNewPassword','loginUser','officeLogin','teamNewPassword'];      // brokerSignIn: the tracking page, with the 2C calculator account (step 64); clientNewPassword: the first sign-in of a client (step 66)
+  const LOGIN=['brokerNewPassword','brokerSignIn','clientNewPassword','loginUser','officeLogin','portalSignIn','teamNewPassword'];      // portalSignIn: the one log-in of every app (step 78)      // brokerSignIn: the tracking page, with the 2C calculator account (step 64); clientNewPassword: the first sign-in of a client (step 66)
 
   // ---- every function the page can call, with no log-in
   const src=fs.readFileSync('../app/Code.gs','utf8'), callable=[...src.matchAll(/^function ([A-Za-z0-9_]+)\s*\(/gm)].map(m=>m[1]).filter(n=>!/_$/.test(n));
   const shapes=[[],['x'],[{token:'x'}],['x','x','x','x'],[{token:'x'},'x']], got={ editor:[], expired:[], login:[], open:[] }, changed=[], answers={};
   callable.forEach(n=>{ const res=[]; const before=snap();
-    shapes.forEach(a=>{ try{ const v=asWeb(()=>global[n].apply(null,JSON.parse(JSON.stringify(a)))); res.push('RET'); (answers[n]=answers[n]||[]).push(v); }catch(e){ res.push(RE.test(e.message)?'EDITOR':/Session expired|Nag-expire/.test(e.message)?'EXPIRED':/Ilagay ang ID|Mali ang ID|Enter your username|Wrong username|Enter your email|Wrong email/.test(e.message)?'LOGIN':'OTHER '+e.message); } });
+    shapes.forEach(a=>{ try{ const v=asWeb(()=>global[n].apply(null,JSON.parse(JSON.stringify(a)))); res.push('RET'); (answers[n]=answers[n]||[]).push(v); }catch(e){ res.push(RE.test(e.message)?'EDITOR':/Session expired|Nag-expire/.test(e.message)?'EXPIRED':/Ilagay ang ID|Mali ang ID|Enter your username|Wrong username|Enter your email|Wrong email|Enter your ID number|Wrong ID number/.test(e.message)?'LOGIN':'OTHER '+e.message); } });
     if(snap()!==before){ changed.push(n); restore(); }
     const all=k=>res.every(r=>r===k);
     (all('EDITOR')?got.editor:all('EXPIRED')?got.expired:all('LOGIN')?got.login:got.open).push(n); });
@@ -8261,7 +8261,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(pb.title==='2C Broker' && pb.meta['apple-mobile-web-app-title']==='2C Broker' && /\/icons\/2c-broker-192\.png$/.test(pb.favicon) && pb.frame==='ALLOWALL',
      'as=broker: the name 2C Broker, its own icon, and it may be shown inside the installed app (ALLOWALL)');
   ok(/<h1>Broker portal<\/h1>/.test(hb) && hb.indexOf('<h2>Brokers: sign in</h2>')>0 && hb.indexOf('Use the email and password of the 2C calculator portal.')>0 && hb.indexOf('Brokers and clients')<0 &&
-     hb.indexOf('id="chg"')<0 && hb.indexOf('id="tabs"')>0 && hb.indexOf('AS="BROKER",TK="2c_btok_b"')>0 && hb.indexOf('brokerSignIn(e,p,AS)')>0 && hb.indexOf('brokerTrackData(TOK,AS)')>0,
+     hb.indexOf('id="chg"')<0 && hb.indexOf('id="tabs"')>0 && hb.indexOf('AS="BROKER",TK="2c_btok_b"')>0 && hb.indexOf('portalSignIn(e,p,HERE)')>0 && hb.indexOf('brokerTrackData(TOK,AS)')>0,
      'as=broker: the broker portal: brokers sign in (the calculator account), Billing, CY charges and E-wallet are there, no client password form, its own sign-in kept apart');
   const ps=doGet({parameter:{page:'track',as:'shipper',pwa:'1'}}), hs=ps.getContent();
   ok(ps.title==='2C Shipper' && ps.meta['apple-mobile-web-app-title']==='2C Shipper' && /\/icons\/2c-shipper-192\.png$/.test(ps.favicon) && ps.frame==='ALLOWALL',
@@ -9114,6 +9114,86 @@ console.log('— December 15 (step 77): the quick speed wins: the driver app sho
     const r1=recordStatus(Object.assign({},p)), r2=recordStatus(Object.assign({},p));
     ok(r1.status===nx && r2.status===nx && tab('DRIVER STATUS').rows.length===before+1, 'a tap that reaches the portal twice (sent again after the app was closed) is written once'); }
   restore();
+}
+console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN): any 2C account on any log-in screen, and the page 2C Portal (?page=login)');
+{ const K78={ un:UNIFIED_LOGIN, go:GO_SECS, cl:CLIENT_LOGIN, tr:TRACK_ON, bl:BROKER_LOGIN, team:PORTAL_TEAM };
+  const keepCache=Object.assign({},__cache), mp=tab('MANPOWER'), pwc=mp.rows[0].findIndex(x=>/PORTAL PASSWORD/i.test(x)), rowOf=id=>mp.rows.findIndex(r=>up_(r[9])===id), keepPw=mp.rows.map(r=>r[pwc]);
+  ok(UNIFIED_LOGIN===true && GO_SECS===120 && APP_BUILD>=78 && APP_NAME_PORTAL==='2C Portal', 'as delivered: version 78, the one log-in on, a one-time code good for 120 seconds, the page is named 2C Portal');
+  { const c=APP_CHANGES.find(x=>x.v===78)||{o:[],d:[]};
+    ok(c.o.length===2 && /^One log-in for every app/.test(c.o[0]) && /2C Portal/.test(c.o[1]) && c.d.length===1 && /^Isang log-in para sa lahat/.test(c.d[0]), 'version 78 tells its change: two lines on the board, one in Tagalog in the driver app'); }
+  CLIENT_LOGIN=true; TRACK_ON=true;
+  mp.rows[rowOf('2C-0003')][pwc]='plain78'; mp.rows[rowOf('2C-0002')][pwc]='plain78b';
+  const exp=/Session expired|Nag-expire/;
+  // ---- a driver on the driver app: as before
+  let r=portalSignIn('2C-0003','plain78','driver');
+  ok(r.here===true && r.app==='driver' && !!r.r.token && r.r.user.idNo==='2C-0003' && getSession(r.r.token).user.idNo==='2C-0003', 'a driver on 2C Driver: logged in there, the same answer as loginUser');
+  r=portalSignIn(' 2c0003 ','plain78','driver');
+  ok(r.here && r.r.user.idNo==='2C-0003', 'the ID number typed in small letters, without the dash, with spaces: the same driver');
+  r=portalSignIn('Pedro@Example.com','plain78b','driver');
+  ok(r.here && r.r.user.idNo==='2C-0002', 'a driver may also type the email of MANPOWER');
+  throws(()=>portalSignIn('2C-0003','wrong-pass','driver'), /Mali ang ID number o password/, 'a wrong password: the same words as before');
+  throws(()=>portalSignIn('2C-9999','plain78','driver'), /Mali ang ID number o password/, 'an ID number nobody has: the same words as before');
+  throws(()=>portalSignIn('','x','driver'), /Ilagay ang ID number at password/, 'nothing typed: as before');
+  // ---- an office account on the driver app: the board opens, with a code that works once, on the board only
+  r=portalSignIn('dispatch','test-pass-1','driver');
+  ok(r.here===false && r.app==='board' && r.name==='2C Board' && /^[A-Za-z0-9]{40}$/.test(r.go) && !r.r && !r.token, 'an office username on 2C Driver: the answer names 2C Board and a one-time code, and carries no session itself');
+  ok(r.url===appUrl_()+'?page=board&go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/board/?go='+r.go, 'the address of the board (Apps Script) and of the installed 2C Board (GitHub), each with the code');
+  throws(()=>portalGo(r.go,'driver'), exp, 'the code does not open the driver app');
+  const og=portalGo(r.go,'board');
+  ok(!!og.token && officeCtx_(og.token).user==='dispatch' && og.perms.length>0, 'on the board the code gives what officeLogin gives: the office session');
+  throws(()=>portalGo(r.go,'board'), exp, 'the code works once');
+  throws(()=>portalGo('short','board'), exp, 'a code that is not one is refused');
+  throws(()=>portalGo('A'.repeat(40),'board'), exp, 'and a code nobody made');
+  // ---- a driver on the board
+  r=portalSignIn('2C-0003','plain78','board');
+  ok(r.here===false && r.app==='driver' && r.url===appUrl_()+'?go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/driver/?go='+r.go, 'a driver\'s ID number on 2C Board: 2C Driver opens');
+  { const s=portalGo(r.go,'driver'); ok(!!s.token && s.user.idNo==='2C-0003' && getSession(s.token).user.idNo==='2C-0003' && 'mustChange' in s, 'and the driver app signs in with the code: the same answer as loginUser (the first-password check included)'); }
+  r=portalSignIn('dispatch','test-pass-1','board');
+  ok(r.here===true && r.app==='board' && officeCtx_(r.r.token).user==='dispatch', 'an office account on the board: as before');
+  throws(()=>portalSignIn('dispatch','wrong','board'), /Wrong username or password/, 'a wrong office password: as before');
+  throws(()=>portalSignIn('nobody','wrong','board'), /Wrong username or password/, 'a username nobody has: as before');
+  // ---- the page ?page=login
+  r=portalSignIn('2C-0003','plain78','login'); ok(r.here===false && r.app==='driver', '2C Portal: a driver goes to 2C Driver');
+  r=portalSignIn('DISPATCH','test-pass-1','login'); ok(r.here===false && r.app==='board', '2C Portal: an office username (in any case) goes to 2C Board');
+  throws(()=>portalSignIn('nobody','x','login'), /Wrong ID number, username, email or password/, '2C Portal: nobody with that id');
+  throws(()=>portalSignIn('',' ','login'), /Enter your ID number, username or email/, '2C Portal: nothing typed');
+  // ---- a client (2C Shipper): the first password of the office, then their own
+  const hr=officeLogin('hr1','test-pass-3'), cl=boardClientLogin(hr.token,{action:'ADD',email:'one.login@example.com',client:'ONE LOGIN CLIENT'});
+  r=portalSignIn('one.login@example.com',cl.temp,'driver');
+  ok(r.here===false && r.app==='shipper' && /page=track&as=shipper&go=/.test(r.url) && /2CPORTAL\/shipper\/\?go=/.test(r.pages), 'a client\'s email on 2C Driver, with the password the office gave: 2C Shipper opens');
+  { const g=portalGo(r.go,'shipper');
+    ok(g.change==='CLIENT' && g.email==='one.login@example.com' && g.p===cl.temp && !g.token, 'there the code asks for their own password first (the email and the password of the office, once)');
+    const t=clientNewPassword(g.email, g.p, 'OneLogin#2026'); ok(!!t.token, 'and the new password is saved as on 2C Shipper'); }
+  r=portalSignIn('one.login@example.com','OneLogin#2026','board');
+  ok(r.here===false && r.app==='shipper', 'with their own password, on the board: 2C Shipper opens');
+  throws(()=>portalGo(r.go,'broker'), exp, 'the code of a shipper does not open 2C Broker');
+  ok(!!portalGo(r.go,'track').token, 'the tracking page without as= takes it (brokers and shippers alike)');
+  r=portalSignIn('one.login@example.com','OneLogin#2026','shipper');
+  ok(r.here===true && r.app==='shipper' && r.r.kind==='CLIENT' && !!r.r.token, 'on 2C Shipper itself: signed in there, as brokerSignIn answers');
+  r=portalSignIn('one.login@example.com','OneLogin#2026','broker');
+  ok(r.here===false && r.app==='shipper', 'on 2C Broker: 2C Shipper opens (before: "this is 2C Broker")');
+  r=portalSignIn('dispatch','test-pass-1','shipper');
+  ok(r.here===false && r.app==='board', 'an office account on 2C Shipper: the board opens');
+  throws(()=>portalSignIn('one.login@example.com','not-it','login'), /Wrong email or password/, 'a wrong password of a client');
+  // ---- the pages
+  { const p=doGet({parameter:{page:'login'}}), h=p.getContent();
+    ok(p.title==='2C Portal' && /\/icons\/2c-portal-192\.png$/.test(p.favicon) && p.frame==='ALLOWALL' && p.meta['apple-mobile-web-app-title']==='2C Portal', '?page=login: the page 2C Portal, its own icon, may be shown inside the installed app');
+    ok(h.indexOf('<h1>2C Portal</h1>')>0 && h.indexOf('id="uId"')>0 && h.indexOf('id="uPw"')>0 && h.indexOf('.portalSignIn(i,p,"login")')>0 && h.indexOf('var PWA=false')>0 && h.indexOf('id="gone"')>0, 'one field for the ID number, username or email, the password, and the line that opens the app');
+    ok(doGet({parameter:{page:'login',pwa:'1'}}).getContent().indexOf('var PWA=true')>0, 'inside the installed app it opens the app\'s GitHub page'); }
+  { r=portalSignIn('one.login@example.com','OneLogin#2026','login'); const hs=doGet({parameter:{page:'track',as:'shipper',go:r.go}}).getContent();
+    ok(hs.indexOf('GO="'+r.go+'"')>0 && hs.indexOf('HERE="shipper"')>0 && hs.indexOf('if(GO&&BL)goIn();else load();')>0 && hs.indexOf('.portalGo(GO,HERE)')>0 && hs.indexOf('id="bAll"')>0, '2C Shipper with ?go= signs in with the code; its sign-in says everyone can log in there');
+    ok(doGet({parameter:{page:'track',as:'shipper',go:'bad code!'}}).getContent().indexOf('GO=""')>0 && trackPage_(clientRows_()[0] ? 'x' : 'x','',{go:r.go}).indexOf('GO="'+r.go+'"')>0, 'a code that is not one is not put on the page'); }
+  // ---- off: as before
+  UNIFIED_LOGIN=false;
+  throws(()=>portalSignIn('dispatch','test-pass-1','driver'), /Mali ang ID number o password/, 'UNIFIED_LOGIN = false: an office account on 2C Driver is refused, as before');
+  ok(portalSignIn('dispatch','test-pass-1','board').here===true && portalSignIn('2C-0003','plain78','driver').here===true, 'and each app takes its own accounts');
+  throws(()=>portalSignIn('one.login@example.com','OneLogin#2026','broker'), /This is 2C Broker|broker sign-in is turned off/, 'a client on 2C Broker: refused, as before');
+  throws(()=>portalSignIn('2C-0003','plain78','login'), /one log-in is turned off/, 'the page 2C Portal says it is off');
+  ok(doGet({parameter:{page:'login'}}).getContent().indexOf('id="uId"')<0, 'and shows no form');
+  UNIFIED_LOGIN=K78.un;
+  boardClientLogin(hr.token,{action:'REMOVE',email:'one.login@example.com'});
+  mp.rows.forEach((row,i)=>{ row[pwc]=keepPw[i]; });
+  CLIENT_LOGIN=K78.cl; TRACK_ON=K78.tr; BROKER_LOGIN=K78.bl; PORTAL_TEAM=K78.team; GO_SECS=K78.go;
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

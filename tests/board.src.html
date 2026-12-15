@@ -612,6 +612,9 @@
     .prof-items .pi.warn span { color:#b45309; font-weight:700; }
     .prof-items .pi.bad { border-left-color:#dc2626; }
     .prof-items .pi.bad span { color:#b91c1c; font-weight:700; }
+    /* update 78: one log-in for every app */
+    .li-all { font-size:12.5px; margin:-4px 0 8px; }
+    a.li-open { display:block; width:100%; box-sizing:border-box; text-align:center; text-decoration:none; margin-top:10px; padding:12px; }
     /* LOOK-BEGIN */
     /* ================= LOOK (2026-12-05): glass, depth and motion =================
        Only how the board looks and moves. No screen, field or wording changes with it.
@@ -918,10 +921,12 @@
     <div class="logo2c login-logo" role="img" aria-label="2C Trucking"></div>
     <h2 style="text-align:center">2C Office Board</h2>
     <p class="muted" style="text-align:center">Log in with your 2C admin site username</p>
+    <p class="muted li-all" id="liAll" style="text-align:center">One log-in for all of 2C: drivers (ID number), brokers and shippers (email) can log in here too.</p>
     <label for="liUser">Username</label><input id="liUser" autocomplete="username">
     <label for="liPw">Password</label><input id="liPw" type="password" autocomplete="current-password">
     <button class="btn" id="liBtn" style="width:100%;margin-top:14px;padding:12px">Log in</button>
     <p class="muted" id="liMsg" style="text-align:center"></p>
+    <a class="btn li-open" id="liOpen" href="#" target="_top" hidden></a>
   </div>
 </section>
 
@@ -2133,10 +2138,28 @@ $("liBtn").onclick = async function() {
   var u = $("liUser").value.trim(), p = $("liPw").value;
   if (!u || !p) { $("liMsg").textContent = "Enter your username and password."; return; }
   this.disabled = true; $("liMsg").textContent = "One moment…";
-  try { var r = await call("officeLogin", u, p); B.token = r.token; store.set("2c_office_token", r.token); $("liPw").value = ""; $("liMsg").textContent = ""; await start(); }
+  // update 78: one log-in for every account of 2C. An office account opens here as before; a driver, broker or shipper account opens its own app.
+  try {
+    var g = await call("portalSignIn", u, p, "board");
+    if (g && g.here === false) { liOpened(g); return; }
+    var r = g && g.here ? g.r : g;
+    B.token = r.token; store.set("2c_office_token", r.token); $("liPw").value = ""; $("liMsg").textContent = ""; await start();
+  }
   catch (e) { $("liMsg").textContent = e.message; }
   finally { this.disabled = false; }
 };
+function liOpened(r) {
+  var u = UPD.pwa && r.pages ? r.pages : r.url, a = $("liOpen");
+  $("liPw").value = ""; $("liMsg").textContent = "This is a " + r.name + " account. Opening " + r.name + "…";
+  a.hidden = !u; a.href = u || "#"; a.textContent = "Open " + r.name;
+  if (UPD.pwa && r.pages) { try { window.top.postMessage({ type: "2c-go", url: r.pages }, "*"); } catch (e) {} }
+  else if (u) { try { window.open(u, "_top"); } catch (e) {} }
+}
+// …/exec?page=board&go=<code>: an office account that logged in on another app (2C Portal, 2C Driver …). The code works once.
+async function liGo(code) {
+  try { var r = await call("portalGo", code, "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
+  catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
+}
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
@@ -2190,7 +2213,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 77;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -8545,6 +8568,7 @@ try {
     var q = (loc && loc.parameter) || {};
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
     if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
+    if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });
 } catch (e) {}

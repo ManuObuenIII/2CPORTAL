@@ -40,6 +40,9 @@
 (function () {
   var T = {"going": "Binubuksan ang 2C Driver…", "updating": "Binubuksan ang bagong version ng 2C Driver…", "slow": "Matagal bumukas. Tingnan ang internet, o buksan nang diretso:", "offline": "Walang internet. Subukan muli kapag may signal.", "direct": "Buksan nang diretso", "install": "I-install ang 2C Driver sa device na ito", "installBtn": "I-install", "ios": "Para i-install: pindutin ang Share (⬆︎) at piliin ang Add to Home Screen.", "inapp": "Mas maayos ang camera at GPS sa Chrome.", "chrome": "Buksan sa Chrome", "close": "Isara"}, ID = "2c-driver", ua = navigator.userAgent || "";
   var $ = function (id) { return document.getElementById(id); };
+  // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
+  var go = (location.search.match(/[?&]go=([A-Za-z0-9]{24,64})(&|$)/) || [])[1];
+  if (go) { var u0 = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1"; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + location.hash); } catch (x) {} }
   var mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
@@ -50,7 +53,13 @@
   window.addEventListener("message", function (e) {
     var d = e.data, h = "";
     try { h = new URL(e.origin).hostname; } catch (x) {}
-    if (!d || d.type !== "2c-reload" || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
+      var base = new URL("../", location.href).href, to = String(d.url || "");
+      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
+      return;
+    }
+    if (d.type !== "2c-reload") return;
     var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1";
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();

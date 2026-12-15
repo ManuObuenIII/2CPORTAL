@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2C Portal</title>
+<meta name="description" content="One log-in for every account of 2C Crystal Trucking: drivers, office, brokers and shippers.">
+<meta name="theme-color" content="#7f1d1d">
+<meta name="application-name" content="2C Portal">
+<meta name="apple-mobile-web-app-title" content="2C Portal">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/2c-portal-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/2c-portal-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../icons/2c-portal-180.png">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+  #bar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;background:#7f1d1d;color:#fff;font-size:14px;font-weight:600;line-height:1.3}
+  #bar[hidden],#splash[hidden],#direct[hidden]{display:none}
+  #barText{flex:1}
+  #bar .act{background:#fff;color:#7f1d1d;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
+  #barX{background:transparent;border:0;color:#fff;font-size:18px;padding:4px 8px;cursor:pointer}
+  #app{flex:1 1 auto;width:100%;border:0;display:block}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;z-index:5;transition:opacity .3s;text-align:center;padding:24px}
+  #splash img{width:120px;height:120px;border-radius:26px;box-shadow:0 4px 16px rgba(0,0,0,.14)}
+  #splash b{font-size:22px;color:#18181b} #msg{color:#52525b;font-size:15px;max-width:340px}
+  #direct{background:#7f1d1d;color:#fff;border-radius:12px;padding:12px 20px;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar" role="region" aria-label="2C Portal" hidden><span id="barText"></span><span id="barAct"></span><button id="barX" type="button" aria-label="Close">✕</button></div>
+  <iframe id="app" title="2C Portal" src="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=login&pwa=1" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
+</div>
+<div id="splash"><img src="../icons/2c-portal-512.png" alt="" width="120" height="120"><b>2C Portal</b><span id="msg">Opening 2C Portal…</span><a id="direct" href="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=login" hidden>Open directly</a></div>
+<script>
+(function () {
+  var T = {"going": "Opening 2C Portal…", "updating": "Opening the new version of 2C Portal…", "slow": "Taking long. Check the internet, or open it directly:", "offline": "No internet. Try again when connected.", "direct": "Open directly", "install": "Install 2C Portal on this device", "installBtn": "Install", "ios": "To install: tap Share (⬆︎), then Add to Home Screen.", "inapp": "Works better in Chrome.", "chrome": "Open in Chrome", "close": "Close"}, ID = "2c-portal", ua = navigator.userAgent || "";
+  var $ = function (id) { return document.getElementById(id); };
+  // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
+  var go = (location.search.match(/[?&]go=([A-Za-z0-9]{24,64})(&|$)/) || [])[1];
+  if (go) { var u0 = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=login&pwa=1"; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + location.hash); } catch (x) {} }
+  var mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+  var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
+  // the app inside: the splash goes once it has loaded; a way out when it does not
+  var loaded = false;
+  $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
+  setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
+  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
+  window.addEventListener("message", function (e) {
+    var d = e.data, h = "";
+    try { h = new URL(e.origin).hostname; } catch (x) {}
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
+      var base = new URL("../", location.href).href, to = String(d.url || "");
+      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
+      return;
+    }
+    if (d.type !== "2c-reload") return;
+    var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=login&pwa=1";
+    loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
+    $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
+  });
+  // installable: the service worker keeps this page and the icons
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(function () {});
+  // the bar: install, the steps on an iPhone, or Chrome inside another app
+  var KEY = "2c_pwa_bar_" + ID, snoozed = false;
+  try { snoozed = Date.now() - Number(localStorage.getItem(KEY) || 0) < 7 * 86400000; } catch (e) {}
+  function bar(text, act) { $("barText").textContent = text; $("barAct").innerHTML = ""; if (act) $("barAct").appendChild(act); $("bar").hidden = false; }
+  function button(text, tag) { var b = document.createElement(tag || "button"); b.className = "act"; b.textContent = text; if (!tag) b.type = "button"; return b; }
+  $("barX").onclick = function () { $("bar").hidden = true; try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} };
+  var inApp = /Android/i.test(ua) && /; wv\)|Viber|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\//i.test(ua);
+  if (inApp) {
+    var a = button(T.chrome, "a");
+    a.href = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";
+    bar(T.inapp, a);
+  } else if (!installed && !snoozed) {
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      var go = button(T.installBtn);
+      go.onclick = function () { e.prompt(); (e.userChoice || Promise.resolve({})).then(function (c) { if (c && c.outcome === "accepted") $("bar").hidden = true; }); };
+      bar(T.install, go);
+    });
+    window.addEventListener("appinstalled", function () { $("bar").hidden = true; });
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) bar(T.ios);
+  }
+})();
+</script>
+</body>
+</html>

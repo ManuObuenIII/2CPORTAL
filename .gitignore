@@ -7,3 +7,6 @@ tests/drivertest.html
 tests/tracktest*.html
 tests/zz_*.js
 node_modules/
+tests/test.html
+tests/leaflet/
+tests/pdfjs/

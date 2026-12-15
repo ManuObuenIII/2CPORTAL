@@ -1,0 +1,31 @@
+{
+  "id": "2c-portal",
+  "name": "2C Portal",
+  "short_name": "2C Portal",
+  "description": "One log-in for every account of 2C Crystal Trucking: drivers, office, brokers and shippers.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#7f1d1d",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "../icons/2c-portal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/2c-portal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

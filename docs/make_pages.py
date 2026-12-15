@@ -3,11 +3,14 @@
 #   manuobueniii.github.io/2CPORTAL/driver/  → 2C Driver      manuobueniii.github.io/2CPORTAL/board/ → 2C Board
 #   manuobueniii.github.io/2CPORTAL/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
 #   manuobueniii.github.io/2CPORTAL/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
+#   manuobueniii.github.io/2CPORTAL/login/   → 2C Portal (?page=login), update 78, MANU December 15: "I want a unified log-in": one log-in for every account
 #   manuobueniii.github.io/2CPORTAL/         → goes on to driver/ (the first link that was given out)
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.
 # Inside, the app itself runs full screen from Apps Script (…/exec?pwa=1, in a frame that may use the GPS, the camera and the microphone).
 # A bar offers "Install" where the browser can (Chrome, Edge), the steps on an iPhone or iPad, and Chrome when opened inside Viber or Facebook.
 # Update 74: when the app inside sees a newer version on the server, it posts {type: "2c-reload"} to this page, which loads the app afresh.
+# Update 78: an account that logs in on another app's page: the app inside posts {type: "2c-go", url} (url = the page of the account's app here, with
+# ?go=<one-time code>), and this page goes there; a page opened with ?go= hands the code to the app inside, then takes it off the address bar.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
 import hashlib, json, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +39,11 @@ APPS = [
        desc='The portal of the shippers of 2C Crystal Trucking: where each container is.',
        t=dict(going='Opening 2C Shipper…', updating='Opening the new version of 2C Shipper…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Shipper on this device', installBtn='Install',
+              ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
+  dict(dir='login', id='2c-portal', name='2C Portal', icon='2c-portal', color='#7f1d1d', lang='en',
+       url=APP_URL + '?page=login&pwa=1', direct=APP_URL + '?page=login', desc='One log-in for every account of 2C Crystal Trucking: drivers, office, brokers and shippers.',
+       t=dict(going='Opening 2C Portal…', updating='Opening the new version of 2C Portal…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+              direct='Open directly', install='Install 2C Portal on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
 ]
 PAGE = '''<!DOCTYPE html>
@@ -80,6 +88,9 @@ PAGE = '''<!DOCTYPE html>
 (function () {{
   var T = {texts}, ID = "{id}", ua = navigator.userAgent || "";
   var $ = function (id) {{ return document.getElementById(id); }};
+  // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
+  var go = (location.search.match(/[?&]go=([A-Za-z0-9]{{24,64}})(&|$)/) || [])[1];
+  if (go) {{ var u0 = "{url}"; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try {{ history.replaceState(null, "", location.pathname + location.hash); }} catch (x) {{}} }}
   var mm = function (q) {{ return !!(window.matchMedia && matchMedia(q).matches); }};
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
@@ -90,7 +101,13 @@ PAGE = '''<!DOCTYPE html>
   window.addEventListener("message", function (e) {{
     var d = e.data, h = "";
     try {{ h = new URL(e.origin).hostname; }} catch (x) {{}}
-    if (!d || d.type !== "2c-reload" || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (d.type === "2c-go") {{      // update 78: an account of another app: its page on this site, nowhere else
+      var base = new URL("../", location.href).href, to = String(d.url || "");
+      if (to.indexOf(base) === 0 && /^[a-z]+\\/\\?go=[A-Za-z0-9]{{24,64}}$/.test(to.slice(base.length))) location.href = to;
+      return;
+    }}
+    if (d.type !== "2c-reload") return;
     var u = "{url}";
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
@@ -133,15 +150,15 @@ HOME = '''<!DOCTYPE html>
 <meta http-equiv="refresh" content="0; url=driver/">
 <script>location.replace("driver/" + location.search + location.hash);</script>
 </head>
-<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a></p></body>
+<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a> · <a href="login/">2C Portal</a></p></body>
 </html>
 '''
 SW = '''// The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
 // so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
 var CACHE = "2c-pages-{ver}";
-var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest",
+var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./login/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest", "./login/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
-  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png"];
+  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png", "./icons/2c-portal-192.png", "./icons/2c-portal-512.png"];
 self.addEventListener("install", function (e) {{
   e.waitUntil(caches.open(CACHE).then(function (c) {{ return c.addAll(FILES); }}).catch(function () {{}}));
   self.skipWaiting();
@@ -157,7 +174,7 @@ self.addEventListener("fetch", function (e) {{
   e.respondWith(fetch(r).then(function (res) {{
     if (res && res.ok) {{ var copy = res.clone(); caches.open(CACHE).then(function (c) {{ c.put(r, copy); }}); }}
     return res;
-  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : /\\/broker\\//.test(r.url) ? "./broker/" : /\\/shipper\\//.test(r.url) ? "./shipper/" : "./driver/") : r); }}); }}));
+  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : /\\/broker\\//.test(r.url) ? "./broker/" : /\\/shipper\\//.test(r.url) ? "./shipper/" : /\\/login\\//.test(r.url) ? "./login/" : "./driver/") : r); }}); }}));
 }});
 '''
 def write(path, text):
