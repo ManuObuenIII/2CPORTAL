@@ -3261,6 +3261,43 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(await d.evaluate(()=>app.user.idNo==='2C-0001'), 'a driver logs in as before');
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c78.close(); }
+  // ================= update 79: the chassis comes from the tractor; the driver does not type it =================
+  console.log('— update 79: the chassis plate no. is the chassis the office assigned to the tractor (no typing)');
+  { const c79 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97}, permissions:['geolocation'] });
+    await c79.addInitScript(()=>{ window.__driverStarts = true; window.__chassisLock = true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+    const g = await c79.newPage(), gerrs=[];
+    g.on('pageerror', e=>gerrs.push('PAGEERR '+e.message));
+    await g.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await g.route(/googleapis|gstatic|openstreetmap|drive\.google\.com/, r=>r.abort());
+    await g.goto('file://' + path.resolve('test.html'));
+    await g.waitForSelector('#loginView:not([hidden])');
+    await g.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token; boardChassisSave(t,{no:'CV-201',tractor:'NAA 1234',addOnly:true}); boardChassisSave(t,{no:'CV-202',addOnly:true}); });
+    await g.fill('#liId','2c-0001'); await g.fill('#liPw','000000'); await g.click('#liBtn');
+    await g.waitForSelector('#appView:not([hidden])');
+    await g.waitForSelector('#pwNew'); await g.fill('#pwNew','secret79'); await g.fill('#pwNew2','secret79'); await g.click('#pwGo');
+    await g.waitForFunction(()=>app.notifs && app.st && !document.querySelector('#sheetRoot .sheet'));
+    await g.click('#nextBtns button:has-text("Papunta sa pickup")'); await g.waitForSelector('#ntTypes button[data-t="PORT_TALA"]'); await g.click('#ntTypes button[data-t="PORT_TALA"]'); await g.waitForSelector('#ntGo');
+    const F = await g.evaluate(()=>({ type:document.getElementById('ntTrailer').type, val:document.getElementById('ntTrailer').value, box:document.getElementById('ntTrailerBox').textContent, typing:document.querySelectorAll('#sheetRoot input[list="ntTrailerList"]').length }));
+    ok(F.type==='hidden' && F.val==='CV-201' && /CV-201/.test(F.box) && /Naka-assign ng opisina sa tractor NAA 1234/.test(F.box) && F.typing===0, 'the new trip form shows CV-201, assigned by the office to NAA 1234, with nothing to type: '+F.box);
+    await g.screenshot({ path:'shots/d140-chassis-from-tractor.png' });
+    await g.fill('#ntPickup','MICT'); await g.click('#ntGo');
+    await g.waitForFunction(()=>app.st && app.st.status==='On The Way Pickup' && !app.st.queued);
+    ok(await g.evaluate(()=>__DB.getSheetByName('DRIVER STATUS').rows.slice(-1)[0][SC['TRAILER / CHASSIS']]==='CV-201'), 'the trip is saved with CV-201');
+    // the office takes the chassis off the tractor: the app asks the driver to tell dispatch
+    await g.evaluate(async()=>{ const t=officeLogin('dispatch','test-pass-1').token; boardChassisSave(t,{no:'CV-201',tractor:'',tractorOnly:true}); app.initAt=Date.now()-11*60000; await refreshStatus(); });
+    await g.waitForFunction(()=>app.init && app.init.chassisOf && !app.init.chassisOf.NAA1234, null, {timeout:8000});
+    await g.evaluate(()=>{ const d=document.createElement('div'); d.id='t79'; d.innerHTML=chassisField('zzTrailer','Chassis plate no. (optional)',''); document.body.appendChild(d); });
+    ok(/Wala pang chassis na naka-assign sa tractor NAA 1234\. Sabihan ang dispatch\./.test(await g.textContent('#zzTrailerBox')) && (await g.inputValue('#zzTrailer'))==='', 'no chassis on the tractor: "Wala pang chassis na naka-assign… Sabihan ang dispatch", nothing to type');
+    // the repair form: a tick for the chassis instead of a field
+    await g.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token; boardChassisSave(t,{no:'CV-202',tractor:'NAA 1234',tractorOnly:true}); });
+    await g.evaluate(async()=>{ app.initAt=Date.now()-11*60000; await refreshStatus(); });
+    await g.waitForFunction(()=>app.init.chassisOf.NAA1234==='CV-202', null, {timeout:8000});
+    await g.evaluate(()=>{ document.getElementById('t79').innerHTML=chassisField('mtTrailer','Chassis plate no. (kung trailer ang may sira)',''); });
+    ok((await g.inputValue('#mtTrailer'))==='' && /Ang chassis \(CV-202\) ang may sira/.test(await g.textContent('#t79')), 'the repair form: "Ang chassis (CV-202) ang may sira", unticked');
+    await g.check('#mtTrailerOn');
+    ok((await g.inputValue('#mtTrailer'))==='CV-202', 'ticked, the request names CV-202');
+    ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
+    await c79.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });

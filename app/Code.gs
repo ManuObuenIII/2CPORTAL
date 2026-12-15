@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 78;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 79;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 79, date: "Dec 15, 2026",
+    o: ["Chassis: each chassis can be assigned to a tractor. Pick the tractor plate no. in the row of the list (or in the Add / Change form). A tractor has one chassis: the chassis it had before is freed.",
+        "Driver app: the driver no longer types the chassis plate no. The app shows the chassis assigned to the tractor, and every trip saves that chassis (CHASSIS_FROM_TRACTOR). A tractor with no chassis assigned: the app asks the driver to tell dispatch."],
+    d: ["Hindi na ita-type ang chassis plate no. Ang chassis na naka-assign ng opisina sa tractor mo ang lalabas at ise-save sa byahe.",
+        "Kung wala pang chassis na naka-assign sa tractor mo, sabihan ang dispatch."] },
   { v: 78, date: "Dec 15, 2026",
     o: ["One log-in for every app: the log-in of 2C Driver, 2C Board, 2C Broker and 2C Shipper takes any 2C account (a driver's ID number, an office username, a broker's or shipper's email) and opens the app of that account.",
         "New page 2C Portal (…/exec?page=login, and the installable app on GitHub): one log-in for everyone, for the link that goes to all."],
@@ -814,7 +819,11 @@ var CHASSIS_SHEET = "CHASSIS";
 // Email addresses typed on the Users screen for office accounts. The USERNAME tab belongs to the admin site and is not written to.
 var USER_EMAIL_SHEET = "USER EMAILS";
 var USER_EMAIL_HEADERS = ["USERNAME", "EMAIL", "UPDATED AT", "UPDATED BY"];
-var CHASSIS_HEADERS = ["CHASSIS NO.", "TYPE", "STATUS", "NOTES", "ADDED AT", "ADDED BY", "UPDATED AT", "UPDATED BY"];
+var CHASSIS_HEADERS = ["CHASSIS NO.", "TYPE", "STATUS", "NOTES", "ADDED AT", "ADDED BY", "UPDATED AT", "UPDATED BY", "TRACTOR"];      // update 79: TRACTOR = the plate no. of the tractor the office assigned the chassis to
+// Update 79 (MANU: "so in driver portal, it should not be manually encoded by driver"): the chassis plate no. of a trip is the chassis the office
+// assigned to the tractor on the Chassis screen. The driver app shows it and cannot change it; the server takes it whatever a phone sends.
+// A tractor with no chassis assigned: the app asks the driver to tell dispatch (nothing is typed). false → the driver types it as before.
+var CHASSIS_FROM_TRACTOR = true;
 var CHASSIS_STATUS = { ACTIVE: "In use", REPAIR: "In repair", OUT: "Not in use" };
 // Pre-trip check: before the first trip of the day the driver looks at the tractor and the trailer and ticks each line. A fault becomes a repair request.
 var PRETRIP_ON = true;
@@ -2003,7 +2012,7 @@ function master_() {
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   var ss = db_();
   var m = { plates: loadPlates_(ss), assign: loadAssignments_(ss), depots: loadDepots_(ss), suggest: loadSuggestions_(ss), places: loadPlaces_(),
-            work: loadWork_(), returnDepots: loadReturnDepots_(ss), chassis: loadChassis_() };
+            work: loadWork_(), returnDepots: loadReturnDepots_(ss), chassis: loadChassis_(), chassisOf: loadChassisOf_() };
   try { cache.put(MASTER_CACHE_KEY, JSON.stringify(m), MASTER_CACHE_SECONDS); } catch (e) {}
   return m;
 }
@@ -2349,7 +2358,7 @@ function initData_() {
   var types = Object.keys(TRIP_TYPES).map(function(k) { return { id: k, label: TRIP_TYPES[k].label, pickup: TRIP_TYPES[k].pickup, drop: TRIP_TYPES[k].drop, bare: !!TRIP_TYPES[k].bare, officeOnly: officeOnly_(k) }; });
   return {
     plates: m.plates.map(function(p) { return p.plate; }),
-    ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, work: workTypes_(), returnDepots: m.returnDepots || [], chassis: CHASSIS_ON ? (m.chassis || []) : [],
+    ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, work: workTypes_(), returnDepots: m.returnDepots || [], chassis: CHASSIS_ON ? (m.chassis || []) : [], chassisOf: CHASSIS_ON ? (m.chassisOf || {}) : {}, chassisLocked: CHASSIS_ON && CHASSIS_FROM_TRACTOR,
     caGcash: CA_GCASH_REQUIRED,      // a cash advance request needs the GCash number to send it to
     consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
     pretrip: { on: PRETRIP_ON, items: PRETRIP_ITEMS.map(function(x) { return { id: x.id, label: x.label }; }) },
@@ -2681,6 +2690,7 @@ function recordStatus(p) {
       t.containerNo = ""; t.containerNo2 = ""; t.size = ""; t.shippingLine = ""; t.sealNo = ""; t.emptyReturnTo = "";
       if (kind === "DEPOT") t.emptyReturnTo = t.drop;
       if (clean_(p.trailer)) t.trailer = chassisName_(p.trailer);
+      if (chassisOfPlate_(plate)) t.trailer = chassisOfPlate_(plate);      // update 79: the chassis the office assigned to the tractor
       t.drop2 = kind === "WAREHOUSE" ? up_(p.drop2) : ""; t.dropNo = 1;
       if (t.drop2 === t.drop) t.drop2 = "";
       if (disp) {       // what the office expects; the driver confirms it from the EIR at gate out
@@ -2722,6 +2732,7 @@ function recordStatus(p) {
         else if (t.containerNo2 && !clean_(p.sealNo2) && !/\//.test(clean_(p.sealNo))) throw new Error("Dalawa ang loaded na container: ilagay ang seal no. ng bawat isa (hal. A12345 / B67890).");
       }
       if (clean_(p.trailer)) t.trailer = chassisName_(p.trailer);
+      if (chassisOfPlate_(plate)) t.trailer = chassisOfPlate_(plate);
     }
     if (status === S.OTW_EMPTY) t.emptyReturnTo = up_(p.emptyReturnTo);
     // EIR_AT_DROP: the EIR given where the container is dropped is photographed there. No photo → why, and the office is told
@@ -6169,12 +6180,30 @@ function chassisRows_() {
     var no = up_(v[0]), st = up_(v[2]);
     if (chassisKey_(no).length < 2) return;
     out.push({ row: i + 2, no: no, key: chassisKey_(no), type: clean_(v[1]), status: CHASSIS_STATUS[st] ? st : "ACTIVE", notes: clean_(v[3]),
-      at: when_(v[4]), by: clean_(v[5]), upAt: when_(v[6]), upBy: clean_(v[7]) });
+      at: when_(v[4]), by: clean_(v[5]), upAt: when_(v[6]), upBy: clean_(v[7]), tractor: up_(v[8]) });
   });
   return out;
 }
 // For the driver app: the numbers a driver can choose (not the ones that are no longer used)
 function loadChassis_() { return CHASSIS_ON ? chassisRows_().filter(function(r) { return r.status !== "OUT"; }).map(function(r) { return r.no; }) : []; }
+// Update 79 (MANU: "should be able to assign tractor plate number here"): { NORMPLATE: chassis no. } for the chassis the office assigned to a tractor.
+// The driver app fills the chassis plate no. of its tractor in for the driver (it can still be changed).
+function loadChassisOf_() {
+  var out = {};
+  if (CHASSIS_ON) chassisRows_().forEach(function(r) { var k = normPlate_(r.tractor); if (k && r.status !== "OUT") out[k] = r.no; });
+  return out;
+}
+// The chassis assigned to a tractor, when the trip's chassis comes from the assignment (CHASSIS_FROM_TRACTOR); else ""
+function chassisOfPlate_(plate) { return CHASSIS_ON && CHASSIS_FROM_TRACTOR ? ((master_().chassisOf || {})[normPlate_(plate)] || "") : ""; }
+// The tractors a chassis can be assigned to: the PLATE tab and TRUCK ASSIGN, with the driver of each
+function chassisTractors_(m) {
+  var seen = {}, out = [];
+  var add = function(plate) { var k = normPlate_(plate); if (!k || seen[k]) return; seen[k] = 1; var a = m.assign[k]; out.push({ plate: up_(plate), driver: a ? up_(a.driver) : "" }); };
+  m.plates.forEach(function(p) { add(p.plate); });
+  Object.keys(m.assign).forEach(function(k) { add(m.assign[k].plate || k); });
+  out.sort(function(a, b) { return a.plate < b.plate ? -1 : 1; });
+  return out;
+}
 // What a driver typed, in the spelling of the office's list ("trl 7" → "TRL-7"). A number that is not on the list is kept as typed.
 function chassisName_(v) {
   var t = up_(v).slice(0, 40), k = chassisKey_(t), list = CHASSIS_ON && k ? (master_().chassis || []) : [];
@@ -6222,9 +6251,12 @@ function boardChassis(token) {
     return { plate: up_(t.plate), driver: t.driver, hooked: hooked, onTrip: moving, last: t.status, place: statusPlace_(t), at: when_(new Date(l.ms)), ms: l.ms,
       days: daysAgo_(l.ms, now), containerNo: moving ? t.containerNo : "", trips: Object.keys(tripsOf[k] || {}).length, typed: up_(l.v[SC["TRAILER / CHASSIS"]]) };
   };
+  var m = master_(), tractors = chassisTractors_(m);
   var list = rows.map(function(r) {
     known[r.key] = true;
-    var sn = seenOf(r.key), o = { row: r.row, no: r.no, type: r.type, status: r.status, statusLabel: CHASSIS_STATUS[r.status], notes: r.notes, by: r.upBy || r.by, at: r.upAt || r.at, seen: sn };
+    var a = r.tractor ? m.assign[normPlate_(r.tractor)] : null;
+    var sn = seenOf(r.key), o = { row: r.row, no: r.no, type: r.type, status: r.status, statusLabel: CHASSIS_STATUS[r.status], notes: r.notes, by: r.upBy || r.by, at: r.upAt || r.at, seen: sn,
+      tractor: r.tractor, tractorDriver: a ? up_(a.driver) : "" };
     o.standing = r.status === "ACTIVE" && (!sn || (!sn.onTrip && sn.days >= CHASSIS_IDLE_DAYS));
     return o;
   });
@@ -6232,16 +6264,25 @@ function boardChassis(token) {
   var unknown = Object.keys(lastOf).filter(function(k) { return !known[k]; }).map(function(k) { var sn = seenOf(k); sn.no = sn.typed; return sn; });
   unknown.sort(function(a, b) { return b.ms - a.ms; });
   var use = list.filter(function(x) { return x.status === "ACTIVE"; });
-  return { on: true, canEdit: ctx.perms.indexOf("dispatch") > -1, days: CHASSIS_DAYS, idleDays: CHASSIS_IDLE_DAYS, statuses: CHASSIS_STATUS, list: list, unknown: unknown.slice(0, 60),
+  return { on: true, canEdit: ctx.perms.indexOf("dispatch") > -1, days: CHASSIS_DAYS, idleDays: CHASSIS_IDLE_DAYS, statuses: CHASSIS_STATUS, list: list, unknown: unknown.slice(0, 60), tractors: tractors,
     counts: { total: list.length, inUse: use.length, onTrip: use.filter(function(x) { return x.seen && x.seen.onTrip; }).length, standing: use.filter(function(x) { return x.standing; }).length,
-              repair: list.filter(function(x) { return x.status === "REPAIR"; }).length, unknown: unknown.length },
+              repair: list.filter(function(x) { return x.status === "REPAIR"; }).length, unknown: unknown.length, assigned: list.filter(function(x) { return !!x.tractor; }).length },
     checked: fmt_(new Date(), "MMM d, h:mm a") };
 }
-// Add a chassis, change one (same number), or add many at once: p.many holds one number on each line
+// Add a chassis, change one (same number), or add many at once: p.many holds one number on each line.
+// Update 79: p.tractor = the plate no. of the tractor it is assigned to ("" = none; left out = kept as it is). A tractor has one chassis:
+// the chassis it had before loses it. p.tractorOnly: only the tractor changes (the pick in the row of the list).
 function boardChassisSave(token, p) {
   var who = needOffice_(token, "dispatch");
   if (!CHASSIS_ON) throw new Error("The chassis list is switched off (CHASSIS_ON).");
   p = p || {};
+  var setTr = p.tractor !== undefined && p.tractor !== null && !clean_(p.many), tractor = "";
+  if (setTr && clean_(p.tractor)) {
+    var tk = normPlate_(p.tractor), hitT = chassisTractors_(master_()).filter(function(x) { return normPlate_(x.plate) === tk; })[0];
+    if (!hitT) throw new Error("Tractor " + up_(p.tractor).slice(0, 20) + " is not in the PLATE tab or in TRUCK ASSIGN.");
+    tractor = hitT.plate;
+  }
+  if (p.tractorOnly) return chassisTractorSave_(who, p.no, tractor);
   var type = txt_(p.type, 30), notes = txt_(p.notes, 160), status = CHASSIS_STATUS[up_(p.status)] ? up_(p.status) : "ACTIVE";
   var wanted = (clean_(p.many) ? String(p.many).split(/[\n,;]+/) : [p.no]).map(function(x) { return up_(x).slice(0, 40); }).filter(function(x) { return /^[A-Z0-9]/.test(x) && chassisKey_(x).length >= 2; });      // a number starts with a letter or a digit
   if (!wanted.length) throw new Error(clean_(p.many) ? "Type at least one chassis number, one on each line." : "Type the chassis number.");
@@ -6254,24 +6295,54 @@ function boardChassisSave(token, p) {
       if (p.addOnly) throw new Error(hit.no + " is already on the list.");
       sh.getRange(hit.row, 2, 1, 3).setValues([[type, status, notes]]);
       sh.getRange(hit.row, 7, 1, 2).setValues([[now, who]]);
-      return { ok: true, added: 0, changed: hit.no };
+      var freed = setTr ? chassisTractorWrite_(sh, hit, tractor, now, who) : [];
+      return { ok: true, added: 0, changed: hit.no, tractor: setTr ? tractor : hit.tractor, freed: freed };
     }
     var out = [];
     wanted.forEach(function(no) {
       var k = chassisKey_(no);
       if (have[k]) { skipped.push(no); return; }
-      have[k] = { no: no }; added.push(no); out.push([no, type, status, clean_(p.many) ? "" : notes, now, who, "", ""]);
+      have[k] = { no: no }; added.push(no); out.push([no, type, status, clean_(p.many) ? "" : notes, now, who, "", "", ""]);
     });
-    if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, CHASSIS_HEADERS.length).setValues(out);
-    return { ok: true, added: added.length, names: added, skipped: skipped };
+    var at = sh.getLastRow() + 1;
+    if (out.length) sh.getRange(at, 1, out.length, CHASSIS_HEADERS.length).setValues(out);
+    var freed = setTr && tractor && out.length === 1 ? chassisTractorWrite_(sh, { row: at, no: added[0] }, tractor, null, who) : [];
+    return { ok: true, added: added.length, names: added, skipped: skipped, tractor: setTr && out.length === 1 ? tractor : "", freed: freed };
   });
   workClear_();
-  if (res.changed) { logBoard_(who, "CHASSIS CHANGED", res.changed + " · " + CHASSIS_STATUS[status] + (type ? " · " + type : "") + (notes ? " · " + notes : "")); res.message = res.changed + " saved."; }
+  if (res.changed) { logBoard_(who, "CHASSIS CHANGED", res.changed + " · " + CHASSIS_STATUS[status] + (type ? " · " + type : "") + (notes ? " · " + notes : "") + (res.tractor ? " · tractor " + res.tractor : "")); res.message = res.changed + " saved" + (res.tractor ? ", on tractor " + res.tractor : "") + "." + chassisFreedText_(res.freed); }
   else {
-    if (res.added) logBoard_(who, "CHASSIS ADDED", res.names.slice(0, 20).join(", ") + (res.added > 20 ? " and " + (res.added - 20) + " more" : ""));
-    res.message = (res.added === 1 ? res.names[0] + " is on the list" : res.added + " chassis added") + (res.skipped.length ? ". Already on the list: " + res.skipped.slice(0, 10).join(", ") + (res.skipped.length > 10 ? "…" : "") : "") +
-      (res.added ? ". Drivers see " + (res.added === 1 ? "it" : "them") + " as a choice in the app." : ".");
+    if (res.added) logBoard_(who, "CHASSIS ADDED", res.names.slice(0, 20).join(", ") + (res.added > 20 ? " and " + (res.added - 20) + " more" : "") + (res.tractor ? " · tractor " + res.tractor : ""));
+    res.message = (res.added === 1 ? res.names[0] + " is on the list" + (res.tractor ? ", on tractor " + res.tractor : "") : res.added + " chassis added") + (res.skipped.length ? ". Already on the list: " + res.skipped.slice(0, 10).join(", ") + (res.skipped.length > 10 ? "…" : "") : "") +
+      (res.added ? ". Drivers see " + (res.added === 1 ? "it" : "them") + " as a choice in the app." : ".") + chassisFreedText_(res.freed);
   }
+  return res;
+}
+// Writes the tractor of one chassis (row = { row, no }). The other chassis that had the same tractor lose it; their numbers are returned.
+function chassisTractorWrite_(sh, row, tractor, now, who) {
+  var freed = [], tk = normPlate_(tractor);
+  if (tk) chassisRows_().forEach(function(r) {
+    if (r.row !== row.row && normPlate_(r.tractor) === tk) { sh.getRange(r.row, 9).setValue(""); freed.push(r.no); }
+  });
+  sh.getRange(row.row, 9).setValue(tractor);
+  if (now) sh.getRange(row.row, 7, 1, 2).setValues([[now, who]]);
+  return freed;
+}
+function chassisFreedText_(freed) { return freed && freed.length ? " " + freed.join(", ") + (freed.length === 1 ? " was" : " were") + " on that tractor before and now has no tractor." : ""; }
+// Only the tractor of a chassis, from the pick in its row
+function chassisTractorSave_(who, no, tractor) {
+  var want = chassisKey_(no);
+  var res = withLock_(function() {
+    var sh = ownSheet_(CHASSIS_SHEET, CHASSIS_HEADERS, "#0f766e"), hit = null;
+    chassisRows_().forEach(function(r) { if (r.key === want) hit = r; });
+    if (!hit) throw new Error("That chassis is no longer on the list. Refresh the screen.");
+    if (normPlate_(hit.tractor) === normPlate_(tractor)) return { ok: true, same: true, no: hit.no, before: hit.tractor, freed: [] };
+    return { ok: true, no: hit.no, before: hit.tractor, freed: chassisTractorWrite_(sh, hit, tractor, new Date(), who) };
+  });
+  workClear_();
+  res.tractor = tractor;
+  if (!res.same) logBoard_(who, "CHASSIS TRACTOR", res.no + " · " + (tractor ? "tractor " + tractor : "no tractor") + (res.before ? " (before: " + res.before + ")" : ""));
+  res.message = (tractor ? res.no + " is on tractor " + tractor + "." : res.no + " has no tractor now.") + chassisFreedText_(res.freed);
   return res;
 }
 function boardChassisRemove(token, row, no) {

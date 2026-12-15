@@ -84,6 +84,8 @@
     .pt-n { margin-top:8px; }
     .pt-unsafe { display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px; border:1.5px solid #fca5a5; border-radius:14px; background:#fff1f1; font-weight:700; color:#991b1b; }
     .pt-unsafe input { width:22px; height:22px; flex:none; }
+    .ch-set { padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; background:#f9fafb; } .ch-set b { display:block; font-size:16px; letter-spacing:.3px; } .ch-set .muted { display:block; font-size:12.5px; }
+    .ch-mt { display:flex; align-items:center; gap:8px; margin:12px 0 4px; font-weight:600; } .ch-mt input { width:auto; margin:0; }
     .ch-hint { margin-top:6px; font-size:12.5px; line-height:1.35; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:7px 10px; }
     .photo-in { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
     .thumb { width:70px; height:70px; border-radius:10px; background:#f1f5f9 center/cover; position:relative; }
@@ -1505,8 +1507,18 @@ function datalist(id, items) { return '<datalist id="' + id + '">' + (items || [
 // one that is not on the list gets a line that asks the driver to look at the number again.
 function chKey(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 function chKnown(v) { var k = chKey(v), list = (app.init && app.init.chassis) || []; return !k || !list.length || list.some(function(x) { return chKey(x) === k; }); }
+// Update 79 (MANU: "it should not be manually encoded by driver"): the chassis the office assigned to this driver's tractor (Chassis screen of the
+// board) is shown and sent; the driver does not type it (chassisLocked = CHASSIS_FROM_TRACTOR in Code.gs). The field keeps its id as a hidden input.
+function myChassis() { var m = (app.init && app.init.chassisOf) || {}; return m[chKey(app.plate)] || ""; }
 function chassisField(id, label, value) {
   var list = (app.init && app.init.chassis) || [];
+  if (app.init && app.init.chassisLocked) {
+    var mine = myChassis();
+    if (id === "mtTrailer") return mine ? '<label class="chk ch-mt"><input type="checkbox" id="mtTrailerOn" onchange="document.getElementById(\'mtTrailer\').value = this.checked ? \'' + esc(mine) + '\' : \'\'"> Ang chassis (' + esc(mine) + ') ang may sira</label><input type="hidden" id="mtTrailer" value="">'
+      : '<input type="hidden" id="mtTrailer" value="">';
+    return '<label>' + esc(label.replace(/\s*\(optional\)/, "")) + '</label><div class="ch-set" id="' + id + 'Box">' + (mine ? '<b>' + esc(mine) + '</b><span class="muted">Naka-assign ng opisina sa tractor ' + esc(app.plate || "") + '</span>'
+      : '<span class="muted">Wala pang chassis na naka-assign sa tractor ' + esc(app.plate || "mo") + '. Sabihan ang dispatch.</span>') + '</div><input type="hidden" id="' + id + '" value="' + esc(mine) + '">';
+  }
   return '<label for="' + id + '">' + label + '</label><input id="' + id + '" autocapitalize="characters" autocomplete="off" placeholder="hal. ABC 1234" value="' + esc(value || "") + '"' + (list.length ? ' list="' + id + 'List" data-chassis="1"' : '') + '>' +
     (list.length ? datalist(id + "List", list) + '<div class="ch-hint" id="' + id + 'Hint"' + (chKnown(value) ? ' hidden' : '') + '>Wala sa listahan ng opisina ang plate number na ito. Tingnan ulit ang plate number ng chassis.</div>' : '');
 }
@@ -4345,7 +4357,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 79;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }

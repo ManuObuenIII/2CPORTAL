@@ -9195,5 +9195,44 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   mp.rows.forEach((row,i)=>{ row[pwc]=keepPw[i]; });
   CLIENT_LOGIN=K78.cl; TRACK_ON=K78.tr; BROKER_LOGIN=K78.bl; PORTAL_TEAM=K78.team; GO_SECS=K78.go;
 }
+console.log('— December 15 (step 79): a chassis is assigned to a tractor on the Chassis screen; the driver app shows it and every trip saves it (CHASSIS_FROM_TRACTOR)');
+{ const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), CH=()=>rows('CHASSIS'), K79={ft:CHASSIS_FROM_TRACTOR};
+  if(tab('CHASSIS')) tab('CHASSIS').rows.length=1; refreshMasterData();
+  let b=boardChassis(o.token);
+  ok(b.tractors.some(t=>t.plate==='NBB 5678'&&t.driver==='PEDRO SANTOS') && b.tractors.some(t=>t.plate==='NAA 1234') && b.tractors.every((t,i,a)=>!i||a[i-1].plate<t.plate), 'the screen gets the tractors of PLATE and TRUCK ASSIGN, each with its driver, in order');
+  let r=boardChassisSave(o.token,{no:'cv-101',type:'40 ft',tractor:'nbb5678',addOnly:true});
+  ok(r.added===1 && r.tractor==='NBB 5678' && CH()[0].join()===CHASSIS_HEADERS.join() && CH()[0][8]==='TRACTOR' && CH()[1][8]==='NBB 5678' && /CV-101 is on the list, on tractor NBB 5678/.test(r.message), 'a chassis added with its tractor: the plate as the system spells it, in the new column TRACTOR: '+r.message);
+  throws(()=>boardChassisSave(o.token,{no:'CV-102',tractor:'ZZZ 9999'}),/ZZZ 9999 is not in the PLATE tab/,'a tractor the system does not know is refused');
+  throws(()=>boardChassisSave(hr.token,{no:'CV-101',tractor:'NAA 1234',tractorOnly:true}),/cannot do this/,'an account that may not dispatch cannot assign');
+  boardChassisSave(o.token,{many:'CV-102\nCV-103'});
+  r=boardChassisSave(o.token,{no:'cv 102',tractor:'NBB 5678',tractorOnly:true});
+  ok(CH().find(v=>v[0]==='CV-102')[8]==='NBB 5678' && CH().find(v=>v[0]==='CV-101')[8]==='' && r.freed.join()==='CV-101' && /CV-102 is on tractor NBB 5678\. CV-101 was on that tractor before and now has no tractor\./.test(r.message) && rows('BOARD LOG').slice(-1)[0][2]==='CHASSIS TRACTOR',
+     'the pick in a row: a tractor has one chassis, the one it had before is freed, and the board log has it: '+r.message);
+  r=boardChassisSave(o.token,{no:'CV-102',type:'20 ft',status:'ACTIVE',notes:'x'});
+  ok(CH().find(v=>v[0]==='CV-102')[8]==='NBB 5678' && CH().find(v=>v[0]==='CV-102')[1]==='20 ft', 'the Change form without a tractor (an older page) keeps the tractor');
+  r=boardChassisSave(o.token,{no:'CV-103',type:'',status:'ACTIVE',notes:'',tractor:'NAA 1234'});
+  ok(r.tractor==='NAA 1234' && CH().find(v=>v[0]==='CV-103')[8]==='NAA 1234', 'the Change form sets the tractor too');
+  b=boardChassis(o.token); const c2=b.list.find(x=>x.no==='CV-102');
+  ok(c2.tractor==='NBB 5678' && c2.tractorDriver==='PEDRO SANTOS' && b.counts.assigned===2, 'the list shows the tractor of each chassis and its driver');
+  const s=loginUser('2C-0002','plainold'), ini=getInitialAppData(s.token);
+  ok(ini.chassisLocked===true && ini.chassisOf.NBB5678==='CV-102' && ini.chassisOf.NAA1234==='CV-103' && !('NCC9012' in ini.chassisOf), 'the driver app gets the chassis of each tractor, and is told the driver does not type it');
+  // a trip saves the assigned chassis, whatever the phone sends
+  const dp=boardCreateDispatch(o.token,{driver:'PEDRO SANTOS',tripType:'PORT_TALA',pickup:'MICT'});
+  const go=(st,x)=>recordStatus(Object.assign({token:s.token,plate:'NBB 5678',status:st,qid:qid(),lat:14.6,lon:120.97,at:new Date().toISOString()},st==='Container Out'?{containerPhotoUrl:CP}:{},x||{}));
+  const lastTrailer=()=>{ const R=rows('DRIVER STATUS'); return R[R.length-1][SC['TRAILER / CHASSIS']]; };
+  go('On The Way Pickup',{dispatchId:dp.id,trailer:'TYPED 1'});
+  ok(lastTrailer()==='CV-102', 'the start of the trip saves CV-102, not what an older app typed');
+  boardChassisSave(o.token,{no:'CV-103',tractor:'NBB 5678',tractorOnly:true});
+  go('At Pickup'); go('Container Out',{containerNo:'MSKU1234565',size:'40',shippingLine:'MAERSK',sealNo:'S79',forceContainer:true,trailer:''});
+  ok(lastTrailer()==='CV-103', 'the office changed the chassis before the gate out: the gate out saves the new one');
+  boardChassisSave(o.token,{no:'CV-103',tractor:'',tractorOnly:true});
+  ok(!('NBB5678' in getInitialAppData(s.token).chassisOf), 'no tractor: nothing to show in the app');
+  go('On The Way Drop'); go('At Drop'); go('Container Dropped');
+  CHASSIS_FROM_TRACTOR=false;
+  boardChassisSave(o.token,{no:'CV-102',tractor:'NBB 5678',tractorOnly:true});
+  ok(getInitialAppData(s.token).chassisLocked===false && chassisOfPlate_('NBB 5678')==='', 'CHASSIS_FROM_TRACTOR = false: the driver types the chassis as before');
+  CHASSIS_FROM_TRACTOR=K79.ft;
+  if(tab('CHASSIS')) tab('CHASSIS').rows.length=1; refreshMasterData();
+}
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

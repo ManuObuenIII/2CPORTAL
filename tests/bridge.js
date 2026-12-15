@@ -15,6 +15,8 @@ if (window.__driverStarts) { DRIVER_STARTS_TRIPS = true; if (window.__driverStar
 // The pre-trip check comes before the first trip of a day. The older checks start their trips without it:
 // only a test page that sets window.__pretrip before it loads gets the check as delivered (on).
 if (!window.__pretrip) PRETRIP_ON = false;
+// Update 79: the chassis of a trip comes from the tractor (CHASSIS_FROM_TRACTOR). Older checks type it; only a page that sets window.__chassisLock gets it as delivered.
+if (!window.__chassisLock) CHASSIS_FROM_TRACTOR = false;
 // The live refresh reloads a screen a few seconds after a change. The older checks change the sheet behind the page and then look at what the
 // page still shows: only a test page that sets window.__live before it loads gets the live refresh as delivered (on).
 if (!window.__live) LIVE_ON = false;

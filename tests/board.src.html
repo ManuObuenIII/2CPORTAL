@@ -420,6 +420,7 @@
     .sc-box.warn { border-color:#fcd34d; background:#fffbeb; }
     .modal.sc-wide { width:min(800px, 100%); } #scPage { padding-top:18px; } #scPage h3 { margin-bottom:4px; }
     #csList td .muted, #csUnknown td .muted { display:block; font-size:12px; } #csList tr.cs-out td { opacity:.6; }
+    #csList select.cs-tr { width:auto; min-width:150px; max-width:220px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #usFind { width:260px; max-width:100%; } #usList td .muted { display:block; font-size:12px; }
     #usList input.us-mail { width:270px; min-width:190px; max-width:100%; } #usList .us-note { margin-top:4px; } #usList .us-note.bad { color:#b91c1c; font-weight:700; }
     .us-bulk { flex-wrap:wrap; gap:8px; margin-bottom:12px; } #usBulkMsg { flex:1 1 240px; } #usList td:first-child { min-width:170px; }
@@ -1534,6 +1535,7 @@
             <div><label for="csNo">Chassis no.</label><input id="csNo" maxlength="40" autocomplete="off" autocapitalize="characters"></div>
             <div><label for="csType">Type (optional)</label><input id="csType" maxlength="30" autocomplete="off" list="csTypes" placeholder="40 ft, 20 ft"><datalist id="csTypes"><option value="40 ft"><option value="20 ft"><option value="Combo 20 / 40 ft"></datalist></div>
             <div><label for="csStatus">Status</label><select id="csStatus"></select></div>
+            <div><label for="csTractor">Tractor plate no. (optional)</label><select id="csTractor"></select></div>
             <div><label for="csNotes">Notes (optional)</label><input id="csNotes" maxlength="160" autocomplete="off" placeholder="Plate of the trailer, tires, anything to remember"></div>
           </div>
           <div class="row" style="margin-top:12px"><span class="muted grow" id="csMsg"></span><button class="btn ghost" id="csCancel" hidden>Cancel</button><button class="btn" id="csSave">Add chassis</button></div>
@@ -2213,7 +2215,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 79;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -6785,7 +6787,7 @@ $("usAllOffice").onclick = function() { usAsk("office"); };
 var CS = { data: null, busy: false, filter: "ALL", find: "", edit: null };
 function chassisClear() {
   CS.data = null; CS.filter = "ALL"; CS.find = ""; CS.edit = null;
-  ["csTiles", "csList", "csUnknown", "csStatus"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["csTiles", "csList", "csUnknown", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
   ["csCount", "csLead", "csUnknownCount", "csMsg", "csManyMsg"].forEach(function(id) { $(id).textContent = ""; });
   ["csNo", "csType", "csNotes", "csMany", "csFind"].forEach(function(id) { $(id).value = ""; });
   $("csUnknownCard").hidden = true; $("csFormCard").hidden = true;
@@ -6804,6 +6806,21 @@ function csWhere(sn, days) {
   if (sn.onTrip) return '<b>' + esc(sn.place || sn.last) + '</b><span class="muted">' + esc(sn.last) + (sn.containerNo ? ' · ' + esc(sn.containerNo) : '') + ' · ' + esc(sn.at) + '</span>';
   return '<b>' + esc(sn.place || sn.last || "—") + '</b><span class="muted">' + (sn.hooked ? 'Still on the tractor' : 'Left there: the tractor has had another chassis since') + ' · last trip ' + ago + ' (' + esc(sn.at) + ')</span>';
 }
+// Update 79 (MANU: "should be able to assign tractor plate number here"): the tractor the office assigns a chassis to, picked from the tractors of the system
+function csTrOptions(sel, none) {
+  var list = (CS.data && CS.data.tractors) || [], k = String(sel || "").toUpperCase(), have = false;
+  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
+  return '<option value="">' + esc(none) + '</option>' + (k && !have ? '<option value="' + esc(k) + '" selected>' + esc(k) + '</option>' : '') + o;
+}
+function csTractorCell(x, canEdit) {
+  var sn = x.seen, other = sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, ""));
+  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…") + '</select>'
+    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : '');
+  var drv = x.tractor && !canEdit ? (x.tractorDriver ? '<span class="muted">' + esc(x.tractorDriver) + '</span>' : '') : '';
+  var trip = sn ? (x.tractor ? (other ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '')
+      : (canEdit ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>')) : '';
+  return (head || (sn ? '' : '<span class="muted">—</span>')) + drv + trip;
+}
 function csPill(x) {
   if (x.status === "REPAIR") return '<span class="pill bad">IN REPAIR</span>';
   if (x.status === "OUT") return '<span class="pill">NOT IN USE</span>';
@@ -6819,26 +6836,35 @@ function renderChassis() {
   $("csTiles").innerHTML = '<div class="tile"><b>' + c.inUse + '</b>In use</div><div class="tile"><b>' + c.onTrip + '</b>On a trip now</div>' +
     '<div class="tile"><b>' + c.standing + '</b>Standing ' + d.idleDays + ' days or more</div><div class="tile"><b>' + c.repair + '</b>In repair</div>' +
     (c.unknown ? '<div class="tile"><b>' + c.unknown + '</b>Typed by drivers, not on the list</div>' : '');
-  $("csLead").textContent = d.list.length ? "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
+  $("csLead").textContent = d.list.length ? (d.canEdit ? "Pick the tractor of each chassis in its row. The driver of that tractor then sees this chassis in the app and does not type it. " : "") + "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
     : (d.canEdit ? "No chassis on the list yet. Add them below, one at a time or all at once. Drivers then choose the number in the app instead of typing it." : "No chassis on the list yet. An account that may dispatch adds them here.");
   Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === CS.filter); });
   var q = CS.find.trim().toUpperCase(), shown = d.list.filter(function(x) {
     if (CS.filter === "TRIP" && !(x.status === "ACTIVE" && x.seen && x.seen.onTrip)) return false;
     if (CS.filter === "STAND" && !x.standing) return false;
     if (CS.filter === "REPAIR" && x.status !== "REPAIR") return false;
-    return !q || [x.no, x.type, x.notes, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
+    return !q || [x.no, x.type, x.notes, x.tractor, x.tractorDriver, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
   });
   $("csCount").textContent = d.list.length ? "· " + (shown.length === d.list.length ? d.list.length : shown.length + " of " + d.list.length) : "";
   $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     shown.map(function(x) {
       var sn = x.seen;
       return '<tr' + (x.status === "OUT" ? ' class="cs-out"' : '') + '><td class="nw"><b>' + esc(x.no) + '</b>' + (x.type ? '<span class="muted">' + esc(x.type) + '</span>' : '') + '</td><td class="nw">' + csPill(x) + '</td>' +
-        '<td class="nw">' + (sn ? '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td>' +
         '<td>' + csWhere(sn, d.days) + '</td><td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm plain" data-ed="' + x.row + '">Change</button> <button class="btn sm plain" data-rm="' + x.row + '">Remove</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : (d.list.length ? '<div class="empty">No chassis matches.</div>' : '');
   var byRow = function(r) { return d.list.filter(function(x) { return x.row === +r; })[0]; };
   Array.prototype.forEach.call($("csList").querySelectorAll("[data-ed]"), function(b) { b.onclick = function() { chassisEdit(byRow(b.getAttribute("data-ed"))); }; });
+  Array.prototype.forEach.call($("csList").querySelectorAll("select[data-tr]"), function(sel) {
+    sel.onchange = async function() {
+      var x = byRow(sel.getAttribute("data-tr")); if (!x) return;
+      sel.disabled = true;
+      try { var r = await call("boardChassisSave", B.token, { no: x.no, tractor: sel.value, tractorOnly: true }); toast(r.message); } catch (e) { fail(e); sel.value = x.tractor || ""; }
+      sel.disabled = false;
+      await loadChassis(true);
+    };
+  });
   Array.prototype.forEach.call($("csList").querySelectorAll("[data-rm]"), function(b) {
     b.onclick = async function() {
       var x = byRow(b.getAttribute("data-rm"));
@@ -6862,6 +6888,7 @@ function renderChassis() {
       await loadChassis(true);
     };
   });
+  if (!CS.edit) $("csTractor").innerHTML = csTrOptions($("csTractor").value, "No tractor");
   if (!$("csStatus").options.length) $("csStatus").innerHTML = Object.keys(d.statuses).map(function(k) { return '<option value="' + k + '">' + esc(d.statuses[k]) + '</option>'; }).join("");
 }
 // The form adds a chassis, or changes the one whose "Change" was pressed (the number itself stays)
@@ -6869,6 +6896,7 @@ function chassisEdit(x) {
   CS.edit = x ? x.no : null;
   $("csFormTitle").textContent = x ? "Change " + x.no : "Add a chassis";
   $("csNo").value = x ? x.no : ""; $("csNo").readOnly = !!x; $("csType").value = x ? x.type : ""; $("csNotes").value = x ? x.notes : ""; $("csStatus").value = x ? x.status : "ACTIVE";
+  $("csTractor").innerHTML = csTrOptions(x ? x.tractor : "", "No tractor");
   $("csSave").textContent = x ? "Save" : "Add chassis"; $("csCancel").hidden = !x; $("csMsg").textContent = ""; $("csManyBox").hidden = !!x;
   if (x) { $("csFormCard").scrollIntoView({ block: "center" }); $("csType").focus(); }
 }
@@ -6878,7 +6906,7 @@ $("csSave").onclick = async function() {
   if (!no) { $("csMsg").textContent = "Type the chassis number."; $("csNo").focus(); return; }
   var btn = this; btn.disabled = true; $("csMsg").textContent = "";
   try {
-    var r = await call("boardChassisSave", B.token, { no: no, type: $("csType").value.trim(), status: $("csStatus").value, notes: $("csNotes").value.trim(), addOnly: !CS.edit });
+    var r = await call("boardChassisSave", B.token, { no: no, type: $("csType").value.trim(), status: $("csStatus").value, notes: $("csNotes").value.trim(), tractor: $("csTractor").value, addOnly: !CS.edit });
     toast(r.message); chassisEdit(null); if (document.activeElement) document.activeElement.blur();
   } catch (e) { $("csMsg").textContent = e.message; btn.disabled = false; return; }
   btn.disabled = false;
