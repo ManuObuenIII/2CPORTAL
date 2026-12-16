@@ -4847,11 +4847,20 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments for the Admin: everything of dispatch, and the budget too; a trip that is sent and not started takes a change
     await sq(); await s.evaluate(()=>go('ship')); await shipReady(5); await s.waitForFunction(()=>SP.data.assigned.length===1);
     const asHead = await s.$$eval('#spAssigned th', ts=>ts.map(x=>x.textContent).join('|')), as3 = await budOf(E[3]);
-    ok(await s.isVisible('#spUpCard') && (await s.$$('#spList [data-rm]')).length===4 && /\|Trip budget\|$/.test(asHead) && /^BUDGETED ?₱3,600\.00 ?fixed expenses ₱1,200\.00 ?Encoder Eva · .+ ?Change$/.test(as3) && (await s.$$('#spAssigned [data-back]')).length===1,
-       'the Admin has the budget and the screens of dispatch; "With a tractor" shows the budget of the container that was sent, with "Change" while the trip has not started');
-    await s.click('#spAssigned [data-bud]'); await s.waitForSelector('#tbSave'); await s.fill('#tbAmt','3800'); await s.click('#tbSave'); await toastText(/Trip budget set/); await saved();
+    ok(await s.isVisible('#spUpCard') && (await s.$$('#spList [data-rm]')).length===4 && asHead==='Container|Trip|Tractor|Booking date & time|Status|Assigned|' && as3==='' && (await s.$$('#spAssigned [data-bud]')).length===0 && (await s.$$('#spAssigned [data-back]')).length===1,
+       'update 80: "With a tractor" has Booking date & time after Tractor and no Trip budget column (Take back stays): ' + asHead);
+    await s.evaluate(()=>shipBudget([SP.data.assigned[0]])); await s.waitForSelector('#tbSave'); await s.fill('#tbAmt','3800'); await s.click('#tbSave'); await toastText(/Trip budget set/); await saved();
     const D3b = await s.evaluate(()=>{ const r=__DB.getSheetByName('DISPATCH').rows, h=r[0], v=r[r.length-1]; return v[h.indexOf('TRIP BUDGET')]+'|'+v[h.indexOf('FIXED EXPENSES')]; });
-    ok(D3b==='3800|1200' && /^BUDGETED ?₱3,800\.00 ?fixed expenses ₱1,200\.00 ?Dispatcher Ana/.test(await budOf(E[3])), 'a change before the trip starts goes to the trip as well, and the list says who changed it');
+    ok(D3b==='3800|1200', 'a change before the trip starts goes to the trip as well');
+    { // update 80: the chassis of the tractor under the plate, the booking in its own column
+      const tr = await s.evaluate(()=>{ const x=SP.data.assigned[0]; x.chassis='CV-880'; x.booking='Sep 9, 8:30 AM'; renderShip(); const r=[...document.querySelectorAll('#spAssigned tr')].find(r=>r.textContent.indexOf(x.containerNo)>-1);
+        return [...r.children].map(td=>td.textContent.replace(/\s+/g,' ').trim()); });
+      ok(/Chassis CV-880/.test(tr[2]) && tr[3]==='Sep 9, 8:30 AM' && !/Booking/.test(tr[0]),
+         'update 80: the chassis under the tractor plate no., the booking date & time in the column after Tractor (not under the container): ' + tr.slice(0,4).join(' / '));
+      await s.evaluate(()=>{ const x=SP.data.assigned[0]; x.chassis=''; x.booking=''; renderShip(); });
+      ok((await s.$$eval('#spAssigned td.sp-bkc', t=>t.map(x=>x.textContent)))[0]==='—' && (await s.$$('#spAssigned .sp-chs')).length===0, 'no booking: a dash; no chassis: nothing under the plate');
+      await s.evaluate(()=>loadShip(true)); await s.waitForTimeout(300);
+    }
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b145-shipments-admin-budget.png'});
 
     // ---- Send budget proposes the budget that was set
@@ -5897,7 +5906,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const sent = await s.evaluate((a)=>{ const x=B.data.ship.list.find(q=>q.containerNo===a.no); try { return boardCreateDispatch(B.token,{driver:'MARIO REYES',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'20',shipId:x.id}); } catch (e) { return { err:e.message }; } }, { no:E[0], TALA:C.TALA, MICT:C.MICT });
     ok(sent && sent.ok && !sent.err, 'a container with no budget set on Shipments is sent to the driver: ' + (sent.err || sent.message || ''));
     await s.evaluate(()=>go('ship')); await shipReady(2,1);
-    ok(/^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(await budOf(E[0])), 'on the list of what is with a tractor it keeps the budget of the rate matrix: ' + await budOf(E[0]));
+    { const pa = await s.evaluate(no=>{ const x=SP.data.assigned.find(q=>q.containerNo===no); return x&&x.plan?x.plan.budget+'|'+x.plan.fixed:''; }, E[0]);
+      ok(pa==='1600|500' && await budOf(E[0])==='', 'with a tractor it keeps the budget of the rate matrix in its data; since update 80 the list has no Trip budget column: ' + pa); }
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c47.close(); }
 

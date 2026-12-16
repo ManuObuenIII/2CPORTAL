@@ -431,6 +431,7 @@
     .us-scr-g b { display:block; font-size:11px; letter-spacing:.06em; color:#64748b; margin-bottom:3px; } .us-scr-g label { display:flex; align-items:center; gap:6px; margin:3px 0; font-weight:500; cursor:pointer; }
     .us-scr-g label.def::after { content:"·"; color:#94a3b8; } .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
+    .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     #dpPills { margin:4px 0 12px; }
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
@@ -2215,7 +2216,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 79;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 80;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7270,14 +7271,15 @@ function renderShip() {
   });
   var as = d.assigned;
   $("spAsCount").textContent = as.length ? "· " + as.length : "";
-  $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Status</th><th>Assigned</th>' + (bud ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + as.map(function(x) {
+  $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Booking date &amp; time</th><th>Status</th><th>Assigned</th><th></th></tr>' + as.map(function(x) {      // update 80: booking after the tractor, chassis under it, no Trip budget column
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
-      (hasVal(x.daysStored) || x.booking ? '<div class="muted sp-out">' + [hasVal(x.daysStored) ? 'Days stored: ' + esc(x.daysStored) : '', x.booking ? 'Booking ' + esc(x.booking) : ''].filter(Boolean).join(" · ") + '</div>' : '') +
+      (hasVal(x.daysStored) ? '<div class="muted sp-out">Days stored: ' + esc(x.daysStored) + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
-      '<td class="nw"><b>' + esc(x.plate) + '</b><div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
+      '<td class="nw sp-trc"><b>' + esc(x.plate) + '</b>' + (x.chassis ? '<div class="sp-chs">Chassis ' + esc(x.chassis) + '</div>' : '') + '<div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
+      '<td class="nw sp-bkc">' + (x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
       '<td><span class="pill ' + (x.state === "RUNNING" ? "info" : "warn") + '">' + (x.state === "RUNNING" ? "ON THE WAY" : "SENT TO THE DRIVER") + '</span>' + (x.outAt ? '<div class="muted">out of the port ' + esc(x.outAt) + '</div>' : '') + '</td>' +
-      '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' + (bud ? '<td class="sp-budc">' + budCell(x, canBud && x.state === "ASSIGNED") + '</td>' : '') +
+      '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' +
       '<td class="nw">' + (x.state === "ASSIGNED" && canD ? '<button class="btn sm ghost" data-back="' + esc(x.id) + '">Take back</button>' : '') + '</td></tr>';
   }).join("") + '</table>' : '<div class="empty">No shipment is with a tractor right now.</div>';
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });

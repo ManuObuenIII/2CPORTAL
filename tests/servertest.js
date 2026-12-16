@@ -9234,5 +9234,23 @@ console.log('— December 15 (step 79): a chassis is assigned to a tractor on th
   CHASSIS_FROM_TRACTOR=K79.ft;
   if(tab('CHASSIS')) tab('CHASSIS').rows.length=1; refreshMasterData();
 }
+console.log('— December 16 (step 80): Shipments, With a tractor: the chassis of the tractor under the plate');
+{ const o=officeLogin('dispatch','test-pass-1'), B0=boardShipments(o.token);
+  ok(APP_BUILD===80 && APP_CHANGES[0].v===80, 'version 80 with its changes on top');
+  const ST=tab('SHIPMENTS'), W=ST.rows[0].length, v=new Array(W).fill('');
+  v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]='SB-80'; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]='TGHU8800805'; v[SHC['SIZE']]='40'; v[SHC['STATUS']]='ASSIGNED';
+  v[SHC['PLATE']]='NBB 5678'; v[SHC['DRIVER']]='PEDRO SANTOS'; v[SHC['ASSIGNED AT']]=new Date(Date.now()-3600000); v[SHC['SHIPPING LINE']]='SAMPLE LINE'; ST.rows.push(v);
+  const a0=boardShipments(o.token).assigned.find(x=>x.id==='SB-80');
+  ok(B0.assigned.every(x=>'chassis' in x), 'every shipment with a tractor carries its chassis field ('+B0.assigned.length+' with a tractor)');
+  if(a0){
+    if(tab('CHASSIS')) tab('CHASSIS').rows.length=1; refreshMasterData();
+    boardChassisSave(o.token,{no:'CV-801',type:'40 ft',tractor:a0.plate,addOnly:true}); refreshMasterData();
+    const a1=boardShipments(o.token).assigned.find(x=>x.id===a0.id);
+    ok(a1.chassis==='CV-801', 'the chassis assigned to '+a0.plate+' on the Chassis screen comes with the shipment: '+a1.chassis);
+    if(tab('CHASSIS')) tab('CHASSIS').rows.length=1; refreshMasterData();
+    ok(boardShipments(o.token).assigned.find(x=>x.id===a0.id).chassis==='', 'no chassis on the tractor: empty');
+    ST.rows.splice(ST.rows.indexOf(v),1);
+  } else ok(false,'no shipment with a tractor left to check the chassis on');
+}
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

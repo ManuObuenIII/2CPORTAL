@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 79;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 80;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 80, date: "Dec 16, 2026",
+    o: ["Shipments, With a tractor: a new column Booking date & time right after Tractor (from the Outgoing tab; a dash when there is none).",
+        "Shipments, With a tractor: the chassis assigned to the tractor (Chassis screen) shows under the tractor plate no.",
+        "Shipments, With a tractor: the Trip budget column is removed."],
+    d: [] },
   { v: 79, date: "Dec 15, 2026",
     o: ["Chassis: each chassis can be assigned to a tractor. Pick the tractor plate no. in the row of the list (or in the Add / Change form). A tractor has one chassis: the chassis it had before is freed.",
         "Driver app: the driver no longer types the chassis plate no. The app shows the chassis assigned to the tractor, and every trip saves that chassis (CHASSIS_FROM_TRACTOR). A tractor with no chassis assigned: the app asks the driver to tell dispatch."],
@@ -13848,7 +13853,8 @@ function boardShipments(token) {
     } else {
       var d = dmap[s.dispatchId];
       counts[state]++;
-      base.plate = s.plate; base.driver = s.driver; base.dispatchId = s.dispatchId; base.assignedAt = when_(s.assignedAt); base.assignedMs = ms(s.assignedAt); base.assignedBy = s.assignedBy;
+      base.plate = s.plate; base.chassis = CHASSIS_ON ? ((m.chassisOf || {})[normPlate_(s.plate)] || "") : "";      // update 80: the chassis assigned to the tractor (Chassis screen)
+      base.driver = s.driver; base.dispatchId = s.dispatchId; base.assignedAt = when_(s.assignedAt); base.assignedMs = ms(s.assignedAt); base.assignedBy = s.assignedBy;
       base.tripLabel = d ? d.tripLabel : (TRIP_TYPES[s.trip] ? typeLabel_(s.trip) : ""); base.workLabel = d ? d.workLabel : ""; base.work = d ? d.work : "";
       base.route = d ? d.pickup + " → " + d.drop : "";
       if (pre && s.budget === "" && d && state !== "DONE") { var pa = shipPlanOf_(s, { pickup: d.pickup, drop: d.drop, work: d.work }, bMemo); base.plan = pa.plan; base.noRate = pa.noRate; }      // the rate matrix of the trip it is on
