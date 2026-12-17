@@ -6717,7 +6717,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(serrs.length===0 && t.errs.length===0, 'no page error: ' + serrs.concat(t.errs).join(' | '));
     await c83.close(); }
   // ================= December 17 (step 83): the Masterlist =================
-  console.log("— December 17 (step 83): Masterlist: one sub tab per tab of the Google Sheet, a table like Excel (type, Enter, paste, Save, rows)");
+  console.log("— December 17 (step 83): Masterlist: one sub tab per tab of the Google Sheet, an editable table (type, Enter, paste, Save, rows)");
   { const c84 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1280,height:800}, timezoneId:'Asia/Manila' }); await clockBack(c84);
     await c84.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; window.__step82=true; });
     const s = await c84.newPage(), serrs=[];
@@ -6733,35 +6733,37 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const tabs = await s.$$eval('#mlTabs button', bs=>bs.map(b=>b.textContent));
     ok(tabs.join('|')==='Penalty|Tabs - Reimbursable|Broker|TALA to Empty Return|Port - Return|Client', 'one sub tab per tab of the sheet: ' + tabs.join('|'));
     await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
-    ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid thead th').length===8 && document.querySelector('#mlGrid thead th:nth-child(2)').textContent==='A' && document.querySelectorAll('#mlGrid tr.hd').length===2), 'Penalty: column letters, row numbers, the two title rows marked');
+    ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid thead tr').length===1 && [...document.querySelectorAll('#mlGrid thead th[data-c]')].map(x=>x.textContent).join('|')==='-|Penalty|Amount|Description|Particulars|Module' && document.querySelectorAll('#mlGrid tbody tr').length===3 && !document.getElementById('mlFx')),
+       'Penalty: a plain table, the title row of the sheet is its heading (the empty row above is left out), no column letters or cell bar');
     await s.screenshot({path:'shots/b225-masterlist-penalty.png'});
     await s.click('#mlTabs [data-mlk="port-return"]'); await s.waitForFunction(()=>ML.k==='port-return' && !ML.busy);
-    ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid tr.hd').length===3 && document.querySelector('#mlGrid tr.hd').querySelector('td').style.top==='27px'), 'Port - Return: three title rows that stay on top');
+    ok(await s.evaluate(()=>{ const tr=document.querySelectorAll('#mlGrid thead tr'); return tr.length===3 && tr[0].classList.contains('band') && parseFloat(tr[1].children[0].style.top)>0 && tr[2].textContent.indexOf('Ports/CY')>-1; }), 'Port - Return: the group labels over the heading, all staying on top');
     await s.click('#mlTabs [data-mlk="broker"]'); await s.waitForFunction(()=>ML.k==='broker' && !ML.busy);
     const td = (r,c)=>'#mlGrid tr[data-r="'+r+'"] td[data-c="'+c+'"]';
-    await s.click(td(2,3)); await s.click(td(2,3)); await s.waitForSelector('#mlCell');
+    await s.click(td(2,3)); await s.waitForSelector('#mlCell');
     await s.fill('#mlCell','Test Broker One Inc.'); await s.keyboard.press('Enter');
-    ok(await s.evaluate(()=>ML.sel.r===3 && ML.sel.c===3 && document.querySelector('#mlGrid tr[data-r="2"] td[data-c="3"]').classList.contains('p') && /1 change not saved/.test(document.getElementById('mlPend').textContent)), 'a second click opens the cell; Enter keeps it (yellow) and goes down');
+    ok(await s.evaluate(()=>ML.sel.r===3 && ML.sel.c===3 && document.querySelector('#mlGrid tr[data-r="2"] td[data-c="3"]').classList.contains('p') && /1 change not saved/.test(document.getElementById('mlPend').textContent)), 'a click opens the cell; Enter keeps it (yellow) and goes down');
     await s.keyboard.type('Second'); await s.keyboard.press('Tab');
     ok(await s.evaluate(()=>ML.pend['3:3'] && ML.pend['3:3'].v==='Second' && ML.sel.c===4), 'typing on a selected cell changes it; Tab goes right');
-    await s.click(td(3,3)); await s.keyboard.press('Delete'); await s.keyboard.press('ArrowRight');
-    ok(await s.evaluate(()=>ML.pend['3:3'].v==='' && $('mlRef').textContent==='D3'), 'Delete clears a cell, the arrows move, the cell bar shows the address');
-    await s.click(td(4,1));
+    await s.click(td(3,3)); await s.waitForSelector('#mlCell'); await s.keyboard.press('Escape'); await s.keyboard.press('Delete'); await s.keyboard.press('ArrowRight');
+    ok(await s.evaluate(()=>ML.pend['3:3'].v==='' && ML.sel.r===3 && ML.sel.c===4), 'Escape closes the cell, Delete clears it, the arrows move');
+    await s.click('#mlAdd');
+    ok(await s.evaluate(()=>ML.sel.r===4 && ML.sel.c===1 && !!document.querySelector('#mlGrid tr[data-r="4"]')), '+ Add row: an empty row at the end');
     await s.evaluate(()=>{ const dt=new DataTransfer(); dt.setData('text/plain','2\tTBR3\tTest Broker Three\tActive\n3\tTBR4\tTest Broker Four\tActive\n'); document.getElementById('mlWrap').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt, bubbles:true, cancelable:true})); });
-    ok(await s.evaluate(()=>ML.pend['5:3'] && ML.pend['5:3'].v==='Test Broker Four' && document.querySelectorAll('#mlGrid tr.new').length>=2), 'a block copied from Excel is pasted from the selected cell (new rows)');
+    ok(await s.evaluate(()=>ML.pend['5:3'] && ML.pend['5:3'].v==='Test Broker Four' && !!document.querySelector('#mlGrid tr[data-r="5"]')), 'a block copied from Excel is pasted from the selected cell (new rows)');
     await s.screenshot({path:'shots/b226-masterlist-editing.png'});
-    await s.click(td(5,4)); await s.fill('#mlFx','Inactive'); await s.press('#mlFx','Enter');
+    await s.click(td(5,4)); await s.waitForSelector('#mlCell'); await s.fill('#mlCell','Inactive'); await s.keyboard.press('Enter');
     await s.focus('#mlWrap'); await s.keyboard.press('Control+s');
     await s.waitForFunction(()=>!ML.busy && !Object.keys(ML.pend).length && /saved/.test(document.getElementById('toasts').textContent));
     const R = await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows.map(r=>r.slice(0,4).join('|')));
     ok(R[1]==='0|TBR1|Test Broker One Inc.|Active' && R[2]==='1|TBR2||Inactive' && R[3]==='2|TBR3|Test Broker Three|Active' && R[4]==='3|TBR4|Test Broker Four|Inactive', 'Ctrl+S saves into DATABASE 2C (ML - Broker): ' + R.slice(1).join(' / '));
-    await s.click('#mlGrid tr[data-r="3"] th.rn'); await s.click('#mlDel'); await s.waitForSelector('#mlYes');
-    ok(/Delete row 3/.test(await s.textContent('.modal')), 'Delete row asks first');
+    await s.click('#mlGrid [data-mldel="3"]'); await s.waitForSelector('#mlYes');
+    ok(/Delete row 3/.test(await s.textContent('.modal')), '🗑 on a row asks first');
     await s.click('#mlYes'); await s.waitForFunction(()=>!ML.busy && ML.data.tab.rows.length===4);
     ok(await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows[2][1]==='TBR3'), 'the row is deleted in the database');
     await s.click('#mlTabs [data-mlk="tala-to-empty-return"]'); await s.waitForFunction(()=>ML.k==='tala-to-empty-return' && !ML.busy);
     await s.dblclick(td(3,6));
-    ok(await s.evaluate(()=>!document.getElementById('mlCell') && document.getElementById('mlFx').disabled && document.querySelector('#mlGrid tr[data-r="3"] td[data-c="6"]').classList.contains('f')), 'a formula cell does not open for typing');
+    ok(await s.evaluate(()=>!document.getElementById('mlCell') && document.querySelector('#mlGrid tr[data-r="3"] td[data-c="6"]').classList.contains('f')), 'a formula cell does not open for typing');
     await c84.close();
     const c85 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c85);
     await c85.addInitScript(()=>{ window.__step73=true; window.__step75=true; window.__step76=true; });
@@ -6775,7 +6777,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await m.evaluate(()=>go('mlist')); await m.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
     await m.click('#mlTabs [data-mlk="client"]'); await m.waitForFunction(()=>ML.k==='client' && !ML.busy);
     await m.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
-    ok(await m.evaluate(()=>document.getElementById('mlSave').hidden && document.getElementById('mlAdd').hidden && document.getElementById('mlFx').disabled && /read only/.test(document.getElementById('mlInfo').textContent)), 'a Dispatcher sees the Masterlist read only (phone)');
+    ok(await m.evaluate(()=>document.getElementById('mlSave').hidden && document.getElementById('mlAdd').hidden && !document.querySelector('#mlGrid [data-mldel]') && /read only/.test(document.getElementById('mlInfo').textContent)), 'a Dispatcher sees the Masterlist read only (phone)');
     await m.screenshot({path:'shots/b227-masterlist-phone-readonly.png'});
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c85.close(); }

@@ -260,7 +260,7 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 var APP_CHANGES = [
   { v: 83, date: "Dec 17, 2026",
     o: ["New screen Masterlist (menu SETUP): the tabs of the Google Sheet Masterlists (Penalty, Tabs, Remarks, Consignee, Broker, TALA to Empty Return, Shipping Lines, Port - Return, Client) are now in the system's database, one sub tab each.",
-        "Each sub tab is a table like Excel: click a cell and type, Enter / Tab / arrow keys, paste a block copied from Excel or Google Sheets, add, insert and delete rows. Changes are yellow until Save.",
+        "Each sub tab is an editable table: click a cell and type, Enter / Tab / arrow keys, paste a block copied from a spreadsheet, add and delete rows. Changes are yellow until Save.",
         "A cell somebody else changed in the meantime is not overwritten; a calculated (formula) cell is not typed over. An Admin can import a tab again from the Google Sheet."],
     d: [] },
   { v: 82, date: "Dec 17, 2026",
