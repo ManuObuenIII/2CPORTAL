@@ -6542,6 +6542,71 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await L.screenshot({ path:'shots/b213-2c-portal-opening-board.png' });
     fs.unlinkSync('logintest78.html');
     await c78.close(); }
+  // ================= December 17 (step 81): the CY checker's dashboard =================
+  console.log("— December 17 (step 81): the CY checker's dashboard: Incoming / Outgoing in three lines, Date in / Date out");
+  { const c81 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c81);
+    await c81.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; });
+    const s = await c81.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text()) && !/intact/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const C = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+        let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); CacheService.getScriptCache().remove('2c_office_roles_v1');
+      const t=officeLogin('dispatch','test-pass-1').token, ck=officeLogin('checker1','test-pass-6').token, A=cno('SNBU',810001), L=cno('HLBU',810002), M=cno('ECMU',810003), loc=ms=>ydLocal_(new Date(ms));
+      boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'HUSTLING', tripType:'PORT_TALA', pickup:PORTS[0], containerNo:A, size:'40', client:'OCL'});
+      boardYardLift(ck,{kind:'IN',dash:true,containerNo:L,size:'40',type:'OPENTOP',load:'LOADED',weight:'28',dg:'DG',trucking:'MD GULAPA TRUCKING',driver:'ROBERTO SAN PEDRO',license:'N04-12-1234567',plate:'ABS1923',seal:'HWB10000',line:'HMM',note:'DENTED',at:loc(Date.now()-86400000)});
+      boardYardLift(ck,{kind:'IN',dash:true,containerNo:M,size:'20',type:'STD',load:'EMPTY',weight:'2',dg:'NDG',trucking:'2C CRYSTAL TRUCKING',driver:'JAYSON BRANZUELA',plate:'NUI1903',line:'CMA',at:loc(Date.now()-2*86400000)});
+      return { A, L, M }; });
+    await s.setViewportSize({width:390,height:844});
+    await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    ok(await s.isVisible('#cyDashCard') && await s.isHidden('#cyArrCard') && await s.isHidden('#cyInCard') && /CHECKER AND OPERATOR DASHBOARD/.test(await s.textContent('#cyDashCard')),
+       'the checker opens on the dashboard of the mock-up; the lists of update 65 are hidden');
+    const inc = (await s.textContent('#cyDash')).replace(/\s+/g,' ');
+    ok(/INCOMING \(1\)/.test(inc) && inc.includes(C.A) && /OCL/.test(inc) && /2C CRYSTAL TRUCKING/.test(inc) && /PEDRO SANTOS/.test(inc) && /LOADED/.test(inc) && /CLIENT/.test(inc) && /TRUCKING\/DRIVER/.test(inc),
+       'Incoming: the container dispatched to the yard in three lines (client, trucking and driver, loaded): ' + inc.slice(0,200));
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); await s.screenshot({path:'shots/b215-cy-incoming.png'});
+    await s.click('#cyDash [data-cyk^="din:"]'); await s.waitForSelector('#ydGo');
+    ok(/DATE IN/.test(await s.textContent('.modal')) && (await s.inputValue('#ydLoad'))==='LOADED' && (await s.inputValue('#ydTruck'))==='2C CRYSTAL TRUCKING' && await s.isVisible('#ydSeal') && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(await s.inputValue('#ydAt')),
+       'Date in: status, trucking, the seal number of a loaded container, the date and time filled in');
+    await s.selectOption('#ydType','HC'); await s.fill('#ydWt','23'); await s.selectOption('#ydDg','NDG'); await s.fill('#ydSeal','SL12345'); await s.fill('#ydLic','N04-12-7777777'); await s.fill('#ydPlate','NAA1234'); await s.fill('#ydNote','DENTED');
+    await s.setInputFiles('#ydPhotoIn', { name:'c.png', mimeType:'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64') });
+    await s.waitForFunction(()=>document.querySelectorAll('#ydPh img').length===1);
+    await s.selectOption('#ydLoad','EMPTY'); ok(/N\/A/.test(await s.textContent('#ydSealBox')), 'an empty: the seal number says N/A');
+    await s.selectOption('#ydLoad','LOADED'); await s.fill('#ydSeal','SL12345');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); await s.screenshot({path:'shots/b216-cy-date-in.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===3);
+    const rA = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return r && [r.type,r.load,r.weight,r.seal,r.inLicense,r.inPlate,r.inNote,r.inPhotos.length].join('|'); }, C.A);
+    ok(rA==='HC|LOADED|23|SL12345|N04-12-7777777|NAA1234|DENTED|1', 'saved: type, loaded, weight, seal, license, plate, remarks and the photo: ' + rA);
+    await s.click('#cyDashCard [data-cyt="out"]');
+    const og = (await s.textContent('#cyDash')).replace(/\s+/g,' ');
+    ok(/OUTGOING \(3\)/.test(og) && /TBA/.test(og) && /BOOKING DATE AND TIME/.test(og) && og.includes(C.L) && /HWB/.test(await s.evaluate(()=>JSON.stringify(YD.data.inYard))), 'Outgoing: the containers in the yard, TBA when no trucker takes them out yet: ' + og.slice(0,160));
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); await s.screenshot({path:'shots/b217-cy-outgoing.png'});
+    // Design 1: an empty with nobody yet: drop-down lists
+    await s.click('#cyDash [data-cyk="dout:' + (await s.evaluate((no)=>YD.data.inYard.findIndex(x=>x.containerNo===no), C.M)) + '"]'); await s.waitForSelector('#ydGo');
+    ok(/DATE OUT/.test(await s.textContent('.modal')) && await s.isVisible('#ydDrvSel') && await s.isVisible('#ydPlateSel') && /N\/A/.test(await s.textContent('#ydSealBox')), 'Date out of an empty with no trucker: drop-down lists for the driver and the plate, the seal N/A');
+    await s.selectOption('#ydDrvSel', { index: 1 });
+    await s.fill('#ydDest','ATI'); await s.fill('#ydNote','TYPE HERE');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); await s.screenshot({path:'shots/b218-cy-date-out-design1.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===2);
+    const rM = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return [r.status,r.outTrucking,!!r.outDriver,r.destination,r.outNote].join('|'); }, C.M);
+    ok(/^OUT\|2C CRYSTAL TRUCKING\|true\|ATI\|TYPE HERE$/.test(rM), 'saved: out, the trucking and the driver picked, the destination, Remarks 2: ' + rM);
+    // Design 2: a loaded container: Is seal intact?
+    await s.click('#cyDash [data-cyk="dout:' + (await s.evaluate((no)=>YD.data.inYard.findIndex(x=>x.containerNo===no), C.L)) + '"]'); await s.waitForSelector('#ydGo');
+    const md = (await s.textContent('.modal')).replace(/\s+/g,' ');
+    ok(/Is seal intact\?/.test(md) && await s.evaluate(()=>[...document.querySelectorAll('.modal input.cy-ro')].map(i=>i.value).join('|')).then(v=>/HWB10000/.test(v) && /DENTED/.test(v)), 'Date out of a loaded container: its seal number, Is seal intact?, Remarks 1 from Date in');
+    await s.click('#ydGo'); ok(/seal intact/i.test(await s.textContent('#ydMsg')), 'Save without Yes or No asks for it');
+    await s.click('#ydTruckSel').catch(()=>{}); await s.selectOption('#ydTruckSel','OTHER'); await s.fill('#ydTruck','MD GULAPA TRUCKING'); await s.fill('#ydDrv','ROBERTO SAN PEDRO'); await s.fill('#ydPlate','ABS1923');
+    await s.click('.cy-yn [data-yn="YES"]');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); await s.screenshot({path:'shots/b219-cy-date-out-design2.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===1);
+    const rL = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return [r.status,r.sealIntact,r.sealOut,r.outTrucking,r.outPlate].join('|'); }, C.L);
+    ok(rL==='OUT|YES|HWB10000|MD GULAPA TRUCKING|ABS1923', 'saved: seal intact YES, the seal, the other trucking typed: ' + rL);
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c81.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

@@ -77,6 +77,8 @@ if (!window.__step70) { SHIP_BUDGET_PREFILL = false; }
 //   __step73     update step 73 (December 14): 2C Broker keeps its own passwords, the email after a new password, the users of the accounts, the warehouses of a shipper,
 //                the containers that wait on the tracking pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens of each user
 if (!window.__step73) { BROKER_OWN_PASSWORD = false; PW_CHANGE_EMAIL = false; PORTAL_TEAM = false; SHIPPER_WAREHOUSES = false; TRACK_WAITING = false; ACCT_MAIL_TEMP = false; TRACK_TAB_CONTAINERS = true; APP_LINKS_GITHUB = false; USER_SCREENS = false; }
+//   __step81     update step 81 (December 17): the CY checker's dashboard (Incoming / Outgoing, Date in / Date out) (CY_DASH)
+if (!window.__step81) { CY_DASH = false; }
 if (!window.__oldApp) OLD_APP_WARN = false;
 //   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
 //                The older checks click any screen of the menu: without __step75 every group starts open.

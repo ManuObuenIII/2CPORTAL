@@ -9236,7 +9236,7 @@ console.log('— December 15 (step 79): a chassis is assigned to a tractor on th
 }
 console.log('— December 16 (step 80): Shipments, With a tractor: the chassis of the tractor under the plate');
 { const o=officeLogin('dispatch','test-pass-1'), B0=boardShipments(o.token);
-  ok(APP_BUILD===80 && APP_CHANGES[0].v===80, 'version 80 with its changes on top');
+  ok(APP_BUILD>=80 && APP_CHANGES.some(c=>c.v===80), 'version 80 with its changes on top');
   const ST=tab('SHIPMENTS'), W=ST.rows[0].length, v=new Array(W).fill('');
   v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]='SB-80'; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]='TGHU8800805'; v[SHC['SIZE']]='40'; v[SHC['STATUS']]='ASSIGNED';
   v[SHC['PLATE']]='NBB 5678'; v[SHC['DRIVER']]='PEDRO SANTOS'; v[SHC['ASSIGNED AT']]=new Date(Date.now()-3600000); v[SHC['SHIPPING LINE']]='SAMPLE LINE'; ST.rows.push(v);
@@ -9251,6 +9251,52 @@ console.log('— December 16 (step 80): Shipments, With a tractor: the chassis o
     ok(boardShipments(o.token).assigned.find(x=>x.id===a0.id).chassis==='', 'no chassis on the tractor: empty');
     ST.rows.splice(ST.rows.indexOf(v),1);
   } else ok(false,'no shipment with a tractor left to check the chassis on');
+}
+console.log('— December 17 (step 81): the CY checker\'s dashboard: Incoming / Outgoing, Date in / Date out');
+{ ok(APP_BUILD===81 && APP_CHANGES[0].v===81 && CY_DASH===true && CY_PHOTOS_MAX===4 && CY_TYPES.indexOf('HC')>-1, 'as delivered: version 81, the dashboard on, up to 4 photos, the types of the mock-up');
+  const U=tab('USERNAME');
+  [['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']].forEach(r=>{ if(!U.rows.some(x=>x[0]===r[0])) U.rows.push(r); });
+  const K81={ on:CY_ON }; CY_ON=true;
+  delete __cache['2c_office_roles_v1'];
+  const ck=officeLogin('checker1','test-pass-6'), adm=officeLogin('dispatch','test-pass-1'), H=3600000, loc=ms=>ydLocal_(new Date(ms));
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+    let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+  const A=cno('WHSU',810001), B=cno('HLBU',810002), cyRow=no=>ydRows_().filter(r=>r.containerNo===no).slice(-1)[0];
+  ok(ydSizeRaw_('45')==='45' && ydSize_('45')==='40' && ydType_('40HC')==='HC' && ydType_('20 ISO TANK')==='ISOTANK' && ydType_('OPEN TOP')==='OPENTOP' && ydLoad_('MT')==='EMPTY' && ydWeight_('23 tons')===23 && ydWeight_('x')==='',
+     'readers: a 45 is charged as a 40, HC / ISOTANK / OPENTOP from what is typed, MT = empty, the weight in tons');
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:A,size:'45',at:loc(Date.now()-H)}), /Empty or Loaded/, 'Date in asks the status: Empty or Loaded');
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:A,size:'45',load:'EMPTY',weight:'heavy',at:loc(Date.now()-H)}), /weight in tons/, 'a weight that is no number is refused');
+  let r=boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:A,size:'45',type:'HC',load:'EMPTY',weight:'4',dg:'NDG',trucking:'2C Crystal Trucking',driver:'Nellyver Cabural',license:'n04-12-1234567',
+    plate:'NHF 9014',seal:'IGNORED1',line:'Wanhai',note:'DENTED',photos:['data:image/jpeg;base64,'+Buffer.from('jpegbytes').toString('base64')],at:loc(Date.now()-2*H)});
+  let a=cyRow(A);
+  ok(r.ok && a.sizeRaw==='45' && a.size==='40' && a.type==='HC' && a.load==='EMPTY' && a.weight===4 && a.dg==='NDG' && a.inTrucking==='2C CRYSTAL TRUCKING' && a.inDriver==='Nellyver Cabural' && a.inLicense==='N04-12-1234567' && a.inPlate==='NHF9014' && a.line==='WANHAI',
+     'Date in keeps the size 45 (charged as 40), type, empty, weight, NDG, trucking, driver, license, plate, line: ' + JSON.stringify(a && [a.sizeRaw,a.type,a.load,a.weight,a.inTrucking,a.inPlate]));
+  ok(a.seal==='' && a.inNote==='DENTED' && a.inPhotos.length===1 && /^https?:/.test(a.inPhotos[0]), 'an empty has no seal (N/A); the remarks and the photo link are kept: ' + a.inPhotos[0]);
+  r=boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:B,size:'40',type:'OPENTOP',load:'LOADED',weight:'28',dg:'DG',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923',seal:'hwb 10000',at:loc(Date.now()-H)});
+  let b=cyRow(B);
+  ok(r.ok && b.load==='LOADED' && b.seal==='HWB10000' && b.dg==='DG' && b.inTrucking==='MD GULAPA TRUCKING', 'a loaded container of another trucking keeps its seal number: ' + b.seal);
+  let y=boardYard(ck.token), ia=y.inYard.find(x=>x.containerNo===A), ib=y.inYard.find(x=>x.containerNo===B);
+  ok(y.dash===true && y.photosMax===4 && y.trucking===TALA_TRUCKING_NAME && Array.isArray(y.drivers) && ia && ia.sizeRaw==='45' && ia.type==='HC' && ia.trucking==='2C CRYSTAL TRUCKING' && ia.license==='N04-12-1234567' && ia.weight===4 && 'dest' in ia && 'bookingAt' in ia,
+     'the Outgoing list (in the yard) gets the three lines of each container, the destination and the booking');
+  ok(ib && ib.seal==='HWB10000' && ib.dg==='DG' && !('charges' in ib), 'the checker sees the seal and DG, and still no money');
+  ok(y.drivers.every(d=>'name' in d && 'plate' in d && 'license' in d) && (()=>{ if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1']; const yh=boardYard(officeLogin('hr1','test-pass-3').token); return yh.canLift===false && yh.drivers.length===0; })(), 'the drop-down list of drivers goes only to an account that confirms lifts (not to HR)');
+  const n0=cyRow(B).status;
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:b.id,at:loc(Date.now())}), /seal of .* intact/, 'Date out of a loaded container asks: Is seal intact?');
+  ok(cyRow(B).status===n0 && n0==='IN', '...and nothing is written when it is refused');
+  r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:b.id,sealIntact:'YES',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',license:'N04-12-7654321',plate:'ABS 1923',destination:'withdrawal',note:'TYPE HERE',at:loc(Date.now())});
+  b=cyRow(B);
+  ok(r.ok && b.status==='OUT' && b.sealIntact==='YES' && b.sealOut==='HWB10000' && b.outTrucking==='MD GULAPA TRUCKING' && b.outPlate==='ABS1923' && b.outLicense==='N04-12-7654321' && b.destination==='WITHDRAWAL' && b.outNote==='TYPE HERE' && b.inNote==='',
+     'Date out keeps seal intact YES, the seal, who took it out, the destination and Remarks 2');
+  r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:a.id,sealIntact:'YES',trucking:TALA_TRUCKING_NAME,driver:'Juan Dela Cruz',plate:'NAA1234',at:loc(Date.now())});
+  a=cyRow(A);
+  ok(r.ok && a.sealIntact==='' && a.sealOut==='', 'an empty: no seal at Date out, the answer is not kept');
+  r=boardYardUndo(ck.token,b.id); b=cyRow(B);
+  ok(r.ok && b.status==='IN' && b.outTrucking==='' && b.sealIntact==='' && b.outPlate==='', 'taking back a Date out clears who took it out and the seal answer');
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:b.id,sealIntact:'MAYBE'}), /Yes or No/, 'the seal answer is Yes or No');
+  ok(boardYardLift(ck.token,{kind:'OUT',id:b.id,at:loc(Date.now())}).ok, 'a lift-on from the lists of update 65 (no dash) still works without the seal answer');
+  CY_DASH=false; y=boardYard(ck.token); CY_DASH=true;
+  ok(y.dash===false && y.drivers.length===0, 'CY_DASH = false: the lists of update 65');
+  CY_ON=K81.on; delete __cache['2c_office_roles_v1'];
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

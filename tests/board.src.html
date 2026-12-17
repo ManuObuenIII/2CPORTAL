@@ -47,6 +47,21 @@
     .bad-txt { color:#b91c1c; font-weight:600; }
     .tt-steps td { background:#fef2f2; } .tt-steps div { padding:2px 0; } .tt-on { color:#166534; font-weight:700; } .tt-off { color:#64748b; }
     .cy-no { font-weight:800; letter-spacing:.02em; white-space:nowrap; } .cy-break { font-size:12px; margin-top:2px; overflow-wrap:anywhere; }
+    /* update 81: the checker's dashboard (MANU's mock-up) */
+    .cy-dash { padding:0; overflow:hidden; } .cy-dhead { background:#d71920; color:#fff; text-align:center; font-weight:800; letter-spacing:.04em; padding:8px 10px; font-size:13px; }
+    .cy-dtabs { display:flex; gap:8px; padding:10px 12px 0; flex-wrap:wrap; } .cy-dt { border:1px solid #e5e7eb; background:#fff; border-radius:999px; padding:7px 14px; font-weight:700; cursor:pointer; font:inherit; font-weight:700; }
+    .cy-dt.on { background:#d71920; border-color:#d71920; color:#fff; } .cy-dt b { margin-left:4px; }
+    .cy-dash .sub { padding:0 12px; } .cy-dash .scroll { padding:0 12px 12px; }
+    table.cy-grid { border-collapse:collapse; width:100%; min-width:0; } table.cy-grid td { overflow-wrap:anywhere; } table.cy-grid td.cy-cl { width:16%; }
+    @media (max-width:640px) { table.cy-grid { table-layout:fixed; } table.cy-grid td.cy-cl, table.cy-grid th:first-child { width:15%; } table.cy-grid th, table.cy-grid td { font-size:11px !important; padding:3px 4px !important; overflow-wrap:anywhere; letter-spacing:0 !important; } table.cy-grid th { font-size:10px !important; overflow-wrap:normal; hyphens:auto; } table.cy-grid .cy-no { white-space:normal; overflow-wrap:anywhere; } .cy-dash .scroll { padding:0 6px 10px; } } table.cy-grid th { background:#d71920; color:#fff; text-align:left; font-size:12px; padding:7px 8px; border:1px solid #b91c1c; white-space:normal; }
+    table.cy-grid td { border:1px solid #d1d5db; padding:4px 8px; font-size:13px; vertical-align:middle; background:#fff; }
+    table.cy-grid tbody.cy-c { cursor:pointer; } table.cy-grid tbody.cy-c:hover td { background:#fff5f5; } table.cy-grid tbody.cy-c td.cy-cl { text-align:center; font-weight:700; }
+    table.cy-grid tbody.cy-c + tbody.cy-c tr:first-child td { border-top:3px solid #111827; }
+    .cy-dg { color:#d71920; font-weight:800; } .cy-tag { display:inline-block; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; background:#fef3c7; color:#92400e; margin-left:4px; }
+    .cy-f { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:4px 10px; } .cy-f label { margin-top:8px; }
+    .cy-ro { background:#f3f4f6 !important; color:#374151; } .cy-na { padding:8px 0; font-weight:700; color:#6b7280; }
+    .cy-yn { display:flex; gap:8px; } .cy-yn button { flex:1; } .cy-yn button.on { background:#d71920 !important; color:#fff !important; border-color:#d71920 !important; }
+    .cy-save { background:#16a34a !important; border-color:#16a34a !important; color:#fff !important; width:100%; } .cy-ph { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; } .cy-ph img { width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #e5e7eb; }
     tr.cy-dropped td { background:#fffbeb; } .cy-rates input { max-width:130px; padding:7px 9px; } .cy-rates td { vertical-align:middle; }
     .pa-no { white-space:nowrap; } .pa-mail { overflow-wrap:anywhere; } .pa-pw { display:grid; gap:10px; margin-top:12px; padding:12px 14px; border-radius:14px; background:#fff7ed; }
     .pa-pw span { display:block; font-size:12px; } .pa-pw b { font-size:16px; letter-spacing:.02em; overflow-wrap:anywhere; }
@@ -1786,10 +1801,15 @@
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
       <div class="tiles" id="cyTiles"></div>
-      <div class="card"><h3>Arriving at <span class="cy-yard">TCSI</span></h3>
+      <div class="card cy-dash" id="cyDashCard" hidden>
+        <div class="cy-dhead">CHECKER AND OPERATOR DASHBOARD</div>
+        <div class="cy-dtabs"><button class="cy-dt on" type="button" data-cyt="in">Incoming <b id="cyNin">0</b></button><button class="cy-dt" type="button" data-cyt="out">Outgoing <b id="cyNout">0</b></button></div>
+        <p class="sub" id="cyDashSub"></p>
+        <div class="scroll" id="cyDash"></div></div>
+      <div class="card" id="cyArrCard"><h3>Arriving at <span class="cy-yard">TCSI</span></h3>
         <p class="sub">Containers on their way to the yard, and those the driver dropped there. Press Lift-off when the container is grounded.</p>
         <div class="scroll" id="cyArr"></div></div>
-      <div class="card"><h3>In the yard</h3><p class="sub" id="cyInSub"></p><div class="scroll" id="cyIn"></div></div>
+      <div class="card" id="cyInCard"><h3>In the yard</h3><p class="sub" id="cyInSub"></p><div class="scroll" id="cyIn"></div></div>
       <div class="card" id="cyRepCard" hidden><h3>On the yard report, not checked in</h3>
         <p class="sub">Empties the yard report lists in <span class="cy-yard">TCSI</span> that have no lift-off yet. Press Lift-off with the day it came in, so its days count from there.</p>
         <div class="scroll" id="cyRep"></div></div>
@@ -2169,7 +2189,7 @@ $("logoutBtn").onclick = function() {
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
-  YD.data = null; ["cyTiles", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
+  YD.data = null; ["cyTiles", "cyDash", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
@@ -2216,7 +2236,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 80;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 81;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7990,7 +8010,7 @@ $("rtClients").onclick = function(e) {
 };
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
-var YD = { data: null, busy: false };
+var YD = { data: null, busy: false, view: "in", photos: [] };
 async function loadCyard() {
   if (YD.busy) return;
   YD.busy = true;
@@ -8037,7 +8057,9 @@ function renderCyard() {
   });
   $("cyIn").innerHTML = ydTable(["Container", "Client · broker", "Lift-off", "In the yard"].concat(d.money ? ["Charges"] : [], ["Leaving", ""]), inn, q ? "No container matches." : "No container in the yard.");
   $("cyInSub").textContent = "The longest in the yard first. Days count the day of the lift-off and today." + (d.money ? " The charges come from the CY rate matrix below." : "");
-  $("cyRepCard").hidden = !d.report.length;
+  $("cyRepCard").hidden = !d.report.length || !!d.dash;
+  $("cyDashCard").hidden = !d.dash; $("cyArrCard").hidden = !!d.dash; $("cyInCard").hidden = !!d.dash && !d.money;
+  if (d.dash) ydDash(d, hit);
   $("cyRep").innerHTML = ydTable(["Container", "Client · broker", "On the yard report since", ""], d.report.filter(hit).map(function(x) {
     var k = d.report.indexOf(x);
     return '<tr><td>' + ydCont(x) + '</td><td>' + ydWho(x) + '</td><td class="nw">' + esc(x.yardAt || "—") + '</td><td class="nw">' + lift("rep:" + k, "Lift-off") + '</td></tr>';
@@ -8059,6 +8081,135 @@ function renderCyard() {
     }).join("") + '</table>' +
       '<div class="row" style="margin-top:10px"><div class="grow muted" id="cyRatesMsg">' + (r.at ? 'Saved by ' + esc(r.by) + ', ' + esc(r.at) + '.' : 'Not typed yet: the containers have no charges until it is.') + '</div><button class="btn sm" id="cyRatesSave">Save the matrix</button></div>';
   }
+}
+/* Update 81: the checker's dashboard, as MANU's mock-up "CHECKER AND OPERATOR DASH BOARD": Incoming and Outgoing, each container in three lines.
+   Press a container: Date in or Date out (ydForm). */
+function ydList(d, which) {
+  if (which === "out") return d.inYard.map(function(x, k) { return { k: "dout:" + k, x: x }; }).sort(function(a, b) { return (b.x.booked ? 1 : 0) - (a.x.booked ? 1 : 0); });
+  return d.arriving.map(function(x, k) { return { k: "din:" + k, x: x }; }).concat(d.report.map(function(x, k) { return { k: "drep:" + k, x: x, rep: true }; }));
+}
+function ydSizeTxt(x) { return [x.sizeRaw || x.size, x.type].filter(Boolean).join(" ") || "—"; }
+function ydWt(w) { return w || w === 0 ? esc(w) + ' TONS' : '—'; }
+function ydBookingParts(s) { s = String(s || ""); var i = s.lastIndexOf(", "); return i > 0 && /\d:\d\d|\d{4}H/i.test(s.slice(i + 2)) ? [s.slice(0, i), s.slice(i + 2)] : [s, ""]; }
+// The three lines of one container. out: the Outgoing list (who takes it out, the destination and booking)
+function ydCard(x, out, tag, attr) {
+  var b = out ? x.booked : null, tbaOut = out && !b && !x.outTrucking;
+  var truck = out ? (b ? b.trucking : x.outTrucking || "TBA") : x.trucking || "—";
+  var drv = out ? (b ? b.driver : x.outDriver || "TBA") : x.driver || "—", lic = out ? (b ? b.license : x.outLicense) : x.license;
+  var plate = out ? (b ? b.plate : x.outPlate || "TBA") : x.plate || "—";
+  var bk = ydBookingParts(x.bookingAt);
+  var c = function(v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
+  return '<tbody class="cy-c"' + (attr || '') + '>' +
+    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c(esc(x.load || "—")) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
+    '<tr>' + c(esc(drv) + (lic ? '<div class="muted">' + esc(lic) + '</div>' : '')) + c(esc(ydSizeTxt(x))) + c(ydWt(x.weight)) + (out ? c(esc(bk[0] || "—")) : '') + '</tr>' +
+    '<tr>' + c(esc(plate)) + c(esc(x.line || "—")) + c(x.dg === "DG" ? '<span class="cy-dg">DG</span>' : esc(x.dg || "—")) + (out ? c(esc(bk[1] || (tbaOut ? "" : ""))) : '') + '</tr></tbody>';
+}
+function ydHead(out) { return '<tr><th>CLIENT</th><th>TRUCKING/<br>DRIVER</th><th>CONTAINER/<br>SIZE<br>SHIPPING LINE</th><th>STATUS/<br>WEIGHT/<br>DG</th>' + (out ? '<th>DESTI&shy;NATION/<br>BOOKING DATE AND TIME</th>' : '') + '</tr>'; }
+function ydDash(d, hit) {
+  var out = YD.view === "out", all = ydList(d, YD.view), list = all.filter(function(e) { return hit(Object.assign({}, e.x, { plate: [e.x.plate, e.x.driver, e.x.trucking, e.x.booked && e.x.booked.plate].join(" ") })); });
+  $("cyNin").textContent = ydList(d, "in").length; $("cyNout").textContent = d.inYard.length;
+  Array.prototype.forEach.call(document.querySelectorAll("#cyDashCard [data-cyt]"), function(b) { b.classList.toggle("on", b.getAttribute("data-cyt") === YD.view); });
+  $("cyDashSub").textContent = out ? "Containers in " + d.yard + ". Those with a trip out come first. Press a container for Date out." : "Containers coming to " + d.yard + ", and empties on the yard report not checked in. Press a container for Date in.";
+  var tag = function(e) { return e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped ? '<span class="cy-tag">Booking stopped</span>' : ''; };
+  $("cyDash").innerHTML = '<h3 style="text-align:center;margin:10px 0 6px">' + (out ? 'OUTGOING' : 'INCOMING') + ' (' + all.length + ')</h3>' + (list.length ? '<table class="cy-grid">' + ydHead(out) +
+    list.map(function(e) { return ydCard(e.x, out, tag(e), d.canLift ? ' data-cyk="' + e.k + '" tabindex="0" role="button" aria-label="' + esc((out ? 'Date out ' : 'Date in ') + e.x.containerNo) + '"' : ''); }).join("") + '</table>'
+    : '<div class="empty">' + ($("cyFind").value.trim() ? "No container matches." : out ? "No container in the yard." : "No container coming to the yard.") + '</div>');
+}
+// Date in (kind IN: x = an Incoming container, or nothing: typed by hand) or Date out (kind OUT: x = a container in the yard)
+function ydForm(kind, x) {
+  var d = YD.data, isIn = kind === "IN", typed = isIn && !x, b = !isIn && x ? x.booked : null;
+  x = x || {};
+  YD.photos = [];
+  var at = x.at || (b && b.at) || x.atNow || d.now;
+  var opt = function(v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur || "") === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+  var inp = function(id, label, v, ph, extra) { return '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" autocomplete="off" value="' + esc(v || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '></div>'; };
+  var ro = function(label, v) { return '<div><label>' + label + '</label><input class="cy-ro" readonly value="' + esc(v || "—") + '"></div>'; };
+  var html = '<div class="cy-dhead" style="margin:-4px -4px 0;border-radius:10px 10px 0 0">CHECKER AND OPERATOR DASHBOARD</div>' +
+    '<div class="row" style="padding-top:10px"><div class="grow"><b style="font-size:18px">' + (isIn ? 'DATE IN' : 'DATE OUT') + '</b>' +
+    '<div class="muted">' + (typed ? 'A container typed by hand' : esc(x.containerNo) + (x.client ? ' · ' + esc(x.client) : '')) + '</div></div><button class="btn sm plain" id="ydClose" type="button">Close</button></div>';
+  if (!typed) html += '<div class="scroll" style="margin-top:8px"><table class="cy-grid">' + ydHead(!isIn) + ydCard(x, !isIn, '', '').replace('class="cy-c"', 'class="cy-c cy-static"') + '</table></div>';
+  if (isIn) {
+    html += '<div class="cy-f">' +
+      (typed ? inp("ydNo", "Container no.", "", "e.g. MSKU1234565", ' maxlength="13" style="text-transform:uppercase"') + inp("ydLine", "Shipping line", "", "e.g. WANHAI", ' maxlength="60"') : '') +
+      '<div><label for="ydLoad">Status</label><select id="ydLoad">' + opt("", "Choose…", x.load) + opt("EMPTY", "EMPTY", x.load) + opt("LOADED", "LOADED", x.load) + '</select></div>' +
+      '<div><label for="ydSize">Size</label><select id="ydSize">' + opt("", "Choose…", x.sizeRaw || x.size) + opt("20", "20", x.sizeRaw || x.size) + opt("40", "40", x.sizeRaw || x.size) + opt("45", "45", x.sizeRaw || x.size) + '</select></div>' +
+      '<div><label for="ydType">Type</label><select id="ydType">' + opt("", "—", x.type) + (d.types || []).map(function(t) { return opt(t, t, x.type); }).join("") + '</select></div>' +
+      inp("ydWt", "Weight (tons)", x.weight, "e.g. 4", ' inputmode="decimal" maxlength="6"') +
+      '<div><label for="ydDg">DG</label><select id="ydDg">' + opt("NDG", "NDG", x.dg || "NDG") + opt("DG", "DG (dangerous goods)", x.dg) + '</select></div>' +
+      inp("ydTruck", "Trucking", x.trucking || (typed ? "" : d.trucking), "e.g. MD GULAPA TRUCKING", ' maxlength="80" list="ydTruckList"') +
+      inp("ydDrv", "Driver", x.driver, "Name of the driver", ' maxlength="80"') + inp("ydLic", "License no.", x.license, "e.g. N04-12-1234567", ' maxlength="40" style="text-transform:uppercase"') +
+      inp("ydPlate", "Plate no.", x.plate, "e.g. NHF9014", ' maxlength="12" style="text-transform:uppercase"') +
+      '</div><datalist id="ydTruckList"><option value="' + esc(d.trucking) + '"></option></datalist>';
+  } else {
+    if (!b && !x.outTrucking) {      // Design 1 of the mock-up: nobody takes it out yet (TBA), the checker picks from the lists
+      html += '<div class="cy-f">' +
+        '<div><label for="ydTruckSel">Trucking</label><select id="ydTruckSel">' + opt(d.trucking, d.trucking, d.trucking) + opt("OTHER", "Other trucking…", "") + '</select></div>' +
+        '<div id="ydDrvBox"><label for="ydDrvSel">Driver</label><select id="ydDrvSel">' + opt("", "Choose…", "") + (d.drivers || []).map(function(p, i) { return opt(String(i), p.name + (p.plate ? " · " + p.plate : ""), ""); }).join("") + '</select></div>' +
+        '<div id="ydPlateBox"><label for="ydPlateSel">Plate no.</label><select id="ydPlateSel">' + opt("", "Choose…", "") + (d.drivers || []).filter(function(p) { return p.plate; }).map(function(p) { return opt(p.plate, p.plate, ""); }).join("") + '</select></div>' +
+        '<div id="ydOther" hidden style="grid-column:1/-1"><div class="cy-f">' + inp("ydTruck", "Trucking", "", "e.g. MD GULAPA TRUCKING", ' maxlength="80"') + inp("ydDrv", "Driver", "", "Name of the driver", ' maxlength="80"') +
+          inp("ydPlate", "Plate no.", "", "e.g. ABS1923", ' maxlength="12" style="text-transform:uppercase"') + '</div></div>' +
+        inp("ydLic", "License no.", "", "e.g. N04-12-1234567", ' maxlength="40" style="text-transform:uppercase"') + '</div>';
+    }
+    html += '<div class="cy-f">' + (x.dest ? ro("Destination", x.dest) : inp("ydDest", "Destination", "", "e.g. ATI, MIP, WITHDRAWAL", ' maxlength="80" style="text-transform:uppercase"')) +
+      (x.bookingAt ? ro("Booking date and time", x.bookingAt) : '') + '</div>';
+  }
+  html += '<div class="cy-f"><div style="grid-column:1/-1"><label for="ydAt">Date and time</label><div class="row" style="gap:6px"><input type="datetime-local" id="ydAt" value="' + esc(at) + '" max="' + esc(d.now) + '" class="grow"><button class="btn sm plain" type="button" id="ydNow">Now</button></div></div>' +
+    '<div id="ydSealBox"></div></div>';
+  html += isIn ? '<label for="ydNote">Remarks</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="e.g. DENTED, row B3">'
+    : '<div class="cy-f">' + ro("Remarks 1 (at Date in)", x.inNote) + '<div><label for="ydNote">Remarks 2</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="Type here"></div></div>';
+  html += (typed ? '<label class="chk" style="margin-top:10px"><input type="checkbox" id="ydForce"> The number is right (it was checked on the container itself)</label>' : '') +
+    '<label for="ydPhotoIn">Upload photos (up to ' + (d.photosMax || 4) + ')</label><input type="file" id="ydPhotoIn" accept="image/*" multiple><div class="cy-ph" id="ydPh"></div>' +
+    (!isIn && b && b.out ? '<p class="muted" style="margin:6px 0 0">The driver tapped Container Out at ' + esc(b.out) + '.</p>' : '') +
+    (isIn && x.dropped ? '<p class="muted" style="margin:6px 0 0">The driver tapped Container Dropped at ' + esc(x.dropped) + '.</p>' : '') +
+    '<p class="muted" style="margin:8px 0 0">' + (isIn ? 'Date in is the start of the container in ' + esc(d.yard) + ': its days count from here.' : 'Date out is the end: the storage days count up to this day.') + ' The time can be up to ' + d.backDays + ' days back, not in the future.</p>' +
+    '<div class="muted" id="ydMsg" style="margin-top:8px"></div><button class="btn cy-save" id="ydGo" type="button" style="margin-top:10px">SAVE</button>';
+  var el = openModal(html);
+  var intact = "";
+  var sealBox = function() {
+    var load = isIn ? $("ydLoad").value : x.load, box = $("ydSealBox");
+    if (load !== "LOADED") { box.innerHTML = '<label>Seal number</label><div class="cy-na">N/A</div>'; return; }
+    if (isIn) { if (!$("ydSeal")) box.innerHTML = '<label for="ydSeal">Seal number</label><input id="ydSeal" maxlength="30" autocomplete="off" placeholder="e.g. HWB10000" style="text-transform:uppercase" value="' + esc(x.seal || "") + '">'; return; }
+    box.innerHTML = '<div class="cy-f"><div><label' + (x.seal ? '' : ' for="ydSeal"') + '>Seal number</label>' + (x.seal ? '<input class="cy-ro" readonly value="' + esc(x.seal) + '">' : '<input id="ydSeal" maxlength="30" autocomplete="off" placeholder="e.g. HWB10000" style="text-transform:uppercase">') + '</div>' +
+      '<div><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div></div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-yn]"), function(bt) { bt.onclick = function() { intact = bt.getAttribute("data-yn"); Array.prototype.forEach.call(box.querySelectorAll("[data-yn]"), function(o) { o.classList.toggle("on", o === bt); }); }; });
+  };
+  sealBox();
+  if (isIn) $("ydLoad").onchange = sealBox;
+  $("ydClose").onclick = closeModal;
+  $("ydNow").onclick = function() { var n = new Date(), p2 = function(v) { return ("0" + v).slice(-2); }; $("ydAt").value = n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate()) + "T" + p2(n.getHours()) + ":" + p2(n.getMinutes()); };
+  if ($("ydTruckSel")) {
+    $("ydTruckSel").onchange = function() { var o = this.value === "OTHER"; $("ydOther").hidden = !o; $("ydDrvBox").hidden = o; $("ydPlateBox").hidden = o; };
+    $("ydDrvSel").onchange = function() { var p = (d.drivers || [])[Number(this.value)]; if (!p) return; $("ydLic").value = p.license || ""; if (p.plate) $("ydPlateSel").value = p.plate; };
+  }
+  $("ydPhotoIn").onchange = async function() {
+    var fs = Array.prototype.slice.call(this.files || []), max = d.photosMax || 4;
+    for (var i = 0; i < fs.length && YD.photos.length < max; i++) { try { YD.photos.push(await photoData(fs[i], 1280)); } catch (er) { toast(er.message, true); } }
+    if (fs.length && YD.photos.length >= max) toast("Up to " + max + " photos.");
+    this.value = "";
+    $("ydPh").innerHTML = YD.photos.map(function(u, k) { return '<img src="' + u + '" alt="Photo ' + (k + 1) + '">'; }).join("");
+  };
+  $("ydGo").onclick = async function() {
+    var bt = this, v = function(id) { return $(id) ? $(id).value.trim() : ""; }, p = { kind: kind, dash: true, at: v("ydAt"), note: v("ydNote"), photos: YD.photos.slice() };
+    if (!p.at) { $("ydMsg").textContent = "Choose the date and the time."; return; }
+    if (isIn) {
+      Object.assign(p, { containerNo: typed ? v("ydNo") : x.containerNo, size: v("ydSize"), trip: x.trip || "", force: typed && $("ydForce").checked, load: v("ydLoad"), type: v("ydType"),
+        weight: v("ydWt"), dg: v("ydDg"), trucking: v("ydTruck"), driver: v("ydDrv"), license: v("ydLic"), plate: v("ydPlate"), seal: v("ydSeal"), line: typed ? v("ydLine") : "" });
+      if (!p.load) { $("ydMsg").textContent = "Choose the status: Empty or Loaded."; return; }
+      if (!p.size) { $("ydMsg").textContent = "Choose the size: 20, 40 or 45."; return; }
+    } else {
+      Object.assign(p, { id: x.id, trip: b ? b.trip : "", seal: v("ydSeal"), sealIntact: intact, destination: v("ydDest") });
+      if (b) Object.assign(p, { trucking: b.trucking, driver: b.driver, license: b.license, plate: b.plate });
+      else if ($("ydTruckSel")) {
+        var other = $("ydTruckSel").value === "OTHER", dp = (d.drivers || [])[Number(v("ydDrvSel"))];
+        Object.assign(p, other ? { trucking: v("ydTruck"), driver: v("ydDrv"), plate: v("ydPlate") } : { trucking: v("ydTruckSel"), driver: dp ? dp.name : "", plate: v("ydPlateSel") }, { license: v("ydLic") });
+      }
+      if (x.load === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
+    }
+    bt.disabled = true; $("ydMsg").textContent = p.photos.length ? "Saving the photos…" : "Saving…";
+    try { var r = await call("boardYardLift", B.token, p); closeModal(); toast(r.message || "Saved."); loadCyard(); }
+    catch (e) { bt.disabled = false; if (/session expired/i.test(e.message)) { closeModal(); fail(e); } else $("ydMsg").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
+  };
+  return el;
 }
 // The window of a lift. kind IN (x = an arriving container, a container of the yard report, or nothing: typed by hand) or OUT (x = a container of the yard)
 function ydLift(kind, x) {
@@ -8091,9 +8242,18 @@ function ydLift(kind, x) {
 }
 $("cyFind").oninput = function() { renderCyard(); };
 $("cyRefresh").onclick = function() { loadCyard(); };
-$("cyAdd").onclick = function() { if (YD.data) ydLift("IN", null); };
+$("cyAdd").onclick = function() { if (YD.data) (YD.data.dash ? ydForm : ydLift)("IN", null); };
 document.querySelector('[data-tab="yard"]').addEventListener("click", async function(e) {
   var b = e.target.closest("button[data-yd]"), d = YD.data;
+  var tb = e.target.closest("[data-cyt]");
+  if (tb && d) { YD.view = tb.getAttribute("data-cyt"); return renderCyard(); }
+  var ck = e.target.closest("[data-cyk]");
+  if (ck && d && d.canLift) {
+    var cm = ck.getAttribute("data-cyk").split(":"), ci = Number(cm[1]);
+    if (cm[0] === "din") return ydForm("IN", d.arriving[ci]);
+    if (cm[0] === "drep") return ydForm("IN", d.report[ci]);
+    if (cm[0] === "dout") return ydForm("OUT", d.inYard[ci]);
+  }
   if (b && d) {
     var m = b.getAttribute("data-yd").split(":"), k = m[0], v = m.slice(1).join(":");
     if (k === "in") return ydLift("IN", d.arriving[Number(v)]);
