@@ -357,7 +357,7 @@
     .chat-viewer { position:fixed; inset:0; z-index:10000; background:#000000e0; display:grid; place-items:center; padding:20px; cursor:zoom-out; }
     .chat-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
     /* update 84: "✓ Submitted · saving in the background…" */
-    #saveChip { position:fixed; right:16px; bottom:16px; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+    #saveChip { position:fixed; left:50%; bottom:18px; margin-left:-150px; width:300px; text-align:center; box-sizing:border-box; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
     #saveChip.on { opacity:1; transform:none; } #saveChip.done { background:#15803d; }
     #toasts { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; align-items:center; max-width:90vw; pointer-events:none; }
     .toast { background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; box-shadow:var(--shadow); }
@@ -1902,7 +1902,7 @@ var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
 function uiBusy(d) { uiBusyN = Math.max(0, uiBusyN + d); document.documentElement.classList.toggle("busy", uiBusyN > 0); }
 /* update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): a save that was clicked and takes longer
    than a moment shows "✓ Submitted · saving in the background…" at once, and "✓ Saved" when the portal answered. A refusal shows its reason as before. */
-var SAVE_FN = /^board\w*(Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget)$/;
+var SAVE_FN = /^board(Set\w*|\w*(Dispatch|CA|Withdrawal|Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget))$/;
 var SAVE_CHIP = { n: 0, t: 0 };
 function saveChip(d, ok) {
   var c = $("saveChip");
