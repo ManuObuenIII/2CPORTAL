@@ -6823,6 +6823,37 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(!(await q.evaluate(()=>{ const c = $('saveChip'); return !!c && c.className.indexOf('on') > -1 && /Submitted/.test(c.textContent); })), 'no chip left standing after the answers');
     ok(e86.length === 0, 'update 84 board block: no page error' + (e86.length ? ': ' + e86.join(' | ') : ''));
     await c86.close(); }
+  // ================= December 18 (step 85): 2C Checker, the checker's own app =================
+  console.log("— December 18 (step 85): 2C Checker (…?page=checker): the checker's dashboard alone, its own name; other office accounts go to 2C Board");
+  { const c85 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c85);
+    await c85.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; });
+    const s = await c85.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html') + '?page=checker'); await s.waitForSelector('#loginView:not([hidden])');
+    await s.waitForFunction(()=>CHK.on);
+    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); CY_ON=true; CY_IN_LATEST_ONLY=false;
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); U.appendRow(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']);
+      CacheService.getScriptCache().remove('2c_office_roles_v1');
+      boardCreateDispatch(officeLogin('dispatch','test-pass-1').token,{driver:'PEDRO SANTOS', work:'HUSTLING', tripType:'PORT_TALA', pickup:PORTS[0], containerNo:'TGHU8820013', size:'40', client:'OCL'}); });
+    ok(await s.textContent('#liTitle')==='2C Checker' && await s.isHidden('#liAll') && await s.evaluate(()=>document.title)==='2C Checker', 'the log-in says 2C Checker');
+    await s.screenshot({path:'shots/b225-checker-login.png'});
+    await s.fill('#liUser','hr1'); await s.fill('#liPw','test-pass-3'); await s.click('#liBtn');
+    await s.waitForFunction(()=>/works on 2C Board/.test(document.getElementById('liMsg').textContent) && !document.getElementById('loginView').hidden);
+    ok(!(await s.evaluate(()=>localStorage.getItem('2c_office_token'))), 'an HR account (no yard right) is told it works on 2C Board, and is not kept signed in');
+    await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy && document.querySelector('#cyDash [data-cyk^="din:"]'));
+    const v = await s.evaluate(()=>({ title: document.getElementById('appTitle').textContent, menu: getComputedStyle(document.getElementById('menuBtn')).display, link: getComputedStyle(document.getElementById('linkBtn')).display,
+      chat: document.getElementById('chatFab').hidden, dash: !document.getElementById('cyDashCard').hidden }));
+    ok(v.title==='2C Checker' && v.menu==='none' && v.link==='none' && v.chat && v.dash, 'signed in: 2C Checker opens on the dashboard, with no menu, no driver link, no chat: ' + JSON.stringify(v));
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b226-checker-app.png'});
+    await s.click('#cyDash [data-cyk^="din:"]'); await s.waitForSelector('#ydGo');
+    ok(await s.evaluate(()=>!!document.getElementById('ydNoSel') && !!document.getElementById('ydPlateSel')), 'Date in works as on the board (pick the container and the plate)');
+    await s.click('.modal button:has-text("Close")').catch(()=>s.evaluate(()=>closeModal()));
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c85.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

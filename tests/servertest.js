@@ -9474,12 +9474,35 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   ok(doGet({ parameter: { page: 'app', raw: '1' } }).getContent() === 'OFF' && !post('apiPing', []).ok, 'OFFLINE_APP = false: the raw page says OFF and doPost refuses');
   OFFLINE_APP = true; delete global.__indexHtml;
   ok(READ_ONCE === true && FAST_FORMS === true && TALA_RECONCILE_ROWS === 6000, 'update 84 switches as delivered');
-  ok(APP_BUILD === 84 && APP_CHANGES[0].v === 84 && APP_CHANGES[0].d.length === 3 && OFFLINE_APP === true, 'build 84 with its notes for the office and the drivers');
+  ok(APP_BUILD >= 84 && APP_CHANGES.some(c=>c.v===84 && c.d.length===3) && OFFLINE_APP === true, 'build 84 with its notes for the office and the drivers');
   // read once: a second read of the same rows in one request is answered from memory, a save in between reads again
   const st = tab_(STATUS_SHEET), keepMC = global.__memoCheck; global.__memoCheck = undefined; let reads = 0; const gr = st.getRange.bind(st); st.getRange = function() { reads++; return gr.apply(null, arguments); };
   readOnce_(() => { dispatchList_(600); statusTail_(50); const a = reads; dispatchList_(600); statusTail_(50); statusTail_(20); ok(reads === a, 'readOnce_: the same rows again cost no read (' + a + ' reads)'); withLock_(() => {}, true); statusTail_(50); ok(reads === a + 1, 'after withLock_ the rows are read again'); });
   READ_ONCE = false; readOnce_(() => { const a = reads; statusTail_(50); statusTail_(50); ok(reads === a + 2, 'READ_ONCE = false: every read reads'); }); READ_ONCE = true;
   st.getRange = gr; global.__memoCheck = keepMC;
+}
+console.log('— December 18 (step 85): 2C Checker, the checker\'s own app');
+{ const K={ on:CY_ON }; CY_ON=true; delete __cache['2c_office_roles_v1'];
+  const U=tab('USERNAME'); if(!U.rows.some(x=>x[0]==='checker1')) U.rows.push(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']);
+  if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
+  const pc=doGet({parameter:{page:'checker'}});
+  ok(APP_BUILD===85 && APP_CHANGES[0].v===85 && CHECKER_APP===true && pc.file==='Board' && pc.title==='2C Checker' && pc.meta['apple-mobile-web-app-title']==='2C Checker' && /icons\/2c-checker-192\.png$/.test(pc.favicon),
+     '…/exec?page=checker: the board page named 2C Checker, with its own icon');
+  let r=portalSignIn('checker1','test-pass-6','checker');
+  ok(r.here===true && r.app==='checker' && r.r.token && r.r.perms.indexOf('yard')>-1, 'a checker logs in on 2C Checker');
+  r=portalSignIn('checker1','test-pass-6','login');
+  ok(r.here===false && r.app==='checker' && r.name==='2C Checker' && /\/checker\/\?go=/.test(r.pages), 'a checker on 2C Portal is sent to 2C Checker: ' + r.pages);
+  ok(!!portalGo(r.go,'checker').token, 'and 2C Checker signs in with the one-time code');
+  r=portalSignIn('checker1','test-pass-6','board');
+  ok(r.here===true && r.app==='board', 'a checker on 2C Board stays there, as before (the Container yard alone)');
+  r=portalSignIn('hr1','test-pass-3','login');
+  ok(r.app==='board', 'an HR account on 2C Portal still opens 2C Board');
+  r=portalSignIn('hr1','test-pass-3','checker');
+  ok(r.here===true && r.r.perms.indexOf('yard')<0, 'an account without the yard right signs in on 2C Checker, and the page sends it to 2C Board (no yard right)');
+  throws(()=>portalSignIn('checker1','wrong','checker'), /Wrong username or password/, 'a wrong password on 2C Checker: the words of the board');
+  CHECKER_APP=false;
+  ok(doGet({parameter:{page:'checker'}}).title==='2C Driver' && portalSignIn('checker1','test-pass-6','login').app==='board', 'CHECKER_APP = false: no 2C Checker, the checker opens the board as before');
+  CHECKER_APP=true; CY_ON=K.on; delete __cache['2c_office_roles_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

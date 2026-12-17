@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 84;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 85;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 85, date: "Dec 18, 2026",
+    o: ["2C Checker: the CY checker has an app of its own (…/2CPORTAL/checker/, installable like 2C Driver). It opens on the checker's dashboard of the Container yard, Incoming and Outgoing, with nothing of the office board around it.",
+        "A Checker account that logs in on 2C Portal is taken to 2C Checker. Office accounts with the yard right may use 2C Checker too; other office accounts are told to use 2C Board."],
+    d: [] },
   { v: 84, date: "Dec 18, 2026",
     o: ["Faster: a screen reads each tab of the database once per request (opening the driver app reads about 40% fewer cells; the 30-minute job about 70% fewer).",
         "Every save button shows \"✓ Submitted · saving in the background…\" at once and \"✓ Saved\" when done. The Dispatch form empties at once and puts every field back if the trip is refused.",
@@ -1039,6 +1043,18 @@ var APP_ICON_BASE = "https://raw.githubusercontent.com/ManuObuenIII/2CPORTAL/mai
    an account signs in on the other app ("" = no link). The tracking page without as= and the tracking links (k=) are as before. */
 var APP_NAME_BROKER = "2C Broker";
 var APP_NAME_SHIPPER = "2C Shipper";
+/* 2C Checker (update 85; MANU, December 18: "add checker own portal"). …/exec?page=checker is the board page made for the CY checker: the
+   Container yard dashboard only (Incoming / Outgoing, Date in / Date out), no office menu, its own name and icon (APP_ICON_BASE +
+   2c-checker-192.png, or the Script Property APP_ICON_CHECKER_URL), its own page on GitHub (…/checker/). It takes office accounts that may
+   lift (the yard right); a Checker account logging in on 2C Portal or 2C Board opens it. CHECKER_APP = false: as before (the board). */
+var APP_NAME_CHECKER = "2C Checker";
+var CHECKER_APP = true;
+function checkerIconUrl_() {
+  var p = "";
+  try { p = clean_(prop_("APP_ICON_CHECKER_URL")); } catch (e) {}
+  if (/^https:\/\/\S+$/i.test(p)) return p;
+  return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-checker-192.png" : "";
+}
 var APP_PAGES_BASE = "https://manuobueniii.github.io/2CPORTAL/";
 function trackAs_(v) {
   v = String(v == null ? "" : v).trim().toUpperCase();
@@ -1672,14 +1688,15 @@ function doGet(e) {
     }
     return tout;
   }
-  var board = !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
-  var name = board ? APP_NAME_BOARD : APP_NAME_DRIVER;
+  var chk = !!(CHECKER_APP && e && e.parameter && /^(checker|cy|yard)$/i.test(String(e.parameter.page || "")));      // update 85: 2C Checker
+  var board = chk || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
+  var name = chk ? APP_NAME_CHECKER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
   var out = HtmlService.createHtmlOutputFromFile(board ? "Board" : "Index")
       .setTitle(name)
       .addMetaTag("viewport", board ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no")
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   try { out.addMetaTag("apple-mobile-web-app-title", name); } catch (e) {}      // the name under the icon on an iPhone's home screen
-  try { var icon = appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
+  try { var icon = chk ? checkerIconUrl_() : appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
   return out;
 }
 
@@ -2338,23 +2355,29 @@ var UNIFIED_LOGIN = true;
 var GO_SECS = 120;                        // how long the one-time code of a log-in that opens another app is good (seconds)
 var APP_NAME_PORTAL = "2C Portal";        // the name of the page ?page=login
 
-function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) ? v : "login"; }
-function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
+function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) || (v === "checker" && CHECKER_APP) ? v : "login"; }
+function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "checker" ? APP_NAME_CHECKER : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
 // The Apps Script address of an app ("" when the portal does not know its own link)
 function portalUrl_(app) {
   var u = appUrl_();
   if (!u) return "";
-  return u + ({ driver: "", board: "?page=board", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
+  return u + ({ driver: "", board: "?page=board", checker: "?page=checker", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
 }
 // Its page on GitHub (the installed app), or ""
 function portalPagesUrl_(app) {
   var base = /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") : "";
-  return base && /^(driver|board|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
+  return base && /^(driver|board|checker|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
 }
 // Does an account of app open on the page here? (the tracking page without as= takes brokers and shippers alike)
-function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")); }
+function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker"); }
+// update 85: an office log-in that is a checker and nothing else opens 2C Checker (from 2C Portal and 2C Board; the board as before when CHECKER_APP is off)
+function portalBoardApp_(r) {
+  if (!CHECKER_APP || !CY_ON || !r || !r.perms) return "board";
+  return r.perms.indexOf("yard") > -1 && r.perms.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
+}
 function portalMsg_(here, what) {
   var tl = here === "driver";
+  if (here === "checker") here = "board";
   if (what === "empty") return tl ? "Ilagay ang ID number at password." : here === "board" ? "Enter your username and password." : here === "login" ? "Enter your ID number, username or email, and your password." : "Enter your email and password.";
   if (what === "wrong") return tl ? "Mali ang ID number o password." : here === "board" ? "Wrong username or password." : here === "login" ? "Wrong ID number, username, email or password." : "Wrong email or password.";
   if (what === "many") return tl ? "Sobrang daming maling subok. Maghintay ng 15 minuto." : "Too many wrong tries. Wait 15 minutes.";
@@ -2368,7 +2391,7 @@ function portalKinds_(id, here) {
     if (!drv && DRIVER_POSITION_RE.test(p.position) && p.idNo && ((key && normKey_(p.idNo) === key) || (email && clean_(p.email).toLowerCase() === email))) drv = p.idNo; }); } catch (e) {}
   try { officeUsers_().forEach(function(x) { if (!off && (x.user.toLowerCase() === low || (email && x.email && x.email.toLowerCase() === email))) off = x.user; }); } catch (e) {}
   var have = { driver: drv, board: off, track: email && TRACK_ON && (brokerLoginOn_() || CLIENT_LOGIN) ? email : "" };
-  var order = here === "board" ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
+  var order = here === "board" || here === "checker" ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
   return order.filter(function(k) { return !!have[k]; }).map(function(k) { return { kind: k, id: have[k] }; });
 }
 // The app of an account the tracking sign-in answered (a broker, a shipper, or a user one of them added)
@@ -2397,7 +2420,7 @@ function portalSignIn(id, password, here) {
   var as = here === "broker" ? "BROKER" : here === "shipper" ? "SHIPPER" : "";
   if (!UNIFIED_LOGIN) {      // as before: each app its own accounts
     if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-    if (here === "board") return { here: true, app: "board", r: officeLogin(s, pw) };
+    if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
     if (here === "login") throw new Error("The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.");
     return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   }
@@ -2408,7 +2431,7 @@ function portalSignIn(id, password, here) {
     var k = kinds[i];
     try {
       if (k.kind === "driver") return portalOut_("driver", loginUser(k.id, pw), here);
-      if (k.kind === "board") return portalOut_("board", officeLogin(k.id, pw), here);
+      if (k.kind === "board") { var ob = officeLogin(k.id, pw); return portalOut_(here === "board" || here === "checker" ? here : portalBoardApp_(ob), ob, here); }
       var tr = brokerSignIn(k.id, pw, ""), app = portalTrackApp_(tr, k.id);
       // a first password chosen on the other page: that page needs the email and the password typed, once, to ask for the new one
       return portalOut_(app, tr, here, tr && tr.change ? { ok: true, change: tr.change, email: k.id, p: pw } : null);
@@ -2417,7 +2440,7 @@ function portalSignIn(id, password, here) {
   if (first) { loginFails_(fk, 1); throw first; }
   // no account has this id: the app's own log-in answers, as before (its wrong-try count, the shared password of the board)
   if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-  if (here === "board") return { here: true, app: "board", r: officeLogin(s, pw) };
+  if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
   if (here === "login" && prop_("BOARD_PASSWORD") && !/@/.test(s)) return portalOut_("board", officeLogin(s, pw), here);
   if (here !== "login" && /@/.test(s)) return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   loginFails_(fk, 1);

@@ -892,6 +892,11 @@
       body.fb:not(.embed) .page { margin-right:280px; }
     }
     /* FB-END */
+    /* update 85: 2C Checker (…/exec?page=checker): the Container yard alone, no office menu */
+    body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
+    body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
+    body.chk-app .top .title { white-space:nowrap; }
+    .chk-sub { display:block; font-size:12px; font-weight:600; color:var(--muted); letter-spacing:0; }
     /* update 74: the pop-up of what drivers report (budget not received, wrong container), Planning tabs */
     .fp-bg { position:fixed; inset:0; z-index:400; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
     .fp-box { background:#fff; border-radius:18px; width:min(620px,100%); max-height:92vh; overflow:auto; padding:18px 20px; box-shadow:0 24px 60px rgba(0,0,0,.35); border-top:6px solid #b91c1c; }
@@ -962,8 +967,8 @@
 <section id="loginView" hidden>
   <div class="login card">
     <div class="logo2c login-logo" role="img" aria-label="2C Trucking"></div>
-    <h2 style="text-align:center">2C Office Board</h2>
-    <p class="muted" style="text-align:center">Log in with your 2C admin site username</p>
+    <h2 style="text-align:center" id="liTitle">2C Office Board</h2>
+    <p class="muted" style="text-align:center" id="liSub">Log in with your 2C admin site username</p>
     <p class="muted li-all" id="liAll" style="text-align:center">One log-in for all of 2C: drivers (ID number), brokers and shippers (email) can log in here too.</p>
     <label for="liUser">Username</label><input id="liUser" autocomplete="username">
     <label for="liPw">Password</label><input id="liPw" type="password" autocomplete="current-password">
@@ -1042,7 +1047,7 @@
   <div class="top">
     <div class="row">
       <div class="logo2c brand-logo" role="img" aria-label="2C Trucking"></div>
-      <div class="grow"><div class="title">Office Board<button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
+      <div class="grow"><div class="title"><span id="appTitle">Office Board</span><button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
       <button class="bell-btn gear-btn" id="setBtn" type="button" aria-label="Settings" title="Settings: font size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.48.48 0 0 0 .12-.61l-1.92-3.32a.48.48 0 0 0-.59-.21l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.86a.48.48 0 0 0-.48.41l-.36 2.54a7.03 7.03 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.21L2.71 8.46a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.48.48 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.21l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.41.48.41h3.86c.24 0 .44-.17.48-.41l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96c.22.09.47 0 .59-.21l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
       <button class="bell-btn" id="bellBtn" aria-label="Changes by drivers" title="Changes by drivers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><i class="n" id="nBell" hidden></i></button>
       <button class="btn sm" id="linkBtn" title="Copy the driver app link to send to drivers">Driver link</button>
@@ -2212,6 +2217,22 @@ function downloadCsv(name, rows) {
   toast("Saved " + name + " to your downloads.");
 }
 
+/* update 85: 2C Checker. …/exec?page=checker opens this page as the checker's own app: the Container yard alone (the checker's dashboard),
+   no menu, no driver link, the name 2C Checker. It takes the accounts that may lift (the yard right); any other office account is sent to 2C Board. */
+var CHK = { on: false };
+function chkMode() {
+  CHK.on = true; document.body.classList.add("chk-app");
+  $("liTitle").textContent = "2C Checker"; $("liSub").textContent = "The app of the CY checker. Log in with your checker username.";
+  $("liAll").hidden = true; $("appTitle").textContent = "2C Checker"; document.title = "2C Checker";
+  if (B.data) applyPerms();
+}
+// The checker's app with an account that cannot lift: back to the log-in, with a word on where that account works
+function chkRefuse() {
+  $("logoutBtn").onclick();
+  $("liMsg").textContent = "2C Checker is for the CY checker. This account works on 2C Board.";
+  var u = B.lastAppUrl || "", a = $("liOpen");
+  a.hidden = !u; if (u) { a.href = u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board"; a.textContent = "Open 2C Board"; }
+}
 var B = { token: store.get("2c_office_token"), data: null, tab: "live", chatWith: "", chatOpen: false, week: 0, map: null, marks: {}, fitted: false, wantTab: "",
   fleet: { filter: "ALL", q: "", view: "cards" }, mapFilter: "" };
 
@@ -2222,7 +2243,7 @@ $("liBtn").onclick = async function() {
   this.disabled = true; $("liMsg").textContent = "One moment…";
   // update 78: one log-in for every account of 2C. An office account opens here as before; a driver, broker or shipper account opens its own app.
   try {
-    var g = await call("portalSignIn", u, p, "board");
+    var g = await call("portalSignIn", u, p, CHK.on ? "checker" : "board");
     if (g && g.here === false) { liOpened(g); return; }
     var r = g && g.here ? g.r : g;
     B.token = r.token; store.set("2c_office_token", r.token); $("liPw").value = ""; $("liMsg").textContent = ""; await start();
@@ -2239,7 +2260,7 @@ function liOpened(r) {
 }
 // …/exec?page=board&go=<code>: an office account that logged in on another app (2C Portal, 2C Driver …). The code works once.
 async function liGo(code) {
-  try { var r = await call("portalGo", code, "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
+  try { var r = await call("portalGo", code, CHK.on ? "checker" : "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
@@ -2295,11 +2316,11 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 84;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 85;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board" + (UPD.pwa ? "&pwa=1" : "") : ""; }
+function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=" + (CHK.on ? "checker" : "board") + (UPD.pwa ? "&pwa=1" : "") : ""; }
 function updBusy() { return !!document.querySelector("#modalRoot .modal-bg, #fpBg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); }
 // sb: the version the server answered with (boardData)
 function verCheck(sb) {
@@ -2588,6 +2609,13 @@ function applyPerms() {
   planLayout(planOn);
   $("dpWrap").className = can("dispatch") && !planOn ? "cols3" : "";
   if (B.tab === "plan" && $("navPlan").hidden) go("dispatch");
+  if (CHK.on) {      // update 85: 2C Checker, the Container yard alone
+    if (!(yd && yd.on && yd.lift)) { B.lastAppUrl = (B.data && B.data.appUrl) || ""; setTimeout(chkRefuse, 0); return; }
+    Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
+    $("chatFab").hidden = true; toggleChat(false);
+    if (B.tab !== "yard") go("yard");
+    return;
+  }
   var cur = document.querySelector('#nav button[data-go="' + B.tab + '"]');
   if (cur && cur.hidden && !go(yd && yd.only ? "yard" : "live")) { var fv = document.querySelector("#nav button[data-go]:not([hidden])"); if (fv) go(fv.getAttribute("data-go")); }
 }
@@ -9193,6 +9221,7 @@ try {
     var q = (loc && loc.parameter) || {};
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
     if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
+    if (/^(checker|cy|yard)$/i.test(String(q.page || ""))) chkMode();      // update 85: 2C Checker
     if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });

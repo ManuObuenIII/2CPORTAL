@@ -1,0 +1,31 @@
+{
+  "id": "2c-checker",
+  "name": "2C Checker",
+  "short_name": "2C Checker",
+  "description": "The app of the CY checker of 2C Crystal Trucking: Incoming and Outgoing, Date in and Date out.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#c2410c",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "../icons/2c-checker-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/2c-checker-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
