@@ -53,13 +53,14 @@
   window.addEventListener("message", function (e) {
     var d = e.data, h = "";
     try { h = new URL(e.origin).hostname; } catch (x) {}
-    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
     if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
       var base = new URL("../", location.href).href, to = String(d.url || "");
       if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
       return;
     }
     if (d.type !== "2c-reload") return;
+    if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=login&pwa=1";
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();

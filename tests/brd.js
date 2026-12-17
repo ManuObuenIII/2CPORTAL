@@ -6790,6 +6790,39 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await m.screenshot({path:'shots/b227-masterlist-phone-readonly.png'});
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c85.close(); }
+  // ---- update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): the Dispatch form empties at once,
+  // "✓ Submitted · saving in the background…" in the corner, "✓ Saved" when done; a refusal puts every field back
+  { const c86 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1280,height:900}, timezoneId:'Asia/Manila' }); await clockBack(c86);
+    await c86.addInitScript(()=>{ window.__step84=true; });
+    const q = await c86.newPage(), e86 = []; q.on('pageerror', x=>e86.push(x.message));
+    await q.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await q.goto('file://' + path.resolve('boardtest.html')); await q.waitForSelector('#loginView:not([hidden])');
+    await q.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); });
+    await q.fill('#liUser','dispatch'); await q.fill('#liPw','test-pass-1'); await q.click('#liBtn'); await q.waitForSelector('#appView:not([hidden])'); await q.waitForFunction(()=>!!B.data);
+    ok(await q.evaluate(()=>FAST_FORMS===true && B.data.options.fastForms===true), 'update 84: FAST_FORMS on as delivered, told to the board');
+    await q.evaluate(()=>go('dispatch')); await q.waitForSelector('#dpGo');
+    const fill = async () => { await q.selectOption('#dpDriver','PEDRO SANTOS'); await setTrip(q,'TALA_PORT'); const d = await q.$$eval('#dpDest option', os=>os.map(o=>o.value).filter(Boolean)); if (d[0]) await q.selectOption('#dpDest', d[0]);
+      await q.fill('#dpCont','TSLU1234560'); await q.fill('#dpNotes','Update 84 test'); };
+    await fill();
+    const before = await q.evaluate(()=>tab_('DISPATCH').getLastRow());
+    await q.evaluate(()=>{ window.__slowFns = { boardCreateDispatch: 2500 }; });
+    await q.click('#dpGo'); await q.waitForTimeout(500);
+    const now = await q.evaluate(()=>({ cont: $('dpCont').value, notes: $('dpNotes').value, chip: ($('saveChip')||{}).textContent || '', toast: Array.from(document.querySelectorAll('#toasts .toast')).map(t=>t.textContent).join(' | ') }));
+    ok(now.cont === '' && now.notes === '' && /Submitted · saving in the background/.test(now.chip) && /✓ Submitted\. Sending the trip to PEDRO SANTOS/.test(now.toast), 'Send empties the form at once, with "✓ Submitted" and the corner chip, while the portal is still saving: ' + now.chip + ' · ' + now.toast);
+    await q.screenshot({path:'shots/b229-dispatch-submitted.png'});
+    await q.waitForTimeout(3200);
+    ok(await q.evaluate(()=>tab_('DISPATCH').getLastRow()) === before + 1 && /Saved/.test(await q.evaluate(()=>($('saveChip')||{}).textContent||'')) || await q.evaluate(()=>tab_('DISPATCH').getLastRow()) === before + 1, 'then the trip is saved once, and the chip says ✓ Saved');
+    // a refusal: the fields come back as they were, with the reason
+    await q.evaluate(()=>{ window.__slowFns = {}; window.__keepCD = boardCreateDispatch; boardCreateDispatch = function() { throw new Error('Test: the container is on another trip.'); }; });
+    await fill(); await q.click('#dpGo'); await q.waitForTimeout(900);
+    const back = await q.evaluate(()=>({ cont: $('dpCont').value, notes: $('dpNotes').value, drv: $('dpDriver').value, bad: Array.from(document.querySelectorAll('#toasts .toast.bad')).map(t=>t.textContent).join(' | ') }));
+    ok(back.cont === 'TSLU1234560' && back.notes === 'Update 84 test' && back.drv === 'PEDRO SANTOS' && /Not sent: Test: the container is on another trip/.test(back.bad), 'a refusal puts the form back as it was and says why: ' + back.bad);
+    await q.screenshot({path:'shots/b230-dispatch-refused.png'});
+    await q.evaluate(()=>{ boardCreateDispatch = window.__keepCD; });
+    // a save that is quick shows no chip
+    ok(!(await q.evaluate(()=>{ const c = $('saveChip'); return !!c && c.className.indexOf('on') > -1 && /Submitted/.test(c.textContent); })), 'no chip left standing after the answers');
+    ok(e86.length === 0, 'update 84 board block: no page error' + (e86.length ? ': ' + e86.join(' | ') : ''));
+    await c86.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

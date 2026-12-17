@@ -3895,7 +3895,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
-  const OPEN=['doGet','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
+  const OPEN=['apiPing','doGet','doPost','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
   const LOGIN=['brokerNewPassword','brokerSignIn','clientNewPassword','loginUser','officeLogin','portalSignIn','teamNewPassword'];      // portalSignIn: the one log-in of every app (step 78)      // brokerSignIn: the tracking page, with the 2C calculator account (step 64); clientNewPassword: the first sign-in of a client (step 66)
 
   // ---- every function the page can call, with no log-in
@@ -9387,7 +9387,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
 { delete __cache['2c_office_roles_v1'];
   const U=tab('USERNAME'); [['hr1','test-pass-3','HR'],['disp83','test-pass-83','Dispatcher'],['sec83','test-pass-84','Security'],['adm83','test-pass-85','Admin']].forEach(a=>{ if(!U.rows.some(x=>x[0]===a[0])) U.rows.push([a[0],a[1],a[2],'','owner@example.com',a[0].toUpperCase(),'','']); });
   delete __cache['2c_office_roles_v1'];
-  ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD===83 && APP_CHANGES[0].v===83, 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
+  ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD>=83 && APP_CHANGES.some(c=>c.v===83), 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
   const src=mlSample(); __props.MLIST_SHEET_ID='MLTEST'; delete __props.MLIST_META;
   const adm=officeLogin('adm83','test-pass-85'), hr=officeLogin('hr1','test-pass-3'), dp=officeLogin('disp83','test-pass-83'), sec=officeLogin('sec83','test-pass-84');
   ok(boardData(adm.token).mlist.edit===true && boardData(adm.token).mlist.imp===true && boardData(hr.token).mlist.edit===true && boardData(hr.token).mlist.imp===false && boardData(dp.token).mlist.edit===false && boardData(sec.token).mlist===null,
@@ -9444,5 +9444,43 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;
   ok(BOARD_SCREENS.some(s=>s[0]==='mlist' && s[2]==='SETUP') && uscrDefault_(permsFor_(['HR'],'x')).indexOf('mlist')>-1 && uscrDefault_(permsFor_(['SECURITY'],'x')).indexOf('mlist')<0, 'Users screen: Masterlist is a screen of SETUP, given to HR, not to Security');
 }
+
+// ---- update 84: the driver app offline (doPost, the raw page) and each tab read once
+{
+  const post = (fn, args) => JSON.parse(doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).getContent());
+  const idx = fs.readFileSync('../app/Index.html', 'utf8'), names = new Set();
+  idx.replace(/(?:\bcall|keepCall)\("([A-Za-z]+)"/g, (m, n) => names.add(n)); idx.replace(/\.(pulse|logProblem)\(/g, (m, n) => names.add(n));
+  idx.replace(/\{ status: "recordStatus"[^}]*\}/, m => m.replace(/"([A-Za-z]+)"/g, (x, n) => names.add(n)));
+  const missing = [...names].filter(n => DRIVER_API.indexOf(n) < 0);
+  ok(missing.length === 0 && names.size > 30, 'update 84: every server function the driver app calls is in DRIVER_API (' + names.size + ')' + (missing.length ? ' missing: ' + missing.join(', ') : ''));
+  ok(DRIVER_API.every(n => typeof global[n] === 'function' && !/_$/.test(n)), 'update 84: every name of DRIVER_API is a function the page may call');
+  let r = post('apiPing', []);
+  ok(r.ok && r.v.build === APP_BUILD && r.v.offline === true, 'doPost apiPing answers the build');
+  r = post('getInitialAppData', []);
+  ok(r.ok && r.v && typeof r.v === 'object' && r.v.fastForms === true, 'doPost getInitialAppData: the same answer as google.script.run (fastForms on)');
+  r = post('getInbox', ['bad-token', 'NAA 1234']);
+  ok(!r.ok && /session|log in|expired/i.test(r.error), 'doPost passes a refusal on as the error message: ' + r.error);
+  r = post('boardData', ['x']);
+  ok(!r.ok && /not a function/.test(r.error), 'doPost refuses a function the driver app does not call (boardData)');
+  r = post('setupPortal', []); ok(!r.ok && /not a function/.test(r.error), 'doPost refuses an editor function');
+  r = post('clean_', ['x']); ok(!r.ok && /not a function/.test(r.error), 'doPost refuses a name that ends with _');
+  r = JSON.parse(doPost({ postData: { contents: 'not json' } }).getContent()); ok(!r.ok && r.error, 'doPost with a broken body answers an error, never throws');
+  let s1 = null; try { s1 = loginUser('2c-0003', '000000'); } catch (e) {}
+  if (s1 && s1.token) { r = post('getLatestStatus', [s1.token, 'NAA 1234']); ok(r.ok && r.v && 'allowed' in r.v, 'doPost getLatestStatus with a real log-in'); }
+  global.__indexHtml = '<html><head></head><body>APP</body></html>';
+  let raw = doGet({ parameter: { page: 'app', raw: '1' } });
+  ok(raw.getContent().indexOf(APP_RAW_MARK + APP_BUILD + '-->') === 0 && /APP<\/body>/.test(raw.getContent()) && raw.getMimeType() === 'TEXT', 'doGet ?page=app&raw=1: Index.html as text behind the mark of the build');
+  OFFLINE_APP = false;
+  ok(doGet({ parameter: { page: 'app', raw: '1' } }).getContent() === 'OFF' && !post('apiPing', []).ok, 'OFFLINE_APP = false: the raw page says OFF and doPost refuses');
+  OFFLINE_APP = true; delete global.__indexHtml;
+  ok(READ_ONCE === true && FAST_FORMS === true && TALA_RECONCILE_ROWS === 6000, 'update 84 switches as delivered');
+  ok(APP_BUILD === 84 && APP_CHANGES[0].v === 84 && APP_CHANGES[0].d.length === 3 && OFFLINE_APP === true, 'build 84 with its notes for the office and the drivers');
+  // read once: a second read of the same rows in one request is answered from memory, a save in between reads again
+  const st = tab_(STATUS_SHEET), keepMC = global.__memoCheck; global.__memoCheck = undefined; let reads = 0; const gr = st.getRange.bind(st); st.getRange = function() { reads++; return gr.apply(null, arguments); };
+  readOnce_(() => { dispatchList_(600); statusTail_(50); const a = reads; dispatchList_(600); statusTail_(50); statusTail_(20); ok(reads === a, 'readOnce_: the same rows again cost no read (' + a + ' reads)'); withLock_(() => {}, true); statusTail_(50); ok(reads === a + 1, 'after withLock_ the rows are read again'); });
+  READ_ONCE = false; readOnce_(() => { const a = reads; statusTail_(50); statusTail_(50); ok(reads === a + 2, 'READ_ONCE = false: every read reads'); }); READ_ONCE = true;
+  st.getRange = gr; global.__memoCheck = keepMC;
+}
+ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

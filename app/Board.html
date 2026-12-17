@@ -356,6 +356,9 @@
     .msg-voice.loading { opacity:.55; }
     .chat-viewer { position:fixed; inset:0; z-index:10000; background:#000000e0; display:grid; place-items:center; padding:20px; cursor:zoom-out; }
     .chat-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
+    /* update 84: "✓ Submitted · saving in the background…" */
+    #saveChip { position:fixed; right:16px; bottom:16px; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+    #saveChip.on { opacity:1; transform:none; } #saveChip.done { background:#15803d; }
     #toasts { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; align-items:center; max-width:90vw; pointer-events:none; }
     .toast { background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; box-shadow:var(--shadow); }
     .toast.bad { background:var(--bad); }
@@ -1897,14 +1900,29 @@
 var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
 ["pointerdown", "keydown"].forEach(function(t) { document.addEventListener(t, function() { uiTouched = Date.now(); }, true); });
 function uiBusy(d) { uiBusyN = Math.max(0, uiBusyN + d); document.documentElement.classList.toggle("busy", uiBusyN > 0); }
+/* update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): a save that was clicked and takes longer
+   than a moment shows "✓ Submitted · saving in the background…" at once, and "✓ Saved" when the portal answered. A refusal shows its reason as before. */
+var SAVE_FN = /^board\w*(Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget)$/;
+var SAVE_CHIP = { n: 0, t: 0 };
+function saveChip(d, ok) {
+  var c = $("saveChip");
+  if (!c) { c = document.createElement("div"); c.id = "saveChip"; c.setAttribute("role", "status"); c.setAttribute("aria-live", "polite"); document.body.appendChild(c); }
+  SAVE_CHIP.n = Math.max(0, SAVE_CHIP.n + d); clearTimeout(SAVE_CHIP.t);
+  if (SAVE_CHIP.n) { c.className = "on"; c.textContent = "✓ Submitted · saving in the background" + (SAVE_CHIP.n > 1 ? " (" + SAVE_CHIP.n + ")" : "") + "…"; return; }
+  if (!ok) { c.className = ""; return; }
+  c.className = "on done"; c.textContent = "✓ Saved";
+  SAVE_CHIP.t = setTimeout(function() { c.className = ""; }, 1400);
+}
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1), now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
   var end = function() { if (!shown || over) return; over = true; uiBusyUntil = Date.now() + 400; uiBusy(-1); };
   if (shown) { uiBusy(1); setTimeout(end, 30000); }
+  var chip = false, chipT = shown && SAVE_FN.test(fn) ? setTimeout(function() { chip = true; saveChip(1); }, 300) : 0;
+  var chipEnd = function(ok) { clearTimeout(chipT); if (chip) { chip = false; saveChip(-1, ok); } };
   return new Promise(function(resolve, reject) {
     var t0 = Date.now();
-    var r = google.script.run.withSuccessHandler(function(v) { end(); pbSlow(fn, Date.now() - t0); resolve(v); })
-      .withFailureHandler(function(e) { end(); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
+    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0); resolve(v); })
+      .withFailureHandler(function(e) { end(); chipEnd(false); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
     r[fn].apply(r, args);
   });
 }
@@ -2156,6 +2174,7 @@ function toast(msg, bad) {
   if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
   var t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg; box.appendChild(t);
   setTimeout(function() { t.remove(); }, bad ? 5000 : 2600);
+  return t;
 }
 function ago(ms, now) {
   if (!ms) return "—";
@@ -2276,7 +2295,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 83;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 84;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3416,17 +3435,44 @@ $("dpGo").onclick = async function() {
   // a single Incoming for a driver who has an open return: with it as a double transaction, or a trip on its own
   if (B.dpPortPick && !$("dpWithWrap").hidden) p.doubleWith = $("dpWith").value;
   this.disabled = true;
+  // update 84: the form is emptied at once ("✓ Submitted") and the trip is saved in the background; a refusal puts every field back as it was
+  var said = null, DP_IDS = ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc", "dpSize", "dpDblSize"];
+  var snap = { v: {}, add20: $("dpAdd20").checked, dbl20: $("dpDblAdd20").checked, withFor: B.dpWithFor, ship: B.dpShip, gone: B.dpShipGone }, btn = this;
+  DP_IDS.forEach(function(id) { snap.v[id] = $(id).value; });
+  var fast = !(B.data && B.data.options && B.data.options.fastForms === false);
+  if (fast) {
+    DP_IDS.forEach(function(id) { $(id).value = ""; });
+    $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
+    workChanged(); this.disabled = false;
+    said = toast("✓ Submitted. Sending the trip to " + p.driver + " in the background…");
+  }
+  var unsay = function() { if (said && said.parentNode) said.remove(); };      // the answer takes its place
   try {
-    var r = await call("boardCreateDispatch", B.token, p), told = [r.alert, r.chat].filter(Boolean).join(", "), pl = r.plan && r.plan.on ? r.plan : null;
+    var r = await call("boardCreateDispatch", B.token, p); unsay(); var told = [r.alert, r.chat].filter(Boolean).join(", "), pl = r.plan && r.plan.on ? r.plan : null;
     toast(r.warning || ((pl ? planSaid(r, pl, p.driver) : r.pickId ? "Double transaction sent to the driver, as one trip: the return, then the pick-up loaded from " + r.pickup + "." : r.double ? "Sent to the driver, as the pick-up of a double transaction." : "Sent to the driver.") +
       (r.shipments ? (r.shipments === 1 ? " The container left" : " The " + r.shipments + " containers left") + " the Available list." : "") +
       (r.depot ? " " + r.depot + " was added to the designated return depots." : "") + (told ? " Details to the driver: " + told + "." : "")), !!r.warning);
-    ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc"].forEach(function(id) { $(id).value = ""; });
-    $("dpSize").value = ""; $("dpDblSize").value = ""; $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
-    workChanged(); await load(false); dpShipOptions();
+    if (!fast) {
+      ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc"].forEach(function(id) { $(id).value = ""; });
+      $("dpSize").value = ""; $("dpDblSize").value = ""; $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
+      workChanged();
+    }
+    await load(false); dpShipOptions();
     if (SP.data) loadShip(true);
-  } catch (e) { fail(e); if (/available shipments|yard report/.test(e.message)) { await load(false); dpShipOptions(); } }
-  this.disabled = false;
+  } catch (e) {
+    unsay();
+    if (fast) {      // the form as it was when Send was clicked, so nothing is typed again
+      if (/available shipments|yard report/.test(e.message)) await load(false);
+      dpShipOptions();
+      DP_IDS.forEach(function(id) { $(id).value = snap.v[id]; });
+      $("dpAdd20").checked = snap.add20; $("dpDblAdd20").checked = snap.dbl20; B.dpWithFor = snap.withFor; B.dpShip = snap.ship; B.dpShipGone = snap.gone;
+      workChanged();
+      DP_IDS.forEach(function(id) { $(id).value = snap.v[id]; });
+      toast("Not sent: " + e.message, true);
+      if (/session expired/i.test(e.message)) fail(e);
+    } else { fail(e); if (/available shipments|yard report/.test(e.message)) { await load(false); dpShipOptions(); } }
+  }
+  btn.disabled = false;
 };
 // TRIP_STATE_WORDS: a trip that waits for its driver is NOT YET STARTED when the driver sees it, and PLANNED while it waits behind another trip
 function stWords() { return !!(B.data && B.data.options && B.data.options.stateWords); }

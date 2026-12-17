@@ -8,3 +8,4 @@ python3 make_yard_report.py || echo "sample report not rebuilt (needs openpyxl):
 node servertest.js | tail -1
 node drv.js | tail -1
 node brd.js | tail -1
+node offline.js | tail -1

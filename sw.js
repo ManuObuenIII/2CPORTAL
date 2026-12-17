@@ -1,6 +1,7 @@
 // The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
-// so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
-var CACHE = "2c-pages-4e7a432691";
+// so that the apps can be installed and open at once, also without signal. The 2C Driver page keeps the driver app itself in the cache "2c-app" (update 84),
+// which this worker leaves alone. Requests to Apps Script are not touched.
+var CACHE = "2c-pages-6d9ffcb505";
 var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./login/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest", "./login/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
   "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png", "./icons/2c-portal-192.png", "./icons/2c-portal-512.png"];
@@ -9,7 +10,7 @@ self.addEventListener("install", function (e) {
   self.skipWaiting();
 });
 self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE && k !== "2c-app"; }).map(function (k) { return caches.delete(k); })); })
     .then(function () { return self.clients.claim(); }));
 });
 // this site's own files: the newest from the network, the kept copy without signal; anything else (Apps Script) is not touched

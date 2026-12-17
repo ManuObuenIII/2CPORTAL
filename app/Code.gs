@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 83;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 84;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 84, date: "Dec 18, 2026",
+    o: ["Faster: a screen reads each tab of the database once per request (opening the driver app reads about 40% fewer cells; the 30-minute job about 70% fewer).",
+        "Every save button shows \"✓ Submitted · saving in the background…\" at once and \"✓ Saved\" when done. The Dispatch form empties at once and puts every field back if the trip is refused.",
+        "The 2C Driver app works without signal: the app is kept on the phone and opens with no signal, showing the driver's last screen. Taps and forms wait on the phone and are sent when signal is back. Each driver logs in once more after this update."],
+    d: ["Mas mabilis: isang beses na lang binabasa ang bawat tab sa bawat request.",
+        "Pag pinindot ang Ipadala o I-submit (trip report, Proof of Return, EIR proof, repair, cash advance, profile), sarado agad at \"✓ Naipasa\". Sa background na ipinapadala. Kung hindi tinanggap, babalik ang form kasama ang sinulat mo.",
+        "Gumagana kahit walang signal: nakatabi na sa phone ang app, kaya bumubukas kahit walang signal. Kusa itong ipapadala pag may signal na. Mag-log in ulit nang isang beses pagkatapos ng update na ito."] },
   { v: 83, date: "Dec 17, 2026",
     o: ["New screen Masterlist (menu SETUP): the tabs of the Google Sheet Masterlists (Penalty, Tabs, Remarks, Consignee, Broker, TALA to Empty Return, Shipping Lines, Port - Return, Client) are now in the system's database, one sub tab each.",
         "Each sub tab is an editable table: click a cell and type, Enter / Tab / arrow keys, paste a block copied from a spreadsheet, add and delete rows. Changes are yellow until Save.",
@@ -1094,6 +1101,7 @@ var BPLAN_SELF_APPROVE = false;           // true = a Finance account may approv
 var FAST_SAVE = true;                     // a status tap, a chat message and a budget the driver confirms show on the phone at once ("ipinapadala…"); the phone sends
                                           // them in the background and shows the portal's answer when it comes. A refusal puts the screen back as it was and says why;
                                           // without signal the save waits in the line of the phone as before. false = the phone waits for the answer first (as before)
+var FAST_FORMS = true;                    // update 84: a form the driver sends (trip report, Proof of Return, EIR proof, repair, cash advance, profile) closes at once with "✓ Naipasa" and is sent in the background; false = waits for the answer, as before
 var KEEP_SECS = 60;                       // Aking Byahe and Sahod show at once the lists the app kept from the last time they were opened, and ask the portal again only
                                           // when those are older than this many seconds. What the driver sends there (a trip report, a cash advance) asks afresh.
                                           // 0 = asked every time a tab is opened (as before)
@@ -1599,7 +1607,53 @@ function appIconUrl_(board) {
   return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + (board ? "2c-board-192.png" : "2c-driver-192.png") : "";
 }
 // …/exec → driver app · …/exec?page=board → office board (can be linked or put in an iframe on the admin site)
+/* ------------------------------------------------------------------ */
+/* Update 84: the driver app works offline.                            */
+/* MANU: "make it functional even at offline". A page of Apps Script    */
+/* cannot be kept on the phone: without signal the 2C Driver app did    */
+/* not open at all. Now the 2C Driver page on GitHub Pages fetches the  */
+/* app itself (…/exec?page=app&raw=1, the file Index.html as text),     */
+/* keeps it on the phone and opens it from there, with or without       */
+/* signal. The app then calls the portal by doPost (the same functions  */
+/* it called through google.script.run, by name, with the same          */
+/* arguments; DRIVER_API lists them). Without signal the outbox keeps   */
+/* what the driver sends, as before.                                    */
+/* OFFLINE_APP = false: the page answers "OFF" and the 2C Driver page   */
+/* opens the app from Apps Script as before (needs signal).             */
+/* The web app must be deployed with "Who has access: Anyone".          */
+/* ------------------------------------------------------------------ */
+var OFFLINE_APP = true;
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "getAppChanges", "getAppLink",
+  "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
+  "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
+  "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
+  "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
+var APP_RAW_MARK = "<!--2C-RAW ";
+// The 2C Driver page asks this first: is the server new enough to be called by doPost
+function apiPing() { return { ok: true, build: APP_BUILD, offline: !!OFFLINE_APP }; }
+function appRaw_() {
+  if (!OFFLINE_APP) return ContentService.createTextOutput("OFF").setMimeType(ContentService.MimeType.TEXT);
+  return ContentService.createTextOutput(APP_RAW_MARK + APP_BUILD + "-->" + HtmlService.createHtmlOutputFromFile("Index").getContent()).setMimeType(ContentService.MimeType.TEXT);
+}
+function apiGlobal_() { return typeof globalThis !== "undefined" ? globalThis : (function() { return this; })(); }
+// body (text): {"fn": "getStart", "args": [token, plate, have]} → {"ok": true, "v": …} or {"ok": false, "error": "…"}
+function doPost(e) {
+  var out;
+  try {
+    var q = JSON.parse(String(e && e.postData && e.postData.contents || "{}")), fn = String(q.fn || ""), args = Array.isArray(q.args) ? q.args : [];
+    if (!OFFLINE_APP) throw new Error("The offline app is turned off (OFFLINE_APP). Open the portal link.");
+    if (!/^[A-Za-z]\w*$/.test(fn) || /_$/.test(fn) || DRIVER_API.indexOf(fn) < 0) throw new Error("google.script.run." + fn + " is not a function");
+    var f = apiGlobal_()[fn];
+    if (typeof f !== "function") throw new Error("google.script.run." + fn + " is not a function");
+    var v = f.apply(null, args);
+    out = { ok: true, v: v === undefined ? null : v };
+  } catch (err) { out = { ok: false, error: String(err && err.message || err) }; }
+  var text;
+  try { text = JSON.stringify(out); } catch (x) { text = JSON.stringify({ ok: false, error: "The answer could not be sent." }); }
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
 function doGet(e) {
+  if (e && e.parameter && /^app$/i.test(String(e.parameter.page || "")) && /^(1|yes|true)$/i.test(String(e.parameter.raw || ""))) return appRaw_();      // update 84
   var pwa1 = !!(e && e.parameter && /^(1|yes|true)$/i.test(String(e.parameter.pwa || "")));
   if (e && e.parameter && /^login$/i.test(String(e.parameter.page || ""))) {      // update 78: one log-in for every app
     var lout = HtmlService.createHtmlOutput(loginPage_(pwa1)).setTitle(APP_NAME_PORTAL)
@@ -1664,6 +1718,56 @@ function safeName_(v) { return clean_(v).replace(/[\\\/:*?"<>|#%]+/g, "-").repla
 var dbMemo_ = null;
 function db_() { return dbMemo_ || (dbMemo_ = SpreadsheetApp.openById(DB_ID)); }
 
+/* ------------------------------------------------------------------ */
+/* Update 84: each tab read once per request.                          */
+/* Opening the driver app read the DISPATCH tab five times, the chat   */
+/* twice and TRIP REPORTS twice, each time from Google's servers. A    */
+/* request that only shows data (getStart, the bell, boardData …) runs */
+/* inside readOnce_: the rows it read are kept until the request ends, */
+/* and a later read of the same rows, or of fewer of them, is answered */
+/* from memory with copies of the rows. Anything saved in withLock_    */
+/* throws the kept rows away at the start and at the end of the save.  */
+/* READ_ONCE = false reads every time, as before.                      */
+/* ------------------------------------------------------------------ */
+var READ_ONCE = true;
+var readScope_ = 0, readMemo_ = {}, lockDepth_ = 0;
+function readOnce_(fn) {
+  if (!READ_ONCE) return fn();
+  readScope_++;
+  try { return fn(); } finally { if (--readScope_ <= 0) { readScope_ = 0; readMemo_ = {}; } }
+}
+// rows start … end of a tab (end included), width columns. key names the tab (one of DATABASE 2C, by its portal name); "" = never kept
+function rowsOf_(sh, key, start, end, width) {
+  var n = end - start + 1;
+  if (n <= 0 || width <= 0) return [];
+  if (!readScope_ || lockDepth_ || !key) return sh.getRange(start, 1, n, width).getValues();
+  var list = readMemo_[key] || (readMemo_[key] = []);
+  for (var i = 0; i < list.length; i++) {
+    var m = list[i];
+    if (m.start <= start && m.end >= end && m.width >= width) {
+      var out = [];
+      for (var r = start - m.start, stop = r + n; r < stop; r++) out.push(m.width === width ? m.vals[r].slice() : m.vals[r].slice(0, width));
+      if (typeof __memoCheck !== "undefined" && __memoCheck) __memoCheck(key, out, sh.getRange(start, 1, n, width).getValues());      // the tests compare with a fresh read
+      return out;
+    }
+  }
+  // more rows above kept rows that end at the same row (a longer tail): only the rows above them are read
+  for (var j = 0; j < list.length; j++) {
+    var k = list[j];
+    if (k.end === end && k.start > start && k.width >= width) {
+      var top = sh.getRange(start, 1, k.start - start, k.width).getValues();
+      k.vals = top.concat(k.vals); k.start = start;
+      return rowsOf_(sh, key, start, end, width);
+    }
+  }
+  var vals = sh.getRange(start, 1, n, width).getValues();
+  list.push({ start: start, end: end, width: width, vals: vals.map(function(v) { return v.slice(); }) });
+  if (list.length > 4) list.shift();
+  return vals;
+}
+// The rows from start to the last row of a tab of DATABASE 2C (the tab of tab_(name)), as getRange(start, 1, last - start + 1, width).getValues()
+function tailOf_(sh, name, start, width) { var last = sh.getLastRow(); return start > last ? [] : rowsOf_(sh, name, start, last, width); }
+
 function findSheet_(ss, names) {
   for (var i = 0; i < names.length; i++) { var sh = ss.getSheetByName(names[i]); if (sh) return sh; }
   var want = names.map(normKey_), all = ss.getSheets();
@@ -1721,7 +1825,8 @@ function ownSheet_(name, headers, color) {
 function withLock_(fn, quiet) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error("Abala ang server sa ibang update. Subukan ulit.");
-  try { return fn(); } finally { lock.releaseLock(); if (!quiet) liveBump_(liveActor_ || "o"); }
+  readMemo_ = {}; lockDepth_++;      // update 84: what is saved now is read fresh afterwards
+  try { return fn(); } finally { lockDepth_--; readMemo_ = {}; lock.releaseLock(); if (!quiet) liveBump_(liveActor_ || "o"); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1789,7 +1894,9 @@ function pulse(token) {
   return { marks: liveMarks_(), board: LIVE_BOARD_SECONDS, driver: LIVE_DRIVER_SECONDS };
 }
 // What the driver app shows, read again in one request after a mark changed. A part that could not be read is left out.
-function getFresh(token, plate) {
+// update 84: the tabs read once in this request (readOnce_)
+function getFresh() { var a = arguments; return readOnce_(function() { return getFreshRo_.apply(null, a); }); }
+function getFreshRo_(token, plate) {
   needUser_(token);
   var pl = clean_(plate), out = { marks: liveMarks_(), at: Date.now() };       // the marks first: what is read after them is at least as new
   var part = function(k, fn) { try { out[k] = fn(); } catch (e) {} };
@@ -2424,6 +2531,7 @@ function initData_() {
     places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
+    fastForms: !!FAST_FORMS,      // update 84
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -2587,7 +2695,7 @@ function findLatest_(sh, plate) {
   } else end = sh.getLastRow();
   width = Math.min(STATUS_HEADERS.length, sh.getMaxColumns());
   while (end >= 2) {
-    var start = Math.max(2, end - BLOCK + 1), vals = sh.getRange(start, 1, end - start + 1, width).getValues();
+    var start = Math.max(2, end - BLOCK + 1), vals = rowsOf_(sh, sh === tab_(STATUS_SHEET) ? STATUS_SHEET : "", start, end, width);
     for (var i = vals.length - 1; i >= 0; i--) if (normPlate_(vals[i][SC["PLATE"]]) === target) return rowToTrip_(vals[i], start + i);
     end = start - 1;
   }
@@ -2604,7 +2712,9 @@ function statusOut_(t) {
     use: t.tripId && [S.STANDBY, S.MAINTENANCE, S.OTW_GARAGE, S.DROPPED, ""].indexOf(t.status) < 0 ? budgetUse_(t) : null      // where the budget of the running trip goes
   } : { status: "", allowed: allowedNext_(null), cargo: "BARE" };
 }
-function getLatestStatus(token, plate) {
+// update 84: the tabs read once in this request (readOnce_)
+function getLatestStatus() { var a = arguments; return readOnce_(function() { return getLatestStatusRo_.apply(null, a); }); }
+function getLatestStatusRo_(token, plate) {
   needUser_(token);
   if (!clean_(plate)) return statusOut_(null);
   var sh = tab_(STATUS_SHEET);
@@ -3302,7 +3412,9 @@ function tripById_(tripId) {
 }
 
 // Trips this driver finished (Container Dropped) in the last 14 days with no trip report yet
-function getMyPendingReports(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function getMyPendingReports() { var a = arguments; return readOnce_(function() { return getMyPendingReportsRo_.apply(null, a); }); }
+function getMyPendingReportsRo_(token) {
   var name = needUser_(token), ss = db_(), tl = statusTail_(3000), vals = tl.vals, start = tl.start;
   if (!vals.length) return [];
   var reported = reportedTripIds_(ss), since = Date.now() - 14 * 86400000, out = [], seen = {}, disb = DISB_ON ? disbRows_() : [], sent = DISB_ON ? budgetByTrip_(disb) : {};
@@ -3338,7 +3450,9 @@ function reportedTripIds_(ss) {
  *       dieselLiters, dieselAmount, budgetReceived, odometer, notes,
  *       expenses: [{ purpose, amount, photo: {data,type} }], eirPhotos: [{data,type}] }
  */
-function recordTripReport(r) {
+// update 84: the tabs read once in this request (readOnce_)
+function recordTripReport() { var a = arguments; return readOnce_(function() { return recordTripReportRo_.apply(null, a); }); }
+function recordTripReportRo_(r) {
   r = r || {};
   var dup = alreadySent_(r.qid);
   if (dup) return dup;
@@ -3401,13 +3515,15 @@ function recordTripReport(r) {
 }
 
 // My Trips tab: this driver's latest trip reports
-function getMyTrips(token, limit) {
+// update 84: the tabs read once in this request (readOnce_)
+function getMyTrips() { var a = arguments; return readOnce_(function() { return getMyTripsRo_.apply(null, a); }); }
+function getMyTripsRo_(token, limit) {
   var name = needUser_(token), sh = tab_(TRIP_SHEET);
   limit = Math.min(200, Math.max(1, Number(limit) || 50));
   if (!sh || sh.getLastRow() < 2) return [];
   var sent = DISB_ON && budgetConfirmOn_() ? budgetByTrip_() : {}, bx = budgetLinesCtx_();      // what Disbursements released for each trip, beside the budget the driver wrote
   var start = Math.max(2, sh.getLastRow() - 2000);
-  var vals = sh.getRange(start, 1, sh.getLastRow() - start + 1, Math.min(TRIP_HEADERS.length, sh.getMaxColumns())).getValues(), out = [];
+  var vals = tailOf_(sh, TRIP_SHEET, start, Math.min(TRIP_HEADERS.length, sh.getMaxColumns())), out = [];
   for (var i = vals.length - 1; i >= 0 && out.length < limit; i--) {
     var v = vals[i];
     if (v[4] !== name) continue;
@@ -3976,7 +4092,9 @@ function profile_(name, view) {
     stats: st
   }; }
 }
-function getMyProfile(token) { var name = needUser_(token), out = profile_(name); rememberFiles_(name, out); return out; }
+// update 84: the tabs read once in this request (readOnce_)
+function getMyProfile() { var a = arguments; return readOnce_(function() { return getMyProfileRo_.apply(null, a); }); }
+function getMyProfileRo_(token) { var name = needUser_(token), out = profile_(name); rememberFiles_(name, out); return out; }
 
 // The driver's own update. f = { birthday, contact, email, address, emergencyName, emergencyNo, licenseNo, licenseExpiry, motto,
 // licensePhoto: {data} }. A blank box keeps what is already saved. Only the driver's own row is touched, and only these columns.
@@ -4043,7 +4161,9 @@ function saveMyProfile(token, f) {
   out.changed = changed;
   return out;
 }
-function boardDriverProfile(token, driver) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardDriverProfile() { var a = arguments; return readOnce_(function() { return boardDriverProfileRo_.apply(null, a); }); }
+function boardDriverProfileRo_(token, driver) {
   var ctx = needOfficeCtx_(token);
   try { var out = profile_(clean_(driver), { office: ctx }); rememberFiles_(verifyToken_(token), out); if (pwResetAllowed_(ctx)) out.pwReset = { to: TEMP_PASSWORD }; return out; }
   catch (e) { throw new Error(/MANPOWER/.test(String(e && e.message)) ? "This name is not in the MANPOWER tab." : (e && e.message || String(e))); }
@@ -7186,7 +7306,7 @@ function statusTail_(maxRows) {
   var st = tab_(STATUS_SHEET), last = st ? st.getLastRow() : 0;
   if (last < 2) return { vals: [], start: 2 };
   var start = Math.max(2, last - maxRows);
-  return { vals: st.getRange(start, 1, last - start + 1, Math.min(STATUS_HEADERS.length, st.getMaxColumns())).getValues(), start: start };
+  return { vals: rowsOf_(st, STATUS_SHEET, start, last, Math.min(STATUS_HEADERS.length, st.getMaxColumns())), start: start };
 }
 function statusVals_(ss, maxRows) { return statusTail_(maxRows).vals; }
 function statusShared_(maxRows, fn) {
@@ -7210,8 +7330,9 @@ function rowsSince_(name, width, sinceMs) { return rowsBetween_(name, width, sin
    STATUS_ORDER_MS after untilMs was saved after everything that was tapped up to untilMs, and so was every row below it: the first
    such row ends the part that is read. minRows (only without an end): never fewer last rows than this, which is what the version
    before read. */
-function rowsBetween_(name, width, sinceMs, untilMs, minRows) { return rowsBetweenIn_(tab_(name), width, sinceMs, untilMs, minRows); }
-function rowsBetweenIn_(st, width, sinceMs, untilMs, minRows) {
+function rowsBetween_(name, width, sinceMs, untilMs, minRows) { return rowsBetweenIn_(tab_(name), width, sinceMs, untilMs, minRows, name); }
+// key (update 84): the portal name of the tab, so that the rows are kept for the rest of the request (rowsOf_)
+function rowsBetweenIn_(st, width, sinceMs, untilMs, minRows, key) {
   var last = st ? st.getLastRow() : 0;
   if (last < 2) return { vals: [], start: 2 };
   var limit = Number(sinceMs) - STATUS_ORDER_MS, top = untilMs == null ? Infinity : Number(untilMs) + STATUS_ORDER_MS, hi = last, start = 2, end = last, size = STATUS_SINCE_CHUNK;
@@ -7228,7 +7349,7 @@ function rowsBetweenIn_(st, width, sinceMs, untilMs, minRows) {
   }
   if (minRows && untilMs == null) start = Math.min(start, Math.max(2, last - minRows));
   if (start > end) return { vals: [], start: start };
-  return { vals: st.getRange(start, 1, end - start + 1, Math.min(width, st.getMaxColumns())).getValues(), start: start };
+  return { vals: rowsOf_(st, key || "", start, end, Math.min(width, st.getMaxColumns())), start: start };
 }
 /* The status rows a report for fromMs … toMs reads: every row of the trips that ended in it. toMs null = up to now.
    lookDays: how long before the period such a trip may have started. PERIOD_READS = false: the last oldMax rows, as before. */
@@ -7321,7 +7442,9 @@ function payWeekBlock_(name, period, rates, statusVals, reports, caRows, saved, 
   return b;
 }
 // Sahod tab: this week so far, last week, the weeks before as payslips, and the wallet
-function getMyPay(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function getMyPay() { var a = arguments; return readOnce_(function() { return getMyPayRo_.apply(null, a); }); }
+function getMyPayRo_(token) {
   var name = needUser_(token), ss = db_(), sal = salaryRates_(ss), ca = cashAdvances_(ss, name);
   var pay0 = payPeriod_(new Date(Date.now() - 7 * 86400000)).from.getTime();
   var statusVals = statusFor_(pay0, null, 6000, payLook_(pay0, null), 6000), reports = reportsFor_(ss, statusVals);
@@ -7605,7 +7728,9 @@ function porReceiver_(p) {
   return byName ? staff.filter(function(x) { return x.name === byName; })[0] || null : null;
 }
 // Called by Aking Byahe: the trips whose papers are still out, and the driver's own hand-overs
-function getMyReturns(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function getMyReturns() { var a = arguments; return readOnce_(function() { return getMyReturnsRo_.apply(null, a); }); }
+function getMyReturnsRo_(token) {
   var name = needUser_(token);
   if (!POR_ON) return { on: false, pending: [], done: [] };
   return { on: true, hold: POR_PAY_HOLD, docs: POR_DOCS, photoRequired: POR_PHOTO_FIELD && POR_PHOTO_REQUIRED, photoField: !!POR_PHOTO_FIELD, pending: porWaiting_(statusVals_(db_(), 6000), name).slice(0, 60),
@@ -7889,20 +8014,23 @@ function talaMove_(move, t, driver, plate, at, condition) {
   } catch (e) { return ""; }
 }
 // Removes the portal's own Tala rows once the yard report has the same container + move (within 36 hours). Runs from portalTick.
+var TALA_RECONCILE_ROWS = 6000;      // update 84: rows of TALA 2C MOVEMENTS the 30-minute job looks at (the newest); 0 = all
 function reconcileTalaMoves(e) { editorOnly_(e); return reconcileTalaMoves_(); }
 function reconcileTalaMoves_() {
   if (!TALA_AUTO_MOVES) return "Tala auto moves are off.";
   return withLock_(function() {
     var sh = findSheet_(db_(), ["TALA 2C MOVEMENTS"]);
     if (!sh || sh.getLastRow() < 2) return "No TALA 2C MOVEMENTS rows.";
-    var vals = sh.getDataRange().getValues(), c = talaCols_(vals[0].map(clean_));
+    // update 84: the heading and the last TALA_RECONCILE_ROWS rows (about six weeks), not the whole tab every 30 minutes. 0 = the whole tab, as before.
+    var last = sh.getLastRow(), w = sh.getLastColumn(), from = TALA_RECONCILE_ROWS > 0 ? Math.max(2, last - TALA_RECONCILE_ROWS + 1) : 2;
+    var vals = [sh.getRange(1, 1, 1, w).getValues()[0]].concat(sh.getRange(from, 1, last - from + 1, w).getValues()), c = talaCols_(vals[0].map(clean_));
     if (c.file < 0 || c.cont < 0 || c.move < 0 || c.dt < 0) return "TALA 2C MOVEMENTS columns not found.";
     var official = {}, mine = [], df = dayFirst_(vals.slice(1).map(function(x) { return x[c.dt]; }));
     for (var i = 1; i < vals.length; i++) {
       var r = vals[i], cont = normKey_(r[c.cont]), when = parseSheetDate_(r[c.dt], df);
       if (!cont || !when) continue;
       var key = cont + "|" + up_(r[c.move]);
-      if (clean_(r[c.file]) === TALA_PORTAL_FILE) mine.push({ row: i + 1, key: key, t: when.getTime() });
+      if (clean_(r[c.file]) === TALA_PORTAL_FILE) mine.push({ row: from + i - 1, key: key, t: when.getTime() });
       else (official[key] = official[key] || []).push(when.getTime());
     }
     var gone = 0;
@@ -7941,7 +8069,7 @@ function dispatchList_(max) {
   var sh = tab_(DISPATCH_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
   var start = Math.max(2, sh.getLastRow() - (max || 600) + 1);
-  var vals = sh.getRange(start, 1, sh.getLastRow() - start + 1, Math.min(DISPATCH_HEADERS.length, sh.getMaxColumns())).getValues(), out = [];
+  var vals = tailOf_(sh, DISPATCH_SHEET, start, Math.min(DISPATCH_HEADERS.length, sh.getMaxColumns())), out = [];
   for (var i = 0; i < vals.length; i++)
     if (clean_(vals[i][DC["DRIVER"]]) || clean_(vals[i][DC["PLATE"]])) out.push(dispatchObj_(vals[i], start + i));
   return out;
@@ -8222,7 +8350,9 @@ function boardPlanShow(token, id) { return planChange_(needOffice_(token, "dispa
 // A trip the office sent is the driver's trip: nothing is accepted, the first status tap starts it.
 // With TRIP_QUEUE the list holds one trip at most: the next one of the line, once it shows (see tripQueue_).
 // running: the trip of a double transaction the driver is on now (the Status tab says which part it is).
-function getInbox(token, plate) {
+// update 84: the tabs read once in this request (readOnce_)
+function getInbox() { var a = arguments; return readOnce_(function() { return getInboxRo_.apply(null, a); }); }
+function getInboxRo_(token, plate) {
   var name = needUser_(token), list = dispatchList_();
   return { dispatch: inboxItems_(name, plate, list), running: inboxRunning_(name, plate, list), unread: chatUnread_(name), budgets: budgetConfirmOn_() ? budgetsBrief_(name) : null,
     flags: driverFlags_(name),      // update 74: the budget follow-ups and wrong container reports of the driver
@@ -8271,7 +8401,9 @@ function inboxRunning_(name, plate, list) {
 /* office answered lately. todo: true = the driver still has to do it  */
 /* (it stays on the list until it is done); false = news.              */
 /* ------------------------------------------------------------------ */
-function getMyNotifications(token, plate) {
+// update 84: the tabs read once in this request (readOnce_)
+function getMyNotifications() { var a = arguments; return readOnce_(function() { return getMyNotificationsRo_.apply(null, a); }); }
+function getMyNotificationsRo_(token, plate) {
   needUser_(token);
   if (!NOTIF_ON) return { on: false, items: [], todo: 0, nowMs: Date.now() };
   return statusShared_(6000, function() { return notifications_(token, plate); });      // the status tab is read once for the reports, the papers and the profile
@@ -8379,7 +8511,9 @@ function notifications_(token, plate) {
 /* null = the log-in is no longer good.                                */
 /* ------------------------------------------------------------------ */
 // have (update 77): the mark of the lists the phone kept. When they are still the same, the answer has initSame (the mark) instead of init.
-function getStart(token, plate, have) {
+// update 84: the tabs read once in this request (readOnce_)
+function getStart() { var a = arguments; return readOnce_(function() { return getStartRo_.apply(null, a); }); }
+function getStartRo_(token, plate, have) {
   var s = getSession(token);
   if (!s) return null;
   var pl = clean_(s.plate) || clean_(plate), out = { session: s, plate: pl, at: Date.now() };
@@ -8555,7 +8689,7 @@ function chatRead_() {
   var sh = chatTab_();
   if (!sh || sh.getLastRow() < 2) return { sh: sh, start: 2, vals: [] };
   var start = Math.max(2, sh.getLastRow() - 2000), w = Math.min(CHAT_HEADERS.length, sh.getMaxColumns());
-  return { sh: sh, start: start, vals: sh.getRange(start, 1, sh.getLastRow() - start + 1, w).getValues().map(function(v) {
+  return { sh: sh, start: start, vals: tailOf_(sh, tab_(CHAT_SHEET) === sh ? CHAT_SHEET : "", start, w).map(function(v) {
     while (v.length < CHAT_HEADERS.length) v.push("");
     return chatRow_(v) ? v : CHAT_BLANK;
   }) };
@@ -8687,7 +8821,9 @@ function chatRoomFor_(name, room, sending) {
   throw new Error("Hindi mo puwedeng buksan ang usapang ito.");
 }
 // The list the phone shows when chat opens
-function getChatRooms(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function getChatRooms() { var a = arguments; return readOnce_(function() { return getChatRoomsRo_.apply(null, a); }); }
+function getChatRoomsRo_(token) {
   var name = needUser_(token), r = chatRooms_(name);
   return { me: r.me, rooms: r.rooms, contacts: CHAT_DRIVER_TO_DRIVER ? r.dir.list.filter(function(p) { return p.id !== r.me.id; }) : [] };
 }
@@ -9482,7 +9618,7 @@ function tail_(ss, name, width, max) {
   var sh = tab_(name), last = sh ? sh.getLastRow() : 0;
   if (last < 2) return [];
   var start = Math.max(2, last - max + 1);
-  return sh.getRange(start, 1, last - start + 1, Math.min(width, sh.getMaxColumns())).getValues().map(function(v, i) { v.__row = start + i; return v; });
+  return rowsOf_(sh, name, start, last, Math.min(width, sh.getMaxColumns())).map(function(v, i) { v.__row = start + i; return v; });
 }
 function when_(d) { return d instanceof Date ? fmt_(d, "MMM d, h:mm a") : clean_(d); }
 function ms_(d) { return d instanceof Date ? d.getTime() : 0; }
@@ -9533,7 +9669,9 @@ function tripsBetween_(ss, from, to) {
   return { trips: out, truncated: more };
 }
 // Called by the Trips screen. from, to = "yyyy-MM-dd" (trip dates, both included). Without them: the last 30 days
-function boardTrips(token, from, to) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardTrips() { var a = arguments; return readOnce_(function() { return boardTripsRo_.apply(null, a); }); }
+function boardTripsRo_(token, from, to) {
   screenNeed_(token, "trips");      // update 73: the screens an Admin chose
   needOffice_(token);
   var r = tripRange_(from, to), got = tripsBetween_(db_(), r.from, r.to);
@@ -9691,7 +9829,9 @@ function fleetTrips_(ss) {
 }
 function adminSiteUrl_() { var u = prop_("ADMIN_SITE_URL"); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; }
 // Everything the board shows, in one call (it refreshes every minute)
-function boardData(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardData() { var a = arguments; return readOnce_(function() { return boardDataRo_.apply(null, a); }); }
+function boardDataRo_(token) {
   var ctx = officeCtx_(token), who = ctx.name, marks = LIVE_ON ? liveMarks_() : null, ss = db_(), m = master_(), now = Date.now(), idleH = idleHours_();      // the marks before the data: the data is at least as new
   var can = function(p) { return ctx.perms.indexOf(p) > -1; };
   if (eirOn_()) eirStartMs_();      // the first time the board is opened with the confirmation by dispatch: trips finished from here on wait for their EIR
@@ -9805,7 +9945,7 @@ function boardData(token) {
     chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
     chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
     chatMedia: { photos: CHAT_PHOTOS, voice: CHAT_VOICE, voiceMax: CHAT_VOICE_MAX_SECS },
-    options: { incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
+    options: { fastForms: !!FAST_FORMS, incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
       tripDiesel: TRIP_DIESEL, fixedLocked: FIXED_FROM_MATRIX, hustlePay: hustlePay_(), driverStarts: DRIVER_STARTS_TRIPS, officeOnly: OFFICE_ONLY_TRIP_TYPES.filter(function(id) { return !!TRIP_TYPES[id]; }).map(function(id) { return TRIP_TYPES[id].label; }), tripTypes: Object.keys(TRIP_TYPES).map(function(id) { return { id: id, label: TRIP_TYPES[id].label, pickup: TRIP_TYPES[id].pickup, drop: TRIP_TYPES[id].drop, bare: !!TRIP_TYPES[id].bare }; }),
       work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
       ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
@@ -10260,7 +10400,9 @@ function boardSendChat(token, driver, text, room, media) {
   return res;
 }
 // weeksAgo: 0 = this week so far, 1 = last week
-function boardSummary(token, weeksAgo) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardSummary() { var a = arguments; return readOnce_(function() { return boardSummaryRo_.apply(null, a); }); }
+function boardSummaryRo_(token, weeksAgo) {
   screenNeed_(token, "week");      // update 73: the screens an Admin chose
   needOffice_(token);
   var ss = db_(), p = payPeriod_(new Date(Date.now() - (Number(weeksAgo) > 0 ? Number(weeksAgo) : 0) * 7 * 86400000)), sv = statusFor_(p.from.getTime(), p.end.getTime(), 12000);
@@ -10601,7 +10743,9 @@ function payrollMark_(ss, wk, who, name, act, adjustment, note) {
   if (act === "OPEN" && was === "PAID") disbAutoVoid_(src, who, "The paid mark was undone");
   return { status: status, net: net };
 }
-function boardPayroll(token, weeksAgo) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardPayroll() { var a = arguments; return readOnce_(function() { return boardPayrollRo_.apply(null, a); }); }
+function boardPayrollRo_(token, weeksAgo) {
   screenNeed_(token, "payroll");      // update 73: the screens an Admin chose
   needOffice_(token, "money");
   return payrollWeek_(db_(), weeksAgo);
@@ -10761,7 +10905,9 @@ function confirmOut_(c) {
     what: c.what, eirNo: c.eirNo, penalty: c.hasPenalty ? c.penalty : "", penaltyNote: c.penaltyNote, note: c.note, status: c.status, undoneBy: c.undoneBy, undoneAt: c.undoneAt };
 }
 // The Confirm trips screen: the finished trips that wait for their EIR (the longest wait first), and the last confirmations
-function boardConfirmList(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardConfirmList() { var a = arguments; return readOnce_(function() { return boardConfirmListRo_.apply(null, a); }); }
+function boardConfirmListRo_(token) {
   screenNeed_(token, "confirm");      // update 73: the screens an Admin chose
   var ctxCf = needOfficeCtx_(token, "dispatch");
   if (!eirOn_()) return { on: false, hold: false, waiting: [], waitingCount: 0, done: [], penalties: [] };
@@ -10855,7 +11001,9 @@ function boardConfirmUndo(token, tripId) {
   return res;
 }
 // The Returns tab: papers handed back, and the finished trips whose papers are still out (oldest first)
-function boardReturns(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardReturns() { var a = arguments; return readOnce_(function() { return boardReturnsRo_.apply(null, a); }); }
+function boardReturnsRo_(token) {
   screenNeed_(token, "por");      // update 73: the screens an Admin chose
   needOffice_(token);
   if (!POR_ON) return { on: false, rows: [], waiting: [], waitingCount: 0 };
@@ -10925,7 +11073,9 @@ function boardFuel(token, days) {
   if (now - d * 86400000 <= archiveCut_()) out.archived = true;
   return out;
 }
-function boardWaiting(token, days) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardWaiting() { var a = arguments; return readOnce_(function() { return boardWaitingRo_.apply(null, a); }); }
+function boardWaitingRo_(token, days) {
   screenNeed_(token, "wait");      // update 73: the screens an Admin chose
   needOffice_(token);
   var d = Math.min(366, Math.max(1, Number(days) || 30)), now = Date.now(), out = waitStats_(db_(), now - d * 86400000, now + 60000);
@@ -11903,7 +12053,9 @@ function analytics_(ss, from, to, withMoney) {
     tractors: tractors, idle: idle, drivers: drivers.slice(0, 15), dests: dests, improve: imp.items, good: imp.good, encoding: enc.slice(0, 200), encodingAll: enc.length,
     partial: partial, truncated: got.truncated, money: money };
 }
-function boardAnalytics(token, from, to) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardAnalytics() { var a = arguments; return readOnce_(function() { return boardAnalyticsRo_.apply(null, a); }); }
+function boardAnalyticsRo_(token, from, to) {
   screenNeed_(token, "stats");      // update 73: the screens an Admin chose
   var ctx = needOfficeCtx_(token);
   var r = tripRange_(from, to);
@@ -14207,7 +14359,9 @@ function boardYardReport(token) {
 
 
 /* ---- the Shipments screen of the board ---- */
-function boardShipments(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardShipments() { var a = arguments; return readOnce_(function() { return boardShipmentsRo_.apply(null, a); }); }
+function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
   if (!canD && !canB) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
@@ -15559,7 +15713,9 @@ function statements_(rows, clients) {
 // The status rows Billing reads: the moves finished in its window (BILLING_DAYS, BILLING_START), each with the whole of its trip
 function billStatus_() { return statusFor_(dayStart_(billWindow_().from).getTime(), null, 30000); }
 // The Billing screen: moves not yet priced, moves ready for a statement, and the statements
-function boardBilling(token) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardBilling() { var a = arguments; return readOnce_(function() { return boardBillingRo_.apply(null, a); }); }
+function boardBillingRo_(token) {
   screenNeed_(token, "billing");      // update 73: the screens an Admin chose
   needBilling_(token);
   var ss = db_(), w = billWindow_(), f0 = dayStart_(w.from).getTime(), rows = billRows_(), env = billEnv_(rows), unbilled = [], unrated = 0, estimate = 0, now = Date.now();
@@ -16115,7 +16271,9 @@ function mgmtMoves_() {
   });
 }
 // The Management fee screen: the fee of the moves finished from … to, and the balance since the start
-function boardMgmtFee(token, from, to) {
+// update 84: the tabs read once in this request (readOnce_)
+function boardMgmtFee() { var a = arguments; return readOnce_(function() { return boardMgmtFeeRo_.apply(null, a); }); }
+function boardMgmtFeeRo_(token, from, to) {
   screenNeed_(token, "mgmt");      // update 73: the screens an Admin chose
   needMgmt_(token);
   var r = tripRange_(from, to), f0 = dayStart_(r.from).getTime(), t1 = dayStart_(addDays_(r.to, 1)).getTime(), pays = mgmtPayRows_();

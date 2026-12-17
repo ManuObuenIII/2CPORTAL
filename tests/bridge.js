@@ -91,3 +91,6 @@ if (!window.__step76) { BUDGET_PLAN_ON = false; }
 //                once and are saved in the background (FAST_SAVE); Aking Byahe and Sahod show the lists kept from the last time (KEEP_SECS).
 //                The lists of the start sent only when they changed (INIT_SAME) stays on for every check: nothing on the screen depends on it.
 if (!window.__step77) { FAST_SAVE = false; KEEP_SECS = 0; }
+//   __step84     update step 84 (December 18): a form shows "✓ Naipasa" / "✓ Submitted" at once and is saved in the background (FAST_FORMS: the driver app's forms,
+//                the board's Dispatch form). Each tab read once per request (READ_ONCE) stays on for every check: mock.js compares each read from memory with the sheet.
+if (!window.__step84) { FAST_FORMS = false; }

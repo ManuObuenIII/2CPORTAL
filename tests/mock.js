@@ -1,5 +1,7 @@
 // Minimal Apps Script mocks (in-memory) for testing Code.gs in a browser
 (function(g){
+  // update 84: a read answered from the rows kept in a request (rowsOf_) is compared with a fresh read; a difference is a stale read
+  g.__memoBad=[]; g.__memoHits=0; g.__memoCheck=function(k,a,b){ g.__memoHits++; const f=x=>JSON.stringify(x,(kk,v)=>v instanceof Date?'D'+v.getTime():v); if(f(a)!==f(b)) g.__memoBad.push(k+' '+(new Error().stack||'').split('\n').slice(2,7).join(' | ')); };
   function fmtDisp(v){ if (v instanceof Date) return (v.getMonth()+1)+"/"+v.getDate()+"/"+v.getFullYear()+" "+v.getHours()+":"+String(v.getMinutes()).padStart(2,"0"); return v==null?"":String(v); }
   function Sheet(name, rows){ this.name=name; this.rows=rows||[]; this.maxCols=Math.max(26, ...(this.rows.map(r=>r.length)),1); }
   Sheet.prototype={
@@ -163,6 +165,8 @@
   g.HtmlService={ XFrameOptionsMode:{ ALLOWALL:"ALLOWALL" },
     createHtmlOutputFromFile:(f)=>page({ file:f, getContent:()=>g.__indexHtml||(typeof document!=="undefined"?document.documentElement.outerHTML:"") }),
     createHtmlOutput:(h)=>page({ getContent:()=>h, getAs:(t)=>g.Utilities.newBlob(h,"text/html","page.html").getAs(t) }) };
+  // update 84: ContentService for doPost and the raw app page
+  g.ContentService={ MimeType:{ TEXT:"TEXT", JSON:"JSON" }, createTextOutput:(t)=>{ const o={ t:String(t), mime:"TEXT", setMimeType(m){ o.mime=m; return o; }, getContent(){ return o.t; }, getMimeType(){ return o.mime; } }; return o; } };
   g.__mail=[]; g.__mailQuota=100; g.MailApp={ sendEmail:(to,subj,body)=>{ g.__mail.push({to,subj,body}); g.__mailQuota--; }, getRemainingDailyQuota:()=>g.__mailQuota };
   g.Logger={ log(){} };
   g.__triggers=[]; g.__appUrl="https://script.google.com/macros/s/TEST/exec"; g.ScriptApp={ getOAuthToken:()=>"test-token", WeekDay:{SUNDAY:'SUNDAY'}, getService:()=>({getUrl:()=>g.__appUrl}), getProjectTriggers:()=>g.__triggers.map((n,i)=>({getHandlerFunction:()=>n, getUniqueId:()=>"trg-"+(7001+i)+"-"+n, getTriggerSourceId:()=>null}))
