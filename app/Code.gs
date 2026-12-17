@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 82;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 83;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 83, date: "Dec 17, 2026",
+    o: ["New screen Masterlist (menu SETUP): the tabs of the Google Sheet Masterlists (Penalty, Tabs, Remarks, Consignee, Broker, TALA to Empty Return, Shipping Lines, Port - Return, Client) are now in the system's database, one sub tab each.",
+        "Each sub tab is a table like Excel: click a cell and type, Enter / Tab / arrow keys, paste a block copied from Excel or Google Sheets, add, insert and delete rows. Changes are yellow until Save.",
+        "A cell somebody else changed in the meantime is not overwritten; a calculated (formula) cell is not typed over. An Admin can import a tab again from the Google Sheet."],
+    d: [] },
   { v: 82, date: "Dec 17, 2026",
     o: ["Container yard, Date in and Date out: the checker only picks the container no. and the plate no. from lists. The trucking, driver and license no. come with the plate; size, type, status, weight, DG, seal number, destination and booking come from the trip and the sheets. Nothing else is typed but the remarks.",
         "Container yard: + Container in (typed) is now + Date in, which opens with the list of Incoming containers.",
@@ -9284,6 +9289,7 @@ function permsFor_(accounts, username) {
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
+  if (MLIST_ON && perms.money) perms.masters = true;      // update 83: the Masterlist is changed by the accounts that handle money (ADMIN, HR, FINANCE)
   return Object.keys(perms);
 }
 function officeLogin(username, password) {
@@ -9343,9 +9349,10 @@ var BOARD_SCREENS = [
   ["ca", "Cash advance", "FINANCE", "money"], ["payroll", "Payroll", "FINANCE", "money"], ["disb", "Disbursements", "FINANCE", "money"], ["billing", "Billing", "FINANCE", "money"],
   ["accts", "Portal accounts", "FINANCE", "money"], ["mgmt", "Management fee", "FINANCE", "money"],
   ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
-  ["work", "Truck assignment", "SETUP", "dispatch"], ["rates", "Rates", "SETUP", "money"], ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
+  ["work", "Truck assignment", "SETUP", "dispatch"], ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
+  ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
-var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance"];      // the rights that come from the screens when an account has a row
+var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters"];      // the rights that come from the screens when an account has a row
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
 // username (lower case) → the keys of its screens, from USER SCREENS
@@ -9784,7 +9791,7 @@ function boardData(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -16462,4 +16469,216 @@ function boardContainerAnswer(token, id, how, note) {
     notifyDriver_(f.driver, "2C: Sagot ng dispatch sa container", text, "wc_" + f.id);
   } catch (e) {}
   return { ok: true, id: f.id, status: how, message: how === "SWAP" ? "The driver is told the right container (" + f.containerNo + ") will be given." : how === "USE" ? "The driver goes on with " + (f.read || "the container on the photo") + "." : "The driver goes on with the assigned container." };
+}
+
+/* ---- Masterlist, update 83 (December 17) ----
+   MANU: "include the data in the masterlist", "import data to the system's database and make it editable in the masterlist as sub tab each and in
+   table type like excel", with the link of the Google Sheet "Masterlists" (tabs Penalty, Tabs - Reimbursable, Remarks - Reimbursable, Consignee,
+   Broker, TALA to Empty Return, Shipping Lines - Reimbursable, Port - Return, Client).
+   Each tab of that sheet is copied into DATABASE 2C as a tab of its own, "ML - <name>", exactly as it is laid out (the title rows on top, the
+   formulas that stay inside the tab, the number formats). The board's new screen Masterlist (menu SETUP) shows one sub tab per tab, as a table
+   like Excel: column letters and row numbers, the title rows stay on top while scrolling, a cell bar, type into a cell, Enter / Tab / arrows,
+   paste a block copied from Excel or Google Sheets, add, insert and delete rows. Changes wait in yellow until Save. A cell somebody else changed
+   in the meantime is not overwritten (it is listed). A formula cell is shown with its result and is not typed over.
+   The first time the screen is opened the copy is made by itself. "Import again" (Admin) copies one tab from the Google Sheet again, over the
+   system's copy, and adds tabs that are new in the sheet. The editor can run importMasterlist() for all tabs.
+   Who: open = an account with the right "masters" (ADMIN, and every account with the money rights: HR, FINANCE) or "dispatch" (read only);
+   change = "masters"; Import again = an Admin account (the right "check"). */
+var MLIST_ON = true;                       // false → no Masterlist screen
+var MLIST_SHEET_ID = "1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM";      // the Google Sheet "Masterlists"; the Script Property MLIST_SHEET_ID wins over it
+var MLIST_PREFIX = "ML - ";                // the name of each copy in DATABASE 2C: "ML - Penalty", "ML - Client" …
+var MLIST_AUTO_IMPORT = true;              // the first opening of the screen makes the copy by itself when there is none yet
+var MLIST_MAX_CELLS = 60000;               // a tab bigger than this is shown up to this many cells (rows × columns)
+var MLIST_MAX_EDITS = 3000;                // cells in one Save (a paste counts each cell)
+var MLIST_NEW_ROWS = 200;                  // rows that can be added under the last one in one go
+var MLIST_NEW_COLS = 10;                   // columns that can be added after the last one
+// the title rows of a tab whose sheet freezes none (the sheet itself says it for the others): how many rows stay on top
+var MLIST_TOP_ROWS = { "penalty": 2, "port - return": 3, "client": 2, "tala to empty return": 2 };
+var MLIST_META_KEY = "MLIST_META";
+
+function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF" ? p : p === "OFF" ? "" : MLIST_SHEET_ID; }
+function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
+function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
+function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); }
+function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: c.perms.indexOf("check") > -1 }; }
+function mlistCtx_(token, what) {
+  if (!MLIST_ON) throw new Error("The Masterlist is turned off (MLIST_ON in Code.gs).");
+  screenNeed_(token, "mlist");
+  var c = officeCtx_(token), can = mlistCan_(c);
+  if (!can.see) throw new Error("Your account (" + c.account + ") cannot open the Masterlist. Ask an Admin.");
+  if (what === "edit" && !can.edit) throw new Error("Your account (" + c.account + ") can look at the Masterlist but not change it. Ask an Admin.");
+  if (what === "import" && !can.imp) throw new Error("Only an Admin account imports the Masterlist again.");
+  c.ml = can;
+  return c;
+}
+// The board's first answer: the menu item (no sheet is read)
+function mlistBoard_(c) {
+  if (!MLIST_ON || !c) return null;
+  var can = mlistCan_(c);
+  return can.see ? { on: true, edit: can.edit, imp: can.imp } : null;
+}
+// A formula that stays inside its tab is copied as a formula; one that reads another tab or another file keeps its value only
+function mlistFormulaOk_(f) { return !!f && f.indexOf("!") < 0 && !/\b(IMPORT[A-Z]*|IMAGE|GOOGLEFINANCE|QUERY)\s*\(/i.test(f); }
+// Copies one tab of the Google Sheet into DATABASE 2C (over the copy that is there). → { k, name, sheet, src, rows, cols }
+function mlistCopyTab_(src, entry) {
+  var ss = db_(), name = clean_(src.getName()), target = entry && entry.sheet ? entry.sheet : (MLIST_PREFIX + name).slice(0, 99);
+  var nr = Math.max(1, src.getLastRow()), nc = Math.max(1, src.getLastColumn());
+  var r = src.getRange(1, 1, nr, nc), vals = r.getValues(), forms = r.getFormulas ? r.getFormulas() : null, fmts = r.getNumberFormats ? r.getNumberFormats() : null;
+  var out = vals.map(function(row, i) { return row.map(function(v, j) { var f = forms && forms[i] ? forms[i][j] : ""; return mlistFormulaOk_(f) ? f : v; }); });
+  var sh = ss.getSheetByName(target);
+  if (!sh) sh = ss.insertSheet(target);
+  else sh.clear();
+  if (sh.getMaxColumns() < nc) sh.insertColumnsAfter(sh.getMaxColumns(), nc - sh.getMaxColumns());
+  if (sh.getMaxRows() < nr + 1) sh.insertRowsAfter(sh.getMaxRows(), nr + 1 - sh.getMaxRows());
+  var dst = sh.getRange(1, 1, nr, nc);
+  if (fmts && dst.setNumberFormats) dst.setNumberFormats(fmts);
+  dst.setValues(out);
+  var top = src.getFrozenRows ? Number(src.getFrozenRows()) || 0 : 0;
+  if (!top) top = MLIST_TOP_ROWS[name.toLowerCase()] || 1;
+  top = Math.min(top, nr);
+  sh.setFrozenRows(top);
+  return { k: entry && entry.k ? entry.k : mlistKey_(name), name: name, sheet: target, src: src.getName(), rows: nr, cols: nc, top: top };
+}
+// Copies the tabs of the Google Sheet. only = the source names to copy again (null = all); new tabs of the sheet are always added.
+function mlistImport_(who, only) {
+  var id = mlistSrcId_();
+  if (!id) throw new Error("No Masterlist sheet is set (MLIST_SHEET_ID).");
+  var book;
+  try { book = SpreadsheetApp.openById(id); } catch (e) { throw new Error("The Masterlist Google Sheet cannot be opened (" + e.message + "). It must be shared with the account that runs the portal."); }
+  var meta = mlistMeta_(), done = [];
+  withLock_(function() {
+    var tabs = book.getSheets(), keep = [], used = {};
+    tabs.forEach(function(src) {
+      var old = meta.tabs.filter(function(t) { return t.src === src.getName(); })[0];
+      if (old && only && only.indexOf(src.getName()) < 0) { keep.push(old); used[old.k] = 1; return; }
+      var e = mlistCopyTab_(src, old || null);
+      if (!old) { var k = e.k, n = 1; while (used[e.k] || meta.tabs.some(function(t) { return t.k === e.k && t.src !== src.getName(); })) e.k = k + "-" + (++n); }
+      used[e.k] = 1; keep.push({ k: e.k, name: e.name, sheet: e.sheet, src: e.src }); done.push(e.name + " (" + (e.rows - e.top) + " rows)");
+    });
+    meta.tabs.forEach(function(t) { if (!keep.some(function(x) { return x.k === t.k; }) && db_().getSheetByName(t.sheet)) keep.push(t); });      // a tab taken off the sheet stays in the system
+    meta = { tabs: keep, at: new Date().toISOString(), by: who, src: id };
+    mlistMetaSave_(meta);
+  });
+  logBoard_(who, "MASTERLIST IMPORT", done.join(", "));
+  return { meta: meta, done: done };
+}
+function mlistEntry_(k) {
+  var m = mlistMeta_(), t = m.tabs.filter(function(x) { return x.k === k; })[0];
+  if (!t) throw new Error("This Masterlist tab is not in the system (any more). Refresh.");
+  var sh = db_().getSheetByName(t.sheet);
+  if (!sh) throw new Error("The tab " + t.sheet + " is gone from DATABASE 2C. An Admin can press Import again.");
+  return { t: t, sh: sh };
+}
+// One tab as the board shows it: the shown text of each cell, the formulas, the title rows
+function mlistTab_(k) {
+  var e = mlistEntry_(k), sh = e.sh, nr = Math.max(1, sh.getLastRow()), nc = Math.max(1, sh.getLastColumn()), cut = false;
+  if (nr * nc > MLIST_MAX_CELLS) { nr = Math.max(1, Math.floor(MLIST_MAX_CELLS / nc)); cut = true; }
+  var r = sh.getRange(1, 1, nr, nc), shown = r.getDisplayValues(), forms = r.getFormulas ? r.getFormulas() : null, f = {};
+  if (forms) forms.forEach(function(row, i) { row.forEach(function(x, j) { if (x) f[(i + 1) + ":" + (j + 1)] = x; }); });
+  var top = sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0;
+  return { k: k, name: e.t.name, sheet: e.t.sheet, rows: shown, f: f, top: Math.min(top || 1, nr), cut: cut, lastRow: sh.getLastRow(), lastCol: sh.getLastColumn() };
+}
+function mlistData_(c, k, message) {
+  var m = mlistMeta_();
+  if (!m.tabs.length) return { ok: true, empty: true, can: c.ml, tabs: [], message: message || "" };
+  var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
+  var id = m.src || mlistSrcId_();
+  return { ok: true, can: c.ml, tabs: m.tabs.map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
+    srcUrl: id ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "" };
+}
+// The Masterlist screen: the sub tabs and one tab (k; none = the first). The first opening makes the copy.
+function boardMasterlist(token, k) {
+  var c = mlistCtx_(token), message = "";
+  if (!mlistMeta_().tabs.length && MLIST_AUTO_IMPORT && mlistSrcId_()) {
+    var r = mlistImport_(c.name, null);
+    message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
+  }
+  return mlistData_(c, clean_(k), message);
+}
+// What a person types into a cell: a text that starts like a formula is kept as text
+function mlistVal_(v) {
+  var t = String(v == null ? "" : v).replace(/\r\n?/g, "\n");
+  if (t.length > 5000) t = t.slice(0, 5000);
+  return /^[=+\-@]/.test(t.trim()) && isNaN(Number(t.trim().replace(/,/g, ""))) ? "'" + t : t;
+}
+function mlistA1_(r, c) { var s = ""; for (var n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s + r; }
+// Saves the changed cells. p = { k, edits: [{ r, c, v, old }] }: old = what the cell showed when it was opened; a cell that shows something else now is not written
+function boardMasterlistSave(token, p) {
+  var c = mlistCtx_(token, "edit");
+  p = p || {};
+  var k = clean_(p.k), edits = Array.isArray(p.edits) ? p.edits : [];
+  if (!edits.length) throw new Error("Nothing changed.");
+  if (edits.length > MLIST_MAX_EDITS) throw new Error("At most " + MLIST_MAX_EDITS + " cells in one Save.");
+  var res = withLock_(function() {
+    var e = mlistEntry_(k), sh = e.sh, lastR = sh.getLastRow(), lastC = sh.getLastColumn(), maxR = lastR + MLIST_NEW_ROWS, maxC = Math.min(200, lastC + MLIST_NEW_COLS);
+    var list = edits.map(function(x) { return { r: Math.floor(Number(x && x.r)), c: Math.floor(Number(x && x.c)), v: x && x.v, old: clean_(x && x.old) }; });
+    list.forEach(function(x) { if (!(x.r >= 1 && x.c >= 1 && x.r <= maxR && x.c <= maxC)) throw new Error("A cell is outside the tab (row " + x.r + ", column " + x.c + "). Refresh."); });
+    var needR = Math.max.apply(null, list.map(function(x) { return x.r; })), needC = Math.max.apply(null, list.map(function(x) { return x.c; }));
+    if (sh.getMaxColumns() < needC) sh.insertColumnsAfter(sh.getMaxColumns(), needC - sh.getMaxColumns());
+    if (sh.getMaxRows() < needR) sh.insertRowsAfter(sh.getMaxRows(), needR - sh.getMaxRows());
+    var nr = Math.max(1, Math.min(needR, Math.max(lastR, 1))), nc = Math.max(1, Math.min(needC, Math.max(lastC, 1)));
+    var cur = sh.getRange(1, 1, nr, nc), shown = cur.getDisplayValues(), forms = cur.getFormulas ? cur.getFormulas() : null;
+    var saved = [], clash = [], skip = [];
+    list.forEach(function(x) {
+      var now = x.r <= nr && x.c <= nc ? clean_(shown[x.r - 1][x.c - 1]) : "", f = forms && x.r <= nr && x.c <= nc ? forms[x.r - 1][x.c - 1] : "";
+      if (f) { skip.push(mlistA1_(x.r, x.c)); return; }
+      if (now !== x.old) { clash.push({ r: x.r, c: x.c, a1: mlistA1_(x.r, x.c), now: now }); return; }
+      sh.getRange(x.r, x.c).setValue(mlistVal_(x.v));
+      saved.push(mlistA1_(x.r, x.c));
+    });
+    return { saved: saved, clash: clash, skip: skip, name: e.t.name };
+  });
+  if (res.saved.length) logBoard_(c.name, "MASTERLIST EDIT", res.name + ": " + res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " (" + res.saved.slice(0, 12).join(", ") + (res.saved.length > 12 ? " …" : "") + ")");
+  var msg = res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " saved.";
+  if (res.clash.length) msg += " " + res.clash.length + " not saved: somebody changed " + res.clash.slice(0, 8).map(function(x) { return x.a1; }).join(", ") + " first. Their value is shown.";
+  if (res.skip.length) msg += " " + res.skip.length + " formula cell" + (res.skip.length === 1 ? "" : "s") + " left as they are (" + res.skip.slice(0, 8).join(", ") + ").";
+  var d = mlistData_(c, k, msg);
+  d.saved = res.saved.length; d.clash = res.clash; d.skip = res.skip;
+  return d;
+}
+// The text of a row, to know it is still the row the person saw
+function mlistSig_(row) { return row.map(function(x) { return clean_(x); }).join("\u0001"); }
+// Rows: p = { k, op: "insert", after: r } (an empty row under row r) or { k, op: "delete", rows: [{ r, sig }] } (sig = mlistSig_ of what was shown)
+function boardMasterlistRows(token, p) {
+  var c = mlistCtx_(token, "edit");
+  p = p || {};
+  var k = clean_(p.k), op = clean_(p.op), msg = "";
+  var name = withLock_(function() {
+    var e = mlistEntry_(k), sh = e.sh, top = sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0, last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
+    if (op === "insert") {
+      var a = Math.floor(Number(p.after));
+      if (!(a >= Math.max(1, top) && a <= last)) throw new Error("Pick a row under the title rows.");
+      sh.insertRowAfter(a);
+      msg = "Row " + (a + 1) + " inserted.";
+      logBoard_(c.name, "MASTERLIST ROW", e.t.name + ": row inserted under " + a);
+    } else if (op === "delete") {
+      var rows = (Array.isArray(p.rows) ? p.rows : []).map(function(x) { return { r: Math.floor(Number(x && x.r)), sig: String(x && x.sig == null ? "" : x.sig) }; });
+      if (!rows.length) throw new Error("Pick the rows to delete.");
+      if (rows.length > 200) throw new Error("At most 200 rows at a time.");
+      rows.forEach(function(x) {
+        if (!(x.r > top && x.r <= last)) throw new Error("Row " + x.r + " cannot be deleted here" + (x.r <= top ? " (a title row)." : "."));
+        var now = mlistSig_(sh.getRange(x.r, 1, 1, nc).getDisplayValues()[0]);
+        if (now !== x.sig) throw new Error("Row " + x.r + " was changed by somebody else. Look at it again (it is shown now) and delete again.");
+      });
+      if (rows.length >= last - top) throw new Error("A tab keeps at least one row under its titles. Clear its cells instead.");
+      rows.sort(function(a, b) { return b.r - a.r; }).forEach(function(x) { sh.deleteRow(x.r); });
+      msg = rows.length + " row" + (rows.length === 1 ? "" : "s") + " deleted.";
+      logBoard_(c.name, "MASTERLIST ROW", e.t.name + ": deleted row" + (rows.length === 1 ? " " : "s ") + rows.map(function(x) { return x.r; }).join(", "));
+    } else throw new Error("Unknown action.");
+    return e.t.name;
+  });
+  return mlistData_(c, k, msg);
+}
+// Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
+function boardMasterlistImport(token, k) {
+  var c = mlistCtx_(token, "import"), m = mlistMeta_(), t = m.tabs.filter(function(x) { return x.k === clean_(k); })[0];
+  var r = mlistImport_(c.name, t ? [t.src] : null);
+  return mlistData_(c, clean_(k), "Imported again from the Google Sheet: " + r.done.join(", ") + ".");
+}
+// For the editor: copies every tab of the Masterlist sheet again (what was changed on the board is replaced)
+function importMasterlist(e) {
+  editorOnly_(e);
+  var r = mlistImport_("Editor", null);
+  Logger.log("Masterlist: " + r.done.join(", "));
+  return r.done;
 }

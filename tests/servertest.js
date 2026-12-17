@@ -239,9 +239,9 @@ ok(bd.reports[0].pod.length===2&&bd.reports[0].pod[0].receivedBy==='ROD SANTOS',
 ok(getInitialAppData().podRequired===true,'the app is told to ask for proof of delivery');
 
 console.log('— board roles');
-ok(off.account==='Admin'&&off.perms.length===9&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
+ok(off.account==='Admin'&&off.perms.length===10&&off.perms.indexOf('masters')>-1&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
 const pl=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3'), gd=officeLogin('guard1','test-pass-4');
-ok(pl.perms.join()==='dispatch,repairs,chat'&&hr.perms.join()==='money,chat,budget'&&gd.perms.length===0,'Dispatcher / HR / Security rights: '+[pl.perms,hr.perms,gd.perms].map(x=>x.join('+')||'look only').join(' | '));
+ok(pl.perms.join()==='dispatch,repairs,chat'&&hr.perms.join()==='money,chat,budget,masters'&&gd.perms.length===0,'Dispatcher / HR / Security rights: '+[pl.perms,hr.perms,gd.perms].map(x=>x.join('+')||'look only').join(' | '));
 let c3=requestCashAdvance({token:s3.token,qid:qid(),amount:700,reason:'Gamot'});
 throws(()=>boardDecideCA(pl.token,c3.id,true,700,''),/cannot do this/,'a Dispatcher cannot approve a cash advance');
 throws(()=>boardCreateDispatch(hr.token,{driver:'PEDRO SANTOS',tripType:'PORT_TALA',pickup:'MICT'}),/cannot do this/,'HR cannot dispatch');
@@ -3891,7 +3891,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','installTriggers',
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','importMasterlist','installTriggers',
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
@@ -8509,8 +8509,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===32 && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 32 screens of the board in the groups of the menu, and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===33 && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 33 screens of the board in the groups of the menu, and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -8937,7 +8937,7 @@ console.log('— December 15 (step 76): Budget planning: the budget planner asks
   delete __cache[OFFICE_ROLES_KEY];
   const adm=officeLogin('dispatch','test-pass-1'), pl=officeLogin('budget1','test-pass-5'), f1=officeLogin('fin1','test-pass-6'), f2=officeLogin('fin2','test-pass-7'), dsp=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3');
   const srt=a=>a.slice().sort().join();
-  ok(pl.perms.join()==='bplan' && srt(f1.perms)==='finance,money' && srt(f2.perms)==='finance,money' && adm.perms.indexOf('bplan')>-1 && adm.perms.indexOf('finance')>-1 && dsp.perms.indexOf('bplan')<0 && hr.perms.indexOf('finance')<0 && hr.perms.indexOf('bplan')<0,
+  ok(pl.perms.join()==='bplan' && srt(f1.perms)==='finance,masters,money' && srt(f2.perms)==='finance,masters,money' && adm.perms.indexOf('bplan')>-1 && adm.perms.indexOf('finance')>-1 && dsp.perms.indexOf('bplan')<0 && hr.perms.indexOf('finance')<0 && hr.perms.indexOf('bplan')<0,
      'the account types: BUDGET PLANNER has Budget planning; FINANCE (also "Finance Officer") approves and has the money screens; an Admin has both; a dispatcher and HR neither');
   let bd=boardData(pl.token);
   ok(bd.bplan && bd.bplan.on && bd.bplan.plan===true && bd.bplan.fin===false && bd.bplan.n===0 && boardData(dsp.token).bplan===null && boardData(f1.token).bplan.fin===true && boardData(f1.token).bplan.plan===false,
@@ -9300,7 +9300,7 @@ console.log('— December 17 (step 81): the CY checker\'s dashboard: Incoming / 
   CY_ON=K81.on; CY_SELECT_ONLY=K81s; delete __cache['2c_office_roles_v1'];
 }
 console.log('— December 17 (step 82): the checker only picks the container no. and the plate no.');
-{ ok(APP_BUILD===82 && APP_CHANGES[0].v===82 && CY_SELECT_ONLY===true, 'as delivered: version 82, the two lists on');
+{ ok(APP_BUILD>=82 && APP_CHANGES.some(x=>x.v===82) && CY_SELECT_ONLY===true, 'as delivered: version 82, the two lists on');
   const K82={ on:CY_ON, lo:CY_IN_LATEST_ONLY }; CY_ON=true; delete __cache['2c_office_roles_v1'];
   { const fake={ inLatestOnly:true, arriving:[{containerNo:'AAAU1111111',trip:'T-1'},{containerNo:'BBBU2222222',trip:'D:9'}], report:[{containerNo:'CCCU3333333'}] };
     ok(ydIncoming_(fake).map(x=>x.containerNo).join()==='AAAU1111111' && ydIncoming_(Object.assign({},fake,{inLatestOnly:false})).length===3 && CY_IN_LATEST_ONLY===true,
@@ -9381,6 +9381,58 @@ console.log('— December 17 (step 82): CY bookings of the clients on 2C Shipper
   ok(b.list[0].status==='CANCELLED' && !boardYard(ck.token).arriving.some(x=>x.containerNo===N), 'cancelled by the client: off the Incoming list');
   CY_BOOK=false; throws(()=>shipperCyBookings(tok), /not open/, 'CY_BOOK = false: no bookings'); CY_BOOK=true;
   CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 17 (step 83): the Masterlist: the tabs of the Google Sheet in DATABASE 2C, a table like Excel');
+vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
+{ delete __cache['2c_office_roles_v1'];
+  const U=tab('USERNAME'); [['hr1','test-pass-3','HR'],['disp83','test-pass-83','Dispatcher'],['sec83','test-pass-84','Security'],['adm83','test-pass-85','Admin']].forEach(a=>{ if(!U.rows.some(x=>x[0]===a[0])) U.rows.push([a[0],a[1],a[2],'','owner@example.com',a[0].toUpperCase(),'','']); });
+  delete __cache['2c_office_roles_v1'];
+  ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD===83 && APP_CHANGES[0].v===83, 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
+  const src=mlSample(); __props.MLIST_SHEET_ID='MLTEST'; delete __props.MLIST_META;
+  const adm=officeLogin('adm83','test-pass-85'), hr=officeLogin('hr1','test-pass-3'), dp=officeLogin('disp83','test-pass-83'), sec=officeLogin('sec83','test-pass-84');
+  ok(boardData(adm.token).mlist.edit===true && boardData(adm.token).mlist.imp===true && boardData(hr.token).mlist.edit===true && boardData(hr.token).mlist.imp===false && boardData(dp.token).mlist.edit===false && boardData(sec.token).mlist===null,
+     'the menu: Admin changes and imports, HR changes, Dispatcher reads, Security does not see it');
+  throws(()=>boardMasterlist(sec.token), /cannot open the Masterlist/, 'Security cannot open it');
+  throws(()=>boardMasterlist(''), /Session expired/, 'no log-in, no Masterlist');
+  let d=boardMasterlist(hr.token);
+  ok(d.ok && d.tabs.map(t=>t.name).join('|')==='Penalty|Tabs - Reimbursable|Broker|TALA to Empty Return|Port - Return|Client' && /Imported from the Google Sheet: 6 tabs/.test(d.message), 'the first opening copies the 6 tabs, one sub tab each: '+d.tabs.map(t=>t.name).join('|'));
+  ok(['Penalty','Tabs - Reimbursable','Broker','TALA to Empty Return','Port - Return','Client'].every(n=>!!tab('ML - '+n)), 'each tab is in DATABASE 2C as "ML - <name>"');
+  ok(d.tab.k==='penalty' && d.tab.top===2 && d.tab.rows[1][1]==='Penalty' && d.tab.rows[3][2]==='1500' && d.tab.lastRow===5, 'Penalty: the blank row and the title row stay on top (2), the values as the sheet shows them');
+  d=boardMasterlist(hr.token,'tala-to-empty-return');
+  ok(d.tab.top===2 && d.tab.f['3:6']==='=D3-E3' && mlistFormulaOk_('=D3-E3') && !mlistFormulaOk_("='Port - Return '!B4") && !mlistFormulaOk_('=IMPORTRANGE("a","b")'),
+     'a formula inside the tab is kept as a formula; one that reads another tab keeps only its value');
+  d=boardMasterlist(hr.token,'port-return');
+  ok(d.tab.top===3 && d.tab.name==='Port - Return' && tab('ML - Port - Return').formats['4:4']==='#,##0.00', 'Port - Return: three title rows, the trailing space of the name dropped, the number formats copied');
+  ok(boardMasterlist(dp.token,'client').tab.top===2 && boardMasterlist(dp.token,'broker').tab.top===1, 'the frozen rows of the sheet are the title rows (Client 2, Broker 1)');
+  throws(()=>boardMasterlistSave(dp.token,{k:'broker',edits:[{r:2,c:3,v:'X',old:'Test Broker One'}]}), /cannot change it|not change it/, 'a Dispatcher reads only');
+  d=boardMasterlistSave(hr.token,{k:'broker',edits:[{r:2,c:3,v:'Test Broker One Inc.',old:'Test Broker One'},{r:4,c:2,v:'TBR3',old:''},{r:4,c:3,v:'Test Broker Three',old:''},{r:3,c:5,v:'=IMPORTRANGE("x","y")',old:''}]});
+  const B83=tab('ML - Broker');
+  ok(d.saved===4 && B83.rows[1][2]==='Test Broker One Inc.' && B83.rows[3][1]==='TBR3' && B83.rows[2][4]==="'=IMPORTRANGE(\"x\",\"y\")" && /4 cells saved/.test(d.message), 'saved: a changed cell, a new row, a new column; a text that starts like a formula is kept as text');
+  ok(rows('BOARD LOG').some(r=>r[2]==='MASTERLIST EDIT' && /Broker: 4 cells/.test(r[3])), 'the change is in the Activity log');
+  d=boardMasterlistSave(hr.token,{k:'broker',edits:[{r:2,c:3,v:'Mine',old:'Test Broker One'},{r:3,c:3,v:'Test Broker 2',old:'Test Broker Two'}]});
+  ok(d.saved===1 && d.clash.length===1 && d.clash[0].a1==='C2' && d.clash[0].now==='Test Broker One Inc.' && B83.rows[1][2]==='Test Broker One Inc.' && /somebody changed C2/.test(d.message), 'a cell somebody else changed first is not overwritten (listed with its value)');
+  d=boardMasterlistSave(hr.token,{k:'tala-to-empty-return',edits:[{r:3,c:6,v:'999',old:'=D3-E3'}]});
+  ok(d.saved===0 && d.skip.length===1 && tab('ML - TALA to Empty Return').rows[2][5]==='=D3-E3', 'a formula cell is not typed over');
+  throws(()=>boardMasterlistSave(hr.token,{k:'broker',edits:[{r:999,c:1,v:'x',old:''}]}), /outside the tab/, 'a cell far under the last row is refused');
+  throws(()=>boardMasterlistSave(hr.token,{k:'nope',edits:[{r:1,c:1,v:'x',old:''}]}), /not in the system/, 'an unknown tab is refused');
+  const sig=r=>B83.getRange(r,1,1,B83.getLastColumn()).getDisplayValues()[0].map(x=>String(x).trim()).join('\u0001');
+  d=boardMasterlistRows(hr.token,{k:'broker',op:'insert',after:2});
+  ok(B83.rows[2].every(x=>!x) && B83.rows[3][2]==='Test Broker 2' && d.tab.lastRow===5, 'Insert row: an empty row under row 2');
+  throws(()=>boardMasterlistRows(hr.token,{k:'broker',op:'delete',rows:[{r:1,sig:sig(1)}]}), /title row/, 'a title row is not deleted');
+  throws(()=>boardMasterlistRows(hr.token,{k:'broker',op:'delete',rows:[{r:4,sig:'old text'}]}), /changed by somebody else/, 'a row that changed since it was shown is not deleted');
+  d=boardMasterlistRows(hr.token,{k:'broker',op:'delete',rows:[{r:3,sig:sig(3)}]});
+  ok(B83.rows[2][2]==='Test Broker 2' && d.tab.lastRow===4 && /1 row deleted/.test(d.message), 'Delete row: the row is taken out');
+  throws(()=>boardMasterlistImport(hr.token,'broker'), /Only an Admin/, 'only an Admin imports again');
+  src.tabs.push(new __Sheet('Shipping Lines - Reimbursable',[['Code','Shipping Line'],['LA','Line A']]));
+  src.tabs[2].rows[1][2]='Test Broker One (sheet)';
+  d=boardMasterlistImport(adm.token,'broker');
+  ok(B83.rows[1][2]==='Test Broker One (sheet)' && !B83.rows.some(r=>r[1]==='TBR3') && d.tabs.length===7 && d.tabs[6].name==='Shipping Lines - Reimbursable' && tab('ML - Penalty').rows[3][2]===1500,
+     'Import again: the tab is copied over from the sheet, a new tab of the sheet is added, the other tabs stay as they are');
+  ok(tab('ML - TALA to Empty Return').rows[2][5]==='=D3-E3' && boardMasterlist(hr.token,'broker').tabs.length===7, 'the other tabs were not copied again');
+  __props.MLIST_SHEET_ID='NOPE'; throws(()=>boardMasterlistImport(adm.token,'broker'), /cannot be opened/, 'a sheet that cannot be opened says so'); __props.MLIST_SHEET_ID='MLTEST';
+  __webCall=true; throws(()=>importMasterlist(), /editor only|Apps Script editor/, 'importMasterlist runs from the editor only'); __webCall=false;
+  MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;
+  ok(BOARD_SCREENS.some(s=>s[0]==='mlist' && s[2]==='SETUP') && uscrDefault_(permsFor_(['HR'],'x')).indexOf('mlist')>-1 && uscrDefault_(permsFor_(['SECURITY'],'x')).indexOf('mlist')<0, 'Users screen: Masterlist is a screen of SETUP, given to HR, not to Security');
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

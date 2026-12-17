@@ -16,7 +16,10 @@
     appendRow(row){ this.rows.length=this.getLastRow(); this.rows.push(row.slice()); this.maxCols=Math.max(this.maxCols,row.length); if(this.grid&&this.rows.length>this.grid) this.grid=this.rows.length; },
     deleteRow(r){ this.rows.splice(r-1,1); if(this.grid) this.grid=Math.max(1,this.grid-1); },
     deleteRows(r,n){ if(this.grid&&r<=2&&r+n-1>=this.grid) throw new Error("Sorry, it is not possible to delete all non-frozen rows."); this.rows.splice(r-1,n); if(this.grid) this.grid=Math.max(1,this.grid-n); },
-    setFrozenRows(){}, autoResizeColumns(){},
+    setFrozenRows(n){ this.frozen=n; }, getFrozenRows(){ return this.frozen||0; }, autoResizeColumns(){},
+    // update 83 (Masterlist): clear the whole tab; one empty row under row r (the rows below move down, as on Google)
+    clear(){ this.rows=[]; this.formats={}; return this; },
+    insertRowAfter(r){ if(r<this.rows.length) this.rows.splice(r,0,[]); if(this.grid) this.grid++; return this; },
     // hidden rows: a test writes them in hiddenRows (by somebody: right-click → Hide row) or filterRows (by a filter), as { rowNumber: true }; hiddenFails → Google does not answer
     getSheetId(){ return this.gid||0; },
     isRowHiddenByUser(r){ this.hiddenAsked=(this.hiddenAsked||0)+1; if(this.hiddenFails) throw new Error("Service Spreadsheets failed while accessing document"); return !!(this.hiddenRows&&this.hiddenRows[r]); },
@@ -33,6 +36,10 @@
     getValue(){ return this.getValues()[0][0]; },
     setValues(v){ for(let i=0;i<v.length;i++){ const ri=this.r-1+i; while(this.sh.rows.length<=ri) this.sh.rows.push([]); for(let j=0;j<v[i].length;j++) this.sh.rows[ri][this.c-1+j]=v[i][j]; } return this; },
     setValue(x){ return this.setValues([[x]]); },
+    // a formula is kept as its text ("=..."): getFormulas gives it back, the shown value is the text itself
+    getFormulas(){ return this.getValues().map(r=>r.map(v=>typeof v==="string"&&v.charAt(0)==="="?v:"")); },
+    getNumberFormats(){ const out=[]; for(let i=0;i<this.nr;i++){ const o=[]; for(let j=0;j<this.nc;j++) o.push((this.sh.formats&&this.sh.formats[(this.r+i)+':'+(this.c+j)])||"General"); out.push(o);} return out; },
+    setNumberFormats(f){ for(let i=0;i<f.length;i++) for(let j=0;j<f[i].length;j++) (this.sh.formats=this.sh.formats||{})[(this.r+i)+':'+(this.c+j)]=f[i][j]; return this; },
     setNumberFormat(f){ (this.sh.formats=this.sh.formats||{})[this.r+':'+this.c]=f; return this; }, setFontWeight(){return this;}, setBackground(){return this;}, setFontColor(){return this;}
   };
   function SS(tabs){ this.tabs=tabs; }

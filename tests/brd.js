@@ -103,7 +103,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const tabs = async()=> p.$$eval('#nav button[data-go]', bs=>bs.filter(b=>!b.hidden).map(b=>b.getAttribute('data-go')).join(','));
   const nav = async(n)=>{ if(!(await p.evaluate(()=>document.body.classList.contains('menu-open')))) await p.click('#menuBtn'); await p.click('#nav button[data-go="'+n+'"]'); await p.waitForTimeout(280); };      // 280 ms: the menu slides shut
   const logOut = async()=>{ await p.click('#menuBtn'); await p.click('#logoutBtn'); };
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,work,rates,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,work,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
   // ---- the menu: a section bar under the header opens a drawer with groups
   ok(await p.textContent('#sbTitle')==='Fleet' && /Live status of every tractor/.test(await p.textContent('#sbDesc')) && !(await p.evaluate(()=>document.body.classList.contains('menu-open'))) && !(await p.isVisible('#nav button[data-go="fuel"]')),
      'the board opens on Fleet with the menu closed');
@@ -639,7 +639,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#loginView') && !(await p.textContent('#pyList')).trim() && !(await p.textContent('#caList')).trim(), 'log out wipes what was on screen');
   await p.fill('#liUser','planner1'); await p.fill('#liPw','test-pass-2'); await p.click('#liBtn'); await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(300);
   ok(/Planner Ben · Dispatcher/.test(await p.textContent('#who')), 'Dispatcher account: ' + await p.textContent('#who'));
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,work,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,work,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
   await nav('live');
   await p.click('#flCards .who-link[data-who="JUAN DELA CRUZ"]'); await p.waitForSelector('#profName');
   const dsec = await p.$$eval('.modal .prof-sec[data-sec]', xs=>xs.map(x=>x.getAttribute('data-sec')));
@@ -650,7 +650,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#dpGo'), 'a Dispatcher can dispatch');
   await quiet(); await p.screenshot({path:'shots/b17-role-dispatcher.png'});
   await relog('hr1','test-pass-3');
-  ok(await tabs()==='live,map,chassis,dispatch,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,stats', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,stats', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
   await nav('dispatch');
   ok(!(await p.isVisible('#dpGo')) && !(await p.$$('#dispatchList button')).length, 'HR can look at dispatches but cannot send or cancel one');
   await nav('sos');
@@ -2638,7 +2638,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const mails = w => w.evaluate(()=>__mail.map(m=>({ to:m.to, subj:m.subj, body:m.body })));
     // ---- an Admin
     const w = await open('dispatch','test-pass-1');
-    ok(await w.evaluate(()=>{ const n=document.getElementById('navUsers'); return !n.hidden && n.textContent.replace(/\s+/g,' ').indexOf('Users')>-1 && n.previousElementSibling.id==='navRates'; }), 'the menu of an Admin has "Users" under SETUP');
+    ok(await w.evaluate(()=>{ const n=document.getElementById('navUsers'); return !n.hidden && n.textContent.replace(/\s+/g,' ').indexOf('Users')>-1 && n.previousElementSibling.id==='navMlist' && n.previousElementSibling.previousElementSibling.id==='navRates'; }), 'the menu of an Admin has "Users" under SETUP');
     await w.evaluate(()=>go('users')); await w.waitForSelector('#usList table');
     const tiles = (await w.innerText('#usTiles')).replace(/\s+/g,' ');
     ok(/4 Office accounts/.test(tiles) && /3 Drivers/.test(tiles) && /5 Without an email address/.test(tiles) && /100 Emails that can still be sent today/.test(tiles), 'the tiles count the users: ' + tiles);
@@ -6716,6 +6716,69 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(true, 'the client sees the booking IN THE YARD');
     ok(serrs.length===0 && t.errs.length===0, 'no page error: ' + serrs.concat(t.errs).join(' | '));
     await c83.close(); }
+  // ================= December 17 (step 83): the Masterlist =================
+  console.log("— December 17 (step 83): Masterlist: one sub tab per tab of the Google Sheet, a table like Excel (type, Enter, paste, Save, rows)");
+  { const c84 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1280,height:800}, timezoneId:'Asia/Manila' }); await clockBack(c84);
+    await c84.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; window.__step82=true; });
+    const s = await c84.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.addScriptTag({ path: path.resolve('mlsample.js') });
+    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; propsStale_(); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    ok(await s.evaluate(()=>!document.getElementById('navMlist').hidden && !!document.getElementById('navMlist').closest('[data-sec="set"]')), 'the menu has Masterlist under SETUP');
+    await s.evaluate(()=>go('mlist')); await s.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
+    const tabs = await s.$$eval('#mlTabs button', bs=>bs.map(b=>b.textContent));
+    ok(tabs.join('|')==='Penalty|Tabs - Reimbursable|Broker|TALA to Empty Return|Port - Return|Client', 'one sub tab per tab of the sheet: ' + tabs.join('|'));
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid thead th').length===8 && document.querySelector('#mlGrid thead th:nth-child(2)').textContent==='A' && document.querySelectorAll('#mlGrid tr.hd').length===2), 'Penalty: column letters, row numbers, the two title rows marked');
+    await s.screenshot({path:'shots/b225-masterlist-penalty.png'});
+    await s.click('#mlTabs [data-mlk="port-return"]'); await s.waitForFunction(()=>ML.k==='port-return' && !ML.busy);
+    ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid tr.hd').length===3 && document.querySelector('#mlGrid tr.hd').querySelector('td').style.top==='27px'), 'Port - Return: three title rows that stay on top');
+    await s.click('#mlTabs [data-mlk="broker"]'); await s.waitForFunction(()=>ML.k==='broker' && !ML.busy);
+    const td = (r,c)=>'#mlGrid tr[data-r="'+r+'"] td[data-c="'+c+'"]';
+    await s.click(td(2,3)); await s.click(td(2,3)); await s.waitForSelector('#mlCell');
+    await s.fill('#mlCell','Test Broker One Inc.'); await s.keyboard.press('Enter');
+    ok(await s.evaluate(()=>ML.sel.r===3 && ML.sel.c===3 && document.querySelector('#mlGrid tr[data-r="2"] td[data-c="3"]').classList.contains('p') && /1 change not saved/.test(document.getElementById('mlPend').textContent)), 'a second click opens the cell; Enter keeps it (yellow) and goes down');
+    await s.keyboard.type('Second'); await s.keyboard.press('Tab');
+    ok(await s.evaluate(()=>ML.pend['3:3'] && ML.pend['3:3'].v==='Second' && ML.sel.c===4), 'typing on a selected cell changes it; Tab goes right');
+    await s.click(td(3,3)); await s.keyboard.press('Delete'); await s.keyboard.press('ArrowRight');
+    ok(await s.evaluate(()=>ML.pend['3:3'].v==='' && $('mlRef').textContent==='D3'), 'Delete clears a cell, the arrows move, the cell bar shows the address');
+    await s.click(td(4,1));
+    await s.evaluate(()=>{ const dt=new DataTransfer(); dt.setData('text/plain','2\tTBR3\tTest Broker Three\tActive\n3\tTBR4\tTest Broker Four\tActive\n'); document.getElementById('mlWrap').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt, bubbles:true, cancelable:true})); });
+    ok(await s.evaluate(()=>ML.pend['5:3'] && ML.pend['5:3'].v==='Test Broker Four' && document.querySelectorAll('#mlGrid tr.new').length>=2), 'a block copied from Excel is pasted from the selected cell (new rows)');
+    await s.screenshot({path:'shots/b226-masterlist-editing.png'});
+    await s.click(td(5,4)); await s.fill('#mlFx','Inactive'); await s.press('#mlFx','Enter');
+    await s.focus('#mlWrap'); await s.keyboard.press('Control+s');
+    await s.waitForFunction(()=>!ML.busy && !Object.keys(ML.pend).length && /saved/.test(document.getElementById('toasts').textContent));
+    const R = await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows.map(r=>r.slice(0,4).join('|')));
+    ok(R[1]==='0|TBR1|Test Broker One Inc.|Active' && R[2]==='1|TBR2||Inactive' && R[3]==='2|TBR3|Test Broker Three|Active' && R[4]==='3|TBR4|Test Broker Four|Inactive', 'Ctrl+S saves into DATABASE 2C (ML - Broker): ' + R.slice(1).join(' / '));
+    await s.click('#mlGrid tr[data-r="3"] th.rn'); await s.click('#mlDel'); await s.waitForSelector('#mlYes');
+    ok(/Delete row 3/.test(await s.textContent('.modal')), 'Delete row asks first');
+    await s.click('#mlYes'); await s.waitForFunction(()=>!ML.busy && ML.data.tab.rows.length===4);
+    ok(await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows[2][1]==='TBR3'), 'the row is deleted in the database');
+    await s.click('#mlTabs [data-mlk="tala-to-empty-return"]'); await s.waitForFunction(()=>ML.k==='tala-to-empty-return' && !ML.busy);
+    await s.dblclick(td(3,6));
+    ok(await s.evaluate(()=>!document.getElementById('mlCell') && document.getElementById('mlFx').disabled && document.querySelector('#mlGrid tr[data-r="3"] td[data-c="6"]').classList.contains('f')), 'a formula cell does not open for typing');
+    await c84.close();
+    const c85 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c85);
+    await c85.addInitScript(()=>{ window.__step73=true; window.__step75=true; window.__step76=true; });
+    const m = await c85.newPage();
+    m.on('pageerror', x=>serrs.push('PAGEERR '+x.message));
+    await m.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await m.goto('file://' + path.resolve('boardtest.html')); await m.waitForSelector('#loginView:not([hidden])');
+    await m.addScriptTag({ path: path.resolve('mlsample.js') });
+    await m.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; propsStale_(); });
+    await m.fill('#liUser','planner1'); await m.fill('#liPw','test-pass-2'); await m.click('#liBtn'); await m.waitForSelector('#appView:not([hidden])'); await m.waitForFunction(()=>!!B.data);
+    await m.evaluate(()=>go('mlist')); await m.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
+    await m.click('#mlTabs [data-mlk="client"]'); await m.waitForFunction(()=>ML.k==='client' && !ML.busy);
+    await m.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    ok(await m.evaluate(()=>document.getElementById('mlSave').hidden && document.getElementById('mlAdd').hidden && document.getElementById('mlFx').disabled && /read only/.test(document.getElementById('mlInfo').textContent)), 'a Dispatcher sees the Masterlist read only (phone)');
+    await m.screenshot({path:'shots/b227-masterlist-phone-readonly.png'});
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c85.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

@@ -929,6 +929,36 @@
     .pl-steps { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
     .pl-steps span { font-size:12px; background:#f1f5f9; border-radius:999px; padding:2px 8px; }
     .pl-steps span.last { background:#fee2e2; color:#7f1d1d; font-weight:700; }
+    /* update 83: Masterlist, a table like Excel */
+    .ml-bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 8px; }
+    .ml-bar input[type=search] { width:220px; max-width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:13px; }
+    .ml-pend { font-size:12.5px; font-weight:700; color:#92400e; background:#fef3c7; border-radius:999px; padding:4px 10px; }
+    .ml-fx { display:flex; align-items:stretch; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; margin:0 0 6px; background:#fff; }
+    .ml-fx b { flex:none; min-width:64px; padding:6px 8px; background:#f1f5f9; border-right:1px solid #cbd5e1; font:600 12.5px ui-monospace,Consolas,monospace; color:var(--sub); text-align:center; }
+    .ml-fx i { flex:none; padding:6px 8px; font-style:italic; font-weight:700; color:var(--muted); border-right:1px solid #e2e8f0; }
+    .ml-fx input { flex:1; min-width:0; border:0; padding:6px 8px; font:inherit; font-size:13px; outline:none; }
+    .ml-fx input:disabled { background:#f8fafc; color:var(--sub); }
+    .ml-wrap { overflow:auto; max-height:calc(100vh - 290px); min-height:260px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; position:relative; outline:none; }
+    table.ml-grid { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; table-layout:fixed; font-size:12.5px; }
+    table.ml-grid th, table.ml-grid td { border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; padding:0 6px; height:26px; line-height:26px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:none; letter-spacing:0; }
+    table.ml-grid thead th { position:sticky; top:0; z-index:3; background:#f1f5f9; color:var(--sub); font:600 11.5px ui-monospace,Consolas,monospace; text-align:center; border-bottom:1px solid #cbd5e1; }
+    table.ml-grid th.rn { position:sticky; left:0; z-index:2; background:#f1f5f9; color:var(--sub); font:600 11.5px ui-monospace,Consolas,monospace; text-align:center; width:44px; min-width:44px; border-right:1px solid #cbd5e1; cursor:pointer; user-select:none; }
+    table.ml-grid thead th.rn { z-index:4; cursor:default; }
+    table.ml-grid td { cursor:cell; color:var(--ink); background:#fff; }
+    table.ml-grid td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    table.ml-grid tr.hd td { position:sticky; z-index:1; background:#fdecec; font-weight:700; color:#7f1d1d; }
+    table.ml-grid tr.hd th.rn { position:sticky; z-index:3; }
+    table.ml-grid td.f { background:#f8fafc; color:#334155; font-style:italic; }
+    table.ml-grid td.p { background:#fef3c7 !important; }
+    table.ml-grid td.x { background:#fee2e2 !important; }
+    table.ml-grid td.sel { box-shadow:inset 0 0 0 2px #2563eb; }
+    table.ml-grid tr.rsel th.rn { background:#dbeafe; color:#1d4ed8; }
+    table.ml-grid tr.rsel td { background:#eff6ff; }
+    table.ml-grid td.ed { padding:0; overflow:visible; }
+    table.ml-grid td.ed input { width:100%; height:26px; border:0; outline:2px solid #2563eb; padding:0 6px; font:inherit; background:#fff; box-sizing:border-box; }
+    table.ml-grid tr.new th.rn { color:#94a3b8; }
+    .ml-foot { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; font-size:12px; color:var(--muted); }
+    @media (max-width:640px) { .ml-wrap { max-height:calc(100vh - 250px); } .ml-bar input[type=search] { width:100%; } }
   </style>
 </head>
 <body>
@@ -994,6 +1024,7 @@
     <div class="dr-sec" data-sec="set"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-set"><span class="dr-gl">SETUP</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-set">
       <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
       <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
+      <button data-go="mlist" id="navMlist" hidden><span class="ic">📚</span><span class="tx"><b>Masterlist</b><small>Penalty, tabs, remarks, consignees, brokers, ports, clients · edit like Excel</small></span></button>
       <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
       <button data-go="check" data-perm="check"><span class="ic">✅</span><span class="tx"><b>Check</b><small>Is DATABASE 2C set up right</small></span></button>
       <button data-go="log" data-perm="check"><span class="ic">📜</span><span class="tx"><b>Activity log</b><small>Who did what on the board</small></span></button>
@@ -1358,6 +1389,25 @@
     </div>
 
     <div data-tab="ca" hidden><div class="card"><h3>Cash advance requests</h3><div id="caList"></div></div></div>
+
+    <div data-tab="mlist" hidden><div class="card">
+      <div class="pl-tabs" id="mlTabs" role="tablist"></div>
+      <div class="ml-bar">
+        <input type="search" id="mlFind" placeholder="Search this tab" aria-label="Search this tab">
+        <button class="btn sm plain" id="mlAdd" title="An empty row at the end">+ Row</button>
+        <button class="btn sm plain" id="mlIns" title="An empty row under the selected row">Insert row</button>
+        <button class="btn sm plain" id="mlDel" title="Delete the selected row (click its number first)">Delete row</button>
+        <span class="grow"></span>
+        <span class="ml-pend" id="mlPend" hidden></span>
+        <button class="btn sm plain" id="mlUndo" hidden>Discard</button>
+        <button class="btn sm" id="mlSave" disabled>Save</button>
+        <button class="btn sm ghost" id="mlImp" hidden title="Copy this tab again from the Google Sheet (an Admin)">Import again</button>
+        <button class="btn sm plain" id="mlRefresh">Refresh</button>
+      </div>
+      <div class="ml-fx"><b id="mlRef">A1</b><i>fx</i><input id="mlFx" aria-label="Contents of the selected cell" autocomplete="off"></div>
+      <div class="ml-wrap" id="mlWrap" tabindex="0"><div class="empty" style="padding:20px">Loading…</div></div>
+      <div class="ml-foot"><span class="grow" id="mlInfo"></span><a id="mlSrc" target="_blank" rel="noopener" hidden>Google Sheet ↗</a></div>
+    </div></div>
 
     <div data-tab="log" hidden><div class="card"><div class="row"><h3 class="grow">Activity log</h3><span class="muted" id="lgLabel"></span></div>
       <p class="muted" style="margin:4px 0 8px">Who did what on this board: dispatches, cash advances, repairs, payroll marks and log-ins. Newest first.</p><div class="scroll" id="lgList"></div></div></div>
@@ -2193,7 +2243,7 @@ $("logoutBtn").onclick = function() {
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
-  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = "";
+  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = ""; ML.data = null; ML.pend = {}; ML.k = "";
   ["who", "drWho", "pyLabel", "fuLabel", "wtLabel", "ckLabel", "wkLabel", "prLabel", "prPer", "prNote", "flCount", "plRule", "plCount", "dqRule", "dqCount"].forEach(function(id) { $(id).textContent = ""; });
   TP.data = null; TP.dupOnly = false; TP.shown = 120; $("tpSearch").value = ""; $("tpRange").value = "30"; $("tpCustom").hidden = true; $("tpTiles").innerHTML = ""; $("tpCount").textContent = $("tpActive").textContent = "";
   AN.data = null; AN.ops = null; AN.p = "week"; anPresetButtons(); $("anCustom").hidden = true; $("anViberCard").hidden = true; $("opsPreview").hidden = true; $("opsPreview").textContent = "";
@@ -2236,7 +2286,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 82;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 83;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2376,7 +2426,7 @@ function liveSeen(m) {
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
   rates: function() { loadRates("live"); }, work: function() { loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }
+  confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -2428,6 +2478,7 @@ function go(tab) {
   if (B.tab === "billing") loadBilling();
   if (B.tab === "mgmt") loadMgmt();
   if (B.tab === "rates") loadRates();
+  if (B.tab === "mlist") loadMlist();
   if (B.tab === "work") loadTruckWork();
   if (B.tab === "chassis") loadChassis();
   if (B.tab === "users") loadUsers();
@@ -2498,6 +2549,7 @@ function applyPerms() {
   $("navAccts").hidden = !pa;
   $("navAcctsSub").textContent = pa && pa.pending ? pa.pending + " payment" + (pa.pending === 1 ? "" : "s") + " to check" : "Payments from brokers · e-wallets · client log-ins";
   $("navDuty").hidden = !(B.data && B.data.duty);            // DUTY_ON in Code.gs
+  $("navMlist").hidden = !(B.data && B.data.mlist);        // update 83: MLIST_ON in Code.gs
   $("navBplan").hidden = !(B.data && B.data.bplan);          // update 76: BUDGET_PLAN_ON in Code.gs, for the budget planner and Finance
   $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || (B.data.ship.budgetOn && can("budget"))));      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
   if (!(B.data && B.data.confirm)) $("navConfirm").hidden = true;                  // EIR_CONFIRM_ON in Code.gs
@@ -4441,6 +4493,258 @@ async function loadLog() {
       : '<div class="empty">Nothing yet. Actions taken on this board from now on are listed here.</div>';
   } catch (e) { $("lgLabel").textContent = ""; fail(e); }
 }
+
+/* ---------- Masterlist (update 83): the tabs of the Google Sheet "Masterlists", kept in DATABASE 2C, in a table like Excel ----------
+   A click selects a cell, a second click (or a double click, Enter, F2, or just typing) changes it. Enter goes down, Tab goes right, the arrows move.
+   A block copied from Excel or Google Sheets is pasted from the selected cell. What is changed stays yellow until Save (Ctrl+S). The cell bar on
+   top shows and changes the selected cell. A click on a row number selects the row (Insert row, Delete row). */
+var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false };
+var ML_ROW = 27;      // the height of a row with its border (the title rows stay on top, one under the other)
+function mlPendN() { return Object.keys(ML.pend).length; }
+function mlCan() { return !!(ML.data && ML.data.can && ML.data.can.edit); }
+function mlCol(c) { var s = ""; for (var n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
+function mlTab() { return ML.data && ML.data.tab ? ML.data.tab : null; }
+function mlOrig(r, c) { var t = mlTab(), row = t && t.rows[r - 1]; return row && row[c - 1] != null ? String(row[c - 1]) : ""; }
+function mlVal(r, c) { var p = ML.pend[r + ":" + c]; return p ? p.v : mlOrig(r, c); }
+function mlFormula(r, c) { var t = mlTab(); return t && t.f ? t.f[r + ":" + c] || "" : ""; }
+function mlSize() { var t = mlTab(); if (!t) return { nr: 0, nc: 0 }; var nc = 0; t.rows.forEach(function(x) { nc = Math.max(nc, x.length); });
+  Object.keys(ML.pend).forEach(function(k) { var p = ML.pend[k]; nc = Math.max(nc, p.c); });
+  return { nr: t.rows.length + ML.extra + (mlCan() ? 1 : 0), nc: Math.max(1, nc) + (mlCan() ? 1 : 0) }; }      // one empty row and column to type into, as in Excel
+function mlAsk(text, yes) {
+  return new Promise(function(done) {
+    var m = openModal('<h3 style="margin:0 0 8px">Masterlist</h3><p style="margin:0 0 14px;line-height:1.45">' + esc(text) + '</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn plain" id="mlNo">Cancel</button><button class="btn" id="mlYes">' + esc(yes) + '</button></div>');
+    m.querySelector("#mlNo").onclick = function() { closeModal(); done(false); };
+    m.querySelector("#mlYes").onclick = function() { closeModal(); done(true); };
+  });
+}
+async function loadMlist(k, live) {
+  if (ML.busy) return;
+  ML.busy = true;
+  if (!live && !ML.data) $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">Loading…</div>';
+  try {
+    var d = await call("boardMasterlist", B.token, k || ML.k || "");
+    mlGot(d, live);
+  } catch (e) { if (!live) { $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + esc(e.message || e) + '</div>'; fail(e); } }
+  ML.busy = false;
+}
+function mlGot(d, keep) {
+  var same = ML.data && ML.data.tab && d.tab && ML.data.tab.k === d.tab.k;
+  ML.data = d;
+  if (!same) { ML.pend = {}; ML.clash = {}; ML.extra = 0; ML.rsel = 0; ML.sel = { r: 0, c: 0 }; $("mlFind").value = ML.find = ""; }
+  ML.k = d.tab ? d.tab.k : "";
+  if (!keep) ML.extra = 0;
+  if (d.message) toast(d.message);
+  mlRender();
+}
+function mlTabs() {
+  var d = ML.data || {};
+  $("mlTabs").innerHTML = (d.tabs || []).map(function(t) { return '<button type="button" role="tab" data-mlk="' + esc(t.k) + '"' + (t.k === ML.k ? ' class="on" aria-selected="true"' : '') + '>' + esc(t.name) + '</button>'; }).join("");
+}
+function mlBar() {
+  var d = ML.data || {}, can = mlCan(), n = mlPendN();
+  ["mlAdd", "mlIns", "mlDel"].forEach(function(id) { $(id).hidden = !can || !d.tab; });
+  $("mlSave").hidden = !can; $("mlSave").disabled = !n;
+  $("mlUndo").hidden = !n;
+  $("mlPend").hidden = !n; $("mlPend").textContent = n + " change" + (n === 1 ? "" : "s") + " not saved";
+  $("mlImp").hidden = !(d.can && d.can.imp && d.tab);
+  $("mlSrc").hidden = !d.srcUrl; if (d.srcUrl) $("mlSrc").href = d.srcUrl;
+  var t = d.tab;
+  $("mlInfo").textContent = !t ? "" : (t.sheet + " in DATABASE 2C · " + Math.max(0, t.lastRow - t.top) + " rows" + (t.cut ? " (only the first " + t.rows.length + " shown)" : "") +
+    (d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (can ? "" : " · read only"));
+}
+function mlRender() {
+  var d = ML.data;
+  mlTabs(); mlBar();
+  if (!d || d.empty || !d.tab) {
+    $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + (d && d.empty ? "The Masterlist is not imported yet. An Admin can open this screen to import it from the Google Sheet." : "Loading…") + '</div>';
+    return;
+  }
+  var t = d.tab, sz = mlSize(), q = ML.find.toLowerCase(), w = [], cols = sz.nc;
+  for (var c = 1; c <= cols; c++) {
+    var len = 3;
+    for (var r = 1; r <= Math.min(t.rows.length, 300); r++) len = Math.max(len, Math.min(40, mlVal(r, c).length));
+    w.push(Math.round(Math.max(56, Math.min(300, len * 7.4 + 16))));
+  }
+  var h = ['<table class="ml-grid" id="mlGrid"><colgroup><col style="width:44px">' + w.map(function(x) { return '<col style="width:' + x + 'px">'; }).join("") + '</colgroup><thead><tr><th class="rn"></th>'];
+  for (c = 1; c <= cols; c++) h.push('<th>' + mlCol(c) + '</th>');
+  h.push('</tr></thead><tbody>');
+  for (r = 1; r <= sz.nr; r++) {
+    var hd = r <= t.top, rowText = "";
+    if (q && !hd) { for (c = 1; c <= cols; c++) rowText += "\u0001" + mlVal(r, c).toLowerCase(); if (rowText.indexOf(q) < 0) continue; }
+    var st = hd ? ' style="top:' + (ML_ROW * r) + 'px"' : '';
+    h.push('<tr data-r="' + r + '" class="' + (hd ? "hd" : "") + (r > t.rows.length ? " new" : "") + (ML.rsel === r ? " rsel" : "") + '"><th class="rn"' + st + '>' + r + '</th>');
+    for (c = 1; c <= cols; c++) h.push('<td' + st + mlTdAttr(r, c) + '>' + esc(mlVal(r, c)) + '</td>');
+    h.push('</tr>');
+  }
+  h.push('</tbody></table>');
+  var wrap = $("mlWrap"), sx = wrap.scrollLeft, sy = wrap.scrollTop;
+  wrap.innerHTML = h.join("");
+  wrap.scrollLeft = sx; wrap.scrollTop = sy;
+  ML.td = {};
+  Array.prototype.forEach.call(wrap.querySelectorAll("td[data-c]"), function(td) { ML.td[td.parentNode.getAttribute("data-r") + ":" + td.getAttribute("data-c")] = td; });
+  if (!ML.sel.r) ML.sel = { r: Math.min(sz.nr, t.top + 1), c: 1 };
+  mlSelect(ML.sel.r, ML.sel.c, true);
+}
+function mlTdAttr(r, c) {
+  var k = r + ":" + c, v = mlVal(r, c), f = mlFormula(r, c), cls = [];
+  if (f) cls.push("f");
+  if (ML.pend[k]) cls.push("p");
+  if (ML.clash[k] != null) cls.push("x");
+  if (/^-?[₱$]?\s?[\d,]+(\.\d+)?%?$/.test(v.trim()) && v.trim()) cls.push("num");
+  if (ML.sel.r === r && ML.sel.c === c) cls.push("sel");
+  var title = f ? "Formula " + f : ML.clash[k] != null ? "Not saved: somebody changed this cell first" : v.length > 30 ? v : "";
+  return ' data-c="' + c + '"' + (cls.length ? ' class="' + cls.join(" ") + '"' : '') + (title ? ' title="' + esc(title) + '"' : '');
+}
+function mlPaint(r, c) {
+  var td = ML.td[r + ":" + c]; if (!td) return;
+  var tmp = document.createElement("tr"); tmp.innerHTML = '<td' + mlTdAttr(r, c) + '></td>';
+  td.className = tmp.firstChild.className; td.title = tmp.firstChild.title || "";
+  if (!td.classList.contains("ed")) td.textContent = mlVal(r, c);
+}
+function mlSelect(r, c, quiet) {
+  var sz = mlSize(); if (!sz.nr) return;
+  r = Math.max(1, Math.min(sz.nr, r)); c = Math.max(1, Math.min(sz.nc, c));
+  var old = ML.td[ML.sel.r + ":" + ML.sel.c]; if (old) old.classList.remove("sel");
+  ML.sel = { r: r, c: c };
+  var td = ML.td[r + ":" + c];
+  if (td) { td.classList.add("sel"); if (!quiet && td.scrollIntoView) td.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  $("mlRef").textContent = mlCol(c) + r;
+  var f = mlFormula(r, c);
+  $("mlFx").value = f && !ML.pend[r + ":" + c] ? f : mlVal(r, c);
+  $("mlFx").disabled = !mlCan() || !!f;
+}
+function mlSet(r, c, v) {
+  if (!mlCan() || mlFormula(r, c)) return false;
+  var k = r + ":" + c, o = mlOrig(r, c);
+  v = String(v == null ? "" : v);
+  if (v === o) delete ML.pend[k]; else ML.pend[k] = { r: r, c: c, v: v, old: o };
+  delete ML.clash[k];
+  return true;
+}
+function mlEdit(first) {
+  if (!mlCan() || ML.edit) return;
+  var r = ML.sel.r, c = ML.sel.c, td = ML.td[r + ":" + c];
+  if (!td) return;
+  if (mlFormula(r, c)) { toast("This cell is calculated by a formula (" + mlFormula(r, c) + ")."); return; }
+  ML.edit = true;
+  td.classList.add("ed");
+  td.innerHTML = '<input id="mlCell" autocomplete="off">';
+  var inp = $("mlCell");
+  inp.value = first != null ? first : mlVal(r, c);
+  inp.focus();
+  if (first == null) inp.select();
+  var done = false;
+  var end = function(save, dr, dc) {
+    if (done) return; done = true; ML.edit = false;
+    td.classList.remove("ed");
+    if (save) mlSet(r, c, inp.value);
+    mlPaint(r, c); mlBar();
+    if (dr || dc) mlSelect(r + (dr || 0), c + (dc || 0)); else mlSelect(r, c, true);
+    $("mlWrap").focus({ preventScroll: true });
+  };
+  inp.onkeydown = function(e) {
+    if (e.key === "Enter") { e.preventDefault(); end(true, e.shiftKey ? -1 : 1, 0); }
+    else if (e.key === "Tab") { e.preventDefault(); end(true, 0, e.shiftKey ? -1 : 1); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); }
+    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && first != null) { e.preventDefault(); end(true, e.key === "ArrowUp" ? -1 : 1, 0); }
+  };
+  inp.oninput = function() { $("mlFx").value = inp.value; };
+  inp.onblur = function() { end(true); };
+}
+// a block copied from Excel or Google Sheets: rows by line, cells by tab
+function mlPaste(text) {
+  if (!mlCan()) return;
+  var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  var grid = lines.map(function(l) { return l.split("\t"); }), n = 0, skip = 0, r0 = ML.sel.r, c0 = ML.sel.c, t = mlTab();
+  var maxR = (t ? t.lastRow : 0) + ((ML.data.max || {}).rows || 200), maxC = (t ? t.lastCol : 0) + ((ML.data.max || {}).cols || 10);
+  grid.forEach(function(row, i) { row.forEach(function(v, j) { var r = r0 + i, c = c0 + j; if (r > maxR || c > maxC) { skip++; return; } if (mlSet(r, c, v)) n++; else skip++; }); });
+  var sz = t ? t.rows.length : 0; if (r0 + grid.length - 1 > sz + ML.extra) ML.extra = r0 + grid.length - 1 - sz;
+  mlRender(); mlBar();
+  toast(n + " cell" + (n === 1 ? "" : "s") + " pasted" + (skip ? " (" + skip + " left out: formula cells or outside the tab)" : "") + ". Press Save to keep them.");
+}
+async function mlSave() {
+  var edits = Object.keys(ML.pend).map(function(k) { return ML.pend[k]; });
+  if (!edits.length || ML.busy) return;
+  ML.busy = true; $("mlSave").disabled = true;
+  try {
+    var d = await call("boardMasterlistSave", B.token, { k: ML.k, edits: edits });
+    ML.pend = {}; ML.clash = {};
+    (d.clash || []).forEach(function(x) { ML.clash[x.r + ":" + x.c] = x.now; });
+    ML.extra = 0;
+    mlGot(d, true);
+  } catch (e) { fail(e); mlBar(); }
+  ML.busy = false;
+}
+function mlRowSig(r) { var t = mlTab(), row = (t && t.rows[r - 1]) || []; return row.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001"); }
+async function mlRows(op) {
+  var t = mlTab(); if (!t) return;
+  if (mlPendN()) { toast("Save or discard the changes first.", true); return; }
+  var r = ML.rsel || ML.sel.r;
+  if (op === "delete") {
+    if (r <= t.top || r > t.rows.length) { toast("Click the number of a row under the titles first.", true); return; }
+    var preview = t.rows[r - 1].filter(function(x) { return String(x).trim(); }).slice(0, 3).join(" · ");
+    if (!(await mlAsk("Delete row " + r + (preview ? " (" + preview + ")" : "") + " of " + t.name + "? It is taken out of the system's database.", "Delete row"))) return;
+  } else if (r < Math.max(1, t.top) || r > t.rows.length) { toast("Select a row under the titles first.", true); return; }
+  try {
+    var d = await call("boardMasterlistRows", B.token, op === "delete" ? { k: ML.k, op: "delete", rows: [{ r: r, sig: mlRowSig(r) }] } : { k: ML.k, op: "insert", after: r });
+    ML.rsel = op === "insert" ? r + 1 : 0;
+    if (op === "insert") ML.sel = { r: r + 1, c: 1 };
+    mlGot(d, true);
+  } catch (e) { fail(e); loadMlist(ML.k, true); }
+}
+$("mlTabs").onclick = async function(e) {
+  var b = e.target.closest ? e.target.closest("button[data-mlk]") : null; if (!b || b.getAttribute("data-mlk") === ML.k) return;
+  if (mlPendN() && !(await mlAsk(mlPendN() + " change" + (mlPendN() === 1 ? " is" : "s are") + " not saved on " + mlTab().name + ". Leave them?", "Leave without saving"))) return;
+  ML.pend = {}; loadMlist(b.getAttribute("data-mlk"));
+};
+$("mlWrap").addEventListener("click", function(e) {
+  var rn = e.target.closest ? e.target.closest("tbody th.rn") : null;
+  if (rn) { var rr = Number(rn.parentNode.getAttribute("data-r")); ML.rsel = ML.rsel === rr ? 0 : rr;
+    Array.prototype.forEach.call(document.querySelectorAll("#mlGrid tr.rsel"), function(x) { x.classList.remove("rsel"); });
+    if (ML.rsel) rn.parentNode.classList.add("rsel"); mlSelect(rr, 1, true); $("mlWrap").focus({ preventScroll: true }); return; }
+  var td = e.target.closest ? e.target.closest("td[data-c]") : null; if (!td || td.classList.contains("ed")) return;
+  var r = Number(td.parentNode.getAttribute("data-r")), c = Number(td.getAttribute("data-c")), again = ML.sel.r === r && ML.sel.c === c && ML.clicked;
+  mlSelect(r, c, true); ML.clicked = true;
+  if (again) mlEdit(); else $("mlWrap").focus({ preventScroll: true });
+});
+$("mlWrap").addEventListener("dblclick", function(e) { var td = e.target.closest ? e.target.closest("td[data-c]") : null; if (td && !td.classList.contains("ed")) mlEdit(); });
+$("mlWrap").addEventListener("keydown", function(e) {
+  if (ML.edit || e.target.id === "mlCell" || !mlTab()) return;
+  var r = ML.sel.r, c = ML.sel.c, k = e.key, mod = e.ctrlKey || e.metaKey;
+  if (mod && (k === "s" || k === "S")) { e.preventDefault(); mlSave(); return; }
+  if (mod && (k === "c" || k === "C")) { var v = mlVal(r, c); try { navigator.clipboard.writeText(v); } catch (x) {} return; }
+  if (mod) return;
+  var mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Tab: [0, e.shiftKey ? -1 : 1] }[k];
+  if (mv) { e.preventDefault(); ML.clicked = false; mlSelect(r + mv[0], c + mv[1]); return; }
+  if (k === "Enter" || k === "F2") { e.preventDefault(); mlEdit(); return; }
+  if (k === "Delete" || k === "Backspace") { e.preventDefault(); if (mlSet(r, c, "")) { mlPaint(r, c); mlBar(); mlSelect(r, c, true); } return; }
+  if (k === "Escape") { if (ML.rsel) { ML.rsel = 0; mlRender(); } return; }
+  if (k.length === 1 && mlCan() && !mlFormula(r, c)) { e.preventDefault(); mlEdit(k); }
+});
+$("mlWrap").addEventListener("paste", function(e) {
+  if (ML.edit) return;
+  var t = (e.clipboardData || window.clipboardData).getData("text"); if (t == null) return;
+  e.preventDefault(); mlPaste(t);
+});
+$("mlFx").onkeydown = function(e) {
+  if (e.key === "Enter") { e.preventDefault(); if (mlSet(ML.sel.r, ML.sel.c, $("mlFx").value)) { mlPaint(ML.sel.r, ML.sel.c); mlBar(); } mlSelect(ML.sel.r + 1, ML.sel.c); $("mlWrap").focus({ preventScroll: true }); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); mlSelect(ML.sel.r, ML.sel.c, true); $("mlWrap").focus({ preventScroll: true }); }
+};
+$("mlFx").onchange = function() { if (mlSet(ML.sel.r, ML.sel.c, $("mlFx").value)) { mlPaint(ML.sel.r, ML.sel.c); mlBar(); } };
+$("mlFind").oninput = function() { ML.find = $("mlFind").value.trim(); mlRender(); };
+$("mlAdd").onclick = function() { var t = mlTab(); if (!t) return; ML.extra++; mlRender(); mlSelect(t.rows.length + ML.extra, 1); $("mlWrap").focus({ preventScroll: true }); };
+$("mlIns").onclick = function() { mlRows("insert"); };
+$("mlDel").onclick = function() { mlRows("delete"); };
+$("mlSave").onclick = mlSave;
+$("mlUndo").onclick = async function() { if (await mlAsk("Discard the " + mlPendN() + " change" + (mlPendN() === 1 ? "" : "s") + " not saved?", "Discard")) { ML.pend = {}; ML.extra = 0; mlRender(); } };
+$("mlRefresh").onclick = async function() { if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; loadMlist(ML.k); };
+$("mlImp").onclick = async function() {
+  var t = mlTab(); if (!t) return;
+  if (!(await mlAsk("Copy " + t.name + " again from the Google Sheet? What was changed here on the board in this tab is replaced by the sheet.", "Import again"))) return;
+  try { ML.pend = {}; mlGot(await call("boardMasterlistImport", B.token, ML.k), false); } catch (e) { fail(e); }
+};
+window.addEventListener("beforeunload", function(e) { if (mlPendN()) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ---------- chat (floating panel, bottom right) ---------- */
 // ---- The look (UI_LOOK in Code.gs): SOCIAL since December 11, CLASSIC the look of December 5. The board remembers the last one for its log-in page.
