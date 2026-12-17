@@ -9423,12 +9423,22 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   d=boardMasterlistRows(hr.token,{k:'broker',op:'delete',rows:[{r:3,sig:sig(3)}]});
   ok(B83.rows[2][2]==='Test Broker 2' && d.tab.lastRow===4 && /1 row deleted/.test(d.message), 'Delete row: the row is taken out');
   throws(()=>boardMasterlistImport(hr.token,'broker'), /Only an Admin/, 'only an Admin imports again');
-  src.tabs.push(new __Sheet('Shipping Lines - Reimbursable',[['Code','Shipping Line'],['LA','Line A']]));
+  src.tabs.push(new __Sheet('Shipping Lines - Reimbursable',[['Sorting Seq','Ship Line Code','Shipping Line'],['0','LINE A','Line A Shipping']]));
   src.tabs[2].rows[1][2]='Test Broker One (sheet)';
   d=boardMasterlistImport(adm.token,'broker');
   ok(B83.rows[1][2]==='Test Broker One (sheet)' && !B83.rows.some(r=>r[1]==='TBR3') && d.tabs.length===7 && d.tabs[6].name==='Shipping Lines - Reimbursable' && tab('ML - Penalty').rows[3][2]===1500,
      'Import again: the tab is copied over from the sheet, a new tab of the sheet is added, the other tabs stay as they are');
   ok(tab('ML - TALA to Empty Return').rows[2][5]==='=D3-E3' && boardMasterlist(hr.token,'broker').tabs.length===7, 'the other tabs were not copied again');
+  // ---- the Masterlist in the rest of the system
+  mlistChanged_();
+  ok(MLIST_USE===true && mlPenalties_().map(p=>p.name+':'+p.amount).join('|')==='Early In:1500|No Show:3000', 'Confirm trips: the penalties of the Masterlist with their amounts (Arrived, 0, left out)');
+  { const e0=EIR_CONFIRM_ON; EIR_CONFIRM_ON=true; ok(boardConfirmList(adm.token).penalties.length===2, 'boardConfirmList gives the penalties for the penalty list of Confirm trips'); EIR_CONFIRM_ON=e0; }
+  const cl=mlCyLines_(); ok(cl.length===2 && cl[0].cy==='Test Port Gate 1' && cl[0].lines.join()==='LINE A,LINE B' && cl[1].lines.join()==='LINE C', 'Port - Return: which CY takes which shipping line');
+  const mp=mlParties_(); ok(mp.clients.join()==='TEST CLIENT ALPHA,TEST CLIENT BETA' && mp.brokers.join()==='TEST BROKER ONE (SHEET)', 'Client and Broker: the names of the Active rows only (Test Broker Two is Inactive)');
+  ok(mlLines_().join()==='LINE A', 'Shipping Lines: the codes');
+  const m83=master_(); ok(m83.suggest.shippingLines.indexOf('LINE A')>-1 && m83.suggest.consignees.indexOf('TEST CLIENT ALPHA')>-1, 'the suggestions of the driver app get the lines and the clients of the Masterlist');
+  const o83=boardData(adm.token).options; ok(o83.cyLines.length===2 && o83.mlClients.indexOf('TEST BROKER ONE (SHEET)')>-1, 'the board gets the CYs per line and the clients and brokers for the Dispatch form');
+  MLIST_USE=false; mlistChanged_(); ok(mlPenalties_().length===0 && master_().ml===null, 'MLIST_USE = false: nothing is taken from the Masterlist'); MLIST_USE=true; mlistChanged_();
   __props.MLIST_SHEET_ID='NOPE'; throws(()=>boardMasterlistImport(adm.token,'broker'), /cannot be opened/, 'a sheet that cannot be opened says so'); __props.MLIST_SHEET_ID='MLTEST';
   __webCall=true; throws(()=>importMasterlist(), /editor only|Apps Script editor/, 'importMasterlist runs from the editor only'); __webCall=false;
   MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;

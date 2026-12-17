@@ -6764,6 +6764,15 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#mlTabs [data-mlk="tala-to-empty-return"]'); await s.waitForFunction(()=>ML.k==='tala-to-empty-return' && !ML.busy);
     await s.dblclick(td(3,6));
     ok(await s.evaluate(()=>!document.getElementById('mlCell') && document.querySelector('#mlGrid tr[data-r="3"] td[data-c="6"]').classList.contains('f')), 'a formula cell does not open for typing');
+    await s.evaluate(()=>load(false, true)); await s.waitForFunction(()=>B.data && B.data.options && (B.data.options.cyLines||[]).length===2);
+    ok(await s.evaluate(()=>cyForLine('line a').join()==='Test Port Gate 1' && cyForLine('LINE C').join()==='Test CY 7' && dpClientList().indexOf('TEST CLIENT ALPHA')>-1 && /CYs that take LINE A \(Masterlist\): Test Port Gate 1/.test(dpCyNote({line:'LINE A'}))),
+       'Dispatch: the CYs of the Masterlist that take the line of the container, and its clients in the client list');
+    await s.evaluate(()=>{ closeModal(); CE.data={ waiting:[{ tripId:'T83', what:'RETURNED', containerNo:'TEST1234565', size:'40', tripLabel:'Return of an empty', route:'TCSI → Test CY 7', plate:'NAA 1234', driver:'JUAN DELA CRUZ', date:'Dec 17', photos:[] }],
+      penalties:[{name:'Early In',amount:1500,desc:''},{name:'PTW',amount:5600,desc:'Permit to Withdraw'}] }; ceDetails('T83'); });
+    await s.selectOption('#cePen','Y'); await s.selectOption('#cePenKind','1');
+    ok(await s.evaluate(()=>$('ceAmt').value==='5600' && $('ceWhy').value==='PTW (Permit to Withdraw)'), 'Confirm trips: a penalty picked from the Masterlist fills in what it is for and the amount');
+    await s.screenshot({path:'shots/b228-confirm-penalty-masterlist.png'});
+    await s.evaluate(()=>closeModal());
     await c84.close();
     const c85 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c85);
     await c85.addInitScript(()=>{ window.__step73=true; window.__step75=true; window.__step76=true; });

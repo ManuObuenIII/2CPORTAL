@@ -2548,7 +2548,7 @@ function applyPerms() {
   if (!bm.billing) { $("navBilling").hidden = true; $("navRates").hidden = true; }      // BILLING_ON in Code.gs
   if (!bm.mgmt) $("navMgmt").hidden = true;                                             // MGMT_FEE_ON in Code.gs
   $("dpClientWrap").hidden = !bm.billing;
-  if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = ((B.data && B.data.clients) || []).map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
+  if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = dpClientList().map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
   var d0 = B.data || {}, mm = (d0.mekaniko || {}).url || "";
   $("lnkAdmin").hidden = !d0.adminUrl; if (d0.adminUrl) $("lnkAdmin").href = d0.adminUrl;      // the ADMIN_SITE_URL property
   $("lnkMm").hidden = !mm; if (mm) $("lnkMm").href = mm;
@@ -3170,11 +3170,28 @@ function dpShipCount() {
   return n + (inc ? " loaded container" : " empty container") + (n === 1 ? "" : "s") + " on the list" + (place ? " for this " + (inc ? "source" : "destination") : "") + ".";
 }
 function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Shipments (Set budget)." : ""; }
+// update 83: the clients of billing, then the clients and brokers of the Masterlist (Active rows)
+function dpClientList() {
+  var d = B.data || {}, out = (d.clients || []).slice(), seen = {};
+  out.forEach(function(c) { seen[String(c).toUpperCase()] = 1; });
+  ((d.options && d.options.mlClients) || []).forEach(function(c) { if (!seen[String(c).toUpperCase()]) { seen[String(c).toUpperCase()] = 1; out.push(c); } });
+  return out;
+}
+// update 83: the CYs of the Masterlist (Port - Return) that take this shipping line
+function cyForLine(line) {
+  var l = String(line || "").toUpperCase().replace(/\s+/g, " ").trim(), L = l.replace(/[^A-Z0-9]/g, "");
+  if (!L) return [];
+  return (((B.data || {}).options || {}).cyLines || []).filter(function(c) { return c.lines.some(function(x) { var X = x.replace(/[^A-Z0-9]/g, ""); return X === L || (X.length > 2 && L.indexOf(X) === 0) || (L.length > 2 && X.indexOf(L) === 0); }); }).map(function(c) { return c.cy; });
+}
+function dpCyNote(x) {
+  var line = x ? x.line || "" : ($("dpLine") ? $("dpLine").value : ""), cys = cyForLine(line);
+  return cys.length ? " CYs that take " + String(line).toUpperCase() + " (Masterlist): " + cys.join(", ") + "." : "";
+}
 function dpShipNote() {
   var x = dpShipOf(B.dpShip), n = dpShipList().length, on = dpComboOn();
   dpShipInfo(); dpLockFields();
   $("dpShipNote").textContent = x ? (x.newDepot ? dpShort(x.drop) + " is a CY that is not on the list of return depots yet: it is added when you send. " : "") +
-      (x.kind === "LOADED" && !x.pickup && x.tripType === "PORT_TALA" ? "Choose the port where it is picked up. " : "") + (dpInc(x) ? "From the Incoming sheet. It leaves the Available list when you send, the sheet is told, and the driver reads these details in the note of the trip." : "From the yard report. It leaves the Available list when you send.")
+      (x.kind === "LOADED" && !x.pickup && x.tripType === "PORT_TALA" ? "Choose the port where it is picked up. " : "") + (dpInc(x) ? "From the Incoming sheet. It leaves the Available list when you send, the sheet is told, and the driver reads these details in the note of the trip." : "From the yard report. It leaves the Available list when you send.") + dpCyNote(x)
     : B.dpShipGone ? B.dpShipGone + " is no longer available: somebody else assigned it, or it was taken off the list."
     : !on ? "" : dpShipAll().length ? dpShipCount() + " Choose one, or type a number that is not on the list." + dpNobNote()
     : n ? "No container on the list fits this " + (dpTx() === "IN" ? "source" : "destination") + ". Type the container number, or leave it to the driver." + dpNobNote()
@@ -5353,19 +5370,27 @@ async function ceSend(items, b) {
 function ceDetails(id) {
   var t = CE.data ? CE.data.waiting.filter(function(x) { return x.tripId === id; })[0] : null;
   if (!t) return;
+  var pens = (CE.data && CE.data.penalties) || [];      // update 83: the penalties of the Masterlist
   var el = openModal('<div class="ce-form"><div class="row" style="padding-top:16px"><div class="grow"><b>✅ EIR received</b><div class="muted">' + esc(t.what === "GATED OUT" ? "The container was gated out" : "The empty container was returned") + '</div></div>' +
     '<button class="btn sm plain" id="ceClose">Close</button></div>' +
     '<div class="ce-trip"><b>' + esc(t.containerNo) + '</b>' + (t.size ? " · " + esc(t.size) + "'" : "") + '<div>' + esc(t.tripLabel) + ' · ' + esc(t.route) + '</div><div>' + esc(t.plate) + ' · ' + esc(t.driver) + ' · finished ' + esc(t.date) + '</div>' +
       (t.photos.length ? '<div>' + links(t.photos, "EIR photo") + '</div>' : '') + '</div>' +
     '<label for="ceNo">EIR number (optional)</label><input id="ceNo" maxlength="40" autocomplete="off" autocapitalize="characters">' +
     '<label for="cePen">Was a penalty incurred?</label><select id="cePen"><option value="">No penalty</option><option value="Y">Yes, a penalty</option></select>' +
-    '<div id="cePenWrap" hidden><label for="ceAmt">Amount (₱). Leave empty when it is not known yet</label><input id="ceAmt" inputmode="decimal" autocomplete="off">' +
+    '<div id="cePenWrap" hidden>' + (pens.length ? '<label for="cePenKind">Penalty (Masterlist)</label><select id="cePenKind"><option value="">Choose…</option>' +
+      pens.map(function(p, i) { return '<option value="' + i + '">' + esc(p.name) + (p.amount !== "" ? ' · ₱' + Number(p.amount).toLocaleString("en-PH") : '') + (p.desc ? ' (' + esc(p.desc) + ')' : '') + '</option>'; }).join("") + '<option value="other">Other…</option></select>' : '') +
+      '<label for="ceAmt">Amount (₱). Leave empty when it is not known yet</label><input id="ceAmt" inputmode="decimal" autocomplete="off">' +
       '<label for="ceWhy">What the penalty is for</label><input id="ceWhy" maxlength="200" autocomplete="off" placeholder="For example: late return, storage, damage"></div>' +
     '<label for="ceRemark">Note (optional)</label><input id="ceRemark" maxlength="200" autocomplete="off">' +
     '<div class="row" style="margin-top:14px"><span class="grow muted" id="ceMsg">' + (ceMay(t) ? '' : '🔒 Only ' + esc(t.receiver || t.onlyBy) + ', who received the papers, can confirm this trip.') + '</span>' +
       '<button class="btn" id="ceSave"' + (ceMay(t) ? '' : ' disabled') + '>EIR received</button></div></div>');
   $("ceClose").onclick = closeModal;
   $("cePen").onchange = function() { $("cePenWrap").hidden = !this.value; $("ceMsg").textContent = ""; if (this.value) $("ceAmt").focus(); };
+  if ($("cePenKind")) $("cePenKind").onchange = function() {
+    var p = pens[Number(this.value)];
+    if (this.value === "" || this.value === "other") { if (this.value === "other") { $("ceWhy").value = ""; $("ceAmt").value = ""; $("ceWhy").focus(); } return; }
+    if (p) { $("ceWhy").value = p.name + (p.desc ? " (" + p.desc + ")" : ""); $("ceAmt").value = p.amount === "" ? "" : String(p.amount); $("ceMsg").textContent = ""; }
+  };
   ["ceNo", "ceAmt", "ceWhy", "ceRemark"].forEach(function(k) { $(k).oninput = function() { $("ceMsg").textContent = ""; }; });
   $("ceSave").onclick = async function() {
     var pen = !!$("cePen").value, amt = $("ceAmt").value.trim(), why = $("ceWhy").value.trim();
@@ -7805,7 +7830,7 @@ async function loadRates(quietly) {
     RT.data = await call("boardRates", B.token);
     if (B.data && RT.data && RT.data.clients) {            // the Dispatch form offers the same clients: one added here is there right away
       B.data.clients = RT.data.clients.map(function(c) { return c.name; }).sort();
-      if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = B.data.clients.map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
+      if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = dpClientList().map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
     }
     softly(quietly === "live" ? 1 : 2, renderRates);
   }

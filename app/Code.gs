@@ -261,7 +261,8 @@ var APP_CHANGES = [
   { v: 83, date: "Dec 17, 2026",
     o: ["New screen Masterlist (menu SETUP): the tabs of the Google Sheet Masterlists (Penalty, Tabs, Remarks, Consignee, Broker, TALA to Empty Return, Shipping Lines, Port - Return, Client) are now in the system's database, one sub tab each.",
         "Each sub tab is an editable table: click a cell and type, Enter / Tab / arrow keys, paste a block copied from a spreadsheet, add and delete rows. Changes are yellow until Save.",
-        "A cell somebody else changed in the meantime is not overwritten; a calculated (formula) cell is not typed over. An Admin can import a tab again from the Google Sheet."],
+        "A cell somebody else changed in the meantime is not overwritten; a calculated (formula) cell is not typed over. An Admin can import a tab again from the Google Sheet.",
+        "The Masterlist is used by the system: Confirm trips picks the penalty from it (amount filled in); the Dispatch form shows the CYs that take the container's shipping line and suggests its clients and brokers; the shipping lines and consignees join the suggestions of the driver app."],
     d: [] },
   { v: 82, date: "Dec 17, 2026",
     o: ["Container yard, Date in and Date out: the checker only picks the container no. and the plate no. from lists. The trucking, driver and license no. come with the plate; size, type, status, weight, DG, seal number, destination and booking come from the trip and the sheets. Nothing else is typed but the remarks.",
@@ -2060,7 +2061,12 @@ function master_() {
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   var ss = db_();
   var m = { plates: loadPlates_(ss), assign: loadAssignments_(ss), depots: loadDepots_(ss), suggest: loadSuggestions_(ss), places: loadPlaces_(),
-            work: loadWork_(), returnDepots: loadReturnDepots_(ss), chassis: loadChassis_(), chassisOf: loadChassisOf_() };
+            work: loadWork_(), returnDepots: loadReturnDepots_(ss), chassis: loadChassis_(), chassisOf: loadChassisOf_(), ml: mlMaster_() };
+  if (m.ml) {      // update 83: the shipping lines and the consignees of the Masterlist join the suggestions
+    m.ml.lines.forEach(function(v) { if (m.suggest.shippingLines.indexOf(v) < 0) m.suggest.shippingLines.push(v); });
+    m.ml.parties.clients.concat(m.ml.parties.consignees).forEach(function(v) { if (m.suggest.consignees.indexOf(v) < 0) m.suggest.consignees.push(v); });
+    m.suggest.shippingLines.sort(); m.suggest.consignees.sort();
+  }
   try { cache.put(MASTER_CACHE_KEY, JSON.stringify(m), MASTER_CACHE_SECONDS); } catch (e) {}
   return m;
 }
@@ -9801,7 +9807,7 @@ function boardData(token) {
     chatMedia: { photos: CHAT_PHOTOS, voice: CHAT_VOICE, voiceMax: CHAT_VOICE_MAX_SECS },
     options: { incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
       tripDiesel: TRIP_DIESEL, fixedLocked: FIXED_FROM_MATRIX, hustlePay: hustlePay_(), driverStarts: DRIVER_STARTS_TRIPS, officeOnly: OFFICE_ONLY_TRIP_TYPES.filter(function(id) { return !!TRIP_TYPES[id]; }).map(function(id) { return TRIP_TYPES[id].label; }), tripTypes: Object.keys(TRIP_TYPES).map(function(id) { return { id: id, label: TRIP_TYPES[id].label, pickup: TRIP_TYPES[id].pickup, drop: TRIP_TYPES[id].drop, bare: !!TRIP_TYPES[id].bare }; }),
-      work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [],
+      work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
       ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
       outgoing: SHIPMENTS_ON && can("dispatch") ? outInfo_() : null } };
 }
@@ -10758,7 +10764,7 @@ function confirmOut_(c) {
 function boardConfirmList(token) {
   screenNeed_(token, "confirm");      // update 73: the screens an Admin chose
   var ctxCf = needOfficeCtx_(token, "dispatch");
-  if (!eirOn_()) return { on: false, hold: false, waiting: [], waitingCount: 0, done: [] };
+  if (!eirOn_()) return { on: false, hold: false, waiting: [], waitingCount: 0, done: [], penalties: [] };
   var now = Date.now(), start = eirStartMs_(), since = Math.max(start, now - EIR_CONFIRM_DAYS * 86400000), m = confirmMap_(), trips = eirTrips_(since);
   var rep = {}, por = POR_ON ? porTrips_() : {}, disp = {}, pair = {}, waiting = [];
   if (trips.length) {
@@ -10776,7 +10782,7 @@ function boardConfirmList(token) {
       mine: porMay_(por[t.tripId], ctxCf) });
   });
   return { on: true, hold: eirHoldOn_(), start: fmt_(new Date(start), "MMM d, yyyy h:mm a"), days: EIR_CONFIRM_DAYS, waiting: waiting.slice(0, 300), waitingCount: waiting.length,
-    done: m.rows.slice(-80).reverse().map(confirmOut_), sheet: incomingOn_() && INCOMING_WRITE !== "NONE", receiverOnly: POR_ON && POR_RECEIVER_ONLY, me: ctxCf.user || "" };
+    done: m.rows.slice(-80).reverse().map(confirmOut_), sheet: incomingOn_() && INCOMING_WRITE !== "NONE", receiverOnly: POR_ON && POR_RECEIVER_ONLY, me: ctxCf.user || "", penalties: mlPenalties_() };
 }
 // update 74 ("only the receiver can confirm receipt"): the office account that alone may confirm a trip, "" = anyone with the dispatch rights
 function porOnly_(h) { return POR_ON && POR_RECEIVER_ONLY && h && h.receiverUser ? h.receiverUser : ""; }
@@ -16499,7 +16505,8 @@ var MLIST_META_KEY = "MLIST_META";
 function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF" ? p : p === "OFF" ? "" : MLIST_SHEET_ID; }
 function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
-function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); }
+function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
+function mlistChanged_() { mlReadMemo_ = {}; try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
 function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: c.perms.indexOf("check") > -1 }; }
 function mlistCtx_(token, what) {
   if (!MLIST_ON) throw new Error("The Masterlist is turned off (MLIST_ON in Code.gs).");
@@ -16628,6 +16635,7 @@ function boardMasterlistSave(token, p) {
     });
     return { saved: saved, clash: clash, skip: skip, name: e.t.name };
   });
+  if (res.saved.length) mlistChanged_();
   if (res.saved.length) logBoard_(c.name, "MASTERLIST EDIT", res.name + ": " + res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " (" + res.saved.slice(0, 12).join(", ") + (res.saved.length > 12 ? " …" : "") + ")");
   var msg = res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " saved.";
   if (res.clash.length) msg += " " + res.clash.length + " not saved: somebody changed " + res.clash.slice(0, 8).map(function(x) { return x.a1; }).join(", ") + " first. Their value is shown.";
@@ -16667,6 +16675,7 @@ function boardMasterlistRows(token, p) {
     } else throw new Error("Unknown action.");
     return e.t.name;
   });
+  mlistChanged_();
   return mlistData_(c, k, msg);
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
@@ -16681,4 +16690,66 @@ function importMasterlist(e) {
   var r = mlistImport_("Editor", null);
   Logger.log("Masterlist: " + r.done.join(", "));
   return r.done;
+}
+
+/* ---- The Masterlist in the rest of the system (update 83, MANU: "also analyze what the data is for and integrate in the system") ----
+   Added alongside the lists the system had before (nothing that worked is replaced):
+     Penalty        → Confirm trips: the penalty is picked from the list, its amount filled in (it can still be changed or typed)
+     Shipping Lines → the shipping line suggestions of the driver app and the board (the codes)
+     Port - Return  → which CY takes which shipping line: shown on the Dispatch form for the chosen container
+     Client, Consignee, Broker (Active rows only) → the consignee suggestions of the driver app and the client suggestions of the Dispatch form
+   TALA to Empty Return is the same data as the salary matrix of 2C MOVEMENTS, so pay still comes from there only. Remarks and Tabs (reimbursables
+   for payroll and billing) are not wired yet. MLIST_USE = false → none of this (the Masterlist screen stays). */
+var MLIST_USE = true;
+var mlReadMemo_ = {};
+// A tab of the Masterlist as rows of { HEADER: shown text }. src = the name of the tab in the Google Sheet. The heading is the last title row
+// (an empty heading cell takes the text of the title row above it).
+function mlRead_(src) {
+  if (!MLIST_ON || !MLIST_USE) return [];
+  var want = clean_(src).toLowerCase();
+  if (mlReadMemo_[want]) return mlReadMemo_[want];
+  var out = [];
+  try {
+    var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === want || clean_(x.name).toLowerCase() === want; })[0];
+    var sh = t ? db_().getSheetByName(t.sheet) : null;
+    if (sh && sh.getLastRow() > 0) {
+      var all = sh.getRange(1, 1, sh.getLastRow(), Math.max(1, sh.getLastColumn())).getDisplayValues(), top = Math.min(all.length, Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1));
+      var head = all[top - 1].map(function(h, j) { for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) return up_(all[r][j]); return ""; });
+      all.slice(top).forEach(function(v) {
+        if (!v.some(function(x) { return clean_(x); })) return;
+        var o = {}; head.forEach(function(h, j) { if (h && o[h] === undefined) o[h] = clean_(v[j]); }); out.push(o);
+      });
+    }
+  } catch (e) {}
+  return (mlReadMemo_[want] = out);
+}
+function mlGet_(o, res) { for (var k in o) for (var i = 0; i < res.length; i++) if (res[i].test(k)) return o[k]; return ""; }
+function mlActive_(o) { var s = mlGet_(o, [/^STATUS$/]); return !s || !/^IN ?ACTIVE$/i.test(s); }
+// Penalty → [{ name, amount, desc }]
+function mlPenalties_() {
+  return mlRead_("Penalty").map(function(o) { var n = mlGet_(o, [/^PENALTY$/]), a = num_(mlGet_(o, [/^AMOUNT$/])); return { name: n, amount: a === "" ? "" : a, desc: mlGet_(o, [/^DESCRIPTION$/]) }; })
+    .filter(function(p) { return p.name && !/^arrived$/i.test(p.name); });
+}
+// Shipping Lines → the codes (ASL / ZIM is SINOCARGO in the sheet: the code is what the CYs list)
+function mlLines_() {
+  var out = [];
+  mlRead_("Shipping Lines - Reimbursable").forEach(function(o) { var c = up_(mlGet_(o, [/LINE CODE/])); if (c && out.indexOf(c) < 0) out.push(c); });
+  return out;
+}
+// Port - Return → [{ cy, name, type, address, lines: [codes] }]
+function mlCyLines_() {
+  return mlRead_("Port - Return").map(function(o) {
+    return { cy: mlGet_(o, [/^PORTS\/CY$/, /^CY$/]), name: mlGet_(o, [/^NAME$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]),
+      lines: mlGet_(o, [/^SHIPPING LINES?$/]).split(/\s*,\s*/).map(up_).filter(Boolean) };
+  }).filter(function(c) { return c.cy; });
+}
+// Client, Consignee, Broker → the names of the Active rows
+function mlParties_() {
+  var pick = function(src, res) { var out = []; mlRead_(src).forEach(function(o) { var n = up_(mlGet_(o, res)); if (n && mlActive_(o) && out.indexOf(n) < 0) out.push(n); }); return out.sort(); };
+  return { clients: pick("Client", [/^CLIENT NAME$/]), consignees: pick("Consignee", [/^CONSI?N?GN?EE NAME$/, /^CONSINGEE NAME$/]), brokers: pick("Broker", [/^BROKER SL NAME$/, /^BROKER NAME$/]) };
+}
+// What the master data takes from the Masterlist (kept with it in the cache for MASTER_CACHE_SECONDS)
+function mlMaster_() {
+  if (!MLIST_ON || !MLIST_USE) return null;
+  try { var p = mlParties_(); return { lines: mlLines_(), cyLines: mlCyLines_().map(function(c) { return { cy: c.cy, lines: c.lines }; }).filter(function(c) { return c.lines.length; }), parties: p }; } catch (e) { return null; }
 }
