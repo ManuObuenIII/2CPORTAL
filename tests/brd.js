@@ -6607,6 +6607,115 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(rL==='OUT|YES|HWB10000|MD GULAPA TRUCKING|ABS1923', 'saved: seal intact YES, the seal, the other trucking typed: ' + rL);
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c81.close(); }
+  // ================= December 17 (step 82): the checker only picks =================
+  console.log("— December 17 (step 82): Date in / Date out: the checker only picks the container no. and the plate no.; the time of Save; the seal read from a photo");
+  { const c82 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c82);
+    await c82.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; window.__step82=true; });
+    const s = await c82.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const C = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+        let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); CacheService.getScriptCache().remove('2c_office_roles_v1');
+      CY_IN_LATEST_ONLY=false;      // the trip below is only dispatched; the list of latest statuses is checked at the end
+      const t=officeLogin('dispatch','test-pass-1').token, A=cno('SNBU',820001);
+      boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'HUSTLING', tripType:'PORT_TALA', pickup:PORTS[0], containerNo:A, size:'40', client:'OCL'});
+      return { A }; });
+    await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    ok((await s.textContent('#cyAdd')).trim()==='+ Date in', 'the button is + Date in (no typed container)');
+    await s.click('#cyDash [data-cyk^="din:"]'); await s.waitForSelector('#ydGo');
+    const M = await s.evaluate(()=>({ no: document.getElementById('ydNoSel').value, plate: document.getElementById('ydPlateSel').value, at: !!document.getElementById('ydAt'),
+      typed: [...document.querySelectorAll('.modal input:not([readonly]):not([type=file])')].map(i=>i.id), who: [...document.querySelectorAll('#ydWhoBox input')].map(i=>i.value).join('|'), ts: document.querySelector('.modal').textContent }));
+    ok(M.no===C.A && M.plate==='NBB5678' && !M.at && M.typed.join()==='ydNote' && /2C CRYSTAL TRUCKING\|PEDRO SANTOS/.test(M.who) && /Time stamp when you press SAVE/.test(M.ts),
+       'Date in: the container and the plate of the trip are picked, the trucking and driver come with the plate, no date to choose, only the remarks are typed: ' + JSON.stringify([M.no,M.plate,M.typed,M.who]));
+    await s.evaluate(()=>{ __ocrText='SEAL NO.\nSL 77881\n'; });
+    await s.setInputFiles('#ydSealIn', { name:'seal.png', mimeType:'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64') });
+    await s.waitForFunction(()=>document.getElementById('ydSealV').value==='SL77881');
+    ok(true, 'the photo of the seal is read into the seal number: SL77881');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b220-cy-date-in-pick.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===1);
+    const rA = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return [r.inPlate,r.inDriver,r.seal,r.load,Math.abs(r.inAt.getTime()-Date.now())<120000].join('|'); }, C.A);
+    ok(rA==='NBB5678|PEDRO SANTOS|SL77881|LOADED|true', 'saved: the plate and its driver, the seal read, loaded, the time of Save: ' + rA);
+    await s.click('#cyDashCard [data-cyt="out"]'); await s.click('#cyDash [data-cyk^="dout:"]'); await s.waitForSelector('#ydGo');
+    ok(await s.evaluate(()=>document.getElementById('ydPlateSel').value==='' && !document.getElementById('ydDest') && !document.getElementById('ydTruck')), 'Date out with nobody yet: the plate is to be picked, nothing typed');
+    await s.click('#ydGo'); ok(/plate no/i.test(await s.textContent('#ydMsg')), 'Save without a plate asks for it');
+    await s.selectOption('#ydPlateSel', { index: 1 });
+    await s.evaluate(()=>{ __ocrText='SL77881'; });
+    await s.setInputFiles('#ydSealIn', { name:'seal.png', mimeType:'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64') });
+    await s.waitForFunction(()=>/Same as the seal/.test(document.getElementById('ydSealMsg').textContent));
+    ok(true, 'Date out: the seal photo matches the seal of Date in');
+    await s.click('.cy-yn [data-yn="YES"]');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b221-cy-date-out-pick.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===0);
+    const rB = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return [r.status,!!r.outPlate,r.sealOut,r.sealIntact].join('|'); }, C.A);
+    ok(rB==='OUT|true|SL77881|YES', 'saved: out, the plate picked, the seal, intact: ' + rB);
+    const lo = await s.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token; boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'HUSTLING', tripType:'PORT_TALA', pickup:PORTS[0], containerNo:'TGHU8820013', size:'40', client:'OCL'});
+      CY_IN_LATEST_ONLY=true; return loadCyard().then(()=>[YD.data.arriving.length, ydList(YD.data,'in').length, document.getElementById('cyNin').textContent]); });
+    ok(lo[0]===1 && lo[1]===0 && lo[2]==='0', 'CY_IN_LATEST_ONLY (as delivered): a trip only dispatched, with no status yet, is not on the Incoming list: ' + JSON.stringify(lo));
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c82.close(); }
+  // ================= December 17 (step 82): CY bookings of the clients on 2C Shipper =================
+  console.log("— December 17 (step 82): a CY client books a container on 2C Shipper; the booking is on the checker's Incoming list");
+  { const c83 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c83);
+    await c83.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; });
+    const s = await c83.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text()) && !/check digit|already/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const C = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true;
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); U.appendRow(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']);
+      CacheService.getScriptCache().remove('2c_office_roles_v1');
+      const hr=officeLogin('hr1','test-pass-3').token, cl=boardClientLogin(hr,{action:'ADD',email:'cy.client@example.com',client:'WHTEST CLIENT'});
+      clientNewPassword('cy.client@example.com',cl.temp,'CyClient#2026');
+      return { page: trackPage_('', 'shipper') }; });
+    const fs = require('fs'); fs.writeFileSync('tracktest82.html', C.page);
+    const t = await c83.newPage(); t.errs=[]; t.on('pageerror', e=>t.errs.push('PAGEERR '+e.message));
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    await t.goto('file://' + path.resolve('tracktest82.html')); await t.waitForSelector('#sign:not([hidden])');
+    await t.fill('#bE','cy.client@example.com'); await t.fill('#bP','CyClient#2026'); await t.click('#bGo'); await t.waitForSelector('[data-s="k"]:visible');
+    await t.click('[data-s="k"]'); await t.waitForSelector('#kAdd');
+    ok(/No booking yet/.test(await t.textContent('#bk')), '2C Shipper: the tab CY bookings, no booking yet');
+    await t.click('#kAdd'); await t.waitForSelector('#kGo');
+    await t.fill('#kNo','HLBU8210010'); await t.selectOption('#kSize','40'); await t.selectOption('#kType','HC'); await t.fill('#kLine','HMM'); await t.selectOption('#kLoad','LOADED');
+    ok(await t.isVisible('#kSeal'), 'the seal no. is asked only for a loaded container');
+    await t.fill('#kWt','24'); await t.fill('#kSeal','HWB10000'); await t.fill('#kTruck','MD Gulapa Trucking'); await t.fill('#kDrv','Roberto San Pedro'); await t.fill('#kLic','N04-12-1234567'); await t.fill('#kPlate','ABS1923');
+    await t.screenshot({path:'shots/b222-shipper-book-container.png'});
+    await t.click('#kGo'); await t.waitForFunction(()=>/check digit/.test(document.getElementById('kErr').textContent));
+    ok(await t.isVisible('#kForceBox'), 'a wrong check digit is refused, with the tick "The number is right"');
+    const cno = await s.evaluate(()=>{ let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; } const t='HLBU821001'; let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); });
+    await t.fill('#kNo', cno); await t.click('#kGo'); await t.waitForFunction(()=>!document.getElementById('kGo') && /BOOKED/.test(document.getElementById('bk').textContent));
+    const bk = (await t.textContent('#bk')).replace(/\s+/g,' ');
+    ok(new RegExp(cno + '40 HCBOOKED').test(bk) && /seal HWB10000/.test(bk) && /MD GULAPA TRUCKING · Roberto San Pedro · ABS1923/i.test(bk), 'booked: on the client\'s list with the seal and the truck: ' + bk.slice(0,200));
+    await t.screenshot({path:'shots/b223-shipper-cy-bookings.png'});
+    await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    const inl = (await s.textContent('#cyDash')).replace(/\s+/g,' ');
+    ok(inl.indexOf(cno)>-1 && /Booked/.test(inl) && /WHTEST CLIENT/.test(inl), 'the checker\'s Incoming list has the booking, marked Booked, with the client: ' + inl.slice(0,200));
+    await s.click('#cyDash [data-cyk^="din:"]'); await s.waitForSelector('#ydGo');
+    await s.selectOption('#ydNoSel', cno);
+    const pl = await s.evaluate(()=>({ plate: document.getElementById('ydPlateSel').value, who: [...document.querySelectorAll('#ydWhoBox input')].map(i=>i.value).join('|') }));
+    ok(pl.plate==='ABS1923' && /MD GULAPA TRUCKING\|Roberto San Pedro\|N04-12-1234567/i.test(pl.who), 'Date in of the booking: its plate is picked, with its trucking, driver and license: ' + JSON.stringify(pl));
+    await s.evaluate(()=>{ __ocrText='HWB 10000'; });
+    await s.setInputFiles('#ydSealIn', { name:'seal.png', mimeType:'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64') });
+    await s.waitForFunction(()=>document.getElementById('ydSealV').value==='HWB10000');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b224-cy-date-in-booking.png'});
+    await s.click('#ydGo'); await s.waitForFunction(()=>!document.querySelector('.modal') && YD.data && !YD.busy && YD.data.inYard.length===1);
+    const r = await s.evaluate((no)=>{ const r=ydRows_().filter(x=>x.containerNo===no)[0]; return [r.client,r.inTrucking,r.inPlate,r.seal].join('|'); }, cno);
+    ok(/^WHTEST CLIENT\|MD GULAPA TRUCKING\|ABS1923\|HWB10000$/i.test(r), 'saved under the client, with the booking\'s truck and the seal read: ' + r);
+    await t.reload(); await t.waitForSelector('[data-s="k"]:visible'); await t.click('[data-s="k"]'); await t.waitForFunction(()=>/IN THE YARD/.test(document.getElementById('bk').textContent));
+    ok(true, 'the client sees the booking IN THE YARD');
+    ok(serrs.length===0 && t.errs.length===0, 'no page error: ' + serrs.concat(t.errs).join(' | '));
+    await c83.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

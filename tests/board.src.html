@@ -2236,7 +2236,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 81;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 82;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -8031,7 +8031,7 @@ function renderCyard() {
   var hit = function(x) { var t = [x.containerNo, x.client, x.broker, x.line, x.plate].join(" ").toUpperCase(); return !q || t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1); };
   Array.prototype.forEach.call(document.querySelectorAll(".cy-yard"), function(e) { e.textContent = d.yard; });
   $("cyLabel").textContent = "· updated " + d.at;
-  $("cyAdd").hidden = !d.canLift;
+  $("cyAdd").hidden = !d.canLift; $("cyAdd").textContent = d.selectOnly ? "+ Date in" : "+ Container in (typed)";
   $("cyDays").textContent = d.days;
   $("cyTiles").innerHTML = '<div class="tile' + (d.counts.dropped ? ' alert' : '') + '"><b>' + d.counts.arriving + '</b>Arriving' + (d.counts.dropped ? '<span class="dl down">' + d.counts.dropped + ' dropped, not lifted off</span>' : '') + '</div>' +
     '<div class="tile"><b>' + d.counts.inYard + '</b>In the yard' + (d.counts.booked ? '<span class="dl">' + d.counts.booked + ' booked out</span>' : '') + '</div>' +
@@ -8086,7 +8086,9 @@ function renderCyard() {
    Press a container: Date in or Date out (ydForm). */
 function ydList(d, which) {
   if (which === "out") return d.inYard.map(function(x, k) { return { k: "dout:" + k, x: x }; }).sort(function(a, b) { return (b.x.booked ? 1 : 0) - (a.x.booked ? 1 : 0); });
-  return d.arriving.map(function(x, k) { return { k: "din:" + k, x: x }; }).concat(d.report.map(function(x, k) { return { k: "drep:" + k, x: x, rep: true }; }));
+  var arr = d.arriving.map(function(x, k) { return { k: "din:" + k, x: x }; });
+  if (d.inLatestOnly) return arr.filter(function(e) { return !/^D:/.test(e.x.trip || ""); });      // update 82: the latest status goes to TCSI
+  return arr.concat(d.report.map(function(x, k) { return { k: "drep:" + k, x: x, rep: true }; }));
 }
 function ydSizeTxt(x) { return [x.sizeRaw || x.size, x.type].filter(Boolean).join(" ") || "—"; }
 function ydWt(w) { return w || w === 0 ? esc(w) + ' TONS' : '—'; }
@@ -8109,8 +8111,8 @@ function ydDash(d, hit) {
   var out = YD.view === "out", all = ydList(d, YD.view), list = all.filter(function(e) { return hit(Object.assign({}, e.x, { plate: [e.x.plate, e.x.driver, e.x.trucking, e.x.booked && e.x.booked.plate].join(" ") })); });
   $("cyNin").textContent = ydList(d, "in").length; $("cyNout").textContent = d.inYard.length;
   Array.prototype.forEach.call(document.querySelectorAll("#cyDashCard [data-cyt]"), function(b) { b.classList.toggle("on", b.getAttribute("data-cyt") === YD.view); });
-  $("cyDashSub").textContent = out ? "Containers in " + d.yard + ". Those with a trip out come first. Press a container for Date out." : "Containers coming to " + d.yard + ", and empties on the yard report not checked in. Press a container for Date in.";
-  var tag = function(e) { return e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped ? '<span class="cy-tag">Booking stopped</span>' : ''; };
+  $("cyDashSub").textContent = out ? "Containers in " + d.yard + ". Those with a trip out come first. Press a container for Date out." : (d.inLatestOnly ? "Containers whose latest status has " + d.yard + " as the destination." : "Containers coming to " + d.yard + ", and empties on the yard report not checked in.") + " Press a container for Date in.";
+  var tag = function(e) { return e.x.cyBook ? '<span class="cy-tag">Booked</span>' + (e.x.eta ? '<div class="muted">ETA ' + esc(e.x.eta) + '</div>' : '') : e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped ? '<span class="cy-tag">Booking stopped</span>' : ''; };
   $("cyDash").innerHTML = '<h3 style="text-align:center;margin:10px 0 6px">' + (out ? 'OUTGOING' : 'INCOMING') + ' (' + all.length + ')</h3>' + (list.length ? '<table class="cy-grid">' + ydHead(out) +
     list.map(function(e) { return ydCard(e.x, out, tag(e), d.canLift ? ' data-cyk="' + e.k + '" tabindex="0" role="button" aria-label="' + esc((out ? 'Date out ' : 'Date in ') + e.x.containerNo) + '"' : ''); }).join("") + '</table>'
     : '<div class="empty">' + ($("cyFind").value.trim() ? "No container matches." : out ? "No container in the yard." : "No container coming to the yard.") + '</div>');
@@ -8211,6 +8213,81 @@ function ydForm(kind, x) {
   };
   return el;
 }
+/* Update 82 (CY_SELECT_ONLY): "checker can only select container number and plate". Date in / Date out with two lists; what the container is and
+   who drives the plate is shown, not typed. kind IN: the Incoming list; OUT: the containers in the yard. x = the container pressed, or none (+ Date in). */
+function ydPick(kind, x) {
+  var d = YD.data, isIn = kind === "IN", list = isIn ? ydList(d, "in").map(function(e) { return e.x; }) : d.inYard;
+  YD.photos = [];
+  var keyOf = function(c) { return isIn ? c.containerNo : c.id; };
+  var cur = x || null, b = cur && !isIn ? cur.booked : null;
+  var plates = (d.plates || []).slice(), own = cur ? (isIn ? { plate: cur.plate, driver: cur.driver, license: cur.license } : b ? { plate: b.plate, driver: b.driver, license: b.license } : null) : null;
+  var np = function(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  if (own && own.plate && !plates.some(function(p) { return np(p.plate) === np(own.plate); })) plates.unshift(own);
+  var pick = own && own.plate ? np(own.plate) : "";
+  var ro = function(label, v) { return '<div><label>' + label + '</label><input class="cy-ro" readonly value="' + esc(v || "—") + '"></div>'; };
+  var html = '<div class="cy-dhead" style="margin:-4px -4px 0;border-radius:10px 10px 0 0">CHECKER AND OPERATOR DASHBOARD</div>' +
+    '<div class="row" style="padding-top:10px"><div class="grow"><b style="font-size:18px">' + (isIn ? 'DATE IN' : 'DATE OUT') + '</b><div class="muted">Pick the container no. and the plate no. The rest fills in by itself.</div></div>' +
+    '<button class="btn sm plain" id="ydClose" type="button">Close</button></div>' +
+    '<div class="cy-f"><div><label for="ydNoSel">Container no.</label><select id="ydNoSel">' + (cur ? '' : '<option value="">Choose…</option>') +
+      list.map(function(c) { return '<option value="' + esc(keyOf(c)) + '"' + (cur && keyOf(c) === keyOf(cur) ? ' selected' : '') + '>' + esc(c.containerNo + (c.client ? ' · ' + c.client : '')) + '</option>'; }).join("") + '</select></div>' +
+    '<div><label for="ydPlateSel">Plate no.</label><select id="ydPlateSel"><option value="">Choose…</option>' +
+      plates.map(function(p) { return '<option value="' + esc(np(p.plate)) + '"' + (np(p.plate) === pick ? ' selected' : '') + '>' + esc(p.plate + (p.driver ? ' · ' + p.driver : '')) + '</option>'; }).join("") + '</select></div></div>';
+  if (cur) {
+    html += '<div class="scroll" style="margin-top:8px"><table class="cy-grid">' + ydHead(!isIn) + ydCard(cur, !isIn, '', '').replace('class="cy-c"', 'class="cy-c cy-static"') + '</table></div>' +
+      '<div class="cy-f" id="ydWhoBox"></div>' +
+      '<div class="cy-f"><div><label>Date and time</label><div class="cy-na">Time stamp when you press SAVE</div></div>';
+    if (cur.load === "LOADED") html += '<div><label for="ydSealV">Seal number</label><input class="cy-ro" readonly id="ydSealV" value="' + esc(cur.seal || "—") + '">' +
+      '<button class="btn sm" type="button" id="ydSealCam" style="margin-top:6px">📷 Photo of the seal</button><input type="file" id="ydSealIn" accept="image/*" capture="environment" hidden><div class="muted" id="ydSealMsg"></div></div>' + (isIn ? '' : '<div><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div>');
+    else html += '<div><label>Seal number</label><div class="cy-na">N/A</div></div>';
+    html += '</div>' + (isIn ? '<label for="ydNote">Remarks</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="e.g. DENTED">'
+      : '<div class="cy-f">' + ro("Remarks 1 (at Date in)", cur.inNote) + '<div><label for="ydNote">Remarks 2</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="Type here"></div></div>') +
+      '<label for="ydPhotoIn">Upload photos (up to ' + (d.photosMax || 4) + ')</label><input type="file" id="ydPhotoIn" accept="image/*" multiple><div class="cy-ph" id="ydPh"></div>' +
+      '<div class="muted" id="ydMsg" style="margin-top:8px"></div><button class="btn cy-save" id="ydGo" type="button" style="margin-top:10px">SAVE</button>';
+  } else html += '<p class="muted" style="margin-top:10px">' + (list.length ? 'Choose the container first.' : isIn ? 'No container is coming to the yard.' : 'No container is in the yard.') + '</p>';
+  var el = openModal(html), intact = "", sealRead = "", sealUrl = "";
+  $("ydClose").onclick = closeModal;
+  $("ydNoSel").onchange = function() { var v = this.value, c = list.filter(function(z) { return keyOf(z) === v; })[0]; if (c) ydPick(kind, c); };
+  if (!cur) return el;
+  var who = function() {
+    var p = plates.filter(function(z) { return np(z.plate) === $("ydPlateSel").value; })[0];
+    var bookTruck = p && cur.cyBook && own && np(own.plate) === np(p.plate);      // the truck the CY client booked with
+    $("ydWhoBox").innerHTML = ro("Trucking", p ? (bookTruck ? cur.trucking : d.trucking) : "") + ro("Driver", p && p.driver) + ro("License no.", p && p.license);
+  };
+  $("ydPlateSel").onchange = function() { $("ydMsg").textContent = ""; who(); }; who();
+  if ($("ydSealCam")) {      // update 82: "seal number is taken by camera and read"
+    $("ydSealCam").onclick = function() { $("ydSealIn").value = ""; $("ydSealIn").click(); };
+    $("ydSealIn").onchange = async function() {
+      var f = this.files && this.files[0]; if (!f) return;
+      var bt = $("ydSealCam"); bt.disabled = true; $("ydSealMsg").textContent = "Reading the seal number…";
+      try {
+        var data = await photoData(f, 1600), r = await call("boardYardSeal", B.token, { photo: { data: data, type: "image/jpeg" }, containerNo: cur.containerNo, expect: cur.seal || "" });
+        if (r.ok) {
+          sealRead = r.seal; sealUrl = r.photoUrl || ""; $("ydSealV").value = r.seal;
+          $("ydSealMsg").innerHTML = r.match === true ? '<span class="good-txt">✓ Same as the seal at ' + (isIn ? 'the trip' : 'Date in') + '.</span>' : r.match === false ? '<span class="bad-txt">⚠ Not the same as ' + esc(cur.seal) + '.</span>' : 'Read from the photo.';
+        } else $("ydSealMsg").innerHTML = '<span class="bad-txt">' + (r.reason === "unreadable" ? 'The number could not be read. Take the photo again, closer and straight.' : 'The photo is saved, but the reader is not set up on the server.') + '</span>';
+      } catch (er) { $("ydSealMsg").innerHTML = '<span class="bad-txt">' + esc(er.message) + '</span>'; }
+      bt.disabled = false;
+    };
+  }
+  Array.prototype.forEach.call(el.querySelectorAll("[data-yn]"), function(bt) { bt.onclick = function() { intact = bt.getAttribute("data-yn"); Array.prototype.forEach.call(el.querySelectorAll("[data-yn]"), function(o) { o.classList.toggle("on", o === bt); }); }; });
+  $("ydPhotoIn").onchange = async function() {
+    var fs = Array.prototype.slice.call(this.files || []), max = d.photosMax || 4;
+    for (var i = 0; i < fs.length && YD.photos.length < max; i++) { try { YD.photos.push(await photoData(fs[i], 1280)); } catch (er) { toast(er.message, true); } }
+    if (fs.length && YD.photos.length >= max) toast("Up to " + max + " photos.");
+    this.value = "";
+    $("ydPh").innerHTML = YD.photos.map(function(u, k) { return '<img src="' + u + '" alt="Photo ' + (k + 1) + '">'; }).join("");
+  };
+  $("ydGo").onclick = async function() {
+    var bt = this, p = { kind: kind, dash: true, note: $("ydNote").value.trim(), photos: YD.photos.slice(), plate: $("ydPlateSel").value, sealIntact: intact, seal: sealRead, sealPhoto: sealUrl };
+    if (isIn) p.containerNo = cur.containerNo; else p.id = cur.id;
+    if (!p.plate) { $("ydMsg").textContent = "Choose the plate no."; return; }
+    if (!isIn && cur.load === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
+    bt.disabled = true; $("ydMsg").textContent = p.photos.length ? "Saving the photos…" : "Saving…";
+    try { var r = await call("boardYardLift", B.token, p); closeModal(); toast(r.message || "Saved."); loadCyard(); }
+    catch (e) { bt.disabled = false; if (/session expired/i.test(e.message)) { closeModal(); fail(e); } else $("ydMsg").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
+  };
+  return el;
+}
 // The window of a lift. kind IN (x = an arriving container, a container of the yard report, or nothing: typed by hand) or OUT (x = a container of the yard)
 function ydLift(kind, x) {
   var d = YD.data, isIn = kind === "IN", typed = isIn && !x;
@@ -8242,7 +8319,7 @@ function ydLift(kind, x) {
 }
 $("cyFind").oninput = function() { renderCyard(); };
 $("cyRefresh").onclick = function() { loadCyard(); };
-$("cyAdd").onclick = function() { if (YD.data) (YD.data.dash ? ydForm : ydLift)("IN", null); };
+$("cyAdd").onclick = function() { if (YD.data) (YD.data.selectOnly ? ydPick : YD.data.dash ? ydForm : ydLift)("IN", null); };
 document.querySelector('[data-tab="yard"]').addEventListener("click", async function(e) {
   var b = e.target.closest("button[data-yd]"), d = YD.data;
   var tb = e.target.closest("[data-cyt]");
@@ -8250,9 +8327,10 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
   var ck = e.target.closest("[data-cyk]");
   if (ck && d && d.canLift) {
     var cm = ck.getAttribute("data-cyk").split(":"), ci = Number(cm[1]);
-    if (cm[0] === "din") return ydForm("IN", d.arriving[ci]);
-    if (cm[0] === "drep") return ydForm("IN", d.report[ci]);
-    if (cm[0] === "dout") return ydForm("OUT", d.inYard[ci]);
+    var fm = d.selectOnly ? ydPick : ydForm;
+    if (cm[0] === "din") return fm("IN", d.arriving[ci]);
+    if (cm[0] === "drep") return fm("IN", d.report[ci]);
+    if (cm[0] === "dout") return fm("OUT", d.inYard[ci]);
   }
   if (b && d) {
     var m = b.getAttribute("data-yd").split(":"), k = m[0], v = m.slice(1).join(":");

@@ -9253,7 +9253,8 @@ console.log('— December 16 (step 80): Shipments, With a tractor: the chassis o
   } else ok(false,'no shipment with a tractor left to check the chassis on');
 }
 console.log('— December 17 (step 81): the CY checker\'s dashboard: Incoming / Outgoing, Date in / Date out');
-{ ok(APP_BUILD===81 && APP_CHANGES[0].v===81 && CY_DASH===true && CY_PHOTOS_MAX===4 && CY_TYPES.indexOf('HC')>-1, 'as delivered: version 81, the dashboard on, up to 4 photos, the types of the mock-up');
+{ const K81s=CY_SELECT_ONLY; CY_SELECT_ONLY=false;
+  ok(APP_BUILD>=81 && APP_CHANGES.some(c=>c.v===81) && CY_DASH===true && CY_PHOTOS_MAX===4 && CY_TYPES.indexOf('HC')>-1, 'as delivered: version 81, the dashboard on, up to 4 photos, the types of the mock-up');
   const U=tab('USERNAME');
   [['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']].forEach(r=>{ if(!U.rows.some(x=>x[0]===r[0])) U.rows.push(r); });
   const K81={ on:CY_ON }; CY_ON=true;
@@ -9296,7 +9297,90 @@ console.log('— December 17 (step 81): the CY checker\'s dashboard: Incoming / 
   ok(boardYardLift(ck.token,{kind:'OUT',id:b.id,at:loc(Date.now())}).ok, 'a lift-on from the lists of update 65 (no dash) still works without the seal answer');
   CY_DASH=false; y=boardYard(ck.token); CY_DASH=true;
   ok(y.dash===false && y.drivers.length===0, 'CY_DASH = false: the lists of update 65');
-  CY_ON=K81.on; delete __cache['2c_office_roles_v1'];
+  CY_ON=K81.on; CY_SELECT_ONLY=K81s; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 17 (step 82): the checker only picks the container no. and the plate no.');
+{ ok(APP_BUILD===82 && APP_CHANGES[0].v===82 && CY_SELECT_ONLY===true, 'as delivered: version 82, the two lists on');
+  const K82={ on:CY_ON, lo:CY_IN_LATEST_ONLY }; CY_ON=true; delete __cache['2c_office_roles_v1'];
+  { const fake={ inLatestOnly:true, arriving:[{containerNo:'AAAU1111111',trip:'T-1'},{containerNo:'BBBU2222222',trip:'D:9'}], report:[{containerNo:'CCCU3333333'}] };
+    ok(ydIncoming_(fake).map(x=>x.containerNo).join()==='AAAU1111111' && ydIncoming_(Object.assign({},fake,{inLatestOnly:false})).length===3 && CY_IN_LATEST_ONLY===true,
+       'Incoming = the trips whose latest status goes to TCSI only; a dispatch not started and the yard report are left out (CY_IN_LATEST_ONLY)'); }
+  CY_IN_LATEST_ONLY=false;
+  const ck=officeLogin('checker1','test-pass-6'), loc=ms=>ydLocal_(new Date(ms)), H=3600000;
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+    let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+  const E=cno('TGHU',820001), ST=tab('SHIPMENTS'), W=ST.rows[0].length, v=new Array(W).fill('');
+  v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]='SB-82'; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=E; v[SHC['SIZE']]='40HC'; v[SHC['STATUS']]='AVAILABLE';
+  v[SHC['YARD AT']]=new Date(Date.now()-7200000); v[SHC['SHIPPING LINE']]='WANHAI'; ST.rows.push(v);
+  ydPeopleMemo_=null;
+  const y=boardYard(ck.token), PL=ydPlates_();
+  ok(y.selectOnly===true && y.plates.length>0 && y.plates.every(p=>'plate' in p && 'driver' in p && 'license' in p) && y.report.some(x=>x.containerNo===E), 'the checker gets the list of plates with their drivers; the container is on the Incoming list (yard report)');
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:cno('TGHU',820009),plate:PL[0].plate,at:loc(Date.now()-H)}), /from the Incoming list/, 'a container not on the Incoming list cannot be checked in (nothing typed)');
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:E,plate:'ZZZ999',at:loc(Date.now()-H)}), /plate no\. from the list/, 'a plate not on the list is refused');
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:E,at:loc(Date.now()-H)}), /plate no\. from the list/, 'the plate is needed');
+  const P0=PL.find(p=>p.driver)||PL[0];
+  let r=boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:E,plate:P0.plate,weight:'99',trucking:'TYPED TRUCKING',driver:'Typed Name',type:'REEFER',note:'DENTED',at:loc(Date.now()-H)});
+  let a=ydRows_().filter(x=>x.containerNo===E).slice(-1)[0];
+  ok(r.ok && a.inPlate===normPlate_(P0.plate) && a.inDriver===P0.driver && a.inTrucking===up_(TALA_TRUCKING_NAME) && a.type!=='REEFER' && a.sizeRaw==='40' && Math.abs(new Date(a.inAt).getTime()-Date.now())<120000 && a.load==='EMPTY' && a.weight==='' && a.line==='WANHAI' && a.inNote==='DENTED',
+     'saved from the lists: the plate picked with its driver, 2C trucking, size from the sheet, empty, the time of Save (the time sent is not used); what was sent typed is not kept: ' + JSON.stringify([a.inPlate,a.inDriver,a.inTrucking,a.type,a.sizeRaw,a.load,a.weight,a.line,a.inNote,String(a.inAt)]));
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:'NOPE',plate:P0.plate,at:loc(Date.now())}), /Outgoing list/, 'Date out needs a container in the yard');
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:a.id,at:loc(Date.now())}), /plate no\. from the list/, 'Date out needs the plate');
+  r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:a.id,plate:P0.plate,destination:'TYPED',at:loc(Date.now())}); a=ydRows_().filter(x=>x.containerNo===E).slice(-1)[0];
+  ok(r.ok && a.status==='OUT' && a.outPlate===normPlate_(P0.plate) && a.outDriver===P0.driver && a.destination!=='TYPED', 'Date out: the plate picked and its driver; a typed destination is not kept');
+  // the seal: read from a photo
+  __ocrText='SEAL\nHWB 10000\n'+E; let sr=boardYardSeal(ck.token,{photo:{data:'data:image/jpeg;base64,AAAA',type:'image/jpeg'},containerNo:E});
+  ok(sr.ok && sr.seal==='HWB10000' && sr.match===null && /^https:\/\/drive\.google\.com\//.test(sr.photoUrl), 'the photo of the seal is saved and the number read (not the container no.): ' + sr.seal);
+  sr=boardYardSeal(ck.token,{photo:{data:'data:image/jpeg;base64,AAAA',type:'image/jpeg'},containerNo:E,expect:'HWB10001'});
+  ok(sr.ok && sr.match===false, 'a seal that is not the one known is flagged');
+  __ocrText='no numbers here'; sr=boardYardSeal(ck.token,{photo:{data:'data:image/jpeg;base64,AAAA',type:'image/jpeg'},containerNo:E});
+  ok(!sr.ok && sr.reason==='unreadable', 'a photo with no seal number: unreadable, the checker takes it again');
+  __ocrText="MSKU 123456 5\n45G1";
+  throws(()=>boardYardSeal(officeLogin('dispatch','test-pass-1').token+'x',{photo:{data:'x'}}), /./, 'a bad log-in cannot use the reader');
+  ok(sealFromText_('ABCU1234565\nSEAL NO. 004512\n22 TONS','', 'ABCU1234565')==='004512', 'the seal reader skips the container number and picks the seal');
+  { const E2=cno('TGHU',820002), v2=new Array(W).fill(''); v2[SHC['ADDED AT']]=new Date(Date.now()-7200000); v2[SHC['SHIPMENT ID']]='SB-82B'; v2[SHC['KIND']]='EMPTY'; v2[SHC['CONTAINER NO.']]=E2; v2[SHC['SIZE']]='20'; v2[SHC['STATUS']]='AVAILABLE'; v2[SHC['YARD AT']]=new Date(Date.now()-7200000); ST.rows.push(v2);
+    boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:E2,plate:P0.plate,sealPhoto:'https://drive.google.com/file/d/SEALPHOTO1/view',photos:['data:image/jpeg;base64,AAAA']});
+    const r2=ydRows_().filter(x=>x.containerNo===E2).slice(-1)[0];
+    ok(r2.inPhotos.length===2 && r2.inPhotos[0]==='https://drive.google.com/file/d/SEALPHOTO1/view', 'the photo of the seal is kept first with the other photos');
+    ST.rows.splice(ST.rows.indexOf(v2),1); }
+  ST.rows.splice(ST.rows.indexOf(v),1); CY_IN_LATEST_ONLY=true;
+  throws(()=>boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:E,plate:P0.plate}), /./, '(the container is out already)');
+  CY_ON=K82.on; CY_IN_LATEST_ONLY=K82.lo; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 17 (step 82): CY bookings of the clients on 2C Shipper, on the checker\'s Incoming list');
+{ const K={ on:CY_ON, cl:CLIENT_LOGIN, tr:TRACK_ON }; CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true; delete __cache['2c_office_roles_v1'];
+  const U=tab('USERNAME'); if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
+  const hr=officeLogin('hr1','test-pass-3'), ck=officeLogin('checker1','test-pass-6');
+  const cl=boardClientLogin(hr.token,{action:'ADD',email:'cy.client@example.com',client:'WHTEST CLIENT'});
+  clientNewPassword('cy.client@example.com',cl.temp,'CyClient#2026');
+  const tok=brokerSignIn('cy.client@example.com','CyClient#2026','shipper').token;
+  ok(CY_BOOK===true && cyBookOn_() && trackPage_('', 'shipper').indexOf('data-s="k">CY bookings')>0 && trackPage_('', 'broker').indexOf('CY bookings')<0 && trackPage_('', 'shipper').indexOf('shipperCyBook(TOK')>0,
+     'as delivered: 2C Shipper has the tab CY bookings; 2C Broker does not');
+  let b=shipperCyBookings(tok);
+  ok(b.ok && b.list.length===0 && b.types.indexOf('HC')>-1, 'no booking yet');
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+    let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+  const N=cno('HLBU',821001);
+  throws(()=>shipperCyBook(tok,{containerNo:N,size:'40',load:'LOADED',trucking:'MD GULAPA TRUCKING',driver:'Roberto San Pedro'}), /plate no/, 'a booking needs the plate no.');
+  throws(()=>shipperCyBook(tok,{containerNo:'HLBU8210012',size:'40',load:'LOADED',trucking:'X Trucking',driver:'Roberto',plate:'ABS1923'}), /check digit/, 'a wrong check digit is refused');
+  throws(()=>shipperCyBook(ck.token,{}), /Session expired/, 'an office token cannot book');
+  b=shipperCyBook(tok,{containerNo:N,size:'40',type:'OPENTOP',line:'HMM',load:'LOADED',weight:'28',dg:'DG',seal:'HWB 10000',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',license:'N04-12-1234567',plate:'ABS 1923',eta:ydLocal_(new Date(Date.now()+3600000))});
+  ok(b.ok && b.list.length===1 && b.list[0].status==='BOOKED' && b.list[0].seal==='HWB10000' && b.list[0].plate==='ABS 1923' && /booked/.test(b.message), 'booked: on the client\'s list, BOOKED, with the seal');
+  throws(()=>shipperCyBook(tok,{containerNo:N,size:'40',load:'EMPTY',trucking:'X Trucking',driver:'Roberto',plate:'ABS1923'}), /already booked/, 'the same container cannot be booked twice');
+  let y=boardYard(ck.token), e=y.arriving.find(x=>x.containerNo===N);
+  ok(e && e.cyBook && /^B:/.test(e.trip) && e.client==='WHTEST CLIENT' && e.trucking==='MD GULAPA TRUCKING' && e.load==='LOADED' && e.seal==='HWB10000' && ydIncoming_(y).some(x=>x.containerNo===N),
+     'the booking is on the checker\'s Incoming list, with the client, its trucking and seal');
+  const r=boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
+  const row=ydRows_().filter(x=>x.containerNo===N).slice(-1)[0];
+  ok(r.ok && row.client==='WHTEST CLIENT' && row.inTrucking==='MD GULAPA TRUCKING' && row.inDriver==='Roberto San Pedro' && row.inLicense==='N04-12-1234567' && row.inPlate==='ABS1923' && row.seal==='HWB10000' && row.type==='OPENTOP' && row.weight===28,
+     'Date in with the truck of the booking: its trucking, driver and license, the client, and the details of the booking');
+  b=shipperCyBookings(tok);
+  ok(b.list[0].status==='IN' && !boardYard(ck.token).arriving.some(x=>x.containerNo===N), 'the booking is IN THE YARD for the client and leaves Incoming');
+  boardYardUndo(ck.token,row.id);
+  ok(shipperCyBookings(tok).list[0].status==='BOOKED' && boardYard(ck.token).arriving.some(x=>x.containerNo===N), 'the lift-off taken back: the booking waits again');
+  b=shipperCyCancel(tok,b.list[0].id);
+  ok(b.list[0].status==='CANCELLED' && !boardYard(ck.token).arriving.some(x=>x.containerNo===N), 'cancelled by the client: off the Incoming list');
+  CY_BOOK=false; throws(()=>shipperCyBookings(tok), /not open/, 'CY_BOOK = false: no bookings'); CY_BOOK=true;
+  CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; delete __cache['2c_office_roles_v1'];
 }
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

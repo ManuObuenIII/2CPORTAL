@@ -79,6 +79,8 @@ if (!window.__step70) { SHIP_BUDGET_PREFILL = false; }
 if (!window.__step73) { BROKER_OWN_PASSWORD = false; PW_CHANGE_EMAIL = false; PORTAL_TEAM = false; SHIPPER_WAREHOUSES = false; TRACK_WAITING = false; ACCT_MAIL_TEMP = false; TRACK_TAB_CONTAINERS = true; APP_LINKS_GITHUB = false; USER_SCREENS = false; }
 //   __step81     update step 81 (December 17): the CY checker's dashboard (Incoming / Outgoing, Date in / Date out) (CY_DASH)
 if (!window.__step81) { CY_DASH = false; }
+//   __step82     update step 82 (December 17): the checker only picks the container no. and the plate no. (CY_SELECT_ONLY)
+if (!window.__step82) { CY_SELECT_ONLY = false; CY_IN_LATEST_ONLY = false; }
 if (!window.__oldApp) OLD_APP_WARN = false;
 //   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
 //                The older checks click any screen of the menu: without __step75 every group starts open.

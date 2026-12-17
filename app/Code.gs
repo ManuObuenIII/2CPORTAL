@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 81;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 82;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,14 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 82, date: "Dec 17, 2026",
+    o: ["Container yard, Date in and Date out: the checker only picks the container no. and the plate no. from lists. The trucking, driver and license no. come with the plate; size, type, status, weight, DG, seal number, destination and booking come from the trip and the sheets. Nothing else is typed but the remarks.",
+        "Container yard: + Container in (typed) is now + Date in, which opens with the list of Incoming containers.",
+        "Date in and Date out take the date and time of the moment SAVE is pressed; there is no date and time to choose.",
+        "Incoming: only the containers whose latest status has TCSI as the destination (a trip not started and the empties of the yard report are not listed).",
+        "2C Shipper: a new tab CY bookings. A CY client books each container it brings into the yard (container no., size, type, line, empty or loaded, weight, DG, seal, trucking, driver, license, plate, arrival). The booking is on the checker's Incoming list until Date in.",
+        "Seal number: the checker takes a photo of the seal and the number is read from it (not typed). At Date out it says whether it matches the seal of Date in."],
+    d: [] },
   { v: 81, date: "Dec 17, 2026",
     o: ["Container yard: the checker's dashboard, as on MANU's mock-up. Two lists, Incoming and Outgoing, each container in three lines: client; trucking, driver and license no., plate no.; container no., size and type, shipping line; empty or loaded, weight, DG or NDG (Outgoing also: destination, booking date and time).",
         "Container yard: press a container for Date in (incoming) or Date out (outgoing): the date and time, the seal number (N/A for an empty), remarks, photos, and Save.",
@@ -940,6 +948,22 @@ var CY_FROM_REPORT = true;
 // a container opens Date in / Date out with the date and time, seal number, remarks, photos, Save. false → the lists of update 65 (Arriving, In the yard).
 var CY_DASH = true;
 var CY_PHOTOS_MAX = 4;                    // photos the checker can upload at Date in and at Date out
+// Update 82 (MANU 2026-12-17 "checker can only select container number and plate"): Date in / Date out have two lists, the container no. and the plate
+// no.; the rest comes from the trip, the sheets and the tractor. false → the fields of update 81, typed by the checker.
+var CY_SELECT_ONLY = true;
+// Update 82 (MANU 2026-12-17 "incoming list is based on containers with latest status of TCSI as destination"): the Incoming list holds the trips
+// whose latest status takes the container to TCSI; not a dispatch that has not started, not the empties of the yard report. false → those too.
+var CY_IN_LATEST_ONLY = true;
+// Update 82 (MANU 2026-12-17 "also containers of CY clients who booked", the card: "New Book a container", then "this can also be from client portal as
+// CY client" and "not from broker portal"): 2C Shipper gets a tab CY bookings where a client books a container into the yard (container no., size, type,
+// line, empty or loaded, weight, DG, seal, trucking, driver, license, plate, ETA). Each booking is on the checker's Incoming list until Date in.
+// Kept in the tab CY BOOKINGS. false → no tab, nothing listed.
+var CY_BOOK = true;
+var CY_BOOK_SHEET = "CY BOOKINGS";
+var CY_BOOK_HEADERS = ["BOOK ID", "BOOKED AT", "CLIENT", "CONTAINER NO.", "SIZE", "TYPE", "SHIPPING LINE", "LOAD", "WEIGHT", "DG", "SEAL NO.", "TRUCKING",
+  "DRIVER", "LICENSE", "PLATE", "ETA", "STATUS", "CY ID", "BOOKED BY", "UPDATED AT", "REMARKS"];
+var CBK = {}; CY_BOOK_HEADERS.forEach(function(h, i) { CBK[h] = i; });
+TABS[CY_BOOK_SHEET] = CY_BOOK_HEADERS;
 var CY_TYPES = ["STD", "HC", "ISOTANK", "OPENTOP", "REEFER", "FLATRACK"];      // the container types of the mock-up (20 STD, 45 HC, 20 ISOTANK, 40 OPENTOP) and two more                // the empties of the yard report (Shipments) not checked in yet are listed, so the checker can check them in
 var CY_SHEET = "CONTAINER YARD";
 var CY_HEADERS = ["CY ID", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "BROKER", "CLIENT", "STATUS", "IN AT", "IN BY", "IN TRIP", "IN NOTE",
@@ -1394,17 +1418,17 @@ function portalPageJs_() {
   function sDraw() {
     var tb = $("stabs");
     if (!tb) return;
-    if (!isC()) { tb.hidden = true; $("wh").hidden = true; $("tm").hidden = true; return; }
+    if (!isC()) { tb.hidden = true; $("wh").hidden = true; $("tm").hidden = true; if ($("bk")) $("bk").hidden = true; return; }
     tb.hidden = false;
     Array.prototype.forEach.call(tb.querySelectorAll("button"), function(b) { var on = b.getAttribute("data-s") === STAB; b.className = on ? "on" : ""; b.setAttribute("aria-selected", on ? "true" : "false"); });
     if ($("wh").getAttribute("data-on") && (!WH || Date.now() - WH._t > 120000)) loadWh();
     if (STAB !== "c") {
       $("tiles").hidden = true; $("find").hidden = true; $("list").innerHTML = ""; $("msg").hidden = true; $("foot").textContent = ""; $("sfl").hidden = true;
-      $("wh").hidden = STAB !== "w"; $("tm").hidden = STAB !== "u";
-      if (STAB === "w") whDraw(); else window.teamView($("tm"));
+      $("wh").hidden = STAB !== "w"; $("tm").hidden = STAB !== "u"; if ($("bk")) $("bk").hidden = STAB !== "k";
+      if (STAB === "w") whDraw(); else if (STAB === "k") { if (window.cyBookView) window.cyBookView($("bk")); } else window.teamView($("tm"));
       return;
     }
-    $("wh").hidden = true; $("tm").hidden = true;
+    $("wh").hidden = true; $("tm").hidden = true; if ($("bk")) $("bk").hidden = true;
     $("sfl").hidden = !SFL; $("sfl").innerHTML = SFL ? '<div class="okm" role="status">' + esc(SFL) + '</div>' : "";
     if (!$("wh").getAttribute("data-on")) return;
     Array.prototype.forEach.call($("list").querySelectorAll("button.no[data-n]"), function(b) {
@@ -3051,6 +3075,39 @@ function readContainerPhoto(p) {
   return out;
 }
 
+// Update 82 (MANU 2026-12-17 "seal number is taken by camera and read"): the checker's photo of the seal. The photo is saved and read with the same
+// reader as the container photo. p = { photo, containerNo, expect (the seal known so far) } → { ok, seal, photoUrl, match (true/false/null), reason }
+function boardYardSeal(token, p) {
+  needOfficeCtx_(token, "yard");
+  p = p || {};
+  if (!(p.photo && p.photo.data)) throw new Error("Take a photo of the seal.");
+  var out = { ok: false, seal: "", match: null, reason: "", photoUrl: saveImage_(p.photo, "CY_" + (normKey_(p.containerNo) || "SEAL") + "_seal") };
+  if (!CONTAINER_PHOTO_READ) { out.reason = "off"; return out; }
+  var text = "";
+  try { text = ocrText_(p.photo); } catch (e) { out.reason = "setup"; try { Logger.log("Seal photo reader: " + (e && e.message || e)); } catch (e2) {} return out; }
+  var seal = sealFromText_(text, p.expect, p.containerNo);
+  if (!seal) { out.reason = "unreadable"; return out; }
+  var want = up_(p.expect).replace(/[^A-Z0-9]/g, "");
+  out.ok = true; out.seal = seal; out.match = want ? seal.replace(/[^A-Z0-9]/g, "") === want : null;
+  return out;
+}
+// The seal number in the text of a photo: a word of 5 to 15 letters and digits with at least 4 digits, not the container number.
+// The seal known so far (expect) wins when the text has it. → "" when none
+function sealFromText_(text, expect, containerNo) {
+  var raw = String(text || "").toUpperCase(), want = up_(expect).replace(/[^A-Z0-9]/g, ""), cn = normKey_(containerNo), best = "", score = -1;
+  if (want && raw.replace(/[^A-Z0-9]/g, "").indexOf(want) > -1) return want;
+  raw.split(/[\r\n]+/).forEach(function(line) {
+    var words = line.replace(/[^A-Z0-9 -]/g, " ").split(/\s+/).filter(function(w) { return w && !/^(SEAL|SEALS|NO|NUMBER|NUM|SEALNO|SEAL#)$/.test(w); }), tries = [];
+    words.forEach(function(w, i) { tries.push(w); if (i + 1 < words.length) tries.push(w + words[i + 1]); });      // "HWB 10000" read as two words
+    tries.forEach(function(t) {
+      var k = t.replace(/-/g, ""), digits = (k.match(/\d/g) || []).length;
+      if (k.length < 5 || k.length > 15 || digits < 4 || k === cn || cn.indexOf(k) > -1 || /^[A-Z]{4}\d{6,7}$/.test(k) || /(KGS?|LBS?|TONS?)$/.test(k)) return;
+      var sc = digits + (/^[A-Z]{1,4}\d+$/.test(k) ? 4 : 0) + (k.length >= 6 && k.length <= 12 ? 2 : 0);
+      if (sc > score) { score = sc; best = k; }
+    });
+  });
+  return best;
+}
 // The text Google Drive can see in a picture. Drive is asked to turn the picture into a Google Doc, which is how its text
 // reader (OCR) is used; the text is read back and the temporary Doc is deleted. Needs the Drive API service in the editor.
 function ocrText_(img) {
@@ -4544,6 +4601,21 @@ function ydPeople_() {
   return (ydPeopleMemo_ = { lic: lic, drivers: drivers });
 }
 function ydLicense_(name) { return name ? ydPeople_().lic[up_(name)] || "" : ""; }
+// The plates the checker picks from (update 82): every tractor of TRUCK ASSIGN with its driver and license no. → [{ plate, driver, license }]
+function ydPlates_() {
+  var out = [], seen = {};
+  ydPeople_().drivers.forEach(function(d) { var k = normPlate_(d.plate); if (k && !seen[k]) { seen[k] = true; out.push({ plate: d.plate, driver: d.name, license: d.license }); } });
+  try { (master_().plates || []).forEach(function(x) { var k = normPlate_(x.plate || x); if (k && !seen[k]) { seen[k] = true; out.push({ plate: up_(x.plate || x), driver: "", license: "" }); } }); } catch (e) {}
+  return out.sort(function(a, b) { return normPlate_(a.plate) < normPlate_(b.plate) ? -1 : 1; });
+}
+// Who drives a plate the checker picked: from the list, else the trip's own plate and driver (extra) → { plate, driver, license } or null
+function ydPlateOf_(plate, extra) {
+  var k = normPlate_(plate), hit = null;
+  if (!k) return null;
+  ydPlates_().forEach(function(x) { if (!hit && normPlate_(x.plate) === k) hit = x; });
+  if (!hit && extra && normPlate_(extra.plate) === k) hit = { plate: up_(extra.plate), driver: clean_(extra.driver), license: ydLicense_(extra.driver) };
+  return hit;
+}
 // The photos of a lift, saved before the lock: [dataURL or { data, type }] → their links, one per line
 function ydPhotos_(list, label) {
   if (!list) return "";
@@ -4700,8 +4772,14 @@ function boardYard(token) {
     var a = Object.assign(plain(x), { containerNo: x.containerNo, size: x.size || w.size, line: x.line || w.line, broker: w.broker, client: w.client,
       dropped: x.dropped ? when_(x.dropped) : "", at: ydLocal_(x.dropped || now) });
     if (CY_DASH) Object.assign(a, { sizeRaw: x.sizeRaw || w.sizeRaw || a.size, type: x.type || w.type, load: x.cargo || w.load, weight: w.weight, dg: "",
-      trucking: TALA_TRUCKING_NAME, driver: x.driver, license: ydLicense_(x.driver), seal: x.seal });
+      trucking: TALA_TRUCKING_NAME, driver: x.driver, license: ydLicense_(x.driver), seal: x.seal, plate: x.plate });
     arriving.push(a);
+  });
+  if (cyBookOn_()) cyBookRows_().forEach(function(k) {      // update 82: the bookings of CY clients wait on the Incoming list until Date in
+    if (k.status !== "BOOKED" || inNow[k.containerNo] || arriving.some(function(a) { return a.containerNo === k.containerNo; })) return;
+    arriving.push({ trip: "B:" + k.id, plate: k.plate, words: "Booked by the client" + (k.eta ? " · ETA " + when_(k.eta) : ""), stage: 0, containerNo: k.containerNo, size: ydSize_(k.size),
+      line: k.line, broker: "", client: k.client, dropped: "", at: ydLocal_(now), cyBook: true, eta: k.eta ? when_(k.eta) : "", sizeRaw: k.size, type: k.type, load: k.load,
+      weight: k.weight, dg: k.dg, trucking: k.trucking, driver: k.driver, license: k.license, seal: k.seal });
   });
   arriving.sort(function(a, b) { return (b.dropped ? 1 : 0) - (a.dropped ? 1 : 0); });      // dropped by the driver first
   // in the yard: the longest first; a trip from the yard with the container shows that it is booked out
@@ -4736,6 +4814,7 @@ function boardYard(token) {
     canLift: ctx.perms.indexOf("yard") > -1, money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
     dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX,
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
+    selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
     counts: { arriving: arriving.length, dropped: arriving.filter(function(x) { return !!x.dropped; }).length, inYard: inYard.length, booked: inYard.filter(function(x) { return !!x.booked; }).length, out: out.length, report: report.length } };
   if (money) {
     var by = {};
@@ -4748,6 +4827,111 @@ function boardYard(token) {
   }
   return res;
 }
+/* ---- Update 82: CY bookings of the clients (2C Shipper, tab CY bookings) ---- */
+function cyBookOn_() { return !!(CY_BOOK && CY_ON && CY_DASH && CLIENT_LOGIN && TRACK_ON); }
+function cyBookRows_() {
+  var sh = tab_(CY_BOOK_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(CY_BOOK_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    var id = clean_(v[CBK["BOOK ID"]]);
+    if (!id) return;
+    var d = function(x) { return x instanceof Date ? x : null; }, st = up_(v[CBK["STATUS"]]);
+    out.push({ row: i + 2, id: id, bookedAt: d(v[CBK["BOOKED AT"]]), client: up_(v[CBK["CLIENT"]]), containerNo: normKey_(v[CBK["CONTAINER NO."]]), size: ydSizeRaw_(v[CBK["SIZE"]]),
+      type: ydType_(v[CBK["TYPE"]]), line: up_(v[CBK["SHIPPING LINE"]]), load: ydLoad_(v[CBK["LOAD"]]), weight: ydWeight_(v[CBK["WEIGHT"]]), dg: /^(DG|NDG)$/.test(up_(v[CBK["DG"]])) ? up_(v[CBK["DG"]]) : "",
+      seal: up_(v[CBK["SEAL NO."]]), trucking: up_(v[CBK["TRUCKING"]]), driver: clean_(v[CBK["DRIVER"]]), license: up_(v[CBK["LICENSE"]]), plate: up_(v[CBK["PLATE"]]), eta: d(v[CBK["ETA"]]),
+      status: /^(IN|CANCELLED)$/.test(st) ? st : "BOOKED", cyId: clean_(v[CBK["CY ID"]]), by: clean_(v[CBK["BOOKED BY"]]), remarks: clean_(v[CBK["REMARKS"]]) });
+  });
+  return out;
+}
+function cyBookMark_(id, status, cyId) {
+  var k = cyBookRows_().filter(function(x) { return x.id === id; })[0], sh = tab_(CY_BOOK_SHEET);
+  if (!k || !sh) return;
+  sh.getRange(k.row, CBK["STATUS"] + 1).setValue(status); sh.getRange(k.row, CBK["CY ID"] + 1).setValue(cyId || ""); sh.getRange(k.row, CBK["UPDATED AT"] + 1).setValue(new Date());
+}
+function cyBookSes_(token) {
+  var s = brokerSession_(token);
+  if (s.kind !== "CLIENT") throw new Error("Session expired. Sign in again.");
+  if (!cyBookOn_()) throw new Error("CY bookings are not open on this page yet.");
+  return s;
+}
+function cyBookPub_(k) {
+  return { id: k.id, containerNo: k.containerNo, size: k.size, type: k.type, line: k.line, load: k.load, weight: k.weight, dg: k.dg, seal: k.seal, trucking: k.trucking, driver: k.driver,
+    license: k.license, plate: k.plate, eta: k.eta ? when_(k.eta) : "", status: k.status, bookedAt: k.bookedAt ? when_(k.bookedAt) : "", remarks: k.remarks };
+}
+// The client's bookings: the open ones and those of the last CY_DAYS
+function shipperCyBookings(token, message) {
+  var s = cyBookSes_(token), since = Date.now() - CY_DAYS * 86400000, me = clientKey_(s.name);
+  var list = cyBookRows_().filter(function(k) { return clientKey_(k.client) === me && (k.status === "BOOKED" || ms_(k.bookedAt) >= since); })
+    .sort(function(a, b) { return (a.status === "BOOKED" ? 0 : 1) - (b.status === "BOOKED" ? 0 : 1) || ms_(b.bookedAt) - ms_(a.bookedAt); }).slice(0, 200).map(cyBookPub_);
+  return { ok: true, yard: clean_(YARD_SHORT) || TALA_YARD_NAME, types: CY_TYPES, list: list, message: message || "" };
+}
+// A new booking: p = { containerNo, size (20|40|45), type, line, load (EMPTY|LOADED), weight, dg (DG|NDG), seal, trucking, driver, license, plate, eta ("yyyy-MM-ddTHH:mm"), remarks, force }
+function shipperCyBook(token, p) {
+  var s = cyBookSes_(token);
+  p = p || {};
+  var no = normKey_(p.containerNo), size = ydSizeRaw_(p.size), load = ydLoad_(p.load), plate = up_(p.plate).replace(/[^A-Z0-9 -]/g, "").slice(0, 12).trim();
+  if (!/^[A-Z]{4}\d{7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits (like MSKU1234565).");
+  if (containerCheck_(no) && !p.force) throw new Error("The last digit of " + no + " (the check digit) does not match. Look at the number again, or tick \"The number is right\".");
+  if (!size) throw new Error("Choose the size: 20, 40 or 45.");
+  if (!load) throw new Error("Choose Empty or Loaded.");
+  if (clean_(p.weight) && ydWeight_(p.weight) === "") throw new Error("Type the weight in tons, like 4 or 23.5.");
+  var seal = load === "LOADED" ? up_(p.seal).replace(/[^A-Z0-9-]/g, "").slice(0, 30) : "";
+  if (txt_(p.trucking, 80).length < 2) throw new Error("Type the trucking that brings the container.");
+  if (txt_(p.driver, 80).length < 2) throw new Error("Type the name of the driver.");
+  if (normPlate_(plate).length < 4) throw new Error("Type the plate no. of the truck.");
+  var eta = clean_(p.eta) ? zoneDate_(p.eta) : null;
+  if (clean_(p.eta) && !eta) throw new Error("Choose the date and time the truck arrives.");
+  if (eta && eta.getTime() < Date.now() - 86400000) throw new Error("The arrival cannot be in the past.");
+  var res = withLock_(function() {
+    var open = cyBookRows_().filter(function(k) { return k.status === "BOOKED" && k.containerNo === no; })[0];
+    if (open) throw new Error(no + " is already booked" + (clientKey_(open.client) === clientKey_(s.name) ? " (see below)." : "."));
+    if (ydRows_().some(function(r) { return r.status === "IN" && r.containerNo === no; })) throw new Error(no + " is in the yard already.");
+    var sh = ownSheet_(CY_BOOK_SHEET, CY_BOOK_HEADERS), row = CY_BOOK_HEADERS.map(function() { return ""; }), id = "BK" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase();
+    row[CBK["BOOK ID"]] = id; row[CBK["BOOKED AT"]] = new Date(); row[CBK["CLIENT"]] = txt_(up_(s.name), 120); row[CBK["CONTAINER NO."]] = no; row[CBK["SIZE"]] = size;
+    row[CBK["TYPE"]] = ydType_(p.type); row[CBK["SHIPPING LINE"]] = txt_(up_(p.line), 60); row[CBK["LOAD"]] = load; row[CBK["WEIGHT"]] = ydWeight_(p.weight);
+    row[CBK["DG"]] = /^DG$/i.test(clean_(p.dg)) ? "DG" : "NDG"; row[CBK["SEAL NO."]] = seal; row[CBK["TRUCKING"]] = txt_(up_(p.trucking), 80); row[CBK["DRIVER"]] = txt_(p.driver, 80);
+    row[CBK["LICENSE"]] = txt_(up_(p.license), 40); row[CBK["PLATE"]] = plate; row[CBK["ETA"]] = eta || ""; row[CBK["STATUS"]] = "BOOKED"; row[CBK["BOOKED BY"]] = txt_(s.email || s.name, 120);
+    row[CBK["UPDATED AT"]] = new Date(); row[CBK["REMARKS"]] = txt_(p.remarks, 200);
+    sh.appendRow(row);
+    return id;
+  });
+  try { logBoard_(s.name, "CY BOOKING", no + " · " + res); } catch (e) {}
+  return shipperCyBookings(token, no + " is booked. The checker of the yard will see it on arrival.");
+}
+function shipperCyCancel(token, id) {
+  var s = cyBookSes_(token);
+  withLock_(function() {
+    var k = cyBookRows_().filter(function(x) { return x.id === clean_(id) && clientKey_(x.client) === clientKey_(s.name); })[0];
+    if (!k) throw new Error("This booking is no longer on the list.");
+    if (k.status !== "BOOKED") throw new Error(k.containerNo + " is in the yard already: it cannot be cancelled here.");
+    cyBookMark_(k.id, "CANCELLED", "");
+  });
+  return shipperCyBookings(token, "The booking is cancelled.");
+}
+// The Incoming list of the dashboard: with CY_IN_LATEST_ONLY, the trips started whose latest status goes to TCSI
+function ydIncoming_(y) { return y.inLatestOnly ? y.arriving.filter(function(x) { return !/^D:/.test(x.trip || ""); }) : y.arriving.concat(y.report); }
+// The time of Date in / Date out is when the checker presses Save (MANU 2026-12-17: "date and time at timestamp").
+// Date in / Date out with the two lists (CY_SELECT_ONLY): p = { kind, at, note, photos, sealIntact, containerNo (IN) or id (OUT), plate }.
+// The container must be on the Incoming list (IN) or in the yard (OUT), the plate on the list of plates; every other detail is taken from there.
+function ydSelected_(token, p) {
+  var y = boardYard(token), kind = up_(p.kind), plate = normPlate_(p.plate), q = { kind: kind, dash: true, picked: true, at: "", note: p.note, photos: p.photos, sealIntact: p.sealIntact,
+    seal: up_(p.seal).replace(/[^A-Z0-9-]/g, "").slice(0, 30), sealPhoto: /^https:\/\/drive\.google\.com\/[^\s"<>]+$/.test(clean_(p.sealPhoto)) ? clean_(p.sealPhoto) : "" };      // at "": the time of Save (MANU "date and time at timestamp"); seal: read from the photo (boardYardSeal)
+  if (kind === "IN") {
+    var no = normKey_(p.containerNo), e = ydIncoming_(y).filter(function(x) { return x.containerNo === no; })[0];
+    if (!e) throw new Error("Choose the container from the Incoming list.");
+    var own = e.plate && normPlate_(e.plate) === plate && e.cyBook;      // the truck the CY client booked with
+    var pl = own ? { plate: up_(e.plate), driver: e.driver, license: e.license } : ydPlateOf_(plate, { plate: e.plate, driver: e.driver });
+    if (!pl) throw new Error("Choose the plate no. from the list.");
+    return Object.assign(q, { containerNo: no, trip: e.trip || "", size: e.sizeRaw || e.size || "", type: e.type || "", load: e.load || "", weight: e.weight || "", dg: e.dg || "",
+      seal: q.seal || e.seal || "", line: e.line || "", trucking: own ? e.trucking : TALA_TRUCKING_NAME, driver: pl.driver, license: pl.license, plate: pl.plate, bookClient: e.cyBook ? e.client : "" });
+  }
+  var r = y.inYard.filter(function(x) { return x.id === clean_(p.id); })[0];
+  if (!r) throw new Error("Choose the container from the Outgoing list.");
+  var pl2 = ydPlateOf_(plate, r.booked ? { plate: r.booked.plate, driver: r.booked.driver } : null);
+  if (!pl2) throw new Error("Choose the plate no. from the list.");
+  return Object.assign(q, { id: r.id, trip: r.booked ? r.booked.trip : "", trucking: TALA_TRUCKING_NAME, driver: pl2.driver, license: pl2.license, plate: pl2.plate,
+    destination: r.dest || "", booking: r.bookingAt || "" });
+}
 // A lift confirmed by the checker. p = { kind: IN | OUT, at ("yyyy-MM-ddTHH:mm", Manila; empty = now), note;
 //   IN: containerNo, size, trip (the trip or "D:"+dispatch id that brought it, "" when typed by hand), force (the number is right even if its check digit is not);
 //   OUT: id (the row of the container), trip (the trip that takes it out, "" when none) }
@@ -4755,6 +4939,8 @@ function boardYardLift(token, p) {
   var ctx = needOfficeCtx_(token, "yard");
   if (!CY_ON) throw new Error("The container yard is turned off (CY_ON in Code.gs).");
   p = p || {};
+  // update 82: only the container no. and the plate no. come from the checker; the rest is taken from the lists of the screen, the time is now
+  if (p.dash && CY_DASH && CY_SELECT_ONLY) p = ydSelected_(token, p);
   var kind = up_(p.kind), note = txt_(p.note, 200), now = Date.now(), at = clean_(p.at) ? zoneDate_(p.at) : new Date(now);
   if (kind !== "IN" && kind !== "OUT") throw new Error("Choose lift-off or lift-on.");
   if (!at) throw new Error("Type the date and the time of the lift.");
@@ -4768,13 +4954,14 @@ function boardYardLift(token, p) {
   if (has("weight") && clean_(p.weight) && ydWeight_(p.weight) === "") throw new Error("Type the weight in tons, like 4 or 23.5.");
   var photoLinks = "";
   if (dash && p.photos && p.photos.length) photoLinks = ydPhotos_(p.photos, "CY_" + normKey_(p.containerNo || p.id) + "_" + kind);
+  if (dash && p.sealPhoto) photoLinks = [p.sealPhoto, photoLinks].filter(Boolean).join("\n");      // update 82: the photo of the seal is kept with the others
   if (kind === "IN") {
     var no = normKey_(p.containerNo), size = ydSize_(p.size);
-    if (!/^[A-Z]{4}\d{7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits (like MSKU1234565).");
-    if (containerCheck_(no) && !p.force) throw new Error("The last digit of " + no + " (the check digit) does not match. Look at the number again, or tick \"The number is right\".");
-    if (!size) throw new Error("Choose the size of " + no + ": 20 or 40.");
+    if (!/^[A-Z]{4}\d{6,7}$/.test(no) || (!p.picked && !/^[A-Z]{4}\d{7}$/.test(no))) throw new Error("Type the container number: 4 letters and 7 digits (like MSKU1234565).");
+    if (!p.picked && containerCheck_(no) && !p.force) throw new Error("The last digit of " + no + " (the check digit) does not match. Look at the number again, or tick \"The number is right\".");
+    if (!size && !p.picked) throw new Error("Choose the size of " + no + ": 20 or 40.");
     var load = ydLoad_(p.load);
-    if (dash && !load) throw new Error("Choose the status of " + no + ": Empty or Loaded.");
+    if (dash && !load && !p.picked) throw new Error("Choose the status of " + no + ": Empty or Loaded.");
     var disp = null;
     if (trip) dispatchList_(3000).forEach(function(d) { if (d.id === trip.replace(/^D:/, "") && /^D:/.test(trip) || (d.tripId && d.tripId === trip)) disp = d; });
     var w = ydWhoseFn_()(disp, no, disp ? finalDrop_({ tripType: disp.tripType, drop: disp.drop, emptyReturnTo: disp.emptyReturnTo }) : "");
@@ -4785,14 +4972,16 @@ function boardYardLift(token, p) {
       for (var i = 0; i < CY_HEADERS.length; i++) row.push("");
       row[CYC["CY ID"]] = id; row[CYC["CONTAINER NO."]] = no; row[CYC["SIZE"]] = size; row[CYC["SHIPPING LINE"]] = txt_(w.line || (disp ? disp.shippingLine : ""), 60);
       row[CYC["BROKER"]] = txt_(w.broker, 120); row[CYC["CLIENT"]] = txt_(w.client, 120); row[CYC["STATUS"]] = "IN"; row[CYC["IN AT"]] = at; row[CYC["IN BY"]] = ctx.name;
-      row[CYC["IN TRIP"]] = trip; row[CYC["IN NOTE"]] = note; row[CYC["RATES"]] = rates.set ? JSON.stringify(rates[size]) : ""; row[CYC["UPDATED AT"]] = new Date(now);
+      row[CYC["IN TRIP"]] = trip; row[CYC["IN NOTE"]] = note; row[CYC["RATES"]] = rates.set ? JSON.stringify(rates[size || "20"]) : ""; row[CYC["UPDATED AT"]] = new Date(now);
       if (dash) {
         row[CYC["SIZE"]] = ydSizeRaw_(p.size) || size; row[CYC["TYPE"]] = ydType_(p.type); row[CYC["LOAD"]] = load; row[CYC["WEIGHT"]] = ydWeight_(p.weight);
         row[CYC["DG"]] = /^(DG|NDG)$/.test(up_(p.dg)) ? up_(p.dg) : ""; row[CYC["IN TRUCKING"]] = txt_(up_(p.trucking), 80); row[CYC["IN DRIVER"]] = txt_(p.driver, 80);
         row[CYC["IN LICENSE"]] = txt_(up_(p.license), 40); row[CYC["IN PLATE"]] = plateIn; row[CYC["SEAL"]] = load === "LOADED" ? txt_(sealT, 30) : ""; row[CYC["IN PHOTOS"]] = photoLinks;
         if (clean_(p.line)) row[CYC["SHIPPING LINE"]] = txt_(up_(p.line), 60);
+        if (clean_(p.bookClient)) row[CYC["CLIENT"]] = txt_(up_(p.bookClient), 120);      // update 82: a booking of a CY client
       }
       sh.appendRow(row);
+      if (/^B:/.test(trip)) cyBookMark_(trip.slice(2), "IN", id);
       return { ok: true, id: id, message: no + " is in the yard (lift-off " + when_(at) + ")." };
     });
     logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed"));
@@ -4841,6 +5030,7 @@ function boardYardUndo(token, id) {
       return { ok: true, message: "The lift-on of " + r.containerNo + " is taken back: it is in the yard again.", what: "lift-on", no: r.containerNo };
     }
     set("STATUS", "CANCELLED"); set("UPDATED AT", new Date());
+    if (/^B:/.test(r.inTrip)) cyBookMark_(r.inTrip.slice(2), "BOOKED", "");      // update 82: the booking waits on Incoming again
     return { ok: true, message: "The lift-off of " + r.containerNo + " is taken back.", what: "lift-off", no: r.containerNo };
   });
   logBoard_(ctx.name, "CY UNDO", res.no + " · " + res.what);
@@ -5855,6 +6045,76 @@ function blDate_(s) {
   return y + "-" + ("0" + mo).slice(-2) + "-" + ("0" + d).slice(-2);
 }
 
+// update 82: the tab CY bookings of 2C Shipper. Sent to the page as it is written here (trackPage_); never run on the server.
+function cyBookJs_() {
+  var K = null, KT = null, KMSG = "", BOX = null;
+  var kem = function(er, d) { return String(er && er.message || d).split("\n")[0].replace(/^.*?Error: /, ""); };
+  function loadK() {
+    if (KT) return; KT = 1;
+    google.script.run.withSuccessHandler(function(r) { KT = null; K = r; K._t = Date.now(); if (BOX) kDraw(); })
+      .withFailureHandler(function(e) { KT = null; if (BOX) BOX.innerHTML = '<div class="msg">' + esc(kem(e, "Your bookings could not be read just now.")) + '</div>'; }).shipperCyBookings(TOK);
+  }
+  window.cyBookView = function(box) { BOX = box; if (!K || Date.now() - K._t > 60000) { if (!K) box.innerHTML = '<div class="msg">Reading your bookings…</div>'; loadK(); if (!K) return; } kDraw(); };
+  var _sfk = signForm;
+  signForm = function(t) { K = null; KMSG = ""; _sfk(t); };
+  function kDraw() {
+    var h = KMSG || K.message ? '<div class="okm" role="status">' + esc(KMSG || K.message) + '</div>' : "";
+    K.message = ""; KMSG = "";
+    h += '<div class="c"><div class="r">Book each container you bring into the container yard (' + esc(K.yard) + '). The checker sees your booking and records the Date in when it arrives.</div>' +
+      '<button type="button" class="act" id="kAdd">Book a container</button></div>';
+    h += K.list.length ? K.list.map(function(k, i) {
+      var pill = k.status === "BOOKED" ? ["BOOKED", "s0"] : k.status === "IN" ? ["IN THE YARD", "s5"] : ["CANCELLED", "s0"];
+      return '<div class="c"><div class="top"><span class="no">' + esc(k.containerNo) + '</span><span class="sz">' + esc([k.size, k.type].filter(Boolean).join(" ")) + '</span><span class="pill ' + pill[1] + '">' + pill[0] + '</span></div>' +
+        '<div class="r">' + esc([k.load, k.weight ? k.weight + " tons" : "", k.dg, k.line].filter(Boolean).join(" · ")) + (k.seal ? ' · seal ' + esc(k.seal) : '') + '</div>' +
+        '<div class="r">' + esc([k.trucking, k.driver, k.plate].filter(Boolean).join(" · ")) + '</div>' +
+        '<div class="r">Booked ' + esc(k.bookedAt) + (k.eta ? ' · arrives ' + esc(k.eta) : '') + '</div>' +
+        (k.status === "BOOKED" ? '<button type="button" class="act sec" data-kx="' + i + '">Cancel the booking</button>' : '') + '</div>';
+    }).join("") : '<div class="msg">No booking yet.</div>';
+    BOX.innerHTML = h;
+  }
+  function kForm() {
+    var o = function(v, l) { return '<option value="' + esc(v) + '">' + esc(l) + '</option>'; };
+    var f = function(id, lab, ph, extra) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" type="text" autocomplete="off"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '>'; };
+    var shut = sheet("Book a container", '<h2>Book a container</h2>' +
+      f("kNo", "Container no.", "e.g. MSKU1234565", ' maxlength="13" style="text-transform:uppercase"') +
+      '<label for="kSize">Size</label><select id="kSize">' + o("", "Choose…") + o("20", "20") + o("40", "40") + o("45", "45") + '</select>' +
+      '<label for="kType">Type</label><select id="kType">' + o("", "—") + K.types.map(function(t) { return o(t, t); }).join("") + '</select>' +
+      f("kLine", "Shipping line", "e.g. WANHAI", ' maxlength="60" style="text-transform:uppercase"') +
+      '<label for="kLoad">Empty or loaded</label><select id="kLoad">' + o("", "Choose…") + o("EMPTY", "EMPTY") + o("LOADED", "LOADED") + '</select>' +
+      f("kWt", "Weight (tons)", "e.g. 4", ' inputmode="decimal" maxlength="6"') +
+      '<label for="kDg">DG</label><select id="kDg">' + o("NDG", "NDG") + o("DG", "DG (dangerous goods)") + '</select>' +
+      '<div id="kSealBox" hidden>' + f("kSeal", "Seal no.", "e.g. HWB10000", ' maxlength="30" style="text-transform:uppercase"') + '</div>' +
+      f("kTruck", "Trucking", "e.g. MD GULAPA TRUCKING", ' maxlength="80"') + f("kDrv", "Driver", "Name of the driver", ' maxlength="80"') +
+      f("kLic", "License no. of the driver", "e.g. N04-12-1234567", ' maxlength="40" style="text-transform:uppercase"') + f("kPlate", "Plate no.", "e.g. ABS1923", ' maxlength="12" style="text-transform:uppercase"') +
+      '<label for="kEta">Arrives (date and time)</label><input id="kEta" type="datetime-local">' + f("kRem", "Remarks (optional)", "", ' maxlength="200"') +
+      '<label class="whc" id="kForceBox" hidden><input type="checkbox" id="kForce"> The number is right (it was checked on the container itself)</label>' +
+      '<button type="button" class="go" id="kGo">Book</button><div class="er" id="kErr" role="alert"></div>');
+    $("kLoad").onchange = function() { $("kSealBox").hidden = this.value !== "LOADED"; };
+    $("kGo").onclick = function() {
+      var v = function(id) { return $(id).value.trim(); };
+      var p = { containerNo: v("kNo"), size: v("kSize"), type: v("kType"), line: v("kLine"), load: v("kLoad"), weight: v("kWt"), dg: v("kDg"), seal: v("kSeal"), trucking: v("kTruck"),
+        driver: v("kDrv"), license: v("kLic"), plate: v("kPlate"), eta: v("kEta"), remarks: v("kRem"), force: $("kForce").checked };
+      if (!p.containerNo) { $("kErr").textContent = "Type the container number."; return; }
+      if (!p.size) { $("kErr").textContent = "Choose the size."; return; }
+      if (!p.load) { $("kErr").textContent = "Choose Empty or Loaded."; return; }
+      $("kGo").disabled = true; $("kErr").textContent = "Booking…";
+      google.script.run.withSuccessHandler(function(r) { shut(); K = r; K._t = Date.now(); kDraw(); })
+        .withFailureHandler(function(e) { $("kGo").disabled = false; var m = kem(e, "Could not book."); $("kErr").textContent = m; if (/check digit/.test(m)) $("kForceBox").hidden = false; }).shipperCyBook(TOK, p);
+    };
+    $("kNo").focus();
+  }
+  document.addEventListener("click", function(e) {
+    var t = e.target.closest ? e.target.closest("#bk button") : null;
+    if (!t || !K) return;
+    if (t.id === "kAdd") return kForm();
+    if (t.hasAttribute("data-kx")) {
+      var k = K.list[+t.getAttribute("data-kx")];
+      if (t.getAttribute("data-sure") !== "1") { t.setAttribute("data-sure", "1"); t.textContent = "Press again to cancel"; return; }
+      t.disabled = true;
+      google.script.run.withSuccessHandler(function(r) { K = r; K._t = Date.now(); kDraw(); }).withFailureHandler(function(er) { t.disabled = false; KMSG = kem(er, "Could not cancel."); kDraw(); }).shipperCyCancel(TOK, k.id);
+    }
+  });
+}
 // update 75: the Shipments tab of 2C Broker. Sent to the page as it is written here (trackPage_); never run on the server.
 function brokerShipJs_() {
   var BS = null, BT = null, BF = "all", BQ = "", BMSG = "", BOX = null;
@@ -6146,9 +6406,10 @@ function trackPage_(key, as, opt) {
     (SIGN && BROKER_TEMP_OK && bOn ? '<div id="tmpNote" class="tmpn" role="status" hidden>You signed in with the temporary password of the 2C calculator. Please choose your own password in the 2C calculator portal.</div>' : '') +
     (SIGN ? '<div id="pwOk" class="okm" role="status" hidden></div>' : '') +
     // update 73: the tabs of a client signed in (2C Shipper): Containers, Warehouses, Users
-    (SIGN && cOn && (whOn_() || PORTAL_TEAM) ? '<nav id="stabs" class="tabs" role="tablist" aria-label="Your account" hidden><button type="button" data-s="c" class="on">Containers</button>' +
+    (SIGN && cOn && (whOn_() || PORTAL_TEAM || cyBookOn_()) ? '<nav id="stabs" class="tabs" role="tablist" aria-label="Your account" hidden><button type="button" data-s="c" class="on">Containers</button>' +
+      (cyBookOn_() ? '<button type="button" data-s="k">CY bookings</button>' : '') +      // update 82
       (whOn_() ? '<button type="button" data-s="w">Warehouses</button>' : '') + (PORTAL_TEAM ? '<button type="button" data-s="u">Users</button>' : '') + '</nav><div id="sfl" hidden></div>' +
-      '<div id="wh"' + (whOn_() ? ' data-on="1"' : '') + ' hidden></div><div id="tm" hidden></div>' : '') +
+      '<div id="wh"' + (whOn_() ? ' data-on="1"' : '') + ' hidden></div><div id="tm" hidden></div><div id="bk" hidden></div>' : '') +
     (BAON ? '<nav id="tabs" class="tabs" role="tablist" aria-label="Your account" hidden>' + (bsOn_() ? '<button type="button" data-t="s">Shipments</button>' : '') + '<button type="button" data-t="c" class="on">Containers</button><button type="button" data-t="b">Billing</button>' +
       '<button type="button" data-t="y">CY charges</button><button type="button" data-t="w">E-wallet</button>' + (PORTAL_TEAM ? '<button type="button" data-t="u">Users</button>' : '') + '</nav><div id="acct" hidden></div>' : '') +
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
@@ -6200,7 +6461,8 @@ function trackPage_(key, as, opt) {
     '$("bGo").onclick=signIn;$("bP").addEventListener("keydown",function(e){if(e.key==="Enter")signIn()});' +
     '$("out").onclick=function(){var t=TOK;TOK="";D=null;clearTimeout(T);try{localStorage.removeItem(TK)}catch(x){}if(t)google.script.run.withFailureHandler(function(){}).brokerSignOut(t);signForm("")};' +
     '<\/script>' + (SIGN ? '<script>' + TRACK_ACCT_JS + '<\/script><script>(' + portalPageJs_.toString() + ')();<\/script>' : '') +
-    (BAON && bsOn_() ? '<script>(' + brokerShipJs_.toString() + ')();<\/script>' : '') + '</body></html>';
+    (BAON && bsOn_() ? '<script>(' + brokerShipJs_.toString() + ')();<\/script>' : '') +
+    (SIGN && cOn && cyBookOn_() ? '<script>(' + cyBookJs_.toString() + ')();<\/script>' : '') + '</body></html>';
 }
 
 /* ------------------------------------------------------------------ */
