@@ -6012,7 +6012,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Users: the links of the four apps, and the screens of each office account
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(links.length===4 && /2C Driver, for drivers.*2CPORTAL\/driver\//.test(links[0]) && /2C Board.*2CPORTAL\/board\//.test(links[1]) && /2C Broker, for brokers.*2CPORTAL\/broker\//.test(links[2]) && /2C Shipper, for clients.*2CPORTAL\/shipper\//.test(links[3]),
+    ok(links.length===5 && /2C Driver, for drivers.*2CPORTAL\/driver\//.test(links[0]) && /2C Board.*2CPORTAL\/board\//.test(links[1]) && /2C Checker.*2CPORTAL\/checker\//.test(links[2]) && /2C Broker, for brokers.*2CPORTAL\/broker\//.test(links[3]) && /2C Shipper, for clients.*2CPORTAL\/shipper\//.test(links[4]),      // update 86: 2C Checker too
+      
        'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
     const prow = '#usList tr[data-k="office|planner1"]';
     ok(/screens of its account type/.test(await st(prow)) && await s.isVisible(prow+' .us-scr-btn') && /Screens/.test(await st('#usLead')), 'each office account says whose screens it has, with a Screens button');
@@ -6854,6 +6855,32 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('.modal button:has-text("Close")').catch(()=>s.evaluate(()=>closeModal()));
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c85.close(); }
+  // ================= December 18 (step 86): the 2C Checker link on the Users screen =================
+  console.log("— December 18 (step 86): Users: the 2C Checker link, and the checker's row gets it");
+  { const c86 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1366,height:900}, timezoneId:'Asia/Manila' }); await clockBack(c86);
+    await c86.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; });
+    const s = await c86.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.evaluate(()=>{ setupPortal(); CY_ON=true; USERS_ON=true; APP_LINKS_GITHUB=true;
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','carlo.checker@example.com','Checker Carlo','','']); CacheService.getScriptCache().remove('2c_office_roles_v1'); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.evaluate(()=>go('users')); await s.waitForSelector('#usList table'); await s.waitForSelector('#usLinks [data-copy="checker"]');
+    const lk = (await s.textContent('#usLinks')).replace(/\s+/g,' '), row = (await s.textContent('#usList tr:has-text("Checker Carlo")')).replace(/\s+/g,' ');
+    ok(/2C Checker, for the CY checker.*2CPORTAL\/checker\//.test(lk) && /CHECKER APP/.test(row) && /a checker 2C Checker/.test(await s.textContent('#usLinksSub')), 'Users: the links of the apps include 2C Checker, and the checker\'s row says CHECKER APP: ' + row.slice(0,120));
+    await s.fill('#usList tr:has-text("Checker Carlo") .us-mail','carlo.checker@example.com');
+    await s.click('#usList tr:has-text("Checker Carlo") .us-send');
+    await s.waitForFunction(()=>/The\s2C\sChecker\slink\swas\semailed/.test(document.body.textContent), null, {timeout:15000}).catch(()=>{});
+    const sent = await s.textContent('#usList tr:has-text("Checker Carlo")').catch(()=>'') + ' ' + await s.textContent('#toasts').catch(()=>'');
+    ok(/The\s2C\sChecker\slink\swas\semailed/.test(sent) && /Sent .* to carlo\.checker@example\.com/.test(sent), 'Email link on the checker\'s row: "The 2C Checker link was emailed"');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.setViewportSize({width:1366,height:1400});
+    await s.evaluate(()=>{ const r=[...document.querySelectorAll('#usList tr')].find(x=>/Checker Carlo/.test(x.textContent)); r.scrollIntoView({block:'start'}); scrollBy(0,-60); });
+    await s.screenshot({path:'shots/b227-users-checker-link.png'});
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c86.close(); }
   console.log('— December 18 (step 87): Shipments without the Trip budget column; the booking date & time typed in a column of its own');
   { const c87 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c87);
     await c87.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__budgetBlock=true; window.__step87=true; });

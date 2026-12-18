@@ -7009,7 +7009,7 @@ function renderUsers() {
   var withMail = function(list) { return list.filter(function(u) { return u.email; }).length; };
   $("usTiles").innerHTML = '<div class="tile"><b>' + d.office.length + '</b>Office accounts</div><div class="tile"><b>' + d.drivers.length + '</b>Drivers</div>' +
     '<div class="tile"><b>' + noMail + '</b>Without an email address</div>' + (d.quota >= 0 ? '<div class="tile"><b>' + d.quota + '</b>Emails that can still be sent today</div>' : '');
-  $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, and everyone else the link of this board. No password is in the email.' +
+  $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, a checker the link of 2C Checker, and everyone else the link of this board. No password is in the email.' +
     (d.screens && d.screens.can ? ' "Screens" chooses which screens of this board an office account may open.' : '');
   $("usBulk").hidden = false;
   $("usAllDrivers").textContent = "Email the link to all drivers (" + withMail(d.drivers) + ")";
@@ -7030,7 +7030,7 @@ function renderUsers() {
     var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account) + (d.screens ? ' · <span class="us-scr-tag">' + (u.screens ? '<b>' + u.screens.length + ' screen' + (u.screens.length === 1 ? '' : 's') + ' chosen</b>' : 'screens of its account type') + '</span>' : '')
       : esc(u.idNo || "No id-number") + ' · ' + esc(u.plate || "no tractor") + ' · ' + (u.lastLogin ? 'last log-in ' + esc(u.lastLogin) : 'has not logged in yet');
     return '<tr data-k="' + esc(k) + '"><td><b>' + (u.kind === "driver" ? who(u.name) : esc(u.name)) + '</b><span class="muted">' + under + '</span></td>' +
-      '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
+      '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : u.app === "checker" && d.links.checker ? '<span class="pill warn">CHECKER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
       '<td><input class="us-mail" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@example.com" aria-label="Email address of ' + esc(u.name) + '" value="' + esc(v) + '">' +
       '<span class="muted us-from">' + (u.email ? esc(US_FROM[u.from] || "") : "No email address yet") + '</span></td>' +
       '<td class="nw"><button class="btn sm plain us-save"' + (t && t !== u.email ? '' : ' hidden') + '>Save</button> <button class="btn sm us-send"' + (US.run ? ' disabled' : '') + '>Email link</button>' +
@@ -7042,15 +7042,15 @@ function renderUsers() {
     var i = tr.querySelector(".us-mail"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {}
   });
   $("usLinksCard").hidden = false;
-  var US_APPS = { driver: "2C Driver, for drivers", office: "2C Board, for the office", broker: "2C Broker, for brokers", shipper: "2C Shipper, for clients" };      // update 73: their GitHub pages
-  $("usLinksSub").textContent = "A driver is sent the first one, everyone in the office the second one. Brokers and clients sign in on their own apps." + (d.links.github ? " Each link opens the app on its GitHub page, where it can be installed." : "") + " You can also copy a link and send it yourself, for example in Viber.";
-  $("usLinks").innerHTML = d.links.driver ? ["driver", "office", "broker", "shipper"].filter(function(t) { return !!d.links[t]; }).map(function(t) {
+  var US_APPS = { driver: "2C Driver, for drivers", office: "2C Board, for the office", broker: "2C Broker, for brokers", shipper: "2C Shipper, for clients", checker: "2C Checker, for the CY checker" };      // update 73; 86: 2C Checker: their GitHub pages
+  $("usLinksSub").textContent = "A driver is sent the first one, everyone in the office the second one" + (d.links.checker ? ", a checker 2C Checker" : "") + ". Brokers and clients sign in on their own apps." + (d.links.github ? " Each link opens the app on its GitHub page, where it can be installed." : "") + " You can also copy a link and send it yourself, for example in Viber.";
+  $("usLinks").innerHTML = d.links.driver ? ["driver", "office", "checker", "broker", "shipper"].filter(function(t) { return !!d.links[t]; }).map(function(t) {
     return '<div class="us-link"><div class="grow"><b>' + US_APPS[t] + '</b><span class="muted">' + esc(d.links[t]) + '</span></div>' +
       '<button class="btn sm plain" data-copy="' + t + '">Copy</button></div>';
   }).join("") : '<div class="empty">The links are known once the web app is deployed.</div>';
   Array.prototype.forEach.call($("usLinks").querySelectorAll("[data-copy]"), function(b) {
     b.onclick = async function() {
-      var t = b.getAttribute("data-copy"), url = d.links[t], name = { driver: "2C Driver", office: "2C Board", broker: "2C Broker", shipper: "2C Shipper" }[t] || "App";
+      var t = b.getAttribute("data-copy"), url = d.links[t], name = { driver: "2C Driver", office: "2C Board", broker: "2C Broker", shipper: "2C Shipper", checker: "2C Checker" }[t] || "App";
       try { await navigator.clipboard.writeText(url); toast(name + " link copied."); } catch (e) { prompt("Copy the " + name.toLowerCase() + " link:", url); }
     };
   });
