@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 85;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 86;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 86, date: "Dec 18, 2026",
+    o: ["Users: the links of the apps include 2C Checker. A Checker account's row says CHECKER APP, and Email link sends it the 2C Checker link instead of the board's."],
+    d: [] },
   { v: 85, date: "Dec 18, 2026",
     o: ["2C Checker: the CY checker has an app of its own (…/2CPORTAL/checker/, installable like 2C Driver). It opens on the checker's dashboard of the Container yard, Incoming and Outgoing, with nothing of the office board around it.",
         "A Checker account that logs in on 2C Portal is taken to 2C Checker. Office accounts with the yard right may use 2C Checker too; other office accounts are told to use 2C Board."],
@@ -4243,7 +4246,7 @@ function usersList_() {
     else if (isEmail_(r.email)) { e = clean_(r.email); from = "USERNAME tab"; }
     else if (isEmail_(r.user)) { e = clean_(r.user); from = "the username"; }
     else if (mpMail) { e = mpMail; from = "MANPOWER"; }
-    return { kind: "office", id: r.user, name: r.nick || r.user, user: r.user, account: r.accounts.join(" + ") || "No account type", email: e, from: from };
+    return { kind: "office", id: r.user, name: r.nick || r.user, user: r.user, account: r.accounts.join(" + ") || "No account type", email: e, from: from, app: userApp_(r) };
   });
   var drivers = mp.people.filter(function(p) { return DRIVER_POSITION_RE.test(p.position) && (!p.status || /^active$/i.test(p.status)); }).map(function(p) {
     return { kind: "driver", id: p.name, name: p.name, idNo: p.idNo, plate: plateFor_(p.name, m) || "", email: isEmail_(p.email) ? clean_(p.email) : "", from: isEmail_(p.email) ? "MANPOWER" : "",
@@ -4251,6 +4254,13 @@ function usersList_() {
   });
   var az = function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; };
   return { office: office.sort(az), drivers: drivers.sort(az) };
+}
+// update 86 (MANU: "add the checker portal link on the user tab"): a checker and nothing else gets the 2C Checker link, every other office account the board's
+function userApp_(r) {
+  if (!CHECKER_APP || !CY_ON) return "board";
+  var pm = [];
+  try { pm = permsFor_(r.accounts || [], r.user || ""); } catch (e) { pm = []; }
+  return pm.indexOf("yard") > -1 && pm.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
 function mailQuota_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return -1; } }
 function boardUsers(token) {
@@ -4311,8 +4321,10 @@ function boardUserEmail(token, p) {
 // APP_LINKS_GITHUB and APP_PAGES_BASE, their GitHub pages (each opens the web app in a page that can be installed); else the web app itself.
 function appLinks_() {
   var url = appUrl_(), base = /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") : "";
-  if (APP_LINKS_GITHUB && base) return { driver: base + "driver/", office: base + "board/", broker: base + "broker/", shipper: base + "shipper/", github: true };
-  return { driver: url, office: url ? url + "?page=board" : "", broker: url ? url + "?page=track&as=broker" : "", shipper: url ? url + "?page=track&as=shipper" : "", github: false };
+  var o = APP_LINKS_GITHUB && base ? { driver: base + "driver/", office: base + "board/", broker: base + "broker/", shipper: base + "shipper/", github: true }
+    : { driver: url, office: url ? url + "?page=board" : "", broker: url ? url + "?page=track&as=broker" : "", shipper: url ? url + "?page=track&as=shipper" : "", github: false };
+  if (CHECKER_APP) o.checker = o.github ? base + "checker/" : url ? url + "?page=checker" : "";      // update 86: 2C Checker
+  return o;
 }
 function linkMail_(u, url) {
   var office = propGet_("OFFICE_NAME") || "2C Dispatch", phone = propGet_("OFFICE_PHONE") || "";
@@ -4325,6 +4337,12 @@ function linkMail_(u, url) {
     "- Nakalimutan ang password? Sabihin sa opisina para ma-reset.\n\n" +
     "Para madaling mabuksan ulit: sa Chrome, pindutin ang tatlong tuldok sa itaas at piliin ang \"Add to Home screen\".\n\n" +
     office + (phone ? " · " + phone : "") };
+  if (u.app === "checker") return { subject: "2C Checker: your link", body:      // update 86
+    "Hello " + u.name + ",\n\n" +
+    "This is the link of 2C Checker, the app of the CY checker:\n" + url + "\n\n" +
+    "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
+    "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
+    office + (phone ? " · " + phone : "") };
   return { subject: "2C Office Board: your link", body:
     "Hello " + u.name + ",\n\n" +
     "This is the link of the 2C Office Board:\n" + url + "\n\n" +
@@ -4335,7 +4353,7 @@ function linkMail_(u, url) {
 function boardUserSendLink(token, p) {
   var ctx = needOfficeCtx_(token, "users");
   if (!USERS_ON) throw new Error("The Users screen is switched off (USERS_ON in Code.gs).");
-  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : links.office;
+  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : links.office;
   if (!to) throw new Error("There is no email address for " + u.name + ". Type one in the row first.");
   if (!isEmail_(to)) throw new Error("This does not look like an email address: " + to.slice(0, 60));
   if (!url) throw new Error("The link of the portal is known only after the web app is deployed.");
@@ -4350,7 +4368,7 @@ function boardUserSendLink(token, p) {
   try { MailApp.sendEmail(to, m.subject, m.body); }
   catch (e) { throw new Error("The email to " + to + " could not be sent: " + (e && e.message || e)); }
   if (LINK_MAIL_MINUTES > 0) { try { cache.put(ck, "1", Math.round(LINK_MAIL_MINUTES * 60)); } catch (e2) {} }
-  var what = u.kind === "driver" ? "driver app" : "office board";
+  var what = u.kind === "driver" ? "driver app" : url === links.checker ? "2C Checker" : "office board";
   logBoard_(ctx.name, "LINK EMAILED", u.name + " · " + what + " link · " + to);
   return { ok: true, to: to, saved: saved, what: what, at: fmt_(new Date(), "h:mm a"), quota: mailQuota_(), message: "The " + what + " link was emailed to " + u.name + " (" + to + ")." };
 }
