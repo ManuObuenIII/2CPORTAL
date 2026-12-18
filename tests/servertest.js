@@ -9486,7 +9486,7 @@ console.log('— December 18 (step 85): 2C Checker, the checker\'s own app');
   const U=tab('USERNAME'); if(!U.rows.some(x=>x[0]==='checker1')) U.rows.push(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']);
   if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
   const pc=doGet({parameter:{page:'checker'}});
-  ok(APP_BUILD===85 && APP_CHANGES[0].v===85 && CHECKER_APP===true && pc.file==='Board' && pc.title==='2C Checker' && pc.meta['apple-mobile-web-app-title']==='2C Checker' && /icons\/2c-checker-192\.png$/.test(pc.favicon),
+  ok(APP_BUILD>=85 && APP_CHANGES.some(c=>c.v===85) && CHECKER_APP===true && pc.file==='Board' && pc.title==='2C Checker' && pc.meta['apple-mobile-web-app-title']==='2C Checker' && /icons\/2c-checker-192\.png$/.test(pc.favicon),
      '…/exec?page=checker: the board page named 2C Checker, with its own icon');
   let r=portalSignIn('checker1','test-pass-6','checker');
   ok(r.here===true && r.app==='checker' && r.r.token && r.r.perms.indexOf('yard')>-1, 'a checker logs in on 2C Checker');
@@ -9503,6 +9503,19 @@ console.log('— December 18 (step 85): 2C Checker, the checker\'s own app');
   CHECKER_APP=false;
   ok(doGet({parameter:{page:'checker'}}).title==='2C Driver' && portalSignIn('checker1','test-pass-6','login').app==='board', 'CHECKER_APP = false: no 2C Checker, the checker opens the board as before');
   CHECKER_APP=true; CY_ON=K.on; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 18 (step 86): the 2C Checker link on the Users screen');
+{ const K={ on:CY_ON, us:USERS_ON }; CY_ON=true; USERS_ON=true; delete __cache['2c_office_roles_v1'];
+  const adm=officeLogin('dispatch','test-pass-1');
+  const u=boardUsers(adm.token), ck=u.office.find(x=>x.user==='checker1'), dp=u.office.find(x=>x.user==='dispatch');
+  ok(APP_BUILD===86 && APP_CHANGES[0].v===86 && /(\/checker\/|page=checker)$/.test(u.links.checker) && ck && ck.app==='checker' && dp.app==='board',
+     'Users: the links include 2C Checker; the Checker account is marked for 2C Checker, dispatch for the board: ' + u.links.checker);
+  const n=__mail.length, r=boardUserSendLink(adm.token,{kind:'office',id:'checker1',email:'carlo.checker@example.com'}), m=__mail[n];
+  ok(r.ok && r.what==='2C Checker' && m && m.to==='carlo.checker@example.com' && m.subj==='2C Checker: your link' && m.body.indexOf('\n'+u.links.checker+'\n')>-1 && m.body.indexOf('board/')<0 && !/test-pass/.test(m.body),
+     'Email link to a checker sends the 2C Checker link, no password: ' + r.message);
+  CHECKER_APP=false;
+  ok(!boardUsers(adm.token).links.checker && boardUsers(adm.token).office.find(x=>x.user==='checker1').app==='board', 'CHECKER_APP = false: no 2C Checker link, the checker gets the board as before');
+  CHECKER_APP=true; CY_ON=K.on; USERS_ON=K.us; delete __cache['2c_office_roles_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
