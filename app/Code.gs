@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 85;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 87;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 87, date: "Dec 18, 2026",
+    o: ["Shipments: the Trip budget column is removed from the list of containers that wait. The budget still comes from the rate matrix and shows on the Dispatch form, on Fleet and with the trip. A container whose movement is not in the rate matrix keeps its tag NOT IN THE RATE MATRIX, now under Movement.",
+        "Shipments: a new column Booking date & time. Press Set booking (or Change) in the row of a container, type the date and, when there is one, the time, and save. Accounts that dispatch and the encoder can type it; With a tractor has the same button.",
+        "A booking typed on Shipments shows on the Dispatch form, with the dispatched trip and on the checker's Outgoing list. It comes before the booking of the Outgoing tab of the Movements sheet; Take the booking off brings the one of the tab back."],
+    d: [] },
   { v: 85, date: "Dec 18, 2026",
     o: ["2C Checker: the CY checker has an app of its own (…/2CPORTAL/checker/, installable like 2C Driver). It opens on the checker's dashboard of the Container yard, Incoming and Outgoing, with nothing of the office board around it.",
         "A Checker account that logs in on 2C Portal is taken to 2C Checker. Office accounts with the yard right may use 2C Checker too; other office accounts are told to use 2C Board."],
@@ -803,7 +808,8 @@ var SHIP_SHEET = "SHIPMENTS";
 var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "DESTINATION", "CONSIGNEE", "CLIENT", "LCT", "REPORT OF",
   "STATUS", "PLATE", "DRIVER", "DISPATCH ID", "ASSIGNED AT", "ASSIGNED BY", "ADDED BY", "FILE", "UPDATED AT", "TRIP",
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
-  "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT"];
+  "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
+  "BOOKING AT", "BOOKING BY", "BOOKING SET AT"];      // update 87: the booking date & time typed on Shipments
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Shipments screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -821,6 +827,18 @@ var SHIP_BUDGET_MAX = 200000;       // one container: more than this is taken fo
 // "Set budget", no container is held back for a budget (SHIP_BUDGET_REQUIRED does not count), and dispatch adds more with Send budget.
 // A budget that was set on Shipments before stays the budget of that container. false = the encoder sets it, as in updates 55 to 69.
 var SHIP_BUDGET_PREFILL = true;
+// Update 87 (MANU, December 18: "remove trip budget column, add also booking date and time that can be encoded").
+// SHIP_BUDGET_COLUMN: false = the list of Shipments has no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_PREFILL): nothing
+// is set there. The budget still shows on the Dispatch form, Fleet, Disbursements and the trip. With SHIP_BUDGET_PREFILL false the encoder sets the
+// budget in that column, so it stays whatever this says. true = the column as in updates 70 to 86.
+var SHIP_BUDGET_COLUMN = false;
+// SHIP_BOOKING_EDIT: true = the office types the booking date & time of a container on Shipments (an account that dispatches, or one that sets
+// budgets: the encoder). It is kept in the tab SHIPMENTS (BOOKING AT, BOOKING BY, BOOKING SET AT) and shows wherever the booking of the Outgoing tab
+// of the Movements sheet shows: Shipments, the Dispatch form, the dispatched trips, the checker's Outgoing list. A typed booking comes before the
+// one of the Outgoing tab; taking it off brings the one of the tab back. false = only the Outgoing tab, as before.
+var SHIP_BOOKING_EDIT = true;
+var SHIP_BOOKING_BACK_DAYS = 60;          // a booking day further back than this, or further ahead than the next line, is taken for a typing mistake
+var SHIP_BOOKING_AHEAD_DAYS = 366;
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
 var TRACK_ON = true;
@@ -4842,7 +4860,7 @@ function ydCharges_(r, cur) {
 function ydWhoseFn_() {
   var clients = BILLING_ON ? clientRows_() : [], shipsOf = {}, byNo = {};
   try { shipRows_(4000).forEach(function(q) { if (q.dispatchId) (shipsOf[q.dispatchId] = shipsOf[q.dispatchId] || []).push(q); byNo[q.containerNo] = q; }); } catch (e) {}
-  return function(d, no, drop) {
+  var fn = function(d, no, drop) {
     var ships = (d ? shipsOf[d.id] || [] : []).slice(), q0 = byNo[normKey_(no)], client = d && d.client ? up_(d.client) : "", broker = "";
     if (q0 && ships.indexOf(q0) < 0) ships.push(q0);
     if (!client && drop) { var c = clientMatch_(clients, drop); if (c) client = up_(c.name); }
@@ -4851,6 +4869,8 @@ function ydWhoseFn_() {
     return { client: client, broker: broker, line: q0 ? up_(q0.line) : "", size: q0 ? ydSize_(q0.size) : "",
       sizeRaw: q0 ? ydSizeRaw_(q0.size) : "", type: q0 ? ydType_(String(q0.size).replace(/^\s*\d+\s*/, "")) : "", weight: q0 ? ydWeight_(q0.weight) : "", load: q0 ? ydLoad_(q0.kind) : "" };
   };
+  fn.shipOf = function(no) { return byNo[normKey_(no)] || null; };      // update 87: the newest row of a container on Shipments
+  return fn;
 }
 // The trips of the last CY_DAYS that bring a container to the yard (into: the final drop is the yard) or take one out (outOf: the pick-up is the
 // yard), one entry for each container. Trips started (their latest status) and dispatches not started yet.
@@ -4947,7 +4967,8 @@ function boardYard(token) {
       var ob = null;
       try { ob = outOf_(r.containerNo); } catch (e) {}
       o.dest = (b && up_(b.drop)) || r.destination || "";
-      o.bookingAt = (ob && ob.booking) || r.booking || "";
+      var sq = whose.shipOf ? whose.shipOf(r.containerNo) : null;      // update 87: the booking typed on Shipments comes first
+      o.bookingAt = (sq && /^(AVAILABLE|ASSIGNED)$/.test(sq.status) && shipBooking_(sq)) || (ob && ob.booking) || r.booking || "";
     }
     if (wal) { var wb = wal[clientKey_(r.broker)], wx = wb ? wb.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null; o.stopped = !!(wx && !wx.covered); }
     return o;
@@ -13741,9 +13762,63 @@ function shipRows_(max) {
       source: /^(INCOMING|BROKER)$/.test(up_(v[SHC["SOURCE"]])) ? up_(v[SHC["SOURCE"]]) : "", port: clean_(v[SHC["PORT"]]), storage: v[SHC["STORAGE VALIDITY"]] || "", demurrage: v[SHC["DEMURRAGE"]] || "",
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
       outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
-      budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "" });
+      budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
+      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "" });
   });
   return out;
+}
+// Update 87: the booking date & time typed on Shipments. The cell BOOKING AT holds a date; one typed into the tab by hand as "2026-12-20 14:30"
+// counts too. Anything else, or a tab of the version before → "" (none typed).
+function shipBookCell_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? "" : v;
+  if (v === "" || v === null || v === undefined) return "";
+  var d = shipDate_(v);
+  return d instanceof Date && !isNaN(d.getTime()) ? d : "";
+}
+// The typed booking of a shipment as the screens show it: "Dec 20, 2:30 PM", or "Dec 20" when no time was typed (kept as midnight), "" = none.
+// The same words as the booking of the Outgoing tab (outBooking_).
+function shipBooking_(s) {
+  var d = SHIP_BOOKING_EDIT && s && s.bookingAt instanceof Date ? s.bookingAt : null;
+  if (!d) return "";
+  return fmt_(d, "HH:mm") === "00:00" ? fmt_(d, "MMM d") : fmt_(d, "MMM d, h:mm a");
+}
+/* The office types the booking date & time of a container on Shipments, changes it or takes it off.
+   p = { id: shipment id, day: "2026-12-20", time: "14:30" ("" = the day only), clear: true = take the typed booking off }
+   A container that waits, is sent or is on the way can be set; one that is done or off the list cannot. Who: dispatch, or the right "budget". */
+function boardShipBooking(token, p) {
+  screenNeed_(token, "ship");
+  var ctx = needOfficeCtx_(token);
+  if (ctx.perms.indexOf("dispatch") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!SHIPMENTS_ON) throw new Error("The Shipments screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Shipments (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
+  p = p || {};
+  var id = clean_(p.id), clear = p.clear === true, at = "";
+  if (!id) throw new Error("Choose the container.");
+  if (!clear) {
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(p.day)), tm = clean_(p.time) === "" ? ["", "0", "0"] : /^(\d{1,2}):(\d{2})$/.exec(clean_(p.time));
+    if (!dm) throw new Error("Choose the booking date.");
+    if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the booking time as hours and minutes, or leave it empty.");
+    at = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+    if (isNaN(at.getTime()) || at.getMonth() !== +dm[2] - 1 || at.getDate() !== +dm[3]) throw new Error("That booking date does not exist. Check the day.");
+    var off = (at.getTime() - Date.now()) / 86400000;
+    if (off < -SHIP_BOOKING_BACK_DAYS - 1) throw new Error("That booking date is more than " + SHIP_BOOKING_BACK_DAYS + " days ago. Check the year and the month.");
+    if (off > SHIP_BOOKING_AHEAD_DAYS) throw new Error("That booking date is more than a year from now. Check the year and the month.");
+  }
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st === "DONE") throw new Error(x.containerNo + " is already done. Its booking is not changed any more.");
+    if (clear && !(x.bookingAt instanceof Date)) return { no: x.containerNo, was: "", none: true };
+    var was = shipBooking_(x), sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490");      // a tab of the version before gets its three new columns here
+    shipSet_(sh, x.row, { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() });
+    x.bookingAt = at;
+    return { no: x.containerNo, was: was, now: shipBooking_(x), tab: clear ? ((outOf_(x.containerNo) || {}).booking || "") : "" };
+  });
+  if (res.none) return { ok: true, booking: "", message: res.no + " has no typed booking to take off." };
+  logBoard_(ctx.name, clear ? "BOOKING TAKEN OFF" : "BOOKING SET", res.no + (clear ? (res.was ? " · was " + res.was : "") : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "")));
+  return { ok: true, booking: clear ? res.tab : res.now,
+    message: clear ? "The typed booking of " + res.no + " was taken off." + (res.tab ? " It shows the booking of the Outgoing tab again: " + res.tab + "." : "")
+      : "Booking of " + res.no + ": " + res.now + "." };
 }
 // A cell that holds a set amount → the amount; an empty cell, or one from a tab of the version before → "" (not set)
 function setMoney_(v) { if (v === "" || v === null || v === undefined) return ""; var n = num_(v); return n === "" || !(n >= 0) ? "" : r2_(n); }
@@ -13937,8 +14012,9 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "",
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]) });
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
-    var og = outOf_(x.containerNo);
+    var og = outOf_(x.containerNo), bk = shipBooking_(x);
     if (og) { out[out.length - 1].daysStored = og.days; out[out.length - 1].booking = og.booking; }
+    if (bk) out[out.length - 1].booking = bk;      // update 87: the booking typed on Shipments comes first
   });
   out.sort(function(a, b) { return (a.lctMs || a.storageMs || 9e15) - (b.lctMs || b.storageMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
   return { n: out.length, list: out.slice(0, SHIP_MAX_ROWS) };
@@ -13953,7 +14029,8 @@ function dispatchCargo_(d, ships) {
   if (!nos.length) nos = [""];
   return nos.map(function(no) {
     var x = no ? (ships || []).filter(function(q) { return q.containerNo === no; })[0] : null, og = no ? outOf_(no) : null;
-    var more = function(c) { if (og) { c.days = og.days; c.booking = og.booking; } return c; };      // what the Outgoing tab of the Movements sheet says
+    var bk = x ? shipBooking_(x) : "";      // update 87: the booking typed on Shipments comes first
+    var more = function(c) { if (og) { c.days = og.days; c.booking = og.booking; } if (bk) c.booking = bk; return c; };      // what the Outgoing tab of the Movements sheet says
     if (!x) return more({ containerNo: no, size: d.size, kind: empty ? "EMPTY" : "LOADED", line: d.shippingLine || "", source: "" });
     return more({ containerNo: no, size: x.size || d.size, kind: x.kind, line: x.line || d.shippingLine || "", source: x.source,
       lct: when_(x.lct), late: ms(x.lct) > 0 && ms(x.lct) < now, storage: day_(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage),
@@ -14408,6 +14485,10 @@ function boardShipmentsRo_(token) {
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
+    if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Shipments comes first; the form opens with its day and time
+      base.bookingTab = base.booking || ""; base.booking = shipBooking_(s); base.bookingTyped = true; base.bookingBy = s.bookingBy;
+      base.bookingDay = fmt_(s.bookingAt, "yyyy-MM-dd"); base.bookingTime = fmt_(s.bookingAt, "HH:mm") === "00:00" ? "" : fmt_(s.bookingAt, "HH:mm");
+    }
     if (state === "AVAILABLE") {
       var t = shipTrip_(s, m);
       counts[s.kind]++;
@@ -14449,7 +14530,8 @@ function boardShipmentsRo_(token) {
   });
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
-    budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX }, canDispatch: canD,
+    budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
+    bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };

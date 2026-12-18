@@ -94,3 +94,6 @@ if (!window.__step77) { FAST_SAVE = false; KEEP_SECS = 0; }
 //   __step84     update step 84 (December 18): a form shows "✓ Naipasa" / "✓ Submitted" at once and is saved in the background (FAST_FORMS: the driver app's forms,
 //                the board's Dispatch form). Each tab read once per request (READ_ONCE) stays on for every check: mock.js compares each read from memory with the sheet.
 if (!window.__step84) { FAST_FORMS = false; }
+//   __step87     update step 87 (December 18): the list of Shipments has no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_COLUMN false),
+//                and the booking date & time is typed there, in a column of its own (SHIP_BOOKING_EDIT). Older checks read the list cell by cell.
+if (!window.__step87) { SHIP_BUDGET_COLUMN = true; SHIP_BOOKING_EDIT = false; }

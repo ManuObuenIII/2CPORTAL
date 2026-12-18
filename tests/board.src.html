@@ -450,6 +450,7 @@
     .us-scr-g label.def::after { content:"·"; color:#94a3b8; } .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
+    .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
     #dpPills { margin:4px 0 12px; }
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
@@ -1907,7 +1908,7 @@ var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
 function uiBusy(d) { uiBusyN = Math.max(0, uiBusyN + d); document.documentElement.classList.toggle("busy", uiBusyN > 0); }
 /* update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): a save that was clicked and takes longer
    than a moment shows "✓ Submitted · saving in the background…" at once, and "✓ Saved" when the portal answered. A refusal shows its reason as before. */
-var SAVE_FN = /^board(Set\w*|\w*(Dispatch|CA|Withdrawal|Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget))$/;
+var SAVE_FN = /^board(Set\w*|\w*(Dispatch|CA|Withdrawal|Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget|ShipBooking))$/;
 var SAVE_CHIP = { n: 0, t: 0 };
 function saveChip(d, ok) {
   var c = $("saveChip");
@@ -2316,7 +2317,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 85;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 87;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7542,12 +7543,14 @@ function renderShip() {
   var inc = d.incoming || null;
   var bud = d.budget && d.budget.on ? d.budget : null, canBud = !!(bud && bud.can), canD = d.canDispatch !== false;      // the trip budget the encoder sets per container
   var pre = !!(bud && bud.prefill);      // update 70: the rate matrix gives it, no Set budget
+  var budCol = !!bud && bud.column !== false;      // update 87: no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_COLUMN)
+  var bkEdit = d.bookingEdit === true;      // update 87: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
   $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
-  $("spBudSeg").hidden = !bud || pre; $("spBudBar").hidden = !(canBud || (bud && pre)); $("spBudMany").hidden = pre;
+  $("spBudSeg").hidden = !bud || pre; $("spBudBar").hidden = !(canBud || (bud && pre && budCol)); $("spBudMany").hidden = pre;
   if (!bud || pre) SP.bud = "ALL";
   Array.prototype.forEach.call($("spBudSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-b") === SP.bud); });
   $("spReport").textContent = d.report ? (d.report.of || d.report.file || "") + (d.report.at ? " · uploaded " + d.report.at + (d.report.by ? " by " + d.report.by : "") : "") : "No report uploaded yet";
@@ -7620,7 +7623,7 @@ function renderShip() {
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (bud ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
@@ -7638,14 +7641,15 @@ function renderShip() {
     else if (incoming) mv = '<div>from <b>' + esc(x.pickup || "—") + '</b></div>' + about;
     else mv = '<div>' + esc(x.tripLabel) + '</div><div class="muted">to ' + esc(x.drop || "—") + '</div>';
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
+    if (bud && pre && !budCol && x.noRate) mv += '<div><span class="pill warn sp-norate" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span></div>';
     var tag = empty ? '<span class="pill EMPTY">Outgoing</span><div class="sp-way">Tala → Destination</div>'
       : incoming ? '<span class="pill LOADED">Incoming</span><div class="sp-way">Port → Tala</div>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
     when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
-    if (x.booking) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
+    if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td>' + (empty ? 'Empty' : 'Loaded') + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + '</td><td class="sp-mv">' + mv + '</td>' +
       '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b></td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
-      '<td class="nw">' + when + '</td>' + (bud ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="nw">' + when + '</td>' + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
@@ -7660,10 +7664,11 @@ function renderShip() {
     : '<b>Days stored</b> and the <b>booking</b> are read from the tab ' + tabName + ' of the Movements sheet, by the container number. It lists ' + og.n + (og.n === 1 ? ' container' : ' containers') +
       (og.empties ? ': ' + og.hit + ' of the ' + og.empties + (og.empties === 1 ? ' empty that waits here.' : ' empties that wait here.') : '.') +
       (og.miss.length ? ' The tab has no heading ' + esc(og.miss.join(", ")) + '.' : '') + (og.twice ? ' ' + og.twice + (og.twice === 1 ? ' container stands' : ' containers stand') + ' twice in it: the first row counts.' : '') +
-      ' <a target="_blank" rel="noopener" href="' + esc(og.url) + '">Open the tab</a>';
+      ' <a target="_blank" rel="noopener" href="' + esc(og.url) + '">Open the tab</a>' + (bkEdit ? ' A booking typed on this screen shows instead of the one of the tab.' : '');
   // the trip budget: one container, or the ticked ones
   var byId = function(id) { return d.available.concat(d.assigned).filter(function(x) { return x.id === id; })[0]; };
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
+  Array.prototype.forEach.call($("spList").querySelectorAll("[data-book]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-book")); if (x) shipBookForm(x); }; });
   Array.prototype.forEach.call($("spList").querySelectorAll("input[data-pick]"), function(b) { b.onchange = function() { if (b.checked) SP.picked[b.getAttribute("data-pick")] = true; else delete SP.picked[b.getAttribute("data-pick")]; renderShip(); }; });
   if ($("spPickAll")) $("spPickAll").onchange = function() { var on = this.checked; shown.forEach(function(x) { if (on) SP.picked[x.id] = true; else delete SP.picked[x.id]; }); renderShip(); };
   $("spBudMany").onclick = function() { var l = d.available.filter(function(x) { return SP.picked[x.id]; }); if (l.length) shipBudget(l); };
@@ -7682,12 +7687,13 @@ function renderShip() {
       (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
       '<td class="nw sp-trc"><b>' + esc(x.plate) + '</b>' + (x.chassis ? '<div class="sp-chs">Chassis ' + esc(x.chassis) + '</div>' : '') + '<div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
-      '<td class="nw sp-bkc">' + (x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
+      '<td class="nw sp-bkc">' + (bkEdit ? bookCell(x, true) : x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
       '<td><span class="pill ' + (x.state === "RUNNING" ? "info" : "warn") + '">' + (x.state === "RUNNING" ? "ON THE WAY" : "SENT TO THE DRIVER") + '</span>' + (x.outAt ? '<div class="muted">out of the port ' + esc(x.outAt) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' +
       '<td class="nw">' + (x.state === "ASSIGNED" && canD ? '<button class="btn sm ghost" data-back="' + esc(x.id) + '">Take back</button>' : '') + '</td></tr>';
   }).join("") + '</table>' : '<div class="empty">No shipment is with a tractor right now.</div>';
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
+  Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-book]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-book")); if (x) shipBookForm(x); }; });
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-back]"), function(b) {
     b.onclick = async function() {
       if (!pressTwice(b, "Press again to take back")) return;
@@ -7724,6 +7730,42 @@ function budCell(x, edit) {
   return budSet(x) ? '<span class="pill ok sp-bud">BUDGETED</span><div class="sp-bamt"><b>' + esc(peso(x.budget)) + '</b></div>' + (x.fixed > 0 ? '<div class="muted">fixed expenses ' + esc(peso(x.fixed)) + '</div>' : '') +
       (x.budgetBy ? '<div class="muted sp-bby">' + esc(x.budgetBy) + (x.budgetAt ? ' · ' + esc(x.budgetAt) : '') + '</div>' : '') + (edit ? '<button class="btn sm plain" data-bud="' + esc(x.id) + '">Change</button>' : '')
     : '<span class="pill warn sp-bud">NO BUDGET</span>' + (edit ? '<div><button class="btn sm" data-bud="' + esc(x.id) + '">Set budget</button></div>' : '');
+}
+// Update 87: the booking date & time of a container, in a column of its own. The office types it (shipBookForm); while none is typed, the booking of
+// the Outgoing tab of the Movements sheet shows, and says so.
+function bookCell(x, edit) {
+  var has = !!x.booking;
+  return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div><div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
+    (edit ? '<button class="btn sm plain" data-book="' + esc(x.id) + '">' + (has ? 'Change' : 'Set booking') + '</button>' : '');
+}
+// The window: the booking date, and the time when there is one. A typed booking comes before the one of the Outgoing tab; taking it off brings that one back.
+function shipBookForm(x) {
+  var typed = !!x.bookingTyped, tabSays = typed ? (x.bookingTab || "") : (x.booking || "");
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>📅 Booking date &amp; time</b><div class="muted" id="bkWho">' +
+      esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + " · " + (x.kind === "EMPTY" ? "Outgoing" : "Incoming") + (x.line ? " · " + esc(x.line) : "") + '</div></div><button class="btn sm plain" id="bkClose">Close</button></div>' +
+    '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
+    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
+    '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
+      : 'It shows on Shipments, on the Dispatch form and with the dispatched trip.') + '</p>' +
+    '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="bkMsg"></span>' + (typed ? '<button class="btn sm plain" id="bkOff">Take the booking off</button>' : '') + '<button class="btn" id="bkSave">' + (typed ? 'Save the change' : 'Save') + '</button></div>');
+  var send = async function(b, p) {
+    b.disabled = true; el.querySelector("#bkMsg").textContent = "Saving…";
+    try { var r = await call("boardShipBooking", B.token, p); toast(r.message); closeModal(); await shipChanged(); }
+    catch (e) { el.querySelector("#bkMsg").textContent = ""; b.disabled = false; fail(e); }
+  };
+  el.querySelector("#bkClose").onclick = closeModal;
+  el.querySelector("#bkSave").onclick = function() {
+    var day = el.querySelector("#bkDay").value, time = el.querySelector("#bkTime").value;
+    if (!day) { el.querySelector("#bkMsg").textContent = "Choose the booking date."; el.querySelector("#bkDay").focus(); return; }
+    send(this, { id: x.id, day: day, time: time });
+  };
+  ["bkDay", "bkTime"].forEach(function(id) {
+    el.querySelector("#" + id).onkeydown = function(e) { if (e.key === "Enter") el.querySelector("#bkSave").click(); };
+    el.querySelector("#" + id).oninput = function() { el.querySelector("#bkMsg").textContent = ""; };
+  });
+  var off = el.querySelector("#bkOff");
+  if (off) off.onclick = function() { if (!pressTwice(off, "Press again to take it off")) return; send(off, { id: x.id, clear: true }); };
+  el.querySelector("#bkDay").focus();
 }
 // The window of the encoder: the trip budget of one container, or the same budget for the ticked ones
 function shipBudget(list) {
