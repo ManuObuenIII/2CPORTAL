@@ -6974,6 +6974,40 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(new RegExp('Booking date & time: '+C.w3+', 7:45 AM').test(dRow), 'the dispatched trip says the typed booking: ' + (dRow.match(/Booking date & time: [^·]{0,24}/)||[''])[0]);
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c87.close(); }
+  // ================= December 18 (step 88): no money on 2C Checker; LOW BALANCE when the e-wallet is short =================
+  console.log("— December 18 (step 88): 2C Checker shows no charges, even to an Admin; a container whose e-wallet is short is marked LOW BALANCE, no Date out");
+  { const c88 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c88);
+    await c88.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; });
+    const s = await c88.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html') + '?page=checker'); await s.waitForSelector('#loginView:not([hidden])');
+    const N = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true; WALLET_ON=true; BOOKING_STOP=true; CY_IN_LATEST_ONLY=false;
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); U.appendRow(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']);
+      CacheService.getScriptCache().remove('2c_office_roles_v1');
+      const hr=officeLogin('hr1','test-pass-3').token, ck=officeLogin('checker1','test-pass-6').token, cl=boardClientLogin(hr,{action:'ADD',email:'wallet.client@example.com',client:'WALLET CLIENT'});
+      clientNewPassword('wallet.client@example.com',cl.temp,'WalletCl#2026');
+      const tok=brokerSignIn('wallet.client@example.com','WalletCl#2026','shipper').token;
+      let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; } const t='TRLU880001'; let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); const N=t+(sum%11%10);
+      shipperCyBook(tok,{containerNo:N,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+      boardCyRatesSet(hr,{'20':{FIRST:'1000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'},'40':{FIRST:'1500',STORAGE:'250',LOLO:'1200',CONTROL:'300',BOOKING:'250'}});
+      boardYardLift(ck,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
+      return N; });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    const m = await s.evaluate(()=>({ money: YD.data.money, inCard: document.getElementById('cyInCard').hidden, br: document.getElementById('cyBrCard').hidden, rates: document.getElementById('cyRatesCard').hidden, peso: /₱/.test(document.querySelector('[data-tab="yard"]').innerText) }));
+    ok(m.money===false && m.inCard && m.br && m.rates && !m.peso, 'an Admin (who handles money) on 2C Checker: no charges, no CY charges of the brokers, no rate matrix, no ₱ anywhere: ' + JSON.stringify(m));
+    await s.click('#cyDashCard [data-cyt="out"]'); await s.waitForSelector('#cyDash .cy-stop');
+    ok(/LOW BALANCE/.test(await s.textContent('#cyDash')) && /TRLU8800012/.test(await s.textContent('#cyDash')), 'Outgoing: the container is still listed, marked LOW BALANCE');
+    await s.click('#cyDash [data-cyk^="dout:"]'); await s.waitForFunction(()=>/Low balance/.test(document.getElementById('toasts').textContent));
+    ok(!(await s.$('#ydGo')) && !/₱/.test(await s.textContent('#toasts')), 'pressing it: "Low balance", no Date out form, no amount');
+    await s.screenshot({path:'shots/b228-checker-not-cleared.png'});
+    await s.evaluate(()=>{ boardWalletDeposit(officeLogin('hr1','test-pass-3').token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}); return loadCyard(); });
+    await s.waitForFunction(()=>YD.data && !YD.busy && !document.querySelector('#cyDash .cy-stop'));
+    ok(true, 'the office records a deposit under the client: the mark goes');
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c88.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

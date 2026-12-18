@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 87;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 88;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 88, date: "Dec 18, 2026",
+    o: ["2C Checker shows no money: no charges, no CY charges of the brokers and no CY rate matrix, whatever the account (an Admin who opens 2C Checker too). On the board, the Container yard of a checker says nothing of charges either.",
+        "Date out is refused for a container whose broker, or whose client when it has no broker, does not have enough in the e-wallet for its CY charges. The container stays on the checker's Outgoing list, marked LOW BALANCE, without amounts.",
+        "A client without a broker has an e-wallet too: the office records its deposits on Portal accounts under the client's name."],
+    d: [] },
   { v: 87, date: "Dec 18, 2026",
     o: ["Shipments: the Trip budget column is removed from the list of containers that wait. The budget still comes from the rate matrix and shows on the Dispatch form, on Fleet and with the trip. A container whose movement is not in the rate matrix keeps its tag NOT IN THE RATE MATRIX, now under Movement.",
         "Shipments: a new column Booking date & time. Press Set booking (or Change) in the row of a container, type the date and, when there is one, the time, and save. Accounts that dispatch and the encoder can type it; With a tractor has the same button.",
@@ -1031,6 +1036,7 @@ var CY_CHARGES = [
    its charges. Clients sign in with an email and a password the office gives them, and choose their own at the first sign-in. */
 var BROKER_ACCOUNT = true;                // a signed-in broker sees Billing, CY charges and E-wallet; false → the containers only, as before
 var WALLET_ON = true;                     // the e-wallet: deposits sent by the broker and confirmed by the office; the CY charges are paid from it
+var OUT_NEEDS_WALLET = true;              // update 88: the checker's Date out (lift-on) is refused too while the e-wallet does not cover the container (false: only trips are stopped, as before)
 var BOOKING_STOP = true;                  // a trip from the yard with a container is not sent while its broker's e-wallet does not cover its CY charges
 var CLIENT_LOGIN = true;                  // clients sign in on the tracking page with the email and password the office gives them
 var BROKER_TEMP_OK = true;                // update 67: a broker still on the temporary password of the calculator signs in, with a reminder; false → refused (before)
@@ -4934,12 +4940,13 @@ function ydUndoOk_(ctx, r) {
   return ctx.perms.indexOf("yard") > -1 && by === ctx.name && !!r.updatedAt && Date.now() - r.updatedAt.getTime() <= CY_UNDO_MINUTES * 60000;
 }
 // The Container yard screen: arriving, in the yard, on the yard report, out of the yard; with the charges and the matrix for an account that handles money
-function boardYard(token) {
+function boardYard(token, p) {
   screenNeed_(token, "yard");      // update 73: the screens an Admin chose
   var ctx = officeCtx_(token);
   if (!CY_ON) throw new Error("The container yard is turned off (CY_ON in Code.gs).");
   if (!ydSeen_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
-  var money = ctx.perms.indexOf("money") > -1, now = new Date(), since = now.getTime() - CY_DAYS * 86400000;
+  // update 88 (MANU: "checker do not need to see charges"): 2C Checker asks with p.checker and gets no money, whatever the account
+  var money = ctx.perms.indexOf("money") > -1 && !(p && p.checker && CHECKER_APP), now = new Date(), since = now.getTime() - CY_DAYS * 86400000;
   var rows = ydRows_().filter(function(r) { return r.status !== "CANCELLED"; }), rates = ydRates_(), trips = ydTrips_(since), whose = ydWhoseFn_();
   var inNow = {}, plain = function(x) { return { trip: x.trip, plate: x.plate, words: x.words, stage: x.stage }; };
   var wal = BOOKING_STOP && WALLET_ON ? wallets_(payRows_(), rows, rates) : null;      // update 66: a container its broker's e-wallet does not cover cannot leave
@@ -4988,7 +4995,7 @@ function boardYard(token) {
       var sq = whose.shipOf ? whose.shipOf(r.containerNo) : null;      // update 87: the booking typed on Shipments comes first
       o.bookingAt = (sq && /^(AVAILABLE|ASSIGNED)$/.test(sq.status) && shipBooking_(sq)) || (ob && ob.booking) || r.booking || "";
     }
-    if (wal) { var wb = wal[clientKey_(r.broker)], wx = wb ? wb.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null; o.stopped = !!(wx && !wx.covered); }
+    if (wal) { var wb = wal[clientKey_(ydPayer_(r))], wx = wb ? wb.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null; o.stopped = !!(wx && !wx.covered); }
     return o;
   });
   var out = rows.filter(function(r) { return r.status === "OUT" && ms_(r.outAt) >= since; }).sort(function(a, b) { return ms_(b.outAt) - ms_(a.outAt); }).slice(0, 300).map(view);
@@ -5005,7 +5012,7 @@ function boardYard(token) {
   } catch (e) {}
   var res = { ok: true, at: when_(now), now: ydLocal_(now), yard: clean_(YARD_SHORT) || TALA_YARD_NAME, days: CY_DAYS, backDays: CY_BACKDATE_DAYS,
     canLift: ctx.perms.indexOf("yard") > -1, money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
-    dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX,
+    dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX, outWallet: !!(OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON),
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
     selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
     counts: { arriving: arriving.length, dropped: arriving.filter(function(x) { return !!x.dropped; }).length, inYard: inYard.length, booked: inYard.filter(function(x) { return !!x.booked; }).length, out: out.length, report: report.length } };
@@ -5186,6 +5193,11 @@ function boardYardLift(token, p) {
     if (!r || r.status !== "IN") throw new Error("This container is no longer in the yard list. Refresh and look again.");
     if (r.inAt && at.getTime() < r.inAt.getTime()) throw new Error("The lift-on cannot be before the lift-off (" + when_(r.inAt) + ").");
     if (dash && r.load === "LOADED" && (r.seal || sealT) && !intact) throw new Error("Is the seal of " + r.containerNo + " intact? Choose Yes or No.");
+    if (OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON && clientKey_(ydPayer_(r))) {      // update 88: not enough in the e-wallet, no Date out
+      var wl = wallets_(payRows_(), ydRows_(), ydRates_()), wb2 = wl[clientKey_(ydPayer_(r))], wx2 = wb2 ? wb2.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null;
+      if (wx2 && !wx2.covered) throw new Error("Low balance: the e-wallet of " + wb2.broker + " does not cover the CY charges of " + r.containerNo +
+        ", so it cannot be loaded out. The office must confirm a deposit first" + (ctx.perms.indexOf("money") > -1 ? " (balance " + pesoText_(wb2.balance) + ", charges " + pesoText_(wx2.ch.total) + ")" : "") + ".");
+    }
     var rates = r.rates || (function() { var c = ydRates_(); return c.set ? c[r.size || "20"] : null; })();
     var done = Object.assign({}, r, { outAt: at, rates: rates }), ch = ydCharges_(done, null), sh = ownSheet_(CY_SHEET, CY_HEADERS);
     var set = function(h, v) { sh.getRange(r.row, CYC[h] + 1).setValue(v); };
@@ -5274,6 +5286,9 @@ function payRows_() {
 }
 // The e-wallet of each broker (by clientKey_ of the name): the deposits confirmed, the CY charges of its containers lifted on (paid from it), the
 // balance; its containers in the yard, the oldest first, each covered or not by what the balance has left after the ones before it
+// update 88 (MANU: "client/broker with not enough balance on ewallet cannot be allowed to load outgoing container"): whose e-wallet pays the CY
+// charges of a container: its broker, else its client (a client that books its own containers)
+function ydPayer_(r) { return clientKey_(r && r.broker) ? r.broker : (r && r.client) || ""; }
 function wallets_(pays, cyRows, rates) {
   var w = {}, get = function(name) { var k = clientKey_(name); return w[k] = w[k] || { key: k, broker: up_(name), deposits: 0, pending: 0, charged: 0, balance: 0, running: 0, inYard: [], out: [], stopped: 0 }; };
   pays.forEach(function(p) {
@@ -5282,8 +5297,8 @@ function wallets_(pays, cyRows, rates) {
     if (p.status === "CONFIRMED") b.deposits = r2_(b.deposits + p.amount); else if (p.status === "PENDING") b.pending = r2_(b.pending + p.amount);
   });
   (cyRows || []).forEach(function(r) {
-    if (r.status === "CANCELLED" || !clientKey_(r.broker)) return;
-    var b = get(r.broker), ch = ydCharges_(r, rates);
+    if (r.status === "CANCELLED" || !clientKey_(ydPayer_(r))) return;
+    var b = get(ydPayer_(r)), ch = ydCharges_(r, rates);
     if (r.status === "OUT") { if (ch.total > 0) { b.charged = r2_(b.charged + ch.total); b.out.push({ r: r, ch: ch }); } }
     else b.inYard.push({ r: r, ch: ch });
   });
@@ -5305,11 +5320,11 @@ function bookStop_(nos, pickup) {
   if (!BOOKING_STOP || !WALLET_ON || !CY_ON || !isTala_(pickup)) return;
   var want = (nos || []).map(normKey_).filter(Boolean);
   if (!want.length) return;
-  var rows = ydRows_(), mine = rows.filter(function(r) { return r.status === "IN" && want.indexOf(r.containerNo) > -1 && clientKey_(r.broker); });
+  var rows = ydRows_(), mine = rows.filter(function(r) { return r.status === "IN" && want.indexOf(r.containerNo) > -1 && clientKey_(ydPayer_(r)); });
   if (!mine.length) return;
   var w = wallets_(payRows_(), rows, ydRates_());
   mine.forEach(function(r) {
-    var b = w[clientKey_(r.broker)], x = b ? b.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null;
+    var b = w[clientKey_(ydPayer_(r))], x = b ? b.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null;
     if (x && !x.covered) throw new Error("Booking stopped: the e-wallet of " + b.broker + " has " + pesoText_(b.balance) + ", and the CY charges of " + r.containerNo + " are " +
       pesoText_(x.ch.total) + " so far" + (b.inYard.length > 1 ? " (the containers that went in first are covered first)" : "") +
       ". The container cannot leave the yard until the broker deposits, or the office records a deposit on Portal accounts.");

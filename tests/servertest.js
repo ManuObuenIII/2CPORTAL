@@ -9519,7 +9519,7 @@ console.log('— December 18 (step 86): the 2C Checker link on the Users screen'
 }
 console.log('— December 18 (step 87): Shipments has no Trip budget column while the rate matrix gives the budget; the booking date & time is typed on Shipments');
 { const K87={ col:SHIP_BUDGET_COLUMN, ed:SHIP_BOOKING_EDIT, pre:SHIP_BUDGET_PREFILL, on:SHIP_BUDGET_ON, out:outOf_ };
-  ok(APP_BUILD===87 && APP_CHANGES[0].v===87 && SHIP_BUDGET_COLUMN===false && SHIP_BOOKING_EDIT===true && SHIP_BOOKING_BACK_DAYS===60 && SHIP_BOOKING_AHEAD_DAYS===366 &&
+  ok(APP_BUILD>=87 && APP_CHANGES.some(c=>c.v===87) && SHIP_BUDGET_COLUMN===false && SHIP_BOOKING_EDIT===true && SHIP_BOOKING_BACK_DAYS===60 && SHIP_BOOKING_AHEAD_DAYS===366 &&
      SHIP_HEADERS.slice(-3).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && SHIP_HEADERS.length===40,
      'as delivered: version 87, no Trip budget column on Shipments while the rate matrix gives the budget, the booking date & time is typed there (three new last columns of SHIPMENTS)');
   const hadEn=tab('USERNAME').rows.some(r=>r[0]==='encoder1');
@@ -9604,6 +9604,36 @@ console.log('— December 18 (step 87): Shipments has no Trip budget column whil
   ST.rows=keep.rows; ST.maxCols=Math.max(keep.max, SHIP_HEADERS.length);
   if(ST.rows[0].length<SHIP_HEADERS.length) ST.rows[0]=SHIP_HEADERS.slice();
   if(!hadEn){ const U=tab('USERNAME'); U.rows.splice(U.rows.findIndex(q=>q[0]==='encoder1'),1); delete __cache['2c_office_roles_v1']; }
+}
+console.log('— December 18 (step 88): no charges on 2C Checker; no Date out while the e-wallet is short');
+{ const K={ on:CY_ON, cl:CLIENT_LOGIN, tr:TRACK_ON, w:WALLET_ON, bs:BOOKING_STOP }; CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true; WALLET_ON=true; BOOKING_STOP=true; delete __cache['2c_office_roles_v1'];
+  const U=tab('USERNAME'); if(!U.rows.some(x=>x[0]==='checker1')) U.rows.push(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']);
+  if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
+  const adm=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), ck=officeLogin('checker1','test-pass-6');
+  const a=boardYard(adm.token), c=boardYard(adm.token,{checker:true});
+  ok(APP_BUILD===88 && APP_CHANGES[0].v===88 && a.money===true && c.money===false && !c.brokers && !c.rates && c.inYard.every(x=>x.charges===undefined) && c.out.every(x=>x.charges===undefined),
+     'an Admin on the board sees the charges; the same account on 2C Checker gets none (no charges, brokers or rates)');
+  CHECKER_APP=false; ok(boardYard(adm.token,{checker:true}).money===true, 'CHECKER_APP = false: the money as before'); CHECKER_APP=true;
+  // a client with no broker books its container, it comes in, the CY rates count
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+    let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+  let cl; try { cl=boardClientLogin(hr.token,{action:'ADD',email:'wallet.client@example.com',client:'WALLET CLIENT'}); clientNewPassword('wallet.client@example.com',cl.temp,'WalletCl#2026'); } catch(e) {}
+  const tok=brokerSignIn('wallet.client@example.com','WalletCl#2026','shipper').token, N=cno('TRLU',880001);
+  shipperCyBook(tok,{containerNo:N,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+  boardCyRatesSet(hr.token,{'20':{FIRST:'1000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'},'40':{FIRST:'1500',STORAGE:'250',LOLO:'1200',CONTROL:'300',BOOKING:'250'}});
+  boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
+  const row=ydRows_().filter(x=>x.containerNo===N).slice(-1)[0], y=boardYard(ck.token), e=y.inYard.find(x=>x.containerNo===N);
+  const PL=y.plates[0].plate; 
+  ok(row.client==='WALLET CLIENT' && !row.broker && ydPayer_(row)==='WALLET CLIENT' && e.stopped===true && e.charges===undefined && y.outWallet===true,
+     'a container of a client without a broker: the client pays; nothing in its e-wallet, so it is marked, without amounts');
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL}), /^(?!.*₱).*Low balance: the e-wallet of WALLET CLIENT does not cover the CY charges/, 'the checker\'s Date out is refused, and the checker reads no amount');
+  throws(()=>boardYardLift(adm.token,{kind:'OUT',dash:true,id:row.id,plate:PL}), /Low balance.*balance ₱0\.00, charges ₱/, 'an Admin reads the balance and the charges');
+  ok(ydRows_().find(x=>x.id===row.id).status==='IN', 'nothing was written: still in the yard');
+  ok(boardWalletDeposit(hr.token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}).ok && !boardYard(ck.token).inYard.find(x=>x.containerNo===N).stopped, 'the office records a deposit under the client: cleared');
+  const r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL});
+  ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
+  OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
+  CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

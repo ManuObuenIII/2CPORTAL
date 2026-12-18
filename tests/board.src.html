@@ -893,6 +893,7 @@
       body.fb:not(.embed) .page { margin-right:280px; }
     }
     /* FB-END */
+    .cy-tag.cy-stop { background:#fee2e2; color:#991b1b; border-color:#fca5a5; margin:2px 0 0; padding:1px 4px; font-size:10.5px; overflow-wrap:normal; word-break:normal; }
     /* update 85: 2C Checker (…/exec?page=checker): the Container yard alone, no office menu */
     body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
@@ -2317,7 +2318,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 87;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 88;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2576,6 +2577,7 @@ function applyPerms() {
   $("navTrack").hidden = !(B.data && B.data.trackScreen);    // TRACK_SCREEN in Code.gs
   var yd = (B.data && B.data.yard) || null;                  // CY_ON in Code.gs: the container yard; a checker sees that screen only
   $("navYard").hidden = !(yd && yd.on);
+  $("navYard").querySelector("small").textContent = can("money") && !CHK.on ? "TCSI: lift-off and lift-on by the checker · CY charges" : "TCSI: Incoming and Outgoing, Date in and Date out";      // update 88: no charges for the checker
   var pa = (B.data && B.data.acct) || null;                  // BROKER_ACCOUNT, CLIENT_LOGIN in Code.gs: Portal accounts, for the accounts that handle money
   $("navAccts").hidden = !pa;
   $("navAcctsSub").textContent = pa && pa.pending ? pa.pending + " payment" + (pa.pending === 1 ? "" : "s") + " to check" : "Payments from brokers · e-wallets · client log-ins";
@@ -8441,7 +8443,7 @@ var YD = { data: null, busy: false, view: "in", photos: [] };
 async function loadCyard() {
   if (YD.busy) return;
   YD.busy = true;
-  try { YD.data = await call("boardYard", B.token); renderCyard(); } catch (e) { fail(e); } finally { YD.busy = false; }
+  try { YD.data = await call("boardYard", B.token, CHK.on ? { checker: true } : {}); /* update 88: 2C Checker shows no money */ renderCyard(); } catch (e) { fail(e); } finally { YD.busy = false; }
 }
 function ydCont(x) { return '<b class="cy-no">' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + " ft" : "size?", x.line].filter(Boolean).join(" · ")) + '</div>'; }
 function ydWho(x) { return esc(x.client || "—") + (x.broker ? '<div class="muted">Broker ' + esc(x.broker) + '</div>' : ''); }
@@ -8529,7 +8531,7 @@ function ydCard(x, out, tag, attr) {
   var bk = ydBookingParts(x.bookingAt);
   var c = function(v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
   return '<tbody class="cy-c"' + (attr || '') + '>' +
-    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c(esc(x.load || "—")) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
+    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c(esc(x.load || "—") + (out && x.stopped && YD.data && YD.data.outWallet ? '<div><span class="cy-tag cy-stop">LOW BALANCE</span></div>' : '')) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
     '<tr>' + c(esc(drv) + (lic ? '<div class="muted">' + esc(lic) + '</div>' : '')) + c(esc(ydSizeTxt(x))) + c(ydWt(x.weight)) + (out ? c(esc(bk[0] || "—")) : '') + '</tr>' +
     '<tr>' + c(esc(plate)) + c(esc(x.line || "—")) + c(x.dg === "DG" ? '<span class="cy-dg">DG</span>' : esc(x.dg || "—")) + (out ? c(esc(bk[1] || (tbaOut ? "" : ""))) : '') + '</tr></tbody>';
 }
@@ -8539,7 +8541,7 @@ function ydDash(d, hit) {
   $("cyNin").textContent = ydList(d, "in").length; $("cyNout").textContent = d.inYard.length;
   Array.prototype.forEach.call(document.querySelectorAll("#cyDashCard [data-cyt]"), function(b) { b.classList.toggle("on", b.getAttribute("data-cyt") === YD.view); });
   $("cyDashSub").textContent = out ? "Containers in " + d.yard + ". Those with a trip out come first. Press a container for Date out." : (d.inLatestOnly ? "Containers whose latest status has " + d.yard + " as the destination." : "Containers coming to " + d.yard + ", and empties on the yard report not checked in.") + " Press a container for Date in.";
-  var tag = function(e) { return e.x.cyBook ? '<span class="cy-tag">Booked</span>' + (e.x.eta ? '<div class="muted">ETA ' + esc(e.x.eta) + '</div>' : '') : e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped ? '<span class="cy-tag">Booking stopped</span>' : ''; };
+  var tag = function(e) { return e.x.cyBook ? '<span class="cy-tag">Booked</span>' + (e.x.eta ? '<div class="muted">ETA ' + esc(e.x.eta) + '</div>' : '') : e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped && !d.outWallet ? '<span class="cy-tag">Booking stopped</span>' : ''; };      // update 88: LOW BALANCE under the status instead
   $("cyDash").innerHTML = '<h3 style="text-align:center;margin:10px 0 6px">' + (out ? 'OUTGOING' : 'INCOMING') + ' (' + all.length + ')</h3>' + (list.length ? '<table class="cy-grid">' + ydHead(out) +
     list.map(function(e) { return ydCard(e.x, out, tag(e), d.canLift ? ' data-cyk="' + e.k + '" tabindex="0" role="button" aria-label="' + esc((out ? 'Date out ' : 'Date in ') + e.x.containerNo) + '"' : ''); }).join("") + '</table>'
     : '<div class="empty">' + ($("cyFind").value.trim() ? "No container matches." : out ? "No container in the yard." : "No container coming to the yard.") + '</div>');
@@ -8729,7 +8731,7 @@ function ydLift(kind, x) {
     (isIn && x.dropped ? '<p class="muted" style="margin:6px 0 0">The driver tapped Container Dropped at ' + esc(x.dropped) + '.</p>' : '') +
     '<label for="ydNote">Note (optional)</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="' + (isIn ? 'e.g. row B3, dent on the left side' : 'e.g. gate pass no.') + '">' +
     (typed ? '<label class="chk" style="margin-top:10px"><input type="checkbox" id="ydForce"> The number is right (it was checked on the container itself)</label>' : '') +
-    '<p class="muted" style="margin:10px 0 0">' + (isIn ? 'This is the start of the container in ' + esc(d.yard) + ': its first day and its charges count from here.' : 'This is the end: the storage days count up to this day.') + ' The time can be up to ' + d.backDays + ' days back, not in the future.</p>' +
+    '<p class="muted" style="margin:10px 0 0">' + (isIn ? 'This is the start of the container in ' + esc(d.yard) + ': its first day ' + (d.money ? 'and its charges count' : 'counts') + ' from here.' : 'This is the end: the storage days count up to this day.') + ' The time can be up to ' + d.backDays + ' days back, not in the future.</p>' +
     '<div class="muted" id="ydMsg" style="margin-top:8px"></div><button class="btn" id="ydGo" style="margin-top:12px">' + (isIn ? 'Confirm lift-off' : 'Confirm lift-on') + '</button>');
   $("ydClose").onclick = closeModal;
   $("ydGo").onclick = async function() {
@@ -8757,6 +8759,7 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
     var fm = d.selectOnly ? ydPick : ydForm;
     if (cm[0] === "din") return fm("IN", d.arriving[ci]);
     if (cm[0] === "drep") return fm("IN", d.report[ci]);
+    if (cm[0] === "dout" && d.inYard[ci] && d.inYard[ci].stopped && d.outWallet) return toast("Low balance: " + d.inYard[ci].containerNo + " cannot be loaded out yet. The e-wallet does not cover its CY charges; the office must confirm a deposit first.", true);      // update 88
     if (cm[0] === "dout") return fm("OUT", d.inYard[ci]);
   }
   if (b && d) {
@@ -8845,8 +8848,8 @@ function paDeposit() {
   var d = PA.data, names = d.brokers.slice();
   d.wallets.forEach(function(w) { if (names.indexOf(w.broker) < 0) names.push(w.broker); });
   names.sort();
-  openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>Deposit paid at the office</b><div class="muted">Cash or a check given to 2C. It goes into the broker\'s e-wallet at once.</div></div><button class="btn sm plain" id="paX">Close</button></div>' +
-    '<label for="paBr">Broker</label><select id="paBr"><option value="">Choose the broker</option>' + names.map(function(n) { return '<option>' + esc(n) + '</option>'; }).join("") + '</select>' +
+  openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>Deposit paid at the office</b><div class="muted">Cash or a check given to 2C. It goes into the e-wallet of the broker, or of the client when it has no broker, at once.</div></div><button class="btn sm plain" id="paX">Close</button></div>' +
+    '<label for="paBr">Broker or client</label><select id="paBr"><option value="">Choose the broker or the client</option>' + names.map(function(n) { return '<option>' + esc(n) + '</option>'; }).join("") + '</select>' +
     '<label for="paAmt">Amount (₱)</label><input id="paAmt" type="number" min="1" step="0.01" inputmode="decimal">' +
     '<label for="paRef">Reference no. or official receipt no.</label><input id="paRef" maxlength="30">' +
     '<label for="paNote">Note</label><input id="paNote" maxlength="200" placeholder="Cash at the office">' +
@@ -8854,7 +8857,7 @@ function paDeposit() {
   $("paX").onclick = closeModal;
   $("paDepGo").onclick = async function() {
     var p = { broker: $("paBr").value, amount: Number($("paAmt").value), ref: $("paRef").value.trim(), note: $("paNote").value.trim() };
-    if (!p.broker) { $("paMsg").textContent = "Choose the broker."; return; }
+    if (!p.broker) { $("paMsg").textContent = "Choose the broker or the client."; return; }
     if (!(p.amount > 0)) { $("paMsg").textContent = "Type the amount."; return; }
     var r = await paDo("boardWalletDeposit", [p], this); if (r) closeModal();
   };
