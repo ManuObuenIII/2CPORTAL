@@ -47,6 +47,21 @@
     .bad-txt { color:#b91c1c; font-weight:600; }
     .tt-steps td { background:#fef2f2; } .tt-steps div { padding:2px 0; } .tt-on { color:#166534; font-weight:700; } .tt-off { color:#64748b; }
     .cy-no { font-weight:800; letter-spacing:.02em; white-space:nowrap; } .cy-break { font-size:12px; margin-top:2px; overflow-wrap:anywhere; }
+    /* update 81: the checker's dashboard (MANU's mock-up) */
+    .cy-dash { padding:0; overflow:hidden; } .cy-dhead { background:#d71920; color:#fff; text-align:center; font-weight:800; letter-spacing:.04em; padding:8px 10px; font-size:13px; }
+    .cy-dtabs { display:flex; gap:8px; padding:10px 12px 0; flex-wrap:wrap; } .cy-dt { border:1px solid #e5e7eb; background:#fff; border-radius:999px; padding:7px 14px; font-weight:700; cursor:pointer; font:inherit; font-weight:700; }
+    .cy-dt.on { background:#d71920; border-color:#d71920; color:#fff; } .cy-dt b { margin-left:4px; }
+    .cy-dash .sub { padding:0 12px; } .cy-dash .scroll { padding:0 12px 12px; }
+    table.cy-grid { border-collapse:collapse; width:100%; min-width:0; } table.cy-grid td { overflow-wrap:anywhere; } table.cy-grid td.cy-cl { width:16%; }
+    @media (max-width:640px) { table.cy-grid { table-layout:fixed; } table.cy-grid td.cy-cl, table.cy-grid th:first-child { width:15%; } table.cy-grid th, table.cy-grid td { font-size:11px !important; padding:3px 4px !important; overflow-wrap:anywhere; letter-spacing:0 !important; } table.cy-grid th { font-size:10px !important; overflow-wrap:normal; hyphens:auto; } table.cy-grid .cy-no { white-space:normal; overflow-wrap:anywhere; } .cy-dash .scroll { padding:0 6px 10px; } } table.cy-grid th { background:#d71920; color:#fff; text-align:left; font-size:12px; padding:7px 8px; border:1px solid #b91c1c; white-space:normal; }
+    table.cy-grid td { border:1px solid #d1d5db; padding:4px 8px; font-size:13px; vertical-align:middle; background:#fff; }
+    table.cy-grid tbody.cy-c { cursor:pointer; } table.cy-grid tbody.cy-c:hover td { background:#fff5f5; } table.cy-grid tbody.cy-c td.cy-cl { text-align:center; font-weight:700; }
+    table.cy-grid tbody.cy-c + tbody.cy-c tr:first-child td { border-top:3px solid #111827; }
+    .cy-dg { color:#d71920; font-weight:800; } .cy-tag { display:inline-block; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; background:#fef3c7; color:#92400e; margin-left:4px; }
+    .cy-f { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:4px 10px; } .cy-f label { margin-top:8px; }
+    .cy-ro { background:#f3f4f6 !important; color:#374151; } .cy-na { padding:8px 0; font-weight:700; color:#6b7280; }
+    .cy-yn { display:flex; gap:8px; } .cy-yn button { flex:1; } .cy-yn button.on { background:#d71920 !important; color:#fff !important; border-color:#d71920 !important; }
+    .cy-save { background:#16a34a !important; border-color:#16a34a !important; color:#fff !important; width:100%; } .cy-ph { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; } .cy-ph img { width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #e5e7eb; }
     tr.cy-dropped td { background:#fffbeb; } .cy-rates input { max-width:130px; padding:7px 9px; } .cy-rates td { vertical-align:middle; }
     .pa-no { white-space:nowrap; } .pa-mail { overflow-wrap:anywhere; } .pa-pw { display:grid; gap:10px; margin-top:12px; padding:12px 14px; border-radius:14px; background:#fff7ed; }
     .pa-pw span { display:block; font-size:12px; } .pa-pw b { font-size:16px; letter-spacing:.02em; overflow-wrap:anywhere; }
@@ -341,6 +356,9 @@
     .msg-voice.loading { opacity:.55; }
     .chat-viewer { position:fixed; inset:0; z-index:10000; background:#000000e0; display:grid; place-items:center; padding:20px; cursor:zoom-out; }
     .chat-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
+    /* update 84: "✓ Submitted · saving in the background…" */
+    #saveChip { position:fixed; left:50%; bottom:18px; margin-left:-150px; width:300px; text-align:center; box-sizing:border-box; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+    #saveChip.on { opacity:1; transform:none; } #saveChip.done { background:#15803d; }
     #toasts { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; align-items:center; max-width:90vw; pointer-events:none; }
     .toast { background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; box-shadow:var(--shadow); }
     .toast.bad { background:var(--bad); }
@@ -420,6 +438,7 @@
     .sc-box.warn { border-color:#fcd34d; background:#fffbeb; }
     .modal.sc-wide { width:min(800px, 100%); } #scPage { padding-top:18px; } #scPage h3 { margin-bottom:4px; }
     #csList td .muted, #csUnknown td .muted { display:block; font-size:12px; } #csList tr.cs-out td { opacity:.6; }
+    #csList select.cs-tr { width:auto; min-width:150px; max-width:220px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #usFind { width:260px; max-width:100%; } #usList td .muted { display:block; font-size:12px; }
     #usList input.us-mail { width:270px; min-width:190px; max-width:100%; } #usList .us-note { margin-top:4px; } #usList .us-note.bad { color:#b91c1c; font-weight:700; }
     .us-bulk { flex-wrap:wrap; gap:8px; margin-bottom:12px; } #usBulkMsg { flex:1 1 240px; } #usList td:first-child { min-width:170px; }
@@ -430,6 +449,7 @@
     .us-scr-g b { display:block; font-size:11px; letter-spacing:.06em; color:#64748b; margin-bottom:3px; } .us-scr-g label { display:flex; align-items:center; gap:6px; margin:3px 0; font-weight:500; cursor:pointer; }
     .us-scr-g label.def::after { content:"·"; color:#94a3b8; } .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
+    .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     #dpPills { margin:4px 0 12px; }
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
@@ -872,6 +892,11 @@
       body.fb:not(.embed) .page { margin-right:280px; }
     }
     /* FB-END */
+    /* update 85: 2C Checker (…/exec?page=checker): the Container yard alone, no office menu */
+    body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
+    body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
+    body.chk-app .top .title { white-space:nowrap; }
+    .chk-sub { display:block; font-size:12px; font-weight:600; color:var(--muted); letter-spacing:0; }
     /* update 74: the pop-up of what drivers report (budget not received, wrong container), Planning tabs */
     .fp-bg { position:fixed; inset:0; z-index:400; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
     .fp-box { background:#fff; border-radius:18px; width:min(620px,100%); max-height:92vh; overflow:auto; padding:18px 20px; box-shadow:0 24px 60px rgba(0,0,0,.35); border-top:6px solid #b91c1c; }
@@ -912,6 +937,29 @@
     .pl-steps { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
     .pl-steps span { font-size:12px; background:#f1f5f9; border-radius:999px; padding:2px 8px; }
     .pl-steps span.last { background:#fee2e2; color:#7f1d1d; font-weight:700; }
+    /* update 83: Masterlist, a table like Excel */
+    .ml-bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 8px; }
+    .ml-bar input[type=search] { width:220px; max-width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:13px; }
+    .ml-pend { font-size:12.5px; font-weight:700; color:#92400e; background:#fef3c7; border-radius:999px; padding:4px 10px; }
+    .ml-wrap { overflow:auto; max-height:calc(100vh - 250px); min-height:200px; border:1px solid var(--line); border-radius:12px; background:#fff; outline:none; }
+    table.ml-grid { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; table-layout:fixed; font-size:13px; }
+    table.ml-grid th, table.ml-grid td { padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+    table.ml-grid thead th { position:sticky; z-index:2; background:#f8fafc; color:var(--sub); font-size:11.5px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; white-space:normal; line-height:1.25; vertical-align:bottom; }
+    table.ml-grid thead tr.band th { text-transform:none; font-weight:700; color:var(--muted); border-bottom:0; padding-bottom:2px; }
+    table.ml-grid tbody tr:hover td { background:#fafafa; }
+    table.ml-grid td { color:var(--ink); background:#fff; cursor:text; }
+    table.ml-grid td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    table.ml-grid td.f { color:var(--sub); cursor:default; }
+    table.ml-grid td.p, table.ml-grid tbody tr:hover td.p { background:#fef3c7; }
+    table.ml-grid td.x, table.ml-grid tbody tr:hover td.x { background:#fee2e2; }
+    table.ml-grid td.sel { box-shadow:inset 0 0 0 2px rgba(215,25,32,.55); border-radius:4px; }
+    table.ml-grid td.ed { padding:0; overflow:visible; }
+    table.ml-grid td.ed input { width:100%; height:100%; min-height:36px; border:0; outline:2px solid var(--brand2); border-radius:4px; padding:0 10px; font:inherit; background:#fff; box-sizing:border-box; }
+    table.ml-grid td.act, table.ml-grid th.act { width:44px; text-align:center; padding:4px; cursor:default; }
+    table.ml-grid td.act button { border:0; background:none; cursor:pointer; font-size:15px; opacity:.45; padding:4px 6px; border-radius:8px; }
+    table.ml-grid tr:hover td.act button { opacity:1; } table.ml-grid td.act button:hover { background:#fdecec; }
+    .ml-foot { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; font-size:12px; color:var(--muted); }
+    @media (max-width:640px) { .ml-wrap { max-height:calc(100vh - 250px); } .ml-bar input[type=search] { width:100%; } }
   </style>
 </head>
 <body>
@@ -919,8 +967,8 @@
 <section id="loginView" hidden>
   <div class="login card">
     <div class="logo2c login-logo" role="img" aria-label="2C Trucking"></div>
-    <h2 style="text-align:center">2C Office Board</h2>
-    <p class="muted" style="text-align:center">Log in with your 2C admin site username</p>
+    <h2 style="text-align:center" id="liTitle">2C Office Board</h2>
+    <p class="muted" style="text-align:center" id="liSub">Log in with your 2C admin site username</p>
     <p class="muted li-all" id="liAll" style="text-align:center">One log-in for all of 2C: drivers (ID number), brokers and shippers (email) can log in here too.</p>
     <label for="liUser">Username</label><input id="liUser" autocomplete="username">
     <label for="liPw">Password</label><input id="liPw" type="password" autocomplete="current-password">
@@ -977,6 +1025,7 @@
     <div class="dr-sec" data-sec="set"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-set"><span class="dr-gl">SETUP</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-set">
       <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
       <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
+      <button data-go="mlist" id="navMlist" hidden><span class="ic">📚</span><span class="tx"><b>Masterlist</b><small>Penalty, tabs, remarks, consignees, brokers, ports, clients</small></span></button>
       <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
       <button data-go="check" data-perm="check"><span class="ic">✅</span><span class="tx"><b>Check</b><small>Is DATABASE 2C set up right</small></span></button>
       <button data-go="log" data-perm="check"><span class="ic">📜</span><span class="tx"><b>Activity log</b><small>Who did what on the board</small></span></button>
@@ -998,7 +1047,7 @@
   <div class="top">
     <div class="row">
       <div class="logo2c brand-logo" role="img" aria-label="2C Trucking"></div>
-      <div class="grow"><div class="title">Office Board<button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
+      <div class="grow"><div class="title"><span id="appTitle">Office Board</span><button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
       <button class="bell-btn gear-btn" id="setBtn" type="button" aria-label="Settings" title="Settings: font size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.48.48 0 0 0 .12-.61l-1.92-3.32a.48.48 0 0 0-.59-.21l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.86a.48.48 0 0 0-.48.41l-.36 2.54a7.03 7.03 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.21L2.71 8.46a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.48.48 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.21l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.41.48.41h3.86c.24 0 .44-.17.48-.41l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96c.22.09.47 0 .59-.21l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
       <button class="bell-btn" id="bellBtn" aria-label="Changes by drivers" title="Changes by drivers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><i class="n" id="nBell" hidden></i></button>
       <button class="btn sm" id="linkBtn" title="Copy the driver app link to send to drivers">Driver link</button>
@@ -1342,6 +1391,22 @@
 
     <div data-tab="ca" hidden><div class="card"><h3>Cash advance requests</h3><div id="caList"></div></div></div>
 
+    <div data-tab="mlist" hidden><div class="card">
+      <div class="pl-tabs" id="mlTabs" role="tablist"></div>
+      <div class="ml-bar">
+        <input type="search" id="mlFind" placeholder="Search this tab" aria-label="Search this tab">
+        <button class="btn sm plain" id="mlAdd" title="An empty row at the end">+ Add row</button>
+        <span class="grow"></span>
+        <span class="ml-pend" id="mlPend" hidden></span>
+        <button class="btn sm plain" id="mlUndo" hidden>Discard</button>
+        <button class="btn sm" id="mlSave" disabled>Save</button>
+        <button class="btn sm ghost" id="mlImp" hidden title="Copy this tab again from the Google Sheet (an Admin)">Import again</button>
+        <button class="btn sm plain" id="mlRefresh">Refresh</button>
+      </div>
+      <div class="ml-wrap" id="mlWrap" tabindex="0"><div class="empty" style="padding:20px">Loading…</div></div>
+      <div class="ml-foot"><span class="grow" id="mlInfo"></span><a id="mlSrc" target="_blank" rel="noopener" hidden>Google Sheet ↗</a></div>
+    </div></div>
+
     <div data-tab="log" hidden><div class="card"><div class="row"><h3 class="grow">Activity log</h3><span class="muted" id="lgLabel"></span></div>
       <p class="muted" style="margin:4px 0 8px">Who did what on this board: dispatches, cash advances, repairs, payroll marks and log-ins. Newest first.</p><div class="scroll" id="lgList"></div></div></div>
 
@@ -1534,6 +1599,7 @@
             <div><label for="csNo">Chassis no.</label><input id="csNo" maxlength="40" autocomplete="off" autocapitalize="characters"></div>
             <div><label for="csType">Type (optional)</label><input id="csType" maxlength="30" autocomplete="off" list="csTypes" placeholder="40 ft, 20 ft"><datalist id="csTypes"><option value="40 ft"><option value="20 ft"><option value="Combo 20 / 40 ft"></datalist></div>
             <div><label for="csStatus">Status</label><select id="csStatus"></select></div>
+            <div><label for="csTractor">Tractor plate no. (optional)</label><select id="csTractor"></select></div>
             <div><label for="csNotes">Notes (optional)</label><input id="csNotes" maxlength="160" autocomplete="off" placeholder="Plate of the trailer, tires, anything to remember"></div>
           </div>
           <div class="row" style="margin-top:12px"><span class="muted grow" id="csMsg"></span><button class="btn ghost" id="csCancel" hidden>Cancel</button><button class="btn" id="csSave">Add chassis</button></div>
@@ -1783,10 +1849,15 @@
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
       <div class="tiles" id="cyTiles"></div>
-      <div class="card"><h3>Arriving at <span class="cy-yard">TCSI</span></h3>
+      <div class="card cy-dash" id="cyDashCard" hidden>
+        <div class="cy-dhead">CHECKER AND OPERATOR DASHBOARD</div>
+        <div class="cy-dtabs"><button class="cy-dt on" type="button" data-cyt="in">Incoming <b id="cyNin">0</b></button><button class="cy-dt" type="button" data-cyt="out">Outgoing <b id="cyNout">0</b></button></div>
+        <p class="sub" id="cyDashSub"></p>
+        <div class="scroll" id="cyDash"></div></div>
+      <div class="card" id="cyArrCard"><h3>Arriving at <span class="cy-yard">TCSI</span></h3>
         <p class="sub">Containers on their way to the yard, and those the driver dropped there. Press Lift-off when the container is grounded.</p>
         <div class="scroll" id="cyArr"></div></div>
-      <div class="card"><h3>In the yard</h3><p class="sub" id="cyInSub"></p><div class="scroll" id="cyIn"></div></div>
+      <div class="card" id="cyInCard"><h3>In the yard</h3><p class="sub" id="cyInSub"></p><div class="scroll" id="cyIn"></div></div>
       <div class="card" id="cyRepCard" hidden><h3>On the yard report, not checked in</h3>
         <p class="sub">Empties the yard report lists in <span class="cy-yard">TCSI</span> that have no lift-off yet. Press Lift-off with the day it came in, so its days count from there.</p>
         <div class="scroll" id="cyRep"></div></div>
@@ -1834,14 +1905,29 @@
 var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
 ["pointerdown", "keydown"].forEach(function(t) { document.addEventListener(t, function() { uiTouched = Date.now(); }, true); });
 function uiBusy(d) { uiBusyN = Math.max(0, uiBusyN + d); document.documentElement.classList.toggle("busy", uiBusyN > 0); }
+/* update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): a save that was clicked and takes longer
+   than a moment shows "✓ Submitted · saving in the background…" at once, and "✓ Saved" when the portal answered. A refusal shows its reason as before. */
+var SAVE_FN = /^board(Set\w*|\w*(Dispatch|CA|Withdrawal|Create|Save|Send|SendLink|Set|Add|Remove|Cancel|Eir|Undo|Decide|Release|ReleaseAll|Void|Upload|Unassign|Paid|Unpaid|Mark|MarkAll|AckSos|BillNow|Ready|Skip|Request|Transferred|Sent|Answer|Start|End|Selfie|Import|Lift|Seal|Schedule|Move|Show|Email|Screens|Password|Repair|Pay|Sync|Proof|ShipBudget))$/;
+var SAVE_CHIP = { n: 0, t: 0 };
+function saveChip(d, ok) {
+  var c = $("saveChip");
+  if (!c) { c = document.createElement("div"); c.id = "saveChip"; c.setAttribute("role", "status"); c.setAttribute("aria-live", "polite"); document.body.appendChild(c); }
+  SAVE_CHIP.n = Math.max(0, SAVE_CHIP.n + d); clearTimeout(SAVE_CHIP.t);
+  if (SAVE_CHIP.n) { c.className = "on"; c.textContent = "✓ Submitted · saving in the background" + (SAVE_CHIP.n > 1 ? " (" + SAVE_CHIP.n + ")" : "") + "…"; return; }
+  if (!ok) { c.className = ""; return; }
+  c.className = "on done"; c.textContent = "✓ Saved";
+  SAVE_CHIP.t = setTimeout(function() { c.className = ""; }, 1400);
+}
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1), now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
   var end = function() { if (!shown || over) return; over = true; uiBusyUntil = Date.now() + 400; uiBusy(-1); };
   if (shown) { uiBusy(1); setTimeout(end, 30000); }
+  var chip = false, chipT = shown && SAVE_FN.test(fn) ? setTimeout(function() { chip = true; saveChip(1); }, 300) : 0;
+  var chipEnd = function(ok) { clearTimeout(chipT); if (chip) { chip = false; saveChip(-1, ok); } };
   return new Promise(function(resolve, reject) {
     var t0 = Date.now();
-    var r = google.script.run.withSuccessHandler(function(v) { end(); pbSlow(fn, Date.now() - t0); resolve(v); })
-      .withFailureHandler(function(e) { end(); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
+    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0); resolve(v); })
+      .withFailureHandler(function(e) { end(); chipEnd(false); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
     r[fn].apply(r, args);
   });
 }
@@ -2093,6 +2179,7 @@ function toast(msg, bad) {
   if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
   var t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg; box.appendChild(t);
   setTimeout(function() { t.remove(); }, bad ? 5000 : 2600);
+  return t;
 }
 function ago(ms, now) {
   if (!ms) return "—";
@@ -2130,6 +2217,22 @@ function downloadCsv(name, rows) {
   toast("Saved " + name + " to your downloads.");
 }
 
+/* update 85: 2C Checker. …/exec?page=checker opens this page as the checker's own app: the Container yard alone (the checker's dashboard),
+   no menu, no driver link, the name 2C Checker. It takes the accounts that may lift (the yard right); any other office account is sent to 2C Board. */
+var CHK = { on: false };
+function chkMode() {
+  CHK.on = true; document.body.classList.add("chk-app");
+  $("liTitle").textContent = "2C Checker"; $("liSub").textContent = "The app of the CY checker. Log in with your checker username.";
+  $("liAll").hidden = true; $("appTitle").textContent = "2C Checker"; document.title = "2C Checker";
+  if (B.data) applyPerms();
+}
+// The checker's app with an account that cannot lift: back to the log-in, with a word on where that account works
+function chkRefuse() {
+  $("logoutBtn").onclick();
+  $("liMsg").textContent = "2C Checker is for the CY checker. This account works on 2C Board.";
+  var u = B.lastAppUrl || "", a = $("liOpen");
+  a.hidden = !u; if (u) { a.href = u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board"; a.textContent = "Open 2C Board"; }
+}
 var B = { token: store.get("2c_office_token"), data: null, tab: "live", chatWith: "", chatOpen: false, week: 0, map: null, marks: {}, fitted: false, wantTab: "",
   fleet: { filter: "ALL", q: "", view: "cards" }, mapFilter: "" };
 
@@ -2140,7 +2243,7 @@ $("liBtn").onclick = async function() {
   this.disabled = true; $("liMsg").textContent = "One moment…";
   // update 78: one log-in for every account of 2C. An office account opens here as before; a driver, broker or shipper account opens its own app.
   try {
-    var g = await call("portalSignIn", u, p, "board");
+    var g = await call("portalSignIn", u, p, CHK.on ? "checker" : "board");
     if (g && g.here === false) { liOpened(g); return; }
     var r = g && g.here ? g.r : g;
     B.token = r.token; store.set("2c_office_token", r.token); $("liPw").value = ""; $("liMsg").textContent = ""; await start();
@@ -2157,7 +2260,7 @@ function liOpened(r) {
 }
 // …/exec?page=board&go=<code>: an office account that logged in on another app (2C Portal, 2C Driver …). The code works once.
 async function liGo(code) {
-  try { var r = await call("portalGo", code, "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
+  try { var r = await call("portalGo", code, CHK.on ? "checker" : "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
@@ -2166,11 +2269,11 @@ $("logoutBtn").onclick = function() {
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
-  YD.data = null; ["cyTiles", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
+  YD.data = null; ["cyTiles", "cyDash", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
-  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = "";
+  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = ""; ML.data = null; ML.pend = {}; ML.k = "";
   ["who", "drWho", "pyLabel", "fuLabel", "wtLabel", "ckLabel", "wkLabel", "prLabel", "prPer", "prNote", "flCount", "plRule", "plCount", "dqRule", "dqCount"].forEach(function(id) { $(id).textContent = ""; });
   TP.data = null; TP.dupOnly = false; TP.shown = 120; $("tpSearch").value = ""; $("tpRange").value = "30"; $("tpCustom").hidden = true; $("tpTiles").innerHTML = ""; $("tpCount").textContent = $("tpActive").textContent = "";
   AN.data = null; AN.ops = null; AN.p = "week"; anPresetButtons(); $("anCustom").hidden = true; $("anViberCard").hidden = true; $("opsPreview").hidden = true; $("opsPreview").textContent = "";
@@ -2213,11 +2316,11 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 85;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board" + (UPD.pwa ? "&pwa=1" : "") : ""; }
+function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=" + (CHK.on ? "checker" : "board") + (UPD.pwa ? "&pwa=1" : "") : ""; }
 function updBusy() { return !!document.querySelector("#modalRoot .modal-bg, #fpBg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); }
 // sb: the version the server answered with (boardData)
 function verCheck(sb) {
@@ -2353,7 +2456,7 @@ function liveSeen(m) {
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
   rates: function() { loadRates("live"); }, work: function() { loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }
+  confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -2405,6 +2508,7 @@ function go(tab) {
   if (B.tab === "billing") loadBilling();
   if (B.tab === "mgmt") loadMgmt();
   if (B.tab === "rates") loadRates();
+  if (B.tab === "mlist") loadMlist();
   if (B.tab === "work") loadTruckWork();
   if (B.tab === "chassis") loadChassis();
   if (B.tab === "users") loadUsers();
@@ -2475,6 +2579,7 @@ function applyPerms() {
   $("navAccts").hidden = !pa;
   $("navAcctsSub").textContent = pa && pa.pending ? pa.pending + " payment" + (pa.pending === 1 ? "" : "s") + " to check" : "Payments from brokers · e-wallets · client log-ins";
   $("navDuty").hidden = !(B.data && B.data.duty);            // DUTY_ON in Code.gs
+  $("navMlist").hidden = !(B.data && B.data.mlist);        // update 83: MLIST_ON in Code.gs
   $("navBplan").hidden = !(B.data && B.data.bplan);          // update 76: BUDGET_PLAN_ON in Code.gs, for the budget planner and Finance
   $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || (B.data.ship.budgetOn && can("budget"))));      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
   if (!(B.data && B.data.confirm)) $("navConfirm").hidden = true;                  // EIR_CONFIRM_ON in Code.gs
@@ -2483,7 +2588,7 @@ function applyPerms() {
   if (!bm.billing) { $("navBilling").hidden = true; $("navRates").hidden = true; }      // BILLING_ON in Code.gs
   if (!bm.mgmt) $("navMgmt").hidden = true;                                             // MGMT_FEE_ON in Code.gs
   $("dpClientWrap").hidden = !bm.billing;
-  if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = ((B.data && B.data.clients) || []).map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
+  if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = dpClientList().map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
   var d0 = B.data || {}, mm = (d0.mekaniko || {}).url || "";
   $("lnkAdmin").hidden = !d0.adminUrl; if (d0.adminUrl) $("lnkAdmin").href = d0.adminUrl;      // the ADMIN_SITE_URL property
   $("lnkMm").hidden = !mm; if (mm) $("lnkMm").href = mm;
@@ -2504,6 +2609,13 @@ function applyPerms() {
   planLayout(planOn);
   $("dpWrap").className = can("dispatch") && !planOn ? "cols3" : "";
   if (B.tab === "plan" && $("navPlan").hidden) go("dispatch");
+  if (CHK.on) {      // update 85: 2C Checker, the Container yard alone
+    if (!(yd && yd.on && yd.lift)) { B.lastAppUrl = (B.data && B.data.appUrl) || ""; setTimeout(chkRefuse, 0); return; }
+    Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
+    $("chatFab").hidden = true; toggleChat(false);
+    if (B.tab !== "yard") go("yard");
+    return;
+  }
   var cur = document.querySelector('#nav button[data-go="' + B.tab + '"]');
   if (cur && cur.hidden && !go(yd && yd.only ? "yard" : "live")) { var fv = document.querySelector("#nav button[data-go]:not([hidden])"); if (fv) go(fv.getAttribute("data-go")); }
 }
@@ -3105,11 +3217,28 @@ function dpShipCount() {
   return n + (inc ? " loaded container" : " empty container") + (n === 1 ? "" : "s") + " on the list" + (place ? " for this " + (inc ? "source" : "destination") : "") + ".";
 }
 function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Shipments (Set budget)." : ""; }
+// update 83: the clients of billing, then the clients and brokers of the Masterlist (Active rows)
+function dpClientList() {
+  var d = B.data || {}, out = (d.clients || []).slice(), seen = {};
+  out.forEach(function(c) { seen[String(c).toUpperCase()] = 1; });
+  ((d.options && d.options.mlClients) || []).forEach(function(c) { if (!seen[String(c).toUpperCase()]) { seen[String(c).toUpperCase()] = 1; out.push(c); } });
+  return out;
+}
+// update 83: the CYs of the Masterlist (Port - Return) that take this shipping line
+function cyForLine(line) {
+  var l = String(line || "").toUpperCase().replace(/\s+/g, " ").trim(), L = l.replace(/[^A-Z0-9]/g, "");
+  if (!L) return [];
+  return (((B.data || {}).options || {}).cyLines || []).filter(function(c) { return c.lines.some(function(x) { var X = x.replace(/[^A-Z0-9]/g, ""); return X === L || (X.length > 2 && L.indexOf(X) === 0) || (L.length > 2 && X.indexOf(L) === 0); }); }).map(function(c) { return c.cy; });
+}
+function dpCyNote(x) {
+  var line = x ? x.line || "" : ($("dpLine") ? $("dpLine").value : ""), cys = cyForLine(line);
+  return cys.length ? " CYs that take " + String(line).toUpperCase() + " (Masterlist): " + cys.join(", ") + "." : "";
+}
 function dpShipNote() {
   var x = dpShipOf(B.dpShip), n = dpShipList().length, on = dpComboOn();
   dpShipInfo(); dpLockFields();
   $("dpShipNote").textContent = x ? (x.newDepot ? dpShort(x.drop) + " is a CY that is not on the list of return depots yet: it is added when you send. " : "") +
-      (x.kind === "LOADED" && !x.pickup && x.tripType === "PORT_TALA" ? "Choose the port where it is picked up. " : "") + (dpInc(x) ? "From the Incoming sheet. It leaves the Available list when you send, the sheet is told, and the driver reads these details in the note of the trip." : "From the yard report. It leaves the Available list when you send.")
+      (x.kind === "LOADED" && !x.pickup && x.tripType === "PORT_TALA" ? "Choose the port where it is picked up. " : "") + (dpInc(x) ? "From the Incoming sheet. It leaves the Available list when you send, the sheet is told, and the driver reads these details in the note of the trip." : "From the yard report. It leaves the Available list when you send.") + dpCyNote(x)
     : B.dpShipGone ? B.dpShipGone + " is no longer available: somebody else assigned it, or it was taken off the list."
     : !on ? "" : dpShipAll().length ? dpShipCount() + " Choose one, or type a number that is not on the list." + dpNobNote()
     : n ? "No container on the list fits this " + (dpTx() === "IN" ? "source" : "destination") + ". Type the container number, or leave it to the driver." + dpNobNote()
@@ -3334,17 +3463,44 @@ $("dpGo").onclick = async function() {
   // a single Incoming for a driver who has an open return: with it as a double transaction, or a trip on its own
   if (B.dpPortPick && !$("dpWithWrap").hidden) p.doubleWith = $("dpWith").value;
   this.disabled = true;
+  // update 84: the form is emptied at once ("✓ Submitted") and the trip is saved in the background; a refusal puts every field back as it was
+  var said = null, DP_IDS = ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc", "dpSize", "dpDblSize"];
+  var snap = { v: {}, add20: $("dpAdd20").checked, dbl20: $("dpDblAdd20").checked, withFor: B.dpWithFor, ship: B.dpShip, gone: B.dpShipGone }, btn = this;
+  DP_IDS.forEach(function(id) { snap.v[id] = $(id).value; });
+  var fast = !(B.data && B.data.options && B.data.options.fastForms === false);
+  if (fast) {
+    DP_IDS.forEach(function(id) { $(id).value = ""; });
+    $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
+    workChanged(); this.disabled = false;
+    said = toast("✓ Submitted. Sending the trip to " + p.driver + " in the background…");
+  }
+  var unsay = function() { if (said && said.parentNode) said.remove(); };      // the answer takes its place
   try {
-    var r = await call("boardCreateDispatch", B.token, p), told = [r.alert, r.chat].filter(Boolean).join(", "), pl = r.plan && r.plan.on ? r.plan : null;
+    var r = await call("boardCreateDispatch", B.token, p); unsay(); var told = [r.alert, r.chat].filter(Boolean).join(", "), pl = r.plan && r.plan.on ? r.plan : null;
     toast(r.warning || ((pl ? planSaid(r, pl, p.driver) : r.pickId ? "Double transaction sent to the driver, as one trip: the return, then the pick-up loaded from " + r.pickup + "." : r.double ? "Sent to the driver, as the pick-up of a double transaction." : "Sent to the driver.") +
       (r.shipments ? (r.shipments === 1 ? " The container left" : " The " + r.shipments + " containers left") + " the Available list." : "") +
       (r.depot ? " " + r.depot + " was added to the designated return depots." : "") + (told ? " Details to the driver: " + told + "." : "")), !!r.warning);
-    ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc"].forEach(function(id) { $(id).value = ""; });
-    $("dpSize").value = ""; $("dpDblSize").value = ""; $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
-    workChanged(); await load(false); dpShipOptions();
+    if (!fast) {
+      ["dpPickup", "dpDrop", "dpDrop2", "dpCont", "dpCont2", "dpLine", "dpEmpty", "dpNotes", "dpClient", "dpDblCont", "dpDblCont2", "dpDest", "dpSrc", "dpDblSrc"].forEach(function(id) { $(id).value = ""; });
+      $("dpSize").value = ""; $("dpDblSize").value = ""; $("dpAdd20").checked = false; $("dpDblAdd20").checked = false; B.dpWithFor = ""; B.dpShip = ""; B.dpShipGone = "";
+      workChanged();
+    }
+    await load(false); dpShipOptions();
     if (SP.data) loadShip(true);
-  } catch (e) { fail(e); if (/available shipments|yard report/.test(e.message)) { await load(false); dpShipOptions(); } }
-  this.disabled = false;
+  } catch (e) {
+    unsay();
+    if (fast) {      // the form as it was when Send was clicked, so nothing is typed again
+      if (/available shipments|yard report/.test(e.message)) await load(false);
+      dpShipOptions();
+      DP_IDS.forEach(function(id) { $(id).value = snap.v[id]; });
+      $("dpAdd20").checked = snap.add20; $("dpDblAdd20").checked = snap.dbl20; B.dpWithFor = snap.withFor; B.dpShip = snap.ship; B.dpShipGone = snap.gone;
+      workChanged();
+      DP_IDS.forEach(function(id) { $(id).value = snap.v[id]; });
+      toast("Not sent: " + e.message, true);
+      if (/session expired/i.test(e.message)) fail(e);
+    } else { fail(e); if (/available shipments|yard report/.test(e.message)) { await load(false); dpShipOptions(); } }
+  }
+  btn.disabled = false;
 };
 // TRIP_STATE_WORDS: a trip that waits for its driver is NOT YET STARTED when the driver sees it, and PLANNED while it waits behind another trip
 function stWords() { return !!(B.data && B.data.options && B.data.options.stateWords); }
@@ -4419,6 +4575,250 @@ async function loadLog() {
   } catch (e) { $("lgLabel").textContent = ""; fail(e); }
 }
 
+/* ---------- Masterlist (update 83): the tabs of the Google Sheet "Masterlists", kept in DATABASE 2C, in an editable table ----------
+   MANU (after the first try that looked like Excel): "i dont mean it to look exactly like excel". So it is a table like the board's others: the title
+   rows of the sheet are its heading, a click on a cell opens it for typing, Enter goes down, Tab goes right, the arrows move. A block copied from a
+   spreadsheet can still be pasted. What is changed stays yellow until Save (Ctrl+S). 🗑 at the end of a row deletes it (asked first). */
+var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false };
+function mlPendN() { return Object.keys(ML.pend).length; }
+function mlCan() { return !!(ML.data && ML.data.can && ML.data.can.edit); }
+function mlTab() { return ML.data && ML.data.tab ? ML.data.tab : null; }
+function mlOrig(r, c) { var t = mlTab(), row = t && t.rows[r - 1]; return row && row[c - 1] != null ? String(row[c - 1]) : ""; }
+function mlVal(r, c) { var p = ML.pend[r + ":" + c]; return p ? p.v : mlOrig(r, c); }
+function mlFormula(r, c) { var t = mlTab(); return t && t.f ? t.f[r + ":" + c] || "" : ""; }
+function mlSize() { var t = mlTab(); if (!t) return { nr: 0, nc: 0 }; var nc = 0; t.rows.forEach(function(x) { nc = Math.max(nc, x.length); });
+  Object.keys(ML.pend).forEach(function(k) { var p = ML.pend[k]; nc = Math.max(nc, p.c); });
+  return { nr: t.rows.length + ML.extra, nc: Math.max(1, nc) }; }
+function mlAsk(text, yes) {
+  return new Promise(function(done) {
+    var m = openModal('<h3 style="margin:0 0 8px">Masterlist</h3><p style="margin:0 0 14px;line-height:1.45">' + esc(text) + '</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn plain" id="mlNo">Cancel</button><button class="btn" id="mlYes">' + esc(yes) + '</button></div>');
+    m.querySelector("#mlNo").onclick = function() { closeModal(); done(false); };
+    m.querySelector("#mlYes").onclick = function() { closeModal(); done(true); };
+  });
+}
+async function loadMlist(k, live) {
+  if (ML.busy) return;
+  ML.busy = true;
+  if (!live && !ML.data) $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">Loading…</div>';
+  try {
+    var d = await call("boardMasterlist", B.token, k || ML.k || "");
+    mlGot(d, live);
+  } catch (e) { if (!live) { $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + esc(e.message || e) + '</div>'; fail(e); } }
+  ML.busy = false;
+}
+function mlGot(d, keep) {
+  var same = ML.data && ML.data.tab && d.tab && ML.data.tab.k === d.tab.k;
+  ML.data = d;
+  if (!same) { ML.pend = {}; ML.clash = {}; ML.extra = 0; ML.rsel = 0; ML.sel = { r: 0, c: 0 }; $("mlFind").value = ML.find = ""; }
+  ML.k = d.tab ? d.tab.k : "";
+  if (!keep) ML.extra = 0;
+  if (d.message) toast(d.message);
+  mlRender();
+}
+function mlTabs() {
+  var d = ML.data || {};
+  $("mlTabs").innerHTML = (d.tabs || []).map(function(t) { return '<button type="button" role="tab" data-mlk="' + esc(t.k) + '"' + (t.k === ML.k ? ' class="on" aria-selected="true"' : '') + '>' + esc(t.name) + '</button>'; }).join("");
+}
+function mlBar() {
+  var d = ML.data || {}, can = mlCan(), n = mlPendN();
+  $("mlAdd").hidden = !can || !d.tab;
+  $("mlSave").hidden = !can; $("mlSave").disabled = !n;
+  $("mlUndo").hidden = !n;
+  $("mlPend").hidden = !n; $("mlPend").textContent = n + " change" + (n === 1 ? "" : "s") + " not saved";
+  $("mlImp").hidden = !(d.can && d.can.imp && d.tab);
+  $("mlSrc").hidden = !d.srcUrl; if (d.srcUrl) $("mlSrc").href = d.srcUrl;
+  var t = d.tab;
+  $("mlInfo").textContent = !t ? "" : (t.sheet + " in DATABASE 2C · " + Math.max(0, t.lastRow - t.top) + " rows" + (t.cut ? " (only the first " + t.rows.length + " shown)" : "") +
+    (d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (can ? "" : " · read only"));
+}
+function mlRender() {
+  var d = ML.data;
+  mlTabs(); mlBar();
+  if (!d || d.empty || !d.tab) {
+    $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + (d && d.empty ? "The Masterlist is not imported yet. An Admin can open this screen to import it from the Google Sheet." : "Loading…") + '</div>';
+    return;
+  }
+  var t = d.tab, sz = mlSize(), q = ML.find.toLowerCase(), w = [], cols = sz.nc;
+  for (var c = 1; c <= cols; c++) {
+    var len = 3;
+    for (var r = 1; r <= Math.min(t.rows.length, 300); r++) len = Math.max(len, Math.min(40, mlVal(r, c).length));
+    w.push(Math.round(Math.max(56, Math.min(300, len * 7.4 + 16))));
+  }
+  var can = mlCan(), cell = function(tag, r, c) { return '<' + tag + mlTdAttr(r, c) + '>' + esc(mlVal(r, c)) + '</' + tag + '>'; };
+  var h = ['<table class="ml-grid" id="mlGrid"><colgroup>' + w.map(function(x) { return '<col style="width:' + x + 'px">'; }).join("") + (can ? '<col style="width:44px">' : '') + '</colgroup><thead>'];
+  for (r = 1; r <= Math.min(t.top, sz.nr); r++) {      // the title rows of the sheet are the heading of the table; the ones above the last are group labels
+    var any = false; for (c = 1; c <= cols; c++) if (mlVal(r, c).trim()) any = true;
+    if (!any && r < t.top) continue;
+    h.push('<tr data-r="' + r + '"' + (r < t.top ? ' class="band"' : '') + '>');
+    for (c = 1; c <= cols; c++) h.push(cell("th", r, c));
+    h.push((can ? '<th class="act"></th>' : '') + '</tr>');
+  }
+  h.push('</thead><tbody>');
+  for (r = t.top + 1; r <= sz.nr; r++) {
+    var rowText = "";
+    if (q) { for (c = 1; c <= cols; c++) rowText += "\u0001" + mlVal(r, c).toLowerCase(); if (rowText.indexOf(q) < 0) continue; }
+    h.push('<tr data-r="' + r + '">');
+    for (c = 1; c <= cols; c++) h.push(cell("td", r, c));
+    h.push((can ? '<td class="act">' + (r <= t.rows.length ? '<button type="button" data-mldel="' + r + '" title="Delete this row" aria-label="Delete row">🗑</button>' : '') + '</td>' : '') + '</tr>');
+  }
+  h.push('</tbody></table>');
+  var wrap = $("mlWrap"), sx = wrap.scrollLeft, sy = wrap.scrollTop;
+  wrap.innerHTML = h.join("");
+  wrap.scrollLeft = sx; wrap.scrollTop = sy;
+  var top = 0;      // the heading rows stay on top while scrolling, one under the other
+  Array.prototype.forEach.call(wrap.querySelectorAll("thead tr"), function(tr) { Array.prototype.forEach.call(tr.children, function(th) { th.style.top = top + "px"; }); top += tr.offsetHeight; });
+  ML.td = {};
+  Array.prototype.forEach.call(wrap.querySelectorAll("[data-c]"), function(td) { ML.td[td.parentNode.getAttribute("data-r") + ":" + td.getAttribute("data-c")] = td; });
+  if (!ML.sel.r) ML.sel = { r: Math.min(sz.nr, t.top + 1), c: 1 };
+  mlSelect(ML.sel.r, ML.sel.c, true);
+}
+function mlTdAttr(r, c) {
+  var k = r + ":" + c, v = mlVal(r, c), f = mlFormula(r, c), cls = [];
+  if (f) cls.push("f");
+  if (ML.pend[k]) cls.push("p");
+  if (ML.clash[k] != null) cls.push("x");
+  if (/^-?[₱$]?\s?[\d,]+(\.\d+)?%?$/.test(v.trim()) && v.trim()) cls.push("num");
+  if (ML.sel.r === r && ML.sel.c === c) cls.push("sel");
+  var title = f ? "Formula " + f : ML.clash[k] != null ? "Not saved: somebody changed this cell first" : v.length > 30 ? v : "";
+  return ' data-c="' + c + '"' + (cls.length ? ' class="' + cls.join(" ") + '"' : '') + (title ? ' title="' + esc(title) + '"' : '');
+}
+function mlPaint(r, c) {
+  var td = ML.td[r + ":" + c]; if (!td) return;
+  var tmp = document.createElement("tr"); tmp.innerHTML = '<td' + mlTdAttr(r, c) + '></td>';
+  td.className = tmp.firstChild.className; td.title = tmp.firstChild.title || "";
+  if (!td.classList.contains("ed")) td.textContent = mlVal(r, c);
+}
+function mlSelect(r, c, quiet) {
+  var sz = mlSize(); if (!sz.nr) return;
+  r = Math.max(1, Math.min(sz.nr, r)); c = Math.max(1, Math.min(sz.nc, c));
+  var old = ML.td[ML.sel.r + ":" + ML.sel.c]; if (old) old.classList.remove("sel");
+  ML.sel = { r: r, c: c };
+  var td = ML.td[r + ":" + c];
+  if (td) { td.classList.add("sel"); if (!quiet && td.scrollIntoView) td.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+}
+function mlSet(r, c, v) {
+  if (!mlCan() || mlFormula(r, c)) return false;
+  var k = r + ":" + c, o = mlOrig(r, c);
+  v = String(v == null ? "" : v);
+  if (v === o) delete ML.pend[k]; else ML.pend[k] = { r: r, c: c, v: v, old: o };
+  delete ML.clash[k];
+  return true;
+}
+function mlEdit(first) {
+  if (!mlCan() || ML.edit) return;
+  var r = ML.sel.r, c = ML.sel.c, td = ML.td[r + ":" + c];
+  if (!td) return;
+  if (mlFormula(r, c)) { toast("This cell is calculated by a formula (" + mlFormula(r, c) + ")."); return; }
+  ML.edit = true;
+  td.classList.add("ed");
+  td.innerHTML = '<input id="mlCell" autocomplete="off">';
+  var inp = $("mlCell");
+  inp.value = first != null ? first : mlVal(r, c);
+  inp.focus();
+  if (first == null) inp.select();
+  var done = false;
+  var end = function(save, dr, dc) {
+    if (done) return; done = true; ML.edit = false;
+    td.classList.remove("ed");
+    if (save) mlSet(r, c, inp.value);
+    mlPaint(r, c); mlBar();
+    if (dr || dc) mlSelect(r + (dr || 0), c + (dc || 0)); else mlSelect(r, c, true);
+    $("mlWrap").focus({ preventScroll: true });
+  };
+  inp.onkeydown = function(e) {
+    if (e.key === "Enter") { e.preventDefault(); end(true, e.shiftKey ? -1 : 1, 0); }
+    else if (e.key === "Tab") { e.preventDefault(); end(true, 0, e.shiftKey ? -1 : 1); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); }
+    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && first != null) { e.preventDefault(); end(true, e.key === "ArrowUp" ? -1 : 1, 0); }
+  };
+  inp.onblur = function() { end(true); };
+}
+// a block copied from Excel or Google Sheets: rows by line, cells by tab
+function mlPaste(text) {
+  if (!mlCan()) return;
+  var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  var grid = lines.map(function(l) { return l.split("\t"); }), n = 0, skip = 0, r0 = ML.sel.r, c0 = ML.sel.c, t = mlTab();
+  var maxR = (t ? t.lastRow : 0) + ((ML.data.max || {}).rows || 200), maxC = (t ? t.lastCol : 0) + ((ML.data.max || {}).cols || 10);
+  grid.forEach(function(row, i) { row.forEach(function(v, j) { var r = r0 + i, c = c0 + j; if (r > maxR || c > maxC) { skip++; return; } if (mlSet(r, c, v)) n++; else skip++; }); });
+  var sz = t ? t.rows.length : 0; if (r0 + grid.length - 1 > sz + ML.extra) ML.extra = r0 + grid.length - 1 - sz;
+  mlRender(); mlBar();
+  toast(n + " cell" + (n === 1 ? "" : "s") + " pasted" + (skip ? " (" + skip + " left out: formula cells or outside the tab)" : "") + ". Press Save to keep them.");
+}
+async function mlSave() {
+  var edits = Object.keys(ML.pend).map(function(k) { return ML.pend[k]; });
+  if (!edits.length || ML.busy) return;
+  ML.busy = true; $("mlSave").disabled = true;
+  try {
+    var d = await call("boardMasterlistSave", B.token, { k: ML.k, edits: edits });
+    ML.pend = {}; ML.clash = {};
+    (d.clash || []).forEach(function(x) { ML.clash[x.r + ":" + x.c] = x.now; });
+    ML.extra = 0;
+    mlGot(d, true);
+  } catch (e) { fail(e); mlBar(); }
+  ML.busy = false;
+}
+function mlRowSig(r) { var t = mlTab(), row = (t && t.rows[r - 1]) || []; return row.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001"); }
+async function mlRows(op) {
+  var t = mlTab(); if (!t) return;
+  if (mlPendN()) { toast("Save or discard the changes first.", true); return; }
+  var r = ML.rsel || ML.sel.r;
+  if (op === "delete") {
+    if (r <= t.top || r > t.rows.length) { toast("Click the number of a row under the titles first.", true); return; }
+    var preview = t.rows[r - 1].filter(function(x) { return String(x).trim(); }).slice(0, 3).join(" · ");
+    if (!(await mlAsk("Delete row " + r + (preview ? " (" + preview + ")" : "") + " of " + t.name + "? It is taken out of the system's database.", "Delete row"))) return;
+  } else if (r < Math.max(1, t.top) || r > t.rows.length) { toast("Select a row under the titles first.", true); return; }
+  try {
+    var d = await call("boardMasterlistRows", B.token, op === "delete" ? { k: ML.k, op: "delete", rows: [{ r: r, sig: mlRowSig(r) }] } : { k: ML.k, op: "insert", after: r });
+    ML.rsel = op === "insert" ? r + 1 : 0;
+    if (op === "insert") ML.sel = { r: r + 1, c: 1 };
+    mlGot(d, true);
+  } catch (e) { fail(e); loadMlist(ML.k, true); }
+}
+$("mlTabs").onclick = async function(e) {
+  var b = e.target.closest ? e.target.closest("button[data-mlk]") : null; if (!b || b.getAttribute("data-mlk") === ML.k) return;
+  if (mlPendN() && !(await mlAsk(mlPendN() + " change" + (mlPendN() === 1 ? " is" : "s are") + " not saved on " + mlTab().name + ". Leave them?", "Leave without saving"))) return;
+  ML.pend = {}; loadMlist(b.getAttribute("data-mlk"));
+};
+$("mlWrap").addEventListener("click", function(e) {
+  var del = e.target.closest ? e.target.closest("button[data-mldel]") : null;
+  if (del) { ML.rsel = Number(del.getAttribute("data-mldel")); mlRows("delete"); return; }
+  var td = e.target.closest ? e.target.closest("[data-c]") : null; if (!td || td.classList.contains("ed")) return;
+  var r = Number(td.parentNode.getAttribute("data-r")), c = Number(td.getAttribute("data-c"));
+  mlSelect(r, c, true);
+  if (mlCan() && !mlFormula(r, c)) mlEdit(); else $("mlWrap").focus({ preventScroll: true });      // a click opens the cell for typing
+});
+$("mlWrap").addEventListener("dblclick", function(e) { var td = e.target.closest ? e.target.closest("[data-c]") : null; if (td && !td.classList.contains("ed")) mlEdit(); });
+$("mlWrap").addEventListener("keydown", function(e) {
+  if (ML.edit || e.target.id === "mlCell" || !mlTab()) return;
+  var r = ML.sel.r, c = ML.sel.c, k = e.key, mod = e.ctrlKey || e.metaKey;
+  if (mod && (k === "s" || k === "S")) { e.preventDefault(); mlSave(); return; }
+  if (mod && (k === "c" || k === "C")) { var v = mlVal(r, c); try { navigator.clipboard.writeText(v); } catch (x) {} return; }
+  if (mod) return;
+  var mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Tab: [0, e.shiftKey ? -1 : 1] }[k];
+  if (mv) { e.preventDefault(); ML.clicked = false; mlSelect(r + mv[0], c + mv[1]); return; }
+  if (k === "Enter" || k === "F2") { e.preventDefault(); mlEdit(); return; }
+  if (k === "Delete" || k === "Backspace") { e.preventDefault(); if (mlSet(r, c, "")) { mlPaint(r, c); mlBar(); mlSelect(r, c, true); } return; }
+  if (k === "Escape") { if (ML.rsel) { ML.rsel = 0; mlRender(); } return; }
+  if (k.length === 1 && mlCan() && !mlFormula(r, c)) { e.preventDefault(); mlEdit(k); }
+});
+$("mlWrap").addEventListener("paste", function(e) {
+  if (ML.edit) return;
+  var t = (e.clipboardData || window.clipboardData).getData("text"); if (t == null) return;
+  e.preventDefault(); mlPaste(t);
+});
+$("mlFind").oninput = function() { ML.find = $("mlFind").value.trim(); mlRender(); };
+$("mlAdd").onclick = function() { var t = mlTab(); if (!t) return; ML.extra++; mlRender(); mlSelect(t.rows.length + ML.extra, 1); $("mlWrap").focus({ preventScroll: true }); };
+$("mlSave").onclick = mlSave;
+$("mlUndo").onclick = async function() { if (await mlAsk("Discard the " + mlPendN() + " change" + (mlPendN() === 1 ? "" : "s") + " not saved?", "Discard")) { ML.pend = {}; ML.extra = 0; mlRender(); } };
+$("mlRefresh").onclick = async function() { if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; loadMlist(ML.k); };
+$("mlImp").onclick = async function() {
+  var t = mlTab(); if (!t) return;
+  if (!(await mlAsk("Copy " + t.name + " again from the Google Sheet? What was changed here on the board in this tab is replaced by the sheet.", "Import again"))) return;
+  try { ML.pend = {}; mlGot(await call("boardMasterlistImport", B.token, ML.k), false); } catch (e) { fail(e); }
+};
+window.addEventListener("beforeunload", function(e) { if (mlPendN()) { e.preventDefault(); e.returnValue = ""; } });
+
 /* ---------- chat (floating panel, bottom right) ---------- */
 // ---- The look (UI_LOOK in Code.gs): SOCIAL since December 11, CLASSIC the look of December 5. The board remembers the last one for its log-in page.
 function fbLook() {
@@ -5044,19 +5444,27 @@ async function ceSend(items, b) {
 function ceDetails(id) {
   var t = CE.data ? CE.data.waiting.filter(function(x) { return x.tripId === id; })[0] : null;
   if (!t) return;
+  var pens = (CE.data && CE.data.penalties) || [];      // update 83: the penalties of the Masterlist
   var el = openModal('<div class="ce-form"><div class="row" style="padding-top:16px"><div class="grow"><b>✅ EIR received</b><div class="muted">' + esc(t.what === "GATED OUT" ? "The container was gated out" : "The empty container was returned") + '</div></div>' +
     '<button class="btn sm plain" id="ceClose">Close</button></div>' +
     '<div class="ce-trip"><b>' + esc(t.containerNo) + '</b>' + (t.size ? " · " + esc(t.size) + "'" : "") + '<div>' + esc(t.tripLabel) + ' · ' + esc(t.route) + '</div><div>' + esc(t.plate) + ' · ' + esc(t.driver) + ' · finished ' + esc(t.date) + '</div>' +
       (t.photos.length ? '<div>' + links(t.photos, "EIR photo") + '</div>' : '') + '</div>' +
     '<label for="ceNo">EIR number (optional)</label><input id="ceNo" maxlength="40" autocomplete="off" autocapitalize="characters">' +
     '<label for="cePen">Was a penalty incurred?</label><select id="cePen"><option value="">No penalty</option><option value="Y">Yes, a penalty</option></select>' +
-    '<div id="cePenWrap" hidden><label for="ceAmt">Amount (₱). Leave empty when it is not known yet</label><input id="ceAmt" inputmode="decimal" autocomplete="off">' +
+    '<div id="cePenWrap" hidden>' + (pens.length ? '<label for="cePenKind">Penalty (Masterlist)</label><select id="cePenKind"><option value="">Choose…</option>' +
+      pens.map(function(p, i) { return '<option value="' + i + '">' + esc(p.name) + (p.amount !== "" ? ' · ₱' + Number(p.amount).toLocaleString("en-PH") : '') + (p.desc ? ' (' + esc(p.desc) + ')' : '') + '</option>'; }).join("") + '<option value="other">Other…</option></select>' : '') +
+      '<label for="ceAmt">Amount (₱). Leave empty when it is not known yet</label><input id="ceAmt" inputmode="decimal" autocomplete="off">' +
       '<label for="ceWhy">What the penalty is for</label><input id="ceWhy" maxlength="200" autocomplete="off" placeholder="For example: late return, storage, damage"></div>' +
     '<label for="ceRemark">Note (optional)</label><input id="ceRemark" maxlength="200" autocomplete="off">' +
     '<div class="row" style="margin-top:14px"><span class="grow muted" id="ceMsg">' + (ceMay(t) ? '' : '🔒 Only ' + esc(t.receiver || t.onlyBy) + ', who received the papers, can confirm this trip.') + '</span>' +
       '<button class="btn" id="ceSave"' + (ceMay(t) ? '' : ' disabled') + '>EIR received</button></div></div>');
   $("ceClose").onclick = closeModal;
   $("cePen").onchange = function() { $("cePenWrap").hidden = !this.value; $("ceMsg").textContent = ""; if (this.value) $("ceAmt").focus(); };
+  if ($("cePenKind")) $("cePenKind").onchange = function() {
+    var p = pens[Number(this.value)];
+    if (this.value === "" || this.value === "other") { if (this.value === "other") { $("ceWhy").value = ""; $("ceAmt").value = ""; $("ceWhy").focus(); } return; }
+    if (p) { $("ceWhy").value = p.name + (p.desc ? " (" + p.desc + ")" : ""); $("ceAmt").value = p.amount === "" ? "" : String(p.amount); $("ceMsg").textContent = ""; }
+  };
   ["ceNo", "ceAmt", "ceWhy", "ceRemark"].forEach(function(k) { $(k).oninput = function() { $("ceMsg").textContent = ""; }; });
   $("ceSave").onclick = async function() {
     var pen = !!$("cePen").value, amt = $("ceAmt").value.trim(), why = $("ceWhy").value.trim();
@@ -6785,7 +7193,7 @@ $("usAllOffice").onclick = function() { usAsk("office"); };
 var CS = { data: null, busy: false, filter: "ALL", find: "", edit: null };
 function chassisClear() {
   CS.data = null; CS.filter = "ALL"; CS.find = ""; CS.edit = null;
-  ["csTiles", "csList", "csUnknown", "csStatus"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["csTiles", "csList", "csUnknown", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
   ["csCount", "csLead", "csUnknownCount", "csMsg", "csManyMsg"].forEach(function(id) { $(id).textContent = ""; });
   ["csNo", "csType", "csNotes", "csMany", "csFind"].forEach(function(id) { $(id).value = ""; });
   $("csUnknownCard").hidden = true; $("csFormCard").hidden = true;
@@ -6804,6 +7212,21 @@ function csWhere(sn, days) {
   if (sn.onTrip) return '<b>' + esc(sn.place || sn.last) + '</b><span class="muted">' + esc(sn.last) + (sn.containerNo ? ' · ' + esc(sn.containerNo) : '') + ' · ' + esc(sn.at) + '</span>';
   return '<b>' + esc(sn.place || sn.last || "—") + '</b><span class="muted">' + (sn.hooked ? 'Still on the tractor' : 'Left there: the tractor has had another chassis since') + ' · last trip ' + ago + ' (' + esc(sn.at) + ')</span>';
 }
+// Update 79 (MANU: "should be able to assign tractor plate number here"): the tractor the office assigns a chassis to, picked from the tractors of the system
+function csTrOptions(sel, none) {
+  var list = (CS.data && CS.data.tractors) || [], k = String(sel || "").toUpperCase(), have = false;
+  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
+  return '<option value="">' + esc(none) + '</option>' + (k && !have ? '<option value="' + esc(k) + '" selected>' + esc(k) + '</option>' : '') + o;
+}
+function csTractorCell(x, canEdit) {
+  var sn = x.seen, other = sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, ""));
+  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…") + '</select>'
+    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : '');
+  var drv = x.tractor && !canEdit ? (x.tractorDriver ? '<span class="muted">' + esc(x.tractorDriver) + '</span>' : '') : '';
+  var trip = sn ? (x.tractor ? (other ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '')
+      : (canEdit ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>')) : '';
+  return (head || (sn ? '' : '<span class="muted">—</span>')) + drv + trip;
+}
 function csPill(x) {
   if (x.status === "REPAIR") return '<span class="pill bad">IN REPAIR</span>';
   if (x.status === "OUT") return '<span class="pill">NOT IN USE</span>';
@@ -6819,26 +7242,35 @@ function renderChassis() {
   $("csTiles").innerHTML = '<div class="tile"><b>' + c.inUse + '</b>In use</div><div class="tile"><b>' + c.onTrip + '</b>On a trip now</div>' +
     '<div class="tile"><b>' + c.standing + '</b>Standing ' + d.idleDays + ' days or more</div><div class="tile"><b>' + c.repair + '</b>In repair</div>' +
     (c.unknown ? '<div class="tile"><b>' + c.unknown + '</b>Typed by drivers, not on the list</div>' : '');
-  $("csLead").textContent = d.list.length ? "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
+  $("csLead").textContent = d.list.length ? (d.canEdit ? "Pick the tractor of each chassis in its row. The driver of that tractor then sees this chassis in the app and does not type it. " : "") + "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
     : (d.canEdit ? "No chassis on the list yet. Add them below, one at a time or all at once. Drivers then choose the number in the app instead of typing it." : "No chassis on the list yet. An account that may dispatch adds them here.");
   Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === CS.filter); });
   var q = CS.find.trim().toUpperCase(), shown = d.list.filter(function(x) {
     if (CS.filter === "TRIP" && !(x.status === "ACTIVE" && x.seen && x.seen.onTrip)) return false;
     if (CS.filter === "STAND" && !x.standing) return false;
     if (CS.filter === "REPAIR" && x.status !== "REPAIR") return false;
-    return !q || [x.no, x.type, x.notes, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
+    return !q || [x.no, x.type, x.notes, x.tractor, x.tractorDriver, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
   });
   $("csCount").textContent = d.list.length ? "· " + (shown.length === d.list.length ? d.list.length : shown.length + " of " + d.list.length) : "";
   $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     shown.map(function(x) {
       var sn = x.seen;
       return '<tr' + (x.status === "OUT" ? ' class="cs-out"' : '') + '><td class="nw"><b>' + esc(x.no) + '</b>' + (x.type ? '<span class="muted">' + esc(x.type) + '</span>' : '') + '</td><td class="nw">' + csPill(x) + '</td>' +
-        '<td class="nw">' + (sn ? '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td>' +
         '<td>' + csWhere(sn, d.days) + '</td><td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm plain" data-ed="' + x.row + '">Change</button> <button class="btn sm plain" data-rm="' + x.row + '">Remove</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : (d.list.length ? '<div class="empty">No chassis matches.</div>' : '');
   var byRow = function(r) { return d.list.filter(function(x) { return x.row === +r; })[0]; };
   Array.prototype.forEach.call($("csList").querySelectorAll("[data-ed]"), function(b) { b.onclick = function() { chassisEdit(byRow(b.getAttribute("data-ed"))); }; });
+  Array.prototype.forEach.call($("csList").querySelectorAll("select[data-tr]"), function(sel) {
+    sel.onchange = async function() {
+      var x = byRow(sel.getAttribute("data-tr")); if (!x) return;
+      sel.disabled = true;
+      try { var r = await call("boardChassisSave", B.token, { no: x.no, tractor: sel.value, tractorOnly: true }); toast(r.message); } catch (e) { fail(e); sel.value = x.tractor || ""; }
+      sel.disabled = false;
+      await loadChassis(true);
+    };
+  });
   Array.prototype.forEach.call($("csList").querySelectorAll("[data-rm]"), function(b) {
     b.onclick = async function() {
       var x = byRow(b.getAttribute("data-rm"));
@@ -6862,6 +7294,7 @@ function renderChassis() {
       await loadChassis(true);
     };
   });
+  if (!CS.edit) $("csTractor").innerHTML = csTrOptions($("csTractor").value, "No tractor");
   if (!$("csStatus").options.length) $("csStatus").innerHTML = Object.keys(d.statuses).map(function(k) { return '<option value="' + k + '">' + esc(d.statuses[k]) + '</option>'; }).join("");
 }
 // The form adds a chassis, or changes the one whose "Change" was pressed (the number itself stays)
@@ -6869,6 +7302,7 @@ function chassisEdit(x) {
   CS.edit = x ? x.no : null;
   $("csFormTitle").textContent = x ? "Change " + x.no : "Add a chassis";
   $("csNo").value = x ? x.no : ""; $("csNo").readOnly = !!x; $("csType").value = x ? x.type : ""; $("csNotes").value = x ? x.notes : ""; $("csStatus").value = x ? x.status : "ACTIVE";
+  $("csTractor").innerHTML = csTrOptions(x ? x.tractor : "", "No tractor");
   $("csSave").textContent = x ? "Save" : "Add chassis"; $("csCancel").hidden = !x; $("csMsg").textContent = ""; $("csManyBox").hidden = !!x;
   if (x) { $("csFormCard").scrollIntoView({ block: "center" }); $("csType").focus(); }
 }
@@ -6878,7 +7312,7 @@ $("csSave").onclick = async function() {
   if (!no) { $("csMsg").textContent = "Type the chassis number."; $("csNo").focus(); return; }
   var btn = this; btn.disabled = true; $("csMsg").textContent = "";
   try {
-    var r = await call("boardChassisSave", B.token, { no: no, type: $("csType").value.trim(), status: $("csStatus").value, notes: $("csNotes").value.trim(), addOnly: !CS.edit });
+    var r = await call("boardChassisSave", B.token, { no: no, type: $("csType").value.trim(), status: $("csStatus").value, notes: $("csNotes").value.trim(), tractor: $("csTractor").value, addOnly: !CS.edit });
     toast(r.message); chassisEdit(null); if (document.activeElement) document.activeElement.blur();
   } catch (e) { $("csMsg").textContent = e.message; btn.disabled = false; return; }
   btn.disabled = false;
@@ -7242,14 +7676,15 @@ function renderShip() {
   });
   var as = d.assigned;
   $("spAsCount").textContent = as.length ? "· " + as.length : "";
-  $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Status</th><th>Assigned</th>' + (bud ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + as.map(function(x) {
+  $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Booking date &amp; time</th><th>Status</th><th>Assigned</th><th></th></tr>' + as.map(function(x) {      // update 80: booking after the tractor, chassis under it, no Trip budget column
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
-      (hasVal(x.daysStored) || x.booking ? '<div class="muted sp-out">' + [hasVal(x.daysStored) ? 'Days stored: ' + esc(x.daysStored) : '', x.booking ? 'Booking ' + esc(x.booking) : ''].filter(Boolean).join(" · ") + '</div>' : '') +
+      (hasVal(x.daysStored) ? '<div class="muted sp-out">Days stored: ' + esc(x.daysStored) + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
-      '<td class="nw"><b>' + esc(x.plate) + '</b><div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
+      '<td class="nw sp-trc"><b>' + esc(x.plate) + '</b>' + (x.chassis ? '<div class="sp-chs">Chassis ' + esc(x.chassis) + '</div>' : '') + '<div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
+      '<td class="nw sp-bkc">' + (x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
       '<td><span class="pill ' + (x.state === "RUNNING" ? "info" : "warn") + '">' + (x.state === "RUNNING" ? "ON THE WAY" : "SENT TO THE DRIVER") + '</span>' + (x.outAt ? '<div class="muted">out of the port ' + esc(x.outAt) + '</div>' : '') + '</td>' +
-      '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' + (bud ? '<td class="sp-budc">' + budCell(x, canBud && x.state === "ASSIGNED") + '</td>' : '') +
+      '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' +
       '<td class="nw">' + (x.state === "ASSIGNED" && canD ? '<button class="btn sm ghost" data-back="' + esc(x.id) + '">Take back</button>' : '') + '</td></tr>';
   }).join("") + '</table>' : '<div class="empty">No shipment is with a tractor right now.</div>';
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
@@ -7469,7 +7904,7 @@ async function loadRates(quietly) {
     RT.data = await call("boardRates", B.token);
     if (B.data && RT.data && RT.data.clients) {            // the Dispatch form offers the same clients: one added here is there right away
       B.data.clients = RT.data.clients.map(function(c) { return c.name; }).sort();
-      if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = B.data.clients.map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
+      if (document.activeElement !== $("dpClient")) $("dlClients").innerHTML = dpClientList().map(function(c) { return '<option value="' + esc(c) + '">'; }).join("");
     }
     softly(quietly === "live" ? 1 : 2, renderRates);
   }
@@ -7960,7 +8395,7 @@ $("rtClients").onclick = function(e) {
 };
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
-var YD = { data: null, busy: false };
+var YD = { data: null, busy: false, view: "in", photos: [] };
 async function loadCyard() {
   if (YD.busy) return;
   YD.busy = true;
@@ -7981,7 +8416,7 @@ function renderCyard() {
   var hit = function(x) { var t = [x.containerNo, x.client, x.broker, x.line, x.plate].join(" ").toUpperCase(); return !q || t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1); };
   Array.prototype.forEach.call(document.querySelectorAll(".cy-yard"), function(e) { e.textContent = d.yard; });
   $("cyLabel").textContent = "· updated " + d.at;
-  $("cyAdd").hidden = !d.canLift;
+  $("cyAdd").hidden = !d.canLift; $("cyAdd").textContent = d.selectOnly ? "+ Date in" : "+ Container in (typed)";
   $("cyDays").textContent = d.days;
   $("cyTiles").innerHTML = '<div class="tile' + (d.counts.dropped ? ' alert' : '') + '"><b>' + d.counts.arriving + '</b>Arriving' + (d.counts.dropped ? '<span class="dl down">' + d.counts.dropped + ' dropped, not lifted off</span>' : '') + '</div>' +
     '<div class="tile"><b>' + d.counts.inYard + '</b>In the yard' + (d.counts.booked ? '<span class="dl">' + d.counts.booked + ' booked out</span>' : '') + '</div>' +
@@ -8007,7 +8442,9 @@ function renderCyard() {
   });
   $("cyIn").innerHTML = ydTable(["Container", "Client · broker", "Lift-off", "In the yard"].concat(d.money ? ["Charges"] : [], ["Leaving", ""]), inn, q ? "No container matches." : "No container in the yard.");
   $("cyInSub").textContent = "The longest in the yard first. Days count the day of the lift-off and today." + (d.money ? " The charges come from the CY rate matrix below." : "");
-  $("cyRepCard").hidden = !d.report.length;
+  $("cyRepCard").hidden = !d.report.length || !!d.dash;
+  $("cyDashCard").hidden = !d.dash; $("cyArrCard").hidden = !!d.dash; $("cyInCard").hidden = !!d.dash && !d.money;
+  if (d.dash) ydDash(d, hit);
   $("cyRep").innerHTML = ydTable(["Container", "Client · broker", "On the yard report since", ""], d.report.filter(hit).map(function(x) {
     var k = d.report.indexOf(x);
     return '<tr><td>' + ydCont(x) + '</td><td>' + ydWho(x) + '</td><td class="nw">' + esc(x.yardAt || "—") + '</td><td class="nw">' + lift("rep:" + k, "Lift-off") + '</td></tr>';
@@ -8029,6 +8466,212 @@ function renderCyard() {
     }).join("") + '</table>' +
       '<div class="row" style="margin-top:10px"><div class="grow muted" id="cyRatesMsg">' + (r.at ? 'Saved by ' + esc(r.by) + ', ' + esc(r.at) + '.' : 'Not typed yet: the containers have no charges until it is.') + '</div><button class="btn sm" id="cyRatesSave">Save the matrix</button></div>';
   }
+}
+/* Update 81: the checker's dashboard, as MANU's mock-up "CHECKER AND OPERATOR DASH BOARD": Incoming and Outgoing, each container in three lines.
+   Press a container: Date in or Date out (ydForm). */
+function ydList(d, which) {
+  if (which === "out") return d.inYard.map(function(x, k) { return { k: "dout:" + k, x: x }; }).sort(function(a, b) { return (b.x.booked ? 1 : 0) - (a.x.booked ? 1 : 0); });
+  var arr = d.arriving.map(function(x, k) { return { k: "din:" + k, x: x }; });
+  if (d.inLatestOnly) return arr.filter(function(e) { return !/^D:/.test(e.x.trip || ""); });      // update 82: the latest status goes to TCSI
+  return arr.concat(d.report.map(function(x, k) { return { k: "drep:" + k, x: x, rep: true }; }));
+}
+function ydSizeTxt(x) { return [x.sizeRaw || x.size, x.type].filter(Boolean).join(" ") || "—"; }
+function ydWt(w) { return w || w === 0 ? esc(w) + ' TONS' : '—'; }
+function ydBookingParts(s) { s = String(s || ""); var i = s.lastIndexOf(", "); return i > 0 && /\d:\d\d|\d{4}H/i.test(s.slice(i + 2)) ? [s.slice(0, i), s.slice(i + 2)] : [s, ""]; }
+// The three lines of one container. out: the Outgoing list (who takes it out, the destination and booking)
+function ydCard(x, out, tag, attr) {
+  var b = out ? x.booked : null, tbaOut = out && !b && !x.outTrucking;
+  var truck = out ? (b ? b.trucking : x.outTrucking || "TBA") : x.trucking || "—";
+  var drv = out ? (b ? b.driver : x.outDriver || "TBA") : x.driver || "—", lic = out ? (b ? b.license : x.outLicense) : x.license;
+  var plate = out ? (b ? b.plate : x.outPlate || "TBA") : x.plate || "—";
+  var bk = ydBookingParts(x.bookingAt);
+  var c = function(v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
+  return '<tbody class="cy-c"' + (attr || '') + '>' +
+    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c(esc(x.load || "—")) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
+    '<tr>' + c(esc(drv) + (lic ? '<div class="muted">' + esc(lic) + '</div>' : '')) + c(esc(ydSizeTxt(x))) + c(ydWt(x.weight)) + (out ? c(esc(bk[0] || "—")) : '') + '</tr>' +
+    '<tr>' + c(esc(plate)) + c(esc(x.line || "—")) + c(x.dg === "DG" ? '<span class="cy-dg">DG</span>' : esc(x.dg || "—")) + (out ? c(esc(bk[1] || (tbaOut ? "" : ""))) : '') + '</tr></tbody>';
+}
+function ydHead(out) { return '<tr><th>CLIENT</th><th>TRUCKING/<br>DRIVER</th><th>CONTAINER/<br>SIZE<br>SHIPPING LINE</th><th>STATUS/<br>WEIGHT/<br>DG</th>' + (out ? '<th>DESTI&shy;NATION/<br>BOOKING DATE AND TIME</th>' : '') + '</tr>'; }
+function ydDash(d, hit) {
+  var out = YD.view === "out", all = ydList(d, YD.view), list = all.filter(function(e) { return hit(Object.assign({}, e.x, { plate: [e.x.plate, e.x.driver, e.x.trucking, e.x.booked && e.x.booked.plate].join(" ") })); });
+  $("cyNin").textContent = ydList(d, "in").length; $("cyNout").textContent = d.inYard.length;
+  Array.prototype.forEach.call(document.querySelectorAll("#cyDashCard [data-cyt]"), function(b) { b.classList.toggle("on", b.getAttribute("data-cyt") === YD.view); });
+  $("cyDashSub").textContent = out ? "Containers in " + d.yard + ". Those with a trip out come first. Press a container for Date out." : (d.inLatestOnly ? "Containers whose latest status has " + d.yard + " as the destination." : "Containers coming to " + d.yard + ", and empties on the yard report not checked in.") + " Press a container for Date in.";
+  var tag = function(e) { return e.x.cyBook ? '<span class="cy-tag">Booked</span>' + (e.x.eta ? '<div class="muted">ETA ' + esc(e.x.eta) + '</div>' : '') : e.rep ? '<span class="cy-tag">Yard report</span>' : e.x.dropped ? '<span class="cy-tag">Dropped</span>' : out && e.x.booked ? '<span class="cy-tag">Trip out</span>' : out && e.x.stopped ? '<span class="cy-tag">Booking stopped</span>' : ''; };
+  $("cyDash").innerHTML = '<h3 style="text-align:center;margin:10px 0 6px">' + (out ? 'OUTGOING' : 'INCOMING') + ' (' + all.length + ')</h3>' + (list.length ? '<table class="cy-grid">' + ydHead(out) +
+    list.map(function(e) { return ydCard(e.x, out, tag(e), d.canLift ? ' data-cyk="' + e.k + '" tabindex="0" role="button" aria-label="' + esc((out ? 'Date out ' : 'Date in ') + e.x.containerNo) + '"' : ''); }).join("") + '</table>'
+    : '<div class="empty">' + ($("cyFind").value.trim() ? "No container matches." : out ? "No container in the yard." : "No container coming to the yard.") + '</div>');
+}
+// Date in (kind IN: x = an Incoming container, or nothing: typed by hand) or Date out (kind OUT: x = a container in the yard)
+function ydForm(kind, x) {
+  var d = YD.data, isIn = kind === "IN", typed = isIn && !x, b = !isIn && x ? x.booked : null;
+  x = x || {};
+  YD.photos = [];
+  var at = x.at || (b && b.at) || x.atNow || d.now;
+  var opt = function(v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur || "") === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+  var inp = function(id, label, v, ph, extra) { return '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" autocomplete="off" value="' + esc(v || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '></div>'; };
+  var ro = function(label, v) { return '<div><label>' + label + '</label><input class="cy-ro" readonly value="' + esc(v || "—") + '"></div>'; };
+  var html = '<div class="cy-dhead" style="margin:-4px -4px 0;border-radius:10px 10px 0 0">CHECKER AND OPERATOR DASHBOARD</div>' +
+    '<div class="row" style="padding-top:10px"><div class="grow"><b style="font-size:18px">' + (isIn ? 'DATE IN' : 'DATE OUT') + '</b>' +
+    '<div class="muted">' + (typed ? 'A container typed by hand' : esc(x.containerNo) + (x.client ? ' · ' + esc(x.client) : '')) + '</div></div><button class="btn sm plain" id="ydClose" type="button">Close</button></div>';
+  if (!typed) html += '<div class="scroll" style="margin-top:8px"><table class="cy-grid">' + ydHead(!isIn) + ydCard(x, !isIn, '', '').replace('class="cy-c"', 'class="cy-c cy-static"') + '</table></div>';
+  if (isIn) {
+    html += '<div class="cy-f">' +
+      (typed ? inp("ydNo", "Container no.", "", "e.g. MSKU1234565", ' maxlength="13" style="text-transform:uppercase"') + inp("ydLine", "Shipping line", "", "e.g. WANHAI", ' maxlength="60"') : '') +
+      '<div><label for="ydLoad">Status</label><select id="ydLoad">' + opt("", "Choose…", x.load) + opt("EMPTY", "EMPTY", x.load) + opt("LOADED", "LOADED", x.load) + '</select></div>' +
+      '<div><label for="ydSize">Size</label><select id="ydSize">' + opt("", "Choose…", x.sizeRaw || x.size) + opt("20", "20", x.sizeRaw || x.size) + opt("40", "40", x.sizeRaw || x.size) + opt("45", "45", x.sizeRaw || x.size) + '</select></div>' +
+      '<div><label for="ydType">Type</label><select id="ydType">' + opt("", "—", x.type) + (d.types || []).map(function(t) { return opt(t, t, x.type); }).join("") + '</select></div>' +
+      inp("ydWt", "Weight (tons)", x.weight, "e.g. 4", ' inputmode="decimal" maxlength="6"') +
+      '<div><label for="ydDg">DG</label><select id="ydDg">' + opt("NDG", "NDG", x.dg || "NDG") + opt("DG", "DG (dangerous goods)", x.dg) + '</select></div>' +
+      inp("ydTruck", "Trucking", x.trucking || (typed ? "" : d.trucking), "e.g. MD GULAPA TRUCKING", ' maxlength="80" list="ydTruckList"') +
+      inp("ydDrv", "Driver", x.driver, "Name of the driver", ' maxlength="80"') + inp("ydLic", "License no.", x.license, "e.g. N04-12-1234567", ' maxlength="40" style="text-transform:uppercase"') +
+      inp("ydPlate", "Plate no.", x.plate, "e.g. NHF9014", ' maxlength="12" style="text-transform:uppercase"') +
+      '</div><datalist id="ydTruckList"><option value="' + esc(d.trucking) + '"></option></datalist>';
+  } else {
+    if (!b && !x.outTrucking) {      // Design 1 of the mock-up: nobody takes it out yet (TBA), the checker picks from the lists
+      html += '<div class="cy-f">' +
+        '<div><label for="ydTruckSel">Trucking</label><select id="ydTruckSel">' + opt(d.trucking, d.trucking, d.trucking) + opt("OTHER", "Other trucking…", "") + '</select></div>' +
+        '<div id="ydDrvBox"><label for="ydDrvSel">Driver</label><select id="ydDrvSel">' + opt("", "Choose…", "") + (d.drivers || []).map(function(p, i) { return opt(String(i), p.name + (p.plate ? " · " + p.plate : ""), ""); }).join("") + '</select></div>' +
+        '<div id="ydPlateBox"><label for="ydPlateSel">Plate no.</label><select id="ydPlateSel">' + opt("", "Choose…", "") + (d.drivers || []).filter(function(p) { return p.plate; }).map(function(p) { return opt(p.plate, p.plate, ""); }).join("") + '</select></div>' +
+        '<div id="ydOther" hidden style="grid-column:1/-1"><div class="cy-f">' + inp("ydTruck", "Trucking", "", "e.g. MD GULAPA TRUCKING", ' maxlength="80"') + inp("ydDrv", "Driver", "", "Name of the driver", ' maxlength="80"') +
+          inp("ydPlate", "Plate no.", "", "e.g. ABS1923", ' maxlength="12" style="text-transform:uppercase"') + '</div></div>' +
+        inp("ydLic", "License no.", "", "e.g. N04-12-1234567", ' maxlength="40" style="text-transform:uppercase"') + '</div>';
+    }
+    html += '<div class="cy-f">' + (x.dest ? ro("Destination", x.dest) : inp("ydDest", "Destination", "", "e.g. ATI, MIP, WITHDRAWAL", ' maxlength="80" style="text-transform:uppercase"')) +
+      (x.bookingAt ? ro("Booking date and time", x.bookingAt) : '') + '</div>';
+  }
+  html += '<div class="cy-f"><div style="grid-column:1/-1"><label for="ydAt">Date and time</label><div class="row" style="gap:6px"><input type="datetime-local" id="ydAt" value="' + esc(at) + '" max="' + esc(d.now) + '" class="grow"><button class="btn sm plain" type="button" id="ydNow">Now</button></div></div>' +
+    '<div id="ydSealBox"></div></div>';
+  html += isIn ? '<label for="ydNote">Remarks</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="e.g. DENTED, row B3">'
+    : '<div class="cy-f">' + ro("Remarks 1 (at Date in)", x.inNote) + '<div><label for="ydNote">Remarks 2</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="Type here"></div></div>';
+  html += (typed ? '<label class="chk" style="margin-top:10px"><input type="checkbox" id="ydForce"> The number is right (it was checked on the container itself)</label>' : '') +
+    '<label for="ydPhotoIn">Upload photos (up to ' + (d.photosMax || 4) + ')</label><input type="file" id="ydPhotoIn" accept="image/*" multiple><div class="cy-ph" id="ydPh"></div>' +
+    (!isIn && b && b.out ? '<p class="muted" style="margin:6px 0 0">The driver tapped Container Out at ' + esc(b.out) + '.</p>' : '') +
+    (isIn && x.dropped ? '<p class="muted" style="margin:6px 0 0">The driver tapped Container Dropped at ' + esc(x.dropped) + '.</p>' : '') +
+    '<p class="muted" style="margin:8px 0 0">' + (isIn ? 'Date in is the start of the container in ' + esc(d.yard) + ': its days count from here.' : 'Date out is the end: the storage days count up to this day.') + ' The time can be up to ' + d.backDays + ' days back, not in the future.</p>' +
+    '<div class="muted" id="ydMsg" style="margin-top:8px"></div><button class="btn cy-save" id="ydGo" type="button" style="margin-top:10px">SAVE</button>';
+  var el = openModal(html);
+  var intact = "";
+  var sealBox = function() {
+    var load = isIn ? $("ydLoad").value : x.load, box = $("ydSealBox");
+    if (load !== "LOADED") { box.innerHTML = '<label>Seal number</label><div class="cy-na">N/A</div>'; return; }
+    if (isIn) { if (!$("ydSeal")) box.innerHTML = '<label for="ydSeal">Seal number</label><input id="ydSeal" maxlength="30" autocomplete="off" placeholder="e.g. HWB10000" style="text-transform:uppercase" value="' + esc(x.seal || "") + '">'; return; }
+    box.innerHTML = '<div class="cy-f"><div><label' + (x.seal ? '' : ' for="ydSeal"') + '>Seal number</label>' + (x.seal ? '<input class="cy-ro" readonly value="' + esc(x.seal) + '">' : '<input id="ydSeal" maxlength="30" autocomplete="off" placeholder="e.g. HWB10000" style="text-transform:uppercase">') + '</div>' +
+      '<div><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div></div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-yn]"), function(bt) { bt.onclick = function() { intact = bt.getAttribute("data-yn"); Array.prototype.forEach.call(box.querySelectorAll("[data-yn]"), function(o) { o.classList.toggle("on", o === bt); }); }; });
+  };
+  sealBox();
+  if (isIn) $("ydLoad").onchange = sealBox;
+  $("ydClose").onclick = closeModal;
+  $("ydNow").onclick = function() { var n = new Date(), p2 = function(v) { return ("0" + v).slice(-2); }; $("ydAt").value = n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate()) + "T" + p2(n.getHours()) + ":" + p2(n.getMinutes()); };
+  if ($("ydTruckSel")) {
+    $("ydTruckSel").onchange = function() { var o = this.value === "OTHER"; $("ydOther").hidden = !o; $("ydDrvBox").hidden = o; $("ydPlateBox").hidden = o; };
+    $("ydDrvSel").onchange = function() { var p = (d.drivers || [])[Number(this.value)]; if (!p) return; $("ydLic").value = p.license || ""; if (p.plate) $("ydPlateSel").value = p.plate; };
+  }
+  $("ydPhotoIn").onchange = async function() {
+    var fs = Array.prototype.slice.call(this.files || []), max = d.photosMax || 4;
+    for (var i = 0; i < fs.length && YD.photos.length < max; i++) { try { YD.photos.push(await photoData(fs[i], 1280)); } catch (er) { toast(er.message, true); } }
+    if (fs.length && YD.photos.length >= max) toast("Up to " + max + " photos.");
+    this.value = "";
+    $("ydPh").innerHTML = YD.photos.map(function(u, k) { return '<img src="' + u + '" alt="Photo ' + (k + 1) + '">'; }).join("");
+  };
+  $("ydGo").onclick = async function() {
+    var bt = this, v = function(id) { return $(id) ? $(id).value.trim() : ""; }, p = { kind: kind, dash: true, at: v("ydAt"), note: v("ydNote"), photos: YD.photos.slice() };
+    if (!p.at) { $("ydMsg").textContent = "Choose the date and the time."; return; }
+    if (isIn) {
+      Object.assign(p, { containerNo: typed ? v("ydNo") : x.containerNo, size: v("ydSize"), trip: x.trip || "", force: typed && $("ydForce").checked, load: v("ydLoad"), type: v("ydType"),
+        weight: v("ydWt"), dg: v("ydDg"), trucking: v("ydTruck"), driver: v("ydDrv"), license: v("ydLic"), plate: v("ydPlate"), seal: v("ydSeal"), line: typed ? v("ydLine") : "" });
+      if (!p.load) { $("ydMsg").textContent = "Choose the status: Empty or Loaded."; return; }
+      if (!p.size) { $("ydMsg").textContent = "Choose the size: 20, 40 or 45."; return; }
+    } else {
+      Object.assign(p, { id: x.id, trip: b ? b.trip : "", seal: v("ydSeal"), sealIntact: intact, destination: v("ydDest") });
+      if (b) Object.assign(p, { trucking: b.trucking, driver: b.driver, license: b.license, plate: b.plate });
+      else if ($("ydTruckSel")) {
+        var other = $("ydTruckSel").value === "OTHER", dp = (d.drivers || [])[Number(v("ydDrvSel"))];
+        Object.assign(p, other ? { trucking: v("ydTruck"), driver: v("ydDrv"), plate: v("ydPlate") } : { trucking: v("ydTruckSel"), driver: dp ? dp.name : "", plate: v("ydPlateSel") }, { license: v("ydLic") });
+      }
+      if (x.load === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
+    }
+    bt.disabled = true; $("ydMsg").textContent = p.photos.length ? "Saving the photos…" : "Saving…";
+    try { var r = await call("boardYardLift", B.token, p); closeModal(); toast(r.message || "Saved."); loadCyard(); }
+    catch (e) { bt.disabled = false; if (/session expired/i.test(e.message)) { closeModal(); fail(e); } else $("ydMsg").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
+  };
+  return el;
+}
+/* Update 82 (CY_SELECT_ONLY): "checker can only select container number and plate". Date in / Date out with two lists; what the container is and
+   who drives the plate is shown, not typed. kind IN: the Incoming list; OUT: the containers in the yard. x = the container pressed, or none (+ Date in). */
+function ydPick(kind, x) {
+  var d = YD.data, isIn = kind === "IN", list = isIn ? ydList(d, "in").map(function(e) { return e.x; }) : d.inYard;
+  YD.photos = [];
+  var keyOf = function(c) { return isIn ? c.containerNo : c.id; };
+  var cur = x || null, b = cur && !isIn ? cur.booked : null;
+  var plates = (d.plates || []).slice(), own = cur ? (isIn ? { plate: cur.plate, driver: cur.driver, license: cur.license } : b ? { plate: b.plate, driver: b.driver, license: b.license } : null) : null;
+  var np = function(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  if (own && own.plate && !plates.some(function(p) { return np(p.plate) === np(own.plate); })) plates.unshift(own);
+  var pick = own && own.plate ? np(own.plate) : "";
+  var ro = function(label, v) { return '<div><label>' + label + '</label><input class="cy-ro" readonly value="' + esc(v || "—") + '"></div>'; };
+  var html = '<div class="cy-dhead" style="margin:-4px -4px 0;border-radius:10px 10px 0 0">CHECKER AND OPERATOR DASHBOARD</div>' +
+    '<div class="row" style="padding-top:10px"><div class="grow"><b style="font-size:18px">' + (isIn ? 'DATE IN' : 'DATE OUT') + '</b><div class="muted">Pick the container no. and the plate no. The rest fills in by itself.</div></div>' +
+    '<button class="btn sm plain" id="ydClose" type="button">Close</button></div>' +
+    '<div class="cy-f"><div><label for="ydNoSel">Container no.</label><select id="ydNoSel">' + (cur ? '' : '<option value="">Choose…</option>') +
+      list.map(function(c) { return '<option value="' + esc(keyOf(c)) + '"' + (cur && keyOf(c) === keyOf(cur) ? ' selected' : '') + '>' + esc(c.containerNo + (c.client ? ' · ' + c.client : '')) + '</option>'; }).join("") + '</select></div>' +
+    '<div><label for="ydPlateSel">Plate no.</label><select id="ydPlateSel"><option value="">Choose…</option>' +
+      plates.map(function(p) { return '<option value="' + esc(np(p.plate)) + '"' + (np(p.plate) === pick ? ' selected' : '') + '>' + esc(p.plate + (p.driver ? ' · ' + p.driver : '')) + '</option>'; }).join("") + '</select></div></div>';
+  if (cur) {
+    html += '<div class="scroll" style="margin-top:8px"><table class="cy-grid">' + ydHead(!isIn) + ydCard(cur, !isIn, '', '').replace('class="cy-c"', 'class="cy-c cy-static"') + '</table></div>' +
+      '<div class="cy-f" id="ydWhoBox"></div>' +
+      '<div class="cy-f"><div><label>Date and time</label><div class="cy-na">Time stamp when you press SAVE</div></div>';
+    if (cur.load === "LOADED") html += '<div><label for="ydSealV">Seal number</label><input class="cy-ro" readonly id="ydSealV" value="' + esc(cur.seal || "—") + '">' +
+      '<button class="btn sm" type="button" id="ydSealCam" style="margin-top:6px">📷 Photo of the seal</button><input type="file" id="ydSealIn" accept="image/*" capture="environment" hidden><div class="muted" id="ydSealMsg"></div></div>' + (isIn ? '' : '<div><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div>');
+    else html += '<div><label>Seal number</label><div class="cy-na">N/A</div></div>';
+    html += '</div>' + (isIn ? '<label for="ydNote">Remarks</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="e.g. DENTED">'
+      : '<div class="cy-f">' + ro("Remarks 1 (at Date in)", cur.inNote) + '<div><label for="ydNote">Remarks 2</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="Type here"></div></div>') +
+      '<label for="ydPhotoIn">Upload photos (up to ' + (d.photosMax || 4) + ')</label><input type="file" id="ydPhotoIn" accept="image/*" multiple><div class="cy-ph" id="ydPh"></div>' +
+      '<div class="muted" id="ydMsg" style="margin-top:8px"></div><button class="btn cy-save" id="ydGo" type="button" style="margin-top:10px">SAVE</button>';
+  } else html += '<p class="muted" style="margin-top:10px">' + (list.length ? 'Choose the container first.' : isIn ? 'No container is coming to the yard.' : 'No container is in the yard.') + '</p>';
+  var el = openModal(html), intact = "", sealRead = "", sealUrl = "";
+  $("ydClose").onclick = closeModal;
+  $("ydNoSel").onchange = function() { var v = this.value, c = list.filter(function(z) { return keyOf(z) === v; })[0]; if (c) ydPick(kind, c); };
+  if (!cur) return el;
+  var who = function() {
+    var p = plates.filter(function(z) { return np(z.plate) === $("ydPlateSel").value; })[0];
+    var bookTruck = p && cur.cyBook && own && np(own.plate) === np(p.plate);      // the truck the CY client booked with
+    $("ydWhoBox").innerHTML = ro("Trucking", p ? (bookTruck ? cur.trucking : d.trucking) : "") + ro("Driver", p && p.driver) + ro("License no.", p && p.license);
+  };
+  $("ydPlateSel").onchange = function() { $("ydMsg").textContent = ""; who(); }; who();
+  if ($("ydSealCam")) {      // update 82: "seal number is taken by camera and read"
+    $("ydSealCam").onclick = function() { $("ydSealIn").value = ""; $("ydSealIn").click(); };
+    $("ydSealIn").onchange = async function() {
+      var f = this.files && this.files[0]; if (!f) return;
+      var bt = $("ydSealCam"); bt.disabled = true; $("ydSealMsg").textContent = "Reading the seal number…";
+      try {
+        var data = await photoData(f, 1600), r = await call("boardYardSeal", B.token, { photo: { data: data, type: "image/jpeg" }, containerNo: cur.containerNo, expect: cur.seal || "" });
+        if (r.ok) {
+          sealRead = r.seal; sealUrl = r.photoUrl || ""; $("ydSealV").value = r.seal;
+          $("ydSealMsg").innerHTML = r.match === true ? '<span class="good-txt">✓ Same as the seal at ' + (isIn ? 'the trip' : 'Date in') + '.</span>' : r.match === false ? '<span class="bad-txt">⚠ Not the same as ' + esc(cur.seal) + '.</span>' : 'Read from the photo.';
+        } else $("ydSealMsg").innerHTML = '<span class="bad-txt">' + (r.reason === "unreadable" ? 'The number could not be read. Take the photo again, closer and straight.' : 'The photo is saved, but the reader is not set up on the server.') + '</span>';
+      } catch (er) { $("ydSealMsg").innerHTML = '<span class="bad-txt">' + esc(er.message) + '</span>'; }
+      bt.disabled = false;
+    };
+  }
+  Array.prototype.forEach.call(el.querySelectorAll("[data-yn]"), function(bt) { bt.onclick = function() { intact = bt.getAttribute("data-yn"); Array.prototype.forEach.call(el.querySelectorAll("[data-yn]"), function(o) { o.classList.toggle("on", o === bt); }); }; });
+  $("ydPhotoIn").onchange = async function() {
+    var fs = Array.prototype.slice.call(this.files || []), max = d.photosMax || 4;
+    for (var i = 0; i < fs.length && YD.photos.length < max; i++) { try { YD.photos.push(await photoData(fs[i], 1280)); } catch (er) { toast(er.message, true); } }
+    if (fs.length && YD.photos.length >= max) toast("Up to " + max + " photos.");
+    this.value = "";
+    $("ydPh").innerHTML = YD.photos.map(function(u, k) { return '<img src="' + u + '" alt="Photo ' + (k + 1) + '">'; }).join("");
+  };
+  $("ydGo").onclick = async function() {
+    var bt = this, p = { kind: kind, dash: true, note: $("ydNote").value.trim(), photos: YD.photos.slice(), plate: $("ydPlateSel").value, sealIntact: intact, seal: sealRead, sealPhoto: sealUrl };
+    if (isIn) p.containerNo = cur.containerNo; else p.id = cur.id;
+    if (!p.plate) { $("ydMsg").textContent = "Choose the plate no."; return; }
+    if (!isIn && cur.load === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
+    bt.disabled = true; $("ydMsg").textContent = p.photos.length ? "Saving the photos…" : "Saving…";
+    try { var r = await call("boardYardLift", B.token, p); closeModal(); toast(r.message || "Saved."); loadCyard(); }
+    catch (e) { bt.disabled = false; if (/session expired/i.test(e.message)) { closeModal(); fail(e); } else $("ydMsg").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
+  };
+  return el;
 }
 // The window of a lift. kind IN (x = an arriving container, a container of the yard report, or nothing: typed by hand) or OUT (x = a container of the yard)
 function ydLift(kind, x) {
@@ -8061,9 +8704,19 @@ function ydLift(kind, x) {
 }
 $("cyFind").oninput = function() { renderCyard(); };
 $("cyRefresh").onclick = function() { loadCyard(); };
-$("cyAdd").onclick = function() { if (YD.data) ydLift("IN", null); };
+$("cyAdd").onclick = function() { if (YD.data) (YD.data.selectOnly ? ydPick : YD.data.dash ? ydForm : ydLift)("IN", null); };
 document.querySelector('[data-tab="yard"]').addEventListener("click", async function(e) {
   var b = e.target.closest("button[data-yd]"), d = YD.data;
+  var tb = e.target.closest("[data-cyt]");
+  if (tb && d) { YD.view = tb.getAttribute("data-cyt"); return renderCyard(); }
+  var ck = e.target.closest("[data-cyk]");
+  if (ck && d && d.canLift) {
+    var cm = ck.getAttribute("data-cyk").split(":"), ci = Number(cm[1]);
+    var fm = d.selectOnly ? ydPick : ydForm;
+    if (cm[0] === "din") return fm("IN", d.arriving[ci]);
+    if (cm[0] === "drep") return fm("IN", d.report[ci]);
+    if (cm[0] === "dout") return fm("OUT", d.inYard[ci]);
+  }
   if (b && d) {
     var m = b.getAttribute("data-yd").split(":"), k = m[0], v = m.slice(1).join(":");
     if (k === "in") return ydLift("IN", d.arriving[Number(v)]);
@@ -8568,6 +9221,7 @@ try {
     var q = (loc && loc.parameter) || {};
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
     if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
+    if (/^(checker|cy|yard)$/i.test(String(q.page || ""))) chkMode();      // update 85: 2C Checker
     if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });

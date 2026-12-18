@@ -33,7 +33,7 @@
 <body>
 <div id="wrap">
   <div id="bar" role="region" aria-label="2C Driver" hidden><span id="barText"></span><span id="barAct"></span><button id="barX" type="button" aria-label="Isara">✕</button></div>
-  <iframe id="app" title="2C Driver" src="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
+  <iframe id="app" title="2C Driver" src="about:blank" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
 </div>
 <div id="splash"><img src="../icons/2c-driver-512.png" alt="" width="120" height="120"><b>2C Driver</b><span id="msg">Binubuksan ang 2C Driver…</span><a id="direct" href="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec" hidden>Buksan nang diretso</a></div>
 <script>
@@ -47,19 +47,86 @@
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
   var loaded = false;
+  // ---- update 84: the driver app kept on this device, so that it opens and works without signal ----
+  (function () {
+    var API = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", LEGACY = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1", CN = "2c-app", KEY = "./app-v1", MARK = "<!--2C-RAW ";
+    var bad = 0, kept = "", newer = "", gone = false;
+    try { bad = Number(localStorage.getItem("2c_api_bad") || 0); } catch (e) {}
+    var legacy = function () { if (gone) return; gone = true; window.__offApp = null; loaded = false; $("app").removeAttribute("srcdoc"); $("app").src = LEGACY + (go ? "&go=" + go : ""); };
+    if (!window.fetch || !window.Proxy || Date.now() - bad < 6 * 3600000) { legacy(); return; }      // an old browser, or the server refused a moment ago
+    var qs = "?pwa=1&offapp=1" + (go ? "&go=" + go : "");
+    // the stand-in for google.script.run inside the app: each call is a POST of {fn, args} to the web app (doPost in Code.gs)
+    var shim = function (API, QS) {
+      window.__2C_OFFLINE_APP = true;
+      var rpc = function (fn, args) {
+        return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), credentials: "omit", redirect: "follow" })
+          .then(function (r) { if (!r.ok) throw new Error("NetworkError: HTTP " + r.status); return r.text(); }, function (e) { throw new Error("NetworkError: " + (e && e.message || e)); })
+          .then(function (t) { var j; try { j = JSON.parse(t); } catch (x) { throw new Error("NetworkError: the portal did not answer"); } if (j && j.ok) return j.v; throw new Error(j && j.error || "Server error"); });
+      };
+      var mk = function (ok, fail, uo) { return new Proxy({}, { get: function (_, k) {
+        if (k === "withSuccessHandler") return function (f) { return mk(f, fail, uo); };
+        if (k === "withFailureHandler") return function (f) { return mk(ok, f, uo); };
+        if (k === "withUserObject") return function (o) { return mk(ok, fail, o); };
+        return function () { var a = Array.prototype.slice.call(arguments).map(function (x) { return x === undefined ? null : x; });
+          rpc(String(k), a).then(function (v) { if (ok) ok(v, uo); }, function (e) { if (fail) fail(e, uo); }); };
+      } }); };
+      var q = {};
+      QS.replace(/^\?/, "").split("&").forEach(function (kv) { if (!kv) return; var i = kv.indexOf("="); q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = decodeURIComponent(i < 0 ? "" : kv.slice(i + 1)); });
+      window.google = { script: { run: mk(null, null, undefined), url: { getLocation: function (cb) { setTimeout(function () { cb({ parameter: q, parameters: {}, hash: "" }); }, 0); } },
+        host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } } } };
+    };
+    var SHIM = "<script>(" + shim.toString() + ")(" + JSON.stringify(API) + "," + JSON.stringify(qs) + ");<\/script>";
+    var getKept = function () {
+      var ls = function () { try { return localStorage.getItem("2c_app_html") || ""; } catch (e) { return ""; } };
+      if (!window.caches) return Promise.resolve(ls());
+      return caches.open(CN).then(function (c) { return c.match(KEY); }).then(function (r) { return r ? r.text() : ""; }).catch(function () { return ""; }).then(function (t) { return t || ls(); });
+    };
+    var keep = function (t) {
+      var ls = function () { try { localStorage.setItem("2c_app_html", t); } catch (e) {} };
+      if (!window.caches) return ls();
+      caches.open(CN).then(function (c) { return c.put(KEY, new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })); }).then(function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} }, ls);
+    };
+    var drop = function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} if (window.caches) caches.delete(CN).catch(function () {}); };
+    var mount = function (t) {
+      var h = t.slice(t.indexOf("-->") + 3), m = /<head[^>]*>/i.exec(h);
+      h = m ? h.slice(0, m.index + m[0].length) + SHIM + h.slice(m.index + m[0].length) : SHIM + h;
+      loaded = false; kept = t; $("app").removeAttribute("src"); $("app").srcdoc = h;
+    };
+    var fetchRaw = function () { return fetch(API + "?page=app&raw=1&t=" + Date.now(), { cache: "no-store", credentials: "omit" }).then(function (r) { return r.ok ? r.text() : ""; }); };
+    var ping = function () { return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: "apiPing", args: [] }), credentials: "omit" })
+      .then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (x) { return { ok: false }; } }); };
+    window.__offApp = { reload: function () {      // the app saw a newer version on the server: open the newest copy
+      if (gone) return false;
+      $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
+      if (newer) { mount(newer); newer = ""; return true; }
+      fetchRaw().then(function (t) { if (t.indexOf(MARK) === 0) { keep(t); mount(t); } else legacy(); }, function () { if (kept) mount(kept); });
+      return true;
+    } };
+    getKept().then(function (have) {
+      if (have && have.indexOf(MARK) === 0) mount(have); else have = "";
+      Promise.all([fetchRaw().then(null, function () { return null; }), ping().then(null, function () { return null; })]).then(function (r) {
+        var t = r[0], p = r[1], rawOk = typeof t === "string" && t.indexOf(MARK) === 0, apiOk = !!(p && p.ok && p.v && p.v.offline);
+        if (rawOk && apiOk) { if (t !== have) { keep(t); if (have) newer = t; else mount(t); } return; }
+        if (t === null && !p) { if (!have) { $("msg").textContent = T.offline; $("direct").hidden = false; } return; }      // no signal: the kept app, or nothing yet
+        // the server answered, but not as an offline app (older version, OFFLINE_APP = false, doPost refused): the app from Apps Script, as before
+        if (!rawOk || p) { try { localStorage.setItem("2c_api_bad", String(Date.now())); } catch (e) {} drop(); legacy(); }
+      });
+    });
+  })();
   $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
   setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
   // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
   window.addEventListener("message", function (e) {
     var d = e.data, h = "";
     try { h = new URL(e.origin).hostname; } catch (x) {}
-    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
     if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
       var base = new URL("../", location.href).href, to = String(d.url || "");
       if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
       return;
     }
     if (d.type !== "2c-reload") return;
+    if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1";
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();

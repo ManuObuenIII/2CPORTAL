@@ -3,6 +3,7 @@
 #   manuobueniii.github.io/2CPORTAL/driver/  → 2C Driver      manuobueniii.github.io/2CPORTAL/board/ → 2C Board
 #   manuobueniii.github.io/2CPORTAL/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
 #   manuobueniii.github.io/2CPORTAL/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
+#   manuobueniii.github.io/2CPORTAL/checker/ → 2C Checker (?page=checker), update 85, MANU December 18: "add checker own portal"
 #   manuobueniii.github.io/2CPORTAL/login/   → 2C Portal (?page=login), update 78, MANU December 15: "I want a unified log-in": one log-in for every account
 #   manuobueniii.github.io/2CPORTAL/         → goes on to driver/ (the first link that was given out)
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.
@@ -11,6 +12,10 @@
 # Update 74: when the app inside sees a newer version on the server, it posts {type: "2c-reload"} to this page, which loads the app afresh.
 # Update 78: an account that logs in on another app's page: the app inside posts {type: "2c-go", url} (url = the page of the account's app here, with
 # ?go=<one-time code>), and this page goes there; a page opened with ?go= hands the code to the app inside, then takes it off the address bar.
+# Update 84 (MANU, December 18: "make it functional even at offline"): the 2C Driver page keeps the driver app itself on the device. It fetches the
+# app from Apps Script (…/exec?page=app&raw=1), keeps it (Cache Storage) and opens it from there in the frame, with or without signal; the app then
+# calls the portal by doPost (OFFLINE_JS, a stand-in for google.script.run). A server that is older, has OFFLINE_APP = false, or refuses doPost:
+# the page opens the app from Apps Script as before.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
 import hashlib, json, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,7 +24,7 @@ DOCS = os.path.join(ROOT, 'docs')
 APP_URL = 'https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec'
 APPS = [
   dict(dir='driver', id='2c-driver', name='2C Driver', icon='2c-driver', color='#d93124', lang='tl',
-       url=APP_URL + '?pwa=1', direct=APP_URL, desc='Ang app ng mga driver ng 2C Crystal Trucking.',
+       url=APP_URL + '?pwa=1', direct=APP_URL, desc='Ang app ng mga driver ng 2C Crystal Trucking.', offline=True,
        t=dict(going='Binubuksan ang 2C Driver…', updating='Binubuksan ang bagong version ng 2C Driver…', slow='Matagal bumukas. Tingnan ang internet, o buksan nang diretso:', offline='Walang internet. Subukan muli kapag may signal.',
               direct='Buksan nang diretso', install='I-install ang 2C Driver sa device na ito', installBtn='I-install',
               ios='Para i-install: pindutin ang Share (⬆︎) at piliin ang Add to Home Screen.', inapp='Mas maayos ang camera at GPS sa Chrome.', chrome='Buksan sa Chrome', close='Isara')),
@@ -39,6 +44,11 @@ APPS = [
        desc='The portal of the shippers of 2C Crystal Trucking: where each container is.',
        t=dict(going='Opening 2C Shipper…', updating='Opening the new version of 2C Shipper…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
               direct='Open directly', install='Install 2C Shipper on this device', installBtn='Install',
+              ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
+  dict(dir='checker', id='2c-checker', name='2C Checker', icon='2c-checker', color='#c2410c', lang='en',
+       url=APP_URL + '?page=checker&pwa=1', direct=APP_URL + '?page=checker', desc='The app of the CY checker of 2C Crystal Trucking: Incoming and Outgoing, Date in and Date out.',
+       t=dict(going='Opening 2C Checker…', updating='Opening the new version of 2C Checker…', slow='Taking long. Check the internet, or open it directly:', offline='No internet. Try again when connected.',
+              direct='Open directly', install='Install 2C Checker on this device', installBtn='Install',
               ios='To install: tap Share (⬆︎), then Add to Home Screen.', inapp='Works better in Chrome.', chrome='Open in Chrome', close='Close')),
   dict(dir='login', id='2c-portal', name='2C Portal', icon='2c-portal', color='#7f1d1d', lang='en',
        url=APP_URL + '?page=login&pwa=1', direct=APP_URL + '?page=login', desc='One log-in for every account of 2C Crystal Trucking: drivers, office, brokers and shippers.',
@@ -81,7 +91,7 @@ PAGE = '''<!DOCTYPE html>
 <body>
 <div id="wrap">
   <div id="bar" role="region" aria-label="{name}" hidden><span id="barText"></span><span id="barAct"></span><button id="barX" type="button" aria-label="{close}">✕</button></div>
-  <iframe id="app" title="{name}" src="{url}" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
+  <iframe id="app" title="{name}" src="{src}" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
 </div>
 <div id="splash"><img src="../icons/{icon}-512.png" alt="" width="120" height="120"><b>{name}</b><span id="msg">{going}</span><a id="direct" href="{direct}" hidden>{directText}</a></div>
 <script>
@@ -95,19 +105,21 @@ PAGE = '''<!DOCTYPE html>
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
   var loaded = false;
+/*OFFLINE*/
   $("app").addEventListener("load", function () {{ loaded = true; $("splash").style.opacity = "0"; setTimeout(function () {{ $("splash").hidden = true; }}, 320); }});
   setTimeout(function () {{ if (!loaded) {{ $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; }} }}, 15000);
   // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
   window.addEventListener("message", function (e) {{
     var d = e.data, h = "";
     try {{ h = new URL(e.origin).hostname; }} catch (x) {{}}
-    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com")) return;
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
     if (d.type === "2c-go") {{      // update 78: an account of another app: its page on this site, nowhere else
       var base = new URL("../", location.href).href, to = String(d.url || "");
       if (to.indexOf(base) === 0 && /^[a-z]+\\/\\?go=[A-Za-z0-9]{{24,64}}$/.test(to.slice(base.length))) location.href = to;
       return;
     }}
     if (d.type !== "2c-reload") return;
+    if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "{url}";
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
@@ -150,21 +162,22 @@ HOME = '''<!DOCTYPE html>
 <meta http-equiv="refresh" content="0; url=driver/">
 <script>location.replace("driver/" + location.search + location.hash);</script>
 </head>
-<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a> · <a href="login/">2C Portal</a></p></body>
+<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a> · <a href="checker/">2C Checker</a> · <a href="login/">2C Portal</a></p></body>
 </html>
 '''
 SW = '''// The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
-// so that the apps can be installed and open at once. The apps themselves always load from Apps Script, never from here.
+// so that the apps can be installed and open at once, also without signal. The 2C Driver page keeps the driver app itself in the cache "2c-app" (update 84),
+// which this worker leaves alone. Requests to Apps Script are not touched.
 var CACHE = "2c-pages-{ver}";
-var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./login/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest", "./login/manifest.webmanifest",
+var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./checker/", "./login/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest", "./checker/manifest.webmanifest", "./login/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
-  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png", "./icons/2c-portal-192.png", "./icons/2c-portal-512.png"];
+  "./icons/2c-shipper-192.png", "./icons/2c-shipper-512.png", "./icons/2c-portal-192.png", "./icons/2c-portal-512.png", "./icons/2c-checker-192.png", "./icons/2c-checker-512.png"];
 self.addEventListener("install", function (e) {{
   e.waitUntil(caches.open(CACHE).then(function (c) {{ return c.addAll(FILES); }}).catch(function () {{}}));
   self.skipWaiting();
 }});
 self.addEventListener("activate", function (e) {{
-  e.waitUntil(caches.keys().then(function (ks) {{ return Promise.all(ks.filter(function (k) {{ return k !== CACHE; }}).map(function (k) {{ return caches.delete(k); }})); }})
+  e.waitUntil(caches.keys().then(function (ks) {{ return Promise.all(ks.filter(function (k) {{ return k !== CACHE && k !== "2c-app"; }}).map(function (k) {{ return caches.delete(k); }})); }})
     .then(function () {{ return self.clients.claim(); }}));
 }});
 // this site's own files: the newest from the network, the kept copy without signal; anything else (Apps Script) is not touched
@@ -174,7 +187,7 @@ self.addEventListener("fetch", function (e) {{
   e.respondWith(fetch(r).then(function (res) {{
     if (res && res.ok) {{ var copy = res.clone(); caches.open(CACHE).then(function (c) {{ c.put(r, copy); }}); }}
     return res;
-  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : /\\/broker\\//.test(r.url) ? "./broker/" : /\\/shipper\\//.test(r.url) ? "./shipper/" : /\\/login\\//.test(r.url) ? "./login/" : "./driver/") : r); }}); }}));
+  }}).catch(function () {{ return caches.match(r).then(function (m) {{ return m || caches.match(r.mode === "navigate" ? (/\\/board\\//.test(r.url) ? "./board/" : /\\/broker\\//.test(r.url) ? "./broker/" : /\\/shipper\\//.test(r.url) ? "./shipper/" : /\\/checker\\//.test(r.url) ? "./checker/" : /\\/login\\//.test(r.url) ? "./login/" : "./driver/") : r); }}); }}));
 }});
 '''
 def write(path, text):
@@ -184,10 +197,14 @@ os.makedirs(os.path.join(DOCS, 'icons'), exist_ok=True)
 for f in os.listdir(os.path.join(ROOT, 'icons')):
     if f.endswith('.png') and f != '2c-logo.png':
         shutil.copyfile(os.path.join(ROOT, 'icons', f), os.path.join(DOCS, 'icons', f))
+OFF = '  // ---- update 84: the driver app kept on this device, so that it opens and works without signal ----\n  (function () {\n    var API = "__API__", LEGACY = "__URL__", CN = "2c-app", KEY = "./app-v1", MARK = "<!--2C-RAW ";\n    var bad = 0, kept = "", newer = "", gone = false;\n    try { bad = Number(localStorage.getItem("2c_api_bad") || 0); } catch (e) {}\n    var legacy = function () { if (gone) return; gone = true; window.__offApp = null; loaded = false; $("app").removeAttribute("srcdoc"); $("app").src = LEGACY + (go ? "&go=" + go : ""); };\n    if (!window.fetch || !window.Proxy || Date.now() - bad < 6 * 3600000) { legacy(); return; }      // an old browser, or the server refused a moment ago\n    var qs = "?pwa=1&offapp=1" + (go ? "&go=" + go : "");\n    // the stand-in for google.script.run inside the app: each call is a POST of {fn, args} to the web app (doPost in Code.gs)\n    var shim = function (API, QS) {\n      window.__2C_OFFLINE_APP = true;\n      var rpc = function (fn, args) {\n        return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), credentials: "omit", redirect: "follow" })\n          .then(function (r) { if (!r.ok) throw new Error("NetworkError: HTTP " + r.status); return r.text(); }, function (e) { throw new Error("NetworkError: " + (e && e.message || e)); })\n          .then(function (t) { var j; try { j = JSON.parse(t); } catch (x) { throw new Error("NetworkError: the portal did not answer"); } if (j && j.ok) return j.v; throw new Error(j && j.error || "Server error"); });\n      };\n      var mk = function (ok, fail, uo) { return new Proxy({}, { get: function (_, k) {\n        if (k === "withSuccessHandler") return function (f) { return mk(f, fail, uo); };\n        if (k === "withFailureHandler") return function (f) { return mk(ok, f, uo); };\n        if (k === "withUserObject") return function (o) { return mk(ok, fail, o); };\n        return function () { var a = Array.prototype.slice.call(arguments).map(function (x) { return x === undefined ? null : x; });\n          rpc(String(k), a).then(function (v) { if (ok) ok(v, uo); }, function (e) { if (fail) fail(e, uo); }); };\n      } }); };\n      var q = {};\n      QS.replace(/^\\?/, "").split("&").forEach(function (kv) { if (!kv) return; var i = kv.indexOf("="); q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = decodeURIComponent(i < 0 ? "" : kv.slice(i + 1)); });\n      window.google = { script: { run: mk(null, null, undefined), url: { getLocation: function (cb) { setTimeout(function () { cb({ parameter: q, parameters: {}, hash: "" }); }, 0); } },\n        host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } } } };\n    };\n    var SHIM = "<script>(" + shim.toString() + ")(" + JSON.stringify(API) + "," + JSON.stringify(qs) + ");<\\/script>";\n    var getKept = function () {\n      var ls = function () { try { return localStorage.getItem("2c_app_html") || ""; } catch (e) { return ""; } };\n      if (!window.caches) return Promise.resolve(ls());\n      return caches.open(CN).then(function (c) { return c.match(KEY); }).then(function (r) { return r ? r.text() : ""; }).catch(function () { return ""; }).then(function (t) { return t || ls(); });\n    };\n    var keep = function (t) {\n      var ls = function () { try { localStorage.setItem("2c_app_html", t); } catch (e) {} };\n      if (!window.caches) return ls();\n      caches.open(CN).then(function (c) { return c.put(KEY, new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })); }).then(function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} }, ls);\n    };\n    var drop = function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} if (window.caches) caches.delete(CN).catch(function () {}); };\n    var mount = function (t) {\n      var h = t.slice(t.indexOf("-->") + 3), m = /<head[^>]*>/i.exec(h);\n      h = m ? h.slice(0, m.index + m[0].length) + SHIM + h.slice(m.index + m[0].length) : SHIM + h;\n      loaded = false; kept = t; $("app").removeAttribute("src"); $("app").srcdoc = h;\n    };\n    var fetchRaw = function () { return fetch(API + "?page=app&raw=1&t=" + Date.now(), { cache: "no-store", credentials: "omit" }).then(function (r) { return r.ok ? r.text() : ""; }); };\n    var ping = function () { return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: "apiPing", args: [] }), credentials: "omit" })\n      .then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (x) { return { ok: false }; } }); };\n    window.__offApp = { reload: function () {      // the app saw a newer version on the server: open the newest copy\n      if (gone) return false;\n      $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;\n      if (newer) { mount(newer); newer = ""; return true; }\n      fetchRaw().then(function (t) { if (t.indexOf(MARK) === 0) { keep(t); mount(t); } else legacy(); }, function () { if (kept) mount(kept); });\n      return true;\n    } };\n    getKept().then(function (have) {\n      if (have && have.indexOf(MARK) === 0) mount(have); else have = "";\n      Promise.all([fetchRaw().then(null, function () { return null; }), ping().then(null, function () { return null; })]).then(function (r) {\n        var t = r[0], p = r[1], rawOk = typeof t === "string" && t.indexOf(MARK) === 0, apiOk = !!(p && p.ok && p.v && p.v.offline);\n        if (rawOk && apiOk) { if (t !== have) { keep(t); if (have) newer = t; else mount(t); } return; }\n        if (t === null && !p) { if (!have) { $("msg").textContent = T.offline; $("direct").hidden = false; } return; }      // no signal: the kept app, or nothing yet\n        // the server answered, but not as an offline app (older version, OFFLINE_APP = false, doPost refused): the app from Apps Script, as before\n        if (!rawOk || p) { try { localStorage.setItem("2c_api_bad", String(Date.now())); } catch (e) {} drop(); legacy(); }\n      });\n    });\n  })();\n'
+OFF_JS = OFF
 pages = {}
 for a in APPS:
-    pages[a['dir']] = PAGE.format(texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
-                                  **{k: v for k, v in a.items() if k != 't'})
+    off = a.get('offline', False)
+    pg = PAGE.format(texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
+                     src='about:blank' if off else a['url'], **{k: v for k, v in a.items() if k not in ('t', 'offline')})
+    pages[a['dir']] = pg.replace('/*OFFLINE*/\n', OFF_JS.replace('__API__', APP_URL).replace('__URL__', a['url']) if off else '')
 ver = hashlib.md5(''.join(pages[k] for k in sorted(pages)).encode('utf-8') + HOME.encode('utf-8')).hexdigest()[:10]
 for OUT in (DOCS, ROOT):      # Settings → Pages: folder /docs or / (root), both work
     for a in APPS:

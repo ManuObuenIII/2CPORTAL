@@ -84,6 +84,8 @@
     .pt-n { margin-top:8px; }
     .pt-unsafe { display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px; border:1.5px solid #fca5a5; border-radius:14px; background:#fff1f1; font-weight:700; color:#991b1b; }
     .pt-unsafe input { width:22px; height:22px; flex:none; }
+    .ch-set { padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; background:#f9fafb; } .ch-set b { display:block; font-size:16px; letter-spacing:.3px; } .ch-set .muted { display:block; font-size:12.5px; }
+    .ch-mt { display:flex; align-items:center; gap:8px; margin:12px 0 4px; font-weight:600; } .ch-mt input { width:auto; margin:0; }
     .ch-hint { margin-top:6px; font-size:12.5px; line-height:1.35; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:7px 10px; }
     .photo-in { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
     .thumb { width:70px; height:70px; border-radius:10px; background:#f1f5f9 center/cover; position:relative; }
@@ -1141,6 +1143,7 @@ function qid() { return Date.now().toString(36) + Math.random().toString(36).sli
 function toast(msg, bad) {
   var t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg; document.body.appendChild(t);
   setTimeout(function() { t.remove(); }, bad ? 5000 : 2800);
+  return t;
 }
 function show(view) { ["loginView", "appView", "loadingView"].forEach(function(v) { $(v).hidden = v !== view; }); }
 
@@ -1293,22 +1296,80 @@ function enqueue(kind, payload) {
     }
   }
 }
+/* update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): a form that is sent closes at once
+   with "✓ Naipasa", and the phone does the rest in the background: the PDF, the photos, the upload and the saving. What is on its way is kept on
+   the phone (2c_bg_fly) until the portal answers, so a form the app was closed on goes in the line at the next opening (bgFlyBack); the portal
+   saves it once (qid). No signal: it goes in the line of the phone as before. A refusal brings the form back as it was, with the reason.
+   FAST_FORMS = false in Code.gs: the forms wait for the answer, as before. */
+var BG = { n: 0, trips: {} }, BG_FLY = "2c_bg_fly";
+function fastForms() { return fastOn() && !!(app.init && app.init.fastForms); }
+function bgFly(id, item) {
+  var m = {};
+  try { m = JSON.parse(localStorage.getItem(BG_FLY) || "{}") || {}; } catch (e) {}
+  if (item) m[id] = item; else delete m[id];
+  try { localStorage.setItem(BG_FLY, JSON.stringify(m)); } catch (e) {}      // a full phone: it is still sent now, only not kept for a next opening
+}
+function bgFlyBack() {
+  var m = {};
+  try { m = JSON.parse(localStorage.getItem(BG_FLY) || "{}") || {}; localStorage.removeItem(BG_FLY); } catch (e) {}
+  var n = 0;
+  Object.keys(m).forEach(function(k) { var it = m[k]; if (it && it.kind && it.payload && it.payload.token === app.token) { enqueue(it.kind, it.payload); n++; } });
+  if (n) flush();
+}
+// the trips whose report is on its way or in the line of the phone: not shown again as missing a report
+function bgReportTrips() {
+  var m = Object.assign({}, BG.trips);
+  outbox().forEach(function(i) { if (i.kind === "report" && i.payload && i.payload.tripId) m[i.payload.tripId] = 1; });
+  return m;
+}
+/* o = { kind: the kind of the line of the phone ("" = none), fn, payload, or build: async function → payload (a PDF made in the background),
+         ok: what was sent, now(): what shows at once, done(res): after the answer (res null = in the line), back(): the button as it was,
+         tell: false = no second toast with the portal's answer } */
+async function bgSend(o) {
+  var root = $("sheetRoot"), bg = root.firstChild, id = "b" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), p = o.payload || null;
+  if (bg) root.removeChild(bg);
+  app.chatOpen = false;
+  var said = toast("✓ Naipasa" + (o.ok ? " ang " + o.ok : "") + ". Ipinapadala sa background…"), unsay = function() { if (said && said.parentNode) said.remove(); };      // the answer takes its place
+  BG.n++; renderNet();
+  if (o.now) { try { o.now(); } catch (e) {} }
+  var back = function(e) {
+    if (bg) { closeSheet(); root.appendChild(bg); }
+    if (o.back) { try { o.back(); } catch (x) {} }
+    toast("Hindi naipasa" + (o.ok ? " ang " + o.ok : "") + ": " + (e && e.message || e), true);
+  };
+  try {
+    if (!p && o.build) p = await o.build();
+    if (o.kind) bgFly(id, { kind: o.kind, payload: p });
+    if (!navigator.onLine) throw new Error("offline");
+    var res = await call.apply(null, [o.fn].concat(o.args ? o.args(p) : [p]));
+    bgFly(id, null); BG.n--; renderNet(); if (o.tell !== false && res && res.message) unsay();
+    if (o.done) o.done(res);
+    if (o.tell !== false && res && res.message) toast("✓ " + res.message);
+  } catch (e) {
+    bgFly(id, null); BG.n--; renderNet(); unsay();
+    if (p && o.kind && (isNetErr(e) || e.message === "offline")) {
+      if (enqueue(o.kind, p) !== false) { toast("Walang signal. Naka-pila" + (o.ok ? " ang " + o.ok : "") + "; kusang ipapadala pag may signal na."); if (o.done) o.done(null); return; }
+    }
+    back(e);
+  }
+}
 var flushing = false;
 async function flush() {
   if (flushing || !navigator.onLine || app.saving) return;      // update 77: a tap on its way goes first; it calls flush when it is answered
   flushing = true;
-  var sentChat = false, sentCa = false;
+  var sentChat = false, sentCa = false, sentPor = false;
   try {
     var q = outbox();
     while (q.length) {
       var it = q[0], fn = { status: "recordStatus", report: "recordTripReport", sos: "sendSos", maint: "submitMaintenanceRequest",
-                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip" }[it.kind];
+                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip", por: "recordProofOfReturn" }[it.kind];
       try {
         var res = await call(fn, it.payload);
         if (it.kind === "status" && res && res.needConfirm) { it.payload.forceContainer = true; continue; }
         if (it.kind === "status" && res && res.status) { app.st = res; saveStatusCache(); renderStatus(); }
         if (it.kind === "chat") sentChat = true;
         if (it.kind === "ca") sentCa = true;
+        if (it.kind === "por") sentPor = true;
         if (it.kind === "pretrip" && res && res.done) app.pretrip = res;
       } catch (e) {
         if (isNetErr(e)) break;
@@ -1321,11 +1382,12 @@ async function flush() {
     flushing = false; renderNet();
     if (sentChat && app.chatOpen) { if (CHAT.room) loadChat(); else loadRooms(); }
     if (sentCa && app.tab === "pay") loadCA();
+    if (sentPor) { try { loadReturns(); } catch (e) {} }
   }
 }
 function renderNet() {
   var n = outbox().length, on = navigator.onLine;
-  $("netLine").innerHTML = esc((on ? "🟢 Online" : "🔴 Walang signal, mase-save pag may signal na") + (n ? " · " + n + " naghihintay maipadala" : "")) + gpsWord();
+  $("netLine").innerHTML = esc((on ? "🟢 Online" : "🔴 Walang signal, mase-save pag may signal na") + (n ? " · " + n + " naghihintay maipadala" : "") + (BG.n ? " · ⏳ " + BG.n + " ipinapadala" : "")) + gpsWord();
   var gb = $("gpsFix"); if (gb) gb.onclick = function(e) { e.stopPropagation(); gpsHelp(); };
   gpsKick();
 }
@@ -1505,8 +1567,18 @@ function datalist(id, items) { return '<datalist id="' + id + '">' + (items || [
 // one that is not on the list gets a line that asks the driver to look at the number again.
 function chKey(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 function chKnown(v) { var k = chKey(v), list = (app.init && app.init.chassis) || []; return !k || !list.length || list.some(function(x) { return chKey(x) === k; }); }
+// Update 79 (MANU: "it should not be manually encoded by driver"): the chassis the office assigned to this driver's tractor (Chassis screen of the
+// board) is shown and sent; the driver does not type it (chassisLocked = CHASSIS_FROM_TRACTOR in Code.gs). The field keeps its id as a hidden input.
+function myChassis() { var m = (app.init && app.init.chassisOf) || {}; return m[chKey(app.plate)] || ""; }
 function chassisField(id, label, value) {
   var list = (app.init && app.init.chassis) || [];
+  if (app.init && app.init.chassisLocked) {
+    var mine = myChassis();
+    if (id === "mtTrailer") return mine ? '<label class="chk ch-mt"><input type="checkbox" id="mtTrailerOn" onchange="document.getElementById(\'mtTrailer\').value = this.checked ? \'' + esc(mine) + '\' : \'\'"> Ang chassis (' + esc(mine) + ') ang may sira</label><input type="hidden" id="mtTrailer" value="">'
+      : '<input type="hidden" id="mtTrailer" value="">';
+    return '<label>' + esc(label.replace(/\s*\(optional\)/, "")) + '</label><div class="ch-set" id="' + id + 'Box">' + (mine ? '<b>' + esc(mine) + '</b><span class="muted">Naka-assign ng opisina sa tractor ' + esc(app.plate || "") + '</span>'
+      : '<span class="muted">Wala pang chassis na naka-assign sa tractor ' + esc(app.plate || "mo") + '. Sabihan ang dispatch.</span>') + '</div><input type="hidden" id="' + id + '" value="' + esc(mine) + '">';
+  }
   return '<label for="' + id + '">' + label + '</label><input id="' + id + '" autocapitalize="characters" autocomplete="off" placeholder="hal. ABC 1234" value="' + esc(value || "") + '"' + (list.length ? ' list="' + id + 'List" data-chassis="1"' : '') + '>' +
     (list.length ? datalist(id + "List", list) + '<div class="ch-hint" id="' + id + 'Hint"' + (chKnown(value) ? ' hidden' : '') + '>Wala sa listahan ng opisina ang plate number na ito. Tingnan ulit ang plate number ng chassis.</div>' : '');
 }
@@ -1570,7 +1642,7 @@ async function startSession(s, pre) {
   if (s.mustChange && !early) passwordSheet(true);
   if (pre.pretrip) app.pretrip = pre.pretrip;
   liveGot(pre.pulse);
-  liveTapBack();
+  liveTapBack(); bgFlyBack();
   refreshStatus(pre.status); loadPending(pre.pending); flush(); loadInbox(pre.inbox); loadBans(pre.bans); loadRepairs(pre.repairs); loadNotifs(true, pre.notifs);
   setTimeout(function() { profileAsk(false); }, 6000);
 }
@@ -1593,7 +1665,7 @@ async function boot() {
   var saved = function() {
     if (!c.user) return false;
     app.user = c.user; app.plate = c.plate || localStorage.getItem(LS.plate) || ""; app.work = c.work || "";
-    loadStatusCache(); liveTapBack(); renderHeader(); show("appView"); renderNet(); renderStatus();
+    loadStatusCache(); liveTapBack(); bgFlyBack(); renderHeader(); show("appView"); renderNet(); renderStatus();
     if (!app.notifs) { try { app.notifs = JSON.parse(localStorage.getItem("2c_notifs") || "null"); } catch (e) {} }
     ntBadge();          // the bell, with the list the phone kept
     return true;
@@ -2674,6 +2746,8 @@ async function loadPending(pre, kept) {
     if (Array.isArray(pre)) KEEP.getMyPendingReports = { at: Date.now(), v: pre };
     app.pending = Array.isArray(pre) ? pre : await keepCall("getMyPendingReports", kept, function() { loadPending(null, true); }, app.token); app.pendingAt = Date.now();
   } catch (e) { app.pending = app.pending || []; }
+  var sent84 = bgReportTrips();      // update 84: a report on its way or in the line is not asked again
+  app.pending = app.pending.filter(function(t) { return !sent84[t.tripId]; });
   var n = app.pending.length;
   ntBadge();
   $("tripsBadge").hidden = !n; $("tripsBadge").textContent = n; $("pendingHint").hidden = !n;
@@ -2817,6 +2891,10 @@ function reportSheet(t) {
       expenses: exp.filter(function(e) { return e.purpose || e.amount; }), eirPhotos: eir });
     if (lk) { r.budgetLocked = true; if (lkOpen > 0) r.budgetOpenYes = openYes; }
     var btn = this; btn.disabled = true; btn.textContent = "Ipinapadala…";
+    if (fastForms()) return bgSend({ kind: "report", fn: "recordTripReport", payload: r, ok: "trip report",
+      now: function() { BG.trips[t.tripId] = 1; loadPending(app.pending.slice()); },
+      done: function() { delete BG.trips[t.tripId]; delete KEEP.getMyPendingReports; delete KEEP.getMyTrips; loadPending(); loadTrips(); },
+      back: function() { delete BG.trips[t.tripId]; delete KEEP.getMyPendingReports; loadPending(); btn.disabled = false; btn.textContent = "I-submit"; } });
     try {
       if (!navigator.onLine) throw new Error("offline");
       var res = await call("recordTripReport", r); closeSheet(); toast(res.message || "Na-submit.");
@@ -2861,8 +2939,10 @@ $("maintBtn").onclick = $("repairBtn").onclick = function() {
     var pos = await getPos(5000);
     var p = { token: app.token, qid: qid(), plate: app.plate, trailer: el.querySelector("#mtTrailer").value, category: cat, urgency: urg,
       description: el.querySelector("#mtDesc").value, odometer: el.querySelector("#mtOdo").value, photos: photos, lat: pos ? pos.lat : "", lon: pos ? pos.lon : "" };
-    this.disabled = true;
+    var mb = this; this.disabled = true;
     this.textContent = "Ipinapadala…";
+    if (fastForms()) return bgSend({ kind: "maint", fn: "submitMaintenanceRequest", payload: p, ok: "repair request", done: function(r) { if (r) loadRepairs(); },
+      back: function() { mb.disabled = false; mb.textContent = "Ipadala"; } });
     try { if (!navigator.onLine) throw new Error("offline"); var r = await call("submitMaintenanceRequest", p); closeSheet(); toast(r.message); loadRepairs(); }
     catch (e) {
       if (isNetErr(e) || e.message === "offline") { enqueue("maint", p); closeSheet(); toast("Naka-pila, ipapadala pag may signal."); }
@@ -3157,6 +3237,19 @@ function openReturn() {
     if (recv.length < 2) return toast("Ilagay ang pangalan ng tumanggap.", true);
     if (ink < 30) return toast("Kailangan ng pirma ng tumanggap.", true);
     btn.disabled = true; btn.textContent = "Kinukuha ang GPS…";
+    if (fastForms()) {      // update 84: closes at once; the GPS, the PDF and the upload go on in the background
+      var nos = q("#porNos").value.trim(), posi = q("#porPos").value.trim(), notes = q("#porNotes").value.trim();
+      return bgSend({ kind: "por", fn: "recordProofOfReturn", ok: title, done: function() { loadReturns(); }, back: function() { btn.disabled = false; btn.textContent = "I-save ang " + title; },
+        build: async function() {
+          var pos = await getPos(5000), when;
+          try { when = new Date().toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (x) { when = new Date().toLocaleString(); }
+          var blob = await porPdf({ title: title, dateText: dayText(day), plate: trips[0].plate || app.plate || "", driver: (app.user || {}).name || "", trips: trips, documents: dl, docNumbers: nos,
+            receivedBy: recv, position: posi, notes: notes, when: when, geo: pos ? pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5) : "" }, cv, photos);
+          return { token: app.token, qid: sendId, at: new Date().toISOString(), returnDate: day, tripIds: trips.map(function(t) { return t.tripId; }), documents: dl,
+            docNumbers: nos, receivedBy: recv, receiverUser: rUser, receiverPosition: posi, notes: notes, photos: photos.length,
+            pdf: { data: await blobB64(blob) }, lat: pos ? pos.lat : "", lon: pos ? pos.lon : "" };
+        } });
+    }
     try {
       var pos = await getPos(5000), when;
       try { when = new Date().toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (x) { when = new Date().toLocaleString(); }
@@ -3277,6 +3370,18 @@ function openEirProof(t) {
     }
     if (!items.some(function(it) { return !!it.photo || it.atDrop; })) return toast("Kailangan ng kahit isang litrato ng EIR.", true);
     btn.disabled = true; btn.textContent = "Kinukuha ang GPS…";
+    if (fastForms()) return bgSend({ kind: "por", fn: "recordProofOfReturn", ok: "EIR proof", done: function() { loadReturns(); },      // update 84
+      back: function() { btn.disabled = false; btn.textContent = "I-save ang EIR proof"; },
+      build: async function() {
+        var pos = await getPos(5000), now = new Date(), when;
+        var day = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
+        try { when = now.toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (x) { when = now.toLocaleString(); }
+        var blob = await eirPdf({ kind: EIR_KIND[t.kind] || t.kind, dateText: dayText(day), plate: t.plate || app.plate || "", driver: (app.user || {}).name || "", trip: t, when: when,
+          geo: pos ? pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5) : "" }, items);
+        return { token: app.token, qid: sendId, at: now.toISOString(), returnDate: day, tripIds: [t.tripId],
+          proofs: items.map(function(it) { return { key: it.key, photo: !!it.photo, no: it.no, why: it.why }; }), photos: items.filter(function(it) { return !!it.photo; }).length,
+          pdf: { data: await blobB64(blob) }, lat: pos ? pos.lat : "", lon: pos ? pos.lon : "" };
+      } });
     try {
       var pos = await getPos(5000), now = new Date(), when;
       var day = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
@@ -3517,7 +3622,9 @@ $("caBtn").onclick = function() {
     if (why.length < 3) return toast("Ilagay kung para saan.", true);
     var p = { token: app.token, qid: qid(), amount: amt, reason: why, plate: app.plate, gcash: gc };
     if (gc) { app.caGcash = gc; try { localStorage.setItem("2c_ca_gcash", gc); } catch (e) {} }
-    this.disabled = true;
+    var cb = this; this.disabled = true;
+    if (fastForms()) return bgSend({ kind: "ca", fn: "requestCashAdvance", payload: p, ok: "cash advance request", done: function(r) { if (r && app.tab === "pay") loadCA(); },
+      back: function() { cb.disabled = false; } });
     try { if (!navigator.onLine) throw new Error("offline"); var r = await call("requestCashAdvance", p); closeSheet(); toast(r.message || "Naipadala."); loadCA(); }
     catch (e) {
       if (isNetErr(e) || e.message === "offline") { enqueue("ca", p); closeSheet(); toast("Walang signal. Ipapadala ang request pag may signal."); }
@@ -4283,6 +4390,14 @@ function profileEditSheet(p, fromLogin) {
     if (!navigator.onLine) return toast("Kailangan ng signal para i-save ang profile.", true);
     v.licensePhoto = photo;
     this.disabled = true; this.textContent = "Sine-save…";
+    var pb = this;
+    if (fastForms()) return bgSend({ kind: "", fn: "saveMyProfile", build: async function() { return v; }, ok: "profile", tell: false,
+      back: function() { pb.disabled = false; pb.textContent = "💾 I-save ang Profile"; },
+      done: function(r) {
+        localStorage.setItem("2c_profile", JSON.stringify(r));
+        if (r.contact) { app.user = app.user || {}; app.user.contact = r.contact; }
+        toast(r.done === r.total ? "🎉 Kumpleto na ang inyong profile. Salamat!" : "✓ Na-save · " + Math.round(r.done * 100 / r.total) + "% kumpleto");
+      }, args: function(x) { return [app.token, x]; } });
     try {
       var r = await call("saveMyProfile", app.token, v);
       localStorage.setItem("2c_profile", JSON.stringify(r));
@@ -4345,7 +4460,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 78;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 85;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }

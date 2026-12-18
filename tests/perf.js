@@ -20,7 +20,7 @@ vm.runInThisContext(fs.readFileSync('../app/Code.gs', 'utf8'));
 
 // ---- counters
 let C;
-const reset = () => { C = { open: 0, tab: 0, size: 0, reads: 0, cells: 0, writes: 0, wcells: 0, cache: 0, props: 0, locks: 0, by: {} }; };
+const reset = () => { C = { open: 0, tab: 0, size: 0, reads: 0, cells: 0, writes: 0, wcells: 0, cache: 0, props: 0, locks: 0, by: {}, who: {} }; };
 reset();
 let quiet = 0;          // > 0 while a counted call is inside another one of the stand-in (getDataRange asks the size itself)
 const SP = __Sheet.prototype, RP = Object.getPrototypeOf(new __Sheet('x', [[1]]).getRange(1, 1)), BP = __SS.prototype;
@@ -28,7 +28,12 @@ const wrap = (o, name, fn) => { const old = o[name]; o[name] = function() { retu
 ['getLastRow', 'getLastColumn', 'getMaxColumns', 'getMaxRows'].forEach(n => wrap(SP, n, function(old, a) { if (!quiet) C.size++; return old.apply(this, a); }));
 wrap(SP, 'getDataRange', function(old, a) { C.size++; quiet++; try { return old.apply(this, a); } finally { quiet--; } });
 wrap(SP, 'appendRow', function(old, a) { C.writes++; C.wcells += a[0].length; quiet++; try { return old.apply(this, a); } finally { quiet--; } });
-wrap(RP, 'getValues', function(old, a) { if (!quiet) { C.reads++; C.cells += this.nr * this.nc; C.by[this.sh.name] = (C.by[this.sh.name] || 0) + this.nr * this.nc; } return old.apply(this, a); });
+// PERF_TRACE=1: which server functions asked for the cells (the chain of callers in Code.gs, innermost first), printed under each call
+const TRACE = !!process.env.PERF_TRACE;
+const who = () => { const st = (new Error().stack || '').split('\n').slice(3).filter(l => /Code\.gs|evalmachine|<anonymous>/.test(l) && !/mock\.js|perf\.js/.test(l)).map(l => (l.match(/at ([\w$.]+)/) || [])[1]).filter(Boolean);
+  return st.slice(0, 4).join(' < '); };
+wrap(RP, 'getValues', function(old, a) { if (!quiet) { C.reads++; C.cells += this.nr * this.nc; C.by[this.sh.name] = (C.by[this.sh.name] || 0) + this.nr * this.nc;
+  if (TRACE) { const k = this.sh.name + ' · ' + who(); C.who[k] = (C.who[k] || 0) + this.nr * this.nc; } } return old.apply(this, a); });
 wrap(RP, 'getDisplayValues', function(old, a) { C.reads++; C.cells += this.nr * this.nc; C.by[this.sh.name] = (C.by[this.sh.name] || 0) + this.nr * this.nc; quiet++; try { return old.apply(this, a); } finally { quiet--; } });
 wrap(RP, 'getValue', function(old, a) { C.reads++; C.cells++; C.by[this.sh.name] = (C.by[this.sh.name] || 0) + 1; quiet++; try { return old.apply(this, a); } finally { quiet--; } });
 wrap(RP, 'setValues', function(old, a) { if (!quiet) { C.writes++; C.wcells += a[0].length * (a[0][0] || []).length; } return old.apply(this, a); });
@@ -101,7 +106,7 @@ const run = (group, label, fn, warm) => {
   try { fn(); } catch (e) { err = String(e && e.message || e).slice(0, 80); }
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   const top = Object.keys(C.by).sort((a, b) => C.by[b] - C.by[a]).slice(0, 4).map(k => k + ' ' + C.by[k]);
-  out.push({ group, label, open: C.open, tab: C.tab, size: C.size, reads: C.reads, cells: C.cells, writes: C.writes, wcells: C.wcells, cache: C.cache, props: C.props, locks: C.locks, ms: Math.round(ms * 10) / 10, top, err });
+  out.push({ group, label, open: C.open, tab: C.tab, size: C.size, reads: C.reads, cells: C.cells, writes: C.writes, wcells: C.wcells, cache: C.cache, props: C.props, locks: C.locks, ms: Math.round(ms * 10) / 10, top, err, who: C.who });
 };
 const day = n => fmt_(new Date(Date.now() - n * 86400000), 'yyyy-MM-dd');
 run('Driver app, when it opens', 'getSession', () => getSession(d1.token));
@@ -159,4 +164,5 @@ console.log('\n=== The sheet after ' + M + ' month' + (M > 1 ? 's' : '') + ' of 
 console.log(pad('call', 30) + pad('opens', 7) + pad('tabs', 6) + pad('sizes', 7) + pad('reads', 7) + pad('cells read', 12) + pad('writes', 8) + 'the biggest reads');
 let g = '';
 out.forEach(r => { if (r.group !== g) { g = r.group; console.log('— ' + g); }
-  console.log(pad('  ' + r.label, 30) + pad(r.open, 7) + pad(r.tab, 6) + pad(r.size, 7) + pad(r.reads, 7) + pad(num(r.cells), 12) + pad(r.writes, 8) + r.top.join(' · ') + (r.err ? '   !! ' + r.err : '')); });
+  console.log(pad('  ' + r.label, 30) + pad(r.open, 7) + pad(r.tab, 6) + pad(r.size, 7) + pad(r.reads, 7) + pad(num(r.cells), 12) + pad(r.writes, 8) + r.top.join(' · ') + (r.err ? '   !! ' + r.err : ''));
+  if (TRACE) Object.keys(r.who).sort((a, b) => r.who[b] - r.who[a]).filter(k => r.who[k] >= 5000).forEach(k => console.log('      ' + pad(num(r.who[k]), 10) + k)); });
