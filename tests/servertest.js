@@ -30,6 +30,9 @@ DISPATCH_CHAT=false;      // the older sections count the chat messages they sen
 ok(TRIP_QUEUE===true && NEXT_TRIP_SHOWS==='TALA' && getInitialAppData().queue===true,'as delivered: one trip at a time, and the next trip shows when the driver is free, on the way to Tala or at Tala');
 TRIP_QUEUE=false;      // the older sections send several trips to a driver and read them all; the section at the end turns it on again
 ok(EIR_CONFIRM_ON===true && EIR_PAY_HOLD===true && EIR_CONFIRM_START==='' && EIR_CONFIRM_TYPES.length===0 && INCOMING_WRITE_WHEN==='CONFIRMED','as delivered: dispatch confirms every finished trip with a container when its EIR is received, the pay waits for it, and the dates go into the Incoming sheet after it');
+ok(INCOMING_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && INCOMING_WRITE==='NONE' && INCOMING_TRUCKING.join()==='2C' && INCOMING_CLIENT==='OCL' && INCOMING_MAX_ROWS===800,
+  'as delivered (update 90): the Incoming sheet is OCL\'s "2c Copy Dispatch", only read, rows trucked by 2C, OCL as the client, the last 800 rows');
+INCOMING_WRITE='ALL'; INCOMING_CLIENT='';      // the older sections test the office's own sheet, which the portal writes into; the section "step 90" at the end turns OCL on
 EIR_CONFIRM_ON=false;      // the older sections pay a trip as soon as it is finished; the section at the end turns the confirmation on again
 ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS===14,'as delivered: a driver confirms in the app how much of a trip budget from Disbursements was received');
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
@@ -7732,8 +7735,8 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v===c.v+1)),
-      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, one after the other');
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),
+      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first (a number built in another branch at the same time may be missing here: 89 for 90)');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
     const dn=getAppChanges(d1.token), on=boardChanges(gd.token);
@@ -9611,7 +9614,7 @@ console.log('— December 18 (step 88): no charges on 2C Checker; no Date out wh
   if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
   const adm=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), ck=officeLogin('checker1','test-pass-6');
   const a=boardYard(adm.token), c=boardYard(adm.token,{checker:true});
-  ok(APP_BUILD===88 && APP_CHANGES[0].v===88 && a.money===true && c.money===false && !c.brokers && !c.rates && c.inYard.every(x=>x.charges===undefined) && c.out.every(x=>x.charges===undefined),
+  ok(APP_BUILD>=88 && APP_CHANGES.some(x=>x.v===88) && a.money===true && c.money===false && !c.brokers && !c.rates && c.inYard.every(x=>x.charges===undefined) && c.out.every(x=>x.charges===undefined),
      'an Admin on the board sees the charges; the same account on 2C Checker gets none (no charges, brokers or rates)');
   CHECKER_APP=false; ok(boardYard(adm.token,{checker:true}).money===true, 'CHECKER_APP = false: the money as before'); CHECKER_APP=true;
   // a client with no broker books its container, it comes in, the CY rates count
@@ -9634,6 +9637,58 @@ console.log('— December 18 (step 88): no charges on 2C Checker; no Date out wh
   ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
   OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
   CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 18 (step 90): the Incoming sheet is OCL\'s "2c Copy Dispatch" (headings over four rows, Gateout, Trucking 2C, the last rows only), only read');
+{ const ID='TESTOCLSHEET0000000000000001', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, m:INCOMING_MAX_ROWS, id:__props.INCOMING_SHEET_ID };
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const no=n=>'OCLU'+String(5100000+n);
+  const O=[0,1,2,3,4,5,6].map(no);
+  // the layout of OCL's sheet: a legend in A1:A3, headings merged over rows 1-4 (their words in row 1), "Con." over "Size", "Shipping" over "Line"
+  const H1=['Php85.00','','Booking Date','Booking Time','Storage Time','Gateout','Gatepass','Storage Validity ','Demurrage','Trucking ',' ','','','Consignee ','','','','','','',''];
+  const H2=['No Truck','','','','','','','','','','','','','','','  ','   ','','','',''];
+  const H3=['Booked',' ','','','','','','','','','','','','','Con.','','','Shipping','','','STORAGE PENALTY  '];
+  const H4=['Container No.','','','','','','','','','','','Client','Port','','Size ','Item','Wt.','Line','BL No.','YARD DATE','START'];
+  const r=(c,drv,bd,bt,go,tr,rem,cl,pt,cons,sz)=>[c,drv,bd,bt,'23:59',go,mmdd(day(-1)),mmdd(day(2)),mmdd(day(5)),tr,rem,cl,pt,cons,sz,'Sample goods','12,000.00','Sample Line','SBL'+c.slice(-4),mmdd(day(-3)),mmdd(day(12))];
+  const data=[H1,H2,H3,H4, r(O[0],'Driver A',mmdd(day(1)),'08:00','','2C','','KMC','S','Old Consignee','40')];      // waits, but far above the last rows read
+  for(let i=0;i<900;i++) data.push(r('FILU'+String(6000000+i),'Driver B',mmdd(day(-30)),'06:00',mmdd(day(-29)),'2C','','SN','S','Filler Consignee','40'));
+  data.push(['LODGED '+mmdd(day(-2))+'/26']);
+  data.push(r(O[5],'Driver C',mmdd(day(-1)),'06:00','','2C','','SN','S','Twice Consignee','40'));      // an older row of the same container, still waiting
+  data.push(r(O[1]+' KQ15C-2026\r','Juan',mmdd(day(1)),'14:00','','2C','DEA','KMC','S','Sample Consignee Inc.','40'));
+  data.push(r(O[2],'Warehouse 1, Sample Road, Bulacan',mmdd(day(1)),'03:00','','CNY','','YK','S','Other Trucker Corp.','40'));
+  data.push(r(O[3],'Pedro',mmdd(day(-1)),'07:00',mmdd(day(0)),'2C','','SN','N','Out Consignee','20'));
+  data.push(['Part of '+O[3],'Pedro',mmdd(day(-1)),'07:00','','2C','','SB','N','Part Consignee','20']);
+  data.push(r(O[4],'','','','','','','JCH','CEBU','Cebu Consignee','40'));
+  data.push(r(O[5],'Driver C',mmdd(day(-1)),'06:00',mmdd(day(0)),'2C','','SN','S','Twice Consignee','40'));      // the newer row: it left the port
+  data.push(r(O[6],'Maria',mmdd(day(2)),'09:00','','2C','','CQ','N','Hidden Consignee','40'));
+  const sh=new __Sheet('Sheet1',data); sh.hiddenRows={ [data.length]: true };
+  const bk=new __SS([sh]); bk.title='2c Copy Dispatch (made-up)'; __BOOKS[ID]=bk;
+  const snap=JSON.stringify(sh.rows);
+  INCOMING_WRITE='NONE'; INCOMING_CLIENT='OCL'; INCOMING_MAX_ROWS=800; __props.INCOMING_SHEET_ID=ID; delete __cache['2c_incoming_state_v1'];
+  const rd=incomingRead_(incomingBook_());
+  ok(rd.head===4 && rd.col.no===0 && rd.col.out===5 && rd.col.trucking===9 && rd.col.remarks===10 && rd.col.broker===11 && rd.col.port===12 && rd.col.consignee===13 && rd.col.size===14 && rd.col.line===17 && rd.col.bl===18 && rd.col.yard===19 && rd.col.bookDate===2 && rd.col.bookTime===3,
+     'the headings over four rows are found: Container No. in row 4, Gateout as the Out, Trucking, the remarks right after it, Client as the broker, Port, Consignee, Size (under Con.), Line (under Shipping), BL No., YARD DATE, Booking Date and Time');
+  ok(rd.from===data.length-800+1 && !rd.rows.some(g=>g.containerNo===O[0]) && rd.quiet===2 && rd.skipped.length===0,
+     'only the last 800 rows are read (from row '+rd.from+'): the waiting container at the top is not; the LODGED line and the "Part of" row are passed over without a word');
+  const g1=rd.rows.find(g=>g.containerNo===O[1]), g5=rd.rows.find(g=>g.containerNo===O[5]);
+  ok(g1 && !g1.off && g1.remarks==='DEA' && g1.broker==='KMC' && g1.port===portOf_('ATI') && g1.consignee==='Sample Consignee Inc.' && g1.booking instanceof Date && fmt_(g1.booking,'MM/dd HH:mm')===mmdd(day(1))+' 14:00',
+     'a container cell with more words after the number is read as the number; it waits (2C, no Gateout), port S = ATI, broker KMC, remarks DEA, its consignee and booking');
+  ok(rd.rows.find(g=>g.containerNo===O[2]).off==='TRUCKING' && rd.rows.find(g=>g.containerNo===O[3]).off==='OUT' && rd.rows.find(g=>g.containerNo===O[4]).off==='TRUCKING' && g5.off==='OUT' && rd.rows.find(g=>g.containerNo===O[6]).off==='HIDDEN',
+     'another trucker, a Gateout date, a Cebu row with no trucking, the newer row of a container that came twice, and a hidden row do not wait');
+  const st=boardIncomingSync(off.token), v=boardShipments(off.token), a1=v.available.find(x=>x.containerNo===O[1]);
+  ok(st.ok && st.incoming.waiting===1 && st.incoming.client==='OCL' && st.incoming.trucking.join()==='2C' && st.incoming.tail===800 && st.incoming.write==='NONE' && st.incoming.name==='2c Copy Dispatch (made-up)',
+     '"Read the sheet now": one container waits at the port; the card gets OCL, Trucking 2C, the last 800 rows, read only');
+  ok(a1 && a1.source==='INCOMING' && a1.client==='OCL' && a1.consignee==='Sample Consignee Inc.' && a1.broker==='KMC' && a1.tripLabel && !v.available.some(x=>O.indexOf(x.containerNo)>-1 && x.containerNo!==O[1]),
+     'on Shipments it is an Incoming container of OCL with its consignee and broker; none of the others is listed');
+  const srow=shipRows_().filter(s=>s.containerNo===O[1]).pop();
+  ok(srow.bookingAt instanceof Date && fmt_(srow.bookingAt,'MM/dd HH:mm')===mmdd(day(1))+' 14:00' && srow.bookingBy==='Incoming sheet', 'its booking date and time from the sheet are kept as its booking (BOOKING AT)');
+  shipSet_(tab_(SHIP_SHEET), srow.row, { 'BOOKING AT': day(3), 'BOOKING BY': 'Dispatcher Ana' });
+  delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
+  ok(fmt_(shipRows_().filter(s=>s.containerNo===O[1]).pop().bookingAt,'MM/dd')===mmdd(day(3)), 'a booking the office typed on Shipments is not overwritten by the sheet');
+  ok(JSON.stringify(sh.rows)===snap, 'nothing was written into OCL\'s sheet (INCOMING_WRITE "NONE")');
+  const ck=sheetCheck_().filter(x=>x.area==='Incoming sheet').map(x=>x.text).join(' | ');
+  ok(/2 without an Out date \(waiting at the port for 2C\)/.test(ck) && /trucked by others/.test(ck) && /Only the last 800 rows are read/.test(ck) && /only reads the sheet/.test(ck), 'the sheet check says how many wait for 2C, how many others truck, that the last 800 rows are read, and that the sheet is only read');
+  shipSet_(tab_(SHIP_SHEET), shipRows_().filter(s=>s.containerNo===O[1]).pop().row, { 'STATUS': 'GONE' });
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_MAX_ROWS=K.m; __props.INCOMING_SHEET_ID=K.id||'OFF'; delete __cache['2c_incoming_state_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

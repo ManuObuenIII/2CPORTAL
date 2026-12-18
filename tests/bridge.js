@@ -97,3 +97,6 @@ if (!window.__step84) { FAST_FORMS = false; }
 //   __step87     update step 87 (December 18): the list of Shipments has no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_COLUMN false),
 //                and the booking date & time is typed there, in a column of its own (SHIP_BOOKING_EDIT). Older checks read the list cell by cell.
 if (!window.__step87) { SHIP_BUDGET_COLUMN = true; SHIP_BOOKING_EDIT = false; }
+//   __step90     update step 90 (December 18): the Incoming sheet is OCL's, only read (INCOMING_WRITE "NONE"), OCL as the client of its containers.
+//                Without it the board tests keep the office's own sheet as before: the portal writes into it, gives no client and reads every row whoever trucks it.
+if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_TRUCKING = []; }

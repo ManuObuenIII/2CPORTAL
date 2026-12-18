@@ -2318,7 +2318,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 88;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 90;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7571,7 +7571,8 @@ function renderShip() {
   $("spIncCard").hidden = !inc;
   if (inc) {
     $("spIncOpen").href = inc.url;
-    $("spIncLead").innerHTML = 'Your Google Sheet <b>' + esc(inc.name || "Incoming") + '</b> is the source of the incoming loaded containers. A row with a container number and no <b>Out</b> date is a container that waits at the port: it is listed below and on the Dispatch form. A row that is <b>hidden</b> in the sheet is left out. ' +
+    $("spIncLead").innerHTML = 'Your Google Sheet <b>' + esc(inc.name || "Incoming") + '</b> is the source of the incoming loaded containers' + (inc.client ? ' of <b>' + esc(inc.client) + '</b>' : '') + '. A row with a container number and no <b>Out</b> date is a container that waits at the port: it is listed below and on the Dispatch form. A row that is <b>hidden</b> in the sheet is left out. ' +
+      (inc.trucking && inc.trucking.length ? '<b>Gateout</b> counts as the Out date, and only a row whose <b>Trucking</b> is ' + esc(inc.trucking.join(" or ")) + ' is listed. Only the last ' + inc.tail + ' rows of the sheet are read: the newest containers are at the bottom. ' : '') +
       (inc.write === "NONE" ? 'The portal only reads the sheet.' : 'The portal writes what happens to each one back into the sheet: ' +
         (inc.write === "ALL" ? (inc.when === "CONFIRMED" ? 'the <b>Out</b> date and the <b>YARD DATE</b> once dispatch confirmed the trip on <b>Confirm trips</b> (EIR received), and '
           : 'the <b>Out</b> date when the driver saves Container Out at the port, the <b>YARD DATE</b> when the container is dropped at Tala, and ') : '') +
