@@ -7008,6 +7008,51 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(true, 'the office records a deposit under the client: the mark goes');
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c88.close(); }
+  // ================= December 18 (step 89): the live view of a container on the tracking page =================
+  console.log("— December 18 (step 89): a container under way opens a live map: trailer icon, road, minutes left, driver card");
+  { const c89 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c89);
+    await c89.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; window.__step89=true; });
+    const s = await c89.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const key = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; __props.OFFICE_PHONE='(02) 8123 4567'; propsStale_(); TRACK_ON=true; CONTAINER_PHOTO_REQUIRED=false; POD_REQUIRED=false;
+      const t=officeLogin('dispatch','test-pass-1').token; boardClientSave(t,{name:'LIVE FOODS INC.'});
+      const key=(boardClientTrack(t,'LIVE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+      ownSheet_(DEST_SHEET, DEST_HEADERS).appendRow(['MICT','https://www.google.com/maps/place/MICT/@14.6085,120.9580,15z','']);
+      db_().getSheetByName(DEST_SHEET).appendRow(['LIVE FOODS WAREHOUSE VALENZUELA','https://maps.google.com/?q=14.7003,120.9832','']);
+      // a stand-in for Google Maps: a road that bends, 26 minutes, 7.9 km
+      const road=[[14.6552,120.9741],[14.6589,120.9752],[14.6631,120.9760],[14.6668,120.9781],[14.6702,120.9790],[14.6745,120.9783],[14.6791,120.9789],[14.6830,120.9807],[14.6872,120.9815],[14.6911,120.9822],[14.6950,120.9828],[14.6985,120.9830],[14.7003,120.9832]];
+      window.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[].concat(...road),
+        newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>({ routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1560 }, distance:{ value:7900 }, end_location:{ lat:14.7003, lng:120.9832 } }] }] }) }; return o; } };
+      let tok=''; ['000000','secret2'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+      const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'LIVE FOODS WAREHOUSE VALENZUELA', containerNo:'MSKU8900016', size:'40', shippingLine:'MAERSK', client:'LIVE FOODS INC.'});
+      [['On The Way Pickup',14.62,120.97],['At Pickup',14.6085,120.958],['Container Out',14.6086,120.9581],['On The Way Drop',14.6552,120.9741]].forEach((x,i)=>recordStatus({token:tok, plate:'NBB 5678', status:x[0], qid:'lv89b'+i, lat:x[1], lon:x[2], dispatchId:dd.id, containerNo:'MSKU8900016', size:'40', sealNo:'SL890016', shippingLine:'MAERSK', forceContainer:true}));
+      return key; });
+    const t = await c89.newPage(), terrs=[];
+    t.on('pageerror', e=>terrs.push('PAGEERR '+e.message)); t.on('console', x=>{ if(x.type()==='error' && !/ERR_FAILED|net::/.test(x.text())) terrs.push(x.text()); });
+    await t.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await t.route(/openstreetmap|googleusercontent|drive\.google/, r=>r.abort());
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    const fs = require('fs'); fs.writeFileSync('tracktest89.html', await s.evaluate(k=>trackPage_(k), key));
+    await t.goto('file://' + path.resolve('tracktest89.html')); await t.waitForSelector('#list .c');
+    await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live .lv-truck', {timeout:15000}); await t.waitForSelector('#lvEta');
+    await t.waitForTimeout(700);
+    const lv = await t.evaluate(()=>({ head:document.getElementById('lvHead').textContent, eta:document.getElementById('lvEta').textContent, plate:(document.getElementById('lvPlate')||{}).textContent, drv:(document.getElementById('lvDriver')||{}).textContent,
+      pill:document.getElementById('lvPill').textContent, tag:(document.querySelector('.lv-tag')||{}).textContent, line:document.querySelectorAll('#lvMap path.leaflet-interactive').length, call:(document.getElementById('lvCall')||{}).href||'',
+      rot:(document.querySelector('.lv-truck')||{}).style.transform, svg:!!document.querySelector('.lv-truck svg rect'), side:!!document.querySelector('.lv-veh svg'), steps:document.querySelectorAll('#detSteps li').length, oldDlg:!!document.getElementById('det') }));
+    ok(lv.head==='Your container is on the way' && /^26\s*min$/.test(lv.eta.trim()) && lv.plate==='NBB 5678' && /PEDRO SANTOS/.test(lv.drv) && /^Live/.test(lv.pill) && /Going to the destination/.test(lv.tag) && /LIVE FOODS WAREHOUSE VALENZUELA/.test(lv.tag),
+       'pressing a container on its way opens the live map: "Your container is on the way", 26 min, plate, driver, the tag at the destination: ' + JSON.stringify(lv));
+    ok(lv.line>=2 && lv.svg && lv.side && /rotate\(\d+deg\)/.test(lv.rot) && lv.steps===4 && !lv.oldDlg && /^tel:0281234567$/.test(lv.call), 'the road is drawn, the tractor is a trailer icon turned toward the road, a trailer on the card, the four updates under it, and the call button rings the office');
+    await t.screenshot({path:'shots/b229-tracking-live-map.png'});
+    await t.click('#lvMore'); await t.waitForTimeout(500); await t.screenshot({path:'shots/b230-tracking-live-updates.png'});
+    await t.click('#lvX'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'the arrow at the top closes the map');
+    await t.setViewportSize({width:1280,height:800}); await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
+    await t.screenshot({path:'shots/b231-tracking-live-desktop.png'}); await t.keyboard.press('Escape'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'Escape closes it too (computer screen: the card on the right)');
+    ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
+    await c89.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

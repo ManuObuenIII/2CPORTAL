@@ -263,6 +263,11 @@ var APP_CHANGES = [
         "Each container of the OCL sheet comes with its consignee, OCL as the client and its booking date and time. A booking typed on Shipments still wins.",
         "The portal only reads the OCL sheet: nothing is written into it."],
     d: [] },
+  { v: 89, date: "Dec 18, 2026",
+    o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening and the minutes left.",
+        "The card under the map shows the driver's name and picture, a trailer icon, the plate, the size and shipping line of the container, the chassis, all the updates, and a call button for the 2C office when OFFICE_PHONE is set. The map refreshes by itself every 30 seconds.",
+        "Containers that are finished or still waiting open the same details as before."],
+    d: [] },
   { v: 88, date: "Dec 18, 2026",
     o: ["2C Checker shows no money: no charges, no CY charges of the brokers and no CY rate matrix, whatever the account (an Admin who opens 2C Checker too). On the board, the Container yard of a checker says nothing of charges either.",
         "Date out is refused for a container whose broker, or whose client when it has no broker, does not have enough in the e-wallet for its CY charges. The container stays on the checker's Outgoing list, marked LOW BALANCE, without amounts.",
@@ -859,6 +864,15 @@ var TRACK_DAYS = 30;                      // a container stays on the client's p
 var TRACK_SHOW_PLATE = true;              // the plate of the tractor on the client's page (the guard at a gate asks for it)
 var TRACK_CACHE_SECONDS = 120;            // a client's page is answered from memory for this long, so that many open pages do not read the sheet each time
 var TRACK_MAX = 150;                      // the most containers one page lists (the latest ones)
+// Update 89: a click on a container under way opens the live view, as in a ride app: a map with the tractor (a trailer icon) where the driver's
+// phone last was, the road to where it goes next and the minutes left (Google Maps, the Maps service of Apps Script), and a card with the
+// driver, the plate and the container. false → the details as before (a list of the updates).
+var TRACK_LIVE = true;
+var TRACK_SHOW_DRIVER = true;             // the driver's name and picture (MANPOWER) on the card of the live view; false → plate and container only
+var TRACK_ROUTE = true;                   // the road and the minutes left from Google Maps; false → a straight dashed line, no minutes
+var TRACK_ROUTE_MINUTES = 10;             // the road from about the same point is asked again only after this many minutes
+var TRACK_LIVE_SECONDS = 30;              // the open live view asks again every this many seconds (answered from memory in between)
+var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
 var TRACK_SCREEN_MAX = 300;               // the most containers the screen lists (the latest ones)
@@ -4477,6 +4491,282 @@ function trackSteps_(rows) {
   return out.slice(-TRACK_STEPS_MAX);
 }
 /* ------------------------------------------------------------------ */
+/* Update 89: the live view of a container on the tracking pages. A    */
+/* click on a container under way opens a map as in a ride app: the   */
+/* tractor (a trailer icon) where the driver's phone last was, the     */
+/* road to where it goes next, the minutes left, and a card with the   */
+/* driver, the plate and the container.                                */
+/* ------------------------------------------------------------------ */
+// A trip's id as the page knows it: 16 hex characters that say nothing of the plate or the day
+function trackLid_(id) {
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, "2c-live|" + String(id || ""), Utilities.Charset.UTF_8);
+  return d.slice(0, 8).map(function(b) { return ("0" + ((b + 256) % 256).toString(16)).slice(-2); }).join("");
+}
+// The point of a place: the coordinates in its map link of the DESTINATIONS tab (…@14.6,120.9… or ?q=14.6,120.9), else null
+function trackPlaceLL_(name, places) {
+  var p = places[normKey_(name)] || places[normKey_(short_(name))], u = p ? decodeURIComponent(String(p.url)) : "";
+  var m = u.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || u.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || u.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  var lat = Number(m[1]), lon = Number(m[2]);
+  return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat: lat, lon: lon } : null;
+}
+// The words Google is asked to find for a place with no point: the address the 2C calculator has for a client of that name, else the name
+function trackPlaceQ_(name) {
+  var c = null;
+  try { c = calcClient_(name); } catch (e) {}
+  var a = c && c.address ? c.address : clean_(name);
+  return a ? a + (/philippines/i.test(a) ? "" : ", Philippines") : "";
+}
+// The road from a point to a place, by Google Maps (the Maps service of Apps Script) → { pts: [[lat, lon]…], mins, km, end: { lat, lon } } or null.
+// Kept TRACK_ROUTE_MINUTES for the same start (rounded to about 200 m) and end, so that many clients looking cost one question.
+function trackRoute_(from, to, q) {
+  if (!TRACK_ROUTE || typeof Maps === "undefined" || !from || (!to && !q)) return null;
+  var r3 = function(v) { return Math.round(v * 500) / 500; }, ck = "2c_route_" + r3(from.lat) + "_" + r3(from.lon) + "_" + (to ? r3(to.lat) + "_" + r3(to.lon) : normKey_(q).slice(0, 60)), cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
+  var out = null;
+  try {
+    var df = Maps.newDirectionFinder().setOrigin(from.lat, from.lon).setMode(Maps.DirectionFinder.Mode.DRIVING).setRegion("ph");
+    if (to) df.setDestination(to.lat, to.lon); else df.setDestination(q);
+    var d = df.getDirections(), rt = d && d.routes && d.routes[0], leg = rt && rt.legs && rt.legs[0];
+    if (rt && leg) {
+      var flat = Maps.decodePolyline(rt.overview_polyline.points), pts = [];
+      for (var i = 0; i + 1 < flat.length; i += 2) pts.push([Math.round(flat[i] * 1e5) / 1e5, Math.round(flat[i + 1] * 1e5) / 1e5]);
+      var step = Math.max(1, Math.ceil(pts.length / 300));
+      pts = pts.filter(function(p, i) { return i % step === 0 || i === pts.length - 1; });
+      var dur = leg.duration_in_traffic || leg.duration;
+      out = { pts: pts, mins: dur ? Math.max(1, Math.round(dur.value / 60)) : 0, km: leg.distance ? Math.round(leg.distance.value / 100) / 10 : 0,
+        end: leg.end_location ? { lat: leg.end_location.lat, lon: leg.end_location.lng } : to };
+    }
+  } catch (e) { out = null; }
+  try { if (cache) cache.put(ck, JSON.stringify(out || { none: 1 }), (out ? TRACK_ROUTE_MINUTES : 5) * 60); } catch (e) {}
+  return out;
+}
+// The bearing from a to b, in degrees from north (the trailer icon is turned by it)
+function trackBearing_(a, b) {
+  if (!a || !b) return 0;
+  var r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r);
+  return Math.round((Math.atan2(y, x) / r + 360) % 360);
+}
+// Where a trip goes next, and what the card says, by its latest status
+function trackLeg_(t) {
+  var s = t.status, drop = t.dropNo > 1 && t.drop2 ? t.drop2 : t.drop, two = twoDropPending_(t);
+  if (s === S.OTW_PICKUP) return { to: t.pickup, kind: "PICKUP", moving: true, head: "The tractor is on the way", label: "Going to the pick-up" };
+  if (s === S.AT_PICKUP) return { to: t.pickup, kind: "PICKUP", moving: false, head: "The tractor is at the pick-up", label: "Waiting for the container" };
+  if (s === S.CONTAINER_OUT) return { from: t.pickup, to: drop, kind: "DROP", moving: false, head: "The container is on the tractor", label: "Next: the destination", stops: two ? 1 : 0 };
+  if (s === S.OTW_DROP) return { from: t.pickup, to: drop, kind: "DROP", moving: true, head: "Your container is on the way", label: "Going to the destination", stops: two ? 1 : 0 };
+  if (s === S.AT_DROP || s === S.UNLOAD_START) return { to: drop, kind: "DROP", moving: false, head: s === S.AT_DROP ? "Arrived at the destination" : "Unloading now", label: "At the destination" };
+  if (s === S.UNLOAD_END && two) return { from: t.drop, to: t.drop2, kind: "DROP", moving: false, head: "Unloaded at the first stop", label: "Next stop" };
+  if (s === S.UNLOAD_END) return { to: drop, kind: "DROP", moving: false, head: "Unloaded", label: "At the destination" };
+  if (s === S.OTW_EMPTY) return { from: drop, to: t.emptyReturnTo, kind: "EMPTY", moving: true, head: "Unloaded. The empty is on the way back", label: "Returning the empty" };
+  if (s === S.AT_EMPTY) return { to: t.emptyReturnTo, kind: "EMPTY", moving: false, head: "The empty is at the depot", label: "Returning the empty" };
+  return { to: drop, kind: "DROP", moving: false, head: s, label: "" };
+}
+// Called by the tracking page when a container under way is opened, and every TRACK_LIVE_SECONDS while it stays open.
+// key = a client's or broker's link; else token (+ as) = a signed-in broker or client. lid = the trip as the page knows it (trackLid_).
+// Only a trip that the same link or account lists can be read.
+function trackLive(key, token, as, lid) {
+  if (!TRACK_ON || !TRACK_LIVE) return { ok: false };
+  lid = String(lid || "");
+  var ses = null;
+  if (!trackKeyOk_(key)) {      // no link: a signed-in broker or client, as brokerTrackData
+    ses = brokerSession_(token); var a = trackAs_(as);
+    if ((a === "BROKER" && ses.kind === "CLIENT") || (a === "SHIPPER" && ses.kind !== "CLIENT")) throw new Error("Session expired. Sign in again.");
+  }
+  if (!/^[a-f0-9]{16}$/.test(lid)) return { ok: false };
+  var res = ses ? trackFor_("", ses) : trackFor_(String(key), null);
+  var x = res && res.ok ? (res.list || []).filter(function(y) { return y.lid === lid; })[0] : null;
+  if (!x) return { ok: false };
+  var cache = CacheService.getScriptCache(), ck = "2c_live_" + lid, hit = null;
+  try { hit = cache.get(ck); } catch (e) {}
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  // the latest status row of that trip
+  var row = null, vals = statusSince_(Math.max(0, Number(x.ms) - 60000)).vals;
+  for (var i = vals.length - 1; i >= 0; i--) { var id = clean_(vals[i][SC["TRIP ID"]]); if (id && trackLid_(id) === lid) { row = vals[i]; break; } }
+  if (!row) return { ok: false };
+  var t = rowToTrip_(row, 0), leg = trackLeg_(t), now = Date.now(), places = {};
+  try { places = loadPlaces_(); } catch (e) {}
+  // where the tractor is: the DRIVER LIVE row of its plate, else the point of the status
+  var truck = null, pk = normPlate_(t.plate);
+  tail_(db_(), LIVE_SHEET, LIVE_HEADERS.length, 500).forEach(function(v) {
+    if (normPlate_(v[0]) !== pk || v[6] === "" || v[7] === "") return;
+    var la = Number(v[6]), lo = Number(v[7]);
+    if (isFinite(la) && isFinite(lo) && (la || lo)) truck = { lat: la, lon: lo, ms: ms_(v[8]) };
+  });
+  if (!truck) {
+    var sla = Number(row[SC["LATITUDE"]]), slo = Number(row[SC["LONGITUDE"]]);
+    if (row[SC["LATITUDE"]] !== "" && isFinite(sla) && isFinite(slo) && (sla || slo)) truck = { lat: sla, lon: slo, ms: ms_(row[0]) };
+  }
+  var toLL = leg.to ? trackPlaceLL_(leg.to, places) : null, fromLL = leg.from ? trackPlaceLL_(leg.from, places) : null;
+  var route = truck ? trackRoute_(truck, toLL, toLL ? "" : trackPlaceQ_(leg.to)) : null;
+  if (route && route.end && !toLL) toLL = route.end;
+  var stale = !truck || (truck.ms && now - truck.ms > TRACK_LIVE_STALE_MINUTES * 60000);
+  var face = "", driver = "";
+  if (TRACK_SHOW_DRIVER) {
+    driver = clean_(t.driver);
+    try { loadManpower_(db_()).people.forEach(function(p) { if (!face && sameName_(p.name, driver)) face = photoUrl_(p.photo).replace("sz=w400", "sz=w160"); }); } catch (e) {}
+  }
+  var phone = "";
+  try { phone = clean_(propGet_("OFFICE_PHONE") || ""); } catch (e) {}
+  var out = { ok: true, lid: lid, status: t.status, head: leg.head, words: short_(trackWords_(t).words), label: leg.label, kind: leg.kind, moving: !!leg.moving, stops: leg.stops || 0,
+    to: short_(leg.to || ""), from: short_(leg.from || ""),
+    toLL: toLL, fromLL: fromLL, truck: truck ? { lat: truck.lat, lon: truck.lon, at: truck.ms ? fmt_(new Date(truck.ms), "h:mm a") : "", stale: !!stale } : null,
+    heading: truck ? trackBearing_(truck, route && route.pts.length > 1 ? { lat: route.pts[Math.min(3, route.pts.length - 1)][0], lon: route.pts[Math.min(3, route.pts.length - 1)][1] } : toLL) : 0,
+    route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, km: route ? route.km : 0,
+    plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", driver: driver, face: face, size: clean_(t.size), line: txt_(up_(t.shippingLine), 40), chassis: TRACK_SHOW_PLATE ? up_(t.trailer) : "",
+    phone: /^[+0-9(][0-9 ()+-]{5,22}$/.test(phone) && phone.replace(/\D/g, "").length >= 6 ? phone : "", office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
+    at: fmt_(new Date(), "h:mm a"), refresh: TRACK_LIVE_SECONDS };
+  try { cache.put(ck, JSON.stringify(out), TRACK_LIVE_SECONDS); } catch (e) {}
+  return out;
+}
+// Update 89: the page side of the live view (put into the tracking page as text, as trackTilesJs_). It uses KEY, TOK, AS and esc of the page.
+function trackLiveJs_() {
+  var LV = null, LMAP = null, LLAYER = null, LWAIT = null, LT = null, FIT = false;
+  var en = function(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var g = function(i) { return document.getElementById(i); };
+  // the tractor and its trailer seen from above, the cab at the top; turned by the heading
+  var TOP = '<svg viewBox="0 0 28 72" width="22" height="56" aria-hidden="true"><rect x="5" y="2" width="18" height="15" rx="4" fill="#111827"/><rect x="7" y="4" width="14" height="5" rx="1.5" fill="#93c5fd"/>' +
+    '<rect x="2" y="19" width="24" height="51" rx="2.5" fill="#d71920" stroke="#7f1d1d" stroke-width="1.2"/><path d="M6 25h16M6 31h16M6 37h16M6 43h16M6 49h16M6 55h16M6 61h16" stroke="#fecaca" stroke-width="1.3"/></svg>';
+  // the same from the side, for the card
+  var SIDE = '<svg viewBox="0 0 96 48" width="64" height="32" aria-hidden="true"><rect x="2" y="6" width="58" height="28" rx="2" fill="#d71920"/><path d="M10 9v22M18 9v22M26 9v22M34 9v22M42 9v22M50 9v22" stroke="#fecaca" stroke-width="1.6"/>' +
+    '<path d="M62 14h16l10 10v10H62z" fill="#111827"/><path d="M66 17h10l6 7H66z" fill="#93c5fd"/><rect x="58" y="34" width="34" height="3" fill="#111827"/><rect x="2" y="34" width="56" height="3" fill="#374151"/>' +
+    '<circle cx="14" cy="40" r="5" fill="#111827"/><circle cx="26" cy="40" r="5" fill="#111827"/><circle cx="70" cy="40" r="5" fill="#111827"/><circle cx="84" cy="40" r="5" fill="#111827"/>' +
+    '<circle cx="14" cy="40" r="2" fill="#9ca3af"/><circle cx="26" cy="40" r="2" fill="#9ca3af"/><circle cx="70" cy="40" r="2" fill="#9ca3af"/><circle cx="84" cy="40" r="2" fill="#9ca3af"/></svg>';
+  var leaflet = function() {
+    if (window.L) return Promise.resolve(true);
+    if (!LWAIT) LWAIT = new Promise(function(res) {
+      var left = 2, one = function() { if (--left === 0) { if (!window.L) LWAIT = null; res(!!window.L); } };
+      var c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; c.onload = c.onerror = one; document.head.appendChild(c);
+      var j = document.createElement("script"); j.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; j.onload = j.onerror = one; document.head.appendChild(j);
+    });
+    return LWAIT;
+  };
+  var shut = function() {
+    clearTimeout(LT); LT = null;
+    if (LMAP) { try { LMAP.remove(); } catch (e) {} }
+    LMAP = null; LLAYER = null; FIT = false;
+    var b = g("live"); if (b && b.parentNode) b.parentNode.removeChild(b);
+    LV = null; document.body.style.overflow = "";
+  };
+  var initials = function(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(function(w) { return w.charAt(0); }).join("").toUpperCase() || "2C"; };
+  // the card under the map
+  var sheet = function(x, d) {
+    var st = x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
+    var h = '<div class="lv-grab" aria-hidden="true"></div><div class="lv-head"><div><h2 id="lvHead">' + en(d ? d.head : "Reading where the tractor is…") + '</h2><p id="lvWords">' + en(d ? d.words : x.words) + '</p></div>' +
+      (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>' + (eta >= 60 ? "min" : "min") + '</span></div>' : "") + '</div>';
+    if (d && d.truck && d.truck.stale) h += '<p class="lv-stale" id="lvStale">Last location from the driver\'s phone: ' + en(d.truck.at || "earlier") + '</p>';
+    else if (d && !d.truck) h += '<p class="lv-stale" id="lvStale">The tractor\'s location is not known yet. The steps below are the latest.</p>';
+    var plate = (d && d.plate) || x.plate || "", drv = d && d.driver ? d.driver : "";
+    h += '<div class="lv-card"><div class="lv-who"><div class="lv-pics">' + (drv ? (d.face ? '<img class="lv-face" id="lvFace" alt="" src="' + en(d.face) + '">' : "") + '<span class="lv-ini"' + (d.face ? " hidden" : "") + '>' + en(initials(drv)) + "</span>" : "") +
+      '<span class="lv-veh" title="Tractor with trailer">' + SIDE + '</span></div><div class="lv-plate">' + (plate ? '<b id="lvPlate">' + en(plate) + "</b>" : "") +
+      '<span>' + en([x.size ? x.size + " ft container" : "Container", x.line || (d && d.line) || ""].filter(Boolean).join(" · ")) + "</span>" + (d && d.chassis ? '<span>Chassis ' + en(d.chassis) + "</span>" : "") + "</div></div>" +
+      (drv ? '<div class="lv-drv" id="lvDriver">' + en(drv) + ' <small>Driver</small></div>' : "") +
+      '<div class="lv-act"><button type="button" class="lv-pill" id="lvMore"><span class="lv-dot" aria-hidden="true"></span>' + en(x.containerNo || "Container") + (x.containerNo2 ? " + " + en(x.containerNo2) : "") + " · see all updates</button>" +
+      (d && d.phone ? '<a class="lv-call" id="lvCall" href="tel:' + en(d.phone.replace(/[^+0-9]/g, "")) + '" title="Call ' + en(d.office) + '" aria-label="Call ' + en(d.office) + '"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>' : "") + "</div></div>";
+    h += '<dl class="lv-dl" id="lvDl">' + "<dt>From</dt><dd>" + en(x.from || "—") + "</dd><dt>To</dt><dd>" + en(x.to || "—") + (x.to2 ? " → " + en(x.to2) : "") + "</dd>" + (x.cons ? "<dt>Consignee</dt><dd>" + en(x.cons) + "</dd>" : "") +
+      (x.bl ? "<dt>BL no.</dt><dd>" + en(x.bl) + "</dd>" : "") + (x.out ? "<dt>Left the pick-up</dt><dd>" + en(x.out) + "</dd>" : "") + "</dl>";
+    if (st.length) h += '<b class="lv-up" id="lvUp">Updates</b><ul class="tl" id="detSteps">' + st.map(function(s, i) { return '<li class="' + (i === last ? "on" : "") + (s.stage === 5 ? " d5" : "") + '"><b>' + en(s.words) + "</b><span>" + en(s.at) + "</span></li>"; }).join("") + "</ul>";
+    return h;
+  };
+  var paint = function(d) {
+    if (!LV) return;
+    var x = LV.x, s = g("lvSheet");
+    if (s) { s.innerHTML = sheet(x, d); wire(); }
+    var pill = g("lvPill");
+    if (pill) { var t = d && d.stops ? "1 more stop after this" : d && d.moving ? "Live" + (d.truck && !d.truck.stale ? " · " + d.truck.at : "") : d ? d.label : "Live"; pill.textContent = t; pill.hidden = !t; }
+    if (!d || !window.L || !LMAP) return;
+    if (LLAYER) LLAYER.remove();
+    LLAYER = L.layerGroup().addTo(LMAP);
+    var pts = [];
+    if (d.route && d.route.length > 1) {
+      L.polyline(d.route, { color: "#ffffff", weight: 10, opacity: .9 }).addTo(LLAYER);
+      L.polyline(d.route, { color: "#00a651", weight: 6, opacity: 1 }).addTo(LLAYER);
+      pts = pts.concat(d.route);
+    } else if (d.truck && d.toLL) {
+      L.polyline([[d.truck.lat, d.truck.lon], [d.toLL.lat, d.toLL.lon]], { color: "#00a651", weight: 5, dashArray: "8 8" }).addTo(LLAYER);
+    }
+    if (d.fromLL) { L.marker([d.fromLL.lat, d.fromLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-start"></span>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(LLAYER); pts.push([d.fromLL.lat, d.fromLL.lon]); }
+    if (d.toLL) {
+      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-pin"></span>', iconSize: [34, 44], iconAnchor: [17, 42] }), interactive: false }).addTo(LLAYER);
+      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-tag"><b>' + en(d.label || "Destination") + "</b><span>" + en(d.to) + "</span></div>", iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, zIndexOffset: 500 }).addTo(LLAYER);
+      pts.push([d.toLL.lat, d.toLL.lon]);
+    }
+    if (d.truck) {
+      L.marker([d.truck.lat, d.truck.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-truck' + (d.truck.stale ? " old" : "") + '" style="transform:rotate(' + (Number(d.heading) || 0) + 'deg)">' + TOP + "</div>", iconSize: [56, 56], iconAnchor: [28, 28] }), interactive: false, zIndexOffset: 1000, keyboard: false }).addTo(LLAYER);
+      pts.push([d.truck.lat, d.truck.lon]);
+    }
+    if (!FIT && pts.length) {
+      FIT = true;
+      var h = g("lvSheet") ? g("lvSheet").offsetHeight : 0, box = g("live") ? g("live").offsetHeight : 600;
+      if (pts.length === 1) LMAP.setView(pts[0], 15);
+      else LMAP.fitBounds(L.latLngBounds(pts), (g("live") && g("live").offsetWidth >= 760) ? { paddingTopLeft: [90, 150], paddingBottomRight: [470, 60], maxZoom: 16, animate: false } : { paddingTopLeft: [50, 150], paddingBottomRight: [50, Math.min(h, box * .5) + 40], maxZoom: 16, animate: false });
+      // the tag of the place stays on the screen, under the pill at the top and above the card
+      var tg = document.querySelector("#live .lv-tag"), pl = g("lvPill"), mp = g("live");
+      if (tg && mp) {
+        var r = tg.getBoundingClientRect(), W = mp.clientWidth, top = (pl && !pl.hidden ? pl.getBoundingClientRect().bottom : 0) + 10, dx = 0, dy = 0;
+        var bottom = (g("lvSheet") ? g("lvSheet").getBoundingClientRect().top : mp.clientHeight) - 10;
+        if (r.left < 10) dx = r.left - 10; else if (r.right > W - 10) dx = r.right - (W - 10);
+        if (r.top < top) dy = r.top - top; else if (r.bottom + 60 > bottom) dy = r.bottom + 60 - bottom;
+        if (dx || dy) LMAP.panBy([dx, dy], { animate: false });
+      }
+    }
+  };
+  var wire = function() {
+    var m = g("lvMore"); if (m) m.onclick = function() { var u = g("lvUp"); if (u) u.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    var f = g("lvFace"); if (f) f.onerror = function() { f.hidden = true; if (f.nextSibling) f.nextSibling.hidden = false; };
+  };
+  var ask = function() {
+    if (!LV) return;
+    var lid = LV.x.lid;
+    google.script.run.withSuccessHandler(function(d) {
+      if (!LV || LV.x.lid !== lid) return;
+      if (!d || !d.ok) { paint(null); var hh = g("lvHead"); if (hh) hh.textContent = "This container cannot be followed on the map now"; return; }
+      LV.d = d; paint(d);
+      clearTimeout(LT); LT = setTimeout(ask, Math.max(20, d.refresh || 30) * 1000);
+    }).withFailureHandler(function() { if (!LV) return; clearTimeout(LT); LT = setTimeout(ask, 45000); }).trackLive(KEY, TOK, AS, lid);
+  };
+  window.trackLiveOpen = function(x) {
+    shut();
+    LV = { x: x, d: null };
+    var b = document.createElement("div");
+    b.id = "live"; b.className = "lv"; b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", "Where container " + (x.containerNo || "") + " is");
+    b.innerHTML = '<div id="lvMap" class="lv-map"></div><button type="button" class="lv-x" id="lvX" aria-label="Close"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      '<div class="lv-top" id="lvPill">Live</div><div class="lv-sheet" id="lvSheet"></div>';
+    document.body.appendChild(b); document.body.style.overflow = "hidden";
+    g("lvSheet").innerHTML = sheet(x, null); wire();
+    g("lvX").onclick = shut; g("lvX").focus();
+    document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { shut(); document.removeEventListener("keydown", k); } });
+    leaflet().then(function(ok) {
+      if (!LV || !ok || !g("lvMap")) { var mm = g("lvMap"); if (mm) mm.className += " none"; return; }
+      LMAP = L.map("lvMap", { zoomControl: false, attributionControl: true, zoomSnap: 0.25 }).setView([14.6, 120.97], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(LMAP);
+      if (LV.d) paint(LV.d);
+    });
+    ask();
+  };
+}
+var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;overflow:hidden}.lv-map{position:absolute;inset:0}.lv-map.none{background:#e5e7eb}" +
+  ".lv-x{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;z-index:1001;width:52px;height:52px;border-radius:50%;border:0;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.22);display:grid;place-items:center;cursor:pointer}" +
+  ".lv-top{position:absolute;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1000;background:#fff;border-radius:999px;padding:9px 18px;font-weight:600;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:calc(100% - 150px);text-align:center;overflow-wrap:anywhere}" +
+  ".lv-sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);max-height:50%;overflow:auto;padding:8px 18px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}" +
+  "@media(min-width:760px){.lv-sheet{left:auto;right:18px;bottom:18px;width:420px;border-radius:22px;max-height:calc(100% - 110px)}}" +
+  ".lv-grab{width:44px;height:5px;border-radius:3px;background:#cbd5e1;margin:2px auto 12px}.lv-head{display:flex;gap:12px;align-items:flex-start}.lv-head>div:first-child{flex:1;min-width:0}" +
+  ".lv-head h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.lv-head p{margin:6px 0 0;color:#475569;font-size:15px;overflow-wrap:anywhere}.lv-eta{text-align:right;flex:none}.lv-eta b{font-size:26px;display:block;line-height:1}.lv-eta span{font-size:13px;color:#475569;font-weight:700}" +
+  ".lv-stale{margin:8px 0 0;font-size:13px;color:#92400e;background:#fffbeb;border-radius:10px;padding:7px 10px}" +
+  ".lv-card{border:1.5px solid #e5e7eb;border-radius:18px;padding:14px;margin:14px 0 10px}.lv-who{display:flex;align-items:center;gap:10px}.lv-pics{display:flex;align-items:center;flex:none}" +
+  ".lv-face,.lv-ini{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#fee2e2;color:#b91c1c;font-weight:800;font-size:19px;display:grid;place-items:center;border:3px solid #fff;position:relative;z-index:1}" +
+  ".lv-veh{width:58px;height:58px;border-radius:50%;background:#f1f5f9;display:grid;place-items:center;margin-left:-10px;border:3px solid #fff}.lv-veh svg{width:44px;height:22px}" +
+  ".lv-plate{flex:1;min-width:0;text-align:right}.lv-plate b{display:block;font-size:24px;letter-spacing:.5px;overflow-wrap:anywhere}.lv-plate span{display:block;color:#64748b;font-size:13.5px;overflow-wrap:anywhere}" +
+  ".lv-drv{margin-top:10px;font-size:16px;font-weight:600;overflow-wrap:anywhere}.lv-drv small{color:#64748b;font-weight:500;font-size:13px}" +
+  ".lv-act{display:flex;gap:10px;margin-top:12px;align-items:center}.lv-pill{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border:1.5px solid #16a34a;background:#ecfdf3;color:#14532d;border-radius:999px;padding:12px 16px;font:inherit;font-size:14.5px;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}" +
+  ".lv-dot{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:none;box-shadow:0 0 0 4px rgba(22,163,74,.18)}.lv-call{flex:none;width:50px;height:50px;border-radius:50%;border:1.5px solid #e5e7eb;display:grid;place-items:center;color:#334155;text-decoration:none}" +
+  ".lv-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0;font-size:14px}.lv-dl dt{color:#64748b}.lv-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}.lv-up{display:block;margin-top:6px;scroll-margin-top:10px}" +
+  ".lv-truck{width:56px;height:56px;display:grid;place-items:center;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));transition:transform .6s}.lv-truck.old{opacity:.6}" +
+  ".lv-start{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #00a651;box-sizing:border-box}" +
+  ".lv-pin{display:block;width:34px;height:34px;border-radius:50% 50% 50% 0;background:#d71920;transform:rotate(-45deg);box-shadow:0 3px 8px rgba(0,0,0,.3);position:relative}.lv-pin:after{content:'';position:absolute;inset:10px;border-radius:50%;background:#fff}" +
+  ".lv-tag{position:absolute;left:0;bottom:50px;transform:translateX(-50%);text-align:center;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 3px 12px rgba(0,0,0,.2);width:max-content;max-width:220px;overflow-wrap:anywhere;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+  ".lv-tag b{display:block;font-size:14px;color:#0f172a}.lv-tag span{display:block;font-size:12.5px;color:#334155;}";
+
+/* ------------------------------------------------------------------ */
 /* The 2C calculator (the RATE CALCULATOR sheet): brokers, their       */
 /* clients and the clients' addresses, read only. A broker signs in to */
 /* the tracking page with the calculator's Portal Users account.       */
@@ -4692,7 +4982,7 @@ function trackFor_(key, sess) {
     var w = trackWords_(t), ms = latest[id].ms;
     list.push({ containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, from: short_(t.pickup), to: short_(t.drop), to2: short_(t.drop2 || ""), stage: w.stage, done: w.stage === 5, words: short_(w.words),
       at: fmt_(new Date(ms), "MMM d, h:mm a"), ms: ms, out: outAt[id] ? fmt_(new Date(outAt[id]), "MMM d, h:mm a") : "", plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", cons: consOf(disp),
-      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
+      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
   });
   waiting.forEach(function(d) {
     list.push({ containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, from: short_(d.pickup), to: short_(d.drop), to2: short_(d.drop2 || ""), stage: 0, done: false, words: "Scheduled: a tractor is assigned",
@@ -5712,7 +6002,7 @@ function boardTrackTrace(token) {
     var money0 = canAcct && BILLING_ON;
     return { ok: true, containers: false, accounts: canAcct, days: TRACK_DAYS, at: fmt_(new Date(), "MMM d, h:mm a"), list: [], more: 0, counts: { moving: 0, scheduled: 0, done: 0, noLink: 0 },
       links: clients.map(function(c) { return { name: c.name, track: !!c.track, btrack: !!c.btrack, trackUrl: money0 && c.track ? trackUrl_(c.track) : "", btrackUrl: money0 && c.btrack ? trackUrl_(c.btrack) : "", nClient: -1, nBroker: -1 }; }),
-      canLinks: money0, billing: !!BILLING_ON, track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE }, calc: calcState_(money0) };
+      canLinks: money0, billing: !!BILLING_ON, track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE, live: TRACK_LIVE, driver: TRACK_LIVE && TRACK_SHOW_DRIVER }, calc: calcState_(money0) };
   }
   try { shipRows_(4000).forEach(function(q) { if (q.dispatchId) (shipsOf[q.dispatchId] = shipsOf[q.dispatchId] || []).push(q); }); } catch (e) {}
   // whose a container is: the client of the dispatch (else the consignee, the rule of Billing), the Broker of Shipments; and which links show it
@@ -5767,7 +6057,7 @@ function boardTrackTrace(token) {
   return { ok: true, containers: true, accounts: canAcct, days: TRACK_DAYS, at: fmt_(new Date(), "MMM d, h:mm a"), list: list.slice(0, TRACK_SCREEN_MAX), more: Math.max(0, list.length - TRACK_SCREEN_MAX),
     counts: { moving: list.filter(function(x) { return !x.done && x.stage > 0; }).length, scheduled: list.filter(function(x) { return x.stage === 0; }).length,
       done: list.filter(function(x) { return x.done; }).length, noLink: list.filter(function(x) { return !x.clientLink && !x.brokerLink; }).length },
-    links: links, canLinks: money, billing: !!BILLING_ON, track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE }, calc: calcState_(money) };
+    links: links, canLinks: money, billing: !!BILLING_ON, track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE, live: TRACK_LIVE, driver: TRACK_LIVE && TRACK_SHOW_DRIVER }, calc: calcState_(money) };
 }
 // What the board says of the 2C calculator: read or not, how many brokers and clients, and the page where brokers sign in
 function calcState_(money) {
@@ -6611,7 +6901,7 @@ function trackPage_(key, as, opt) {
     '.sg{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(15,23,42,.06);max-width:420px;margin:12px auto}.sg h2{margin:0 0 4px;font-size:18px}' +
     '.sg p{margin:0 0 12px;color:#475569;font-size:13.5px}.sg button{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}' +
     '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' +
-    '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS +
+    '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS + (TRACK_LIVE ? TRACK_LIVE_CSS : '') +
     '</style></head><body><header>' + (logo ? '<img class="lg" id="logo" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b">2C</div>') + '<div><h1>' + head + '</h1><p id="who">2C Crystal Trucking</p></div><button type="button" class="out" id="out" hidden>Sign out</button></header><main>' +
     (SIGN      // the sign-in of a broker (and of a client, update 66): only on the page without a link; elsewhere the same ids, empty and hidden
       ? '<div id="sign" class="sg" hidden><h2>' + signTitle + '</h2><p>' + signText + '</p>' +
@@ -6635,7 +6925,7 @@ function trackPage_(key, as, opt) {
       '<button type="button" data-t="y">CY charges</button><button type="button" data-t="w">E-wallet</button>' + (PORTAL_TEAM ? '<button type="button" data-t="u">Users</button>' : '') + '</nav><div id="acct" hidden></div>' : '') +
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
     '<input id="find" type="search" placeholder="Search a container number or a place" aria-label="Search" hidden><div id="list"></div><p class="foot" id="foot"></p></main>' +
-    '<script>(' + trackTilesJs_.toString() + ')();<\/script><script>' +
+    '<script>(' + trackTilesJs_.toString() + ')();<\/script>' + (TRACK_LIVE ? '<script>(' + trackLiveJs_.toString() + ')();<\/script>' : '') + '<script>' +
     'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',HERE=' + JSON.stringify(HERE) + ',GO=' + JSON.stringify(GO) + ',PWA=' + (opt.pwa ? 'true' : 'false') + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
     'function signForm(t){off("");$("msg").hidden=true;$("sign").hidden=false;$("out").hidden=true;$("bErr").textContent=t||""}' +
     'function signIn(){var e=$("bE").value.trim(),p=$("bP").value;if(!e||!p){$("bErr").textContent="Enter your email and password.";return}$("bGo").disabled=true;$("bErr").textContent="Signing in…";' +
@@ -6668,7 +6958,7 @@ function trackPage_(key, as, opt) {
     'if(!D)off("The page could not be read just now. Please try again in a minute.");clearTimeout(T);T=setTimeout(load,60000)}).brokerTrackData(TOK,AS);return}' +
     'google.script.run.withSuccessHandler(function(d){D=d;draw();clearTimeout(T);if(d&&d.ok)T=setTimeout(load,Math.max(60,d.refresh||120)*1000)})' +
     '.withFailureHandler(function(){if(!D)off("The page could not be read just now. Please try again in a minute.");clearTimeout(T);T=setTimeout(load,60000)}).trackData(KEY)}' +
-    'function det(x){var st=x.steps||[],last=st.length-1;var b=document.createElement("div");b.className="dt-bg";b.id="det";' +
+    'function det(x){' + (TRACK_LIVE ? 'if(x.lid&&window.trackLiveOpen)return trackLiveOpen(x);' : '') + 'var st=x.steps||[],last=st.length-1;var b=document.createElement("div");b.className="dt-bg";b.id="det";' +
     'b.innerHTML=\'<div class="dt" role="dialog" aria-modal="true" aria-label="Container details"><button type="button" class="x" id="detX" aria-label="Close">×</button>\'+' +
     '\'<h2>\'+esc(x.containerNo||"Container to be confirmed")+(x.containerNo2?" + "+esc(x.containerNo2):"")+"</h2>"+' +
     '\'<dl>\'+(x.size?"<dt>Size</dt><dd>"+esc(x.size)+" ft"+(x.containerNo2?" (two 20-footers)":"")+"</dd>":"")+(x.line?"<dt>Shipping line</dt><dd>"+esc(x.line)+"</dd>":"")+' +
@@ -16113,7 +16403,7 @@ function boardRates(token) {
     places: { sources: sources, dests: dests, tala: TALA_YARD_NAME, incomingPorts: incomingPorts_(), ports: uniq(PORTS), depots: (seen = {}, uniq((m.returnDepots || []).concat(m.depots || [])).filter(function(d) { return !isTala_(d); })), names: names },
     salary: { found: sal.found, rows: sal.rates.map(function(r) { return { type: lab(r.type), size: r.size === "ALL" ? "Any" : r.size + "'", rate: r.rate }; }), grid: salaryGrid_(db_(), sal) },
     fee: mgmtFee_(), feeStart: mgmtStart_(), feeOn: MGMT_FEE_ON, free: freeHours_(), terms: BILLING_TERMS_DAYS, payNote: clean_(prop_("BILLING_PAY_NOTE")), budgetOn: DISB_ON,
-    track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE },
+    track: { on: TRACK_ON, days: TRACK_DAYS, plate: TRACK_SHOW_PLATE, live: TRACK_LIVE, driver: TRACK_LIVE && TRACK_SHOW_DRIVER },
     hustling: { moves: hustlingMoves_(), leg2: hustleLeg2_(), hours: HUSTLING_ROUND_TRIP_HOURS, pay: hustlePay_(), pay20: hustlePay_().two20, pickup20: HUSTLING_2X20_PICKUP_BUDGET } };
 }
 // The SALARY MATRIX as the Rates screen shows it: one line per route, with the amount of each container size. The usual routes that

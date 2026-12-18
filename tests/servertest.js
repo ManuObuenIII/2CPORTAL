@@ -7735,8 +7735,8 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),
-      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first (a number built in another branch at the same time may be missing here: 89 for 90)');
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v===c.v+1)),
+      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, one after the other');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
     const dn=getAppChanges(d1.token), on=boardChanges(gd.token);
@@ -9637,6 +9637,49 @@ console.log('— December 18 (step 88): no charges on 2C Checker; no Date out wh
   ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
   OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
   CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 18 (step 89): the live view of a container on the tracking page');
+{ const K={ tr:TRACK_ON, lv:TRACK_LIVE, dr:TRACK_SHOW_DRIVER, rt:TRACK_ROUTE, pl:TRACK_SHOW_PLATE, cp:CONTAINER_PHOTO_REQUIRED }; TRACK_ON=true; CONTAINER_PHOTO_REQUIRED=false;
+  ok(APP_BUILD>=89 && APP_CHANGES.some(x=>x.v===89) && TRACK_LIVE===true && TRACK_SHOW_DRIVER===true && TRACK_ROUTE===true && TRACK_LIVE_SECONDS===30 && TRACK_LIVE_STALE_MINUTES===30, 'delivered with the live view on, the driver on the card and the road from Google Maps');
+  const t=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token, clr=()=>Object.keys(__cache).forEach(k=>{ if(/^track_|^2c_live_|^2c_route_/.test(k)) delete __cache[k]; });
+  boardClientSave(t,{name:'LIVE FOODS INC.'}); boardClientSave(t,{name:'OTHER LIVE CORP'});
+  const key=(boardClientTrack(hr,'LIVE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1], key2=(boardClientTrack(hr,'OTHER LIVE CORP','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'); D.rows.push(['MICT','https://www.google.com/maps/place/MICT/@14.6085,120.9580,15z','']); D.rows.push(['LIVE FOODS WAREHOUSE','https://maps.google.com/?q=14.7000,120.9800','']);
+  let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  const plate=plateFor_('PEDRO SANTOS', master_()) || 'NBB 5678';
+  const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'LIVE FOODS WAREHOUSE', containerNo:'TGHU8900011', size:'40', client:'LIVE FOODS INC.'});
+  const rs=(st,i,la,lo)=>recordStatus({token:tok, plate:plate, status:st, qid:'lv89'+i, lat:la, lon:lo, dispatchId:dd.id, containerNo:'TGHU8900011', size:'40', sealNo:'SL89001', shippingLine:'MAERSK', receivedBy:'Ms. Receiver', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'});
+  rs('On The Way Pickup',0,14.62,120.97); clr();
+  let L=trackData(key).list, it=L.find(q=>q.containerNo==='TGHU8900011');
+  ok(it && /^[a-f0-9]{16}$/.test(it.lid) && L.filter(q=>q.lid).every(q=>!q.done), 'a container under way carries the id of its trip for the live view (16 characters that say nothing of the plate or the day); a finished one has none');
+  ok(trackLive(key,'','',it.lid.replace(/.$/, c=>c==='0'?'1':'0')).ok===false && trackLive(key2,'','',it.lid).ok===false && trackLive(key,'','','x').ok===false,
+     'only the link that lists the container can read it; another client\'s link with the same id gets nothing');
+  throws(()=>trackLive('','bogus','',it.lid), /Session expired/, 'without a link the caller must be signed in');
+  let v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.kind==='PICKUP' && v.moving===true && v.head==='The tractor is on the way' && v.to==='MICT' && v.toLL && Math.abs(v.toLL.lat-14.6085)<1e-6 && v.truck && Math.abs(v.truck.lat-14.62)<1e-6 && v.route===null && v.mins===0,
+     'on the way to the pick-up: the tractor where the phone was, the pick-up from its map link on DESTINATIONS; no Maps service here, so no road and no minutes: '+JSON.stringify([v.head,v.to,v.toLL,v.truck]));
+  ok(v.plate===plate.toUpperCase() && v.driver==='PEDRO SANTOS' && v.size==='40' && v.refresh===30 && v.heading>=0 && v.heading<360, 'the card: plate, driver, container size');
+  ok(!/₱|0917|GCASH/i.test(JSON.stringify(v)), 'no money and no driver phone number in the answer');
+  // a stand-in for the Maps service of Apps Script
+  let asks=0; global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[14.62,120.97,14.615,120.965,14.61,120.96,14.6085,120.958],
+    newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>{ asks++; return { routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1500 }, distance:{ value:5400 }, end_location:{ lat:14.6085, lng:120.958 } }] }] }; } }; return o; } };
+  rs('At Pickup',7,14.6085,120.958); rs('Container Out',1,14.6086,120.9581); rs('On The Way Drop',2,14.65,120.975); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.kind==='DROP' && v.head==='Your container is on the way' && v.to==='LIVE FOODS WAREHOUSE' && v.from==='MICT' && v.fromLL && v.route.length===4 && v.mins===25 && v.km===5.4 && asks===1,
+     'on the way to the destination: the road and 25 minutes from Google Maps, the pick-up as the start: '+JSON.stringify([v.head,v.mins,v.km]));
+  delete __cache['2c_live_'+it.lid]; trackLive(key,'','',it.lid); ok(asks===1, 'the road from about the same point is kept: Google is asked once for many looks');
+  // an old location: no minutes, "last location"
+  const LV=tab('DRIVER LIVE'), lr=LV.rows.find(r=>normPlate_(r[0])===normPlate_(plate)); const keepAt=lr[8]; lr[8]=new Date(Date.now()-2*3600000);
+  delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.truck.stale===true && v.mins===0, 'a location older than 30 minutes is shown as the last location, without minutes left'); lr[8]=keepAt;
+  TRACK_SHOW_DRIVER=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.driver==='' && v.face==='', 'TRACK_SHOW_DRIVER = false: no driver on the card'); TRACK_SHOW_DRIVER=true;
+  TRACK_ROUTE=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.route===null && v.mins===0 && v.toLL, 'TRACK_ROUTE = false: no road, the place from DESTINATIONS'); TRACK_ROUTE=true;
+  const html=trackPage_(key); ok(html.indexOf('trackLiveOpen')>0 && html.indexOf('.lv-truck')>0, 'the page has the live view');
+  ok(boardRates(hr).track.live===true && boardRates(hr).track.driver===true, 'Rates knows the page shows the live view and the driver');
+  TRACK_LIVE=false; clr(); ok(trackData(key).list.every(q=>!q.lid) && trackLive(key,'','',it.lid).ok===false && trackPage_(key).indexOf('trackLiveOpen')<0, 'TRACK_LIVE = false: the details as before'); TRACK_LIVE=true;
+  rs('At Drop',3,14.7,120.98); rs('Unloading Start',4,14.7,120.98); rs('Unloading End',5,14.7,120.98); rs('On The Way Empty Return',6,14.69,120.97); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid); ok(v.ok && v.kind==='EMPTY' && v.from==='LIVE FOODS WAREHOUSE', 'after unloading the map follows the empty back: '+v.head);
+  delete global.Maps; D.rows=D.rows.filter(r=>!/^(MICT|LIVE FOODS WAREHOUSE)$/.test(r[0]));
+  TRACK_ON=K.tr; TRACK_LIVE=K.lv; TRACK_SHOW_DRIVER=K.dr; TRACK_ROUTE=K.rt; TRACK_SHOW_PLATE=K.pl; CONTAINER_PHOTO_REQUIRED=K.cp; clr();
 }
 console.log('— December 18 (step 90): the Incoming sheet is OCL\'s "2c Copy Dispatch" (headings over four rows, Gateout, Trucking 2C, the last rows only), only read');
 { const ID='TESTOCLSHEET0000000000000001', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, m:INCOMING_MAX_ROWS, id:__props.INCOMING_SHEET_ID };
