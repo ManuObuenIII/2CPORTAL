@@ -6941,7 +6941,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const t1 = await toastText(/Booking of/); await saved();
     const k0b = await bkCell('#spList',E[0]);
     ok(new RegExp('Booking of '+E[0]+': '+C.w2+', 2:30 PM\\.').test(t1) && same(k0b, C.w2+', 2:30 PM typed by Dispatcher Ana Change'), 'saved: the row shows the booking with who typed it, and the button says Change: ' + k0b);
-    ok(await s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no); return h.slice(-3).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && v[h.indexOf('BOOKING AT')] instanceof Date && v[h.indexOf('BOOKING BY')]==='Dispatcher Ana'; }, E[0]),
+    ok(await s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no); return h.slice(37,40).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && v[h.indexOf('BOOKING AT')] instanceof Date && v[h.indexOf('BOOKING BY')]==='Dispatcher Ana'; }, E[0]),
        'the tab SHIPMENTS keeps it in its three new last columns');
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b231-shipments-no-budget-booking-column.png'});
     // ---- changing it: the window opens with what was typed
@@ -7091,6 +7091,52 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.screenshot({path:'shots/b235-board-star-reviews.png'});
     ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
     await c89.close(); }
+  // ================= December 19 (step 92): a container at the port shows on the client's page from its gate pass on =================
+  console.log("— December 19 (step 92): the client's page lists a container at the port once its gate pass is released (GATE PASS); Shipments shows the pill");
+  { const c92 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c92);
+    await c92.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; window.__step87=true; window.__step89=true; window.__step90=true; window.__step92=true; });
+    const s = await c92.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const key = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); TRACK_ON=true; TRACK_WAITING=true;
+      const t=officeLogin('dispatch','test-pass-1').token; boardClientSave(t,{name:'OCL'});
+      const key=(boardClientTrack(t,'OCL','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+      const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS), d0=new Date(); d0.setHours(0,0,0,0);
+      const add=(id,no,gp,cons,bl)=>{ const r=SHIP_HEADERS.map(()=> ''); const set=(k,v)=>{ r[SHC[k]]=v; };
+        set('ADDED AT',new Date()); set('SHIPMENT ID',id); set('KIND','LOADED'); set('CONTAINER NO.',no); set('SIZE','40'); set('SHIPPING LINE','SAMPLE LINE'); set('CONSIGNEE',cons); set('CLIENT','OCL');
+        set('STATUS','AVAILABLE'); set('FILE','Incoming sheet'); set('SOURCE','INCOMING'); set('PORT','MICT'); set('BROKER','KMC'); set('BL NO.',bl); set('ITEM','Sample goods'); set('WEIGHT','12,000.00'); set('GATE PASS',gp); sh.appendRow(r); };
+      add('SH-92-001','GPSU9200016',new Date(d0.getTime()-86400000),'Sample Consignee Inc.','GBL92001');
+      add('SH-92-002','GPSU9200021','','Waiting Consignee Corp.','GBL92002');
+      add('SH-92-003','GPSU9200037',d0,'Another Consignee Inc.','GBL92003');
+      return key; });
+    const t = await c92.newPage(), terrs=[];
+    t.on('pageerror', e=>terrs.push('PAGEERR '+e.message)); t.on('console', x=>{ if(x.type()==='error' && !/ERR_FAILED|net::/.test(x.text())) terrs.push(x.text()); });
+    await t.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await t.route(/openstreetmap|googleusercontent|drive\.google/, r=>r.abort());
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    const fs = require('fs'); fs.writeFileSync('tracktest92.html', await s.evaluate(k=>trackPage_(k), key));
+    await t.goto('file://' + path.resolve('tracktest92.html')); await t.waitForSelector('#list .c');
+    const cl = await t.evaluate(()=>({ nos:[...document.querySelectorAll('#list button.no')].map(x=>x.textContent), pills:[...document.querySelectorAll('#list .pill')].map(x=>x.textContent),
+      words:[...document.querySelectorAll('#list .w')].map(x=>x.textContent), tile:[...document.querySelectorAll('#tiles button')].map(x=>x.textContent).join('|') }));
+    ok(cl.nos.indexOf('GPSU9200016')>-1 && cl.nos.indexOf('GPSU9200037')>-1 && cl.nos.indexOf('GPSU9200021')<0 && cl.pills.filter(x=>x==='GATE PASS').length===2 && cl.words.some(w=>/^Gate pass released .* · at MICT\b.*, waiting for its trip$/.test(w)) && /2Gate pass/.test(cl.tile),
+       'the client\'s page lists the two containers with a gate pass, marked GATE PASS, with the Gate pass tile; the one without a gate pass is not there: ' + JSON.stringify(cl));
+    await t.screenshot({path:'shots/b233-client-gate-pass.png'});
+    await t.click('#list button.no:has-text("GPSU9200016")'); await t.waitForSelector('#det');
+    const dt = await t.textContent('#det'); ok(/Gate pass/.test(dt) && /GBL92001/.test(dt) && /Gate pass released/.test(await t.textContent('#detSteps')), 'its details show the gate pass day, the BL no. and "Gate pass released" in the updates');
+    await t.screenshot({path:'shots/b234-client-gate-pass-details.png'}); await t.click('#detX');
+    // the board: Shipments shows the pill
+    await s.setViewportSize({width:1280,height:800});
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForTimeout(300);
+    if(!(await s.evaluate(()=>document.body.classList.contains('menu-open')))) await s.click('#menuBtn'); await s.click('#nav button[data-go="ship"]'); await s.waitForTimeout(300);
+    await s.waitForFunction(()=>SP.data && !SP.busy && !loading);
+    const gp = await s.evaluate(()=>[...document.querySelectorAll('#spList .sp-gp')].map(x=>x.textContent));
+    ok(gp.length===2 && gp.every(x=>/^GATE PASS [A-Z][a-z]{2} \d{1,2}$/.test(x)), 'Shipments shows GATE PASS and the day on the two containers that have it: ' + JSON.stringify(gp));
+    await s.locator('#spList tr', { hasText:'GPSU9200016' }).scrollIntoViewIfNeeded(); await s.screenshot({path:'shots/b235-shipments-gate-pass.png'});
+    ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
+    await c92.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });
