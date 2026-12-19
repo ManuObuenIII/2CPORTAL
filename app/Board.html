@@ -4634,7 +4634,7 @@ function mlBar() {
   $("mlSrc").hidden = !d.srcUrl; if (d.srcUrl) $("mlSrc").href = d.srcUrl;
   var t = d.tab;
   $("mlInfo").textContent = !t ? "" : (t.sheet + " in DATABASE 2C · " + Math.max(0, t.lastRow - t.top) + " rows" + (t.cut ? " (only the first " + t.rows.length + " shown)" : "") +
-    (d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (can ? "" : " · read only"));
+    (d.onBoard ? " · edit it here; the Google Sheet is not used any more" : d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (can ? "" : " · read only"));
 }
 function mlRender() {
   var d = ML.data;

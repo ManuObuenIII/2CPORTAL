@@ -9409,6 +9409,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
 { delete __cache['2c_office_roles_v1'];
   const U=tab('USERNAME'); [['hr1','test-pass-3','HR'],['disp83','test-pass-83','Dispatcher'],['sec83','test-pass-84','Security'],['adm83','test-pass-85','Admin']].forEach(a=>{ if(!U.rows.some(x=>x[0]===a[0])) U.rows.push([a[0],a[1],a[2],'','owner@example.com',a[0].toUpperCase(),'','']); });
   delete __cache['2c_office_roles_v1'];
+  ok(MLIST_EDIT_ON_BOARD===true, 'as delivered (December 19): the Masterlist is edited on the board'); MLIST_EDIT_ON_BOARD=false;      // the checks of update 83 below import again from the sheet
   ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD>=83 && APP_CHANGES.some(c=>c.v===83), 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
   const src=mlSample(); __props.MLIST_SHEET_ID='MLTEST'; delete __props.MLIST_META;
   const adm=officeLogin('adm83','test-pass-85'), hr=officeLogin('hr1','test-pass-3'), dp=officeLogin('disp83','test-pass-83'), sec=officeLogin('sec83','test-pass-84');
@@ -9465,6 +9466,18 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   __webCall=true; throws(()=>importMasterlist(), /editor only|Apps Script editor/, 'importMasterlist runs from the editor only'); __webCall=false;
   MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;
   ok(BOARD_SCREENS.some(s=>s[0]==='mlist' && s[2]==='SETUP') && uscrDefault_(permsFor_(['HR'],'x')).indexOf('mlist')>-1 && uscrDefault_(permsFor_(['SECURITY'],'x')).indexOf('mlist')<0, 'Users screen: Masterlist is a screen of SETUP, given to HR, not to Security');
+  // ---- December 19 (MANU: "masterlists are already uploaded, make the user edit on the system and not the spreadsheet")
+  MLIST_EDIT_ON_BOARD=true; { const m=mlistMeta_(); delete m.warned; __props.MLIST_META=JSON.stringify(m); }
+  tab('ML - Penalty').protection=null; tab('ML - Broker').protection=null;
+  let e19=boardMasterlist(adm.token,'broker');
+  ok(e19.can.imp===false && e19.srcUrl==='' && e19.onBoard===true && boardData(adm.token).mlist.imp===false, 'edited on the board: no Import again and no link to the Google Sheet, even for an Admin');
+  throws(()=>boardMasterlistImport(adm.token,'broker'), /edited on the board now/, 'Import again is refused by the server');
+  throws(()=>importMasterlist(), /edited on the board now/, 'importMasterlist in the editor refuses too (it would replace the changes made on the board)');
+  ok(tab('ML - Penalty').protection && tab('ML - Penalty').protection.warn===true && /Edit the Masterlist on the 2C Board/.test(tab('ML - Penalty').protection.desc) && tab('ML - Broker').protection.warn===true,
+     'each ML tab of DATABASE 2C warns whoever types in it in the spreadsheet to use the Masterlist screen (a warning only)');
+  const before=__opened.length; boardMasterlist(adm.token,'penalty'); ok(!__opened.slice(before).includes('MLTEST'), 'the Google Sheet is not opened any more');
+  e19=boardMasterlistSave(hr.token,{k:'broker',edits:[{r:2,c:4,v:'Active (checked)',old:tab('ML - Broker').getRange(2,4).getDisplayValues()[0][0]}]});
+  ok(e19.saved===1 && tab('ML - Broker').rows[1][3]==='Active (checked)', 'a change on the board is saved into the system as before (the warning does not stop the portal)');
 }
 
 // ---- update 84: the driver app offline (doPost, the raw page) and each tab read once

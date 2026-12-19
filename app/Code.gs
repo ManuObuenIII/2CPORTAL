@@ -17363,13 +17363,36 @@ var MLIST_NEW_COLS = 10;                   // columns that can be added after th
 // the title rows of a tab whose sheet freezes none (the sheet itself says it for the others): how many rows stay on top
 var MLIST_TOP_ROWS = { "penalty": 2, "port - return": 3, "client": 2, "tala to empty return": 2 };
 var MLIST_META_KEY = "MLIST_META";
+// MANU 2026-12-19: "masterlists are already uploaded, make the user edit on the system and not the spreadsheet". The board is where the Masterlist is
+// changed: Import again and the link to the Google Sheet are gone (the sheet is not read any more, so a change typed there does nothing), and each
+// "ML - " tab of DATABASE 2C warns whoever types in it there to use the Masterlist screen instead (a warning only: the portal still writes it).
+// false → Import again and the sheet link come back (as before), and no warning on the tabs.
+var MLIST_EDIT_ON_BOARD = true;
+var MLIST_SHEET_WARNING = "Edit the Masterlist on the 2C Board (Menu › SETUP › Masterlist), not here.";
 
 function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF" ? p : p === "OFF" ? "" : MLIST_SHEET_ID; }
 function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
 function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
 function mlistChanged_() { mlReadMemo_ = {}; try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
-function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: c.perms.indexOf("check") > -1 }; }
+function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
+// The warning on an "ML - " tab of DATABASE 2C when somebody types in it in the spreadsheet (once per tab; a warning, so the portal can still write)
+function mlistWarnTab_(sh) {
+  if (!MLIST_EDIT_ON_BOARD || !sh || !sh.protect) return false;
+  try {
+    var have = sh.getProtections ? sh.getProtections(SpreadsheetApp.ProtectionType.SHEET) : [];
+    if (have && have.length) return false;
+    sh.protect().setDescription(MLIST_SHEET_WARNING).setWarningOnly(true);
+    return true;
+  } catch (e) { return false; }
+}
+function mlistWarnAll_() {
+  if (!MLIST_EDIT_ON_BOARD) return;
+  var m = mlistMeta_();
+  if (m.warned) return;
+  m.tabs.forEach(function(t) { mlistWarnTab_(db_().getSheetByName(t.sheet)); });
+  m.warned = true; propSet_(MLIST_META_KEY, JSON.stringify(m));
+}
 function mlistCtx_(token, what) {
   if (!MLIST_ON) throw new Error("The Masterlist is turned off (MLIST_ON in Code.gs).");
   screenNeed_(token, "mlist");
@@ -17406,6 +17429,7 @@ function mlistCopyTab_(src, entry) {
   if (!top) top = MLIST_TOP_ROWS[name.toLowerCase()] || 1;
   top = Math.min(top, nr);
   sh.setFrozenRows(top);
+  mlistWarnTab_(sh);
   return { k: entry && entry.k ? entry.k : mlistKey_(name), name: name, sheet: target, src: src.getName(), rows: nr, cols: nc, top: top };
 }
 // Copies the tabs of the Google Sheet. only = the source names to copy again (null = all); new tabs of the sheet are always added.
@@ -17453,7 +17477,7 @@ function mlistData_(c, k, message) {
   var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
   var id = m.src || mlistSrcId_();
   return { ok: true, can: c.ml, tabs: m.tabs.map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
-    srcUrl: id ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "" };
+    srcUrl: id && !MLIST_EDIT_ON_BOARD ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", onBoard: !!MLIST_EDIT_ON_BOARD, tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "" };
 }
 // The Masterlist screen: the sub tabs and one tab (k; none = the first). The first opening makes the copy.
 function boardMasterlist(token, k) {
@@ -17462,6 +17486,7 @@ function boardMasterlist(token, k) {
     var r = mlistImport_(c.name, null);
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
+  try { mlistWarnAll_(); } catch (e) {}
   return mlistData_(c, clean_(k), message);
 }
 // What a person types into a cell: a text that starts like a formula is kept as text
@@ -17542,6 +17567,8 @@ function boardMasterlistRows(token, p) {
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
 function boardMasterlistImport(token, k) {
+  mlistCtx_(token);
+  if (MLIST_EDIT_ON_BOARD) throw new Error("The Masterlist is edited on the board now; it is not imported from the Google Sheet any more.");
   var c = mlistCtx_(token, "import"), m = mlistMeta_(), t = m.tabs.filter(function(x) { return x.k === clean_(k); })[0];
   var r = mlistImport_(c.name, t ? [t.src] : null);
   return mlistData_(c, clean_(k), "Imported again from the Google Sheet: " + r.done.join(", ") + ".");
@@ -17549,6 +17576,7 @@ function boardMasterlistImport(token, k) {
 // For the editor: copies every tab of the Masterlist sheet again (what was changed on the board is replaced)
 function importMasterlist(e) {
   editorOnly_(e);
+  if (MLIST_EDIT_ON_BOARD && mlistMeta_().tabs.length) throw new Error("The Masterlist is edited on the board now (MLIST_EDIT_ON_BOARD). Importing again would replace those changes. Set MLIST_EDIT_ON_BOARD = false first if that is really wanted.");
   var r = mlistImport_("Editor", null);
   Logger.log("Masterlist: " + r.done.join(", "));
   return r.done;

@@ -21,6 +21,9 @@
     setFrozenRows(n){ this.frozen=n; }, getFrozenRows(){ return this.frozen||0; }, autoResizeColumns(){},
     // update 83 (Masterlist): clear the whole tab; one empty row under row r (the rows below move down, as on Google)
     clear(){ this.rows=[]; this.formats={}; return this; },
+    // a protection of the whole tab (Data → Protect sheets): description and "show a warning" are kept in sheet.protection
+    protect(){ const sh=this, p={ desc:"", warn:false, setDescription(d){ p.desc=d; return p; }, setWarningOnly(w){ p.warn=!!w; return p; }, getDescription(){ return p.desc; }, isWarningOnly(){ return p.warn; } }; sh.protection=p; return p; },
+    getProtections(){ return this.protection?[this.protection]:[]; },
     insertRowAfter(r){ if(r<this.rows.length) this.rows.splice(r,0,[]); if(this.grid) this.grid++; return this; },
     // hidden rows: a test writes them in hiddenRows (by somebody: right-click → Hide row) or filterRows (by a filter), as { rowNumber: true }; hiddenFails → Google does not answer
     getSheetId(){ return this.gid||0; },
@@ -53,7 +56,7 @@
   g.__BOOKS = {}; g.__SS = SS; g.__opened = [];
   // A spreadsheet the script makes itself (a backup, the archive): it goes into __BOOKS under a new id, and __created lists them.
   let bookN=0; g.__created=[]; g.__trashed=[]; g.__moved={};
-  g.SpreadsheetApp = { create(name){ if(g.__createFails) throw new Error(g.__createFails); const b=new SS([new Sheet("Sheet1",[])]); b.title=name; b.id="mockbook"+(++bookN); b.__made=true; g.__BOOKS[b.id]=b; g.__created.push(b.id); return b; },
+  g.SpreadsheetApp = { ProtectionType:{ SHEET:"SHEET", RANGE:"RANGE" }, create(name){ if(g.__createFails) throw new Error(g.__createFails); const b=new SS([new Sheet("Sheet1",[])]); b.title=name; b.id="mockbook"+(++bookN); b.__made=true; g.__BOOKS[b.id]=b; g.__created.push(b.id); return b; },
     openById(id){ g.__opened.push(id); if (g.__BOOKS[id]) return g.__BOOKS[id];
     if (typeof g.DB_ID === "string" && id !== g.DB_ID) throw new Error("Document " + id + " is missing (perhaps it was deleted, or you don't have read access?)");
     return g.__DB; } };

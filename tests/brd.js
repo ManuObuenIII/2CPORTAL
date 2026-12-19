@@ -6737,6 +6737,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid thead tr').length===1 && [...document.querySelectorAll('#mlGrid thead th[data-c]')].map(x=>x.textContent).join('|')==='-|Penalty|Amount|Description|Particulars|Module' && document.querySelectorAll('#mlGrid tbody tr').length===3 && !document.getElementById('mlFx')),
        'Penalty: a plain table, the title row of the sheet is its heading (the empty row above is left out), no column letters or cell bar');
     await s.screenshot({path:'shots/b225-masterlist-penalty.png'});
+    ok(await s.evaluate(()=>document.getElementById('mlImp').hidden && document.getElementById('mlSrc').hidden && /edit it here; the Google Sheet is not used any more/.test(document.getElementById('mlInfo').textContent)), 'December 19: edited on the board: no Import again, no link to the Google Sheet, even for an Admin');
     await s.click('#mlTabs [data-mlk="port-return"]'); await s.waitForFunction(()=>ML.k==='port-return' && !ML.busy);
     ok(await s.evaluate(()=>{ const tr=document.querySelectorAll('#mlGrid thead tr'); return tr.length===3 && tr[0].classList.contains('band') && parseFloat(tr[1].children[0].style.top)>0 && tr[2].textContent.indexOf('Ports/CY')>-1; }), 'Port - Return: the group labels over the heading, all staying on top');
     await s.click('#mlTabs [data-mlk="broker"]'); await s.waitForFunction(()=>ML.k==='broker' && !ML.busy);
