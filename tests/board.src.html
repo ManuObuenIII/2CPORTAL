@@ -455,6 +455,7 @@
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
     .tt-pw #ttTemp { font:700 18px ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; }
+    .tt-ty { width:auto; min-width:0; padding:6px 8px; font-size:13px; margin:0; }
     input[type="checkbox"] { width:18px; height:18px; padding:0; flex:none; accent-color:var(--brand); vertical-align:middle; }
     label.chk { display:inline-flex; gap:8px; align-items:center; font-weight:600; font-size:13px; color:var(--ink); margin:0; text-transform:none; letter-spacing:0; cursor:pointer; }
     .bl-un td { vertical-align:top; }
@@ -8985,8 +8986,10 @@ function ttAccRender() {
     return '<tr><td><b>' + esc(x.broker) + '</b></td><td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td><td class="nw">' + made(x) + '</td><td class="nw">' + btns("B", x.email) + '</td></tr>';
   }), q ? "No broker account matches." : "No 2C Broker account yet. Press + Broker account. A broker who signs in with the 2C calculator account is listed here once it chose its 2C Broker password.");
   $("ttCliWrap").hidden = !a.clientOn;
-  if (a.clientOn) $("ttCli").innerHTML = paTable(["Client", "Email", "Sign-in", "Made", ""], a.clients.filter(hit).map(function(x) {
-    return '<tr><td><b>' + esc(x.client) + '</b></td><td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td><td class="nw">' + made(x) + '</td><td class="nw">' + btns("C", x.email) + '</td></tr>';
+  // update 89: the type of each client (Trucking, CY or both) decides the tabs of its 2C Shipper
+  var tySel = function(x) { return '<select class="tt-ty" data-ttty="' + esc(x.email) + '" aria-label="Type of ' + esc(x.client) + '">' + [["TRUCKING", "Trucking"], ["CY", "CY"], ["BOTH", "Trucking + CY"]].map(function(o) { return '<option value="' + o[0] + '"' + (x.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select>'; };
+  if (a.clientOn) $("ttCli").innerHTML = paTable(a.types ? ["Client", "Type", "Email", "Sign-in", "Made", ""] : ["Client", "Email", "Sign-in", "Made", ""], a.clients.filter(hit).map(function(x) {
+    return '<tr><td><b>' + esc(x.client) + '</b></td>' + (a.types ? '<td class="nw">' + tySel(x) + '</td>' : '') + '<td class="pa-mail">' + esc(x.email) + '</td><td>' + state(x) + '</td><td class="nw">' + made(x) + '</td><td class="nw">' + btns("C", x.email) + '</td></tr>';
   }), q ? "No client account matches." : "No 2C Shipper account yet. Press + Client account.");
   $("ttTeamWrap").hidden = !a.teamOn || !a.team.length;
   if (a.teamOn) $("ttTeam").innerHTML = paTable(["Account", "User", "Email", "Sign-in", "Added", ""], a.team.filter(hit).map(function(x) {
@@ -9008,27 +9011,39 @@ function ttNewAcc(kind) {
   var a = TT.acc, isB = kind === "B";
   if (!a) return;
   openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>' + (isB ? 'New 2C Broker account' : 'New 2C Shipper account') + '</b><div class="muted">' +
-      (isB ? 'For a brokerage of the 2C calculator: it sees the containers of the brokerage, its Billing, CY charges and E-wallet, and adds its own users.' : 'For a client: it sees its containers, keeps its warehouses and chooses where each container goes, and adds its own users.') +
+      (isB ? 'For a brokerage of the 2C calculator: it sees the containers of the brokerage, its Billing, CY charges and E-wallet, and adds its own users.' : a.types ? 'For a client. A trucking client sees its containers on the map, keeps its warehouses and sets where and when each container is delivered. A CY client books its containers into the yard. Both add their own users.' : 'For a client: it sees its containers, keeps its warehouses and chooses where each container goes, and adds its own users.') +
       '</div></div><button class="btn sm plain" id="ttX">Close</button></div>' +
     (isB ? '<label for="ttNm">Broker</label><select id="ttNm"><option value="">Choose the broker</option>' + a.brokerNames.map(function(n) { return '<option>' + esc(n) + '</option>'; }).join("") + '</select>' +
         (a.calcOk ? '' : '<div class="note">The 2C calculator could not be read just now: its brokers are not listed.</div>')
       : '<label for="ttNm">Client</label><input id="ttNm" list="ttClList" placeholder="Type to search the clients" autocomplete="off"><datalist id="ttClList">' + a.clientNames.map(function(n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>') +
+    (!isB && a.types ? '<label for="ttTy">Type of client</label><select id="ttTy"><option value="">Choose the type</option><option value="TRUCKING">Trucking client (2C trucks its containers)</option>' +
+      '<option value="CY">CY client (books containers into the yard)</option><option value="BOTH">Both: trucking and CY</option></select>' : '') +
     '<label for="ttEm">Email of the ' + (isB ? 'broker' : 'client') + '</label><input id="ttEm" type="email" maxlength="120" autocomplete="off">' +
     '<div class="row" style="margin-top:12px"><div class="grow muted" id="ttMsg"></div><button class="btn" id="ttGo">Generate the account</button></div>');
+  if (!isB && a.types) $("ttNm").addEventListener("change", function() { var k = this.value.trim().toUpperCase(), o = a.clients.filter(function(x) { return x.client === k; })[0]; if (o && !$("ttTy").value) $("ttTy").value = o.type; });
   $("ttX").onclick = closeModal; $("ttNm").focus();
   $("ttGo").onclick = async function() {
     var b = this, nm = $("ttNm").value.trim(), em = $("ttEm").value.trim();
     if (!nm) { $("ttMsg").textContent = isB ? "Choose the broker." : "Choose the client."; return; }
+    var ty = !isB && a.types ? $("ttTy").value : "";
+    if (!isB && a.types && !ty) { $("ttMsg").textContent = "Choose the type of client: Trucking, CY or both."; return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $("ttMsg").textContent = "Type the email address."; return; }
     b.disabled = true; $("ttMsg").textContent = "Making the account…";
     try {
-      var r = await call(isB ? "boardBrokerLogin" : "boardClientLogin", B.token, isB ? { action: "ADD", broker: nm, email: em } : { action: "ADD", client: nm, email: em });
+      var r = await call(isB ? "boardBrokerLogin" : "boardClientLogin", B.token, isB ? { action: "ADD", broker: nm, email: em } : { action: "ADD", client: nm, email: em, type: ty });
       closeModal(); await ttAccLoad(); ttShowPw(r);
     } catch (e) { b.disabled = false; $("ttMsg").textContent = e.message; }
   };
 }
 $("ttAddB").onclick = function() { ttNewAcc("B"); };
 $("ttAddC").onclick = function() { ttNewAcc("C"); };
+$("ttAccCard").addEventListener("change", async function(e) {      // update 89: the type of a client
+  var sl = e.target && e.target.getAttribute ? e.target : null, em = sl ? sl.getAttribute("data-ttty") : "";
+  if (!em || !TT.acc) return;
+  sl.disabled = true;
+  try { var r = await call("boardClientLogin", B.token, { action: "TYPE", email: em, type: sl.value }); await ttAccLoad(); toast(r.message || "Saved."); }
+  catch (er) { sl.disabled = false; fail(er); await ttAccLoad(); }
+});
 $("ttAccCard").addEventListener("click", async function(e) {
   var b = e.target && e.target.closest ? e.target.closest("button[data-tta]") : null;
   if (!b || !TT.acc) return;

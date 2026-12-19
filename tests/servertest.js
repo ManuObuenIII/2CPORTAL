@@ -13,6 +13,7 @@ global.window=global;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
 const tab=n=>__DB.getSheetByName(n), rows=n=>tab(n)?tab(n).rows:[];
@@ -9802,6 +9803,37 @@ console.log('— December 19 (step 91): OCL\'s sheet is copied into the office\'
   ok(!oclOn_() && oclCopy_()===null, 'OCL_SHEET_ID OFF: nothing is copied');
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
   INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 19 (step 89): trucking clients and CY clients');
+{ const K={ ty:CLIENT_TYPES, on:CY_ON, cl:CLIENT_LOGIN, tr:TRACK_ON, wh:SHIPPER_WAREHOUSES }; CLIENT_TYPES=true; CY_ON=true; SHIPPER_WAREHOUSES=true; CLIENT_LOGIN=true; TRACK_ON=true;
+  ok(CLIENT_TYPES===true && CLIENT_TYPE_DEFAULT==='TRUCKING' && CLIENT_USER_HEADERS[9]==='TYPE' && APP_CHANGES.some(c=>c.v===89 && c.o.some(i=>/CY client/.test(i))), 'delivered with a type on each client account (column TYPE), trucking unless set');
+  const hr=officeLogin('hr1','test-pass-3').token;
+  const tok=brokerSignIn('cy.client@example.com','CyClient#2026','shipper').token, me='WHTEST CLIENT';
+  ok(clientType_(me)==='TRUCKING' && brokerTrackData(tok,'shipper').ctype==='TRUCKING', 'a log-in made before has no type: a trucking client');
+  throws(()=>shipperCyBookings(tok), /for trucking/, 'a trucking client cannot book into the CY');
+  ok(shipperWarehouses(tok).ok, 'and keeps its warehouses');
+  throws(()=>boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'SHIP'}), /Choose the type/, 'the type is Trucking, CY or both');
+  let r=boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'CY'});
+  ok(r.ok && r.type==='CY' && !r.temp && /container yard \(CY\) client/.test(r.message) && rows('CLIENT LOG-INS').some(x=>x[0]==='cy.client@example.com' && x[9]==='CY'), 'the office makes it a CY client: '+r.message);
+  let d=brokerTrackData(tok,'shipper');
+  ok(d.ctype==='CY' && d.list.length===0, 'a CY client gets no trucking containers on 2C Shipper');
+  ok(shipperCyBookings(tok).ok, 'it books into the CY');
+  throws(()=>shipperWarehouses(tok), /container yard \(CY\)/, 'and has no warehouses');
+  r=boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'BOTH'});
+  ok(brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok && shipperWarehouses(tok).ok, 'both: CY bookings and warehouses');
+  const a=boardPortalLogins(hr);
+  ok(a.types===true && a.clients.some(x=>x.email==='cy.client@example.com' && x.type==='BOTH'), 'Track and trace lists the type of each client account');
+  const c2=boardClientLogin(hr,{action:'ADD',email:'cy.second@example.com',client:me});
+  ok(c2.type==='BOTH' && clientType_(me)==='BOTH', 'a second log-in of the same client takes its type');
+  throws(()=>boardClientLogin(hr,{action:'ADD',email:'cy.third@example.com',client:'TYPE TEST CO',type:'SHIP'}), /Choose the type/, 'a new account with a wrong type is refused');
+  const c3=boardClientLogin(hr,{action:'ADD',email:'cy.third@example.com',client:'TYPE TEST CO',type:'CY'});
+  ok(c3.type==='CY' && clientType_('TYPE TEST CO')==='CY' && clientType_('NO LOGIN CO')==='TRUCKING', 'a new account made as a CY client; a client with no log-in counts as trucking');
+  boardClientLogin(hr,{action:'TYPE',email:'cy.second@example.com',type:'TRUCKING'});
+  ok(clientType_(me)==='TRUCKING' && rows('CLIENT LOG-INS').filter(x=>x[1]===me && x[8]==='ACTIVE').every(x=>x[9]==='TRUCKING'), 'the type is the client\'s: every log-in of it follows');
+  const html=trackPage_('', 'shipper');
+  ok(html.indexOf('D.ctype')>0 && html.indexOf('data-s="k">CY bookings')>0, 'the 2C Shipper page shows the tabs of the type');
+  CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
+  CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
