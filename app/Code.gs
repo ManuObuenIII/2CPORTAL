@@ -259,7 +259,7 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
   { v: 89, date: "Dec 18, 2026",
-    o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening and the minutes left.",
+    o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening, the minutes left and the ETA (the time it should arrive).",
         "The card under the map shows the driver's name and picture, a trailer icon, the plate, the size and shipping line of the container, the chassis, all the updates, and a call button for the 2C office when OFFICE_PHONE is set. The map refreshes by itself every 30 seconds.",
         "Containers that are finished or still waiting open the same details as before."],
     d: [] },
@@ -4603,7 +4603,7 @@ function trackLive(key, token, as, lid) {
     to: short_(leg.to || ""), from: short_(leg.from || ""),
     toLL: toLL, fromLL: fromLL, truck: truck ? { lat: truck.lat, lon: truck.lon, at: truck.ms ? fmt_(new Date(truck.ms), "h:mm a") : "", stale: !!stale } : null,
     heading: truck ? trackBearing_(truck, route && route.pts.length > 1 ? { lat: route.pts[Math.min(3, route.pts.length - 1)][0], lon: route.pts[Math.min(3, route.pts.length - 1)][1] } : toLL) : 0,
-    steps: trackSteps_(mineRows), route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, km: route ? route.km : 0,
+    steps: trackSteps_(mineRows), route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, etaAt: route && leg.moving && !stale && route.mins ? fmt_(new Date(now + route.mins * 60000), "h:mm a") : "", km: route ? route.km : 0,
     plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", driver: driver, face: face, size: clean_(t.size), line: txt_(up_(t.shippingLine), 40), chassis: TRACK_SHOW_PLATE ? up_(t.trailer) : "",
     phone: /^[+0-9(][0-9 ()+-]{5,22}$/.test(phone) && phone.replace(/\D/g, "").length >= 6 ? phone : "", office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
     at: fmt_(new Date(), "h:mm a"), refresh: TRACK_LIVE_SECONDS };
@@ -4644,7 +4644,7 @@ function trackLiveJs_() {
   var sheet = function(x, d) {
     var st = (d && d.steps) || x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
     var h = '<div class="lv-grab" aria-hidden="true"></div><div class="lv-head"><div><h2 id="lvHead">' + en(d ? d.head : "Reading where the tractor is…") + '</h2><p id="lvWords">' + en(d ? d.words : x.words) + '</p></div>' +
-      (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>' + (eta >= 60 ? "min" : "min") + '</span></div>' : "") + '</div>';
+      (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>min</span>' + (d.etaAt ? '<em id="lvEtaAt">ETA ' + en(d.etaAt) + "</em>" : "") + '</div>' : "") + '</div>';
     if (d && d.truck && d.truck.stale) h += '<p class="lv-stale" id="lvStale">Last location from the driver\'s phone: ' + en(d.truck.at || "earlier") + '</p>';
     else if (d && !d.truck) h += '<p class="lv-stale" id="lvStale">The tractor\'s location is not known yet. The steps below are the latest.</p>';
     var plate = (d && d.plate) || x.plate || "", drv = d && d.driver ? d.driver : "";
@@ -4679,7 +4679,7 @@ function trackLiveJs_() {
     if (d.fromLL) { L.marker([d.fromLL.lat, d.fromLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-start"></span>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(LLAYER); pts.push([d.fromLL.lat, d.fromLL.lon]); }
     if (d.toLL) {
       L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-pin"></span>', iconSize: [34, 44], iconAnchor: [17, 42] }), interactive: false }).addTo(LLAYER);
-      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-tag"><b>' + en(d.label || "Destination") + "</b><span>" + en(d.to) + "</span></div>", iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, zIndexOffset: 500 }).addTo(LLAYER);
+      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-tag"><b>' + en(d.label || "Destination") + "</b><span>" + en(d.to) + "</span>" + (d.etaAt ? '<i class="lv-tagEta">ETA ' + en(d.etaAt) + "</i>" : "") + "</div>", iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, zIndexOffset: 500 }).addTo(LLAYER);
       pts.push([d.toLL.lat, d.toLL.lon]);
     }
     if (d.truck) {
@@ -4742,7 +4742,7 @@ var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;o
   ".lv-sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);max-height:50%;overflow:auto;padding:8px 18px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}" +
   "@media(min-width:760px){.lv-sheet{left:auto;right:18px;bottom:18px;width:420px;border-radius:22px;max-height:calc(100% - 110px)}}" +
   ".lv-grab{width:44px;height:5px;border-radius:3px;background:#cbd5e1;margin:2px auto 12px}.lv-head{display:flex;gap:12px;align-items:flex-start}.lv-head>div:first-child{flex:1;min-width:0}" +
-  ".lv-head h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.lv-head p{margin:6px 0 0;color:#475569;font-size:15px;overflow-wrap:anywhere}.lv-eta{text-align:right;flex:none}.lv-eta b{font-size:26px;display:block;line-height:1}.lv-eta span{font-size:13px;color:#475569;font-weight:700}" +
+  ".lv-head h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.lv-head p{margin:6px 0 0;color:#475569;font-size:15px;overflow-wrap:anywhere}.lv-eta{text-align:right;flex:none}.lv-eta b{font-size:26px;display:block;line-height:1}.lv-eta span{font-size:13px;color:#475569;font-weight:700}.lv-eta em{display:block;font-style:normal;margin-top:5px;font-size:12.5px;font-weight:800;color:#047857;background:#ecfdf3;border-radius:999px;padding:3px 9px;white-space:nowrap}" +
   ".lv-stale{margin:8px 0 0;font-size:13px;color:#92400e;background:#fffbeb;border-radius:10px;padding:7px 10px}" +
   ".lv-card{border:1.5px solid #e5e7eb;border-radius:18px;padding:14px;margin:14px 0 10px}.lv-who{display:flex;align-items:center;gap:10px}.lv-pics{display:flex;align-items:center;flex:none}" +
   ".lv-face,.lv-ini{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#fee2e2;color:#b91c1c;font-weight:800;font-size:19px;display:grid;place-items:center;border:3px solid #fff;position:relative;z-index:1}" +
@@ -4756,7 +4756,7 @@ var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;o
   ".lv-start{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #00a651;box-sizing:border-box}" +
   ".lv-pin{display:block;width:34px;height:34px;border-radius:50% 50% 50% 0;background:#d71920;transform:rotate(-45deg);box-shadow:0 3px 8px rgba(0,0,0,.3);position:relative}.lv-pin:after{content:'';position:absolute;inset:10px;border-radius:50%;background:#fff}" +
   ".lv-tag{position:absolute;left:0;bottom:50px;transform:translateX(-50%);text-align:center;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 3px 12px rgba(0,0,0,.2);width:max-content;max-width:220px;overflow-wrap:anywhere;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
-  ".lv-tag b{display:block;font-size:14px;color:#0f172a}.lv-tag span{display:block;font-size:12.5px;color:#334155;}";
+  ".lv-tag b{display:block;font-size:14px;color:#0f172a}.lv-tag i{display:block;font-style:normal;font-size:12.5px;font-weight:800;color:#047857;margin-top:2px}.lv-tag span{display:block;font-size:12.5px;color:#334155;}";
 
 /* ------------------------------------------------------------------ */
 /* The 2C calculator (the RATE CALCULATOR sheet): brokers, their       */

@@ -9662,12 +9662,12 @@ console.log('— December 18 (step 89): the live view of a container on the trac
     newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>{ asks++; return { routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1500 }, distance:{ value:5400 }, end_location:{ lat:14.6085, lng:120.958 } }] }] }; } }; return o; } };
   rs('At Pickup',7,14.6085,120.958); rs('Container Out',1,14.6086,120.9581); rs('On The Way Drop',2,14.65,120.975); clr();
   it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid);
-  ok(v.ok && v.kind==='DROP' && v.head==='Your container is on the way' && v.to==='LIVE FOODS WAREHOUSE' && v.from==='MICT' && v.fromLL && v.route.length===4 && v.mins===25 && v.km===5.4 && asks===1,
+  ok(v.ok && v.kind==='DROP' && v.head==='Your container is on the way' && v.to==='LIVE FOODS WAREHOUSE' && v.from==='MICT' && v.fromLL && v.route.length===4 && v.mins===25 && /^\d{1,2}:\d\d [AP]M$/.test(v.etaAt) && v.km===5.4 && asks===1,
      'on the way to the destination: the road and 25 minutes from Google Maps, the pick-up as the start: '+JSON.stringify([v.head,v.mins,v.km]));
   delete __cache['2c_live_'+it.lid]; trackLive(key,'','',it.lid); ok(asks===1, 'the road from about the same point is kept: Google is asked once for many looks');
   // an old location: no minutes, "last location"
   const LV=tab('DRIVER LIVE'), lr=LV.rows.find(r=>normPlate_(r[0])===normPlate_(plate)); const keepAt=lr[8]; lr[8]=new Date(Date.now()-2*3600000);
-  delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.truck.stale===true && v.mins===0, 'a location older than 30 minutes is shown as the last location, without minutes left'); lr[8]=keepAt;
+  delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.truck.stale===true && v.mins===0 && v.etaAt==='', 'a location older than 30 minutes is shown as the last location, without minutes left'); lr[8]=keepAt;
   TRACK_SHOW_DRIVER=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.driver==='' && v.face==='', 'TRACK_SHOW_DRIVER = false: no driver on the card'); TRACK_SHOW_DRIVER=true;
   TRACK_ROUTE=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.route===null && v.mins===0 && v.toLL, 'TRACK_ROUTE = false: no road, the place from DESTINATIONS'); TRACK_ROUTE=true;
   const html=trackPage_(key); ok(html.indexOf('trackLiveOpen')>0 && html.indexOf('.lv-truck')>0, 'the page has the live view');
