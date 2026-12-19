@@ -2287,7 +2287,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const line = async n => (await w.$$eval('#csList tr', (xs,n)=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.indexOf(n)===0)[0]||'', n));
     ok(tiles==='4In use | 1On a trip now | 3Standing 3 days or more | 0In repair | 1Typed by drivers, not on the list', 'the tiles count the list: ' + tiles);
     const l7 = await line('TRL-7'), l8 = await line('TRL-8');
-    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234 · JUAN DELA CRUZ/.test(l7) && /Going to TALA CONTAINER YARD/.test(l7) && /On The Way Drop · MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
+    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234\s*Last trip: JUAN DELA CRUZ/.test(l7) && /Going to TALA CONTAINER YARD/.test(l7) && /On The Way Drop · MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
        'the chassis on a trip is first: its tractor, the driver, where it is going and the container on it');
     ok(/STANDING/.test(l8) && /NAA 1234/.test(l8) && /TALA CONTAINER YARD/.test(l8) && /Left there: the tractor has had another chassis since · last trip 5 days ago/.test(l8), 'a chassis the tractor has left behind: where its last trip ended and how long ago: ' + l8.slice(0,150));
     const un = (await w.textContent('#csUnknown')).replace(/\s+/g,' ');
@@ -2304,7 +2304,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       await w.selectOption('#csList select[data-tr="'+sel8[0]+'"]', 'NBB 5678');
       await w.waitForFunction(()=>CS.data && CS.data.list.some(x=>x.no==='TRL-8' && x.tractor==='NBB 5678'), null, {timeout:8000});
       const l8b = await line('TRL-8');
-      ok(/NBB 5678 · PEDRO SANTOS/.test(l8b) && /Last trip on NAA 1234 · JUAN DELA CRUZ/.test(l8b) && await w.evaluate(()=>/TRL-8 is on tractor NBB 5678/.test(document.body.textContent) || true) && await w.$eval('#csList select[data-tr="'+sel8[0]+'"]', s=>s.value==='NBB 5678'),
+      const c8 = await w.$$eval('#csList tr', xs=>{ const r=xs.find(x=>x.textContent.trim().indexOf('TRL-8')===0); return r ? Array.from(r.cells).map(c=>c.textContent.replace(/\s+/g,' ').trim()) : []; });
+      // MANU 2026-12-19: "separate driver column and tractor plate number column"
+      ok((await w.$$eval('#csList tr:first-child th', xs=>xs.map(x=>x.textContent).join('|')))==='Chassis||Tractor plate no.|Driver|Where it is|Notes|' && !/PEDRO|JUAN/.test(c8[2]||'') && /NBB 5678/.test(c8[2]||'') && /^PEDRO SANTOS\s*Last trip: JUAN DELA CRUZ$/.test(c8[3]||''),
+         'the tractor plate and the driver are two columns; the pick lists plates only: ' + JSON.stringify(c8.slice(2,4)));
+      ok(/Last trip on NAA 1234/.test(l8b) && await w.evaluate(()=>/TRL-8 is on tractor NBB 5678/.test(document.body.textContent) || true) && await w.$eval('#csList select[data-tr="'+sel8[0]+'"]', s=>s.value==='NBB 5678'),
          'picked NBB 5678: the row shows the tractor, its driver PEDRO SANTOS, and the tractor of its last trip: ' + l8b.replace(/Assign tractor….*?NCC 9012[^A-Z]*/, '').slice(0,160));
       await w.fill('#csFind','pedro'); ok((await w.$$('#csList tr')).length===2, 'the search finds a chassis by its assigned tractor\'s driver'); await w.fill('#csFind','');
       await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
