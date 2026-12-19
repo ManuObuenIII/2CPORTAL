@@ -66,6 +66,21 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok(await p.evaluate(() => B.data.options.keepScreens === false && !localStorage.getItem('2c_bk:boardData') && !keptStart()), 'KEEP_SCREENS = false: no copy is kept and the board waits for the sheet, as before');
   ok(errs.length === 0, 'no page errors on the board' + (errs.length ? ': ' + errs.join(' | ') : ''));
 
+  // ---- the ready answer of the board on the server (BOARD_READY_SECS)
+  const sv = await p.evaluate(() => {
+    const tok = B.token, o = {}; LIVE_ON = true;      // the ready answer goes with the live marks (bridge.js turns them off for the older checks)
+    __opened.length = 0; dbMemo_ = null; const a = boardData(tok); o.firstOpened = __opened.length;
+    __opened.length = 0; dbMemo_ = null; const b2 = boardData(tok); o.secondOpened = __opened.length; o.ready = !!b2.ready; o.same = JSON.stringify(Object.assign({}, b2, { ready: undefined })) === JSON.stringify(Object.assign({}, a, { ready: undefined }));
+    liveBump_('d'); __opened.length = 0; dbMemo_ = null; const c = boardData(tok); o.afterBump = __opened.length; o.cReady = !!c.ready;
+    try { boardData(tok.slice(0, -3) + 'xyz'); o.badOk = true; } catch (e) { o.badRefused = /expired/i.test(e.message); }
+    BOARD_READY_SECS = 0; __opened.length = 0; dbMemo_ = null; const d0 = boardData(tok); o.offOpened = __opened.length; o.offReady = !!d0.ready; BOARD_READY_SECS = 90;
+    return o;
+  });
+  ok(sv.firstOpened > 0 && sv.secondOpened === 0 && sv.ready && sv.same, 'a second board refresh while nothing changed gets the kept answer without opening the spreadsheet, and it is the same answer');
+  ok(sv.afterBump > 0 && !sv.cReady, 'after a change (a driver\'s tap changes the live mark) the next refresh reads the sheets again');
+  ok(sv.badRefused && !sv.badOk, 'a wrong or expired log-in is still refused, even with a kept answer');
+  ok(sv.offOpened > 0 && !sv.offReady, 'BOARD_READY_SECS = 0: every refresh reads the sheets, as before');
+
   // ---- driver app: lists kept on the phone
   const d = await ctx.newPage(); const derrs = []; d.on('pageerror', e => derrs.push('PAGEERR ' + e.message));
   await d.route(/unpkg\.com|googleapis|gstatic|openstreetmap|cdnjs/, r => r.abort());

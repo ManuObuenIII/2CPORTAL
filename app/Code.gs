@@ -261,7 +261,8 @@ var APP_CHANGES = [
   { v: 95, date: "Dec 19, 2026",
     o: ["The board opens at once: it shows what it had the last time (with a small \"Updating…\" in the corner) and the new data comes in a moment later, like Facebook.",
         "Shipments, Payroll, Trips, Analytics and the other screens open at once too, with the list they had the last time, and refresh by themselves while you look. After a save the screen waits for the new list, so it never shows the old one.",
-        "After a save (SOS, maintenance, cash advance, withdrawal, Planning, Fleet budget) the button is done as soon as the portal answers; the board refreshes in the background."],
+        "After a save (SOS, maintenance, cash advance, withdrawal, Planning, Fleet budget) the button is done as soon as the portal answers; the board refreshes in the background.",
+        "A refresh of the board while nothing changed gets its answer ready from the server in a second or two, without opening the spreadsheet. Any save, driver's tap or edit in the sheet makes the next refresh read the sheets again."],
     d: ["Mas mabilis magbukas ang Aking Byahe at Sahod: lumalabas agad ang huling listahan kahit isinara mo ang app, at nag-a-update ito nang kusa."] },
   { v: 92, date: "Dec 19, 2026",
     o: ["A loaded container at the port now shows on its client's page (the client link and 2C Shipper) once its gate pass is released: the Gatepass date of the Incoming sheet, copied from OCL's sheet, or Gate pass released on 2C Broker. The client sees GATE PASS with the day, and a Gate pass filter. Before the gate pass the container is not on the client's page; the broker's page shows everything as before.",
@@ -1211,6 +1212,9 @@ var FAST_SAVE = true;                     // a status tap, a chat message and a 
 var FAST_FORMS = true;                    // update 84: a form the driver sends (trip report, Proof of Return, EIR proof, repair, cash advance, profile) closes at once with "✓ Naipasa" and is sent in the background; false = waits for the answer, as before
 var KEEP_SCREENS = true;                  // update 95: the board opens at once with the copy of its data it kept on this computer, and each screen's list too; the sheet is read
                                           // in the background and the fresh answer replaces it. false = every opening waits for the sheet, as before
+var BOARD_READY_SECS = 90;                // update 95: a board refresh while nothing changed (no save, no tap, no edit in the sheets) gets the answer kept from the last reading,
+                                          // at most this many seconds old, without opening the spreadsheet. 0 = every refresh reads the sheets, as before
+var BOARD_READY_PARTS = 40;               // the most pieces of 45,000 characters one kept answer may take in the script cache (a larger answer is not kept)
 var KEEP_ON_PHONE = true;                 // update 95: the driver app keeps the lists of Aking Byahe and Sahod on the phone, so they show at once even after the app was closed. false = only while it is open
 var KEEP_SECS = 60;                       // Aking Byahe and Sahod show at once the lists the app kept from the last time they were opened, and ask the portal again only
                                           // when those are older than this many seconds. What the driver sends there (a trip report, a cash advance) asks afresh.
@@ -10344,7 +10348,42 @@ function fleetTrips_(ss) {
 function adminSiteUrl_() { var u = prop_("ADMIN_SITE_URL"); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; }
 // Everything the board shows, in one call (it refreshes every minute)
 // update 84: the tabs read once in this request (readOnce_)
-function boardData() { var a = arguments; return readOnce_(function() { return boardDataRo_.apply(null, a); }); }
+function boardData() { var a = arguments; return boardReady_(a[0], function() { return readOnce_(function() { return boardDataRo_.apply(null, a); }); }); }
+/* update 95 (MANU: "i want the speed to 2 to 3 seconds"): the ready answer of the board.
+   Each office account's answer is kept in the script cache with the live marks it was read under. A refresh while no mark has changed
+   (nothing saved by anyone, no edit in the sheets) and within BOARD_READY_SECS gets that answer back at once: no spreadsheet is opened.
+   The log-in is still checked on every request. A save, a driver's tap or an edit in the sheet changes a mark, and the next refresh reads
+   the sheets again. BOARD_READY_SECS = 0: every refresh reads the sheets, as before. */
+function boardReady_(token, read) {
+  var secs = Math.max(0, Number(BOARD_READY_SECS) || 0);
+  if (!secs || !LIVE_ON) return read();
+  var ctx = officeCtx_(token), cache = null;      // an expired log-in is refused here, as before
+  try { cache = CacheService.getScriptCache(); } catch (e) { return read(); }
+  var key = "2c_bready_" + readyKey_(JSON.stringify([ctx.user, ctx.name, ctx.perms, ctx.screens || null, APP_BUILD])), marks = JSON.stringify(liveMarks_());
+  try {
+    var head = JSON.parse(cache.get(key) || "null");
+    if (head && head.m === marks && Date.now() - head.at < secs * 1000 && head.n > 0) {
+      var ks = []; for (var i = 0; i < head.n; i++) ks.push(key + "_" + i);
+      var got = cache.getAll(ks) || {}, txt = "";
+      for (i = 0; i < head.n; i++) { if (got[ks[i]] == null) { txt = null; break; } txt += got[ks[i]]; }
+      if (txt) { var v = JSON.parse(txt); v.ready = { at: head.at }; return v; }
+    }
+  } catch (e) {}
+  var out = read();
+  try {
+    var all = JSON.stringify(out), size = 45000, n = Math.ceil(all.length / size);
+    if (n > 0 && n <= BOARD_READY_PARTS) {
+      for (var j = 0; j < n; j++) cache.put(key + "_" + j, all.slice(j * size, (j + 1) * size), secs + 30);
+      cache.put(key, JSON.stringify({ m: marks, at: Date.now(), n: n }), secs + 30);
+    }
+  } catch (e) {}
+  return out;
+}
+function readyKey_(text) {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8), out = "";
+  for (var i = 0; i < 12; i++) out += ("0" + ((b[i] + 256) % 256).toString(16)).slice(-2);
+  return out;
+}
 function boardDataRo_(token) {
   var ctx = officeCtx_(token), who = ctx.name, marks = LIVE_ON ? liveMarks_() : null, ss = db_(), m = master_(), now = Date.now(), idleH = idleHours_();      // the marks before the data: the data is at least as new
   var can = function(p) { return ctx.perms.indexOf(p) > -1; };

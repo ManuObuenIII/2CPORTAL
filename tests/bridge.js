@@ -108,3 +108,5 @@ if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
 //   __step95     update step 95 (December 19): the board opens with the copy it kept and screens show their kept lists at once (KEEP_SCREENS); the driver
 //                app keeps Aking Byahe and Sahod on the phone (KEEP_ON_PHONE). Older checks count the readings and expect each opening to wait for the sheet.
 if (!window.__step95) { KEEP_SCREENS = false; KEEP_ON_PHONE = false; }
+// update 95: the ready answer of the board (BOARD_READY_SECS) is kept only on a page that sets __step95; older checks change the sheet behind the page and read again
+if (!window.__step95) { BOARD_READY_SECS = 0; }
