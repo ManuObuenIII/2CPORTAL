@@ -30,8 +30,9 @@ DISPATCH_CHAT=false;      // the older sections count the chat messages they sen
 ok(TRIP_QUEUE===true && NEXT_TRIP_SHOWS==='TALA' && getInitialAppData().queue===true,'as delivered: one trip at a time, and the next trip shows when the driver is free, on the way to Tala or at Tala');
 TRIP_QUEUE=false;      // the older sections send several trips to a driver and read them all; the section at the end turns it on again
 ok(EIR_CONFIRM_ON===true && EIR_PAY_HOLD===true && EIR_CONFIRM_START==='' && EIR_CONFIRM_TYPES.length===0 && INCOMING_WRITE_WHEN==='CONFIRMED','as delivered: dispatch confirms every finished trip with a container when its EIR is received, the pay waits for it, and the dates go into the Incoming sheet after it');
-ok(INCOMING_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && INCOMING_WRITE==='NONE' && INCOMING_TRUCKING.join()==='2C' && INCOMING_CLIENT==='OCL' && INCOMING_MAX_ROWS===800,
-  'as delivered (update 90): the Incoming sheet is OCL\'s "2c Copy Dispatch", only read, rows trucked by 2C, OCL as the client, the last 800 rows');
+ok(INCOMING_SHEET_ID==='1PEZgvpGOinbV3H9cNywZaeaWMtW3Fvn8BuDWmpYtJxs' && INCOMING_WRITE==='ALL' && INCOMING_TRUCKING.length===0 && INCOMING_CLIENT==='OCL' && INCOMING_MAX_ROWS===1500 &&
+   OCL_COPY_ON===true && OCL_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && OCL_TRUCKING.join()==='2C' && OCL_MAX_ROWS===800,
+  'as delivered (update 91): the Incoming sheet is the office\'s own again, written by the portal, and OCL\'s "2c Copy Dispatch" (rows trucked by 2C, the last 800) is copied into it');
 INCOMING_WRITE='ALL'; INCOMING_CLIENT='';      // the older sections test the office's own sheet, which the portal writes into; the section "step 90" at the end turns OCL on
 EIR_CONFIRM_ON=false;      // the older sections pay a trip as soon as it is finished; the section at the end turns the confirmation on again
 ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS===14,'as delivered: a driver confirms in the app how much of a trip budget from Disbursements was received');
@@ -9706,7 +9707,7 @@ console.log('— December 18 (step 90): the Incoming sheet is OCL\'s "2c Copy Di
   const sh=new __Sheet('Sheet1',data); sh.hiddenRows={ [data.length]: true };
   const bk=new __SS([sh]); bk.title='2c Copy Dispatch (made-up)'; __BOOKS[ID]=bk;
   const snap=JSON.stringify(sh.rows);
-  INCOMING_WRITE='NONE'; INCOMING_CLIENT='OCL'; INCOMING_MAX_ROWS=800; __props.INCOMING_SHEET_ID=ID; delete __cache['2c_incoming_state_v1'];
+  INCOMING_WRITE='NONE'; INCOMING_CLIENT='OCL'; INCOMING_MAX_ROWS=800; INCOMING_TRUCKING=['2C']; __props.INCOMING_SHEET_ID=ID; delete __cache['2c_incoming_state_v1'];      // update 91 delivers it otherwise: this is update 90's reading of OCL's sheet itself
   const rd=incomingRead_(incomingBook_());
   ok(rd.head===4 && rd.col.no===0 && rd.col.out===5 && rd.col.trucking===9 && rd.col.remarks===10 && rd.col.broker===11 && rd.col.port===12 && rd.col.consignee===13 && rd.col.size===14 && rd.col.line===17 && rd.col.bl===18 && rd.col.yard===19 && rd.col.bookDate===2 && rd.col.bookTime===3,
      'the headings over four rows are found: Container No. in row 4, Gateout as the Out, Trucking, the remarks right after it, Client as the broker, Port, Consignee, Size (under Con.), Line (under Shipping), BL No., YARD DATE, Booking Date and Time');
@@ -9731,7 +9732,58 @@ console.log('— December 18 (step 90): the Incoming sheet is OCL\'s "2c Copy Di
   const ck=sheetCheck_().filter(x=>x.area==='Incoming sheet').map(x=>x.text).join(' | ');
   ok(/2 without an Out date \(waiting at the port for 2C\)/.test(ck) && /trucked by others/.test(ck) && /Only the last 800 rows are read/.test(ck) && /only reads the sheet/.test(ck), 'the sheet check says how many wait for 2C, how many others truck, that the last 800 rows are read, and that the sheet is only read');
   shipSet_(tab_(SHIP_SHEET), shipRows_().filter(s=>s.containerNo===O[1]).pop().row, { 'STATUS': 'GONE' });
-  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_MAX_ROWS=K.m; __props.INCOMING_SHEET_ID=K.id||'OFF'; delete __cache['2c_incoming_state_v1'];
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_MAX_ROWS=K.m; INCOMING_TRUCKING=[]; __props.INCOMING_SHEET_ID=K.id||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 19 (step 91): OCL\'s sheet is copied into the office\'s own Incoming sheet (new waiting 2C rows added, only empty cells filled, OCL never written)');
+{ const OID='TESTOCLSHEET0000000000000091', IID='TESTINCSHEET0000000000000091', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, inc:__props.INCOMING_SHEET_ID, ocl:__props.OCL_SHEET_ID };
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const no=n=>'OCLU'+String(9100000+n), O=[0,1,2,3,4,5].map(no);
+  // OCL's sheet: headings over four rows as in update 90's test
+  const H1=['Php85.00','','Booking Date','Booking Time','Storage Time','Gateout','Gatepass','Storage Validity ','Demurrage','Trucking ',' ','','','Consignee ','','','','','','',''];
+  const H3=['Booked',' ','','','','','','','','','','','','','Con.','','','Shipping','','','STORAGE PENALTY  '];
+  const H4=['Container No.','','','','','','','','','','','Client','Port','','Size ','Item','Wt.','Line','BL No.','YARD DATE','START'];
+  const r=(c,drv,go,tr,rem,cl,pt,cons,bl)=>[c,drv,mmdd(day(1)),'14:00','23:59',go,mmdd(day(-1)),mmdd(day(2)),mmdd(day(5)),tr,rem,cl,pt,cons,'40','Sample goods','12,000.00','Sample Line',bl,'',mmdd(day(12))];
+  const od=[H1,new Array(21).fill(''),H3,H4,
+    r(O[0]+' KQ15C','Juan','','2C','DEA','KMC','S','New Consignee Inc.','SBL9100'),      // new, waits for 2C → added
+    r(O[1],'Pedro','','CNY','','YK','S','Other Trucker Corp.','SBL9101'),                 // another trucker → not copied
+    r(O[2],'Maria',mmdd(day(0)),'2C','','SN','N','Left Consignee','SBL9102'),              // already left the port, not in the office's sheet → not added
+    r(O[3],'Jose',mmdd(day(0)),'2C','','SN','N','Known Consignee','SBL9103'),              // in the office's sheet: its empty Out is filled from Gateout
+    r(O[4],'Ana','','2C','PRIORITY','CQ','N','Typed Consignee','SBL9104'),                 // in the office's sheet with a different broker typed: kept
+    r(O[5],'Leo','','2C','','SN','S','Hidden Consignee','SBL9105')];                      // a hidden row → not copied
+  const osh=new __Sheet('Sheet1',od); osh.hiddenRows={ [od.length]: true };
+  const ob=new __SS([osh]); ob.title='2c Copy Dispatch (made-up)'; __BOOKS[OID]=ob;
+  // the office's own sheet, laid out as "Incoming - Port to TALA"
+  const IH=['Container No.','Out','Storage Validity','Demurrage','Gatepass Remarks','Port','Broker','Con. Size','Item Description','Wt.','Shipping Line','BL No.','YARD DATE','Overstaying'];
+  const isd=[IH,
+    [O[3],'',mmdd(day(2)),'','','N','SN','40','Sample goods','12,000.00','Sample Line','SBL9103','',''],
+    [O[4],'',mmdd(day(2)),'','Office note','N','OFFICE BROKER','40','','','Sample Line','','','']];   // no BL typed: matched by the number
+  const ish=new __Sheet('Incoming - Port to TALA',isd), ib=new __SS([ish]); ib.title='Incoming - Port to TALA (made-up)'; __BOOKS[IID]=ib;
+  const osnap=JSON.stringify(osh.rows);
+  INCOMING_WRITE='ALL'; INCOMING_CLIENT='OCL'; __props.INCOMING_SHEET_ID=IID; __props.OCL_SHEET_ID=OID; delete __cache['2c_incoming_state_v1'];
+  ok(oclOn_() && oclId_()===OID, 'OCL\'s sheet is copied when its id is set (the Script Property comes first)');
+  const st=boardIncomingSync(off.token);
+  const rowsOf=n=>ish.rows.filter(x=>String(x[0])===n);
+  const a0=rowsOf(O[0])[0];
+  ok(st.ok && st.incoming.ocl && st.incoming.ocl.last && st.incoming.ocl.last.ok && st.incoming.ocl.last.added===1 && /From OCL's sheet: 1 row added/.test(st.message),
+     '"Read the sheet now" copies OCL\'s sheet first: one row added ('+JSON.stringify(st.incoming.ocl&&st.incoming.ocl.last)+')');
+  ok(a0 && a0[1]==='' && a0[4]==='DEA' && a0[5]==='S' && a0[6]==='KMC' && a0[7]==='40' && a0[8]==='Sample goods' && a0[10]==='Sample Line' && a0[11]==='SBL9100' && a0[2] instanceof Date && mmdd(a0[2])===mmdd(day(2)),
+     'the new row has the number alone (not the words after it), the remarks, port, client as Broker, size, item, line, BL, and the storage validity as a date');
+  ok(rowsOf(O[1]).length===0 && rowsOf(O[2]).length===0 && rowsOf(O[5]).length===0, 'another trucker, a container that already left the port and a hidden row are not copied');
+  const r3=rowsOf(O[3]), r4=rowsOf(O[4]);
+  ok(r3.length===1 && r3[0][1] instanceof Date && mmdd(r3[0][1])===mmdd(day(0)), 'a container already in the office\'s sheet is not added again: its empty Out is filled from OCL\'s Gateout');
+  ok(r4.length===1 && r4[0][6]==='OFFICE BROKER' && r4[0][4]==='Office note' && r4[0][11]==='SBL9104' && r4[0][8]==='Sample goods',
+     'cells the office typed are kept (broker, remarks); only the empty ones are filled (BL, item); a row without BL is matched by its number');
+  ok(JSON.stringify(osh.rows)===osnap, 'nothing was written into OCL\'s sheet');
+  const v=boardShipments(off.token), s0=v.available.find(x=>x.containerNo===O[0]);
+  ok(s0 && s0.source==='INCOMING' && s0.client==='OCL' && !v.available.some(x=>x.containerNo===O[3]), 'the copied container waits on Shipments as an Incoming container of OCL; the one with an Out date does not');
+  const n1=ish.rows.length; delete __cache['2c_incoming_state_v1']; const st2=boardIncomingSync(off.token);
+  ok(ish.rows.length===n1 && st2.incoming.ocl.last.added===0 && st2.incoming.ocl.last.filled===0, 'a second reading adds nothing and fills nothing (nothing new in OCL\'s sheet)');
+  const ck=sheetCheck_().filter(x=>x.area==='OCL sheet');
+  ok(ck.length && ck[0].level!=='bad' && /2c Copy Dispatch \(made-up\)/.test(ck[0].text) && /3 containers without a Gateout date and trucked by 2C/.test(ck[0].text), 'the sheet check opens OCL\'s sheet: '+(ck[0]&&ck[0].text));
+  __props.OCL_SHEET_ID='OFF';
+  ok(!oclOn_() && oclCopy_()===null, 'OCL_SHEET_ID OFF: nothing is copied');
+  shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

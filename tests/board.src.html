@@ -1181,6 +1181,7 @@
       <div class="card" id="spIncCard" hidden>
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Incoming sheet</h3><a class="btn sm plain" id="spIncOpen" target="_blank" rel="noopener">Open the sheet</a><button class="btn sm" id="spIncRead">Read the sheet now</button></div>
         <p class="sub" id="spIncLead"></p>
+        <p class="sub" id="spIncOcl" hidden></p>
         <div class="note" id="spIncErr" hidden></div>
         <div class="note" id="spDue" hidden></div>
         <div class="muted" id="spIncMsg"></div>
@@ -2318,7 +2319,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 90;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 91;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7588,6 +7589,11 @@ function renderShip() {
         return '<li><b>' + esc(no) + '</b> · ' + l.map(function(x) { return esc(x.label + " " + x.day) + dueTag(x.days, false); }).join(" · ") +
           ' · ' + (l[0].state === "AVAILABLE" ? '<span class="muted">no tractor yet</span>' : esc(l[0].plate || "") + (l[0].state === "ASSIGNED" ? ' <span class="muted">(sent, not started)</span>' : ' <span class="muted">(on the way)</span>')) + '</li>'; }).join("") +
       (dueNos.length > 30 ? '<li class="muted">and ' + (dueNos.length - 30) + ' more</li>' : '') + '</ul>' : "";
+    var oc = inc.ocl, ol = oc && oc.last;      // update 91: OCL's sheet, copied into this one at each reading
+    $("spIncOcl").hidden = !oc;
+    if (oc) $("spIncOcl").innerHTML = '📥 New rows of <a target="_blank" rel="noopener" href="' + esc(oc.url) + '">OCL\'s sheet' + (ol && ol.name ? ' <b>' + esc(ol.name) + '</b>' : '') + '</a> (Trucking ' + esc((oc.trucking || []).join(" or ") || "any") +
+      ', no Gateout yet) are copied into this sheet each time it is read; only empty cells are filled, and nothing is written into OCL\'s sheet. ' +
+      (!ol ? 'Not copied yet.' : !ol.ok ? '<b style="color:#b91c1c">Copy failed: ' + esc(ol.error) + '</b>' : 'Last copy ' + esc(ol.at) + ': ' + ol.waiting + ' waiting for 2C, ' + ol.added + ' row' + (ol.added === 1 ? '' : 's') + ' added, ' + ol.filled + ' empty cell' + (ol.filled === 1 ? '' : 's') + ' filled.');
     $("spIncMsg").textContent = (inc.at ? "Read " + inc.at + " · " : "") + inc.rows + " container" + (inc.rows === 1 ? "" : "s") + " in the sheet · " + inc.waiting + (inc.waiting === 1 ? " waits" : " wait") + " at the port. It is read again every " + inc.every +
       " minutes while the board is open." + (inc.hidden ? " " + inc.hidden + (inc.hidden === 1 ? " row is" : " rows are") + " hidden in the sheet and left out (" + rowRuns(inc.hiddenRows) +
         (inc.hidden > inc.hiddenRows.length ? " and more" : "") + "): show a row again there and its container is listed again." : "") +
