@@ -82,7 +82,7 @@ if (!window.__step81) { CY_DASH = false; }
 //   __step82     update step 82 (December 17): the checker only picks the container no. and the plate no. (CY_SELECT_ONLY)
 if (!window.__step82) { CY_SELECT_ONLY = false; CY_IN_LATEST_ONLY = false; }
 //   __step89     update step 89 (December 18): the live view of a container on the tracking pages (map, trailer icon, minutes left, driver card)
-if (!window.__step89) { TRACK_LIVE = false; }
+if (!window.__step89) { TRACK_LIVE = false; CLIENT_TYPES = false; }      // CLIENT_TYPES: update 89, trucking and CY clients
 if (!window.__oldApp) OLD_APP_WARN = false;
 //   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
 //                The older checks click any screen of the menu: without __step75 every group starts open.

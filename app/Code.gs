@@ -262,7 +262,8 @@ var APP_CHANGES = [
     o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening, the minutes left and the ETA (the time it should arrive).",
         "The card under the map shows the driver's name and picture, a trailer icon, the plate, the size and shipping line of the container, the chassis, all the updates, and a call button for the 2C office when OFFICE_PHONE is set. The map refreshes by itself every 30 seconds.",
         "Containers that are finished or still waiting open the same details as before.",
-        "2C Shipper: with the warehouse of a container, the client now sets the delivery date and time. The office sees it with the address on Shipments and the Dispatch form, and the driver on the trip."],
+        "2C Shipper: with the warehouse of a container, the client now sets the delivery date and time. The office sees it with the address on Shipments and the Dispatch form, and the driver on the trip.",
+        "2C Shipper accounts now have a type, set on Track and trace: a trucking client sees its containers, warehouses and delivery dates; a CY client sees CY bookings; a client can be both. Accounts made before are trucking clients until the office changes them."],
     d: [] },
   { v: 88, date: "Dec 18, 2026",
     o: ["2C Checker shows no money: no charges, no CY charges of the brokers and no CY rate matrix, whatever the account (an Admin who opens 2C Checker too). On the board, the Container yard of a checker says nothing of charges either.",
@@ -1060,7 +1061,12 @@ var PAY_SHEET = "PORTAL PAYMENTS";
 var PAY_HEADERS = ["PAY ID", "KIND", "BROKER", "FOR", "AMOUNT", "REFERENCE NO.", "PROOF", "NOTE", "STATUS", "SENT AT", "SENT BY", "CHECKED AT", "CHECKED BY", "CHECK NOTE"];
 var PAYC = {}; PAY_HEADERS.forEach(function(h, i) { PAYC[h] = i; });
 var CLIENT_USER_SHEET = "CLIENT LOG-INS";
-var CLIENT_USER_HEADERS = ["EMAIL", "CLIENT", "PASSWORD HASH", "SALT", "MUST CHANGE", "CREATED AT", "CREATED BY", "LAST SIGN-IN", "STATUS"];
+var CLIENT_USER_HEADERS = ["EMAIL", "CLIENT", "PASSWORD HASH", "SALT", "MUST CHANGE", "CREATED AT", "CREATED BY", "LAST SIGN-IN", "STATUS", "TYPE"];      // TYPE: update 89
+// Update 89 (MANU 2026-12-19 "2c trucking clients are different from cy clients", card: "Account type on each client"): each 2C Shipper account has a
+// type, set by the office on Track and trace: TRUCKING (Containers with the live map, Warehouses and delivery dates, Users), CY (CY bookings, Users)
+// or BOTH. The type belongs to the client: all its log-ins and its users follow it. An empty cell = CLIENT_TYPE_DEFAULT. false → every client sees all, as before.
+var CLIENT_TYPES = true;
+var CLIENT_TYPE_DEFAULT = "TRUCKING";
 [[PAY_SHEET, PAY_HEADERS], [CLIENT_USER_SHEET, CLIENT_USER_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 var SOS_TYPES = { accident: "🚨 AKSIDENTE", breakdown: "🔧 SIRA ANG TRUCK / TRAILER", holdup: "🚔 HOLDUP / NAKAWAN",
@@ -1360,6 +1366,7 @@ function shipperSes_(token) {
   var s = brokerSession_(token);
   if (s.kind !== "CLIENT") throw new Error("Session expired. Sign in again.");
   if (!whOn_()) throw new Error("Warehouses are not open on this page yet.");
+  if (!ctypeHas_(clientType_(s.name), "TRUCKING")) throw new Error("Your account is for the container yard (CY). Warehouses and deliveries are for trucking clients: ask 2C Crystal Trucking.");      // update 89
   return s;
 }
 function whRows_() {
@@ -1523,8 +1530,12 @@ function portalPageJs_() {
     if (!tb) return;
     if (!isC()) { tb.hidden = true; $("wh").hidden = true; $("tm").hidden = true; if ($("bk")) $("bk").hidden = true; return; }
     tb.hidden = false;
+    // update 89: a trucking client has no CY bookings; a CY client has no Containers or Warehouses (it opens on CY bookings)
+    var ct = D.ctype || "BOTH", shown = function(k) { return k === "k" ? ct !== "TRUCKING" : (k === "c" || k === "w") ? ct !== "CY" : true; };
+    Array.prototype.forEach.call(tb.querySelectorAll("button[data-s]"), function(b) { b.hidden = !shown(b.getAttribute("data-s")); });
+    if (!shown(STAB)) { var first = tb.querySelector("button[data-s]:not([hidden])"); STAB = first ? first.getAttribute("data-s") : "c"; }
     Array.prototype.forEach.call(tb.querySelectorAll("button"), function(b) { var on = b.getAttribute("data-s") === STAB; b.className = on ? "on" : ""; b.setAttribute("aria-selected", on ? "true" : "false"); });
-    if ($("wh").getAttribute("data-on") && (!WH || Date.now() - WH._t > 120000)) loadWh();
+    if ($("wh").getAttribute("data-on") && shown("w") && (!WH || Date.now() - WH._t > 120000)) loadWh();
     if (STAB !== "c") {
       $("tiles").hidden = true; $("find").hidden = true; $("list").innerHTML = ""; $("msg").hidden = true; $("foot").textContent = ""; $("sfl").hidden = true;
       $("wh").hidden = STAB !== "w"; $("tm").hidden = STAB !== "u"; if ($("bk")) $("bk").hidden = STAB !== "k";
@@ -4945,7 +4956,15 @@ function brokerSession_(token) {
 function brokerTrackData(token, as) {
   var ses = brokerSession_(token), a = trackAs_(as);      // update 72: each app reads its own kind of account only
   if ((a === "BROKER" && ses.kind === "CLIENT") || (a === "SHIPPER" && ses.kind !== "CLIENT")) throw new Error("Session expired. Sign in again.");
-  return trackFor_("", ses);
+  var r = trackFor_("", ses);
+  if (ses.kind === "CLIENT" && r && r.ok) {      // update 89: the tabs of 2C Shipper follow the type of the client
+    var t = clientType_(ses.name), o = {};
+    for (var f in r) o[f] = r[f];
+    o.ctype = t;
+    if (!ctypeHas_(t, "TRUCKING")) o.list = [];      // a CY client gets no trucking containers (its page shows CY bookings)
+    r = o;
+  }
+  return r;
 }
 function brokerSignOut(token) { brokerSession_(token); try { CacheService.getScriptCache().remove("2c_bses_" + String(token)); } catch (e) {} return { ok: true }; }
 // Called by the page, without a log-in: the key is the only way in. A key that is not a client's gets nothing.
@@ -5383,6 +5402,7 @@ function cyBookSes_(token) {
   var s = brokerSession_(token);
   if (s.kind !== "CLIENT") throw new Error("Session expired. Sign in again.");
   if (!cyBookOn_()) throw new Error("CY bookings are not open on this page yet.");
+  if (!ctypeHas_(clientType_(s.name), "CY")) throw new Error("Your account is for trucking. CY bookings are for container yard (CY) clients: ask 2C Crystal Trucking.");      // update 89
   return s;
 }
 function cyBookPub_(k) {
@@ -5665,14 +5685,25 @@ function bookStop_(nos, pickup) {
 function clientUserRows_() {
   var sh = tab_(CLIENT_USER_SHEET), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, CLIENT_USER_HEADERS.length).getValues().forEach(function(v, i) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(CLIENT_USER_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
     var email = String(v[0] || "").trim().toLowerCase();
     if (!email) return;
     out.push({ row: i + 2, email: email, client: up_(v[1]), hash: String(v[2] || ""), salt: String(v[3] || ""), mustChange: up_(v[4]) === "Y", createdAt: when_(v[5]), createdBy: clean_(v[6]),
-      last: when_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE" });
+      last: when_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE", type: ctypeOf_(v[9]) });
   });
   return out;
 }
+// update 89: the type of a client account → TRUCKING | CY | BOTH
+function ctypeOf_(v) { var t = up_(v); return /^(TRUCKING|CY|BOTH)$/.test(t) ? t : (/^(TRUCKING|CY|BOTH)$/.test(up_(CLIENT_TYPE_DEFAULT)) ? up_(CLIENT_TYPE_DEFAULT) : "TRUCKING"); }
+// The type of a client (company): the type of its log-ins; TRUCKING and CY together, or BOTH on one of them → BOTH. No log-in → the default.
+function clientType_(name) {
+  if (!CLIENT_TYPES) return "BOTH";
+  var k = clientKey_(name), seen = {};
+  clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) seen[u.type] = true; });
+  return seen.BOTH || (seen.TRUCKING && seen.CY) ? "BOTH" : seen.CY ? "CY" : seen.TRUCKING ? "TRUCKING" : ctypeOf_("");
+}
+function ctypeHas_(t, what) { return t === "BOTH" || t === what; }
+function ctypeWords_(t) { return t === "CY" ? "container yard (CY)" : t === "BOTH" ? "trucking and container yard (CY)" : "trucking"; }
 // A password the office gives a client: 10 letters and digits that cannot be mistaken for each other. It works once, to choose their own.
 function tempPw_() {
   var abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()), out = "";
@@ -5920,17 +5951,29 @@ function boardClientLogin(token, p) {
       if (cur) throw new Error(email + " already has a log-in, for " + cur.client + ".");
       if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) throw new Error(email + " already has an account. Use another email.");
       temp = tempPw_();
-      sh.appendRow([email, client, calcHash_(temp, salt), salt, "Y", new Date(), ctx.name, "", "ACTIVE"]);
-      return { temp: temp, client: client, what: "added" };
+      var ty = CLIENT_TYPES ? (clean_(p.type) ? up_(p.type) : clientType_(client)) : "";      // update 89: a new log-in of a client takes its type unless one is chosen
+      if (CLIENT_TYPES && !/^(TRUCKING|CY|BOTH)$/.test(ty)) throw new Error("Choose the type: Trucking, CY or both.");
+      sh.appendRow([email, client, calcHash_(temp, salt), salt, "Y", new Date(), ctx.name, "", "ACTIVE", ty]);
+      if (CLIENT_TYPES) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === clientKey_(client) && u.type !== ty) sh.getRange(u.row, 10).setValue(ty); });
+      return { temp: temp, client: client, what: "added", type: ty };
     }
     if (!cur) throw new Error("No log-in with " + email + ". Refresh and look again.");
+    if (act === "TYPE") {      // update 89: the type of the client, on all its log-ins
+      if (!CLIENT_TYPES) throw new Error("Client types are turned off (CLIENT_TYPES in Code.gs).");
+      var nt = up_(p.type);
+      if (!/^(TRUCKING|CY|BOTH)$/.test(nt)) throw new Error("Choose the type: Trucking, CY or both.");
+      clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === clientKey_(cur.client)) sh.getRange(u.row, 10).setValue(nt); });
+      return { temp: "", client: cur.client, what: "type " + nt.toLowerCase(), type: nt };
+    }
     if (act === "RESET") { temp = tempPw_(); sh.getRange(cur.row, 3, 1, 3).setValues([[calcHash_(temp, salt), salt, "Y"]]); return { temp: temp, client: cur.client, what: "reset" }; }
     if (act === "REMOVE") { sh.getRange(cur.row, 9).setValue("REMOVED"); return { temp: "", client: cur.client, what: "removed" }; }
     throw new Error("Choose what to do.");
   });
   logBoard_(ctx.name, "CLIENT LOG-IN " + res.what.toUpperCase(), res.client + " · " + email);
   var mailed = res.temp ? acctMail_(email, "SHIPPER", res.client, res.temp, res.what === "reset") : false;      // update 73
-  return { ok: true, temp: res.temp, client: res.client, email: email, emailed: mailed, kind: "CLIENT", link: trackAppLink_("SHIPPER"),
+  if (res.type && res.what !== "added") return { ok: true, temp: "", client: res.client, email: email, kind: "CLIENT", type: res.type,
+    message: res.client + " is now a " + ctypeWords_(res.type) + " client. A page still open shows its tabs at the next reading." };
+  return { ok: true, temp: res.temp, client: res.client, email: email, emailed: mailed, kind: "CLIENT", link: trackAppLink_("SHIPPER"), type: res.type || "",
     message: res.what === "removed" ? "The log-in of " + email + " is removed. A page still open signs out at its next reading."
       : (mailed ? "The temporary password was sent to " + email + ". " : "Give this password to " + res.client + ". ") + "It works once: at the first sign-in they choose their own, typed twice." };
 }
@@ -6004,14 +6047,14 @@ function boardTeamLogin(token, p) {
 function boardPortalLogins(token) {
   var ctx = acctCtx_(token), book = calcBook_(), seen = {};
   var res = { ok: true, at: when_(new Date()), mail: ACCT_MAIL_TEMP, apps: { broker: trackAppLink_("BROKER"), shipper: trackAppLink_("SHIPPER") },
-    brokerOn: brokerAcctOn_(), clientOn: !!(TRACK_ON && CLIENT_LOGIN), teamOn: !!(TRACK_ON && PORTAL_TEAM), calcOk: !!book.ok,
+    brokerOn: brokerAcctOn_(), clientOn: !!(TRACK_ON && CLIENT_LOGIN), types: !!CLIENT_TYPES, cyOn: cyBookOn_(), teamOn: !!(TRACK_ON && PORTAL_TEAM), calcOk: !!book.ok,
     brokerNames: (book.brokers || []).map(function(b) { return up_(b.name); }).sort(), clientNames: [], brokers: [], clients: [], team: [] };
   if (res.brokerOn) res.brokers = bpwRows_().filter(function(x) { return x.status === "ACTIVE"; }).map(function(x) {
     return { email: x.email, broker: x.broker, first: x.mustChange, at: when_(x.setAt), by: x.by, last: when_(x.last) }; }).sort(function(a, b) { return a.broker < b.broker ? -1 : a.broker > b.broker ? 1 : (a.email < b.email ? -1 : 1); });
   if (res.clientOn) {
     clientRows_().concat(book.clients || []).forEach(function(c) { var k = clientKey_(c.name); if (k && !seen[k]) { seen[k] = true; res.clientNames.push(up_(c.name)); } });
     res.clientNames.sort();
-    res.clients = clientUserRows_().filter(function(u) { return u.status === "ACTIVE"; }).map(function(u) { return { email: u.email, client: u.client, first: u.mustChange, at: u.createdAt, by: u.createdBy, last: u.last }; })
+    res.clients = clientUserRows_().filter(function(u) { return u.status === "ACTIVE"; }).map(function(u) { return { email: u.email, client: u.client, first: u.mustChange, at: u.createdAt, by: u.createdBy, last: u.last, type: CLIENT_TYPES ? clientType_(u.client) : "" }; })
       .sort(function(a, b) { return a.client < b.client ? -1 : a.client > b.client ? 1 : (a.email < b.email ? -1 : 1); });
   }
   if (res.teamOn) res.team = teamRows_().filter(function(m) { return m.status === "ACTIVE"; }).map(function(m) {
