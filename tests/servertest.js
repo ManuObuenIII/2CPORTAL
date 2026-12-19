@@ -8422,6 +8422,23 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   shipperSetDelivery(tok,W1,'');
   fresh(); d=brokerTrackData(tok,'shipper');
   ok(by(W1).dlv===null && !(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto), 'and "No warehouse for now" takes it off');
+  // ---- update 89 (December 19): the client sets the delivery date and time with the warehouse
+  { const iso=dd=>{ const x=new Date(); x.setDate(x.getDate()+dd); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }, mm=dd=>{ const x=new Date(); x.setDate(x.getDate()+dd); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getMonth()]+' '+x.getDate(); };
+    ok(SHIPPER_DELIVERY_TIME===true && DLV_AHEAD_DAYS===60 && DLV_HEADERS[9]==='DELIVER ON', 'update 89: delivered with the delivery date and time on (column DELIVER ON)');
+    let r=shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'14:30'}); fresh(); d=brokerTrackData(tok,'shipper');
+    const row=rows('DELIVERY ADDRESSES').filter(x=>x[1]===W1).slice(-1)[0];
+    ok(r.ok && r.message===W1+' is delivered to Main warehouse, on '+mm(2)+', 2:30 PM.' && by(W1).dlv.on===mm(2)+', 2:30 PM' && by(W1).dlv.onDay===iso(2) && by(W1).dlv.onTime==='14:30' && row[9] instanceof Date && rows('DELIVERY ADDRESSES')[0][9]==='DELIVER ON',
+       'the client chooses the warehouse and the delivery date and time: saved in DELIVER ON, on its page: '+r.message);
+    const a2=boardShipments(adm.token).available.find(x=>x.containerNo===W1);
+    ok(/^Main warehouse · .* · deliver on \w{3} \d+, 2:30 PM$/.test(a2.dto) && shipOffer_(master_(), dispatchList_(), null).list.find(x=>x.containerNo===W1).dto===a2.dto, 'Shipments and the Dispatch form read it with the address: '+a2.dto);
+    shipperSetDelivery(tok,W3,idMain,{day:iso(1),time:''}); ok(/· deliver on \w{3} \d+$/.test(tripDto_(dispatchById_('DW3'),{})), 'the time may be left out (only the day), and the driver\'s card has it too: '+tripDto_(dispatchById_('DW3'),{}));
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(-1),time:'09:00'}), /delivery date has passed/, 'not a day that has passed');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(61),time:''}), /within 60 days/, 'nor more than 60 days ahead');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:'',time:'09:00'}), /Choose the delivery date/, 'a time needs a day');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(1),time:'25:00'}), /hours and minutes/, 'and a real time');
+    SHIPPER_DELIVERY_TIME=false; shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'10:00'}); fresh(); d=brokerTrackData(tok,'shipper');
+    ok(by(W1).dlv.on==='' && !/deliver on/.test(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto) && trackPage_('', 'shipper').indexOf('DTIME=false')>0, 'SHIPPER_DELIVERY_TIME = false: the warehouse only, as before');
+    SHIPPER_DELIVERY_TIME=true; shipperSetDelivery(tok,W1,''); shipperSetDelivery(tok,W3,''); fresh(); d=brokerTrackData(tok,'shipper'); }
   SHIPPER_WAREHOUSES=false; fresh();
   ok(!('dlv' in brokerTrackData(tok,'shipper').list[0]) && doGet({parameter:{page:'track',as:'shipper'}}).getContent().indexOf('data-s="w"')<0, 'SHIPPER_WAREHOUSES = false: no Warehouses tab and no address');
   SHIPPER_WAREHOUSES=true; TRACK_WAITING=false; fresh();
