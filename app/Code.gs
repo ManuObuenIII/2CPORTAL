@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 91;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 92;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 92, date: "Dec 19, 2026",
+    o: ["A loaded container at the port now shows on its client's page (the client link and 2C Shipper) once its gate pass is released: the Gatepass date of the Incoming sheet, copied from OCL's sheet, or Gate pass released on 2C Broker. The client sees GATE PASS with the day, and a Gate pass filter. Before the gate pass the container is not on the client's page; the broker's page shows everything as before.",
+        "The Incoming sheet gets a Gatepass column (after its last column) the first time OCL's sheet is copied, and Shipments shows GATE PASS and the day on each container that has it."],
+    d: [] },
   { v: 91, date: "Dec 19, 2026",
     o: ["OCL's sheet (\"2c Copy Dispatch\") is now copied into the office's own Incoming - Port to TALA sheet, and the portal reads and writes that sheet again. Each container of OCL that waits at the port for 2C (Trucking 2C, no Gateout) is added there as a new row, with its BL, booking, consignee, port, size, item, weight, line and dates.",
         "A container already in the Incoming sheet is not added twice: only its empty cells are filled from OCL's (the Out date from Gateout when OCL fills it in). A cell the office already typed is never changed, and nothing is written into OCL's sheet.",
@@ -832,7 +836,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "STATUS", "PLATE", "DRIVER", "DISPATCH ID", "ASSIGNED AT", "ASSIGNED BY", "ADDED BY", "FILE", "UPDATED AT", "TRIP",
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
-  "BOOKING AT", "BOOKING BY", "BOOKING SET AT"];      // update 87: the booking date & time typed on Shipments
+  "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Shipments
+  "GATE PASS"];      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Shipments screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -1654,6 +1659,12 @@ function portalPageJs_() {
    TRACK_WAITING: the loaded containers on Shipments that wait for a trip (at the port, from the Incoming sheet, or in the Tala yard) are on the
    page of their client and of their broker too, under "At the port". */
 var TRACK_WAITING = true;
+/* Update 92 (MANU, December 19: "once the container has gatepass, it should show on the client's portal"). On the page of a client (the client link,
+   2C Shipper) a loaded container that waits at the port shows from its gate pass on: the Gatepass date of the Incoming sheet (copied from OCL's
+   sheet) or the broker's "Gate pass released" on 2C Broker. Before that it is not on the client's page; a container still with the broker is not
+   either. The page says GATE PASS and the day. Containers already in the Tala yard and trips show as before. The page of a broker shows everything
+   as before. false = the client sees the containers at the port without a gate pass too, as in the versions before. */
+var TRACK_GATEPASS_FIRST = true;
 var TRACK_TILES_CSS = "#tiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}button.tile{border:0;text-align:left;font:inherit;font-size:12.5px;color:#475569;cursor:pointer;" +
   "transition:box-shadow .15s,background-color .15s}button.tile:hover{box-shadow:0 4px 14px rgba(15,23,42,.12)}button.tile:focus-visible{outline:2px solid #d71920;outline-offset:2px}" +
   "button.tile.on{background:#d71920;color:#fff}button.tile.on b{color:#fff}button.tile.zero{cursor:default}button.tile.zero b{color:#cbd5e1}button.tile.on.zero b{color:#fff}.pill.s0.port{background:#e0f2fe;color:#075985}";
@@ -1663,6 +1674,7 @@ function trackTilesJs_() {
   var LIST = [
     ["all", "All", function() { return true; }],
     ["port", "At the port", function(x) { return !!x.port; }],
+    ["gp", "Gate pass", function(x) { return !!x.gp; }],      // update 92: at the port with its gate pass released
     ["sch", "Scheduled", function(x) { return !x.port && !x.done && !x.stage; }],
     ["pick", "At the pick-up", function(x) { return !x.done && x.stage === 1; }],
     ["way", "On the way", function(x) { return !x.done && (x.stage === 2 || x.stage === 3); }],
@@ -5009,6 +5021,7 @@ function trackFor_(key, sess) {
       at: d.createdAt, ms: d.createdMs, out: "", plate: TRACK_SHOW_PLATE ? d.plate : "", cons: consOf(d), line: txt_(up_(d.shippingLine), 40),
       steps: [{ at: d.createdAt, words: "Scheduled: a tractor is assigned", stage: 0 }], _wh: !!TRIP_TYPES[d.tripType] && TRIP_TYPES[d.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[d.tripType] ? TRIP_TYPES[d.tripType].cargo : "" });
   });
+  var gateFirst = !broker && TRACK_GATEPASS_FIRST;      // update 92: a client sees a container at the port from its gate pass on
   // update 73 (TRACK_WAITING): the loaded containers of Shipments that wait for a trip, at the port (the Incoming sheet) or in the Tala yard
   if (TRACK_WAITING && shipAll.length) {
     var shipMine = function(q) {
@@ -5023,16 +5036,23 @@ function trackFor_(key, sess) {
     list.forEach(function(x) { if (!x.done) { moving[normKey_(x.containerNo)] = 1; if (x.containerNo2) moving[normKey_(x.containerNo2)] = 1; } });
     shipAll.forEach(function(q) {
       if (q.kind !== "LOADED" || moving[q.containerNo] || shipState_(q, dmap) !== "AVAILABLE" || !shipMine(q)) return;
+      var yard = !atPort_(q), gp = q.gatepass || "";
+      if (gateFirst && !yard && !gp) return;                                // update 92: at the port without a gate pass: not on the client's page yet
       moving[q.containerNo] = 1;
-      var yard = !atPort_(q), place = yard ? TALA_YARD_NAME : (portOf_(q.port) || q.port || "the port"), ms = q.addedAt instanceof Date ? q.addedAt.getTime() : now;
-      var words = "At " + short_(place) + ", waiting for its trip", at = fmt_(new Date(ms), "MMM d, h:mm a");
+      var place = yard ? TALA_YARD_NAME : (portOf_(q.port) || q.port || "the port"), ms = q.addedAt instanceof Date ? q.addedAt.getTime() : now;
+      var words = "At " + short_(place) + ", waiting for its trip", at = fmt_(new Date(ms), "MMM d, h:mm a"), steps = [{ at: at, words: words, stage: 0 }];
+      if (gp && !yard) {                                                    // update 92: the gate pass is released: the page says so, with its day
+        words = "Gate pass released" + (gp instanceof Date ? " " + fmt_(gp, "MMM d") : "") + " · at " + short_(place) + ", waiting for its trip";
+        steps = [{ at: gp instanceof Date ? fmt_(gp, "MMM d") : gateDay_(gp), words: "Gate pass released", stage: 0 }, { at: at, words: "At " + short_(place) + ", waiting for its trip", stage: 0 }];
+      }
       list.push({ containerNo: q.containerNo, containerNo2: "", size: q.size, from: short_(place), to: short_(up_(q.dest) || up_(q.consignee)), to2: "", stage: 0, done: false, port: true, yard: yard,
-        words: words, at: at, ms: ms, out: "", plate: "", cons: broker ? txt_(up_(q.consignee) || up_(q.client), 80) : "", line: txt_(up_(q.line), 40),
-        steps: [{ at: at, words: words, stage: 0 }], _wh: false, _cargo: "LOADED" });
+        words: words, at: at, ms: ms, out: "", plate: "", cons: broker ? txt_(up_(q.consignee) || up_(q.client), 80) : "", line: txt_(up_(q.line), 40), gp: gp && !yard ? gateDay_(gp) : "",
+        bl: gp && !yard ? txt_(up_(q.bl), 40) : undefined, steps: steps, _wh: false, _cargo: "LOADED" });
+      if (list[list.length - 1].bl === undefined) delete list[list.length - 1].bl;
     });
   }
   // update 75: the containers a broker entered on 2C Broker that have no gate pass yet: with the broker, at (or on the way to) the port
-  if (bsOn_()) {
+  if (bsOn_() && !gateFirst) {      // update 92: not on a client's page while TRACK_GATEPASS_FIRST: it has no gate pass yet
     var seenB = {}, stp = bsSteps_(), lastS = stp.length - 1;
     list.forEach(function(x) { if (!x.done) { seenB[normKey_(x.containerNo)] = 1; if (x.containerNo2) seenB[normKey_(x.containerNo2)] = 1; } });
     bsRows_().forEach(function(r) {
@@ -6344,6 +6364,7 @@ function bsToShip_(list, s, bsh) {
       if (!clean_(q.item) && r.item) f["ITEM"] = r.item;
       if (!clean_(q.weight) && r.weight) f["WEIGHT"] = r.weight;
       if (!q.storage && r.storage) f["STORAGE VALIDITY"] = r.storage;
+      if (!q.gatepass) f["GATE PASS"] = now;      // update 92
       if (Object.keys(f).length) shipSet_(sh, q.row, f);
       bsSet_(bsh, r.row, { "SHIPMENT ID": q.id }); put++;
       return;
@@ -6354,7 +6375,7 @@ function bsToShip_(list, s, bsh) {
     row[SHC["SHIPPING LINE"]] = r.line; row[SHC["CONSIGNEE"]] = r.consignee; row[SHC["CLIENT"]] = r.client; row[SHC["REPORT OF"]] = "2C Broker"; row[SHC["STATUS"]] = "AVAILABLE";
     row[SHC["ADDED BY"]] = "BROKER: " + up_(s.name); row[SHC["FILE"]] = "2C Broker · BL " + r.bl; row[SHC["UPDATED AT"]] = now; row[SHC["SOURCE"]] = "BROKER"; row[SHC["PORT"]] = r.port;
     row[SHC["STORAGE VALIDITY"]] = r.storage || ""; row[SHC["BROKER"]] = r.broker; row[SHC["ITEM"]] = r.item; row[SHC["WEIGHT"]] = r.weight; row[SHC["BL NO."]] = r.bl;
-    row[SHC["REMARKS"]] = "Gate pass released (2C Broker)";
+    row[SHC["REMARKS"]] = "Gate pass released (2C Broker)"; row[SHC["GATE PASS"]] = now;
     fresh.push(row); open[r.containerNo] = { id: id }; bsSet_(bsh, r.row, { "SHIPMENT ID": id }); put++;
   });
   if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
@@ -6968,7 +6989,7 @@ function trackPage_(key, as, opt) {
     'if(!rows.length)$("msg").textContent=d.list.length?(q?"No container matches.":"No container is "+tileName().toLowerCase()+" now."):"No container of yours has moved in the last "+d.days+" days.";' +
     'R=rows;$("list").innerHTML=rows.map(function(x,n){var bar="";for(var i=1;i<=5;i++)bar+=\'<i\'+(i<=x.stage?\' class="on"\':"")+"></i>";' +
     'return\'<div class="c\'+(x.done?" done":"")+\'"><div class="top"><button type="button" class="no" data-n="\'+n+\'" title="See the details of this container">\'+esc(x.containerNo||"Container to be confirmed")+(x.containerNo2?" + "+esc(x.containerNo2):"")+"</button>"+' +
-    '(x.size?\'<span class="sz">\'+esc(x.size)+" ft</span>":"")+\'<span class="pill s\'+x.stage+(x.port?" port":"")+\'">\'+(x.done?"DONE":x.port?(x.customs?"WITH THE BROKER":x.yard?"IN THE YARD":"AT THE PORT"):x.stage?"ON THE MOVE":"SCHEDULED")+"</span></div>"+' +
+    '(x.size?\'<span class="sz">\'+esc(x.size)+" ft</span>":"")+\'<span class="pill s\'+x.stage+(x.port?" port":"")+\'">\'+(x.done?"DONE":x.port?(x.customs?"WITH THE BROKER":x.yard?"IN THE YARD":x.gp?"GATE PASS":"AT THE PORT"):x.stage?"ON THE MOVE":"SCHEDULED")+"</span></div>"+' +
     '\'<div class="w">\'+esc(x.words)+"</div>"+\'<div class="r">\'+esc(x.from)+" → "+esc(x.to)+(x.to2?" → "+esc(x.to2):"")+"</div>"+(x.cons?\'<div class="r cons">Consignee: \'+esc(x.cons)+"</div>":"")+' +
     '\'<div class="r">Updated \'+esc(x.at)+(x.out&&!x.done?" · left the pick-up "+esc(x.out):"")+(x.plate?" · tractor "+esc(x.plate):"")+"</div>"+\'<div class="bar">\'+bar+"</div></div>"}).join("");' +
     '$("foot").textContent="Read "+d.at+(d.more?" · the "+d.list.length+" latest containers are shown":"")+". This page reads again by itself every few minutes."}' +
@@ -6982,7 +7003,7 @@ function trackPage_(key, as, opt) {
     'b.innerHTML=\'<div class="dt" role="dialog" aria-modal="true" aria-label="Container details"><button type="button" class="x" id="detX" aria-label="Close">×</button>\'+' +
     '\'<h2>\'+esc(x.containerNo||"Container to be confirmed")+(x.containerNo2?" + "+esc(x.containerNo2):"")+"</h2>"+' +
     '\'<dl>\'+(x.size?"<dt>Size</dt><dd>"+esc(x.size)+" ft"+(x.containerNo2?" (two 20-footers)":"")+"</dd>":"")+(x.line?"<dt>Shipping line</dt><dd>"+esc(x.line)+"</dd>":"")+' +
-    '"<dt>From</dt><dd>"+esc(x.from||"—")+"</dd><dt>To</dt><dd>"+esc(x.to||"—")+(x.to2?" → "+esc(x.to2):"")+"</dd>"+(x.cons?"<dt>Consignee</dt><dd>"+esc(x.cons)+"</dd>":"")+(x.bl?"<dt>BL no.</dt><dd>"+esc(x.bl)+"</dd>":"")+' +
+    '"<dt>From</dt><dd>"+esc(x.from||"—")+"</dd><dt>To</dt><dd>"+esc(x.to||"—")+(x.to2?" → "+esc(x.to2):"")+"</dd>"+(x.cons?"<dt>Consignee</dt><dd>"+esc(x.cons)+"</dd>":"")+(x.bl?"<dt>BL no.</dt><dd>"+esc(x.bl)+"</dd>":"")+(x.gp?"<dt>Gate pass</dt><dd>"+esc(x.gp)+"</dd>":"")+' +
     '"<dt>Now</dt><dd>"+esc(x.words)+"</dd>"+(x.plate?"<dt>Tractor</dt><dd>"+esc(x.plate)+"</dd>":"")+"</dl>"+' +
     '(st.length?\'<b>Updates</b><ul class="tl" id="detSteps">\'+st.map(function(s,i){return\'<li class="\'+(i===last?"on":"")+(s.stage===5?" d5":"")+\'"><b>\'+esc(s.words)+"</b><span>"+esc(s.at)+"</span></li>"}).join("")+"</ul>":"")+"</div>";' +
     'document.body.appendChild(b);var x0=$("detX");x0.focus();var shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};x0.onclick=shut;b.onclick=function(e){if(e.target===b)shut()};' +
@@ -14130,10 +14151,18 @@ function shipRows_(max) {
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
       outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
-      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "" });
+      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
+      gatepass: shipGate_(v[SHC["GATE PASS"]]) });
   });
   return out;
 }
+// Update 92: the gate pass of a shipment: a date, or words typed in the sheet ("released", "OK"); "" = none yet (or a tab of the version before)
+function shipGate_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? "" : v;
+  var t = clean_(v);
+  return !t || /^(-+|N\/?A|NONE|NO|PENDING|WAITING|TBA|TBC|X)$/i.test(t) ? "" : txt_(t, 40);
+}
+function gateDay_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
 // Update 87: the booking date & time typed on Shipments. The cell BOOKING AT holds a date; one typed into the tab by hand as "2026-12-20 14:30"
 // counts too. Anything else, or a tab of the version before → "" (none typed).
 function shipBookCell_(v) {
@@ -14376,7 +14405,7 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       tripType: t.tripType, work: t.work, flow: t.flow, tripLabel: t.label, pickup: t.pickup, drop: t.drop, newDepot: !!t.newDepot,
       lct: when_(x.lct), lctMs: ms(x.lct), late: ms(x.lct) > 0 && ms(x.lct) < now,
       source: x.source, storage: day_(x.storage), storageMs: ms(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage), storageDays: dueDays_(x.storage), demurrageDays: dueDays_(x.demurrage),
-      remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "",
+      remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "", gatepass: gateDay_(x.gatepass),
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]) });
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
     var og = outOf_(x.containerNo), bk = shipBooking_(x);
@@ -14562,7 +14591,8 @@ function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE)$/.test(clean_(v[1])); }
 // heading row is empty takes the nearest words above it ("Booking Date", "Gateout", "Trucking", "Consignee").
 var INC_COLS = { no: /^CONTAINER(NO|NUMBER)?$/, out: /^(GATE)?OUT$/, storage: /^STORAGE(VALIDITY)?$/, demurrage: /^DEMURRAGE$/, remarks: /^(GATEPASS)?REMARKS$/, port: /^PORT$/, broker: /^(BROKER|CLIENT)$/,
   trucking: /^TRUCKING$/, consignee: /^CONSIGNEE$/, bookDate: /^BOOKINGDATE$/, bookTime: /^BOOKINGTIME$/, storageTime: /^STORAGETIME$/, driver: /^DRIVER(NAME)?$/,
-  size: /^(CON|CONT|CONTAINER)?SIZE$/, item: /^(ITEM(DESCRIPTION)?|DESCRIPTION)$/, weight: /^(WT|WEIGHT)$/, line: /^(SHIPPING)?LINE$/, bl: /^(BL|BLNO|BLNUMBER|BILLOFLADING)$/, yard: /^YARD(DATE)?$/, over: /^OVERSTAY(ING)?(DATE)?$/ };
+  size: /^(CON|CONT|CONTAINER)?SIZE$/, item: /^(ITEM(DESCRIPTION)?|DESCRIPTION)$/, weight: /^(WT|WEIGHT)$/, line: /^(SHIPPING)?LINE$/, bl: /^(BL|BLNO|BLNUMBER|BILLOFLADING)$/, yard: /^YARD(DATE)?$/, over: /^OVERSTAY(ING)?(DATE)?$/,
+  gatepass: /^GATEPASS(DATE|RELEASED)?$/ };      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
 // → { head (its row), col, own, width, rows: [{ row, containerNo, out, hidden, off, yard, storage, demurrage, remarks, port, portText, broker, size, item, weight, line, bl, own }],
 //     skipped, hidden: [the rows that are hidden and would wait otherwise] }
 // off: why a row is not a container that waits at the port: OUT (it has its Out date) or HIDDEN (somebody hid the row); "" = it waits.
@@ -14610,7 +14640,8 @@ function incomingRead_(book, plain, opt) {
       remarks: txt_(up_(cell(i, col.remarks)), 60), port: portOf_(INCOMING_PORTS[pt] || pt), portText: txt_(pt, 40), broker: txt_(up_(cell(i, col.broker)), 60),
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
-      trucking: txt_(up_(cell(i, col.trucking)), 30), consignee: txt_(cell(i, col.consignee), 120), booking: incomingBooking_(day(i, col.bookDate), cell(i, col.bookTime)) };
+      trucking: txt_(up_(cell(i, col.trucking)), 30), consignee: txt_(cell(i, col.consignee), 120), booking: incomingBooking_(day(i, col.bookDate), cell(i, col.bookTime)),
+      gatepass: shipGate_(day(i, col.gatepass)) };
     g.other = col.trucking > -1 && trucks.length > 0 && trucks.indexOf(normKey_(g.trucking)) < 0;      // trucked by somebody else (or nobody yet)
     if (opt.keep) { g.vals = vals[i]; g.shown = shown[i]; }
     g.hidden = !g.out && !g.other && isHidden(rn);
@@ -14650,8 +14681,9 @@ function oclBook_() {
 }
 // The fields copied, and how: D = a day (written as a date, mm/dd), T = text (written as plain text, so that Sheets does not turn it into
 // something else), N = the container number (the number alone, without the words OCL writes after it)
+var OCL_GATE_HEADING = "Gatepass";        // update 92: the heading of the column added to the office's sheet for OCL's Gatepass day
 var OCL_FIELDS = { no: "N", driver: "T", bookDate: "D", bookTime: "T", storageTime: "T", out: "D", storage: "D", demurrage: "D", remarks: "T", broker: "T",
-  port: "T", consignee: "T", size: "T", item: "T", weight: "T", line: "T", bl: "T", yard: "D" };
+  port: "T", consignee: "T", size: "T", item: "T", weight: "T", line: "T", bl: "T", yard: "D", gatepass: "D" };      // update 92: the Gatepass day
 // → { ok, added, filled, waiting (rows of OCL that wait for 2C), name, error }. book: the Incoming sheet, already open.
 function oclCopy_(book) {
   var out = { ok: true, added: 0, filled: 0, waiting: 0, name: "", error: "", at: when_(new Date()) };
@@ -14672,6 +14704,12 @@ function oclCopy_(book) {
       return [txt, "@"];
     };
     withLock_(function() {
+      // update 92: the office's sheet has no Gatepass column yet: one is added after its last column, with the heading "Gatepass"
+      if (td.col.gatepass < 0 && sd.col.gatepass > -1) {
+        if (sh.getMaxColumns() < w + 1) sh.insertColumnsAfter(sh.getMaxColumns(), w + 1 - sh.getMaxColumns());
+        sh.getRange(td.head, w + 1).setValue(OCL_GATE_HEADING).setFontWeight("bold");
+        td.col.gatepass = w; w++; out.gateCol = true;
+      }
       sd.rows.forEach(function(g) {
         if (g.off && g.off !== "OUT") return;                               // another trucker, or a hidden row
         if (!g.off) out.waiting++;
@@ -14680,7 +14718,7 @@ function oclCopy_(book) {
         if (t) {                                                            // already in the Incoming sheet: only its empty cells are filled
           Object.keys(OCL_FIELDS).forEach(function(f) {
             var tc = td.col[f], v;
-            if (f === "no" || tc < 0 || clean_(t.shown[tc]) || out.filled >= OCL_COPY_MAX * 3 || !(v = cellOf(g, f))) return;      // the rest waits for the next reading
+            if (f === "no" || tc < 0 || clean_(t.shown[tc]) || out.filled >= OCL_COPY_MAX * 3 || (f === "gatepass" && g.off) || !(v = cellOf(g, f))) return;      // the rest waits for the next reading; a gate pass only for a container that still waits
             sh.getRange(t.row, tc + 1).setNumberFormat(v[1]).setValue(v[0]); t.shown[tc] = String(v[0]); out.filled++;
           });
           return;
@@ -14760,6 +14798,7 @@ function incomingSync_(who, force) {
           set("CONSIGNEE", s.consignee, g.consignee); if (clean_(INCOMING_CLIENT)) set("CLIENT", s.client, up_(INCOMING_CLIENT));      // update 90
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
+          if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
           if (Object.keys(f).length) { shipSet_(sh, s.row, f); chg++; }
           s.source = "INCOMING"; out.kept++;
@@ -14772,6 +14811,7 @@ function incomingSync_(who, force) {
         row[SHC["BROKER"]] = g.broker; row[SHC["ITEM"]] = g.item; row[SHC["WEIGHT"]] = g.weight; row[SHC["BL NO."]] = g.bl; row[SHC["OVERSTAYING"]] = g.over;
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = up_(INCOMING_CLIENT);      // update 90: the OCL sheet's consignee, and OCL as the client
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
+        row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
         fresh.push(row);
       });
       if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
@@ -14955,7 +14995,7 @@ function boardShipmentsRo_(token) {
     var base = { id: s.id, kind: s.kind, containerNo: s.containerNo, size: s.size, line: s.line, dest: s.dest, consignee: s.consignee, client: s.client,
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
       source: s.source, port: portOf_(s.port) || s.port, storage: day_(s.storage), storageMs: ms(s.storage), storageLate: dayPassed_(s.storage), demurrage: day_(s.demurrage), demurrageLate: dayPassed_(s.demurrage), storageDays: dueDays_(s.storage), demurrageDays: dueDays_(s.demurrage),
-      remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt),
+      remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt), gatepass: gateDay_(s.gatepass),
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
