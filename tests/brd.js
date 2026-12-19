@@ -4735,7 +4735,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const shipReady = n=>s.waitForFunction(n=>SP.data && !SP.busy && !loading && SP.data.available.length===n, n);
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const budOf = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id], #spAssigned tr')].filter(r=>r.textContent.indexOf(no)>-1)[0], td=tr&&tr.querySelector('td.sp-budc'); return td?td.textContent.replace(/\s+/g,' ').trim():''; }, no);
-    const sheetOf = no=>s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no), c=k=>v[h.indexOf(k)]; return { budget:c('TRIP BUDGET'), fixed:c('FIXED EXPENSES'), by:c('BUDGET BY'), at:c('BUDGET AT') instanceof Date, last:h.slice(-4).join() }; }, no);
+    const sheetOf = no=>s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no), c=k=>v[h.indexOf(k)]; return { budget:c('TRIP BUDGET'), fixed:c('FIXED EXPENSES'), by:c('BUDGET BY'), at:c('BUDGET AT') instanceof Date, last:h.slice(h.indexOf('TRIP BUDGET'),h.indexOf('TRIP BUDGET')+4).join() }; }, no);      // since update 87 the three columns of the booking come after them
     const openBud = async no=>{ await s.click('#spList tr[data-id]:has-text("'+no+'") [data-bud]'); await s.waitForSelector('#tbSave'); };
     const saved = async()=>{ await s.waitForFunction(()=>!document.getElementById('tbSave') && SP.data && !SP.busy && !loading); };
 
@@ -4769,7 +4769,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const cell3 = await budOf(E[3]), sh3 = await sheetOf(E[3]);
     ok(new RegExp('^Trip budget set: ₱3,500\\.00, of which ₱1,200\\.00 fixed expenses\\. '+E[3]+' is tagged BUDGETED\\.$').test(set3) && /^BUDGETED ?₱3,500\.00 ?fixed expenses ₱1,200\.00 ?Encoder Eva · .+ ?Change$/.test(cell3) && (await st('#spBudTile'))==='1 of 6Waiting containers budgeted',
        'saved (Enter saves too): the container is tagged BUDGETED with the budget, the fixed expenses, who set it and when, and a button "Change": ' + cell3);
-    ok(sh3.budget===3500 && sh3.fixed===1200 && sh3.by==='Encoder Eva' && sh3.at===true && sh3.last==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT', 'the SHIPMENTS tab keeps it in four new last columns: ' + sh3.last);
+    ok(sh3.budget===3500 && sh3.fixed===1200 && sh3.by==='Encoder Eva' && sh3.at===true && sh3.last==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT', 'the SHIPMENTS tab keeps it in its four columns: ' + sh3.last);
 
     // ---- several ticked containers get the same budget
     await sq(); await s.check('#spList tr[data-id]:has-text("'+E[1]+'") input[data-pick]'); await s.check('#spList tr[data-id]:has-text("'+E[2]+'") input[data-pick]');
@@ -6881,6 +6881,224 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.screenshot({path:'shots/b227-users-checker-link.png'});
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c86.close(); }
+  console.log('— December 18 (step 87): Shipments without the Trip budget column; the booking date & time typed in a column of its own');
+  { const c87 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1440,height:940}, timezoneId:'Asia/Manila' }); await clockBack(c87);
+    await c87.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__budgetBlock=true; window.__step87=true; });
+    const s = await c87.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    // made-up: three empties at the yard (a 20 and a 40 to MICT, a 40 to ATI); the rate matrix has the returns to MICT only; the Outgoing tab has a booking for the third
+    const C = await s.evaluate(()=>{ setupPortal();
+      TRIP_QUEUE=false; DISPATCH_CHAT=false; DRIVER_STARTS_TRIPS=false; EIR_CONFIRM_ON=false; BUDGET_CONFIRM_ON=false; POR_PAY_HOLD=false; workClear_();
+      __props.INCOMING_SHEET_ID='OFF'; propsStale_();
+      shipBudgetPlan_=function(x,t){ return t && /MICT/.test(String(t.drop)) ? { budget: String(x.size)==='20' ? 1600 : 2500, fixed: 500 } : null; };      // a made-up rate matrix
+      const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+        let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+      const E=[1,2,3].map(k=>cno('BKEU',870000+k));
+      const adm=officeLogin('dispatch','test-pass-1').token;
+      boardTruckWorkSet(adm,'NCC 9012','HUSTLING');
+      boardShipmentsUpload(adm,{ kinds:['EMPTY'], file:'made-up.xlsx', reportOf:'Made-up report', rows:[
+        {kind:'EMPTY',containerNo:E[0],size:'20',line:'SAMPLE LINE A',dest:'MICT',client:'SAMPLE BROKER A'}, {kind:'EMPTY',containerNo:E[1],size:'40',line:'SAMPLE LINE B',dest:'ATI',client:'SAMPLE BROKER A'},
+        {kind:'EMPTY',containerNo:E[2],size:'40',line:'SAMPLE LINE B',dest:'MICT',client:'SAMPLE BROKER A'} ] });
+      const out0=outOf_; outOf_=function(no){ return normKey_(no)===E[2] ? { row:4, days:6, booking:'Sep 7, 2:00 PM' } : out0(no); };      // what the Outgoing tab says about the third
+      const day=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd'), word=n=>fmt_(new Date(Date.now()+n*86400000),'MMM d');
+      return { E, MICT:PORTS[0], ATI:PORTS[1], TALA:TALA_YARD_NAME, col:SHIP_BUDGET_COLUMN, ed:SHIP_BOOKING_EDIT, pre:SHIP_BUDGET_PREFILL, d2:day(2), w2:word(2), d3:day(3), w3:word(3), d4:day(4), w4:word(4) }; });
+    const E = C.E;
+    const st = async(sel)=>(await s.textContent(sel)).replace(/\s+/g,' ').trim();
+    const sq = async()=>{ await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); };
+    const logIn = async(u,pw)=>{ await s.fill('#liUser',u); await s.fill('#liPw',pw); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data); };
+    const shipReady = (na,ns)=>s.waitForFunction(([na,ns])=>SP.data && !SP.busy && !loading && SP.data.available.length===na && SP.data.assigned.length===ns, [na,ns]);
+    const toastText = async(re)=>{ await s.waitForFunction(re=>[...document.querySelectorAll('#toasts .toast')].some(x=>new RegExp(re).test(x.textContent)), re.source, {timeout:8000}).catch(()=>{}); return (await s.$$eval('#toasts .toast', a=>a.map(x=>x.textContent).join(' | '))); };
+    const saved = async()=>{ await s.waitForFunction(()=>!document.getElementById('bkSave') && SP.data && !SP.busy && !loading); };
+    const cells = (sel,no)=>s.evaluate(([sel,no])=>{ const tr=[...document.querySelectorAll(sel+' tr')].find(r=>r.textContent.indexOf(no)>-1); return tr?[...tr.children].map(td=>td.textContent.replace(/\s+/g,' ').trim()):[]; }, [sel,no]);
+    const bkCell = (sel,no)=>s.evaluate(([sel,no])=>{ const tr=[...document.querySelectorAll(sel+' tr')].find(r=>r.textContent.indexOf(no)>-1), td=tr&&tr.querySelector('td.sp-bkc'); return td?td.textContent.replace(/\s+/g,' ').trim():'(none)'; }, [sel,no]);
+    const same = (a,b)=>String(a).replace(/\s+/g,'')===String(b).replace(/\s+/g,'');      // the words of a cell, whatever the line breaks
+    const openBook = async(sel,no)=>{ await s.evaluate(([sel,no])=>{ [...document.querySelectorAll(sel+' tr')].find(r=>r.textContent.indexOf(no)>-1).querySelector('[data-book]').click(); }, [sel,no]); await s.waitForSelector('#bkSave'); };
+
+    // ---- the list: no Trip budget column, a Booking date & time column with a button in every row
+    await logIn('dispatch','test-pass-1');
+    await s.evaluate(()=>go('ship')); await shipReady(3,0);
+    const head = await s.$$eval('#spList th', ts=>ts.map(x=>x.textContent.trim()).join('|'));
+    ok(C.col===false && C.ed===true && C.pre===true && head==='|Condition|Movement|Container|Size|Shipping Line|LCT|Booking date & time|' && (await s.$$('#spList td.sp-budc')).length===0 && await s.isHidden('#spBudBar'),
+       'update 87: the list of Shipments has no Trip budget column, and a column Booking date & time after the LCT: ' + head);
+    const mv1 = (await cells('#spList',E[1]))[2];
+    ok(await s.isVisible('#spRateTile') && /NOT IN THE RATE MATRIX$/.test(mv1) && (await s.$$('#spList .sp-norate')).length===1, 'a container whose movement is not in the rate matrix keeps its tag, now under Movement, and the tile still counts it: ' + mv1);
+    const k0 = await bkCell('#spList',E[0]), k2 = await bkCell('#spList',E[2]), lct2 = (await cells('#spList',E[2]))[6];
+    ok(k0==='Set booking' && /^Sep 7, 2:00 PM ?Outgoing tab ?Change$/.test(k2) && !/Booking/.test(lct2) && (await s.$$('#spList [data-book]')).length===3,
+       'each row has Set booking; a container with a booking in the Outgoing tab shows it there, marked "Outgoing tab", no longer under the LCT: ' + k0 + ' / ' + k2);
+
+    // ---- typing a booking
+    await openBook('#spList',E[0]);
+    const who = await st('#bkWho');
+    await s.click('#bkSave');
+    ok(who.indexOf(E[0])===0 && /Outgoing/.test(who) && (await st('#bkMsg'))==='Choose the booking date.' && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'the window names the container; without a date nothing is saved: ' + who);
+    await s.fill('#bkDay',C.d2); await s.fill('#bkTime','14:30'); await sq();
+    ok((await st('#bkMsg'))==='', 'the note goes away once a date is chosen');
+    await s.screenshot({path:'shots/b232-shipments-booking-window.png'});
+    await s.click('#bkSave');
+    const t1 = await toastText(/Booking of/); await saved();
+    const k0b = await bkCell('#spList',E[0]);
+    ok(new RegExp('Booking of '+E[0]+': '+C.w2+', 2:30 PM\\.').test(t1) && same(k0b, C.w2+', 2:30 PM typed by Dispatcher Ana Change'), 'saved: the row shows the booking with who typed it, and the button says Change: ' + k0b);
+    ok(await s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no); return h.slice(37,40).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && v[h.indexOf('BOOKING AT')] instanceof Date && v[h.indexOf('BOOKING BY')]==='Dispatcher Ana'; }, E[0]),
+       'the tab SHIPMENTS keeps it in its three new last columns');
+    await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b231-shipments-no-budget-booking-column.png'});
+    // ---- changing it: the window opens with what was typed
+    await openBook('#spList',E[0]);
+    ok((await s.inputValue('#bkDay'))===C.d2 && (await s.inputValue('#bkTime'))==='14:30' && !!(await s.$('#bkOff')) && (await st('#bkSave'))==='Save the change', 'Change opens the window with the day and the time, and offers to take the booking off');
+    await s.fill('#bkDay',C.d3); await s.fill('#bkTime',''); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
+    ok(same(await bkCell('#spList',E[0]), C.w3+' typed by Dispatcher Ana Change'), 'a booking saved without a time shows the day only: ' + await bkCell('#spList',E[0]));
+    // ---- the Outgoing tab: a typed booking shows instead of it, taking it off brings it back
+    await sq(); await openBook('#spList',E[2]);
+    const note2 = await st('#bkNote');
+    ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\.$/.test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
+    await s.fill('#bkDay',C.d4); await s.fill('#bkTime','09:15'); await s.keyboard.press('Enter'); await toastText(/Booking of/); await saved();
+    ok(same(await bkCell('#spList',E[2]), C.w4+', 9:15 AM typed by Dispatcher Ana Change'), 'typed (Enter saves): the typed booking shows instead of the one of the tab: ' + await bkCell('#spList',E[2]));
+    await sq(); await openBook('#spList',E[2]);
+    ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\.$/.test(await st('#bkNote')), 'the window still says what the tab says');
+    await s.click('#bkOff'); ok(/Press again/.test(await st('#bkOff')), 'Take the booking off asks to be pressed twice');
+    await s.click('#bkOff'); const t2 = await toastText(/taken off/); await saved();
+    ok(/The typed booking of \S+ was taken off\. It shows the booking of the Outgoing tab again: Sep 7, 2:00 PM\./.test(t2) && /^Sep 7, 2:00 PM ?Outgoing tab ?Change$/.test(await bkCell('#spList',E[2])), 'taken off: the booking of the Outgoing tab shows again: ' + t2);
+    // ---- the Dispatch form gets the typed booking; a container that is sent keeps it, and With a tractor can change it
+    ok(await s.evaluate(([no,w])=>B.data.ship.list.find(q=>q.containerNo===no).booking===w, [E[0],C.w3]), 'the Dispatch form offers the container with the typed booking');
+    const sent = await s.evaluate((a)=>{ const x=B.data.ship.list.find(q=>q.containerNo===a.no); try { return boardCreateDispatch(B.token,{driver:'MARIO REYES',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'20',shipId:x.id}); } catch (e) { return { err:e.message }; } }, { no:E[0], TALA:C.TALA, MICT:C.MICT });
+    ok(sent && sent.ok && !sent.err, 'the container is sent to a driver: ' + (sent.err || sent.message || ''));
+    await sq(); await s.evaluate(async()=>{ go('ship'); await loadShip(true); }); await shipReady(2,1);
+    const asHead = await s.$$eval('#spAssigned th', ts=>ts.map(x=>x.textContent.trim()).join('|')), ka = await bkCell('#spAssigned',E[0]);
+    ok(asHead==='Container|Trip|Tractor|Booking date & time|Status|Assigned|' && same(ka, C.w3+' typed by Dispatcher Ana Change'), 'With a tractor shows the typed booking in its column, with Change: ' + ka);
+    await openBook('#spAssigned',E[0]); await s.fill('#bkTime','07:45'); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
+    ok(same(await bkCell('#spAssigned',E[0]), C.w3+', 7:45 AM typed by Dispatcher Ana Change'), 'a booking is changed after the trip was sent: ' + await bkCell('#spAssigned',E[0]));
+    await sq(); await s.evaluate(async()=>{ go('dispatch'); await load(false); }); await s.waitForFunction(()=>!loading);
+    const dRow = await s.evaluate(no=>{ const tr=[...document.querySelectorAll('#dispatchList tr')].find(r=>r.textContent.indexOf(no)>-1); return tr?tr.textContent.replace(/\s+/g,' '):''; }, E[0]);
+    ok(new RegExp('Booking date & time: '+C.w3+', 7:45 AM').test(dRow), 'the dispatched trip says the typed booking: ' + (dRow.match(/Booking date & time: [^·]{0,24}/)||[''])[0]);
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c87.close(); }
+  // ================= December 18 (step 88): no money on 2C Checker; LOW BALANCE when the e-wallet is short =================
+  console.log("— December 18 (step 88): 2C Checker shows no charges, even to an Admin; a container whose e-wallet is short is marked LOW BALANCE, no Date out");
+  { const c88 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c88);
+    await c88.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; });
+    const s = await c88.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html') + '?page=checker'); await s.waitForSelector('#loginView:not([hidden])');
+    const N = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true; WALLET_ON=true; BOOKING_STOP=true; CY_IN_LATEST_ONLY=false;
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']); U.appendRow(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']);
+      CacheService.getScriptCache().remove('2c_office_roles_v1');
+      const hr=officeLogin('hr1','test-pass-3').token, ck=officeLogin('checker1','test-pass-6').token, cl=boardClientLogin(hr,{action:'ADD',email:'wallet.client@example.com',client:'WALLET CLIENT'});
+      clientNewPassword('wallet.client@example.com',cl.temp,'WalletCl#2026');
+      const tok=brokerSignIn('wallet.client@example.com','WalletCl#2026','shipper').token;
+      let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; } const t='TRLU880001'; let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); const N=t+(sum%11%10);
+      shipperCyBook(tok,{containerNo:N,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+      boardCyRatesSet(hr,{'20':{FIRST:'1000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'},'40':{FIRST:'1500',STORAGE:'250',LOLO:'1200',CONTROL:'300',BOOKING:'250'}});
+      boardYardLift(ck,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
+      return N; });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    const m = await s.evaluate(()=>({ money: YD.data.money, inCard: document.getElementById('cyInCard').hidden, br: document.getElementById('cyBrCard').hidden, rates: document.getElementById('cyRatesCard').hidden, peso: /₱/.test(document.querySelector('[data-tab="yard"]').innerText) }));
+    ok(m.money===false && m.inCard && m.br && m.rates && !m.peso, 'an Admin (who handles money) on 2C Checker: no charges, no CY charges of the brokers, no rate matrix, no ₱ anywhere: ' + JSON.stringify(m));
+    await s.click('#cyDashCard [data-cyt="out"]'); await s.waitForSelector('#cyDash .cy-stop');
+    ok(/LOW BALANCE/.test(await s.textContent('#cyDash')) && /TRLU8800012/.test(await s.textContent('#cyDash')), 'Outgoing: the container is still listed, marked LOW BALANCE');
+    await s.click('#cyDash [data-cyk^="dout:"]'); await s.waitForFunction(()=>/Low balance/.test(document.getElementById('toasts').textContent));
+    ok(!(await s.$('#ydGo')) && !/₱/.test(await s.textContent('#toasts')), 'pressing it: "Low balance", no Date out form, no amount');
+    await s.screenshot({path:'shots/b228-checker-not-cleared.png'});
+    await s.evaluate(()=>{ boardWalletDeposit(officeLogin('hr1','test-pass-3').token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}); return loadCyard(); });
+    await s.waitForFunction(()=>YD.data && !YD.busy && !document.querySelector('#cyDash .cy-stop'));
+    ok(true, 'the office records a deposit under the client: the mark goes');
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c88.close(); }
+  // ================= December 18 (step 89): the live view of a container on the tracking page =================
+  console.log("— December 18 (step 89): a container under way opens a live map: trailer icon, road, minutes left, driver card");
+  { const c89 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c89);
+    await c89.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; window.__step89=true; });
+    const s = await c89.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const key = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; __props.OFFICE_PHONE='(02) 8123 4567'; propsStale_(); TRACK_ON=true; CONTAINER_PHOTO_REQUIRED=false; POD_REQUIRED=false;
+      const t=officeLogin('dispatch','test-pass-1').token; boardClientSave(t,{name:'LIVE FOODS INC.'});
+      const key=(boardClientTrack(t,'LIVE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+      ownSheet_(DEST_SHEET, DEST_HEADERS).appendRow(['MICT','https://www.google.com/maps/place/MICT/@14.6085,120.9580,15z','']);
+      db_().getSheetByName(DEST_SHEET).appendRow(['LIVE FOODS WAREHOUSE VALENZUELA','https://maps.google.com/?q=14.7003,120.9832','']);
+      // a stand-in for Google Maps: a road that bends, 26 minutes, 7.9 km
+      const road=[[14.6552,120.9741],[14.6589,120.9752],[14.6631,120.9760],[14.6668,120.9781],[14.6702,120.9790],[14.6745,120.9783],[14.6791,120.9789],[14.6830,120.9807],[14.6872,120.9815],[14.6911,120.9822],[14.6950,120.9828],[14.6985,120.9830],[14.7003,120.9832]];
+      window.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[].concat(...road),
+        newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>({ routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1560 }, distance:{ value:7900 }, end_location:{ lat:14.7003, lng:120.9832 } }] }] }) }; return o; } };
+      let tok=''; ['000000','secret2'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+      const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'LIVE FOODS WAREHOUSE VALENZUELA', containerNo:'MSKU8900016', size:'40', shippingLine:'MAERSK', client:'LIVE FOODS INC.'});
+      [['On The Way Pickup',14.62,120.97],['At Pickup',14.6085,120.958],['Container Out',14.6086,120.9581],['On The Way Drop',14.6552,120.9741]].forEach((x,i)=>recordStatus({token:tok, plate:'NBB 5678', status:x[0], qid:'lv89b'+i, lat:x[1], lon:x[2], dispatchId:dd.id, containerNo:'MSKU8900016', size:'40', sealNo:'SL890016', shippingLine:'MAERSK', forceContainer:true}));
+      return key; });
+    const t = await c89.newPage(), terrs=[];
+    t.on('pageerror', e=>terrs.push('PAGEERR '+e.message)); t.on('console', x=>{ if(x.type()==='error' && !/ERR_FAILED|net::/.test(x.text())) terrs.push(x.text()); });
+    await t.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await t.route(/openstreetmap|googleusercontent|drive\.google/, r=>r.abort());
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    const fs = require('fs'); fs.writeFileSync('tracktest89.html', await s.evaluate(k=>trackPage_(k), key));
+    await t.goto('file://' + path.resolve('tracktest89.html')); await t.waitForSelector('#list .c');
+    await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live .lv-truck', {timeout:15000}); await t.waitForSelector('#lvEta');
+    await t.waitForTimeout(700);
+    const lv = await t.evaluate(()=>({ head:document.getElementById('lvHead').textContent, eta:document.getElementById('lvEta').textContent, plate:(document.getElementById('lvPlate')||{}).textContent, drv:(document.getElementById('lvDriver')||{}).textContent,
+      pill:document.getElementById('lvPill').textContent, etaAt:(document.getElementById('lvEtaAt')||{}).textContent||'', tagEta:(document.querySelector('.lv-tag i')||{}).textContent||'', tag:(document.querySelector('.lv-tag')||{}).textContent, line:document.querySelectorAll('#lvMap path.leaflet-interactive').length, call:(document.getElementById('lvCall')||{}).href||'',
+      rot:(document.querySelector('.lv-truck')||{}).style.transform, svg:!!document.querySelector('.lv-truck svg rect'), side:!!document.querySelector('.lv-veh svg'), steps:document.querySelectorAll('#detSteps li').length, oldDlg:!!document.getElementById('det') }));
+    ok(lv.head==='Your container is on the way' && /^26\s*minETA \d{1,2}:\d\d [AP]M$/.test(lv.eta.trim()) && lv.etaAt===lv.tagEta && /^ETA /.test(lv.etaAt) && lv.plate==='NBB 5678' && /PEDRO SANTOS/.test(lv.drv) && /^Live/.test(lv.pill) && /Going to the destination/.test(lv.tag) && /LIVE FOODS WAREHOUSE VALENZUELA/.test(lv.tag),
+       'pressing a container on its way opens the live map: "Your container is on the way", 26 min, plate, driver, the tag at the destination: ' + JSON.stringify(lv));
+    ok(lv.line>=2 && lv.svg && lv.side && /rotate\(\d+deg\)/.test(lv.rot) && lv.steps===4 && !lv.oldDlg && /^tel:0281234567$/.test(lv.call), 'the road is drawn, the tractor is a trailer icon turned toward the road, a trailer on the card, the four updates under it, and the call button rings the office');
+    await t.screenshot({path:'shots/b229-tracking-live-map.png'});
+    await t.click('#lvMore'); await t.waitForTimeout(500); await t.screenshot({path:'shots/b230-tracking-live-updates.png'});
+    await t.click('#lvX'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'the arrow at the top closes the map');
+    await t.setViewportSize({width:1280,height:800}); await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
+    await t.screenshot({path:'shots/b231-tracking-live-desktop.png'}); await t.keyboard.press('Escape'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'Escape closes it too (computer screen: the card on the right)');
+    ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
+    await c89.close(); }
+  // ================= December 19 (step 92): a container at the port shows on the client's page from its gate pass on =================
+  console.log("— December 19 (step 92): the client's page lists a container at the port once its gate pass is released (GATE PASS); Shipments shows the pill");
+  { const c92 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:390,height:844}, timezoneId:'Asia/Manila' }); await clockBack(c92);
+    await c92.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step72=true; window.__step73=true; window.__step74=true; window.__step75=true; window.__step76=true; window.__step78=true; window.__step79=true; window.__step81=true; window.__step82=true; window.__step87=true; window.__step89=true; window.__step90=true; window.__step92=true; });
+    const s = await c92.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    const key = await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); TRACK_ON=true; TRACK_WAITING=true;
+      const t=officeLogin('dispatch','test-pass-1').token; boardClientSave(t,{name:'OCL'});
+      const key=(boardClientTrack(t,'OCL','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+      const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS), d0=new Date(); d0.setHours(0,0,0,0);
+      const add=(id,no,gp,cons,bl)=>{ const r=SHIP_HEADERS.map(()=> ''); const set=(k,v)=>{ r[SHC[k]]=v; };
+        set('ADDED AT',new Date()); set('SHIPMENT ID',id); set('KIND','LOADED'); set('CONTAINER NO.',no); set('SIZE','40'); set('SHIPPING LINE','SAMPLE LINE'); set('CONSIGNEE',cons); set('CLIENT','OCL');
+        set('STATUS','AVAILABLE'); set('FILE','Incoming sheet'); set('SOURCE','INCOMING'); set('PORT','MICT'); set('BROKER','KMC'); set('BL NO.',bl); set('ITEM','Sample goods'); set('WEIGHT','12,000.00'); set('GATE PASS',gp); sh.appendRow(r); };
+      add('SH-92-001','GPSU9200016',new Date(d0.getTime()-86400000),'Sample Consignee Inc.','GBL92001');
+      add('SH-92-002','GPSU9200021','','Waiting Consignee Corp.','GBL92002');
+      add('SH-92-003','GPSU9200037',d0,'Another Consignee Inc.','GBL92003');
+      return key; });
+    const t = await c92.newPage(), terrs=[];
+    t.on('pageerror', e=>terrs.push('PAGEERR '+e.message)); t.on('console', x=>{ if(x.type()==='error' && !/ERR_FAILED|net::/.test(x.text())) terrs.push(x.text()); });
+    await t.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await t.route(/openstreetmap|googleusercontent|drive\.google/, r=>r.abort());
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    const fs = require('fs'); fs.writeFileSync('tracktest92.html', await s.evaluate(k=>trackPage_(k), key));
+    await t.goto('file://' + path.resolve('tracktest92.html')); await t.waitForSelector('#list .c');
+    const cl = await t.evaluate(()=>({ nos:[...document.querySelectorAll('#list button.no')].map(x=>x.textContent), pills:[...document.querySelectorAll('#list .pill')].map(x=>x.textContent),
+      words:[...document.querySelectorAll('#list .w')].map(x=>x.textContent), tile:[...document.querySelectorAll('#tiles button')].map(x=>x.textContent).join('|') }));
+    ok(cl.nos.indexOf('GPSU9200016')>-1 && cl.nos.indexOf('GPSU9200037')>-1 && cl.nos.indexOf('GPSU9200021')<0 && cl.pills.filter(x=>x==='GATE PASS').length===2 && cl.words.some(w=>/^Gate pass released .* · at MICT\b.*, waiting for its trip$/.test(w)) && /2Gate pass/.test(cl.tile),
+       'the client\'s page lists the two containers with a gate pass, marked GATE PASS, with the Gate pass tile; the one without a gate pass is not there: ' + JSON.stringify(cl));
+    await t.screenshot({path:'shots/b233-client-gate-pass.png'});
+    await t.click('#list button.no:has-text("GPSU9200016")'); await t.waitForSelector('#det');
+    const dt = await t.textContent('#det'); ok(/Gate pass/.test(dt) && /GBL92001/.test(dt) && /Gate pass released/.test(await t.textContent('#detSteps')), 'its details show the gate pass day, the BL no. and "Gate pass released" in the updates');
+    await t.screenshot({path:'shots/b234-client-gate-pass-details.png'}); await t.click('#detX');
+    // the board: Shipments shows the pill
+    await s.setViewportSize({width:1280,height:800});
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForTimeout(300);
+    if(!(await s.evaluate(()=>document.body.classList.contains('menu-open')))) await s.click('#menuBtn'); await s.click('#nav button[data-go="ship"]'); await s.waitForTimeout(300);
+    await s.waitForFunction(()=>SP.data && !SP.busy && !loading);
+    const gp = await s.evaluate(()=>[...document.querySelectorAll('#spList .sp-gp')].map(x=>x.textContent));
+    ok(gp.length===2 && gp.every(x=>/^GATE PASS [A-Z][a-z]{2} \d{1,2}$/.test(x)), 'Shipments shows GATE PASS and the day on the two containers that have it: ' + JSON.stringify(gp));
+    await s.locator('#spList tr', { hasText:'GPSU9200016' }).scrollIntoViewIfNeeded(); await s.screenshot({path:'shots/b235-shipments-gate-pass.png'});
+    ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
+    await c92.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

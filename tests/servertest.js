@@ -13,6 +13,7 @@ global.window=global;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
 const tab=n=>__DB.getSheetByName(n), rows=n=>tab(n)?tab(n).rows:[];
@@ -30,6 +31,10 @@ DISPATCH_CHAT=false;      // the older sections count the chat messages they sen
 ok(TRIP_QUEUE===true && NEXT_TRIP_SHOWS==='TALA' && getInitialAppData().queue===true,'as delivered: one trip at a time, and the next trip shows when the driver is free, on the way to Tala or at Tala');
 TRIP_QUEUE=false;      // the older sections send several trips to a driver and read them all; the section at the end turns it on again
 ok(EIR_CONFIRM_ON===true && EIR_PAY_HOLD===true && EIR_CONFIRM_START==='' && EIR_CONFIRM_TYPES.length===0 && INCOMING_WRITE_WHEN==='CONFIRMED','as delivered: dispatch confirms every finished trip with a container when its EIR is received, the pay waits for it, and the dates go into the Incoming sheet after it');
+ok(INCOMING_SHEET_ID==='1PEZgvpGOinbV3H9cNywZaeaWMtW3Fvn8BuDWmpYtJxs' && INCOMING_WRITE==='ALL' && INCOMING_TRUCKING.length===0 && INCOMING_CLIENT==='OCL' && INCOMING_MAX_ROWS===1500 &&
+   OCL_COPY_ON===true && OCL_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && OCL_TRUCKING.join()==='2C' && OCL_MAX_ROWS===800,
+  'as delivered (update 91): the Incoming sheet is the office\'s own again, written by the portal, and OCL\'s "2c Copy Dispatch" (rows trucked by 2C, the last 800) is copied into it');
+INCOMING_WRITE='ALL'; INCOMING_CLIENT='';      // the older sections test the office's own sheet, which the portal writes into; the section "step 90" at the end turns OCL on
 EIR_CONFIRM_ON=false;      // the older sections pay a trip as soon as it is finished; the section at the end turns the confirmation on again
 ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS===14,'as delivered: a driver confirms in the app how much of a trip budget from Disbursements was received');
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
@@ -71,7 +76,7 @@ SHIP_BUDGET_PREFILL=false;      // the older sections were written with the trip
 ok(BROKER_OWN_PASSWORD===true && PW_CHANGE_EMAIL===true && PORTAL_TEAM===true && PORTAL_TEAM_MAX===20 && SHIPPER_WAREHOUSES===true && WH_MAX===30 && DLV_KEEP_DAYS===60 && TRACK_WAITING===true &&
    ACCT_MAIL_TEMP===true && TRACK_TAB_CONTAINERS===false && APP_LINKS_GITHUB===true && USER_SCREENS===true,
   'as delivered (December 14, step 73): 2C Broker keeps its own passwords, an email after a password is chosen, users of the accounts, the warehouses of a shipper, the containers waiting at the port on the pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens each office account may open');
-BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
+BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
 OLD_APP_WARN=false; POR_EIR_PROOFS=false; PLAN_DETAILS_LOCKED=false; SEAL_NO_REQUIRED=false; BUDGET_ASK_AT_START=false; BUDGET_LOCKED=false; PLACE_SHORT=false;      // the older sections were written without them; the section of December 10 at the end turns them on again
 const mp=tab('MANPOWER'), pwc=mp.rows[0].indexOf('PORTAL PASSWORD');
 ok(pwc>19,'PORTAL PASSWORD column added after the admin columns ('+pwc+')');
@@ -3012,7 +3017,7 @@ console.log('— the Incoming sheet: the source of the incoming loaded container
   ok(a4 && a4.storageLate===true && a5 && a5.pickup==='' && a5.needPort===true && a5.port==='X', 'a storage validity that has passed is marked; a port the portal does not know (X) is left for the dispatcher to choose');
   { const inc5=v.available.filter(q=>q.source==='INCOMING').map(q=>q.containerNo);
     ok(inc5.length===5 && inc5[0]===I4 && inc5[1]===I1 && v.counts.INCOMING===5, 'the one whose storage ends first comes first: '+inc5.map(n=>n.slice(-3)).join(', ')); }
-  ok(shipRow(I1)[SH('SOURCE')]==='INCOMING' && shipRow(I1)[SH('KIND')]==='LOADED' && shipRow(I1)[SH('STORAGE VALIDITY')] instanceof Date && shipRow(I1)[SH('FILE')]==='Incoming sheet' && SH('YARD AT')===rows('SHIPMENTS')[0].length-6 && SH('OVERSTAYING')===rows('SHIPMENTS')[0].length-5 && rows('SHIPMENTS')[0].slice(-4).join()==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT',
+  ok(shipRow(I1)[SH('SOURCE')]==='INCOMING' && shipRow(I1)[SH('KIND')]==='LOADED' && shipRow(I1)[SH('STORAGE VALIDITY')] instanceof Date && shipRow(I1)[SH('FILE')]==='Incoming sheet' && SH('YARD AT')===SH('TRIP BUDGET')-2 && SH('OVERSTAYING')===SH('TRIP BUDGET')-1 && rows('SHIPMENTS')[0].slice(SH('TRIP BUDGET'),SH('TRIP BUDGET')+4).join()==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT',
      'the SHIPMENTS tab holds them with their source; its new columns are at the end, before the four of the trip budget');
   ok(snap()===before && inc.rows[0].length===14 && inc.maxCols===15 && v.incoming.wrote===0, 'reading changes nothing in the sheet: no column is added while the portal has nothing to say');
   ok(v.incoming.skipped.length===1 && v.incoming.skipped[0].row===8 && /not a container number/.test(v.incoming.skipped[0].why), 'a row that is not a container (TOTAL) is skipped, and the screen says which row');
@@ -5616,7 +5621,7 @@ console.log('— Movements sheet, a set for each kind of trip: headings in row 3
   boardShipmentsUpload(adm.token,{rows:[{kind:'EMPTY',containerNo:Y1,size:'40',line:'Sample Line A',dest:'MIP',client:'OCL',lct:'2026-12-03 17:00'},{kind:'EMPTY',containerNo:Y2,size:'20',line:'Sample Line B',dest:'ATI',client:'OCL',lct:'2099-01-05 09:00'},
     {kind:'EMPTY',containerNo:Y3,size:'20',line:'Sample Line B',dest:'ATI',client:'OCL',lct:'2099-01-05 09:00'}],kinds:['EMPTY','LOADED'],file:'sets.xlsx',reportOf:'Dec 8',sync:false});
   const SHn=n=>rows('SHIPMENTS')[0].indexOf(n), av=()=>boardShipments(adm.token).available, sid=no=>av().find(x=>x.containerNo===no).id;
-  ok(SHn('OVERSTAYING')===rows('SHIPMENTS')[0].length-5 && SHIP_HEADERS.length===37 && rows('SHIPMENTS').find(x=>x[SHn('CONTAINER NO.')]===I1)[SHn('OVERSTAYING')] instanceof Date && av().find(x=>x.containerNo===I1).overstay===fmt_(day(7),'MMM d') && av().find(x=>x.containerNo===Y1).overstay==='',
+  ok(SHn('OVERSTAYING')===SHn('TRIP BUDGET')-1 && SHIP_HEADERS.length>=40 && rows('SHIPMENTS').find(x=>x[SHn('CONTAINER NO.')]===I1)[SHn('OVERSTAYING')] instanceof Date && av().find(x=>x.containerNo===I1).overstay===fmt_(day(7),'MMM d') && av().find(x=>x.containerNo===Y1).overstay==='',
      'the column Overstaying of the Incoming sheet is read and kept with its container: SHIPMENTS has the column OVERSTAYING, the last one before the four of the trip budget');
   const dIn=boardCreateDispatch(adm.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'PORT_TALA',pickup:MICT,drop:TALA,containerNo:I1,size:'40',shipId:sid(I1)});
   const dOut=boardCreateDispatch(adm.token,{plate:'NBB 5678',work:'HUSTLING',tripType:'TALA_PORT',pickup:TALA,drop:ATI,containerNo:Y2,containerNo2:Y3,size:'2X20FT',shipId:sid(Y2),shipId2:sid(Y3)});
@@ -6657,7 +6662,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
   ok(rows('SHIPMENTS').slice(1).every(y=>!y[SHIP_HEADERS.indexOf('TRIP BUDGET')]) && !rows('BOARD LOG').slice(-3).some(y=>/TRIP BUDGET/.test(y.join('|'))), '(none of these set a budget)');
   let r=boardShipBudget(en.token,{ids:['SB-E1'],budget:'3,500',fixed:'1200'});
   ok(r.ok && r.n===1 && r.budget===3500 && r.fixed===1200 && r.message==='Trip budget set: ₱3,500.00, of which ₱1,200.00 fixed expenses. '+E1+' is tagged BUDGETED.' &&
-     rows('SHIPMENTS')[0].slice(-4).join()==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT' && srow(E1)[SH('TRIP BUDGET')]===3500 && srow(E1)[SH('FIXED EXPENSES')]===1200 && srow(E1)[SH('BUDGET BY')]==='Encoder Eva' && srow(E1)[SH('BUDGET AT')] instanceof Date,
+     rows('SHIPMENTS')[0].slice(SH('TRIP BUDGET'),SH('TRIP BUDGET')+4).join()==='TRIP BUDGET,FIXED EXPENSES,BUDGET BY,BUDGET AT' && srow(E1)[SH('TRIP BUDGET')]===3500 && srow(E1)[SH('FIXED EXPENSES')]===1200 && srow(E1)[SH('BUDGET BY')]==='Encoder Eva' && srow(E1)[SH('BUDGET AT')] instanceof Date,
      'the encoder sets the trip budget with its fixed expenses: SHIPMENTS gets four last columns, and the container is tagged: '+r.message);
   let x=one(E1);
   ok(x.budget===3500 && x.fixed===1200 && x.budgetBy==='Encoder Eva' && /^[A-Z][a-z]{2} \d+, \d+:\d\d [AP]M$/.test(x.budgetAt) && av().counts.BUDGETED===1 && av().counts.NOBUDGET===6 && one(E2).budget==='',
@@ -8418,6 +8423,23 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   shipperSetDelivery(tok,W1,'');
   fresh(); d=brokerTrackData(tok,'shipper');
   ok(by(W1).dlv===null && !(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto), 'and "No warehouse for now" takes it off');
+  // ---- update 89 (December 19): the client sets the delivery date and time with the warehouse
+  { const iso=dd=>{ const x=new Date(); x.setDate(x.getDate()+dd); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }, mm=dd=>{ const x=new Date(); x.setDate(x.getDate()+dd); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getMonth()]+' '+x.getDate(); };
+    ok(SHIPPER_DELIVERY_TIME===true && DLV_AHEAD_DAYS===60 && DLV_HEADERS[9]==='DELIVER ON', 'update 89: delivered with the delivery date and time on (column DELIVER ON)');
+    let r=shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'14:30'}); fresh(); d=brokerTrackData(tok,'shipper');
+    const row=rows('DELIVERY ADDRESSES').filter(x=>x[1]===W1).slice(-1)[0];
+    ok(r.ok && r.message===W1+' is delivered to Main warehouse, on '+mm(2)+', 2:30 PM.' && by(W1).dlv.on===mm(2)+', 2:30 PM' && by(W1).dlv.onDay===iso(2) && by(W1).dlv.onTime==='14:30' && row[9] instanceof Date && rows('DELIVERY ADDRESSES')[0][9]==='DELIVER ON',
+       'the client chooses the warehouse and the delivery date and time: saved in DELIVER ON, on its page: '+r.message);
+    const a2=boardShipments(adm.token).available.find(x=>x.containerNo===W1);
+    ok(/^Main warehouse · .* · deliver on \w{3} \d+, 2:30 PM$/.test(a2.dto) && shipOffer_(master_(), dispatchList_(), null).list.find(x=>x.containerNo===W1).dto===a2.dto, 'Shipments and the Dispatch form read it with the address: '+a2.dto);
+    shipperSetDelivery(tok,W3,idMain,{day:iso(1),time:''}); ok(/· deliver on \w{3} \d+$/.test(tripDto_(dispatchById_('DW3'),{})), 'the time may be left out (only the day), and the driver\'s card has it too: '+tripDto_(dispatchById_('DW3'),{}));
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(-1),time:'09:00'}), /delivery date has passed/, 'not a day that has passed');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(61),time:''}), /within 60 days/, 'nor more than 60 days ahead');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:'',time:'09:00'}), /Choose the delivery date/, 'a time needs a day');
+    throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(1),time:'25:00'}), /hours and minutes/, 'and a real time');
+    SHIPPER_DELIVERY_TIME=false; shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'10:00'}); fresh(); d=brokerTrackData(tok,'shipper');
+    ok(by(W1).dlv.on==='' && !/deliver on/.test(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto) && trackPage_('', 'shipper').indexOf('DTIME=false')>0, 'SHIPPER_DELIVERY_TIME = false: the warehouse only, as before');
+    SHIPPER_DELIVERY_TIME=true; shipperSetDelivery(tok,W1,''); shipperSetDelivery(tok,W3,''); fresh(); d=brokerTrackData(tok,'shipper'); }
   SHIPPER_WAREHOUSES=false; fresh();
   ok(!('dlv' in brokerTrackData(tok,'shipper').list[0]) && doGet({parameter:{page:'track',as:'shipper'}}).getContent().indexOf('data-s="w"')<0, 'SHIPPER_WAREHOUSES = false: no Warehouses tab and no address');
   SHIPPER_WAREHOUSES=true; TRACK_WAITING=false; fresh();
@@ -9508,7 +9530,7 @@ console.log('— December 18 (step 86): the 2C Checker link on the Users screen'
 { const K={ on:CY_ON, us:USERS_ON }; CY_ON=true; USERS_ON=true; delete __cache['2c_office_roles_v1'];
   const adm=officeLogin('dispatch','test-pass-1');
   const u=boardUsers(adm.token), ck=u.office.find(x=>x.user==='checker1'), dp=u.office.find(x=>x.user==='dispatch');
-  ok(APP_BUILD===86 && APP_CHANGES[0].v===86 && /(\/checker\/|page=checker)$/.test(u.links.checker) && ck && ck.app==='checker' && dp.app==='board',
+  ok(APP_BUILD>=86 && APP_CHANGES.some(c=>c.v===86) && /(\/checker\/|page=checker)$/.test(u.links.checker) && ck && ck.app==='checker' && dp.app==='board',
      'Users: the links include 2C Checker; the Checker account is marked for 2C Checker, dispatch for the board: ' + u.links.checker);
   const n=__mail.length, r=boardUserSendLink(adm.token,{kind:'office',id:'checker1',email:'carlo.checker@example.com'}), m=__mail[n];
   ok(r.ok && r.what==='2C Checker' && m && m.to==='carlo.checker@example.com' && m.subj==='2C Checker: your link' && m.body.indexOf('\n'+u.links.checker+'\n')>-1 && m.body.indexOf('board/')<0 && !/test-pass/.test(m.body),
@@ -9516,6 +9538,353 @@ console.log('— December 18 (step 86): the 2C Checker link on the Users screen'
   CHECKER_APP=false;
   ok(!boardUsers(adm.token).links.checker && boardUsers(adm.token).office.find(x=>x.user==='checker1').app==='board', 'CHECKER_APP = false: no 2C Checker link, the checker gets the board as before');
   CHECKER_APP=true; CY_ON=K.on; USERS_ON=K.us; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 18 (step 87): Shipments has no Trip budget column while the rate matrix gives the budget; the booking date & time is typed on Shipments');
+{ const K87={ col:SHIP_BUDGET_COLUMN, ed:SHIP_BOOKING_EDIT, pre:SHIP_BUDGET_PREFILL, on:SHIP_BUDGET_ON, out:outOf_ };
+  ok(APP_BUILD>=87 && APP_CHANGES.some(c=>c.v===87) && SHIP_BUDGET_COLUMN===false && SHIP_BOOKING_EDIT===true && SHIP_BOOKING_BACK_DAYS===60 && SHIP_BOOKING_AHEAD_DAYS===366 &&
+     SHIP_HEADERS.slice(37,40).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && SHIP_HEADERS.length>=40,
+     'as delivered: version 87, no Trip budget column on Shipments while the rate matrix gives the budget, the booking date & time is typed there (three new last columns of SHIPMENTS)');
+  const hadEn=tab('USERNAME').rows.some(r=>r[0]==='encoder1');
+  if(!hadEn){ tab('USERNAME').rows.push(['encoder1','test-pass-5','Encoder','','owner@example.com','Encoder Eva','','']); delete __cache['2c_office_roles_v1']; }
+  const adm=officeLogin('dispatch','test-pass-1'), pl=officeLogin('planner1','test-pass-2'), en=officeLogin('encoder1','test-pass-5'), gd=officeLogin('guard1','test-pass-4');
+  SHIP_BUDGET_ON=true; SHIP_BUDGET_PREFILL=true;
+  // a SHIPMENTS tab of the version before (it ends at BUDGET AT) with made-up containers: two empties that wait, one sent, one long done
+  const ST=tab('SHIPMENTS'), keep={ rows:ST.rows, max:ST.maxCols }, OLD=SHC['BUDGET AT']+1, B1='BKGU8700011', B2='BKGU8700022', B3='BKGU8700033', B4='BKGU8700044';
+  const sp=(id,no,x)=>{ const v=new Array(OLD).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40';
+    v[SHC['STATUS']]='AVAILABLE'; v[SHC['DESTINATION']]='MICT'; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; Object.keys(x||{}).forEach(k=>{ v[SHC[k]]=x[k]; }); return v; };
+  ST.rows=[SHIP_HEADERS.slice(0,OLD), sp('SK-1',B1), sp('SK-2',B2),
+    sp('SK-3',B3,{'STATUS':'ASSIGNED','PLATE':'NBB 5678','DRIVER':'PEDRO SANTOS','ASSIGNED AT':new Date(Date.now()-3600000)}),
+    sp('SK-4',B4,{'STATUS':'ASSIGNED','PLATE':'NBB 5678','DRIVER':'PEDRO SANTOS','ASSIGNED AT':new Date(Date.now()-20*86400000)})]; ST.maxCols=OLD;
+  const view=()=>boardShipments(adm.token), av=no=>view().available.find(x=>x.containerNo===no), as=no=>view().assigned.find(x=>x.containerNo===no), cell=(no,h)=>ST.rows.find(r=>r[SHC['CONTAINER NO.']]===no)[SHC[h]];
+  const dayIn=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd'), words=(n,t)=>fmt_(new Date(Date.now()+n*86400000),'MMM d')+(t?', '+t:'');
+  let v=view();
+  ok(v.budget.on===true && v.budget.prefill===true && v.budget.column===false && v.bookingEdit===true && av(B1).booking===undefined && !av(B1).bookingTyped && !!as(B3) && !as(B4),
+     'Shipments is told: no Trip budget column, the booking is typed here; a tab of the version before has no booking for any container');
+  SHIP_BUDGET_COLUMN=true; ok(view().budget.column===true, 'SHIP_BUDGET_COLUMN = true puts the column back'); SHIP_BUDGET_COLUMN=false;
+  SHIP_BUDGET_PREFILL=false; ok(view().budget.column===true, 'while the encoder sets the budget on Shipments (SHIP_BUDGET_PREFILL false) the column stays: it is set there'); SHIP_BUDGET_PREFILL=true;
+
+  // ---- who may type it, and what is refused
+  throws(()=>boardShipBooking('nope',{id:'SK-1',day:dayIn(2)}),/Session expired/,'no log-in, no booking');
+  throws(()=>boardShipBooking(gd.token,{id:'SK-1',day:dayIn(2)}),/cannot do this/,'an account that neither dispatches nor sets budgets cannot type a booking');
+  throws(()=>boardShipBooking(pl.token,{day:dayIn(2)}),/^Choose the container\.$/,'the container is needed');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:'',time:'14:30'}),/^Choose the booking date\.$/,'the date is needed');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:'next week'}),/^Choose the booking date\.$/,'a date typed as words is not taken');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:dayIn(2),time:'25:00'}),/^Type the booking time as hours and minutes, or leave it empty\.$/,'a time that is none is refused');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:'2027-02-31'}),/does not exist/,'February 31 is refused');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:dayIn(-90)}),/more than 60 days ago/,'a day far back is taken for a typing mistake');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-1',day:dayIn(500)}),/more than a year from now/,'and so is a day far ahead');
+  throws(()=>boardShipBooking(pl.token,{id:'NOPE',day:dayIn(2)}),/no longer on the list/,'a container that is not on the list is refused');
+  throws(()=>boardShipBooking(pl.token,{id:'SK-4',day:dayIn(2)}),new RegExp('^'+B4+' is already done'),'and so is one that is done');
+  ok(ST.rows[0].length===OLD && ST.maxCols===OLD && rows('BOARD LOG').slice(-1)[0][2]!=='BOOKING SET', 'nothing was written by any of these');
+
+  // ---- a dispatcher types the date and the time
+  let r=boardShipBooking(pl.token,{id:'SK-1',day:dayIn(2),time:'14:30'});
+  ok(r.ok && r.booking===words(2,'2:30 PM') && r.message==='Booking of '+B1+': '+words(2,'2:30 PM')+'.' && ST.rows[0].join()===SHIP_HEADERS.join() && cell(B1,'BOOKING AT') instanceof Date &&
+     fmt_(cell(B1,'BOOKING AT'),'yyyy-MM-dd HH:mm')===dayIn(2)+' 14:30' && cell(B1,'BOOKING BY')===pl.name && cell(B1,'BOOKING SET AT') instanceof Date && cell(B1,'UPDATED AT') instanceof Date,
+     'saved in the three new last columns of SHIPMENTS, which the tab gets by itself: '+r.message);
+  const lg=rows('BOARD LOG').slice(-1)[0];
+  ok(lg[1]===pl.name && lg[2]==='BOOKING SET' && lg[3]===B1+' · '+words(2,'2:30 PM'), 'the board log has it: '+lg.slice(1,4).join(' | '));
+  let x=av(B1);
+  ok(x.booking===words(2,'2:30 PM') && x.bookingTyped===true && x.bookingBy===pl.name && x.bookingDay===dayIn(2) && x.bookingTime==='14:30' && x.bookingTab==='' && av(B2).booking===undefined,
+     'Shipments shows it on that container, as typed, with who typed it; the form opens with its day and time');
+  // ---- the encoder types a day without a time; a change says what it was
+  r=boardShipBooking(en.token,{id:'SK-2',day:dayIn(5),time:''});
+  x=av(B2);
+  ok(r.booking===words(5) && x.booking===words(5) && x.bookingTime==='' && x.bookingDay===dayIn(5) && x.bookingBy==='Encoder Eva', 'the encoder may type it too; a booking without a time shows the day only: '+r.message);
+  r=boardShipBooking(pl.token,{id:'SK-2',day:dayIn(6),time:'8:05'});
+  ok(r.booking===words(6,'8:05 AM') && av(B2).bookingTime==='08:05' && rows('BOARD LOG').slice(-1)[0][3]===B2+' · '+words(6,'8:05 AM')+' (was '+words(5)+')', 'a change replaces it, and the log says what it was: '+rows('BOARD LOG').slice(-1)[0][3]);
+  // ---- a container that is already with a tractor
+  r=boardShipBooking(pl.token,{id:'SK-3',day:dayIn(1),time:'06:00'});
+  ok(as(B3).booking===words(1,'6:00 AM') && as(B3).bookingTyped===true && as(B3).bookingDay===dayIn(1), 'a container that is with a tractor takes a booking too (With a tractor shows it)');
+  // ---- everywhere the booking shows: the Dispatch form, the dispatched trip, the checker's list
+  const bd=boardData(adm.token), off=no=>bd.ship.list.find(q=>q.containerNo===no);
+  ok(off(B1).booking===words(2,'2:30 PM') && off(B2).booking===words(6,'8:05 AM'), 'the Dispatch form offers the containers with the typed booking');
+  ok(dispatchCargo_({tripType:'TALA_PORT',containerNo:B2,size:'40'}, shipRows_().filter(q=>q.containerNo===B2))[0].booking===words(6,'8:05 AM') &&
+     dispatchCargo_({tripType:'TALA_PORT',containerNo:'TYPD1234567',size:'40'}, [])[0].booking===undefined, 'a dispatched trip says the typed booking of its container; a number typed by hand has none');
+  const wq=ydWhoseFn_().shipOf(B1);
+  ok(wq && wq.id==='SK-1' && shipBooking_(wq)===words(2,'2:30 PM') && ydWhoseFn_().shipOf('NONE0000000')===null, 'the checker\'s Outgoing list finds the typed booking by the container number');
+  // ---- the Outgoing tab of the Movements sheet: the typed booking comes first, taking it off brings the tab back
+  outOf_=no=>normKey_(no)===B1?{ row:9, days:4, booking:'Sep 7, 2:00 PM' }:normKey_(no)===B4?null:K87.out(no);
+  x=av(B1);
+  ok(x.booking===words(2,'2:30 PM') && x.bookingTab==='Sep 7, 2:00 PM' && x.daysStored===4 && x.bookingTyped===true, 'the Outgoing tab says another booking: the typed one shows, the days stored still come from the tab, and the form can say what the tab says');
+  r=boardShipBooking(pl.token,{id:'SK-1',clear:true});
+  x=av(B1);
+  ok(r.booking==='Sep 7, 2:00 PM' && /^The typed booking of BKGU8700011 was taken off\. It shows the booking of the Outgoing tab again: Sep 7, 2:00 PM\.$/.test(r.message) && cell(B1,'BOOKING AT')==='' && cell(B1,'BOOKING BY')==='' &&
+     x.booking==='Sep 7, 2:00 PM' && !x.bookingTyped && x.bookingDay===undefined && rows('BOARD LOG').slice(-1)[0][2]==='BOOKING TAKEN OFF',
+     'taken off: the booking of the Outgoing tab shows again: '+r.message);
+  const nLog=rows('BOARD LOG').length;
+  r=boardShipBooking(pl.token,{id:'SK-1',clear:true});
+  ok(r.ok && r.message===B1+' has no typed booking to take off.' && rows('BOARD LOG').length===nLog, 'taking off where nothing is typed changes nothing');
+  outOf_=K87.out;
+  // ---- a booking typed into the tab by hand, and the off switch
+  ok(shipBookCell_('2026-12-20 14:30') instanceof Date && fmt_(shipBookCell_('2026-12-20 14:30'),'MMM d, h:mm a')==='Dec 20, 2:30 PM' && shipBookCell_('soon')==='' && shipBookCell_('')==='' && shipBookCell_(undefined)==='',
+     'a cell typed by hand as 2026-12-20 14:30 counts; words, an empty cell and a tab of the version before do not');
+  SHIP_BOOKING_EDIT=false;
+  throws(()=>boardShipBooking(pl.token,{id:'SK-2',day:dayIn(2)}),/SHIP_BOOKING_EDIT/,'SHIP_BOOKING_EDIT = false: nothing is typed');
+  ok(view().bookingEdit===false && av(B2).booking===undefined && !av(B2).bookingTyped && boardData(adm.token).ship.list.find(q=>q.containerNo===B2).booking===undefined, 'and a booking typed before is not shown: only the Outgoing tab counts, as before');
+  SHIP_BOOKING_EDIT=K87.ed; SHIP_BUDGET_COLUMN=K87.col; SHIP_BUDGET_PREFILL=K87.pre; SHIP_BUDGET_ON=K87.on; outOf_=K87.out;
+  ST.rows=keep.rows; ST.maxCols=Math.max(keep.max, SHIP_HEADERS.length);
+  if(ST.rows[0].length<SHIP_HEADERS.length) ST.rows[0]=SHIP_HEADERS.slice();
+  if(!hadEn){ const U=tab('USERNAME'); U.rows.splice(U.rows.findIndex(q=>q[0]==='encoder1'),1); delete __cache['2c_office_roles_v1']; }
+}
+console.log('— December 18 (step 88): no charges on 2C Checker; no Date out while the e-wallet is short');
+{ const K={ on:CY_ON, cl:CLIENT_LOGIN, tr:TRACK_ON, w:WALLET_ON, bs:BOOKING_STOP }; CY_ON=true; CLIENT_LOGIN=true; TRACK_ON=true; WALLET_ON=true; BOOKING_STOP=true; delete __cache['2c_office_roles_v1'];
+  const U=tab('USERNAME'); if(!U.rows.some(x=>x[0]==='checker1')) U.rows.push(['checker1','test-pass-6','Checker','','owner@example.com','Checker Carlo','','']);
+  if(!U.rows.some(x=>x[0]==='hr1')) U.rows.push(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); delete __cache['2c_office_roles_v1'];
+  const adm=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), ck=officeLogin('checker1','test-pass-6');
+  const a=boardYard(adm.token), c=boardYard(adm.token,{checker:true});
+  ok(APP_BUILD>=88 && APP_CHANGES.some(x=>x.v===88) && a.money===true && c.money===false && !c.brokers && !c.rates && c.inYard.every(x=>x.charges===undefined) && c.out.every(x=>x.charges===undefined),
+     'an Admin on the board sees the charges; the same account on 2C Checker gets none (no charges, brokers or rates)');
+  CHECKER_APP=false; ok(boardYard(adm.token,{checker:true}).money===true, 'CHECKER_APP = false: the money as before'); CHECKER_APP=true;
+  // a client with no broker books its container, it comes in, the CY rates count
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; }
+    let sum=0; for(let i=0;i<10;i++) sum+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(sum%11%10); };
+  let cl; try { cl=boardClientLogin(hr.token,{action:'ADD',email:'wallet.client@example.com',client:'WALLET CLIENT'}); clientNewPassword('wallet.client@example.com',cl.temp,'WalletCl#2026'); } catch(e) {}
+  const tok=brokerSignIn('wallet.client@example.com','WalletCl#2026','shipper').token, N=cno('TRLU',880001);
+  shipperCyBook(tok,{containerNo:N,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+  boardCyRatesSet(hr.token,{'20':{FIRST:'1000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'},'40':{FIRST:'1500',STORAGE:'250',LOLO:'1200',CONTROL:'300',BOOKING:'250'}});
+  boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
+  const row=ydRows_().filter(x=>x.containerNo===N).slice(-1)[0], y=boardYard(ck.token), e=y.inYard.find(x=>x.containerNo===N);
+  const PL=y.plates[0].plate; 
+  ok(row.client==='WALLET CLIENT' && !row.broker && ydPayer_(row)==='WALLET CLIENT' && e.stopped===true && e.charges===undefined && y.outWallet===true,
+     'a container of a client without a broker: the client pays; nothing in its e-wallet, so it is marked, without amounts');
+  throws(()=>boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL}), /^(?!.*₱).*Low balance: the e-wallet of WALLET CLIENT does not cover the CY charges/, 'the checker\'s Date out is refused, and the checker reads no amount');
+  throws(()=>boardYardLift(adm.token,{kind:'OUT',dash:true,id:row.id,plate:PL}), /Low balance.*balance ₱0\.00, charges ₱/, 'an Admin reads the balance and the charges');
+  ok(ydRows_().find(x=>x.id===row.id).status==='IN', 'nothing was written: still in the yard');
+  ok(boardWalletDeposit(hr.token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}).ok && !boardYard(ck.token).inYard.find(x=>x.containerNo===N).stopped, 'the office records a deposit under the client: cleared');
+  const r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL});
+  ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
+  OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
+  CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
+}
+console.log('— December 18 (step 89): the live view of a container on the tracking page');
+{ const K={ tr:TRACK_ON, lv:TRACK_LIVE, dr:TRACK_SHOW_DRIVER, rt:TRACK_ROUTE, pl:TRACK_SHOW_PLATE, cp:CONTAINER_PHOTO_REQUIRED }; TRACK_ON=true; CONTAINER_PHOTO_REQUIRED=false;
+  ok(APP_BUILD>=89 && APP_CHANGES.some(x=>x.v===89) && TRACK_LIVE===true && TRACK_SHOW_DRIVER===true && TRACK_ROUTE===true && TRACK_LIVE_SECONDS===30 && TRACK_LIVE_STALE_MINUTES===30, 'delivered with the live view on, the driver on the card and the road from Google Maps');
+  const t=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token, clr=()=>Object.keys(__cache).forEach(k=>{ if(/^track_|^2c_live_|^2c_route_/.test(k)) delete __cache[k]; });
+  boardClientSave(t,{name:'LIVE FOODS INC.'}); boardClientSave(t,{name:'OTHER LIVE CORP'});
+  const key=(boardClientTrack(hr,'LIVE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1], key2=(boardClientTrack(hr,'OTHER LIVE CORP','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'); D.rows.push(['MICT','https://www.google.com/maps/place/MICT/@14.6085,120.9580,15z','']); D.rows.push(['LIVE FOODS WAREHOUSE','https://maps.google.com/?q=14.7000,120.9800','']);
+  let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  const plate=plateFor_('PEDRO SANTOS', master_()) || 'NBB 5678';
+  const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'LIVE FOODS WAREHOUSE', containerNo:'TGHU8900011', size:'40', client:'LIVE FOODS INC.'});
+  const rs=(st,i,la,lo)=>recordStatus({token:tok, plate:plate, status:st, qid:'lv89'+i, lat:la, lon:lo, dispatchId:dd.id, containerNo:'TGHU8900011', size:'40', sealNo:'SL89001', shippingLine:'MAERSK', receivedBy:'Ms. Receiver', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'});
+  rs('On The Way Pickup',0,14.62,120.97); clr();
+  let L=trackData(key).list, it=L.find(q=>q.containerNo==='TGHU8900011');
+  ok(it && /^[a-f0-9]{16}$/.test(it.lid) && L.filter(q=>q.lid).every(q=>!q.done), 'a container under way carries the id of its trip for the live view (16 characters that say nothing of the plate or the day); a finished one has none');
+  ok(trackLive(key,'','',it.lid.replace(/.$/, c=>c==='0'?'1':'0')).ok===false && trackLive(key2,'','',it.lid).ok===false && trackLive(key,'','','x').ok===false,
+     'only the link that lists the container can read it; another client\'s link with the same id gets nothing');
+  throws(()=>trackLive('','bogus','',it.lid), /Session expired/, 'without a link the caller must be signed in');
+  let v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.kind==='PICKUP' && v.moving===true && v.head==='The tractor is on the way' && v.to==='MICT' && v.toLL && Math.abs(v.toLL.lat-14.6085)<1e-6 && v.truck && Math.abs(v.truck.lat-14.62)<1e-6 && v.route===null && v.mins===0,
+     'on the way to the pick-up: the tractor where the phone was, the pick-up from its map link on DESTINATIONS; no Maps service here, so no road and no minutes: '+JSON.stringify([v.head,v.to,v.toLL,v.truck]));
+  ok(v.plate===plate.toUpperCase() && v.driver==='PEDRO SANTOS' && v.size==='40' && v.refresh===30 && v.heading>=0 && v.heading<360, 'the card: plate, driver, container size');
+  ok(!/₱|0917|GCASH/i.test(JSON.stringify(v)), 'no money and no driver phone number in the answer');
+  // a stand-in for the Maps service of Apps Script
+  let asks=0; global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[14.62,120.97,14.615,120.965,14.61,120.96,14.6085,120.958],
+    newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>{ asks++; return { routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1500 }, distance:{ value:5400 }, end_location:{ lat:14.6085, lng:120.958 } }] }] }; } }; return o; } };
+  rs('At Pickup',7,14.6085,120.958); rs('Container Out',1,14.6086,120.9581); rs('On The Way Drop',2,14.65,120.975); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.kind==='DROP' && v.head==='Your container is on the way' && v.to==='LIVE FOODS WAREHOUSE' && v.from==='MICT' && v.fromLL && v.route.length===4 && v.mins===25 && /^\d{1,2}:\d\d [AP]M$/.test(v.etaAt) && v.km===5.4 && asks===1,
+     'on the way to the destination: the road and 25 minutes from Google Maps, the pick-up as the start: '+JSON.stringify([v.head,v.mins,v.km]));
+  delete __cache['2c_live_'+it.lid]; trackLive(key,'','',it.lid); ok(asks===1, 'the road from about the same point is kept: Google is asked once for many looks');
+  // an old location: no minutes, "last location"
+  const LV=tab('DRIVER LIVE'), lr=LV.rows.find(r=>normPlate_(r[0])===normPlate_(plate)); const keepAt=lr[8]; lr[8]=new Date(Date.now()-2*3600000);
+  delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.truck.stale===true && v.mins===0 && v.etaAt==='', 'a location older than 30 minutes is shown as the last location, without minutes left'); lr[8]=keepAt;
+  TRACK_SHOW_DRIVER=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.driver==='' && v.face==='', 'TRACK_SHOW_DRIVER = false: no driver on the card'); TRACK_SHOW_DRIVER=true;
+  TRACK_ROUTE=false; delete __cache['2c_live_'+it.lid]; v=trackLive(key,'','',it.lid); ok(v.ok && v.route===null && v.mins===0 && v.toLL, 'TRACK_ROUTE = false: no road, the place from DESTINATIONS'); TRACK_ROUTE=true;
+  const html=trackPage_(key); ok(html.indexOf('trackLiveOpen')>0 && html.indexOf('.lv-truck')>0, 'the page has the live view');
+  ok(boardRates(hr).track.live===true && boardRates(hr).track.driver===true, 'Rates knows the page shows the live view and the driver');
+  TRACK_LIVE=false; clr(); ok(trackData(key).list.every(q=>!q.lid) && trackLive(key,'','',it.lid).ok===false && trackPage_(key).indexOf('trackLiveOpen')<0, 'TRACK_LIVE = false: the details as before'); TRACK_LIVE=true;
+  rs('At Drop',3,14.7,120.98); rs('Unloading Start',4,14.7,120.98); rs('Unloading End',5,14.7,120.98); rs('On The Way Empty Return',6,14.69,120.97); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid); ok(v.ok && v.kind==='EMPTY' && v.from==='LIVE FOODS WAREHOUSE', 'after unloading the map follows the empty back: '+v.head);
+  ok(v.steps.length>=8 && v.steps.some(x=>x.words==='The tractor is on the way to MICT') && /empty/.test(v.steps[v.steps.length-1].words), 'the live answer carries every update of the trip, so the card stays current while the map is open: '+v.steps.length+' '+JSON.stringify(v.steps.map(x=>x.at+' '+x.words)));
+  delete global.Maps; D.rows=D.rows.filter(r=>!/^(MICT|LIVE FOODS WAREHOUSE)$/.test(r[0]));
+  TRACK_ON=K.tr; TRACK_LIVE=K.lv; TRACK_SHOW_DRIVER=K.dr; TRACK_ROUTE=K.rt; TRACK_SHOW_PLATE=K.pl; CONTAINER_PHOTO_REQUIRED=K.cp; clr();
+}
+console.log('— December 18 (step 90): the Incoming sheet is OCL\'s "2c Copy Dispatch" (headings over four rows, Gateout, Trucking 2C, the last rows only), only read');
+{ const ID='TESTOCLSHEET0000000000000001', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, m:INCOMING_MAX_ROWS, id:__props.INCOMING_SHEET_ID };
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const no=n=>'OCLU'+String(5100000+n);
+  const O=[0,1,2,3,4,5,6].map(no);
+  // the layout of OCL's sheet: a legend in A1:A3, headings merged over rows 1-4 (their words in row 1), "Con." over "Size", "Shipping" over "Line"
+  const H1=['Php85.00','','Booking Date','Booking Time','Storage Time','Gateout','Gatepass','Storage Validity ','Demurrage','Trucking ',' ','','','Consignee ','','','','','','',''];
+  const H2=['No Truck','','','','','','','','','','','','','','','  ','   ','','','',''];
+  const H3=['Booked',' ','','','','','','','','','','','','','Con.','','','Shipping','','','STORAGE PENALTY  '];
+  const H4=['Container No.','','','','','','','','','','','Client','Port','','Size ','Item','Wt.','Line','BL No.','YARD DATE','START'];
+  const r=(c,drv,bd,bt,go,tr,rem,cl,pt,cons,sz)=>[c,drv,bd,bt,'23:59',go,mmdd(day(-1)),mmdd(day(2)),mmdd(day(5)),tr,rem,cl,pt,cons,sz,'Sample goods','12,000.00','Sample Line','SBL'+c.slice(-4),mmdd(day(-3)),mmdd(day(12))];
+  const data=[H1,H2,H3,H4, r(O[0],'Driver A',mmdd(day(1)),'08:00','','2C','','KMC','S','Old Consignee','40')];      // waits, but far above the last rows read
+  for(let i=0;i<900;i++) data.push(r('FILU'+String(6000000+i),'Driver B',mmdd(day(-30)),'06:00',mmdd(day(-29)),'2C','','SN','S','Filler Consignee','40'));
+  data.push(['LODGED '+mmdd(day(-2))+'/26']);
+  data.push(r(O[5],'Driver C',mmdd(day(-1)),'06:00','','2C','','SN','S','Twice Consignee','40'));      // an older row of the same container, still waiting
+  data.push(r(O[1]+' KQ15C-2026\r','Juan',mmdd(day(1)),'14:00','','2C','DEA','KMC','S','Sample Consignee Inc.','40'));
+  data.push(r(O[2],'Warehouse 1, Sample Road, Bulacan',mmdd(day(1)),'03:00','','CNY','','YK','S','Other Trucker Corp.','40'));
+  data.push(r(O[3],'Pedro',mmdd(day(-1)),'07:00',mmdd(day(0)),'2C','','SN','N','Out Consignee','20'));
+  data.push(['Part of '+O[3],'Pedro',mmdd(day(-1)),'07:00','','2C','','SB','N','Part Consignee','20']);
+  data.push(r(O[4],'','','','','','','JCH','CEBU','Cebu Consignee','40'));
+  data.push(r(O[5],'Driver C',mmdd(day(-1)),'06:00',mmdd(day(0)),'2C','','SN','S','Twice Consignee','40'));      // the newer row: it left the port
+  data.push(r(O[6],'Maria',mmdd(day(2)),'09:00','','2C','','CQ','N','Hidden Consignee','40'));
+  const sh=new __Sheet('Sheet1',data); sh.hiddenRows={ [data.length]: true };
+  const bk=new __SS([sh]); bk.title='2c Copy Dispatch (made-up)'; __BOOKS[ID]=bk;
+  const snap=JSON.stringify(sh.rows);
+  INCOMING_WRITE='NONE'; INCOMING_CLIENT='OCL'; INCOMING_MAX_ROWS=800; INCOMING_TRUCKING=['2C']; __props.INCOMING_SHEET_ID=ID; delete __cache['2c_incoming_state_v1'];      // update 91 delivers it otherwise: this is update 90's reading of OCL's sheet itself
+  const rd=incomingRead_(incomingBook_());
+  ok(rd.head===4 && rd.col.no===0 && rd.col.out===5 && rd.col.trucking===9 && rd.col.remarks===10 && rd.col.broker===11 && rd.col.port===12 && rd.col.consignee===13 && rd.col.size===14 && rd.col.line===17 && rd.col.bl===18 && rd.col.yard===19 && rd.col.bookDate===2 && rd.col.bookTime===3,
+     'the headings over four rows are found: Container No. in row 4, Gateout as the Out, Trucking, the remarks right after it, Client as the broker, Port, Consignee, Size (under Con.), Line (under Shipping), BL No., YARD DATE, Booking Date and Time');
+  ok(rd.from===data.length-800+1 && !rd.rows.some(g=>g.containerNo===O[0]) && rd.quiet===2 && rd.skipped.length===0,
+     'only the last 800 rows are read (from row '+rd.from+'): the waiting container at the top is not; the LODGED line and the "Part of" row are passed over without a word');
+  const g1=rd.rows.find(g=>g.containerNo===O[1]), g5=rd.rows.find(g=>g.containerNo===O[5]);
+  ok(g1 && !g1.off && g1.remarks==='DEA' && g1.broker==='KMC' && g1.port===portOf_('ATI') && g1.consignee==='Sample Consignee Inc.' && g1.booking instanceof Date && fmt_(g1.booking,'MM/dd HH:mm')===mmdd(day(1))+' 14:00',
+     'a container cell with more words after the number is read as the number; it waits (2C, no Gateout), port S = ATI, broker KMC, remarks DEA, its consignee and booking');
+  ok(rd.rows.find(g=>g.containerNo===O[2]).off==='TRUCKING' && rd.rows.find(g=>g.containerNo===O[3]).off==='OUT' && rd.rows.find(g=>g.containerNo===O[4]).off==='TRUCKING' && g5.off==='OUT' && rd.rows.find(g=>g.containerNo===O[6]).off==='HIDDEN',
+     'another trucker, a Gateout date, a Cebu row with no trucking, the newer row of a container that came twice, and a hidden row do not wait');
+  const st=boardIncomingSync(off.token), v=boardShipments(off.token), a1=v.available.find(x=>x.containerNo===O[1]);
+  ok(st.ok && st.incoming.waiting===1 && st.incoming.client==='OCL' && st.incoming.trucking.join()==='2C' && st.incoming.tail===800 && st.incoming.write==='NONE' && st.incoming.name==='2c Copy Dispatch (made-up)',
+     '"Read the sheet now": one container waits at the port; the card gets OCL, Trucking 2C, the last 800 rows, read only');
+  ok(a1 && a1.source==='INCOMING' && a1.client==='OCL' && a1.consignee==='Sample Consignee Inc.' && a1.broker==='KMC' && a1.tripLabel && !v.available.some(x=>O.indexOf(x.containerNo)>-1 && x.containerNo!==O[1]),
+     'on Shipments it is an Incoming container of OCL with its consignee and broker; none of the others is listed');
+  const srow=shipRows_().filter(s=>s.containerNo===O[1]).pop();
+  ok(srow.bookingAt instanceof Date && fmt_(srow.bookingAt,'MM/dd HH:mm')===mmdd(day(1))+' 14:00' && srow.bookingBy==='Incoming sheet', 'its booking date and time from the sheet are kept as its booking (BOOKING AT)');
+  shipSet_(tab_(SHIP_SHEET), srow.row, { 'BOOKING AT': day(3), 'BOOKING BY': 'Dispatcher Ana' });
+  delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
+  ok(fmt_(shipRows_().filter(s=>s.containerNo===O[1]).pop().bookingAt,'MM/dd')===mmdd(day(3)), 'a booking the office typed on Shipments is not overwritten by the sheet');
+  ok(JSON.stringify(sh.rows)===snap, 'nothing was written into OCL\'s sheet (INCOMING_WRITE "NONE")');
+  const ck=sheetCheck_().filter(x=>x.area==='Incoming sheet').map(x=>x.text).join(' | ');
+  ok(/2 without an Out date \(waiting at the port for 2C\)/.test(ck) && /trucked by others/.test(ck) && /Only the last 800 rows are read/.test(ck) && /only reads the sheet/.test(ck), 'the sheet check says how many wait for 2C, how many others truck, that the last 800 rows are read, and that the sheet is only read');
+  shipSet_(tab_(SHIP_SHEET), shipRows_().filter(s=>s.containerNo===O[1]).pop().row, { 'STATUS': 'GONE' });
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_MAX_ROWS=K.m; INCOMING_TRUCKING=[]; __props.INCOMING_SHEET_ID=K.id||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 19 (step 91): OCL\'s sheet is copied into the office\'s own Incoming sheet (new waiting 2C rows added, only empty cells filled, OCL never written)');
+{ const OID='TESTOCLSHEET0000000000000091', IID='TESTINCSHEET0000000000000091', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, inc:__props.INCOMING_SHEET_ID, ocl:__props.OCL_SHEET_ID };
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const no=n=>'OCLU'+String(9100000+n), O=[0,1,2,3,4,5].map(no);
+  // OCL's sheet: headings over four rows as in update 90's test
+  const H1=['Php85.00','','Booking Date','Booking Time','Storage Time','Gateout','Gatepass','Storage Validity ','Demurrage','Trucking ',' ','','','Consignee ','','','','','','',''];
+  const H3=['Booked',' ','','','','','','','','','','','','','Con.','','','Shipping','','','STORAGE PENALTY  '];
+  const H4=['Container No.','','','','','','','','','','','Client','Port','','Size ','Item','Wt.','Line','BL No.','YARD DATE','START'];
+  const r=(c,drv,go,tr,rem,cl,pt,cons,bl)=>[c,drv,mmdd(day(1)),'14:00','23:59',go,mmdd(day(-1)),mmdd(day(2)),mmdd(day(5)),tr,rem,cl,pt,cons,'40','Sample goods','12,000.00','Sample Line',bl,'',mmdd(day(12))];
+  const od=[H1,new Array(21).fill(''),H3,H4,
+    r(O[0]+' KQ15C','Juan','','2C','DEA','KMC','S','New Consignee Inc.','SBL9100'),      // new, waits for 2C → added
+    r(O[1],'Pedro','','CNY','','YK','S','Other Trucker Corp.','SBL9101'),                 // another trucker → not copied
+    r(O[2],'Maria',mmdd(day(0)),'2C','','SN','N','Left Consignee','SBL9102'),              // already left the port, not in the office's sheet → not added
+    r(O[3],'Jose',mmdd(day(0)),'2C','','SN','N','Known Consignee','SBL9103'),              // in the office's sheet: its empty Out is filled from Gateout
+    r(O[4],'Ana','','2C','PRIORITY','CQ','N','Typed Consignee','SBL9104'),                 // in the office's sheet with a different broker typed: kept
+    r(O[5],'Leo','','2C','','SN','S','Hidden Consignee','SBL9105')];                      // a hidden row → not copied
+  const osh=new __Sheet('Sheet1',od); osh.hiddenRows={ [od.length]: true };
+  const ob=new __SS([osh]); ob.title='2c Copy Dispatch (made-up)'; __BOOKS[OID]=ob;
+  // the office's own sheet, laid out as "Incoming - Port to TALA"
+  const IH=['Container No.','Out','Storage Validity','Demurrage','Gatepass Remarks','Port','Broker','Con. Size','Item Description','Wt.','Shipping Line','BL No.','YARD DATE','Overstaying'];
+  const isd=[IH,
+    [O[3],'',mmdd(day(2)),'','','N','SN','40','Sample goods','12,000.00','Sample Line','SBL9103','',''],
+    [O[4],'',mmdd(day(2)),'','Office note','N','OFFICE BROKER','40','','','Sample Line','','','']];   // no BL typed: matched by the number
+  const ish=new __Sheet('Incoming - Port to TALA',isd), ib=new __SS([ish]); ib.title='Incoming - Port to TALA (made-up)'; __BOOKS[IID]=ib;
+  const osnap=JSON.stringify(osh.rows);
+  INCOMING_WRITE='ALL'; INCOMING_CLIENT='OCL'; __props.INCOMING_SHEET_ID=IID; __props.OCL_SHEET_ID=OID; delete __cache['2c_incoming_state_v1'];
+  ok(oclOn_() && oclId_()===OID, 'OCL\'s sheet is copied when its id is set (the Script Property comes first)');
+  const st=boardIncomingSync(off.token);
+  const rowsOf=n=>ish.rows.filter(x=>String(x[0])===n);
+  const a0=rowsOf(O[0])[0];
+  ok(st.ok && st.incoming.ocl && st.incoming.ocl.last && st.incoming.ocl.last.ok && st.incoming.ocl.last.added===1 && /From OCL's sheet: 1 row added/.test(st.message),
+     '"Read the sheet now" copies OCL\'s sheet first: one row added ('+JSON.stringify(st.incoming.ocl&&st.incoming.ocl.last)+')');
+  ok(a0 && a0[1]==='' && a0[4]==='DEA' && a0[5]==='S' && a0[6]==='KMC' && a0[7]==='40' && a0[8]==='Sample goods' && a0[10]==='Sample Line' && a0[11]==='SBL9100' && a0[2] instanceof Date && mmdd(a0[2])===mmdd(day(2)),
+     'the new row has the number alone (not the words after it), the remarks, port, client as Broker, size, item, line, BL, and the storage validity as a date');
+  ok(rowsOf(O[1]).length===0 && rowsOf(O[2]).length===0 && rowsOf(O[5]).length===0, 'another trucker, a container that already left the port and a hidden row are not copied');
+  const r3=rowsOf(O[3]), r4=rowsOf(O[4]);
+  ok(r3.length===1 && r3[0][1] instanceof Date && mmdd(r3[0][1])===mmdd(day(0)), 'a container already in the office\'s sheet is not added again: its empty Out is filled from OCL\'s Gateout');
+  ok(r4.length===1 && r4[0][6]==='OFFICE BROKER' && r4[0][4]==='Office note' && r4[0][11]==='SBL9104' && r4[0][8]==='Sample goods',
+     'cells the office typed are kept (broker, remarks); only the empty ones are filled (BL, item); a row without BL is matched by its number');
+  ok(JSON.stringify(osh.rows)===osnap, 'nothing was written into OCL\'s sheet');
+  const v=boardShipments(off.token), s0=v.available.find(x=>x.containerNo===O[0]);
+  ok(s0 && s0.source==='INCOMING' && s0.client==='OCL' && !v.available.some(x=>x.containerNo===O[3]), 'the copied container waits on Shipments as an Incoming container of OCL; the one with an Out date does not');
+  const n1=ish.rows.length; delete __cache['2c_incoming_state_v1']; const st2=boardIncomingSync(off.token);
+  ok(ish.rows.length===n1 && st2.incoming.ocl.last.added===0 && st2.incoming.ocl.last.filled===0, 'a second reading adds nothing and fills nothing (nothing new in OCL\'s sheet)');
+  const ck=sheetCheck_().filter(x=>x.area==='OCL sheet');
+  ok(ck.length && ck[0].level!=='bad' && /2c Copy Dispatch \(made-up\)/.test(ck[0].text) && /3 containers without a Gateout date and trucked by 2C/.test(ck[0].text), 'the sheet check opens OCL\'s sheet: '+(ck[0]&&ck[0].text));
+  __props.OCL_SHEET_ID='OFF';
+  ok(!oclOn_() && oclCopy_()===null, 'OCL_SHEET_ID OFF: nothing is copied');
+  shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 19 (step 92): a container at the port shows on the client\'s page once its gate pass is released');
+{ const OID='TESTOCLSHEET0000000000000092', IID='TESTINCSHEET0000000000000092', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, inc:__props.INCOMING_SHEET_ID, ocl:__props.OCL_SHEET_ID, tr:TRACK_ON, wt:TRACK_WAITING, gf:TRACK_GATEPASS_FIRST, bo:bsOn_, br:bsRows_ };
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const no=n=>'GPSU'+String(9200000+n), O=[0,1,2,3].map(no);
+  TRACK_GATEPASS_FIRST=true;
+  ok(APP_BUILD>=92 && APP_CHANGES.some(c=>c.v===92) && __gf92===true && SHIP_HEADERS[SHIP_HEADERS.length-1]==='GATE PASS' && OCL_FIELDS.gatepass==='D' && OCL_GATE_HEADING==='Gatepass',
+     'as delivered: version 92, clients see a container at the port from its gate pass on; SHIPMENTS gets the column GATE PASS; OCL\'s Gatepass day is copied');
+  ok(INC_COLS.gatepass.test('GATEPASS') && !INC_COLS.gatepass.test('GATEPASSREMARKS') && INC_COLS.remarks.test('GATEPASSREMARKS'), 'the heading Gatepass is the gate pass; Gatepass Remarks stays the remarks');
+  ok(shipGate_('OK')==='OK' && shipGate_('released')==='released' && shipGate_('N/A')==='' && shipGate_('-')==='' && shipGate_('pending')==='' && shipGate_('')==='' && shipGate_(undefined)==='' && shipGate_(day(-1)) instanceof Date,
+     'a day or words such as OK count as a gate pass; N/A, a dash, pending or an empty cell do not');
+  const H1=['Php85.00','','Booking Date','Booking Time','Storage Time','Gateout','Gatepass','Storage Validity ','Demurrage','Trucking ',' ','','','Consignee ','','','','','','',''];
+  const H3=['Booked',' ','','','','','','','','','','','','','Con.','','','Shipping','','','STORAGE PENALTY  '];
+  const H4=['Container No.','','','','','','','','','','','Client','Port','','Size ','Item','Wt.','Line','BL No.','YARD DATE','START'];
+  const r=(c,gp,cons,bl)=>[c,'Juan',mmdd(day(1)),'14:00','23:59','',gp,mmdd(day(2)),mmdd(day(5)),'2C','','KMC','N',cons,'40','Sample goods','12,000.00','Sample Line',bl,'',mmdd(day(12))];
+  const od=[H1,new Array(21).fill(''),H3,H4, r(O[0],mmdd(day(-1)),'Gate Consignee A','GBL9200'), r(O[1],'','Gate Consignee B','GBL9201'), r(O[2],mmdd(day(0)),'Gate Consignee C','GBL9202')];
+  const osh=new __Sheet('Sheet1',od), ob=new __SS([osh]); ob.title='2c Copy Dispatch (made-up)'; __BOOKS[OID]=ob;
+  // the office's sheet, without a Gatepass column; O[2] is in it already, O[3] is typed there by the office with no gate pass
+  const IH=['Container No.','Out','Storage Validity','Demurrage','Gatepass Remarks','Port','Broker','Con. Size','Item Description','Wt.','Shipping Line','BL No.','YARD DATE','Overstaying'];
+  const isd=[IH, [O[2],'',mmdd(day(2)),'','','N','KMC','40','','','Sample Line','GBL9202','',''], [O[3],'',mmdd(day(2)),'','','N','KMC','40','','','Sample Line','GBL9203','','']];
+  const ish=new __Sheet('Incoming - Port to TALA',isd), ib=new __SS([ish]); ib.title='Incoming - Port to TALA (made-up)'; __BOOKS[IID]=ib;
+  const osnap=JSON.stringify(osh.rows);
+  INCOMING_WRITE='ALL'; INCOMING_CLIENT='OCL'; __props.INCOMING_SHEET_ID=IID; __props.OCL_SHEET_ID=OID; delete __cache['2c_incoming_state_v1'];
+  const st=boardIncomingSync(off.token), gc=ish.rows[0].indexOf('Gatepass'), rowOf=n=>ish.rows.find(x=>String(x[0])===n);
+  ok(st.ok && gc===14 && st.incoming.ocl.last.gateCol===true && st.incoming.ocl.last.added===2, 'the office\'s sheet gets a column Gatepass right after its last column; the two new containers of OCL are added ('+gc+' '+JSON.stringify(st.incoming.ocl.last)+' ok='+st.ok+' '+[gc===IH.length, st.incoming.ocl.last.gateCol===true, st.incoming.ocl.last.added===2]+')');
+  ok(rowOf(O[0])[gc] instanceof Date && mmdd(rowOf(O[0])[gc])===mmdd(day(-1)) && !rowOf(O[1])[gc] && rowOf(O[2])[gc] instanceof Date && mmdd(rowOf(O[2])[gc])===mmdd(day(0)) && !rowOf(O[3])[gc],
+     'the Gatepass day is copied for a new row and filled in the empty cell of a row already there; no day where OCL has none');
+  ok(JSON.stringify(osh.rows)===osnap, 'nothing was written into OCL\'s sheet');
+  const sr=n=>shipRows_().filter(s=>s.containerNo===n).pop(), av=boardShipments(off.token).available, a=n=>av.find(x=>x.containerNo===n);
+  ok(sr(O[0]).gatepass instanceof Date && sr(O[1]).gatepass==='' && sr(O[2]).gatepass instanceof Date && sr(O[3]).gatepass==='' && a(O[0]).gatepass===fmt_(day(-1),'MMM d') && a(O[1]).gatepass==='',
+     'SHIPMENTS keeps the gate pass (column GATE PASS), and Shipments shows its day: '+JSON.stringify(O.map(n=>[sr(n).gatepass, a(n)&&a(n).gatepass])) +' '+JSON.stringify(av.map(x=>x.containerNo))+' '+JSON.stringify(O.map(n=>[sr(n).status,sr(n).source,sr(n).kind,sr(n).dispatchId])));
+  // the client's page
+  TRACK_ON=true; TRACK_WAITING=true; const hr=officeLogin('hr1','test-pass-3').token, clr=()=>Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; });
+  try { boardClientSave(off.token,{name:'OCL'}); } catch(e) {}
+  const key=(boardClientTrack(hr,'OCL','make').url.match(/k=([a-f0-9]{32})$/)||[])[1]; clr();
+  let d=trackData(key), by=n=>d.list.find(x=>x.containerNo===n);
+  ok(d.ok && by(O[0]) && by(O[2]) && !by(O[1]) && !by(O[3]), 'on the client\'s page only the containers with a gate pass are listed: '+d.list.filter(x=>O.indexOf(x.containerNo)>-1).map(x=>x.containerNo).join());
+  ok(by(O[0]).port===true && by(O[0]).gp===fmt_(day(-1),'MMM d') && new RegExp('^Gate pass released '+fmt_(day(-1),'MMM d')+' · at MICT\\b.*waiting for its trip$').test(by(O[0]).words) && by(O[0]).bl==='GBL9200' &&
+     by(O[0]).steps.length===2 && by(O[0]).steps[0].words==='Gate pass released', 'it says Gate pass released and the day, at the port waiting for its trip; the details have the BL and the gate pass as the first update: '+by(O[0]).words);
+  const pg=trackPage_(key); ok(pg.indexOf('"GATE PASS"')>0 && pg.indexOf('Gate pass</dt>')>0 && pg.indexOf('"Gate pass"')>0, 'the page has the GATE PASS pill, the Gate pass line in the details and the Gate pass tile');
+  // the office types a gate pass in the sheet itself
+  rowOf(O[3])[gc]='OK'; delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token); clr(); d=trackData(key);
+  ok(by(O[3]) && by(O[3]).gp==='OK' && /^Gate pass released · at MICT/.test(by(O[3]).words), 'a gate pass the office types in the Gatepass column counts too ("OK")');
+  // a container still with the broker is not on the client's page
+  bsOn_=()=>true; bsRows_=()=>[{ containerNo:'GPSU9209999', step:1, client:'OCL', consignee:'', broker:'SOME BROKER', port:'MICT', hist:[], size:'40', line:'', bl:'GBLX' }]; clr(); d=trackData(key);
+  ok(!by('GPSU9209999'), 'a container that is still with the broker (no gate pass yet) is not on the client\'s page');
+  TRACK_GATEPASS_FIRST=false; clr(); d=trackData(key);
+  ok(by(O[1]) && by('GPSU9209999') && by(O[0]).gp, 'TRACK_GATEPASS_FIRST = false: the client sees them all, as before');
+  bsOn_=K.bo; bsRows_=K.br; TRACK_GATEPASS_FIRST=K.gf;
+  shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
+  INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; TRACK_ON=K.tr; TRACK_WAITING=K.wt; delete __cache['2c_incoming_state_v1']; clr();
+}
+console.log('— December 19 (step 89): trucking clients and CY clients');
+{ const K={ ty:CLIENT_TYPES, on:CY_ON, cl:CLIENT_LOGIN, tr:TRACK_ON, wh:SHIPPER_WAREHOUSES }; CLIENT_TYPES=true; CY_ON=true; SHIPPER_WAREHOUSES=true; CLIENT_LOGIN=true; TRACK_ON=true;
+  ok(CLIENT_TYPES===true && CLIENT_TYPE_DEFAULT==='TRUCKING' && CLIENT_USER_HEADERS[9]==='TYPE' && APP_CHANGES.some(c=>c.v===89 && c.o.some(i=>/CY client/.test(i))), 'delivered with a type on each client account (column TYPE), trucking unless set');
+  const hr=officeLogin('hr1','test-pass-3').token;
+  const tok=brokerSignIn('cy.client@example.com','CyClient#2026','shipper').token, me='WHTEST CLIENT';
+  ok(clientType_(me)==='TRUCKING' && brokerTrackData(tok,'shipper').ctype==='TRUCKING', 'a log-in made before has no type: a trucking client');
+  throws(()=>shipperCyBookings(tok), /for trucking/, 'a trucking client cannot book into the CY');
+  ok(shipperWarehouses(tok).ok, 'and keeps its warehouses');
+  throws(()=>boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'SHIP'}), /Choose the type/, 'the type is Trucking, CY or both');
+  let r=boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'CY'});
+  ok(r.ok && r.type==='CY' && !r.temp && /container yard \(CY\) client/.test(r.message) && rows('CLIENT LOG-INS').some(x=>x[0]==='cy.client@example.com' && x[9]==='CY'), 'the office makes it a CY client: '+r.message);
+  let d=brokerTrackData(tok,'shipper');
+  ok(d.ctype==='CY' && d.list.length===0, 'a CY client gets no trucking containers on 2C Shipper');
+  ok(shipperCyBookings(tok).ok, 'it books into the CY');
+  throws(()=>shipperWarehouses(tok), /container yard \(CY\)/, 'and has no warehouses');
+  r=boardClientLogin(hr,{action:'TYPE',email:'cy.client@example.com',type:'BOTH'});
+  ok(brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok && shipperWarehouses(tok).ok, 'both: CY bookings and warehouses');
+  const a=boardPortalLogins(hr);
+  ok(a.types===true && a.clients.some(x=>x.email==='cy.client@example.com' && x.type==='BOTH'), 'Track and trace lists the type of each client account');
+  const c2=boardClientLogin(hr,{action:'ADD',email:'cy.second@example.com',client:me});
+  ok(c2.type==='BOTH' && clientType_(me)==='BOTH', 'a second log-in of the same client takes its type');
+  throws(()=>boardClientLogin(hr,{action:'ADD',email:'cy.third@example.com',client:'TYPE TEST CO',type:'SHIP'}), /Choose the type/, 'a new account with a wrong type is refused');
+  const c3=boardClientLogin(hr,{action:'ADD',email:'cy.third@example.com',client:'TYPE TEST CO',type:'CY'});
+  ok(c3.type==='CY' && clientType_('TYPE TEST CO')==='CY' && clientType_('NO LOGIN CO')==='TRUCKING', 'a new account made as a CY client; a client with no log-in counts as trucking');
+  boardClientLogin(hr,{action:'TYPE',email:'cy.second@example.com',type:'TRUCKING'});
+  ok(clientType_(me)==='TRUCKING' && rows('CLIENT LOG-INS').filter(x=>x[1]===me && x[8]==='ACTIVE').every(x=>x[9]==='TRUCKING'), 'the type is the client\'s: every log-in of it follows');
+  const html=trackPage_('', 'shipper');
+  ok(html.indexOf('D.ctype')>0 && html.indexOf('data-s="k">CY bookings')>0, 'the 2C Shipper page shows the tabs of the type');
+  CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
+  CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
