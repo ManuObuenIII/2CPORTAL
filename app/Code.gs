@@ -4567,8 +4567,13 @@ function trackLive(key, token, as, lid) {
   try { hit = cache.get(ck); } catch (e) {}
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   // the latest status row of that trip
-  var row = null, vals = statusSince_(Math.max(0, Number(x.ms) - 60000)).vals;
-  for (var i = vals.length - 1; i >= 0; i--) { var id = clean_(vals[i][SC["TRIP ID"]]); if (id && trackLid_(id) === lid) { row = vals[i]; break; } }
+  // the status rows of that trip, from its first one: the latest says where it is, all of them are the updates on the card
+  var row = null, mineRows = [], vals = statusSince_(Math.max(0, Number(x.t0 || x.ms) - 60000)).vals, lidOf = {};
+  vals.forEach(function(v) {
+    var id = clean_(v[SC["TRIP ID"]]); if (!id || !(v[0] instanceof Date)) return;
+    if (lidOf[id] === undefined) lidOf[id] = trackLid_(id);
+    if (lidOf[id] === lid) { mineRows.push({ ms: v[0].getTime(), v: v }); if (!row || v[0].getTime() >= row[0].getTime()) row = v; }
+  });
   if (!row) return { ok: false };
   var t = rowToTrip_(row, 0), leg = trackLeg_(t), now = Date.now(), places = {};
   try { places = loadPlaces_(); } catch (e) {}
@@ -4598,7 +4603,7 @@ function trackLive(key, token, as, lid) {
     to: short_(leg.to || ""), from: short_(leg.from || ""),
     toLL: toLL, fromLL: fromLL, truck: truck ? { lat: truck.lat, lon: truck.lon, at: truck.ms ? fmt_(new Date(truck.ms), "h:mm a") : "", stale: !!stale } : null,
     heading: truck ? trackBearing_(truck, route && route.pts.length > 1 ? { lat: route.pts[Math.min(3, route.pts.length - 1)][0], lon: route.pts[Math.min(3, route.pts.length - 1)][1] } : toLL) : 0,
-    route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, km: route ? route.km : 0,
+    steps: trackSteps_(mineRows), route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, km: route ? route.km : 0,
     plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", driver: driver, face: face, size: clean_(t.size), line: txt_(up_(t.shippingLine), 40), chassis: TRACK_SHOW_PLATE ? up_(t.trailer) : "",
     phone: /^[+0-9(][0-9 ()+-]{5,22}$/.test(phone) && phone.replace(/\D/g, "").length >= 6 ? phone : "", office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
     at: fmt_(new Date(), "h:mm a"), refresh: TRACK_LIVE_SECONDS };
@@ -4637,7 +4642,7 @@ function trackLiveJs_() {
   var initials = function(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(function(w) { return w.charAt(0); }).join("").toUpperCase() || "2C"; };
   // the card under the map
   var sheet = function(x, d) {
-    var st = x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
+    var st = (d && d.steps) || x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
     var h = '<div class="lv-grab" aria-hidden="true"></div><div class="lv-head"><div><h2 id="lvHead">' + en(d ? d.head : "Reading where the tractor is…") + '</h2><p id="lvWords">' + en(d ? d.words : x.words) + '</p></div>' +
       (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>' + (eta >= 60 ? "min" : "min") + '</span></div>' : "") + '</div>';
     if (d && d.truck && d.truck.stale) h += '<p class="lv-stale" id="lvStale">Last location from the driver\'s phone: ' + en(d.truck.at || "earlier") + '</p>';
@@ -4969,7 +4974,7 @@ function trackFor_(key, sess) {
     var w = trackWords_(t), ms = latest[id].ms;
     list.push({ containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, from: short_(t.pickup), to: short_(t.drop), to2: short_(t.drop2 || ""), stage: w.stage, done: w.stage === 5, words: short_(w.words),
       at: fmt_(new Date(ms), "MMM d, h:mm a"), ms: ms, out: outAt[id] ? fmt_(new Date(outAt[id]), "MMM d, h:mm a") : "", plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", cons: consOf(disp),
-      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
+      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", t0: TRACK_LIVE && w.stage < 5 ? hist[id].reduce(function(m, h) { return Math.min(m, h.ms); }, ms) : 0, _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
   });
   waiting.forEach(function(d) {
     list.push({ containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, from: short_(d.pickup), to: short_(d.drop), to2: short_(d.drop2 || ""), stage: 0, done: false, words: "Scheduled: a tractor is assigned",

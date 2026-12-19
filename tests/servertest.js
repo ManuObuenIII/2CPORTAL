@@ -9675,6 +9675,7 @@ console.log('— December 18 (step 89): the live view of a container on the trac
   TRACK_LIVE=false; clr(); ok(trackData(key).list.every(q=>!q.lid) && trackLive(key,'','',it.lid).ok===false && trackPage_(key).indexOf('trackLiveOpen')<0, 'TRACK_LIVE = false: the details as before'); TRACK_LIVE=true;
   rs('At Drop',3,14.7,120.98); rs('Unloading Start',4,14.7,120.98); rs('Unloading End',5,14.7,120.98); rs('On The Way Empty Return',6,14.69,120.97); clr();
   it=trackData(key).list.find(q=>q.containerNo==='TGHU8900011'); v=trackLive(key,'','',it.lid); ok(v.ok && v.kind==='EMPTY' && v.from==='LIVE FOODS WAREHOUSE', 'after unloading the map follows the empty back: '+v.head);
+  ok(v.steps.length===7 && v.steps[0].words==='The tractor is on the way to MICT' && /empty/.test(v.steps[6].words), 'the live answer carries every update of the trip, so the card stays current while the map is open: '+v.steps.length);
   delete global.Maps; D.rows=D.rows.filter(r=>!/^(MICT|LIVE FOODS WAREHOUSE)$/.test(r[0]));
   TRACK_ON=K.tr; TRACK_LIVE=K.lv; TRACK_SHOW_DRIVER=K.dr; TRACK_ROUTE=K.rt; TRACK_SHOW_PLATE=K.pl; CONTAINER_PHOTO_REQUIRED=K.cp; clr();
 }
