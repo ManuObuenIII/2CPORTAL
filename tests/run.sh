@@ -9,3 +9,4 @@ node servertest.js | tail -1
 node drv.js | tail -1
 node brd.js | tail -1
 node offline.js | tail -1
+node pb94.js | tail -1
