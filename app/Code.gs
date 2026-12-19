@@ -273,9 +273,11 @@ var APP_CHANGES = [
         "The portal only reads the OCL sheet: nothing is written into it."],
     d: [] },
   { v: 89, date: "Dec 18, 2026",
-    o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening and the minutes left.",
+    o: ["Track and trace (client link, 2C Shipper and 2C Broker): pressing a container that is on its way opens a live map, as in a ride app. A trailer icon shows where the tractor is, a green line the road to where it goes next, a tag names the place, and the card says what is happening, the minutes left and the ETA (the time it should arrive).",
         "The card under the map shows the driver's name and picture, a trailer icon, the plate, the size and shipping line of the container, the chassis, all the updates, and a call button for the 2C office when OFFICE_PHONE is set. The map refreshes by itself every 30 seconds.",
-        "Containers that are finished or still waiting open the same details as before."],
+        "Containers that are finished or still waiting open the same details as before.",
+        "2C Shipper: with the warehouse of a container, the client now sets the delivery date and time. The office sees it with the address on Shipments and the Dispatch form, and the driver on the trip.",
+        "2C Shipper accounts now have a type, set on Track and trace: a trucking client sees its containers, warehouses and delivery dates; a CY client sees CY bookings; a client can be both. Accounts made before are trucking clients until the office changes them."],
     d: [] },
   { v: 88, date: "Dec 18, 2026",
     o: ["2C Checker shows no money: no charges, no CY charges of the brokers and no CY rate matrix, whatever the account (an Admin who opens 2C Checker too). On the board, the Container yard of a checker says nothing of charges either.",
@@ -1097,7 +1099,12 @@ var PAY_SHEET = "PORTAL PAYMENTS";
 var PAY_HEADERS = ["PAY ID", "KIND", "BROKER", "FOR", "AMOUNT", "REFERENCE NO.", "PROOF", "NOTE", "STATUS", "SENT AT", "SENT BY", "CHECKED AT", "CHECKED BY", "CHECK NOTE"];
 var PAYC = {}; PAY_HEADERS.forEach(function(h, i) { PAYC[h] = i; });
 var CLIENT_USER_SHEET = "CLIENT LOG-INS";
-var CLIENT_USER_HEADERS = ["EMAIL", "CLIENT", "PASSWORD HASH", "SALT", "MUST CHANGE", "CREATED AT", "CREATED BY", "LAST SIGN-IN", "STATUS"];
+var CLIENT_USER_HEADERS = ["EMAIL", "CLIENT", "PASSWORD HASH", "SALT", "MUST CHANGE", "CREATED AT", "CREATED BY", "LAST SIGN-IN", "STATUS", "TYPE"];      // TYPE: update 89
+// Update 89 (MANU 2026-12-19 "2c trucking clients are different from cy clients", card: "Account type on each client"): each 2C Shipper account has a
+// type, set by the office on Track and trace: TRUCKING (Containers with the live map, Warehouses and delivery dates, Users), CY (CY bookings, Users)
+// or BOTH. The type belongs to the client: all its log-ins and its users follow it. An empty cell = CLIENT_TYPE_DEFAULT. false → every client sees all, as before.
+var CLIENT_TYPES = true;
+var CLIENT_TYPE_DEFAULT = "TRUCKING";
 [[PAY_SHEET, PAY_HEADERS], [CLIENT_USER_SHEET, CLIENT_USER_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 var SOS_TYPES = { accident: "🚨 AKSIDENTE", breakdown: "🔧 SIRA ANG TRUCK / TRAILER", holdup: "🚔 HOLDUP / NAKAWAN",
@@ -1205,6 +1212,10 @@ var INIT_SAME = true;                     // the lists the driver app starts wit
 var SHIPPER_WAREHOUSES = true;            // the Warehouses tab of 2C Shipper and the delivery address of each container
 var WH_MAX = 30;                          // warehouses of one client
 var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago than this no longer counts (container numbers come back)
+// Update 89 (December 19): with the warehouse, the client sets the date and time it wants the container delivered (column DELIVER ON of the
+// DELIVERY ADDRESSES tab). The office reads it with the address on Shipments, the Dispatch form and the driver's trip. false → the warehouse only.
+var SHIPPER_DELIVERY_TIME = true;
+var DLV_AHEAD_DAYS = 60;                  // the latest day a client may choose, counted from today
 var BPW_SHEET = "BROKER PASSWORDS";
 var BPW_HEADERS = ["EMAIL", "BROKER ID", "BROKER", "PASSWORD HASH", "SALT", "SET AT", "FROM SALT", "MUST CHANGE", "STATUS", "SET BY", "LAST SIGN-IN"];
 var ACCT_MAIL_TEMP = true;                // an account made on the board (Track and trace): its temporary password is emailed to its owner, and shown once
@@ -1215,7 +1226,7 @@ var TEAM_HEADERS = ["EMAIL", "KIND", "ACCOUNT ID", "ACCOUNT", "NAME", "PASSWORD 
 var WH_SHEET = "CLIENT WAREHOUSES";
 var WH_HEADERS = ["WAREHOUSE ID", "CLIENT", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "ADDED AT", "ADDED BY", "CHANGED AT"];
 var DLV_SHEET = "DELIVERY ADDRESSES";
-var DLV_HEADERS = ["SET AT", "CONTAINER NO.", "CLIENT", "WAREHOUSE ID", "NAME", "ADDRESS", "CONTACT", "NOTES", "SET BY"];
+var DLV_HEADERS = ["SET AT", "CONTAINER NO.", "CLIENT", "WAREHOUSE ID", "NAME", "ADDRESS", "CONTACT", "NOTES", "SET BY", "DELIVER ON"];      // DELIVER ON: update 89
 function pwOk_(pw, hash, salt) { return !!salt && !!hash && String(hash) === calcHash_(pw, salt); }
 function emailOk_(e) { return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
 function textCell_(v) { v = clean_(v); return /^[0-9+]/.test(v) ? "'" + v : v; }      // a phone number stays text (its first 0)
@@ -1393,6 +1404,7 @@ function shipperSes_(token) {
   var s = brokerSession_(token);
   if (s.kind !== "CLIENT") throw new Error("Session expired. Sign in again.");
   if (!whOn_()) throw new Error("Warehouses are not open on this page yet.");
+  if (!ctypeHas_(clientType_(s.name), "TRUCKING")) throw new Error("Your account is for the container yard (CY). Warehouses and deliveries are for trucking clients: ask 2C Crystal Trucking.");      // update 89
   return s;
 }
 function whRows_() {
@@ -1459,28 +1471,49 @@ function dlvMap_() {
   if (!sh || sh.getLastRow() < 2) return out;
   var whs = {}, since = Date.now() - DLV_KEEP_DAYS * 86400000;
   whRows_().forEach(function(w) { whs[w.id] = w; });
-  sh.getRange(2, 1, sh.getLastRow() - 1, DLV_HEADERS.length).getValues().forEach(function(v) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(DLV_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v) {
     var k = normKey_(v[1]);
     if (!k || !(v[0] instanceof Date) || v[0].getTime() < since) return;
     var id = clean_(v[3]), w = whs[id];
     if (!id) { delete out[k]; return; }
     out[k] = { containerNo: k, client: clean_(v[2]), id: id, name: w ? w.name : clean_(v[4]), address: w ? [w.address, w.city].filter(Boolean).join(", ") : clean_(v[5]),
-      contact: w ? [w.contact, w.phone].filter(Boolean).join(" ") : clean_(v[6]).replace(/^'/, ""), notes: w ? w.notes : clean_(v[7]), at: when_(v[0]), by: clean_(v[8]) };
+      contact: w ? [w.contact, w.phone].filter(Boolean).join(" ") : clean_(v[6]).replace(/^'/, ""), notes: w ? w.notes : clean_(v[7]), at: when_(v[0]), by: clean_(v[8]),
+      on: SHIPPER_DELIVERY_TIME && v[9] instanceof Date ? v[9] : null };
   });
   return out;
 }
-function dlvText_(x) { return x ? x.name + " · " + x.address + (x.contact ? " · " + x.contact : "") + (x.notes ? " · " + x.notes : "") : ""; }
-function dlvPub_(x) { return x ? { id: x.id, name: x.name, address: x.address, contact: x.contact, notes: x.notes, at: x.at } : null; }
+// The day and time a client wants its container delivered: "Dec 20, 2:30 PM", or "Dec 20" when no time was set (midnight)
+function dlvOnText_(d) { return d instanceof Date ? fmt_(d, "MMM d") + (fmt_(d, "HH:mm") === "00:00" ? "" : ", " + fmt_(d, "h:mm a")) : ""; }
+function dlvText_(x) { return x ? (x.id ? x.name + " · " + x.address + (x.contact ? " · " + x.contact : "") + (x.notes ? " · " + x.notes : "") : "No warehouse yet") + (x.on ? " · deliver on " + dlvOnText_(x.on) : "") : ""; }
+function dlvPub_(x) { return x ? { id: x.id, name: x.name, address: x.address, contact: x.contact, notes: x.notes, at: x.at, on: dlvOnText_(x.on), onDay: x.on ? fmt_(x.on, "yyyy-MM-dd") : "", onTime: x.on && fmt_(x.on, "HH:mm") !== "00:00" ? fmt_(x.on, "HH:mm") : "" } : null; }
+// The day and time typed by the client → a Date (midnight = no time), or null for none. Refused: a day before today or more than DLV_AHEAD_DAYS ahead.
+function dlvWhen_(when) {
+  when = when || {};
+  var day = clean_(when.day), tm = clean_(when.time);
+  if (!SHIPPER_DELIVERY_TIME || (!day && !tm)) return null;
+  var m = day.match(/^(\d{4})-(\d{2})-(\d{2})$/), t = tm.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) throw new Error("Choose the delivery date.");
+  if (tm && (!t || Number(t[1]) > 23 || Number(t[2]) > 59)) throw new Error("Type the delivery time as hours and minutes.");
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), t ? Number(t[1]) : 0, t ? Number(t[2]) : 0), today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (isNaN(d.getTime()) || d.getDate() !== Number(m[3])) throw new Error("Choose the delivery date.");
+  if (d.getTime() < today.getTime()) throw new Error("The delivery date has passed. Choose today or a later day.");
+  if (t && d.getTime() < Date.now() - 5 * 60000) throw new Error("This time has passed. Choose a later time.");
+  if (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() > today.getTime() + DLV_AHEAD_DAYS * 86400000 + 3600000) throw new Error("Choose a delivery date within " + DLV_AHEAD_DAYS + " days.");
+  return d;
+}
 // The warehouse the client chose, on a delivery trip of the driver (memo: one reading per call)
 function tripDto_(d, memo) {
   if (!whOn_() || !d || !d.containerNo || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].drop !== "WAREHOUSE") return "";
   if (!memo.map) memo.map = dlvMap_();
   return dlvText_(memo.map[normKey_(d.containerNo)]);
 }
-// The client picks the warehouse of one of its containers ("" = none) while its delivery has not left the pick-up
-function shipperSetDelivery(token, containerNo, whId) {
-  var s = shipperSes_(token), k = normKey_(containerNo); whId = clean_(whId);
+// The client picks the warehouse of one of its containers ("" = none) while its delivery has not left the pick-up.
+// when (update 89): { day: "2026-12-20", time: "14:30" }, the date and time it wants the delivery; the time may be left out.
+function shipperSetDelivery(token, containerNo, whId, when) {
+  var s = shipperSes_(token), k = normKey_(containerNo), on = null; whId = clean_(whId);
   if (!k) throw new Error("Choose a container.");
+  on = dlvWhen_(when);
   var w = null;
   if (whId) { w = whOfClient_(s.name).filter(function(x) { return x.id === whId; })[0]; if (!w) throw new Error("This warehouse was not found. Read the page again."); }
   try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
@@ -1488,14 +1521,20 @@ function shipperSetDelivery(token, containerNo, whId) {
   if (!its.length) throw new Error("This container is not on your page.");
   if (!its.some(function(x) { return x.canSet; })) throw new Error("This container has left for its delivery, so its address can no longer be changed here. Call 2C Crystal Trucking.");
   return withLock_(function() {
-    ownSheet_(DLV_SHEET, DLV_HEADERS).appendRow([new Date(), k, up_(s.name), w ? w.id : "", w ? w.name : "", w ? [w.address, w.city].filter(Boolean).join(", ") : "",
-      w ? textCell_([w.contact, w.phone].filter(Boolean).join(" ")) : "", w ? w.notes : "", s.email || s.name]);
+    var dsh = ownSheet_(DLV_SHEET, DLV_HEADERS), row = [new Date(), k, up_(s.name), w ? w.id : "", w ? w.name : "", w ? [w.address, w.city].filter(Boolean).join(", ") : "",
+      w ? textCell_([w.contact, w.phone].filter(Boolean).join(" ")) : "", w ? w.notes : "", s.email || s.name];
+    if (SHIPPER_DELIVERY_TIME) {      // a tab of the version before gets its new heading
+      if (dsh.getMaxColumns() < DLV_HEADERS.length || !clean_(dsh.getRange(1, DLV_HEADERS.length).getValue())) { if (dsh.getMaxColumns() < DLV_HEADERS.length) dsh.insertColumnsAfter(dsh.getMaxColumns(), DLV_HEADERS.length - dsh.getMaxColumns()); dsh.getRange(1, DLV_HEADERS.length).setValue(DLV_HEADERS[DLV_HEADERS.length - 1]); }
+      row.push(on || "");
+    }
+    dsh.appendRow(row);
     try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
-    try { logBoard_(s.name, "DELIVERY ADDRESS", k + (w ? " → " + w.name + ", " + w.address : " → none")); } catch (e) {}
-    return { ok: true, message: w ? k + " is delivered to " + w.name + "." : k + ": no warehouse chosen." };
+    try { logBoard_(s.name, "DELIVERY ADDRESS", k + (w ? " → " + w.name + ", " + w.address : " → none") + (on ? " · deliver on " + dlvOnText_(on) : "")); } catch (e) {}
+    return { ok: true, message: (w ? k + " is delivered to " + w.name : k + ": no warehouse chosen") + (on ? ", on " + dlvOnText_(on) : "") + "." };
   });
 }
-var WH_CSS = ".dlv{margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:13.5px;overflow-wrap:anywhere}.dlv .dk{font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}" +
+var WH_CSS = ".dlo{margin-top:4px}.dlo b{color:#047857}.dlw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.dlw input{margin-bottom:4px}.dlh{margin:0 0 10px;font-size:12.5px}" +
+  ".dlv{margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:13.5px;overflow-wrap:anywhere}.dlv .dk{font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}" +
   ".dlv .r{display:inline}.lnk{border:0;background:none;padding:0;margin-left:6px;font:inherit;font-size:13.5px;font-weight:700;color:#b91c1c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}" +
   ".dt .lnk{display:block;margin:12px 0 0}.whp{display:grid;gap:8px;margin-bottom:12px}.dt label.whc{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:400;color:#0f172a;font-size:14px}" +
   ".whc input{width:auto;margin:3px 0 0;flex:none}.act.sec{background:#f1f5f9;color:#334155;margin-left:6px}.act:disabled{opacity:.5}.mut{color:#94a3b8}.tmpw{font:700 18px ui-monospace,Menlo,Consolas,monospace;background:#f1f5f9;border-radius:10px;padding:10px 12px;margin:8px 0;letter-spacing:1px;user-select:all}";
@@ -1529,8 +1568,12 @@ function portalPageJs_() {
     if (!tb) return;
     if (!isC()) { tb.hidden = true; $("wh").hidden = true; $("tm").hidden = true; if ($("bk")) $("bk").hidden = true; return; }
     tb.hidden = false;
+    // update 89: a trucking client has no CY bookings; a CY client has no Containers or Warehouses (it opens on CY bookings)
+    var ct = D.ctype || "BOTH", shown = function(k) { return k === "k" ? ct !== "TRUCKING" : (k === "c" || k === "w") ? ct !== "CY" : true; };
+    Array.prototype.forEach.call(tb.querySelectorAll("button[data-s]"), function(b) { b.hidden = !shown(b.getAttribute("data-s")); });
+    if (!shown(STAB)) { var first = tb.querySelector("button[data-s]:not([hidden])"); STAB = first ? first.getAttribute("data-s") : "c"; }
     Array.prototype.forEach.call(tb.querySelectorAll("button"), function(b) { var on = b.getAttribute("data-s") === STAB; b.className = on ? "on" : ""; b.setAttribute("aria-selected", on ? "true" : "false"); });
-    if ($("wh").getAttribute("data-on") && (!WH || Date.now() - WH._t > 120000)) loadWh();
+    if ($("wh").getAttribute("data-on") && shown("w") && (!WH || Date.now() - WH._t > 120000)) loadWh();
     if (STAB !== "c") {
       $("tiles").hidden = true; $("find").hidden = true; $("list").innerHTML = ""; $("msg").hidden = true; $("foot").textContent = ""; $("sfl").hidden = true;
       $("wh").hidden = STAB !== "w"; $("tm").hidden = STAB !== "u"; if ($("bk")) $("bk").hidden = STAB !== "k";
@@ -1545,25 +1588,29 @@ function portalPageJs_() {
       if (!x || !card || !x.containerNo || (!x.dlv && !x.canSet)) return;
       var w = x.dlv, dv = document.createElement("div");
       dv.className = "dlv";
-      dv.innerHTML = '<span class="dk">Deliver to</span>' + (w ? '<b>' + esc(w.name) + '</b> <span class="r">' + esc([w.address, w.contact].filter(Boolean).join(" · ")) + '</span>' : '<span class="mut">no warehouse chosen</span>') +
-        (x.canSet ? '<button type="button" class="lnk" data-dlv="' + n + '">' + (w ? 'Change' : 'Choose a warehouse') + '</button>' : (w ? ' <span class="mut">· on its way</span>' : ''));
+      dv.innerHTML = '<span class="dk">Deliver to</span>' + (w && w.id ? '<b>' + esc(w.name) + '</b> <span class="r">' + esc([w.address, w.contact].filter(Boolean).join(" · ")) + '</span>' : '<span class="mut">no warehouse chosen</span>') +
+        (w && w.on ? '<div class="dlo"><span class="dk">Delivery</span><b>' + esc(w.on) + '</b></div>' : '') +
+        (x.canSet ? '<button type="button" class="lnk" data-dlv="' + n + '">' + (w ? 'Change' : DTIME ? 'Choose a warehouse and the delivery date' : 'Choose a warehouse') + '</button>' : (w ? ' <span class="mut">· on its way</span>' : ''));
       card.appendChild(dv);
     });
   }
   function pickDlv(x) {
     if (!WH) { loadWh(function() { pickDlv(x); }); return; }
-    var l = WH.list || [], cur = x.dlv ? x.dlv.id : "";
+    var l = WH.list || [], cur = x.dlv ? x.dlv.id : "", od = x.dlv ? x.dlv.onDay || "" : "", ot = x.dlv ? x.dlv.onTime || "" : "";
+    var today = new Date(), iso = function(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
     var shut = sheet("Deliver " + x.containerNo, '<h2>Deliver ' + esc(x.containerNo) + '</h2><p class="r">Choose the warehouse this container is delivered to. 2C Crystal Trucking sees it when it plans the delivery.</p>' +
       (l.length ? '<div class="whp" role="radiogroup" aria-label="Warehouses">' + l.map(function(w) { return '<label class="whc"><input type="radio" name="whp" value="' + esc(w.id) + '"' + (w.id === cur ? ' checked' : '') + '><span><b>' + esc(w.name) + '</b><br>' + esc(whLine(w)) + '</span></label>'; }).join("") + '</div>'
         : '<p class="r">You have no warehouse yet. Add one first.</p>') +
+      (DTIME && l.length ? '<div class="dlw"><div><label for="dDay">Delivery date</label><input id="dDay" type="date" min="' + iso(today) + '" max="' + iso(new Date(today.getTime() + DAHEAD * 86400000)) + '" value="' + esc(od) + '"></div>' +
+        '<div><label for="dTime">Time</label><input id="dTime" type="time" step="900" value="' + esc(ot) + '"></div></div><p class="r dlh">When you want it delivered. The time may be left empty.</p>' : '') +
       (l.length ? '<button type="button" class="go" id="dGo">Save</button>' : '') + (cur ? '<button type="button" class="lnk" id="dClr">No warehouse for now</button>' : '') +
       '<button type="button" class="lnk" id="dAdd">Add a warehouse</button><div class="er" id="dErr" role="alert"></div>');
     var send = function(id) {
       if ($("dGo")) $("dGo").disabled = true; $("dErr").textContent = "Saving…";
       google.script.run.withSuccessHandler(function(r) { shut(); SFL = r.message || "Saved."; load(); })
-        .withFailureHandler(function(e) { if ($("dGo")) $("dGo").disabled = false; $("dErr").textContent = sem(e, "Could not save."); }).shipperSetDelivery(TOK, x.containerNo, id);
+        .withFailureHandler(function(e) { if ($("dGo")) $("dGo").disabled = false; $("dErr").textContent = sem(e, "Could not save."); }).shipperSetDelivery(TOK, x.containerNo, id, id && DTIME && $("dDay") ? { day: $("dDay").value, time: $("dTime").value } : null);
     };
-    if ($("dGo")) $("dGo").onclick = function() { var c = document.querySelector('input[name="whp"]:checked'); if (!c) { $("dErr").textContent = "Choose a warehouse."; return; } send(c.value); };
+    if ($("dGo")) $("dGo").onclick = function() { var c = document.querySelector('input[name="whp"]:checked'); if (!c) { $("dErr").textContent = "Choose a warehouse."; return; } if (DTIME && $("dTime") && $("dTime").value && !$("dDay").value) { $("dErr").textContent = "Choose the delivery date."; return; } send(c.value); };
     if ($("dClr")) $("dClr").onclick = function() { send(""); };
     $("dAdd").onclick = function() { shut(); whForm(null, x); };
   }
@@ -4612,8 +4659,13 @@ function trackLive(key, token, as, lid) {
   try { hit = cache.get(ck); } catch (e) {}
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   // the latest status row of that trip
-  var row = null, vals = statusSince_(Math.max(0, Number(x.ms) - 60000)).vals;
-  for (var i = vals.length - 1; i >= 0; i--) { var id = clean_(vals[i][SC["TRIP ID"]]); if (id && trackLid_(id) === lid) { row = vals[i]; break; } }
+  // the status rows of that trip, from its first one: the latest says where it is, all of them are the updates on the card
+  var row = null, mineRows = [], vals = statusSince_(Math.max(0, Number(x.t0 || x.ms) - 60000)).vals, lidOf = {};
+  vals.forEach(function(v) {
+    var id = clean_(v[SC["TRIP ID"]]); if (!id || !(v[0] instanceof Date)) return;
+    if (lidOf[id] === undefined) lidOf[id] = trackLid_(id);
+    if (lidOf[id] === lid) { mineRows.push({ ms: v[0].getTime(), v: v }); if (!row || v[0].getTime() >= row[0].getTime()) row = v; }
+  });
   if (!row) return { ok: false };
   var t = rowToTrip_(row, 0), leg = trackLeg_(t), now = Date.now(), places = {};
   try { places = loadPlaces_(); } catch (e) {}
@@ -4643,7 +4695,7 @@ function trackLive(key, token, as, lid) {
     to: short_(leg.to || ""), from: short_(leg.from || ""),
     toLL: toLL, fromLL: fromLL, truck: truck ? { lat: truck.lat, lon: truck.lon, at: truck.ms ? fmt_(new Date(truck.ms), "h:mm a") : "", stale: !!stale } : null,
     heading: truck ? trackBearing_(truck, route && route.pts.length > 1 ? { lat: route.pts[Math.min(3, route.pts.length - 1)][0], lon: route.pts[Math.min(3, route.pts.length - 1)][1] } : toLL) : 0,
-    route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, km: route ? route.km : 0,
+    steps: trackSteps_(mineRows), route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, etaAt: route && leg.moving && !stale && route.mins ? fmt_(new Date(now + route.mins * 60000), "h:mm a") : "", km: route ? route.km : 0,
     plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", driver: driver, face: face, size: clean_(t.size), line: txt_(up_(t.shippingLine), 40), chassis: TRACK_SHOW_PLATE ? up_(t.trailer) : "",
     phone: /^[+0-9(][0-9 ()+-]{5,22}$/.test(phone) && phone.replace(/\D/g, "").length >= 6 ? phone : "", office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
     at: fmt_(new Date(), "h:mm a"), refresh: TRACK_LIVE_SECONDS };
@@ -4682,9 +4734,9 @@ function trackLiveJs_() {
   var initials = function(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(function(w) { return w.charAt(0); }).join("").toUpperCase() || "2C"; };
   // the card under the map
   var sheet = function(x, d) {
-    var st = x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
+    var st = (d && d.steps) || x.steps || [], last = st.length - 1, eta = d && d.mins ? d.mins : 0;
     var h = '<div class="lv-grab" aria-hidden="true"></div><div class="lv-head"><div><h2 id="lvHead">' + en(d ? d.head : "Reading where the tractor is…") + '</h2><p id="lvWords">' + en(d ? d.words : x.words) + '</p></div>' +
-      (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>' + (eta >= 60 ? "min" : "min") + '</span></div>' : "") + '</div>';
+      (eta ? '<div class="lv-eta" id="lvEta"><b>' + (eta >= 60 ? Math.floor(eta / 60) + " h " + (eta % 60) : eta) + '</b><span>min</span>' + (d.etaAt ? '<em id="lvEtaAt">ETA ' + en(d.etaAt) + "</em>" : "") + '</div>' : "") + '</div>';
     if (d && d.truck && d.truck.stale) h += '<p class="lv-stale" id="lvStale">Last location from the driver\'s phone: ' + en(d.truck.at || "earlier") + '</p>';
     else if (d && !d.truck) h += '<p class="lv-stale" id="lvStale">The tractor\'s location is not known yet. The steps below are the latest.</p>';
     var plate = (d && d.plate) || x.plate || "", drv = d && d.driver ? d.driver : "";
@@ -4719,7 +4771,7 @@ function trackLiveJs_() {
     if (d.fromLL) { L.marker([d.fromLL.lat, d.fromLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-start"></span>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(LLAYER); pts.push([d.fromLL.lat, d.fromLL.lon]); }
     if (d.toLL) {
       L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<span class="lv-pin"></span>', iconSize: [34, 44], iconAnchor: [17, 42] }), interactive: false }).addTo(LLAYER);
-      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-tag"><b>' + en(d.label || "Destination") + "</b><span>" + en(d.to) + "</span></div>", iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, zIndexOffset: 500 }).addTo(LLAYER);
+      L.marker([d.toLL.lat, d.toLL.lon], { icon: L.divIcon({ className: "", html: '<div class="lv-tag"><b>' + en(d.label || "Destination") + "</b><span>" + en(d.to) + "</span>" + (d.etaAt ? '<i class="lv-tagEta">ETA ' + en(d.etaAt) + "</i>" : "") + "</div>", iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, zIndexOffset: 500 }).addTo(LLAYER);
       pts.push([d.toLL.lat, d.toLL.lon]);
     }
     if (d.truck) {
@@ -4782,7 +4834,7 @@ var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;o
   ".lv-sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);max-height:50%;overflow:auto;padding:8px 18px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}" +
   "@media(min-width:760px){.lv-sheet{left:auto;right:18px;bottom:18px;width:420px;border-radius:22px;max-height:calc(100% - 110px)}}" +
   ".lv-grab{width:44px;height:5px;border-radius:3px;background:#cbd5e1;margin:2px auto 12px}.lv-head{display:flex;gap:12px;align-items:flex-start}.lv-head>div:first-child{flex:1;min-width:0}" +
-  ".lv-head h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.lv-head p{margin:6px 0 0;color:#475569;font-size:15px;overflow-wrap:anywhere}.lv-eta{text-align:right;flex:none}.lv-eta b{font-size:26px;display:block;line-height:1}.lv-eta span{font-size:13px;color:#475569;font-weight:700}" +
+  ".lv-head h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.lv-head p{margin:6px 0 0;color:#475569;font-size:15px;overflow-wrap:anywhere}.lv-eta{text-align:right;flex:none}.lv-eta b{font-size:26px;display:block;line-height:1}.lv-eta span{font-size:13px;color:#475569;font-weight:700}.lv-eta em{display:block;font-style:normal;margin-top:5px;font-size:12.5px;font-weight:800;color:#047857;background:#ecfdf3;border-radius:999px;padding:3px 9px;white-space:nowrap}" +
   ".lv-stale{margin:8px 0 0;font-size:13px;color:#92400e;background:#fffbeb;border-radius:10px;padding:7px 10px}" +
   ".lv-card{border:1.5px solid #e5e7eb;border-radius:18px;padding:14px;margin:14px 0 10px}.lv-who{display:flex;align-items:center;gap:10px}.lv-pics{display:flex;align-items:center;flex:none}" +
   ".lv-face,.lv-ini{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#fee2e2;color:#b91c1c;font-weight:800;font-size:19px;display:grid;place-items:center;border:3px solid #fff;position:relative;z-index:1}" +
@@ -4796,7 +4848,7 @@ var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;o
   ".lv-start{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #00a651;box-sizing:border-box}" +
   ".lv-pin{display:block;width:34px;height:34px;border-radius:50% 50% 50% 0;background:#d71920;transform:rotate(-45deg);box-shadow:0 3px 8px rgba(0,0,0,.3);position:relative}.lv-pin:after{content:'';position:absolute;inset:10px;border-radius:50%;background:#fff}" +
   ".lv-tag{position:absolute;left:0;bottom:50px;transform:translateX(-50%);text-align:center;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 3px 12px rgba(0,0,0,.2);width:max-content;max-width:220px;overflow-wrap:anywhere;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
-  ".lv-tag b{display:block;font-size:14px;color:#0f172a}.lv-tag span{display:block;font-size:12.5px;color:#334155;}";
+  ".lv-tag b{display:block;font-size:14px;color:#0f172a}.lv-tag i{display:block;font-style:normal;font-size:12.5px;font-weight:800;color:#047857;margin-top:2px}.lv-tag span{display:block;font-size:12.5px;color:#334155;}";
 
 /* ------------------------------------------------------------------ */
 /* The 2C calculator (the RATE CALCULATOR sheet): brokers, their       */
@@ -4949,7 +5001,15 @@ function brokerSession_(token) {
 function brokerTrackData(token, as) {
   var ses = brokerSession_(token), a = trackAs_(as);      // update 72: each app reads its own kind of account only
   if ((a === "BROKER" && ses.kind === "CLIENT") || (a === "SHIPPER" && ses.kind !== "CLIENT")) throw new Error("Session expired. Sign in again.");
-  return trackFor_("", ses);
+  var r = trackFor_("", ses);
+  if (ses.kind === "CLIENT" && r && r.ok) {      // update 89: the tabs of 2C Shipper follow the type of the client
+    var t = clientType_(ses.name), o = {};
+    for (var f in r) o[f] = r[f];
+    o.ctype = t;
+    if (!ctypeHas_(t, "TRUCKING")) o.list = [];      // a CY client gets no trucking containers (its page shows CY bookings)
+    r = o;
+  }
+  return r;
 }
 function brokerSignOut(token) { brokerSession_(token); try { CacheService.getScriptCache().remove("2c_bses_" + String(token)); } catch (e) {} return { ok: true }; }
 // Called by the page, without a log-in: the key is the only way in. A key that is not a client's gets nothing.
@@ -5014,7 +5074,7 @@ function trackFor_(key, sess) {
     var w = trackWords_(t), ms = latest[id].ms;
     list.push({ containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, from: short_(t.pickup), to: short_(t.drop), to2: short_(t.drop2 || ""), stage: w.stage, done: w.stage === 5, words: short_(w.words),
       at: fmt_(new Date(ms), "MMM d, h:mm a"), ms: ms, out: outAt[id] ? fmt_(new Date(outAt[id]), "MMM d, h:mm a") : "", plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", cons: consOf(disp),
-      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
+      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", t0: TRACK_LIVE && w.stage < 5 ? hist[id].reduce(function(m, h) { return Math.min(m, h.ms); }, ms) : 0, _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
   });
   waiting.forEach(function(d) {
     list.push({ containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, from: short_(d.pickup), to: short_(d.drop), to2: short_(d.drop2 || ""), stage: 0, done: false, words: "Scheduled: a tractor is assigned",
@@ -5395,6 +5455,7 @@ function cyBookSes_(token) {
   var s = brokerSession_(token);
   if (s.kind !== "CLIENT") throw new Error("Session expired. Sign in again.");
   if (!cyBookOn_()) throw new Error("CY bookings are not open on this page yet.");
+  if (!ctypeHas_(clientType_(s.name), "CY")) throw new Error("Your account is for trucking. CY bookings are for container yard (CY) clients: ask 2C Crystal Trucking.");      // update 89
   return s;
 }
 function cyBookPub_(k) {
@@ -5677,14 +5738,25 @@ function bookStop_(nos, pickup) {
 function clientUserRows_() {
   var sh = tab_(CLIENT_USER_SHEET), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, CLIENT_USER_HEADERS.length).getValues().forEach(function(v, i) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(CLIENT_USER_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
     var email = String(v[0] || "").trim().toLowerCase();
     if (!email) return;
     out.push({ row: i + 2, email: email, client: up_(v[1]), hash: String(v[2] || ""), salt: String(v[3] || ""), mustChange: up_(v[4]) === "Y", createdAt: when_(v[5]), createdBy: clean_(v[6]),
-      last: when_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE" });
+      last: when_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE", type: ctypeOf_(v[9]) });
   });
   return out;
 }
+// update 89: the type of a client account → TRUCKING | CY | BOTH
+function ctypeOf_(v) { var t = up_(v); return /^(TRUCKING|CY|BOTH)$/.test(t) ? t : (/^(TRUCKING|CY|BOTH)$/.test(up_(CLIENT_TYPE_DEFAULT)) ? up_(CLIENT_TYPE_DEFAULT) : "TRUCKING"); }
+// The type of a client (company): the type of its log-ins; TRUCKING and CY together, or BOTH on one of them → BOTH. No log-in → the default.
+function clientType_(name) {
+  if (!CLIENT_TYPES) return "BOTH";
+  var k = clientKey_(name), seen = {};
+  clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) seen[u.type] = true; });
+  return seen.BOTH || (seen.TRUCKING && seen.CY) ? "BOTH" : seen.CY ? "CY" : seen.TRUCKING ? "TRUCKING" : ctypeOf_("");
+}
+function ctypeHas_(t, what) { return t === "BOTH" || t === what; }
+function ctypeWords_(t) { return t === "CY" ? "container yard (CY)" : t === "BOTH" ? "trucking and container yard (CY)" : "trucking"; }
 // A password the office gives a client: 10 letters and digits that cannot be mistaken for each other. It works once, to choose their own.
 function tempPw_() {
   var abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()), out = "";
@@ -5932,17 +6004,29 @@ function boardClientLogin(token, p) {
       if (cur) throw new Error(email + " already has a log-in, for " + cur.client + ".");
       if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) throw new Error(email + " already has an account. Use another email.");
       temp = tempPw_();
-      sh.appendRow([email, client, calcHash_(temp, salt), salt, "Y", new Date(), ctx.name, "", "ACTIVE"]);
-      return { temp: temp, client: client, what: "added" };
+      var ty = CLIENT_TYPES ? (clean_(p.type) ? up_(p.type) : clientType_(client)) : "";      // update 89: a new log-in of a client takes its type unless one is chosen
+      if (CLIENT_TYPES && !/^(TRUCKING|CY|BOTH)$/.test(ty)) throw new Error("Choose the type: Trucking, CY or both.");
+      sh.appendRow([email, client, calcHash_(temp, salt), salt, "Y", new Date(), ctx.name, "", "ACTIVE", ty]);
+      if (CLIENT_TYPES) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === clientKey_(client) && u.type !== ty) sh.getRange(u.row, 10).setValue(ty); });
+      return { temp: temp, client: client, what: "added", type: ty };
     }
     if (!cur) throw new Error("No log-in with " + email + ". Refresh and look again.");
+    if (act === "TYPE") {      // update 89: the type of the client, on all its log-ins
+      if (!CLIENT_TYPES) throw new Error("Client types are turned off (CLIENT_TYPES in Code.gs).");
+      var nt = up_(p.type);
+      if (!/^(TRUCKING|CY|BOTH)$/.test(nt)) throw new Error("Choose the type: Trucking, CY or both.");
+      clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === clientKey_(cur.client)) sh.getRange(u.row, 10).setValue(nt); });
+      return { temp: "", client: cur.client, what: "type " + nt.toLowerCase(), type: nt };
+    }
     if (act === "RESET") { temp = tempPw_(); sh.getRange(cur.row, 3, 1, 3).setValues([[calcHash_(temp, salt), salt, "Y"]]); return { temp: temp, client: cur.client, what: "reset" }; }
     if (act === "REMOVE") { sh.getRange(cur.row, 9).setValue("REMOVED"); return { temp: "", client: cur.client, what: "removed" }; }
     throw new Error("Choose what to do.");
   });
   logBoard_(ctx.name, "CLIENT LOG-IN " + res.what.toUpperCase(), res.client + " · " + email);
   var mailed = res.temp ? acctMail_(email, "SHIPPER", res.client, res.temp, res.what === "reset") : false;      // update 73
-  return { ok: true, temp: res.temp, client: res.client, email: email, emailed: mailed, kind: "CLIENT", link: trackAppLink_("SHIPPER"),
+  if (res.type && res.what !== "added") return { ok: true, temp: "", client: res.client, email: email, kind: "CLIENT", type: res.type,
+    message: res.client + " is now a " + ctypeWords_(res.type) + " client. A page still open shows its tabs at the next reading." };
+  return { ok: true, temp: res.temp, client: res.client, email: email, emailed: mailed, kind: "CLIENT", link: trackAppLink_("SHIPPER"), type: res.type || "",
     message: res.what === "removed" ? "The log-in of " + email + " is removed. A page still open signs out at its next reading."
       : (mailed ? "The temporary password was sent to " + email + ". " : "Give this password to " + res.client + ". ") + "It works once: at the first sign-in they choose their own, typed twice." };
 }
@@ -6016,14 +6100,14 @@ function boardTeamLogin(token, p) {
 function boardPortalLogins(token) {
   var ctx = acctCtx_(token), book = calcBook_(), seen = {};
   var res = { ok: true, at: when_(new Date()), mail: ACCT_MAIL_TEMP, apps: { broker: trackAppLink_("BROKER"), shipper: trackAppLink_("SHIPPER") },
-    brokerOn: brokerAcctOn_(), clientOn: !!(TRACK_ON && CLIENT_LOGIN), teamOn: !!(TRACK_ON && PORTAL_TEAM), calcOk: !!book.ok,
+    brokerOn: brokerAcctOn_(), clientOn: !!(TRACK_ON && CLIENT_LOGIN), types: !!CLIENT_TYPES, cyOn: cyBookOn_(), teamOn: !!(TRACK_ON && PORTAL_TEAM), calcOk: !!book.ok,
     brokerNames: (book.brokers || []).map(function(b) { return up_(b.name); }).sort(), clientNames: [], brokers: [], clients: [], team: [] };
   if (res.brokerOn) res.brokers = bpwRows_().filter(function(x) { return x.status === "ACTIVE"; }).map(function(x) {
     return { email: x.email, broker: x.broker, first: x.mustChange, at: when_(x.setAt), by: x.by, last: when_(x.last) }; }).sort(function(a, b) { return a.broker < b.broker ? -1 : a.broker > b.broker ? 1 : (a.email < b.email ? -1 : 1); });
   if (res.clientOn) {
     clientRows_().concat(book.clients || []).forEach(function(c) { var k = clientKey_(c.name); if (k && !seen[k]) { seen[k] = true; res.clientNames.push(up_(c.name)); } });
     res.clientNames.sort();
-    res.clients = clientUserRows_().filter(function(u) { return u.status === "ACTIVE"; }).map(function(u) { return { email: u.email, client: u.client, first: u.mustChange, at: u.createdAt, by: u.createdBy, last: u.last }; })
+    res.clients = clientUserRows_().filter(function(u) { return u.status === "ACTIVE"; }).map(function(u) { return { email: u.email, client: u.client, first: u.mustChange, at: u.createdAt, by: u.createdBy, last: u.last, type: CLIENT_TYPES ? clientType_(u.client) : "" }; })
       .sort(function(a, b) { return a.client < b.client ? -1 : a.client > b.client ? 1 : (a.email < b.email ? -1 : 1); });
   }
   if (res.teamOn) res.team = teamRows_().filter(function(m) { return m.status === "ACTIVE"; }).map(function(m) {
@@ -6967,7 +7051,7 @@ function trackPage_(key, as, opt) {
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
     '<input id="find" type="search" placeholder="Search a container number or a place" aria-label="Search" hidden><div id="list"></div><p class="foot" id="foot"></p></main>' +
     '<script>(' + trackTilesJs_.toString() + ')();<\/script>' + (TRACK_LIVE ? '<script>(' + trackLiveJs_.toString() + ')();<\/script>' : '') + '<script>' +
-    'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',HERE=' + JSON.stringify(HERE) + ',GO=' + JSON.stringify(GO) + ',PWA=' + (opt.pwa ? 'true' : 'false') + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
+    'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',HERE=' + JSON.stringify(HERE) + ',GO=' + JSON.stringify(GO) + ',PWA=' + (opt.pwa ? 'true' : 'false') + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',DTIME=' + (SHIPPER_DELIVERY_TIME ? 'true' : 'false') + ',DAHEAD=' + Number(DLV_AHEAD_DAYS) + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
     'function signForm(t){off("");$("msg").hidden=true;$("sign").hidden=false;$("out").hidden=true;$("bErr").textContent=t||""}' +
     'function signIn(){var e=$("bE").value.trim(),p=$("bP").value;if(!e||!p){$("bErr").textContent="Enter your email and password.";return}$("bGo").disabled=true;$("bErr").textContent="Signing in…";' +
     'google.script.run.withSuccessHandler(function(r){$("bGo").disabled=false;if(r&&r.here===false)return opened(r);if(r&&r.here)r=r.r;if(r&&r.change)return chg(e,p,r.change);$("bP").value="";TOK=r.token;try{localStorage.setItem(TK,TOK);if(r.temp)localStorage.setItem("2c_btemp","1");else localStorage.removeItem("2c_btemp")}catch(x){}$("sign").hidden=true;off("Reading your containers…");load()})' +
