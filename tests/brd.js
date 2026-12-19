@@ -7051,6 +7051,44 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await t.click('#lvX'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'the arrow at the top closes the map');
     await t.setViewportSize({width:1280,height:800}); await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
     await t.screenshot({path:'shots/b231-tracking-live-desktop.png'}); await t.keyboard.press('Escape'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'Escape closes it too (computer screen: the card on the right)');
+    // ---- update 89 (Dec 19): Call driver + Call office on the card; star reviews of the driver (with the photo) and of 2C
+    await t.setViewportSize({width:390,height:844});
+    await t.route(/drive\.google\.com\/thumbnail/, r=>r.fulfill({ path: path.resolve('demo-driver-face.png'), contentType:'image/png' }));
+    await s.evaluate(()=>{ const pu=photoUrl_; window.photoUrl_=x=>pu(x)||'https://drive.google.com/thumbnail?id=demoface&sz=w400'; Object.keys(__cache).forEach(k=>{ if(/^2c_live_|^track_/.test(k)) delete __cache[k]; }); });
+    await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
+    const calls = await t.evaluate(()=>({ drv:(document.getElementById('lvCallDrv')||{}).href||'', off:(document.getElementById('lvCall')||{}).href||'', txt:[...document.querySelectorAll('.lv-call')].map(a=>a.textContent.trim()).join('|'),
+      face:!!document.querySelector('#lvFace') && document.getElementById('lvFace').naturalWidth>0 }));
+    ok(/^tel:09170000002$/.test(calls.drv) && /^tel:0281234567$/.test(calls.off) && calls.txt==='Call driver|Call office' && calls.face, 'the card has Call driver (MANPOWER) and Call office, and the driver\'s photo: ' + JSON.stringify(calls));
+    await t.screenshot({path:'shots/b232-tracking-live-call-driver.png'});
+    await t.click('#lvX'); await t.waitForTimeout(150);
+    await s.evaluate(()=>{ let tok=''; ['000000','secret2'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+      const dd=dispatchList_(50).filter(d=>d.containerNo==='MSKU8900016')[0];
+      ['At Drop','Unloading Start','Unloading End','On The Way Empty Return','At Empty Return','Container Dropped'].forEach((st,i)=>recordStatus({token:tok, plate:'NBB 5678', status:st, qid:'rv89b'+i, lat:14.7003, lon:120.9832, dispatchId:dd && dd.id, containerNo:'MSKU8900016', size:'40', sealNo:'SL890016', shippingLine:'MAERSK', forceContainer:true, receivedBy:'Ms. Ana Reyes', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'}));
+      Object.keys(__cache).forEach(k=>{ if(/^2c_live_|^track_/.test(k)) delete __cache[k]; }); });
+    await t.reload(); await t.waitForSelector('#list .rv-go');
+    ok((await t.textContent('#list .c.done .rv-go')).trim()==='Rate this delivery', 'a delivered container has Rate this delivery');
+    await t.click('#list .rv-go'); await t.waitForSelector('#rvGo');
+    const rv0 = await t.evaluate(()=>({ drv:document.getElementById('rvDriver').textContent, face:document.getElementById('rvFace').naturalWidth>0, rows:document.querySelectorAll('.rv-row').length, h:document.querySelector('#rvIn h2').textContent }));
+    ok(/PEDRO SANTOS/.test(rv0.drv) && rv0.face && rv0.rows===2 && rv0.h==='How was your delivery?', 'the rating window: the driver\'s photo and name, stars for the driver and for 2C: ' + JSON.stringify(rv0));
+    await t.click('#rvGo'); ok((await t.textContent('#rvErr')).indexOf('driver')>-1, 'no stars: it asks for the driver\'s stars first');
+    await t.click('#rvRowd .rv-s[data-v="5"]'); await t.click('#rvRowc .rv-s[data-v="4"]'); await t.fill('#rvTx', 'Mabilis at magalang ang driver. Salamat!');
+    ok((await t.textContent('#rvWd'))==='Excellent!' && (await t.textContent('#rvWc'))==='Very good', 'the stars say what they mean: Excellent!, Very good');
+    await t.screenshot({path:'shots/b233-tracking-rate-delivery.png'});
+    await t.click('#rvGo'); await t.waitForFunction(()=>!document.getElementById('rvBox') && document.querySelector('#list .rv .rv-k'));
+    const rated = await t.evaluate(()=>({ k:document.querySelector('#list .rv').textContent, on:document.querySelectorAll('#list .rv .rv-st i.on').length }));
+    ok(/You rated/.test(rated.k) && rated.on===9, 'the card shows the rating given (5 + 4 stars): ' + rated.k);
+    await t.screenshot({path:'shots/b234-tracking-rated.png'});
+    const kept = await s.evaluate(()=>{ const R=db_().getSheetByName('REVIEWS').getDataRange().getValues(); return R[R.length-1]; });
+    ok(kept[3]==='MSKU8900016' && kept[7]===5 && kept[8]===4 && /Salamat/.test(kept[9]), 'kept in REVIEWS');
+    // the board: Track and trace, Star reviews
+    await s.setViewportSize({width:1280,height:900});
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.evaluate(()=>{ TRACK_SCREEN=true; go('track'); }); await s.waitForFunction(()=>typeof TT!=='undefined' && TT.data && !TT.busy && TT.rv);
+    await s.waitForSelector('#ttRvCard:not([hidden])');
+    const bd = await s.evaluate(()=>({ big:document.querySelector('.tt-rv-big b').textContent, drv:document.getElementById('ttRvDrv').textContent, li:document.getElementById('ttRvList').textContent }));
+    ok(bd.big==='4.0' && /PEDRO SANTOS/.test(bd.drv) && /5\.0/.test(bd.drv) && /MSKU8900016/.test(bd.li) && /Salamat/.test(bd.li), 'the board\'s Star reviews: 2C 4.0, PEDRO SANTOS 5.0, the comment: ' + JSON.stringify(bd).slice(0,200));
+    await s.evaluate(()=>document.getElementById('ttRvCard').scrollIntoView()); await s.waitForTimeout(200);
+    await s.screenshot({path:'shots/b235-board-star-reviews.png'});
     ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
     await c89.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nOFFICE BOARD: ALL PASSED');

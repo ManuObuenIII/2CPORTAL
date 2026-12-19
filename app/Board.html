@@ -456,6 +456,9 @@
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
     .tt-pw #ttTemp { font:700 18px ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; }
     .tt-ty { width:auto; min-width:0; padding:6px 8px; font-size:13px; margin:0; }
+    .tt-st { color:#e2e8f0; letter-spacing:1px; white-space:nowrap; } .tt-st i { font-style:normal; } .tt-st i.on { color:#f5a524; }
+    .tt-rv-big { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 10px; } .tt-rv-big b { font-size:30px; } .tt-rv-big .tt-st { font-size:20px; } .tt-rv-big span:last-child { color:var(--muted,#64748b); }
+    .tt-rv-who { display:flex; align-items:center; gap:8px; } .tt-rv-face { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; background:#fee2e2; color:#b91c1c; font-weight:800; font-size:12px; display:inline-grid; place-items:center; }
     input[type="checkbox"] { width:18px; height:18px; padding:0; flex:none; accent-color:var(--brand); vertical-align:middle; }
     label.chk { display:inline-flex; gap:8px; align-items:center; font-weight:600; font-size:13px; color:var(--ink); margin:0; text-transform:none; letter-spacing:0; cursor:pointer; }
     .bl-un td { vertical-align:top; }
@@ -1883,6 +1886,11 @@
         <div id="ttBroWrap"><h4>Brokers · 2C Broker</h4><div class="scroll" id="ttBro"></div></div>
         <div id="ttCliWrap"><h4>Clients · 2C Shipper</h4><div class="scroll" id="ttCli"></div></div>
         <div id="ttTeamWrap"><h4>Users the brokers and the clients added</h4><div class="scroll" id="ttTeam"></div></div></div>
+      <div class="card tt-rv" id="ttRvCard" hidden><div class="row" style="flex-wrap:wrap;gap:8px"><h3 class="grow">Star reviews</h3><span class="sub" id="ttRvAt"></span></div>
+        <p class="sub">What the clients and brokers rated after each delivery on Track and trace: the driver and 2C, 1 to 5 stars.</p>
+        <div class="tt-rv-top" id="ttRvTop"></div>
+        <div id="ttRvDrvWrap"><h4>Drivers</h4><div class="scroll" id="ttRvDrv"></div></div>
+        <div id="ttRvListWrap"><h4>Latest reviews</h4><div class="scroll" id="ttRvList"></div></div></div>
       <div class="card" id="ttAccNo" hidden><p class="sub">Broker and client accounts are made by an account that handles money (Admin, HR).</p></div>
       <div class="tiles" id="ttTiles"></div>
       <div class="card tt-calc" id="ttCalc" hidden></div>
@@ -1890,7 +1898,7 @@
         <p class="sub">Every container of the last <span id="ttDays">30</span> days, moving first, as its client and its broker see it on their tracking link. Press a container number for its updates.</p>
         <div class="scroll" id="ttList"></div></div>
       <div class="card" id="ttLinksCard"><h3>Tracking links</h3>
-        <p class="sub">The names of Rates → Clients. A broker link also shows the containers of the broker's clients in the 2C calculator. A link opens a page with that name's containers only, without a log-in: no names of drivers, no phone numbers, no money. Press Links to make, copy, renew or turn off a link.</p>
+        <p class="sub">The names of Rates → Clients. A broker link also shows the containers of the broker's clients in the 2C calculator. A link opens a page with that name's containers only, without a log-in and without money. A container on its way shows the driver, the call buttons and the live map; a delivered one can be rated. Press Links to make, copy, renew or turn off a link.</p>
         <div class="scroll" id="ttLinks"></div></div>
     </div>
 
@@ -8907,8 +8915,28 @@ async function loadTrack() {
   try {
     TT.data = await call("boardTrackTrace", B.token);
     TT.acc = TT.data.accounts ? await call("boardPortalLogins", B.token) : null;
-    renderTrack();
+    try { TT.rv = await call("boardReviews", B.token); } catch (e) { TT.rv = null; }      // update 89: star reviews
+    renderTrack(); ttRvRender();
   } catch (e) { fail(e); } finally { TT.busy = false; }
+}
+// update 89: the star reviews of the drivers and of 2C
+function ttStars(n) { var h = ""; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= Math.round(n) ? "on" : "") + '">★</i>'; return '<span class="tt-st" title="' + n + ' of 5">' + h + '</span>'; }
+function ttRvRender() {
+  var r = TT.rv, card = $("ttRvCard");
+  if (!card) return;
+  card.hidden = !r || !r.on;
+  if (!r || !r.on) return;
+  var q = $("ttFind").value.trim().toUpperCase(), face = function(x) { return x.face ? '<img class="tt-rv-face" alt="" src="' + esc(x.face) + '" onerror="this.style.visibility=\'hidden\'">' : '<span class="tt-rv-face ini">' + esc(String(x.driver || "?").split(/\s+/).slice(0, 2).map(function(w) { return w.charAt(0); }).join("")) + '</span>'; };
+  $("ttRvAt").textContent = r.at ? "Read " + r.at : "";
+  $("ttRvTop").innerHTML = '<div class="tt-rv-big"><b>' + (r.company.n ? r.company.avg.toFixed(1) : "—") + '</b>' + ttStars(r.company.avg) + '<span>2C Crystal Trucking · ' + r.company.n + ' rating' + (r.company.n === 1 ? '' : 's') + '</span></div>';
+  var dr = r.drivers.filter(function(x) { return !q || x.driver.toUpperCase().indexOf(q) > -1; });
+  $("ttRvDrvWrap").hidden = !r.drivers.length;
+  $("ttRvDrv").innerHTML = paTable(["Driver", "Stars", "Ratings", "1 or 2 stars"], dr.map(function(x) {
+    return '<tr><td><div class="tt-rv-who">' + face(x) + '<b>' + esc(x.driver) + '</b></div></td><td class="nw"><b>' + x.avg.toFixed(1) + '</b> ' + ttStars(x.avg) + '</td><td>' + x.n + '</td><td>' + (x.low ? '<span class="pill bad">' + x.low + '</span>' : '0') + '</td></tr>'; }), "No driver matches.");
+  var li = r.list.filter(function(x) { return !q || [x.driver, x.client, x.containerNo, x.plate, x.text].join(" ").toUpperCase().indexOf(q) > -1; });
+  $("ttRvList").innerHTML = paTable(["When", "Container", "Client", "Driver", "2C", "Comment"], li.map(function(x) {
+    return '<tr><td class="nw">' + esc(x.at) + '</td><td class="nw"><b>' + esc(x.containerNo) + '</b></td><td>' + esc(x.client) + '<div class="muted">' + esc(x.from) + '</div></td><td class="nw">' + (x.driver ? esc(x.driver) + '<div>' + ttStars(x.d) + '</div>' : '—') + '</td><td class="nw">' + ttStars(x.c) + '</td><td>' + esc(x.text || "") + '</td></tr>'; }),
+    r.list.length ? "No review matches." : "No review yet. Clients rate a container on Track and trace once it is delivered.");
 }
 function ttStage(x) { return x.done ? '<span class="pill ok">DONE</span>' : x.stage === 0 ? '<span class="pill off">SCHEDULED</span>' : '<span class="pill info">MOVING</span>'; }
 function renderTrack() {
@@ -8956,7 +8984,7 @@ function renderTrack() {
         '<td>' + (d.canLinks ? '<button class="btn sm plain" data-ttlink="' + i + '">🔗 Links</button>' : '') + '</td></tr>';
     }).join("") + '</table>' + (d.canLinks ? '' : '<p class="muted">Links are made by an account that handles money (Admin, HR).</p>');
 }
-$("ttFind").oninput = function() { renderTrack(); };
+$("ttFind").oninput = function() { renderTrack(); ttRvRender(); };
 /* update 73: the accounts of 2C Broker and 2C Shipper (boardPortalLogins). New password and Remove are pressed twice. */
 function ttAccRender() {
   var a = TT.acc, card = $("ttAccCard");

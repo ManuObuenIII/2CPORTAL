@@ -263,7 +263,9 @@ var APP_CHANGES = [
         "The card under the map shows the driver's name and picture, a trailer icon, the plate, the size and shipping line of the container, the chassis, all the updates, and a call button for the 2C office when OFFICE_PHONE is set. The map refreshes by itself every 30 seconds.",
         "Containers that are finished or still waiting open the same details as before.",
         "2C Shipper: with the warehouse of a container, the client now sets the delivery date and time. The office sees it with the address on Shipments and the Dispatch form, and the driver on the trip.",
-        "2C Shipper accounts now have a type, set on Track and trace: a trucking client sees its containers, warehouses and delivery dates; a CY client sees CY bookings; a client can be both. Accounts made before are trucking clients until the office changes them."],
+        "2C Shipper accounts now have a type, set on Track and trace: a trucking client sees its containers, warehouses and delivery dates; a CY client sees CY bookings; a client can be both. Accounts made before are trucking clients until the office changes them.",
+        "Star reviews: once a container is delivered, the client (and the broker) can rate the driver, with the driver's photo, and 2C from 1 to 5 stars, with a comment. The office sees them on Track and trace under Star reviews, with each driver's average.",
+        "The live map card now has two buttons: Call driver (the number in MANPOWER) and Call office."],
     d: [] },
   { v: 88, date: "Dec 18, 2026",
     o: ["2C Checker shows no money: no charges, no CY charges of the brokers and no CY rate matrix, whatever the account (an Admin who opens 2C Checker too). On the board, the Container yard of a checker says nothing of charges either.",
@@ -869,6 +871,17 @@ var TRACK_SHOW_DRIVER = true;             // the driver's name and picture (MANP
 var TRACK_ROUTE = true;                   // the road and the minutes left from Google Maps; false → a straight dashed line, no minutes
 var TRACK_ROUTE_MINUTES = 10;             // the road from about the same point is asked again only after this many minutes
 var TRACK_LIVE_SECONDS = 30;              // the open live view asks again every this many seconds (answered from memory in between)
+// Update 89 (MANU 2026-12-19 "also they should be able to call both the office and the driver"): the live card has two buttons, Call driver
+// (the number in MANPOWER's contact column) and Call 2C office (OFFICE_PHONE). false → the office only, as before.
+var TRACK_CALL_DRIVER = true;
+// Update 89 (MANU 2026-12-19 "add a star review for the driver and the company", "show the photo of the driver"): a delivered container on Track and
+// trace (client link, 2C Shipper, 2C Broker) has "Rate this delivery": 1 to 5 stars for the driver (with the driver's photo and name) and for 2C,
+// and a comment. Once per trip, within REVIEW_DAYS of its last update. Kept in the tab REVIEWS; the office reads them on Track and trace (Star reviews). false → no rating.
+var REVIEW_ON = true;
+var REVIEW_DAYS = 14;
+var REVIEW_SHEET = "REVIEWS";
+var REVIEW_HEADERS = ["REVIEW ID", "AT", "TRIP ID", "CONTAINER NO.", "CLIENT", "DRIVER", "PLATE", "DRIVER STARS", "COMPANY STARS", "COMMENT", "BY", "FROM"];
+var RVC = {}; REVIEW_HEADERS.forEach(function(h, i) { RVC[h] = i; });      // the tab is listed in TABS next to CLIENT LOG-INS
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -1067,7 +1080,7 @@ var CLIENT_USER_HEADERS = ["EMAIL", "CLIENT", "PASSWORD HASH", "SALT", "MUST CHA
 // or BOTH. The type belongs to the client: all its log-ins and its users follow it. An empty cell = CLIENT_TYPE_DEFAULT. false → every client sees all, as before.
 var CLIENT_TYPES = true;
 var CLIENT_TYPE_DEFAULT = "TRUCKING";
-[[PAY_SHEET, PAY_HEADERS], [CLIENT_USER_SHEET, CLIENT_USER_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+[[PAY_SHEET, PAY_HEADERS], [CLIENT_USER_SHEET, CLIENT_USER_HEADERS], [REVIEW_SHEET, REVIEW_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 var SOS_TYPES = { accident: "🚨 AKSIDENTE", breakdown: "🔧 SIRA ANG TRUCK / TRAILER", holdup: "🚔 HOLDUP / NAKAWAN",
   medical: "🩺 MAY NASAKTAN / MAY SAKIT", container: "📦 PROBLEMA SA CONTAINER / SEAL", other: "⚠️ IBANG EMERGENCY" };
@@ -4639,11 +4652,12 @@ function trackLive(key, token, as, lid) {
   var route = truck ? trackRoute_(truck, toLL, toLL ? "" : trackPlaceQ_(leg.to)) : null;
   if (route && route.end && !toLL) toLL = route.end;
   var stale = !truck || (truck.ms && now - truck.ms > TRACK_LIVE_STALE_MINUTES * 60000);
-  var face = "", driver = "";
+  var face = "", driver = "", dphone = "";
   if (TRACK_SHOW_DRIVER) {
     driver = clean_(t.driver);
-    try { loadManpower_(db_()).people.forEach(function(p) { if (!face && sameName_(p.name, driver)) face = photoUrl_(p.photo).replace("sz=w400", "sz=w160"); }); } catch (e) {}
+    try { loadManpower_(db_()).people.forEach(function(p) { if (sameName_(p.name, driver)) { if (!face) face = photoUrl_(p.photo).replace("sz=w400", "sz=w160"); if (!dphone) dphone = clean_(p.contact); } }); } catch (e) {}
   }
+  dphone = TRACK_CALL_DRIVER && driver ? trackPhone_(dphone) : "";
   var phone = "";
   try { phone = clean_(propGet_("OFFICE_PHONE") || ""); } catch (e) {}
   var out = { ok: true, lid: lid, status: t.status, head: leg.head, words: short_(trackWords_(t).words), label: leg.label, kind: leg.kind, moving: !!leg.moving, stops: leg.stops || 0,
@@ -4652,11 +4666,103 @@ function trackLive(key, token, as, lid) {
     heading: truck ? trackBearing_(truck, route && route.pts.length > 1 ? { lat: route.pts[Math.min(3, route.pts.length - 1)][0], lon: route.pts[Math.min(3, route.pts.length - 1)][1] } : toLL) : 0,
     steps: trackSteps_(mineRows), route: route ? route.pts : null, mins: route && leg.moving && !stale ? route.mins : 0, etaAt: route && leg.moving && !stale && route.mins ? fmt_(new Date(now + route.mins * 60000), "h:mm a") : "", km: route ? route.km : 0,
     plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", driver: driver, face: face, size: clean_(t.size), line: txt_(up_(t.shippingLine), 40), chassis: TRACK_SHOW_PLATE ? up_(t.trailer) : "",
-    phone: /^[+0-9(][0-9 ()+-]{5,22}$/.test(phone) && phone.replace(/\D/g, "").length >= 6 ? phone : "", office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
+    phone: trackPhone_(phone), driverPhone: dphone, office: (function() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } })(),
     at: fmt_(new Date(), "h:mm a"), refresh: TRACK_LIVE_SECONDS };
   try { cache.put(ck, JSON.stringify(out), TRACK_LIVE_SECONDS); } catch (e) {}
   return out;
 }
+/* ---- update 89: star reviews of the driver and of 2C ---- */
+function reviewRid_(id) { return trackLid_("review|" + id); }
+function reviewRows_() {
+  var sh = tab_(REVIEW_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(REVIEW_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    var id = clean_(v[RVC["REVIEW ID"]]), st = function(x) { var n = Math.round(Number(x)); return n >= 1 && n <= 5 ? n : 0; };
+    if (!id) return;
+    out.push({ row: i + 2, id: id, at: v[RVC["AT"]] instanceof Date ? v[RVC["AT"]] : null, trip: clean_(v[RVC["TRIP ID"]]), containerNo: clean_(v[RVC["CONTAINER NO."]]), client: clean_(v[RVC["CLIENT"]]),
+      driver: clean_(v[RVC["DRIVER"]]), plate: up_(v[RVC["PLATE"]]), d: st(v[RVC["DRIVER STARS"]]), c: st(v[RVC["COMPANY STARS"]]), text: clean_(v[RVC["COMMENT"]]), by: clean_(v[RVC["BY"]]), from: clean_(v[RVC["FROM"]]) });
+  });
+  return out;
+}
+function reviewByTrip_() { var m = {}; reviewRows_().forEach(function(r) { if (r.trip) m[r.trip] = r; }); return m; }
+function reviewPub_(r) { return { d: r.d, c: r.c, text: r.text, at: r.at ? fmt_(r.at, "MMM d, h:mm a") : "" }; }
+// The delivered container of this link or account with this rid, and its trip → { res, x, ses, id, t } or null
+function reviewFind_(key, token, as, rid) {
+  if (!TRACK_ON || !REVIEW_ON) return null;
+  rid = String(rid || "");
+  var ses = null;
+  if (!trackKeyOk_(key)) {      // no link: a signed-in client or broker, as brokerTrackData
+    ses = brokerSession_(token); var a = trackAs_(as);
+    if ((a === "BROKER" && ses.kind === "CLIENT") || (a === "SHIPPER" && ses.kind !== "CLIENT")) throw new Error("Session expired. Sign in again.");
+  }
+  if (!/^[a-f0-9]{16}$/.test(rid)) return null;
+  var res = ses ? brokerTrackData(token, as) : trackFor_(String(key), null);
+  var x = res && res.ok ? (res.list || []).filter(function(y) { return y.rid === rid; })[0] : null;
+  if (!x) return null;
+  var row = null, rid0 = {};
+  statusSince_(Math.max(0, Number(x.ms) - 4 * 86400000)).vals.forEach(function(v) {
+    var id = clean_(v[SC["TRIP ID"]]); if (!id || !(v[0] instanceof Date)) return;
+    if (rid0[id] === undefined) rid0[id] = reviewRid_(id);
+    if (rid0[id] === rid && (!row || v[0].getTime() >= row[0].getTime())) row = v;
+  });
+  if (!row) return null;
+  return { res: res, x: x, ses: ses, id: clean_(row[SC["TRIP ID"]]), t: rowToTrip_(row, 0) };
+}
+function reviewFace_(driver) {
+  var face = "";
+  try { loadManpower_(db_()).people.forEach(function(p) { if (!face && sameName_(p.name, driver)) face = photoUrl_(p.photo).replace("sz=w400", "sz=w160"); }); } catch (e) {}
+  return face;
+}
+function officeName_() { try { return clean_(propGet_("OFFICE_NAME") || "") || "2C Crystal Trucking"; } catch (e) { return "2C Crystal Trucking"; } }
+// What the rating window shows: the driver (name and photo), the plate, the container, and the rating given
+function trackReviewInfo(key, token, as, rid) {
+  var f = reviewFind_(key, token, as, rid);
+  if (!f) return { ok: false };
+  var driver = clean_(f.t.driver), r = reviewByTrip_()[f.id];
+  return { ok: true, rid: rid, containerNo: f.x.containerNo, containerNo2: f.x.containerNo2 || "", to: f.x.to, at: f.x.at, plate: TRACK_SHOW_PLATE ? up_(f.t.plate) : "", driver: driver,
+    face: driver ? reviewFace_(driver) : "", office: officeName_(), rev: r ? reviewPub_(r) : null };
+}
+// p = { driver: 1-5, company: 1-5, text } → { ok, rev, message }
+function trackReview(key, token, as, rid, p) {
+  var f = reviewFind_(key, token, as, rid);
+  if (!f) throw new Error("This delivery can no longer be rated. Read the page again.");
+  p = p || {};
+  var driver = clean_(f.t.driver), ds = Math.round(Number(p.driver)), cs = Math.round(Number(p.company)), text = txt_(p.text, 500);
+  if (driver && !(ds >= 1 && ds <= 5)) throw new Error("Choose 1 to 5 stars for the driver.");
+  if (!(cs >= 1 && cs <= 5)) throw new Error("Choose 1 to 5 stars for " + officeName_() + ".");
+  var by = f.ses ? (f.ses.email || f.ses.name) : "Tracking link", from = f.ses ? (f.ses.kind === "CLIENT" ? "2C Shipper" : "2C Broker") : "Tracking link";
+  var r = withLock_(function() {
+    if (reviewByTrip_()[f.id]) throw new Error("This delivery is rated already. Thank you!");
+    var sh = ownSheet_(REVIEW_SHEET, REVIEW_HEADERS), row = REVIEW_HEADERS.map(function() { return ""; }), now = new Date();
+    row[RVC["REVIEW ID"]] = "RV" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase(); row[RVC["AT"]] = now; row[RVC["TRIP ID"]] = f.id;
+    row[RVC["CONTAINER NO."]] = [f.x.containerNo, f.x.containerNo2].filter(Boolean).join(" + "); row[RVC["CLIENT"]] = f.res.client || ""; row[RVC["DRIVER"]] = driver; row[RVC["PLATE"]] = up_(f.t.plate);
+    row[RVC["DRIVER STARS"]] = driver ? ds : ""; row[RVC["COMPANY STARS"]] = cs; row[RVC["COMMENT"]] = text; row[RVC["BY"]] = by; row[RVC["FROM"]] = from;
+    sh.appendRow(row);
+    return { d: driver ? ds : 0, c: cs, text: text, at: fmt_(now, "MMM d, h:mm a") };
+  });
+  try { CacheService.getScriptCache().remove(f.ses ? trackCacheKey_(f.ses) : "track_" + String(key)); } catch (e) {}
+  try { logBoard_(f.res.client || by, "STAR REVIEW", (driver ? driver + " " + ds + "★ · " : "") + "2C " + cs + "★ · " + (f.x.containerNo || "") + (text ? " · " + text.slice(0, 80) : "")); } catch (e) {}
+  return { ok: true, rev: r, message: "Thank you for rating this delivery!" };
+}
+// The board's Star reviews (Track and trace): the averages of 2C and of each driver, and the latest reviews
+function boardReviews(token) {
+  var ctx = officeCtx_(token);
+  if (!trackScreenOn_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!REVIEW_ON) return { ok: true, on: false, list: [], drivers: [], company: { avg: 0, n: 0 } };
+  var rows = reviewRows_(), per = {}, cs = 0, cn = 0, faces = {};
+  try { loadManpower_(db_()).people.forEach(function(p) { var u = photoUrl_(p.photo); if (u) faces[normKey_(p.name)] = u.replace("sz=w400", "sz=w120"); }); } catch (e) {}
+  rows.forEach(function(r) {
+    if (r.c) { cs += r.c; cn++; }
+    if (r.driver && r.d) { var k = normKey_(r.driver), o = per[k] = per[k] || { driver: r.driver, sum: 0, n: 0, low: 0, face: faces[k] || "" }; o.sum += r.d; o.n++; if (r.d <= 2) o.low++; }
+  });
+  var drivers = Object.keys(per).map(function(k) { var o = per[k]; return { driver: o.driver, avg: Math.round(o.sum / o.n * 10) / 10, n: o.n, low: o.low, face: o.face }; })
+    .sort(function(a, b) { return b.avg - a.avg || b.n - a.n; });
+  var list = rows.slice().sort(function(a, b) { return ms_(b.at) - ms_(a.at); }).slice(0, 100).map(function(r) {
+    return { at: r.at ? fmt_(r.at, "MMM d, h:mm a") : "", containerNo: r.containerNo, client: r.client, driver: r.driver, plate: r.plate, d: r.d, c: r.c, text: r.text, from: r.from, face: faces[normKey_(r.driver)] || "" }; });
+  return { ok: true, on: true, company: { avg: cn ? Math.round(cs / cn * 10) / 10 : 0, n: cn }, drivers: drivers, list: list, at: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// A number that can be rung from the page, else ""
+function trackPhone_(v) { v = clean_(v).replace(/^'/, "").split(/[\/,;]/)[0].trim(); return /^[+0-9(][0-9 ()+-]{5,22}$/.test(v) && v.replace(/\D/g, "").length >= 6 ? v : ""; }
 // Update 89: the page side of the live view (put into the tracking page as text, as trackTilesJs_). It uses KEY, TOK, AS and esc of the page.
 function trackLiveJs_() {
   var LV = null, LMAP = null, LLAYER = null, LWAIT = null, LT = null, FIT = false;
@@ -4700,7 +4806,9 @@ function trackLiveJs_() {
       '<span>' + en([x.size ? x.size + " ft container" : "Container", x.line || (d && d.line) || ""].filter(Boolean).join(" · ")) + "</span>" + (d && d.chassis ? '<span>Chassis ' + en(d.chassis) + "</span>" : "") + "</div></div>" +
       (drv ? '<div class="lv-drv" id="lvDriver">' + en(drv) + ' <small>Driver</small></div>' : "") +
       '<div class="lv-act"><button type="button" class="lv-pill" id="lvMore"><span class="lv-dot" aria-hidden="true"></span>' + en(x.containerNo || "Container") + (x.containerNo2 ? " + " + en(x.containerNo2) : "") + " · see all updates</button>" +
-      (d && d.phone ? '<a class="lv-call" id="lvCall" href="tel:' + en(d.phone.replace(/[^+0-9]/g, "")) + '" title="Call ' + en(d.office) + '" aria-label="Call ' + en(d.office) + '"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>' : "") + "</div></div>";
+      "</div>" + (d && (d.phone || d.driverPhone) ? '<div class="lv-calls">' +      // update 89: call the driver and the office
+        (d.driverPhone ? '<a class="lv-call drv" id="lvCallDrv" href="tel:' + en(d.driverPhone.replace(/[^+0-9]/g, "")) + '" aria-label="Call the driver, ' + en(drv) + '"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Call driver</span></a>' : "") +
+        (d.phone ? '<a class="lv-call" id="lvCall" href="tel:' + en(d.phone.replace(/[^+0-9]/g, "")) + '" title="Call ' + en(d.office) + '" aria-label="Call ' + en(d.office) + '"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Call office</span></a>' : "") + "</div>" : "") + "</div>";
     h += '<dl class="lv-dl" id="lvDl">' + "<dt>From</dt><dd>" + en(x.from || "—") + "</dd><dt>To</dt><dd>" + en(x.to || "—") + (x.to2 ? " → " + en(x.to2) : "") + "</dd>" + (x.cons ? "<dt>Consignee</dt><dd>" + en(x.cons) + "</dd>" : "") +
       (x.bl ? "<dt>BL no.</dt><dd>" + en(x.bl) + "</dd>" : "") + (x.out ? "<dt>Left the pick-up</dt><dd>" + en(x.out) + "</dd>" : "") + "</dl>";
     if (st.length) h += '<b class="lv-up" id="lvUp">Updates</b><ul class="tl" id="detSteps">' + st.map(function(s, i) { return '<li class="' + (i === last ? "on" : "") + (s.stage === 5 ? " d5" : "") + '"><b>' + en(s.words) + "</b><span>" + en(s.at) + "</span></li>"; }).join("") + "</ul>";
@@ -4797,7 +4905,7 @@ var TRACK_LIVE_CSS = ".lv{position:fixed;inset:0;z-index:20;background:#e5e7eb;o
   ".lv-plate{flex:1;min-width:0;text-align:right}.lv-plate b{display:block;font-size:24px;letter-spacing:.5px;overflow-wrap:anywhere}.lv-plate span{display:block;color:#64748b;font-size:13.5px;overflow-wrap:anywhere}" +
   ".lv-drv{margin-top:10px;font-size:16px;font-weight:600;overflow-wrap:anywhere}.lv-drv small{color:#64748b;font-weight:500;font-size:13px}" +
   ".lv-act{display:flex;gap:10px;margin-top:12px;align-items:center}.lv-pill{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border:1.5px solid #16a34a;background:#ecfdf3;color:#14532d;border-radius:999px;padding:12px 16px;font:inherit;font-size:14.5px;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}" +
-  ".lv-dot{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:none;box-shadow:0 0 0 4px rgba(22,163,74,.18)}.lv-call{flex:none;width:50px;height:50px;border-radius:50%;border:1.5px solid #e5e7eb;display:grid;place-items:center;color:#334155;text-decoration:none}" +
+  ".lv-dot{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:none;box-shadow:0 0 0 4px rgba(22,163,74,.18)}.lv-calls{display:flex;gap:8px;margin-top:10px}.lv-call{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 10px;border-radius:999px;border:1.5px solid #e5e7eb;color:#334155;text-decoration:none;font-weight:700;font-size:14.5px;white-space:nowrap}.lv-call.drv{background:#00a651;border-color:#00a651;color:#fff}.lv-call svg{flex:none}" +
   ".lv-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0;font-size:14px}.lv-dl dt{color:#64748b}.lv-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}.lv-up{display:block;margin-top:6px;scroll-margin-top:10px}" +
   ".lv-truck{width:56px;height:56px;display:grid;place-items:center;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));transition:transform .6s}.lv-truck.old{opacity:.6}" +
   ".lv-start{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #00a651;box-sizing:border-box}" +
@@ -5021,7 +5129,7 @@ function trackFor_(key, sess) {
     (hist[id] = hist[id] || []).push({ ms: ts.getTime(), v: v });
     if (clean_(v[SC["STATUS"]]) === S.CONTAINER_OUT && !outAt[id]) outAt[id] = ts.getTime();
   });
-  var list = [];
+  var list = [], revs = REVIEW_ON ? reviewByTrip_() : {}, revSince = Date.now() - REVIEW_DAYS * 86400000;      // update 89: the star reviews
   Object.keys(latest).forEach(function(id) {
     var t = rowToTrip_(latest[id].v, 0), disp = tripDisp[id] || null;
     if (!isMine(disp, t.tripType, t.drop, t.drop2)) return;
@@ -5029,7 +5137,8 @@ function trackFor_(key, sess) {
     var w = trackWords_(t), ms = latest[id].ms;
     list.push({ containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, from: short_(t.pickup), to: short_(t.drop), to2: short_(t.drop2 || ""), stage: w.stage, done: w.stage === 5, words: short_(w.words),
       at: fmt_(new Date(ms), "MMM d, h:mm a"), ms: ms, out: outAt[id] ? fmt_(new Date(outAt[id]), "MMM d, h:mm a") : "", plate: TRACK_SHOW_PLATE ? up_(t.plate) : "", cons: consOf(disp),
-      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", t0: TRACK_LIVE && w.stage < 5 ? hist[id].reduce(function(m, h) { return Math.min(m, h.ms); }, ms) : 0, _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "" });
+      line: txt_(up_(t.shippingLine), 40), steps: trackSteps_(hist[id]), lid: TRACK_LIVE && w.stage < 5 ? trackLid_(id) : "", t0: TRACK_LIVE && w.stage < 5 ? hist[id].reduce(function(m, h) { return Math.min(m, h.ms); }, ms) : 0, _wh: !!TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE", _cargo: TRIP_TYPES[t.tripType] ? TRIP_TYPES[t.tripType].cargo : "",
+      rid: REVIEW_ON && w.stage === 5 && (revs[id] || ms >= revSince) ? reviewRid_(id) : "", rev: REVIEW_ON && revs[id] ? reviewPub_(revs[id]) : null });
   });
   waiting.forEach(function(d) {
     list.push({ containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, from: short_(d.pickup), to: short_(d.drop), to2: short_(d.drop2 || ""), stage: 0, done: false, words: "Scheduled: a tractor is assigned",
@@ -6627,6 +6736,77 @@ function blDate_(s) {
   return y + "-" + ("0" + mo).slice(-2) + "-" + ("0" + d).slice(-2);
 }
 
+// update 89: the page side of the star reviews (put into the tracking page as text; uses KEY, TOK, AS, R, D, draw, esc, $ and load of the page)
+function trackReviewJs_() {
+  var STAR = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" fill="currentColor"/></svg>';
+  var stars = function(n) { var h = ""; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= n ? "on" : "") + '">' + STAR + "</i>"; return '<span class="rv-st" aria-label="' + n + ' of 5 stars">' + h + "</span>"; };
+  var ini = function(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(function(w) { return w.charAt(0); }).join("").toUpperCase(); };
+  var _draw = draw;
+  draw = function() {
+    _draw();
+    Array.prototype.forEach.call($("list").querySelectorAll("button.no[data-n]"), function(b) {
+      var x = R[+b.getAttribute("data-n")], card = b.closest ? b.closest(".c") : null;
+      if (!x || !x.rid || !card || card.querySelector(".rv")) return;
+      var dv = document.createElement("div");
+      dv.className = "rv";
+      dv.innerHTML = x.rev ? '<span class="rv-k">You rated</span>' + (x.rev.d ? '<span class="rv-l">Driver ' + stars(x.rev.d) + "</span>" : "") + '<span class="rv-l">2C ' + stars(x.rev.c) + "</span>"
+        : '<button type="button" class="rv-go" data-rv="' + b.getAttribute("data-n") + '">' + '<span class="rv-gs">' + STAR + "</span>Rate this delivery</button>";
+      card.appendChild(dv);
+    });
+  };
+  function rate(x) {
+    var bg = document.createElement("div"); bg.className = "dt-bg"; bg.id = "rvBox";
+    bg.innerHTML = '<div class="dt rv-dt" role="dialog" aria-modal="true" aria-label="Rate this delivery"><button type="button" class="x" id="rvX" aria-label="Close">×</button><div id="rvIn"><p class="r">Reading…</p></div></div>';
+    document.body.appendChild(bg);
+    var shut = function() { if (bg.parentNode) bg.parentNode.removeChild(bg); document.removeEventListener("keydown", key); };
+    var key = function(e) { if (e.key === "Escape") shut(); };
+    document.addEventListener("keydown", key); $("rvX").onclick = shut; bg.onclick = function(e) { if (e.target === bg) shut(); }; $("rvX").focus();
+    var V = { d: 0, c: 0 };
+    var row = function(k, label) { var h = ""; for (var i = 1; i <= 5; i++) h += '<button type="button" class="rv-s" data-k="' + k + '" data-v="' + i + '" role="radio" aria-checked="false" aria-label="' + i + ' star' + (i > 1 ? "s" : "") + '">' + STAR + "</button>";
+      return '<div class="rv-q"><b>' + label + '</b><div class="rv-row" role="radiogroup" aria-label="' + label + '" id="rvRow' + k + '">' + h + '</div><span class="rv-w" id="rvW' + k + '"></span></div>'; };
+    var WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent!"];
+    var paint = function() { ["d", "c"].forEach(function(k) { var r = $("rvRow" + k); if (!r) return;
+      Array.prototype.forEach.call(r.querySelectorAll(".rv-s"), function(b) { var on = +b.getAttribute("data-v") <= V[k]; b.className = "rv-s" + (on ? " on" : ""); b.setAttribute("aria-checked", +b.getAttribute("data-v") === V[k] ? "true" : "false"); });
+      $("rvW" + k).textContent = WORDS[V[k]] || ""; }); };
+    google.script.run.withSuccessHandler(function(a) {
+      var box = $("rvIn"); if (!box) return;
+      if (!a || !a.ok) { box.innerHTML = '<p class="r">This delivery can no longer be rated.</p>'; return; }
+      var who = a.driver ? '<div class="rv-who">' + (a.face ? '<img class="rv-face" id="rvFace" alt="" src="' + esc(a.face) + '">' : "") + '<span class="rv-face rv-ini"' + (a.face ? " hidden" : "") + ">" + esc(ini(a.driver)) + "</span>" +
+        '<div><b id="rvDriver">' + esc(a.driver) + '</b><span>Your driver' + (a.plate ? " · " + esc(a.plate) : "") + "</span></div></div>" : "";
+      var head = '<h2>' + (a.rev ? "Thank you!" : "How was your delivery?") + '</h2><p class="r">' + esc(a.containerNo + (a.containerNo2 ? " + " + a.containerNo2 : "")) + (a.to ? " · delivered to " + esc(a.to) : "") + (a.at ? " · " + esc(a.at) : "") + "</p>";
+      if (a.rev) { box.innerHTML = head + who + (a.rev.d ? '<div class="rv-q"><b>Driver</b>' + stars(a.rev.d) + "</div>" : "") + '<div class="rv-q"><b>' + esc(a.office) + "</b>" + stars(a.rev.c) + "</div>" + (a.rev.text ? '<p class="rv-tx">“' + esc(a.rev.text) + "”</p>" : "") + '<p class="r">Rated ' + esc(a.rev.at) + "</p>"; return; }
+      box.innerHTML = head + who + (a.driver ? row("d", "How was your driver?") : "") + row("c", "How was " + esc(a.office) + "?") +
+        '<label for="rvTx" class="rv-lb">Tell us more (optional)</label><textarea id="rvTx" maxlength="500" rows="3" placeholder="What went well, what we can do better"></textarea>' +
+        '<button type="button" class="go" id="rvGo">Send rating</button><div class="er" id="rvErr" role="alert"></div>';
+      if (a.face) { var im = $("rvFace"); im.onerror = function() { im.hidden = true; var s = box.querySelector(".rv-ini"); if (s) s.hidden = false; }; }
+      box.addEventListener("click", function(e) { var t = e.target.closest ? e.target.closest(".rv-s") : null; if (!t) return; V[t.getAttribute("data-k")] = +t.getAttribute("data-v"); paint(); });
+      $("rvGo").onclick = function() {
+        var g = this;
+        if (a.driver && !V.d) { $("rvErr").textContent = "Tap 1 to 5 stars for your driver."; return; }
+        if (!V.c) { $("rvErr").textContent = "Tap 1 to 5 stars for " + a.office + "."; return; }
+        g.disabled = true; $("rvErr").textContent = "Sending…";
+        google.script.run.withSuccessHandler(function(r) { x.rev = r.rev; a.rev = r.rev; shut(); draw(); try { load(); } catch (e) {} rate0(x, a); })
+          .withFailureHandler(function(e) { g.disabled = false; $("rvErr").textContent = String(e && e.message || "Could not send.").split("\n")[0].replace(/^.*?Error: /, ""); })
+          .trackReview(KEY, TOK, AS, x.rid, { driver: V.d, company: V.c, text: $("rvTx").value });
+      };
+    }).withFailureHandler(function(e) { var box = $("rvIn"); if (box) box.innerHTML = '<p class="r">' + esc(String(e && e.message || "Could not be read.").split("\n")[0].replace(/^.*?Error: /, "")) + "</p>"; })
+      .trackReviewInfo(KEY, TOK, AS, x.rid);
+  }
+  // the thank-you note after sending
+  function rate0(x) { var n = document.createElement("div"); n.className = "rv-thx"; n.setAttribute("role", "status"); n.textContent = "Thank you for rating this delivery!"; document.body.appendChild(n); setTimeout(function() { if (n.parentNode) n.parentNode.removeChild(n); }, 3500); }
+  $("list").addEventListener("click", function(e) { var t = e.target.closest ? e.target.closest("[data-rv]") : null; if (t && R[+t.getAttribute("data-rv")]) rate(R[+t.getAttribute("data-rv")]); });
+  window.trackRate = rate;
+}
+var TRACK_REVIEW_CSS = ".rv{margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13.5px}.rv-k{color:#64748b;font-weight:600}.rv-l{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#334155}" +
+  ".rv-st{display:inline-flex;gap:1px}.rv-st i{width:16px;height:16px;color:#e2e8f0;display:inline-block}.rv-st i.on{color:#f5a524}" +
+  ".rv-go{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:9px 16px;background:#fff7e6;color:#92400e;font:inherit;font-weight:800;font-size:14px;cursor:pointer}.rv-gs{width:18px;height:18px;color:#f5a524;display:inline-block}" +
+  ".rv-who{display:flex;align-items:center;gap:12px;background:#f8fafc;border-radius:14px;padding:12px;margin:6px 0 14px}.rv-who b{display:block;font-size:16px}.rv-who span{color:#64748b;font-size:13px}" +
+  ".rv-face{width:60px;height:60px;border-radius:50%;object-fit:cover;flex:none;background:#fee2e2;color:#b91c1c;font-weight:800;font-size:20px;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(15,23,42,.12)}.rv-face[hidden]{display:none}" +
+  ".rv-q{margin:10px 0}.rv-q>b{display:block;margin-bottom:6px}.rv-q .rv-st i{width:22px;height:22px}.rv-row{display:flex;gap:6px}.rv-s{width:44px;height:44px;padding:6px;border:0;background:none;color:#e2e8f0;cursor:pointer;border-radius:10px;transition:transform .12s}.rv-s.on{color:#f5a524}.rv-s:active{transform:scale(.9)}" +
+  ".rv-w{display:block;min-height:1.2em;color:#92400e;font-weight:700;font-size:13px;margin-top:2px}.rv-lb{display:block;font-size:13px;color:#475569;margin:10px 0 4px;font-weight:600}" +
+  ".rv-dt textarea{width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;font:inherit;font-size:15px;margin-bottom:12px;resize:vertical}.rv-tx{background:#f8fafc;border-radius:12px;padding:10px 12px;font-style:italic;overflow-wrap:anywhere}" +
+  ".rv-dt .go{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.rv-dt .go:disabled{opacity:.6}.rv-dt .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em}" +
+  ".rv-thx{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.25)}";
 // update 82: the tab CY bookings of 2C Shipper. Sent to the page as it is written here (trackPage_); never run on the server.
 function cyBookJs_() {
   var K = null, KT = null, KMSG = "", BOX = null;
@@ -6972,7 +7152,7 @@ function trackPage_(key, as, opt) {
     '.sg{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(15,23,42,.06);max-width:420px;margin:12px auto}.sg h2{margin:0 0 4px;font-size:18px}' +
     '.sg p{margin:0 0 12px;color:#475569;font-size:13.5px}.sg button{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}' +
     '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' +
-    '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS + (TRACK_LIVE ? TRACK_LIVE_CSS : '') +
+    '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS + (TRACK_LIVE ? TRACK_LIVE_CSS : '') + (REVIEW_ON ? TRACK_REVIEW_CSS : '') +
     '</style></head><body><header>' + (logo ? '<img class="lg" id="logo" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b">2C</div>') + '<div><h1>' + head + '</h1><p id="who">2C Crystal Trucking</p></div><button type="button" class="out" id="out" hidden>Sign out</button></header><main>' +
     (SIGN      // the sign-in of a broker (and of a client, update 66): only on the page without a link; elsewhere the same ids, empty and hidden
       ? '<div id="sign" class="sg" hidden><h2>' + signTitle + '</h2><p>' + signText + '</p>' +
@@ -7044,7 +7224,8 @@ function trackPage_(key, as, opt) {
     '$("out").onclick=function(){var t=TOK;TOK="";D=null;clearTimeout(T);try{localStorage.removeItem(TK)}catch(x){}if(t)google.script.run.withFailureHandler(function(){}).brokerSignOut(t);signForm("")};' +
     '<\/script>' + (SIGN ? '<script>' + TRACK_ACCT_JS + '<\/script><script>(' + portalPageJs_.toString() + ')();<\/script>' : '') +
     (BAON && bsOn_() ? '<script>(' + brokerShipJs_.toString() + ')();<\/script>' : '') +
-    (SIGN && cOn && cyBookOn_() ? '<script>(' + cyBookJs_.toString() + ')();<\/script>' : '') + '</body></html>';
+    (SIGN && cOn && cyBookOn_() ? '<script>(' + cyBookJs_.toString() + ')();<\/script>' : '') +
+    (REVIEW_ON ? '<script>(' + trackReviewJs_.toString() + ')();<\/script>' : '') + '</body></html>';      // update 89: star reviews
 }
 
 /* ------------------------------------------------------------------ */
