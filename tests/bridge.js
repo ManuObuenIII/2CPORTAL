@@ -102,3 +102,6 @@ if (!window.__step87) { SHIP_BUDGET_COLUMN = true; SHIP_BOOKING_EDIT = false; }
 //   __step90     update step 90 (December 18): the Incoming sheet is OCL's, only read (INCOMING_WRITE "NONE"), OCL as the client of its containers.
 //                Without it the board tests keep the office's own sheet as before: the portal writes into it, gives no client and reads every row whoever trucks it.
 if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_TRUCKING = []; }
+//   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
+//                Older checks see the containers at the port and those still with the broker on the client's page, as before.
+if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }

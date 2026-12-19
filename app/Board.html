@@ -2320,7 +2320,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 91;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 92;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3208,7 +3208,7 @@ function dpShipInfo() {
         : x.noRate ? "Not in the rate matrix: dispatch sends it with Send budget" : "From the rate matrix, once the trip is chosen") :
      dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Shipments" : "")) : "") +
     row("LCT", x.lct ? x.lct + (x.late ? " (expired)" : "") : "") + row("Days stored", hasVal(x.daysStored) ? String(x.daysStored) : "") + row("Booking date &amp; time", x.booking) + row("Client", x.client) +
-    (dpInc(x) ? row("Storage validity", x.storage ? x.storage + dueTxt(x.storageDays, x.storageLate) : "") + row("Demurrage", x.demurrage ? x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate) : "") + row("Gatepass remarks", x.remarks) +
+    (dpInc(x) ? row("Storage validity", x.storage ? x.storage + dueTxt(x.storageDays, x.storageLate) : "") + row("Demurrage", x.demurrage ? x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate) : "") + row("Gatepass remarks", x.remarks) + row("Gate pass", x.gatepass ? x.gatepass + " · shown on the client's page" : "") +
       row("Broker", x.broker) + row("Item", x.item) + row("Weight", x.weight) + row("BL no.", x.bl) : "") + '</dl>';
   $("dpShipClear").onclick = function() {
     ["dpCont", "dpCont2", "dpLine", "dpClient"].forEach(function(id) { $(id).value = ""; });
@@ -7614,7 +7614,7 @@ function renderShip() {
   Array.prototype.forEach.call($("spSizeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.size = b.getAttribute("data-z"); renderShip(); }; });
   var q = SP.find.toUpperCase().replace(/\s+/g, " ").trim();
   var shown = d.available.filter(function(x) {
-    return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.size === "ALL" || String(x.size) === SP.size) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking].join(" ").toUpperCase().indexOf(q) > -1);
+    return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.size === "ALL" || String(x.size) === SP.size) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.gatepass ? "GATE PASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
   });
   var fromSheet = function(x) { return x.source === "INCOMING"; }, fromBrk = function(x) { return x.source === "BROKER"; };
   $("spCount").textContent = d.available.length ? "· " + (shown.length === d.available.length ? shown.length : shown.length + " of " + d.available.length) : "";
@@ -7639,7 +7639,8 @@ function renderShip() {
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
     if (empty) mv = '<div>to <b>' + esc(x.drop || "—") + '</b>' + (x.newDepot ? ' <span class="muted">· a CY that is not on the list of return depots yet: it is added when you assign</span>' : '') + '</div>';
     else if (fromSheet(x)) {          // a container of the Incoming sheet: its port, its gatepass and weight, its broker and item
-      var gate = [x.remarks ? gateDot(x.remarks) + esc(gateText(x.remarks)) : '', esc(tons(x.weight))].filter(Boolean).join(" · ");
+      var gate = [x.gatepass ? '<span class="pill ok sp-gp" title="The gate pass is released: the container shows on the client\'s page">GATE PASS ' + esc(x.gatepass) + '</span>' : '',      // update 92
+        x.remarks ? gateDot(x.remarks) + esc(gateText(x.remarks)) : '', esc(tons(x.weight))].filter(Boolean).join(" · ");
       var who = [x.broker ? 'Broker: <b>' + esc(x.broker) + '</b>' : '', esc(x.item || "")].filter(Boolean).join(" · ");
       mv = (x.needPort ? '<div class="muted">The port is chosen on Dispatch' + (x.port ? ': the sheet says "' + esc(x.port) + '"' : '') + '.</div>'
           : '<div>from <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
