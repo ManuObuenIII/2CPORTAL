@@ -1,0 +1,41 @@
+// update 96: "Forgot password?" in the driver app and on the board (pictures shots/d150-d152, b240-b241)
+const { chromium } = require('playwright');
+const path = require('path');
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, deviceScaleFactor:2, timezoneId:'Asia/Manila' });
+  const p = await ctx.newPage(); const errs=[]; p.on('pageerror', e=>errs.push(e.message));
+  await p.route(/googleapis|gstatic|openstreetmap|unpkg|drive\.google\.com/, r=>r.abort());
+  await p.goto('file://' + path.resolve('test.html'));
+  await p.waitForSelector('#loginView:not([hidden])');
+  await p.evaluate(()=>{ const s=__DB.getSheetByName('MANPOWER'), h=s.rows[0], e=h.indexOf('email address'), i=h.indexOf('id-number'); s.rows.find(r=>r[i]==='2C-0001')[e]='juan.driver@example.com'; });
+  ok(await p.isVisible('#liFp') && (await p.textContent('#liFp')).trim()==='Nakalimutan ang password?', 'the driver log-in has "Nakalimutan ang password?"');
+  await p.fill('#liId','2C-0001'); await p.click('#liFp');
+  await p.waitForSelector('#fpwBg'); ok((await p.inputValue('#fpwId'))==='2C-0001', 'the pop-up takes the ID number typed');
+  await p.screenshot({ path:'shots/d150-forgot-password.png' });
+  await p.click('#fpwSend'); await p.waitForSelector('#fpwStep2:not([hidden])');
+  const code = await p.evaluate(()=>{ const m=__mail.filter(x=>x.to==='juan.driver@example.com').pop(); return m.subj.match(/(\d{6})$/)[1]; });
+  ok(/ju•••@example\.com/.test(await p.textContent('#fpwLead')), 'it says where the code went: '+(await p.textContent('#fpwLead')));
+  await p.fill('#fpwCode', code); await p.fill('#fpwPw','Bagong#1'); await p.fill('#fpwPw2','Bagong#1');
+  await p.screenshot({ path:'shots/d151-forgot-password-code.png' });
+  await p.click('#fpwSave');
+  await p.waitForSelector('#appView:not([hidden])', { timeout: 8000 });
+  ok(!(await p.$('#fpwBg')), 'saved, the pop-up closes and the driver is logged in with the new password');
+  await p.waitForTimeout(500); await p.screenshot({ path:'shots/d152-logged-in-after-reset.png' });
+  // the board
+  const p2 = await (await b.newContext({ reducedMotion:'reduce', viewport:{width:1280,height:800}, deviceScaleFactor:1 })).newPage(); p2.on('pageerror', e=>errs.push(e.message));
+  await p2.route(/googleapis|gstatic|openstreetmap|unpkg|drive\.google\.com/, r=>r.abort());
+  await p2.goto('file://' + path.resolve('boardtest.html'));
+  await p2.waitForSelector('#loginView:not([hidden])');
+  ok(await p2.isVisible('#liFp'), 'the board log-in has "Forgot password?"');
+  await p2.fill('#liUser','hr1'); await p2.click('#liFp'); await p2.click('#fpwSend');
+  await p2.waitForFunction(()=>/admin site/.test(document.getElementById('fpwMsg').textContent));
+  ok(true, 'an office account is told to ask an Admin: '+(await p2.textContent('#fpwMsg')));
+  await p2.screenshot({ path:'shots/b240-board-forgot-office.png' });
+  await p2.click('#fpwCancel'); ok(!(await p2.$('#fpwBg')), 'Cancel closes it');
+  ok(errs.length===0, 'no page errors'+(errs.length?': '+errs.join(' | '):''));
+  await b.close();
+  console.log(fails ? fails+' FAILED' : 'ALL PASSED'); process.exit(fails?1:0);
+})();

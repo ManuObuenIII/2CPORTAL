@@ -977,6 +977,7 @@
     <label for="liPw">Password</label><input id="liPw" type="password" autocomplete="current-password">
     <button class="btn" id="liBtn" style="width:100%;margin-top:14px;padding:12px">Log in</button>
     <p class="muted" id="liMsg" style="text-align:center"></p>
+    <p class="li-fp" style="text-align:center;margin:4px 0 0"><a href="#" id="liFp">Forgot password?</a></p>
     <a class="btn li-open" id="liOpen" href="#" target="_top" hidden></a>
   </div>
 </section>
@@ -1905,6 +1906,99 @@
 <div id="printArea"></div>
 
 <script>
+/* update 96: the pop-up "Forgot password?" (a copy of forgotJs_ in Code.gs: keep the two the same) */
+(function () {
+  if (window.fpOpen) return;
+  var T = {
+    en: { title: "Forgot password", lead: "Type the ID number, username or email you log in with. We will email you a 6-digit code.", id: "ID number, username or email",
+      send: "Email me a code", code: "6-digit code", pw: "New password", pw2: "New password again", save: "Save new password", again: "Send a new code",
+      cancel: "Cancel", wait: "One moment…", noId: "Type your ID number, username or email.", noCode: "Type the 6-digit code from the email.",
+      short: "Choose a password of at least {n} characters.", diff: "The two passwords are not the same.", ok: "Your password was changed. Logging in…" },
+    tl: { title: "Nakalimutan ang password", lead: "Ilagay ang ID number o email na ginagamit ninyo sa pag-log in. Padadalhan namin kayo ng 6-digit na code sa email.",
+      id: "ID number o email", send: "Ipadala ang code", code: "6-digit na code", pw: "Bagong password", pw2: "Ulitin ang bagong password", save: "I-save ang bagong password",
+      again: "Magpadala ng bagong code", cancel: "Kanselahin", wait: "Sandali lang…", noId: "Ilagay ang inyong ID number o email.", noCode: "Ilagay ang 6-digit na code galing sa email.",
+      short: "Hindi bababa sa {n} na character ang bagong password.", diff: "Hindi pareho ang dalawang password.", ok: "Napalitan na ang password. Nagla-log in…" }
+  };
+  var css = ".fpw-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    ".fpw-box{background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 18px 50px rgba(15,23,42,.3);padding:20px;width:100%;max-width:380px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.4}" +
+    ".fpw-box h3{margin:0 0 6px;font-size:19px}.fpw-box p{margin:0 0 12px;color:#475569;font-size:13.5px}.fpw-box label{display:block;font-weight:700;font-size:13px;margin:0 0 4px;color:#334155}" +
+    ".fpw-box input{display:block;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin:0 0 10px;background:#fff;color:#0f172a}" +
+    ".fpw-box input:focus{outline:2px solid #fecaca;border-color:#d71920}.fpw-code{letter-spacing:.4em;font-size:20px!important;text-align:center;font-weight:800}" +
+    ".fpw-go{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.fpw-go:disabled{opacity:.6}" +
+    ".fpw-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.fpw-links button{background:none;border:0;color:#b91c1c;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px 0}" +
+    ".fpw-links button:disabled{color:#94a3b8;cursor:default}.fpw-msg{min-height:1.2em;margin-top:10px;font-size:13.5px;font-weight:600;text-align:center;overflow-wrap:anywhere}.fpw-msg.er{color:#b91c1c}.fpw-msg.ok{color:#15803d}";
+  function el(t, a, kids) {
+    var e = document.createElement(t);
+    for (var k in a) { if (k === "text") e.textContent = a[k]; else if (k === "cls") e.className = a[k]; else e.setAttribute(k, a[k]); }
+    (kids || []).forEach(function(c) { e.appendChild(c); });
+    return e;
+  }
+  function errText(e) { return String(e && e.message || e || "").split("\n")[0].replace(/^.*?Error: /, ""); }
+  function viaRun(fn, args) {
+    return new Promise(function(res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
+  }
+  // o: { here, tl, id (typed so far), call(fn, args) → Promise (google.script.run without it), done(id, password) }
+  window.fpOpen = function(o) {
+    o = o || {};
+    var L = o.tl ? T.tl : T.en, call = o.call || viaRun, min = o.tl ? 6 : 8, timer = null;
+    if (!document.getElementById("fpwCss")) document.head.appendChild(el("style", { id: "fpwCss", text: css }));
+    var old = document.getElementById("fpwBg"); if (old) old.parentNode.removeChild(old);
+    var msg = el("div", { cls: "fpw-msg", role: "alert", id: "fpwMsg" });
+    var idIn = el("input", { id: "fpwId", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+    idIn.value = String(o.id || "").trim();
+    var sendB = el("button", { type: "button", cls: "fpw-go", id: "fpwSend", text: L.send });
+    var codeIn = el("input", { id: "fpwCode", cls: "fpw-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "••••••" });
+    var pwIn = el("input", { id: "fpwPw", type: "password", autocomplete: "new-password" }), pw2In = el("input", { id: "fpwPw2", type: "password", autocomplete: "new-password" });
+    var saveB = el("button", { type: "button", cls: "fpw-go", id: "fpwSave", text: L.save });
+    var againB = el("button", { type: "button", id: "fpwAgain", text: L.again }), cancelB = el("button", { type: "button", id: "fpwCancel", text: L.cancel });
+    var lead = el("p", { id: "fpwLead", text: L.lead });
+    var step1 = el("div", { id: "fpwStep1" }, [el("label", { "for": "fpwId", text: L.id }), idIn, sendB]);
+    var step2 = el("div", { id: "fpwStep2", hidden: "" }, [el("label", { "for": "fpwCode", text: L.code }), codeIn, el("label", { "for": "fpwPw", text: L.pw }), pwIn,
+      el("label", { "for": "fpwPw2", text: L.pw2 }), pw2In, saveB]);
+    var box = el("div", { cls: "fpw-box", role: "dialog", "aria-modal": "true", "aria-labelledby": "fpwTitle" },
+      [el("h3", { id: "fpwTitle", text: L.title }), lead, step1, step2, msg, el("div", { cls: "fpw-links" }, [againB, cancelB])]);
+    var bg = el("div", { cls: "fpw-bg", id: "fpwBg" }, [box]);
+    againB.hidden = true;
+    document.body.appendChild(bg);
+    function say(t, kind) { msg.textContent = t || ""; msg.className = "fpw-msg" + (kind ? " " + kind : ""); }
+    function close() { if (timer) clearInterval(timer); if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    function cool(secs) {
+      if (timer) clearInterval(timer);
+      var left = secs; againB.disabled = true; againB.textContent = L.again + " (" + left + ")";
+      timer = setInterval(function() { left--; if (left <= 0) { clearInterval(timer); timer = null; againB.disabled = false; againB.textContent = L.again; } else againB.textContent = L.again + " (" + left + ")"; }, 1000);
+    }
+    function send() {
+      var id = idIn.value.trim();
+      if (!id) { say(L.noId, "er"); idIn.focus(); return; }
+      sendB.disabled = true; againB.disabled = true; say(L.wait);
+      call("forgotPassword", [id, o.here]).then(function(r) {
+        sendB.disabled = false;
+        min = r && r.min || min;
+        step1.hidden = true; step2.hidden = false; againB.hidden = false; lead.textContent = r && r.message || "";
+        pwIn.placeholder = L.short.replace("{n}", min).replace(/\.$/, ""); say("");
+        cool(60); codeIn.focus();
+      }, function(e) { sendB.disabled = false; againB.disabled = false; say(errText(e), "er"); });
+    }
+    function save() {
+      var id = idIn.value.trim(), c = codeIn.value.replace(/\s+/g, ""), p = pwIn.value;
+      if (!/^\d{6}$/.test(c)) { say(L.noCode, "er"); codeIn.focus(); return; }
+      if (p.length < min) { say(L.short.replace("{n}", min), "er"); pwIn.focus(); return; }
+      if (p !== pw2In.value) { say(L.diff, "er"); pw2In.focus(); return; }
+      saveB.disabled = true; say(L.wait);
+      call("forgotPasswordReset", [id, c, p, o.here]).then(function(r) {
+        say(r && r.message || L.ok, "ok");
+        setTimeout(function() { close(); if (o.done) o.done(r && r.id || id, p); }, 700);
+      }, function(e) { saveB.disabled = false; say(errText(e), "er"); });
+    }
+    sendB.onclick = send; againB.onclick = send; saveB.onclick = save; cancelB.onclick = close;
+    idIn.addEventListener("keydown", function(e) { if (e.key === "Enter") send(); });
+    codeIn.addEventListener("input", function() { codeIn.value = codeIn.value.replace(/\D/g, "").slice(0, 6); });
+    pw2In.addEventListener("keydown", function(e) { if (e.key === "Enter") save(); });
+    (idIn.value ? sendB : idIn).focus();
+  };
+})();
+</script>
+<script>
 /* A thin line at the top says the portal is working. It shows for what follows a tap, a click or a key, and for what that starts next; the refresh of every minute stays silent. */
 var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
 ["pointerdown", "keydown"].forEach(function(t) { document.addEventListener(t, function() { uiTouched = Date.now(); }, true); });
@@ -2268,6 +2362,12 @@ async function liGo(code) {
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
+// update 96: "Forgot password?": a 6-digit code by email, then a new password, then the log-in (drivers, brokers and shippers; an office password stays on the admin site)
+$("liFp").onclick = function(e) {
+  e.preventDefault();
+  fpOpen({ here: CHK.on ? "checker" : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
+    done: function(id, pw) { $("liUser").value = id; $("liPw").value = pw; $("liBtn").click(); } });
+};
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
@@ -2320,7 +2420,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 92;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 96;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }

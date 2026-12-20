@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 92;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 96;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 96, date: "Dec 20, 2026",
+    o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
+        "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
+        "Each code sent and each password reset is written to the board log (never the code). At most one code a minute and five an hour per account; five wrong codes end a code."],
+    d: ["May \"Nakalimutan ang password?\" na sa log-in. Ilagay ang ID number o email, padadalhan kayo ng 6-digit na code sa email na nasa opisina, tapos pumili ng bagong password."] },
   { v: 92, date: "Dec 19, 2026",
     o: ["A loaded container at the port now shows on its client's page (the client link and 2C Shipper) once its gate pass is released: the Gatepass date of the Incoming sheet, copied from OCL's sheet, or Gate pass released on 2C Broker. The client sees GATE PASS with the day, and a Gate pass filter. Before the gate pass the container is not on the client's page; the broker's page shows everything as before.",
         "The Incoming sheet gets a Gatepass column (after its last column) the first time OCL's sheet is copied, and Shipments shows GATE PASS and the day on each container that has it."],
@@ -1775,7 +1780,7 @@ var OFFLINE_APP = true;
 var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
-  "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
+  "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
   "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
@@ -2589,6 +2594,248 @@ function portalGo(code, here) {
   cache.remove("2c_go_" + c);
   return g.r;
 }
+/* ------------------------------------------------------------------ */
+/* Forgot password: a code by email (update 96)                       */
+/* ------------------------------------------------------------------ */
+/* MANU, December 20: "add forgot password feature, then email OTP". Every log-in (2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper,
+   2C Portal) has a link "Forgot password?". The person types the same ID number, username or email they log in with; forgotPassword finds the
+   account (as portalSignIn does) and emails a 6-digit code to the email address of that account. The code works OTP_MINUTES minutes and
+   OTP_TRIES wrong tries; forgotPasswordReset takes it with a new password typed twice, saves the password, and the page logs in with it.
+    · a driver: the email of MANPOWER; the new password goes to PORTAL PASSWORD (scrambled), at least 6 characters as in the app;
+    · a client (CLIENT LOG-INS), a user a broker or client added (PORTAL TEAM), a broker (its 2C Broker password in BROKER PASSWORDS; the
+      2C calculator is never written): the email they sign in with; at least 8 characters. They also get the email "your password was changed";
+    · an office account: its password is the admin site's (USERNAME tab), which the portal never writes, so no code is sent: the page says
+      to ask an Admin.
+   A new code can be asked once every OTP_GAP_SECS seconds, at most OTP_SENDS_PER_HOUR an hour per account. The code is kept scrambled in
+   the script cache only. A new password also ends a temporary one (the first log-in). FORGOT_PW = false: no link, and both answer "off". */
+var FORGOT_PW = true;
+var OTP_MINUTES = 10;                     // how long a code works
+var OTP_TRIES = 5;                        // wrong codes before it stops working
+var OTP_GAP_SECS = 60;                    // wait before another code can be asked
+var OTP_SENDS_PER_HOUR = 5;               // codes per account per hour
+
+function fpTl_(here) { return portalHere_(here) === "driver"; }
+// ju•••@gmail.com
+function fpMask_(e) { var m = String(e || "").match(/^([^@]+)@(.+)$/); return m ? m[1].slice(0, m[1].length > 2 ? 2 : 1) + "•••@" + m[2] : ""; }
+// The account the typed id names, as portalSignIn would find it → { kind: driver | office | broker | client | team, id, email, name, login } or null
+function fpAccount_(id, here) {
+  var kinds = UNIFIED_LOGIN ? portalKinds_(id, here) : portalKinds_(id, here).filter(function(k) {
+    var h = portalHere_(here); return h === "driver" ? k.kind === "driver" : h === "board" || h === "checker" ? k.kind === "board" : k.kind === "track"; });
+  for (var i = 0; i < kinds.length; i++) {
+    var k = kinds[i];
+    if (k.kind === "driver") {
+      var p = loadManpower_(db_()).people.filter(function(x) { return x.idNo && normKey_(x.idNo) === normKey_(k.id) && DRIVER_POSITION_RE.test(x.position); })[0];
+      if (!p || (p.status && !/^active$/i.test(p.status))) continue;
+      return { kind: "driver", id: p.idNo, email: isEmail_(clean_(p.email).toLowerCase()) ? clean_(p.email).toLowerCase() : "", name: p.name, login: p.idNo };
+    }
+    if (k.kind === "board") return { kind: "office", id: k.id, email: "", name: k.id, login: k.id };
+    var e = k.id, u = null;
+    if (brokerLoginOn_()) { try { u = brokerUserOf_(e); } catch (x) {} }
+    if (u) {
+      var own = BROKER_OWN_PASSWORD ? bpwOf_(e) : null;
+      if (own && own.status === "REMOVED") continue;
+      return { kind: "broker", id: e, email: e, name: e, login: e, u: u };
+    }
+    if (CLIENT_LOGIN && clientUserRows_().some(function(x) { return x.status === "ACTIVE" && x.email === e; })) return { kind: "client", id: e, email: e, name: e, login: e };
+    if (PORTAL_TEAM && teamOf_(e)) return { kind: "team", id: e, email: e, name: e, login: e };
+  }
+  return null;
+}
+function fpKey_(a) { return "2c_otp_" + a.kind + "_" + normKey_(a.id).slice(0, 80); }
+function fpCode_() {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Date.now()), n = 0;
+  for (var i = 0; i < 6; i++) n = (n * 256 + (((b[i] % 256) + 256) % 256)) % 1000000;
+  return ("00000" + n).slice(-6);
+}
+function fpOff_(tl) { return tl ? "Hindi pa bukas ang pag-reset ng password dito. Tumawag sa opisina." : "Resetting a password here is turned off. Ask 2C Crystal Trucking."; }
+// Step 1: emails a 6-digit code to the account of id → { ok, sent, to, minutes, message }
+function forgotPassword(id, here) {
+  var tl = fpTl_(here), s = clean_(id);
+  if (!FORGOT_PW) throw new Error(fpOff_(tl));
+  if (!s) throw new Error(tl ? "Ilagay ang inyong ID number o email." : "Type your ID number, username or email.");
+  if (s.length > 120) throw new Error(tl ? "Hindi makita ang account na ito." : "No account was found for this.");
+  var a = fpAccount_(s, here);
+  if (!a) throw new Error(tl ? "Walang account na may ganitong ID number o email. Tingnan ang inyong tinype." : "No account was found for this. Check what you typed.");
+  if (a.kind === "office") throw new Error(tl ? "Ang password ng opisina ay nasa admin site. Magpa-palit sa isang Admin." :
+    "Office passwords are kept on the admin site. Ask an Admin to change yours there.");
+  if (a.kind === "broker" && !BROKER_OWN_PASSWORD) throw new Error("Your password is the one of the 2C calculator portal: change it there.");
+  if (!a.email) throw new Error(tl ? "Walang email ang inyong account, kaya hindi mapadalhan ng code. Tumawag sa opisina para ma-reset ang password." :
+    "This account has no email address, so no code can be sent. Ask 2C Crystal Trucking to reset your password.");
+  var cache = CacheService.getScriptCache(), qk = fpKey_(a) + "_q", q = null, now = Date.now();
+  try { q = JSON.parse(cache.get(qk) || "null"); } catch (e) { q = null; }
+  q = q && q.since && now - q.since < 3600000 ? q : { since: now, n: 0, last: 0 };
+  if (q.last && now - q.last < OTP_GAP_SECS * 1000) {
+    var w = Math.ceil((OTP_GAP_SECS * 1000 - (now - q.last)) / 1000);
+    throw new Error(tl ? "Maghintay ng " + w + " segundo bago humingi ulit ng code." : "Wait " + w + " seconds before asking for another code.");
+  }
+  if (q.n >= OTP_SENDS_PER_HOUR) throw new Error(tl ? "Sobrang dami nang code na hiningi. Subukan ulit pagkalipas ng isang oras." : "Too many codes were asked. Try again in an hour.");
+  if (mailQuota_() === 0) throw new Error(tl ? "Hindi makapagpadala ng email ngayon. Tumawag sa opisina." : "No email can be sent today. Ask 2C Crystal Trucking.");
+  var code = fpCode_(), salt = Utilities.getUuid(), mins = Math.max(1, Math.min(60, Number(OTP_MINUTES) || 10));
+  var app = a.kind === "driver" ? APP_NAME_DRIVER : a.kind === "client" || (a.kind === "team" && (teamOf_(a.email) || {}).kind === "CLIENT") ? APP_NAME_SHIPPER : APP_NAME_BROKER;
+  var body = a.kind === "driver"
+    ? "Magandang araw, " + a.name + ".\n\nAng code para mapalitan ang password ng inyong " + app + " account (" + a.login + ") ay:\n\n    " + code + "\n\n" +
+      "Gumagana ito ng " + mins + " minuto. Huwag itong ibigay kahit kanino, kahit sa nagsasabing taga-opisina sila.\n\n" +
+      "Kung hindi kayo ang humingi nito, huwag pansinin ang email na ito: hindi nagbago ang inyong password.\n\n(Awtomatikong mensahe ito. Huwag mag-reply dito.)"
+    : "Hello,\n\nThe code to choose a new password for your " + app + " account (" + a.email + ") is:\n\n    " + code + "\n\n" +
+      "It works for " + mins + " minutes. Do not give it to anyone, even someone who says they are from 2C.\n\n" +
+      "If you did not ask for it, ignore this email: your password has not changed.\n\n(This is an automatic message. Please do not reply.)";
+  try { MailApp.sendEmail(a.email, (a.kind === "driver" ? "Code ng 2C: " : "Your 2C code: ") + code, body); }
+  catch (e) { throw new Error(tl ? "Hindi naipadala ang email. Subukan ulit, o tumawag sa opisina." : "The email could not be sent. Try again, or ask 2C Crystal Trucking."); }
+  cache.put(fpKey_(a), JSON.stringify({ h: calcHash_(code, salt), s: salt, n: 0, exp: now + mins * 60000 }), mins * 60);
+  q.n++; q.last = now; cache.put(qk, JSON.stringify(q), 3600);
+  try { logBoard_(a.name, "PASSWORD CODE", a.kind.toUpperCase() + " · code emailed to " + fpMask_(a.email)); } catch (e) {}
+  var to = fpMask_(a.email);
+  return { ok: true, sent: true, to: to, minutes: mins, min: a.kind === "driver" ? 6 : 8,
+    message: tl ? "Pinadalhan namin ng 6-digit na code ang " + to + ". Gumagana ito ng " + mins + " minuto." : "We sent a 6-digit code to " + to + ". It works for " + mins + " minutes." };
+}
+// Step 2: the code and the new password → { ok, id (what to log in with), emailed, message }. The page then logs in with them.
+function forgotPasswordReset(id, code, password, here) {
+  var tl = fpTl_(here), s = clean_(id), c = String(code == null ? "" : code).replace(/\s+/g, ""), pw = String(password == null ? "" : password);
+  if (!FORGOT_PW) throw new Error(fpOff_(tl));
+  if (!s) throw new Error(tl ? "Ilagay ang inyong ID number o email." : "Type your ID number, username or email.");
+  var bad = tl ? "Mali o expired na ang code. Humingi ng bagong code." : "The code is wrong or has expired. Ask for a new code.";
+  if (!/^\d{6}$/.test(c)) throw new Error(tl ? "Ilagay ang 6-digit na code galing sa email." : "Type the 6-digit code from the email.");
+  var a = s.length <= 120 ? fpAccount_(s, here) : null;
+  if (!a || a.kind === "office" || !a.email) throw new Error(bad);
+  var drv = a.kind === "driver";
+  if (drv) {
+    if (pw !== pw.trim()) throw new Error("Bawal ang space sa simula o dulo ng password.");
+    if (pw.length < 6) throw new Error("Hindi bababa sa 6 na character ang bagong password.");
+    if (pw.length > 32) throw new Error("Hanggang 32 character lang ang password.");
+    if (pw === TEMP_PASSWORD) throw new Error("Pumili ng password na iba sa 000000.");
+  } else if (pw.length < 8 || pw.length > 100) throw new Error("Choose a password of at least 8 characters.");
+  var cache = CacheService.getScriptCache(), key = fpKey_(a), o = null, now = Date.now();
+  return withLock_(function() {
+    try { o = JSON.parse(cache.get(key) || "null"); } catch (e) { o = null; }
+    if (!o || !o.exp || o.exp <= now || o.n >= OTP_TRIES) { cache.remove(key); throw new Error(bad); }
+    if (calcHash_(c, o.s) !== o.h) {
+      o.n++;
+      if (o.n >= OTP_TRIES) cache.remove(key); else cache.put(key, JSON.stringify(o), Math.max(1, Math.ceil((o.exp - now) / 1000)));
+      var left = OTP_TRIES - o.n;
+      throw new Error(left > 0 ? (tl ? "Mali ang code. " + left + " subok pa." : "Wrong code. " + left + " more " + (left === 1 ? "try" : "tries") + ".") : bad);
+    }
+    var emailed = false;
+    if (drv) {
+      var ss = db_(), pc = ensurePortalColumns_(ss), p = loadManpower_(ss).people.filter(function(x) { return x.idNo && normKey_(x.idNo) === normKey_(a.id); })[0];
+      if (!p) throw new Error(bad);
+      pc.sheet.getRange(p.row, pc.passwordCol).setNumberFormat("@").setValue(packPw_(pw));
+      try { logDriver_(p.name, "", "ACCOUNT", "Chose a new password with a code sent by email"); } catch (e) {}
+      loginFails_(normKey_(a.id), -1);
+    } else if (a.kind === "client") {
+      var cr = clientUserRows_().filter(function(x) { return x.status === "ACTIVE" && x.email === a.email; })[0];
+      if (!cr) throw new Error(bad);
+      var cs = Utilities.getUuid();
+      ownSheet_(CLIENT_USER_SHEET, CLIENT_USER_HEADERS).getRange(cr.row, 3, 1, 3).setValues([[calcHash_(pw, cs), cs, ""]]);
+      emailed = pwMail_(a.email, "SHIPPER");
+    } else if (a.kind === "team") {
+      var m = teamOf_(a.email);
+      if (!m) throw new Error(bad);
+      var ts = Utilities.getUuid();
+      ownSheet_(TEAM_SHEET, TEAM_HEADERS).getRange(m.row, 6, 1, 3).setValues([[calcHash_(pw, ts), ts, ""]]);
+      emailed = pwMail_(a.email, m.kind === "CLIENT" ? "SHIPPER" : "BROKER");
+    } else {
+      var b = calcBook_().brokers.filter(function(x) { return x.id === a.u.brokerId; })[0];
+      if (!b || !BROKER_OWN_PASSWORD) throw new Error(!b ? "Your brokerage was not found in the 2C calculator. Ask 2C Crystal Trucking." : "Your password is the one of the 2C calculator portal: change it there.");
+      var prev = bpwOf_(a.email), bs = Utilities.getUuid(), at = new Date();
+      ownSheet_(BPW_SHEET, BPW_HEADERS).appendRow([a.email, b.id, up_(b.name), calcHash_(pw, bs), bs, at, a.u.salt || (prev ? prev.fromSalt : ""), "", "ACTIVE", a.email + " (code by email)", ""]);
+      emailed = pwMail_(a.email, "BROKER");
+    }
+    cache.remove(key); cache.remove("2c_bfail_" + a.email); loginFails_("portal_" + normKey_(s), -1);
+    try { logBoard_(a.name, "PASSWORD RESET", a.kind.toUpperCase() + " · new password chosen with the code sent to " + fpMask_(a.email)); } catch (e) {}
+    return { ok: true, id: a.login, emailed: emailed, message: tl ? "Napalitan na ang password. Nagla-log in…" : "Your password was changed. Logging in…" };
+  });
+}
+// The pop-up "Forgot password?" of every log-in (update 96). Its body is copied as is into Index.html and the board (a check in servertest.js keeps the copies the same).
+function forgotJs_() {
+  if (window.fpOpen) return;
+  var T = {
+    en: { title: "Forgot password", lead: "Type the ID number, username or email you log in with. We will email you a 6-digit code.", id: "ID number, username or email",
+      send: "Email me a code", code: "6-digit code", pw: "New password", pw2: "New password again", save: "Save new password", again: "Send a new code",
+      cancel: "Cancel", wait: "One moment…", noId: "Type your ID number, username or email.", noCode: "Type the 6-digit code from the email.",
+      short: "Choose a password of at least {n} characters.", diff: "The two passwords are not the same.", ok: "Your password was changed. Logging in…" },
+    tl: { title: "Nakalimutan ang password", lead: "Ilagay ang ID number o email na ginagamit ninyo sa pag-log in. Padadalhan namin kayo ng 6-digit na code sa email.",
+      id: "ID number o email", send: "Ipadala ang code", code: "6-digit na code", pw: "Bagong password", pw2: "Ulitin ang bagong password", save: "I-save ang bagong password",
+      again: "Magpadala ng bagong code", cancel: "Kanselahin", wait: "Sandali lang…", noId: "Ilagay ang inyong ID number o email.", noCode: "Ilagay ang 6-digit na code galing sa email.",
+      short: "Hindi bababa sa {n} na character ang bagong password.", diff: "Hindi pareho ang dalawang password.", ok: "Napalitan na ang password. Nagla-log in…" }
+  };
+  var css = ".fpw-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    ".fpw-box{background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 18px 50px rgba(15,23,42,.3);padding:20px;width:100%;max-width:380px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.4}" +
+    ".fpw-box h3{margin:0 0 6px;font-size:19px}.fpw-box p{margin:0 0 12px;color:#475569;font-size:13.5px}.fpw-box label{display:block;font-weight:700;font-size:13px;margin:0 0 4px;color:#334155}" +
+    ".fpw-box input{display:block;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin:0 0 10px;background:#fff;color:#0f172a}" +
+    ".fpw-box input:focus{outline:2px solid #fecaca;border-color:#d71920}.fpw-code{letter-spacing:.4em;font-size:20px!important;text-align:center;font-weight:800}" +
+    ".fpw-go{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.fpw-go:disabled{opacity:.6}" +
+    ".fpw-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.fpw-links button{background:none;border:0;color:#b91c1c;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px 0}" +
+    ".fpw-links button:disabled{color:#94a3b8;cursor:default}.fpw-msg{min-height:1.2em;margin-top:10px;font-size:13.5px;font-weight:600;text-align:center;overflow-wrap:anywhere}.fpw-msg.er{color:#b91c1c}.fpw-msg.ok{color:#15803d}";
+  function el(t, a, kids) {
+    var e = document.createElement(t);
+    for (var k in a) { if (k === "text") e.textContent = a[k]; else if (k === "cls") e.className = a[k]; else e.setAttribute(k, a[k]); }
+    (kids || []).forEach(function(c) { e.appendChild(c); });
+    return e;
+  }
+  function errText(e) { return String(e && e.message || e || "").split("\n")[0].replace(/^.*?Error: /, ""); }
+  function viaRun(fn, args) {
+    return new Promise(function(res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
+  }
+  // o: { here, tl, id (typed so far), call(fn, args) → Promise (google.script.run without it), done(id, password) }
+  window.fpOpen = function(o) {
+    o = o || {};
+    var L = o.tl ? T.tl : T.en, call = o.call || viaRun, min = o.tl ? 6 : 8, timer = null;
+    if (!document.getElementById("fpwCss")) document.head.appendChild(el("style", { id: "fpwCss", text: css }));
+    var old = document.getElementById("fpwBg"); if (old) old.parentNode.removeChild(old);
+    var msg = el("div", { cls: "fpw-msg", role: "alert", id: "fpwMsg" });
+    var idIn = el("input", { id: "fpwId", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+    idIn.value = String(o.id || "").trim();
+    var sendB = el("button", { type: "button", cls: "fpw-go", id: "fpwSend", text: L.send });
+    var codeIn = el("input", { id: "fpwCode", cls: "fpw-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "••••••" });
+    var pwIn = el("input", { id: "fpwPw", type: "password", autocomplete: "new-password" }), pw2In = el("input", { id: "fpwPw2", type: "password", autocomplete: "new-password" });
+    var saveB = el("button", { type: "button", cls: "fpw-go", id: "fpwSave", text: L.save });
+    var againB = el("button", { type: "button", id: "fpwAgain", text: L.again }), cancelB = el("button", { type: "button", id: "fpwCancel", text: L.cancel });
+    var lead = el("p", { id: "fpwLead", text: L.lead });
+    var step1 = el("div", { id: "fpwStep1" }, [el("label", { "for": "fpwId", text: L.id }), idIn, sendB]);
+    var step2 = el("div", { id: "fpwStep2", hidden: "" }, [el("label", { "for": "fpwCode", text: L.code }), codeIn, el("label", { "for": "fpwPw", text: L.pw }), pwIn,
+      el("label", { "for": "fpwPw2", text: L.pw2 }), pw2In, saveB]);
+    var box = el("div", { cls: "fpw-box", role: "dialog", "aria-modal": "true", "aria-labelledby": "fpwTitle" },
+      [el("h3", { id: "fpwTitle", text: L.title }), lead, step1, step2, msg, el("div", { cls: "fpw-links" }, [againB, cancelB])]);
+    var bg = el("div", { cls: "fpw-bg", id: "fpwBg" }, [box]);
+    againB.hidden = true;
+    document.body.appendChild(bg);
+    function say(t, kind) { msg.textContent = t || ""; msg.className = "fpw-msg" + (kind ? " " + kind : ""); }
+    function close() { if (timer) clearInterval(timer); if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    function cool(secs) {
+      if (timer) clearInterval(timer);
+      var left = secs; againB.disabled = true; againB.textContent = L.again + " (" + left + ")";
+      timer = setInterval(function() { left--; if (left <= 0) { clearInterval(timer); timer = null; againB.disabled = false; againB.textContent = L.again; } else againB.textContent = L.again + " (" + left + ")"; }, 1000);
+    }
+    function send() {
+      var id = idIn.value.trim();
+      if (!id) { say(L.noId, "er"); idIn.focus(); return; }
+      sendB.disabled = true; againB.disabled = true; say(L.wait);
+      call("forgotPassword", [id, o.here]).then(function(r) {
+        sendB.disabled = false;
+        min = r && r.min || min;
+        step1.hidden = true; step2.hidden = false; againB.hidden = false; lead.textContent = r && r.message || "";
+        pwIn.placeholder = L.short.replace("{n}", min).replace(/\.$/, ""); say("");
+        cool(60); codeIn.focus();
+      }, function(e) { sendB.disabled = false; againB.disabled = false; say(errText(e), "er"); });
+    }
+    function save() {
+      var id = idIn.value.trim(), c = codeIn.value.replace(/\s+/g, ""), p = pwIn.value;
+      if (!/^\d{6}$/.test(c)) { say(L.noCode, "er"); codeIn.focus(); return; }
+      if (p.length < min) { say(L.short.replace("{n}", min), "er"); pwIn.focus(); return; }
+      if (p !== pw2In.value) { say(L.diff, "er"); pw2In.focus(); return; }
+      saveB.disabled = true; say(L.wait);
+      call("forgotPasswordReset", [id, c, p, o.here]).then(function(r) {
+        say(r && r.message || L.ok, "ok");
+        setTimeout(function() { close(); if (o.done) o.done(r && r.id || id, p); }, 700);
+      }, function(e) { saveB.disabled = false; say(errText(e), "er"); });
+    }
+    sendB.onclick = send; againB.onclick = send; saveB.onclick = save; cancelB.onclick = close;
+    idIn.addEventListener("keydown", function(e) { if (e.key === "Enter") send(); });
+    codeIn.addEventListener("input", function() { codeIn.value = codeIn.value.replace(/\D/g, "").slice(0, 6); });
+    pw2In.addEventListener("keydown", function(e) { if (e.key === "Enter") save(); });
+    (idIn.value ? sendB : idIn).focus();
+  };
+}
 // The page …/exec?page=login: one log-in for every account of 2C. It signs in and opens the app of the account.
 function loginPage_(pwa) {
   var logo = "";
@@ -2604,12 +2851,14 @@ function loginPage_(pwa) {
     'button:disabled{opacity:.6}.er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;text-align:center;overflow-wrap:anywhere}' +
     '.who{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid #f1f5f9;font-size:12.5px;color:#475569}.who b{color:#0f172a}' +
     '#gone{text-align:center}#gone p{margin:6px 0 14px;color:#475569}' +
+    '.fpl{text-align:center;margin:8px 0 0}.fpl a{color:#b91c1c;font-weight:700;font-size:13.5px;text-decoration:none}' +
     '</style></head><body><main class="box">' + (logo ? '<img class="lg" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b2">2C</div>') +
     '<h1>' + APP_NAME_PORTAL + '</h1><p class="sub">One log-in for every 2C account · Isang log-in para sa lahat</p>' +
     (UNIFIED_LOGIN
       ? '<div id="form"><label for="uId">ID number, username or email</label><input id="uId" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="2C-0059 · username · name@email.com">' +
         '<label for="uPw">Password</label><input id="uPw" type="password" autocomplete="current-password" placeholder="Password">' +
         '<button type="button" id="uGo">Log in</button><div class="er" id="uErr" role="alert"></div>' +
+        (FORGOT_PW ? '<p class="fpl"><a href="#" id="uFp">Forgot password?</a></p>' : '') +
         '<div class="who"><b>Driver</b><span>ID number (first log-in: 000000)</span><b>Office</b><span>username of the admin site</span><b>Broker</b><span>email of 2C Broker</span><b>Shipper</b><span>email that 2C gave you</span></div></div>' +
         '<div id="gone" hidden><p id="goneT"></p><a class="go" id="goneA" href="#" target="_top">Open</a></div>'
       : '<p class="er">The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.</p>') +
@@ -2619,8 +2868,9 @@ function loginPage_(pwa) {
     'function go(){var i=$("uId").value.trim(),p=$("uPw").value;if(!i||!p){$("uErr").textContent="Enter your ID number, username or email, and your password.";return}$("uGo").disabled=true;$("uErr").textContent="One moment…";' +
     'google.script.run.withSuccessHandler(function(r){$("uGo").disabled=false;$("uErr").textContent="";$("uPw").value="";opened(r)})' +
     '.withFailureHandler(function(e){$("uGo").disabled=false;$("uErr").textContent=String(e&&e.message||"Could not log in.").split("\\n")[0].replace(/^.*?Error: /,"")}).portalSignIn(i,p,"login")}' +
+    'if($("uFp"))$("uFp").onclick=function(e){e.preventDefault();fpOpen({here:"login",id:$("uId").value,done:function(i,p){$("uId").value=i;$("uPw").value=p;go()}})};' +
     'if($("uGo")){$("uGo").onclick=go;$("uPw").addEventListener("keydown",function(e){if(e.key==="Enter")go()});$("uId").addEventListener("keydown",function(e){if(e.key==="Enter")$("uPw").focus()})}' +
-    '<\/script></body></html>';
+    '<\/script>' + (FORGOT_PW ? '<script>(' + forgotJs_.toString() + ')();<\/script>' : '') + '</body></html>';
 }
 
 /* ------------------------------------------------------------------ */
@@ -7027,12 +7277,13 @@ function trackPage_(key, as, opt) {
     '.sg p{margin:0 0 12px;color:#475569;font-size:13.5px}.sg button{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}' +
     '.sg button:disabled{opacity:.6}.sg .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}' +
     '.sg .all{font-size:12.5px;color:#64748b;margin-top:-6px}.sg .opn{display:block;margin-top:10px;border-radius:12px;padding:12px;background:#0f172a;color:#fff;font-weight:800;text-align:center;text-decoration:none}' + (SIGN ? TRACK_ACCT_CSS + WH_CSS : '') + (BAON && bsOn_() ? BS_CSS : '') + TRACK_TILES_CSS + (TRACK_LIVE ? TRACK_LIVE_CSS : '') +
+    '.fpl{text-align:center;margin:8px 0 0}.fpl a{color:#b91c1c;font-weight:700;font-size:13.5px;text-decoration:none}' +
     '</style></head><body><header>' + (logo ? '<img class="lg" id="logo" src="' + logo + '" alt="2C Crystal Trucking">' : '<div class="b">2C</div>') + '<div><h1>' + head + '</h1><p id="who">2C Crystal Trucking</p></div><button type="button" class="out" id="out" hidden>Sign out</button></header><main>' +
     (SIGN      // the sign-in of a broker (and of a client, update 66): only on the page without a link; elsewhere the same ids, empty and hidden
       ? '<div id="sign" class="sg" hidden><h2>' + signTitle + '</h2><p>' + signText + '</p>' +
         (UNIFIED_LOGIN ? '<p id="bAll" class="all">One log-in for all of 2C: office staff (username) and drivers (ID number) can log in here too.</p>' : '') +
         '<input id="bE" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Email" aria-label="Email"><input id="bP" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">' +
-        '<button type="button" id="bGo">Sign in</button><div class="er" id="bErr" role="alert"></div><a class="opn" id="bOpen" href="#" target="_top" hidden></a></div>' +
+        '<button type="button" id="bGo">Sign in</button><div class="er" id="bErr" role="alert"></div>' + (FORGOT_PW ? '<p class="fpl"><a href="#" id="bFp">Forgot password?</a></p>' : '') + '<a class="opn" id="bOpen" href="#" target="_top" hidden></a></div>' +
         // update 73: every account on a temporary password chooses its own here (a client, a broker, a user of an account)
         (CL || (bOn && BROKER_OWN_PASSWORD) || PORTAL_TEAM ? '<div id="chg" class="sg" hidden><h2>Choose your password</h2><p id="chgT">The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.</p>' +
           (PW_CHANGE_EMAIL ? '<p id="chgE">Type it twice. Once it is saved we send you an email that your password was changed.</p>' : '<p id="chgE">Type it twice.</p>') +
@@ -7050,8 +7301,9 @@ function trackPage_(key, as, opt) {
       '<button type="button" data-t="y">CY charges</button><button type="button" data-t="w">E-wallet</button>' + (PORTAL_TEAM ? '<button type="button" data-t="u">Users</button>' : '') + '</nav><div id="acct" hidden></div>' : '') +
     '<div id="msg" class="msg">Reading your containers…</div><div id="tiles" class="tiles" hidden></div>' +
     '<input id="find" type="search" placeholder="Search a container number or a place" aria-label="Search" hidden><div id="list"></div><p class="foot" id="foot"></p></main>' +
-    '<script>(' + trackTilesJs_.toString() + ')();<\/script>' + (TRACK_LIVE ? '<script>(' + trackLiveJs_.toString() + ')();<\/script>' : '') + '<script>' +
+    '<script>(' + trackTilesJs_.toString() + ')();<\/script>' + (SIGN && FORGOT_PW ? '<script>(' + forgotJs_.toString() + ')();<\/script>' : '') + (TRACK_LIVE ? '<script>(' + trackLiveJs_.toString() + ')();<\/script>' : '') + '<script>' +
     'var KEY=' + JSON.stringify(k) + ',AS=' + JSON.stringify(as) + ',TK=' + JSON.stringify(TK) + ',HERE=' + JSON.stringify(HERE) + ',GO=' + JSON.stringify(GO) + ',PWA=' + (opt.pwa ? 'true' : 'false') + ',BL=' + (TRACK_ON && (bOn || cOn) ? 'true' : 'false') + ',BA=' + (BAON ? 'true' : 'false') + ',DTIME=' + (SHIPPER_DELIVERY_TIME ? 'true' : 'false') + ',DAHEAD=' + Number(DLV_AHEAD_DAYS) + ',D=null,T=null,R=[],TOK="";try{TOK=localStorage.getItem(TK)||""}catch(e){}' +
+    'if($("bFp"))$("bFp").onclick=function(e){e.preventDefault();fpOpen({here:HERE,id:$("bE").value,done:function(i,p){$("bE").value=i;$("bP").value=p;signIn()}})};' +
     'function signForm(t){off("");$("msg").hidden=true;$("sign").hidden=false;$("out").hidden=true;$("bErr").textContent=t||""}' +
     'function signIn(){var e=$("bE").value.trim(),p=$("bP").value;if(!e||!p){$("bErr").textContent="Enter your email and password.";return}$("bGo").disabled=true;$("bErr").textContent="Signing in…";' +
     'google.script.run.withSuccessHandler(function(r){$("bGo").disabled=false;if(r&&r.here===false)return opened(r);if(r&&r.here)r=r.r;if(r&&r.change)return chg(e,p,r.change);$("bP").value="";TOK=r.token;try{localStorage.setItem(TK,TOK);if(r.temp)localStorage.setItem("2c_btemp","1");else localStorage.removeItem("2c_btemp")}catch(x){}$("sign").hidden=true;off("Reading your containers…");load()})' +

@@ -3900,7 +3900,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
-  const OPEN=['apiPing','doGet','doPost','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
+  const OPEN=['apiPing','doGet','doPost','forgotPassword','forgotPasswordReset','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
   const LOGIN=['brokerNewPassword','brokerSignIn','clientNewPassword','loginUser','officeLogin','portalSignIn','teamNewPassword'];      // portalSignIn: the one log-in of every app (step 78)      // brokerSignIn: the tracking page, with the 2C calculator account (step 64); clientNewPassword: the first sign-in of a client (step 66)
 
   // ---- every function the page can call, with no log-in
@@ -7737,8 +7737,8 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v===c.v+1)),
-      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, one after the other');
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 96: newest first; a number taken by a version still waiting to be merged may be missing
+      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
     const dn=getAppChanges(d1.token), on=boardChanges(gd.token);
@@ -9885,6 +9885,95 @@ console.log('— December 19 (step 89): trucking clients and CY clients');
   ok(html.indexOf('D.ctype')>0 && html.indexOf('data-s="k">CY bookings')>0, 'the 2C Shipper page shows the tabs of the type');
   CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
   CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
+}
+console.log('— December 20 (step 96): forgot password, a 6-digit code by email');
+{ const K={ tr:TRACK_ON, cl:CLIENT_LOGIN, bl:BROKER_LOGIN, own:BROKER_OWN_PASSWORD, pwm:PW_CHANGE_EMAIL, team:PORTAL_TEAM, q:__mailQuota }; TRACK_ON=true; CLIENT_LOGIN=true; BROKER_LOGIN=true; BROKER_OWN_PASSWORD=true; PW_CHANGE_EMAIL=true; PORTAL_TEAM=true; __mailQuota=100;
+  const clr=()=>Object.keys(__cache).filter(k=>/^2c_otp_|^login_fail_|^2c_bfail_/.test(k)).forEach(k=>delete __cache[k]);
+  const lastCode=to=>{ const m=__mail.filter(x=>x.to===to).pop(); const c=m&&String(m.subj).match(/(\d{6})$/); return c?c[1]:''; };
+  clr();
+  ok(FORGOT_PW===true && OTP_MINUTES===10 && OTP_TRIES===5 && OTP_GAP_SECS===60 && OTP_SENDS_PER_HOUR===5 && DRIVER_API.indexOf('forgotPassword')>-1 && DRIVER_API.indexOf('forgotPasswordReset')>-1,
+     'delivered on: codes work 10 minutes and 5 wrong tries, one a minute, 5 an hour; the offline driver app can call both');
+  // a driver: the email of MANPOWER
+  const mp=tab('MANPOWER'), ec=mp.rows[0].indexOf('email address'), ic=mp.rows[0].indexOf('id-number'), r1=mp.rows.findIndex(r=>r[ic]==='2C-0001'), keepE=mp.rows[r1][ec];
+  mp.rows[r1][ec]='juan.driver@example.com';
+  throws(()=>forgotPassword('','driver'), /Ilagay ang inyong ID number/, 'the driver app asks for the ID number');
+  throws(()=>forgotPassword('2C-9999','driver'), /Walang account/, 'an ID number with no account');
+  let n0=__mail.length, f=forgotPassword('2c-0001','driver');
+  const m=__mail[__mail.length-1], code=lastCode('juan.driver@example.com');
+  ok(f.ok && f.sent && f.to==='ju•••@example.com' && f.min===6 && __mail.length===n0+1 && m.to==='juan.driver@example.com' && /^Code ng 2C: \d{6}$/.test(m.subj) && m.body.indexOf(code)>0 && /10 minuto/.test(m.body) && !/password:/i.test(m.body),
+     'a driver gets the code at the email of MANPOWER, in Tagalog: '+f.message);
+  ok(!JSON.stringify(Object.keys(__cache).filter(k=>/^2c_otp_/.test(k)).map(k=>__cache[k])).includes(code), 'the code is kept scrambled, never as typed');
+  throws(()=>forgotPassword('2C-0001','driver'), /Maghintay ng \d+ segundo/, 'another code only after a minute');
+  throws(()=>forgotPasswordReset('2C-0001','12345','Bagong#1','driver'), /6-digit/, 'the code has 6 digits');
+  throws(()=>forgotPasswordReset('2C-0001',code,'abc','driver'), /6 na character/, 'the driver rules of a password (6 or more)');
+  throws(()=>forgotPasswordReset('2C-0001',code,'000000','driver'), /iba sa 000000/, 'never 000000');
+  const wrong=code==='000001'?'000002':'000001';
+  throws(()=>forgotPasswordReset('2C-0001',wrong,'Bagong#1','driver'), /Mali ang code\. 4 subok pa/, 'a wrong code says how many tries are left');
+  const pc=mp.rows[0].indexOf('PORTAL PASSWORD'), pwBefore=mp.rows[r1][pc];
+  let rr=forgotPasswordReset('2C-0001',' '+code+' ','Bagong#1','driver');
+  ok(rr.ok && rr.id==='2C-0001' && mp.rows[r1][pc]!==pwBefore && /^sha256\$/.test(mp.rows[r1][pc]), 'the right code saves the new password, scrambled: '+rr.message);
+  ok(loginUser('2C-0001','Bagong#1').token && portalSignIn('2C-0001','Bagong#1','driver').here===true, 'the driver logs in with it');
+  throws(()=>forgotPasswordReset('2C-0001',code,'Iba#2026','driver'), /expired/, 'a code works once');
+  ok(rows('BOARD LOG').some(r=>r.join('|').indexOf('PASSWORD RESET')>-1) && rows('BOARD LOG').some(r=>r.join('|').indexOf('PASSWORD CODE')>-1) && !rows('BOARD LOG').some(r=>r.join('|').indexOf(code)>-1),
+     'the board log has the code sent and the reset, never the code');
+  // five wrong tries end a code; expiry
+  clr(); forgotPassword('2C-0001','driver'); const c2=lastCode('juan.driver@example.com'), w2=c2==='111111'?'222222':'111111';
+  for(let i=0;i<4;i++) try{ forgotPasswordReset('2C-0001',w2,'Bagong#2','driver'); }catch(e){}
+  throws(()=>forgotPasswordReset('2C-0001',w2,'Bagong#2','driver'), /Humingi ng bagong code/, 'the fifth wrong code ends it');
+  throws(()=>forgotPasswordReset('2C-0001',c2,'Bagong#2','driver'), /expired/, 'and then the right one does not work either');
+  clr(); forgotPassword('2C-0001','driver'); const c3=lastCode('juan.driver@example.com');
+  const ok3=Object.keys(__cache).find(k=>/^2c_otp_driver_/.test(k) && !/_q$/.test(k)), o3=JSON.parse(__cache[ok3]); o3.exp=Date.now()-1; __cache[ok3]=JSON.stringify(o3);
+  throws(()=>forgotPasswordReset('2C-0001',c3,'Bagong#2','driver'), /expired/, 'a code older than 10 minutes is refused');
+  // five codes an hour
+  clr(); for(let i=0;i<5;i++){ forgotPassword('2C-0001','driver'); const q=Object.keys(__cache).find(k=>/_q$/.test(k)), o=JSON.parse(__cache[q]); o.last=0; __cache[q]=JSON.stringify(o); }
+  throws(()=>forgotPassword('2C-0001','driver'), /isang oras/, 'at most 5 codes an hour');
+  // no email
+  clr(); mp.rows[r1][ec]='';
+  throws(()=>forgotPassword('2C-0001','driver'), /Walang email/, 'a driver with no email is told to call the office');
+  mp.rows[r1][ec]='juan.driver@example.com';
+  // the driver's email typed on another app, office accounts
+  clr(); f=forgotPassword('juan.driver@example.com','board');
+  ok(f.sent && /^We sent/.test(f.message) && f.min===6, 'on the board, a driver\'s email finds the driver (in English)');
+  throws(()=>forgotPassword('hr1','board'), /admin site/, 'an office account is told to ask an Admin (its password is the admin site\'s)');
+  // a client (2C Shipper)
+  clr(); n0=__mail.length; f=forgotPassword('Cy.Client@example.com','shipper');
+  ok(f.sent && f.min===8 && __mail[__mail.length-1].to==='cy.client@example.com' && /^Your 2C code: \d{6}$/.test(__mail[__mail.length-1].subj) && /2C Shipper/.test(__mail[__mail.length-1].body), 'a client gets the code by email, in English, naming 2C Shipper');
+  throws(()=>forgotPasswordReset('cy.client@example.com',lastCode('cy.client@example.com'),'short','shipper'), /at least 8/, 'at least 8 characters for a client');
+  n0=__mail.length; rr=forgotPasswordReset('cy.client@example.com',lastCode('cy.client@example.com'),'Shipper#Reset96','shipper');
+  ok(rr.ok && rr.emailed && __mail.slice(n0).some(x=>/your password was changed/.test(x.subj)) && brokerSignIn('cy.client@example.com','Shipper#Reset96','shipper').kind==='CLIENT', 'the client signs in with the new password, and gets the email "your password was changed"');
+  throws(()=>brokerSignIn('cy.client@example.com','CyClient#2026','shipper'), /Wrong email or password/, 'the old password no longer works');
+  // a broker: a new 2C Broker password, the calculator is not written
+  const CIDB=Object.keys(__BOOKS).find(k=>{ try{ const sh=__BOOKS[k].getSheetByName('Portal Users'); return sh && sh.rows.some(r=>r[0]==='broker.f@example.com'); }catch(e){ return false; } }), KC={ on:CALC_ON, cid:__props.CALC_SHEET_ID };
+  Object.keys(__cache).forEach(k=>{ if(/^2c_calc/.test(k)) delete __cache[k]; }); CALC_ON=true; __props.CALC_SHEET_ID=CIDB; propsStale_(); calcMemo_=null;
+  clr(); f=forgotPassword('broker.f@example.com','broker');
+  const bRows=rows('BROKER PASSWORDS').length;
+  rr=forgotPasswordReset('broker.f@example.com',lastCode('broker.f@example.com'),'BrokerF#Reset96','broker');
+  ok(rr.ok && rows('BROKER PASSWORDS').length===bRows+1 && brokerSignIn('broker.f@example.com','BrokerF#Reset96','broker').kind==='BROKER', 'a broker gets a 2C Broker password and signs in with it');
+  throws(()=>brokerSignIn('broker.f@example.com','BrokerF#2026','broker'), /Wrong email or password/, 'its old password no longer works');
+  ok(rows('BROKER PASSWORDS').slice(-1)[0][7]==='' && __BOOKS[CIDB].getSheetByName('Portal Users').rows.find(r=>r[0]==='broker.f@example.com')[2]===calcHash_('CalcTemp#73','Zq7Lm2Pw9Xc4Vb1N'), 'the 2C calculator is not written');
+  BROKER_OWN_PASSWORD=false; clr();
+  throws(()=>forgotPassword('broker.f@example.com','broker'), /2C calculator portal/, 'BROKER_OWN_PASSWORD = false: a broker changes it in the calculator');
+  BROKER_OWN_PASSWORD=true;
+  // a user a broker added (PORTAL TEAM), and a first password ended by the code
+  clr(); ownSheet_(TEAM_SHEET, TEAM_HEADERS).appendRow(['amy.team@example.com','BROKER','BRK-F','SAMPLE BROKER F','Amy Team',calcHash_('TempTeam#1','tsalt96'),'tsalt96','Y','ACTIVE',new Date(),'test','']);
+  ok(brokerSignIn('amy.team@example.com','TempTeam#1','broker').change==='TEAM', 'a user a broker added, still on the temporary password');
+  forgotPassword('amy.team@example.com','broker'); rr=forgotPasswordReset('amy.team@example.com',lastCode('amy.team@example.com'),'AmyTeam#96','broker');
+  ok(rr.ok && !teamOf_('amy.team@example.com').mustChange && brokerSignIn('amy.team@example.com','AmyTeam#96','broker').ok, 'resets with the code, and that ends the temporary password: signed in');
+  ownSheet_(TEAM_SHEET, TEAM_HEADERS).getRange(teamOf_('amy.team@example.com').row, 9).setValue('REMOVED');
+  // the code is for the account it was sent to
+  clr(); forgotPassword('juan.driver@example.com','login'); const cj=lastCode('juan.driver@example.com');
+  throws(()=>forgotPasswordReset('cy.client@example.com',cj,'Shipper#Other1','shipper'), /expired/, 'a code works only for the account it was sent to');
+  // the pages
+  const lp=loginPage_(false), tp=trackPage_('','broker'), ix=fs.readFileSync('../app/Index.html','utf8'), bd=fs.readFileSync('../app/Board.html','utf8');
+  const body=forgotJs_.toString().replace(/^function forgotJs_\(\) \{\n/,'').replace(/\}$/,'');
+  ok(lp.indexOf('id="uFp"')>0 && lp.indexOf('window.fpOpen')>0 && tp.indexOf('id="bFp"')>0 && tp.indexOf('window.fpOpen')>0, '2C Portal and 2C Broker have the link and the pop-up');
+  ok(ix.indexOf(body)>0 && bd.indexOf(body)>0 && ix.indexOf('id="liFp"')>0 && bd.indexOf('id="liFp"')>0, 'the driver app and the board carry the same pop-up as Code.gs');
+  FORGOT_PW=false;
+  throws(()=>forgotPassword('2C-0001','driver'), /Hindi pa bukas/, 'FORGOT_PW = false: off');
+  ok(loginPage_(false).indexOf('id="uFp"')<0 && trackPage_('','broker').indexOf('id="bFp"')<0 && loginPage_(false).indexOf('window.fpOpen')<0, 'and the pages have no link');
+  FORGOT_PW=true;
+  CALC_ON=KC.on; __props.CALC_SHEET_ID=KC.cid; propsStale_(); calcMemo_=null;
+  mp.rows[r1][ec]=keepE; clr(); TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; BROKER_LOGIN=K.bl; BROKER_OWN_PASSWORD=K.own; PW_CHANGE_EMAIL=K.pwm; PORTAL_TEAM=K.team; __mailQuota=K.q;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
