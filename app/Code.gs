@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 93;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 94;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 94, date: "Dec 19, 2026",
+    o: ["The problem log on the Check screen shows at once: it is read on its own (only its newest lines) instead of waiting for the whole sheet check, and the board keeps the last list, so opening Check again shows it immediately while it is brought up to date.",
+        "The problem log refreshes by itself while Check is open, and the sheet check reads only the newest rows of TALA 2C MOVEMENTS, so it finishes much sooner too."],
+      d: [] },
   { v: 93, date: "Dec 19, 2026",
     o: ["Star reviews: once a container is delivered, the client (and the broker) can rate the driver, with the driver's photo, and 2C from 1 to 5 stars, with a comment. The office sees them on Track and trace under Star reviews, with each driver's average.",
         "The live map card now has two buttons: Call driver (the number in MANPOWER) and Call office."],
@@ -949,6 +953,7 @@ var PROBLEM_ON = true;
 var PROBLEM_KEEP = 3000;                  // rows kept in the tab; older ones are deleted
 var PROBLEM_PER_HOUR = 30;                // rows one person's device can add in an hour
 var PROBLEM_SLOW_MS = 20000;              // a request that takes this long is written down as slow (the pages use the same figure)
+var PROBLEM_SHOW = 200;                   // update 94: lines the Check screen of the board shows (the newest)
 var PROBLEM_SHEET = "PROBLEM LOG";
 var PROBLEM_HEADERS = ["TIMESTAMP", "WHERE", "WHO", "PLATE", "KIND", "DOING", "PROBLEM", "DETAILS", "DEVICE", "TOOK MS", "HAPPENED AT"];
 // The Google Sheet that lists the loaded containers that wait at the port. It is the source of the incoming loaded containers: the portal reads it
@@ -7703,6 +7708,13 @@ function problems_(max) {
   });
   return { on: true, rows: rows, nowMs: Date.now(), slowSeconds: Math.round(PROBLEM_SLOW_MS / 1000), keep: PROBLEM_KEEP };
 }
+// Update 94: the problem log on its own, for the Check screen of the board. It reads only the newest rows of PROBLEM LOG, so the list shows
+// in a moment; the sheet check (boardCheck), which reads much more, follows by itself and no longer holds the list back.
+function boardProblems(token) {
+  screenNeed_(token, "check");      // the same rights as the Check screen
+  needOffice_(token, "check");
+  return { at: fmt_(new Date(), "MMM d, h:mm a"), problems: problems_(PROBLEM_SHOW) };
+}
 function logBoard_(who, action, details) {
   try { ownSheet_(LOG_SHEET, LOG_HEADERS, "#334155").appendRow([new Date(), who, action, clean_(details).slice(0, 400)]); } catch (e) {}
 }
@@ -11911,7 +11923,9 @@ function sheetCheck_() {
   var tala = findSheet_(ss, ["TALA 2C MOVEMENTS"]);
   if (!tala) add(TALA_AUTO_MOVES ? "warn" : "ok", "TALA 2C MOVEMENTS", "Tab not found, so no Tala rows are written.");
   else if (tala.getLastRow() >= 1) {
-    var tv = tala.getDataRange().getValues(), tc = talaCols_(tv[0].map(clean_));
+    // update 94: the heading and the newest TALA_BOARD_ROWS rows only (it read the whole tab, the slowest part of the check)
+    var tLast = tala.getLastRow(), tW = Math.max(1, tala.getLastColumn()), tFrom = Math.max(2, tLast - TALA_BOARD_ROWS + 1);
+    var tv = tala.getRange(1, 1, 1, tW).getValues().concat(tLast >= 2 ? tala.getRange(tFrom, 1, tLast - tFrom + 1, tW).getValues() : []), tc = talaCols_(tv[0].map(clean_));
     if (tc.move < 0 || tc.cont < 0 || tc.file < 0 || tc.dt < 0) add("warn", "TALA 2C MOVEMENTS", "MOVE, CONTAINER NO., DATE TIME or FILE column not found, so the portal will not write Tala rows.");
     else {
       var df = dayFirst_(tv.slice(1).map(function(r) { return r[tc.dt]; })), badDates = 0, rowsT = 0;
@@ -12138,7 +12152,7 @@ function checkSheet(e) {
 function boardCheck(token) {
   screenNeed_(token, "check");      // update 73: the screens an Admin chose
   needOffice_(token, "check");
-  return { at: fmt_(new Date(), "MMM d, h:mm a"), items: sheetCheck_(), problems: problems_(200) };
+  return { at: fmt_(new Date(), "MMM d, h:mm a"), items: sheetCheck_(), problems: problems_(PROBLEM_SHOW) };
 }
 
 /* ------------------------------------------------------------------ */

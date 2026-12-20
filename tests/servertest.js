@@ -9929,6 +9929,26 @@ console.log('— December 19 (step 93): star reviews of the driver and of 2C; ca
   REVIEW_ON=false; clr(); ok(trackData(key).list.every(q=>!q.rid) && trackPage_(key).indexOf('trackReview(KEY')<0 && trackReviewInfo(key,'','',it.rid).ok===false, 'REVIEW_ON = false: no rating'); REVIEW_ON=true;
   TRACK_ON=K.tr; TRACK_LIVE=K.lv; CONTAINER_PHOTO_REQUIRED=K.cp; TRACK_ROUTE=K.rt; clr();
 }
+console.log('— December 19 (step 94): the problem log on its own, and a lighter sheet check');
+{ const o=officeLogin('dispatch','test-pass-1'), d=loginUser('2C-0003','000000');
+  Object.keys(__cache).forEach(k=>{ if(/^prob/.test(k)) delete __cache[k]; });
+  logProblem(d.token,[{kind:'ERROR',fn:'step94',msg:'TypeError: step 94',at:Date.now()}],{ua:'TestPhone',screen:'1x1',plate:'NCC 9012'});
+  const r=boardProblems(o.token), ck=boardCheck(o.token);
+  ok(r.problems.on && r.problems.rows[0].doing==='step94' && /\d/.test(r.at) && JSON.stringify(r.problems.rows)===JSON.stringify(ck.problems.rows), 'boardProblems gives the same newest-first list as the sheet check, on its own');
+  throws(()=>boardProblems(officeLogin('hr1','test-pass-3').token),/cannot do this/,'only an account that may open Check reads it');
+  throws(()=>boardProblems(d.token),/./,'a driver cannot read it');
+  throws(()=>boardProblems('not-a-session'),/./,'nobody who is not logged in can read it');
+  const keepShow=PROBLEM_SHOW; PROBLEM_SHOW=1; ok(boardProblems(o.token).problems.rows.length===1, 'PROBLEM_SHOW sets how many lines it gives'); PROBLEM_SHOW=keepShow;
+  PROBLEM_ON=false; ok(boardProblems(o.token).problems.on===false, 'PROBLEM_ON = false: no list'); PROBLEM_ON=true;
+  // the sheet check reads only the newest rows of the Tala tab
+  const tala=tab('TALA 2C MOVEMENTS'), keepT=tala.rows.slice(), w=tala.rows[0].length;
+  for(let i=0;i<TALA_BOARD_ROWS+500;i++) tala.rows.push(tala.rows[tala.rows.length-1].slice());
+  let cells=0; const RP=Object.getPrototypeOf(tala.getRange(1,1)), gv=RP.getValues; RP.getValues=function(){ if(this.sh===tala) cells+=this.nr*this.nc; return gv.apply(this,arguments); };
+  let line; try { line=sheetCheck_().filter(x=>x.area==='TALA 2C MOVEMENTS')[0]; } finally { RP.getValues=gv; }
+  ok(line && line.level!=='bad' && cells<=(TALA_BOARD_ROWS+1)*w && cells>0, 'the sheet check reads the heading and the newest '+TALA_BOARD_ROWS+' Tala rows only ('+cells+' cells of '+tala.rows.length*w+'): '+(line&&line.text.slice(0,60)));
+  tala.rows=keepT;
+  ok(APP_BUILD===94 && APP_CHANGES[0].v===94, 'version 94 and its line of changes');
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

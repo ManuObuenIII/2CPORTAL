@@ -154,6 +154,7 @@ run('Board, screens', 'boardMgmtFee', () => boardMgmtFee(off.token, day(30), day
 run('Board, screens', 'boardTruckWork', () => boardTruckWork(off.token));
 run('Board, screens', 'boardDriverProfile', () => boardDriverProfile(off.token, d1.name));
 run('Board, screens', 'boardCheck (sheet check)', () => boardCheck(off.token));
+run('Board, screens', 'boardProblems (problem log, update 94)', () => boardProblems(off.token));
 run('The 30-minute job', 'portalTick', () => portalTick());
 
 const sizes = {}; __DB.tabs.forEach(t => { sizes[t.name] = [t.rows.length - 1, (t.rows[0] || []).length]; });

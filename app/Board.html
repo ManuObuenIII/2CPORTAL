@@ -1819,12 +1819,12 @@
 
     <div data-tab="check" hidden>
       <div class="bar"><button class="btn sm" id="ckRun">Run the check again</button><div class="grow sub" id="ckLabel"></div></div>
-      <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <div class="card" id="pbCard" hidden>
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Problem log</h3><button class="btn sm plain" id="pbCopy">Copy the list</button></div>
         <p class="sub" id="pbLead"></p>
         <div class="scroll" id="pbList"></div>
       </div>
+      <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <p class="muted">The check only reads DATABASE 2C and the portal's settings. It changes nothing. The same check runs from the Apps Script editor with checkSheet.</p>
     </div>
 
@@ -2328,7 +2328,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 93;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 94;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2529,7 +2529,7 @@ function go(tab) {
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check" && !CK.data) loadCheck();
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else loadProblems(true); }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -9276,6 +9276,8 @@ $("wtCsv").onclick = function() {
 var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
+  if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
+  loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };
     var bad = c.items.filter(function(x) { return x.level === "bad"; }).length, warn = c.items.filter(function(x) { return x.level === "warn"; }).length;
@@ -9284,12 +9286,31 @@ async function loadCheck() {
     $("ckList").innerHTML = c.items.slice().sort(function(a, b) { return order[a.level] - order[b.level]; }).map(function(x) {
       return '<div class="ck"><div>' + icon[x.level] + '</div><b>' + esc(x.area) + '</b><div class="txt">' + esc(x.text) + '</div>' + (x.fix ? '<div class="fix">What to do: ' + esc(x.fix) + '</div>' : '') + '</div>';
     }).join("");
-    renderProblems(c.problems);
+    if (PBV.old || !PBV.data) { PBV.check = { at: c.at, problems: c.problems }; renderProblems(c.problems); }      // a server older than 94, or the list could not be read
   } catch (e) { $("ckLabel").textContent = ""; fail(e); }
   $("ckRun").disabled = false;
 }
 $("ckRun").onclick = loadCheck;
 // What went wrong on the drivers' phones, on this board and in the timed jobs (the PROBLEM LOG tab), newest first
+// Update 94: the list comes from boardProblems, which reads only the newest rows of PROBLEM LOG. The board keeps the last answer (in memory),
+// so opening Check again shows it at once; it is read again then, and every PB_EVERY ms while Check is open.
+var PBV = { data: null, busy: false, old: false, check: null, timer: 0 }, PB_EVERY = 30000;
+async function loadProblems(quiet) {
+  if (PBV.old || PBV.busy || !B.token) return;
+  PBV.busy = true;
+  if (!PBV.data && !quiet) { $("pbCard").hidden = false; $("pbLead").textContent = "Reading the problem log…"; $("pbCopy").hidden = true; }
+  try {
+    var r = await call("boardProblems", B.token);
+    PBV.data = r; softly(quiet ? 1 : 0, function() { renderProblems(r.problems); });
+  } catch (e) {
+    if (/function not found|boardProblems is not a function/i.test(String(e && e.message || e))) { PBV.old = true; if (CK.data) renderProblems(CK.data.problems); }      // the server is older than 94: the sheet check brings the list
+    else if (!quiet && !PBV.data) $("pbLead").textContent = "The problem log could not be read just now. It is tried again in a moment.";
+  }
+  PBV.busy = false;
+  clearTimeout(PBV.timer);
+  if (!PBV.old) PBV.timer = setTimeout(pbTick, PB_EVERY);
+}
+function pbTick() { if (B.tab !== "check") return; if (document.hidden) PBV.timer = setTimeout(pbTick, PB_EVERY); else loadProblems(true); }
 var PB_KIND = { ERROR: ["bad", "Error"], PAGE: ["bad", "Page error"], SLOW: ["warn", "Slow"] };
 function renderProblems(p) {
   $("pbCard").hidden = !p || !p.on;
@@ -9305,8 +9326,8 @@ function renderProblems(p) {
       '</td><td>' + esc(x.msg) + (x.det ? '<div class="muted pb-det">' + esc(x.det) + '</div>' : '') + '</td><td class="muted pb-det">' + esc(x.device) + '</td></tr>'; }).join("") + '</table>' : '';
 }
 $("pbCopy").onclick = async function() {
-  var p = CK.data && CK.data.problems; if (!p || !p.rows.length) return;
-  var text = "2C PORTAL PROBLEM LOG · " + p.rows.length + " latest · copied " + CK.data.at + "\n\n" + p.rows.map(function(x) {
+  var src = PBV.data || PBV.check || CK.data, p = src && src.problems; if (!p || !p.rows.length) return;
+  var text = "2C PORTAL PROBLEM LOG · " + p.rows.length + " latest · copied " + src.at + "\n\n" + p.rows.map(function(x) {
     return [x.at, x.where, x.kind, x.doing, x.msg, x.det, x.took ? x.took + " ms" : "", x.device].filter(function(v) { return !!v; }).join(" | "); }).join("\n");
   try { await navigator.clipboard.writeText(text); toast("Problem log copied (" + p.rows.length + " lines, without names)."); } catch (e) { prompt("Copy the problem log:", text); }
 };
