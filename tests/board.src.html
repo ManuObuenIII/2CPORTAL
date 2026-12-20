@@ -7226,19 +7226,26 @@ function csWhere(sn, days) {
   return '<b>' + esc(sn.place || sn.last || "—") + '</b><span class="muted">' + (sn.hooked ? 'Still on the tractor' : 'Left there: the tractor has had another chassis since') + ' · last trip ' + ago + ' (' + esc(sn.at) + ')</span>';
 }
 // Update 79 (MANU: "should be able to assign tractor plate number here"): the tractor the office assigns a chassis to, picked from the tractors of the system
-function csTrOptions(sel, none) {
+function csTrOptions(sel, none, plateOnly) {
   var list = (CS.data && CS.data.tractors) || [], k = String(sel || "").toUpperCase(), have = false;
-  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
+  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver && !plateOnly ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
   return '<option value="">' + esc(none) + '</option>' + (k && !have ? '<option value="' + esc(k) + '" selected>' + esc(k) + '</option>' : '') + o;
 }
+// MANU 2026-12-19: "separate driver column and tractor plate number column": the row shows the tractor's plate in one column and its driver in the next
+function csOther(x) { var sn = x.seen; return sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, "")) ? sn : null; }
 function csTractorCell(x, canEdit) {
-  var sn = x.seen, other = sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, ""));
-  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…") + '</select>'
-    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : '');
-  var drv = x.tractor && !canEdit ? (x.tractorDriver ? '<span class="muted">' + esc(x.tractorDriver) + '</span>' : '') : '';
-  var trip = sn ? (x.tractor ? (other ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '')
-      : (canEdit ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>')) : '';
-  return (head || (sn ? '' : '<span class="muted">—</span>')) + drv + trip;
+  var sn = x.seen, other = csOther(x);
+  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…", true) + '</select>'
+    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : (sn ? '<b>' + esc(sn.plate) + '</b>' : ''));
+  var trip = other && (x.tractor || canEdit) ? '<span class="muted">Last trip on ' + esc(other.plate) + '</span>' : '';
+  return (head || '<span class="muted">—</span>') + trip;
+}
+function csDriverCell(x, canEdit) {
+  var sn = x.seen, other = csOther(x);
+  var head = x.tractor ? (x.tractorDriver ? '<b>' + esc(x.tractorDriver) + '</b>' : '<span class="muted">No driver on this tractor</span>')
+    : (!canEdit && sn && sn.driver ? '<b>' + esc(sn.driver) + '</b>' : '');
+  var trip = other && other.driver && (x.tractor || canEdit) ? '<span class="muted">Last trip: ' + esc(other.driver) + '</span>' : '';
+  return (head || (trip ? '' : '<span class="muted">—</span>')) + trip;
 }
 function csPill(x) {
   if (x.status === "REPAIR") return '<span class="pill bad">IN REPAIR</span>';
@@ -7265,11 +7272,11 @@ function renderChassis() {
     return !q || [x.no, x.type, x.notes, x.tractor, x.tractorDriver, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
   });
   $("csCount").textContent = d.list.length ? "· " + (shown.length === d.list.length ? d.list.length : shown.length + " of " + d.list.length) : "";
-  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
+  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor plate no.</th><th>Driver</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     shown.map(function(x) {
       var sn = x.seen;
       return '<tr' + (x.status === "OUT" ? ' class="cs-out"' : '') + '><td class="nw"><b>' + esc(x.no) + '</b>' + (x.type ? '<span class="muted">' + esc(x.type) + '</span>' : '') + '</td><td class="nw">' + csPill(x) + '</td>' +
-        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td>' +
+        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td><td class="nw">' + csDriverCell(x, d.canEdit) + '</td>' +
         '<td>' + csWhere(sn, d.days) + '</td><td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm plain" data-ed="' + x.row + '">Change</button> <button class="btn sm plain" data-rm="' + x.row + '">Remove</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : (d.list.length ? '<div class="empty">No chassis matches.</div>' : '');
@@ -7294,9 +7301,9 @@ function renderChassis() {
     };
   });
   $("csUnknownCount").textContent = d.unknown.length ? "· " + d.unknown.length : "";
-  $("csUnknown").innerHTML = d.unknown.length ? '<table><tr><th>Typed as</th><th>Tractor</th><th>Where it is</th><th>Trips</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
+  $("csUnknown").innerHTML = d.unknown.length ? '<table><tr><th>Typed as</th><th>Tractor plate no.</th><th>Driver</th><th>Where it is</th><th>Trips</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     d.unknown.map(function(u, i) {
-      return '<tr><td class="nw"><b>' + esc(u.no) + '</b></td><td class="nw"><b>' + esc(u.plate) + '</b><span class="muted">' + esc(u.driver) + '</span></td><td>' + csWhere(u, d.days) + '</td><td>' + u.trips + '</td>' +
+      return '<tr><td class="nw"><b>' + esc(u.no) + '</b></td><td class="nw"><b>' + esc(u.plate) + '</b></td><td class="nw">' + (u.driver ? esc(u.driver) : '<span class="muted">—</span>') + '</td><td>' + csWhere(u, d.days) + '</td><td>' + u.trips + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm" data-add="' + i + '">Add to the list</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : '';
   Array.prototype.forEach.call($("csUnknown").querySelectorAll("[data-add]"), function(b) {
