@@ -1925,6 +1925,16 @@ A broker signed in on 2C Broker enters each bill of lading of its clients and mo
 - **Where it is kept.** BROKER SHIPMENTS: one row per container (BL no., broker, client, consignee, container, size, seal, line, vessel, voyage, port, ETA, goods, weight, the link of the BL, the status, its history as text, the gate pass file, the storage validity, the Shipments row, who changed it last). A BL whose containers all had their gate pass leaves the tab `BROKER_SHIP_DAYS` (45) days after the last one.
 - **Switches.** `BROKER_SHIP` (false: no Shipments tab, nothing on the board), `BROKER_SHIP_STEPS`, `BROKER_SHIP_MAX` (containers in one BL, 40), `BROKER_SHIP_DAYS`, `BROKER_BL_READ` (false: the file is kept, the broker types every field), `BROKER_BL_REQUIRED` (false: a BL can be saved without the file).
 
+## Emails to the client: lodged and gate pass
+When a broker gives a container the status **Entry lodged** on 2C Broker, its client gets an email asking it to choose, on 2C Shipper, the warehouse where the container will be delivered. When the gate pass is released (the broker's last status, or the Gatepass column of the Incoming sheet), the client gets an email asking it to set the delivery date and time (and the warehouse, if none was chosen yet).
+
+- **Who gets it.** The client's 2C Shipper log-ins (not those of CY-only accounts), the users it added on Users, the email addresses of the client in the Masterlist's client tab ("ML - Client", a column whose heading has EMAIL) and an email typed in the Contact column of CLIENTS. A client with none of these gets no email; the tab says NO EMAIL ADDRESS and it is tried again after a day.
+- **When.** At once when the broker changes a status, and every 30 minutes (portalTick) for the gate passes of the Incoming sheet. One email per client and event lists all its containers; each container gets each email once (within 60 days). No email when the client already chose the warehouse (lodged) or the date (gate pass).
+- **The first run** sends nothing: the containers that are lodged or have a gate pass already are only written in the tab (SOURCE BEFORE), so that clients do not get emails about old containers.
+- **On 2C Shipper** a lodged container now shows (WITH THE BROKER), so that the warehouse can be chosen before the gate pass. A container that only has its BL uploaded still does not show.
+- **Where it is kept.** The tab CLIENT EMAILS: sent at, kind (LODGED or GATEPASS), container, client, to, subject, source (BROKER, TIMER, BEFORE, NO EMAIL ADDRESS, NO QUOTA, FAILED…). Each email is also in the board log.
+- **Switches.** `CLIENT_MAIL_ON` (false: nothing is sent), `CLIENT_MAIL_LODGED`, `CLIENT_MAIL_GATEPASS`, `CLIENT_SEE_LODGED` (false: a client sees a container from its gate pass on, as in update 92), `CLIENT_MAIL_SKIP_SET`, `CLIENT_MAIL_KEEP_DAYS` (60).
+
 ## Container yard (TCSI)
 The **Container yard** screen of the office board follows the containers grounded at TCSI, from the lift-off to the lift-on.
 

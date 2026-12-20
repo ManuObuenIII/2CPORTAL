@@ -105,3 +105,6 @@ if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_T
 //   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
 //                Older checks see the containers at the port and those still with the broker on the client's page, as before.
 if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
+//   __clientMail20  December 20: emails to the client when the entry is lodged and when the gate pass is released, and lodged containers on 2C Shipper
+//                (CLIENT_MAIL_ON, CLIENT_SEE_LODGED). The browser checks were written without them; servertest.js checks them.
+if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }

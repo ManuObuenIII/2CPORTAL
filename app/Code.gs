@@ -5112,11 +5112,12 @@ function trackFor_(key, sess) {
     });
   }
   // update 75: the containers a broker entered on 2C Broker that have no gate pass yet: with the broker, at (or on the way to) the port
-  if (bsOn_() && !gateFirst) {      // update 92: not on a client's page while TRACK_GATEPASS_FIRST: it has no gate pass yet
+  if (bsOn_() && (!gateFirst || CLIENT_SEE_LODGED)) {      // update 92: not on a client's page while TRACK_GATEPASS_FIRST: it has no gate pass yet; December 20: from Entry lodged on (CLIENT_SEE_LODGED)
     var seenB = {}, stp = bsSteps_(), lastS = stp.length - 1;
     list.forEach(function(x) { if (!x.done) { seenB[normKey_(x.containerNo)] = 1; if (x.containerNo2) seenB[normKey_(x.containerNo2)] = 1; } });
     bsRows_().forEach(function(r) {
       if (r.removed || r.step >= lastS || !r.containerNo || seenB[r.containerNo]) return;
+      if (gateFirst && r.step < bsLodgedStep_()) return;      // December 20: a client sees it once the entry is lodged
       if (!(broker ? ((sess && sess.kind !== "CLIENT" && bsMine_(sess, r)) || mine(r.broker)) : (mine(r.client) || mineByPlace(r.consignee, "")))) return;
       seenB[r.containerNo] = 1;
       var place = portOf_(r.port) || r.port || "the port", ms = r.statusAt ? r.statusAt.getTime() : now, at = fmt_(new Date(ms), "MMM d, h:mm a");
@@ -6512,6 +6513,7 @@ function brokerShipStatus(token, ids, step, p) {
   });
   try { logBoard_(up_(s.name), "BROKER STATUS", res.nos.join(", ") + " · " + steps[step] + (note ? " · " + note : "")); } catch (e) {}
   bsForget_(s, res.clients);
+  if ((step >= bsLodgedStep_() || step === last) && clientMailOn_()) { try { clientMailRun_("BROKER"); } catch (e) { jobProblem_("clientMailRun_", e); } }      // December 20: email the client
   return bsData_(s, res.nos.join(", ") + ": " + steps[step] + "." + (step === last && res.put ? " " + (res.put === 1 ? "It is" : "They are") + " on the Shipments list of 2C Crystal Trucking now." : ""));
 }
 // The details of a BL change (p: consignee, line, vessel, voyage, port, eta, item, weight), or the BL is removed (p.remove) while no container of it
@@ -6549,6 +6551,137 @@ function brokerShipEdit(token, ids, p) {
   });
   bsForget_(s, res.clients);
   return bsData_(s, res.msg);
+}
+/* ---- Emails to the client at the lodging and at the gate pass (CLIENT_MAIL_ON) ----
+   MANU, December 20: "when container is lodged, email client to set warehouse where container will be delivered / when container has gatepass,
+   email client to set delivery date and time". Lodged = the broker gives the container the status Entry lodged on 2C Broker. Gate pass = the
+   broker's last status, or the Gatepass column of the Incoming (OCL) sheet. One email per client and event, listing its containers; each container
+   gets each email once (tab CLIENT EMAILS). Sent from brokerShipStatus at once and from portalTick (every 30 minutes, for the OCL sheet). */
+var CLIENT_MAIL_ON = true;                // false = no email is sent and the tab is not written
+var CLIENT_MAIL_LODGED = true;            // the email "choose the warehouse" when the entry is lodged
+var CLIENT_MAIL_GATEPASS = true;          // the email "set the delivery date and time" when the gate pass is released
+var CLIENT_SEE_LODGED = true;             // a lodged container shows on the client's 2C Shipper page (WITH THE BROKER) so the warehouse can be chosen
+                                          // before the gate pass; false = from the gate pass on only (as in update 92)
+var CLIENT_MAIL_SKIP_SET = true;          // no email when the client already chose the warehouse (lodged) or the date (gate pass)
+var CLIENT_MAIL_KEEP_DAYS = 60;           // the same container may get the same email again after this many days (container numbers come back)
+var CLIENT_MAIL_SHEET = "CLIENT EMAILS";
+var CLIENT_MAIL_HEADERS = ["SENT AT", "KIND", "CONTAINER NO.", "CLIENT", "TO", "SUBJECT", "SOURCE"];
+function clientMailOn_() { return !!(CLIENT_MAIL_ON && TRACK_ON && CLIENT_LOGIN && (CLIENT_MAIL_LODGED || CLIENT_MAIL_GATEPASS)); }
+// The place of "Entry lodged" among the broker's statuses (the first one with LODG in it; else the second)
+function bsLodgedStep_() { var l = bsSteps_(); for (var i = 0; i < l.length; i++) if (/LODG/i.test(l[i])) return i; return Math.min(1, l.length - 1); }
+// The email addresses of a client: its 2C Shipper log-ins, the users it added (PORTAL TEAM), the Email column of the Masterlist's client tab
+// and an email in the Contact column of CLIENTS. clients = clientRows_() (one reading) → ["a@b.com", …]
+function clientMailTo_(name, clients, memo) {
+  memo = memo || {};
+  var keyOf = function(n) { var c = clientFind_(clients, n); return c ? c.key : clientKey_(n); }, k = keyOf(name), out = [], add = function(e) {
+    String(e || "").split(/[\s,;\/]+/).forEach(function(x) { x = x.trim().toLowerCase(); if (x && isEmail_(x) && out.indexOf(x) < 0) out.push(x); });
+  };
+  if (!k) return out;
+  if (!memo.logins) { memo.logins = []; try { memo.logins = clientUserRows_(); } catch (e) {} }
+  memo.logins.forEach(function(u) { if (u.status === "ACTIVE" && u.type !== "CY" && keyOf(u.client) === k) add(u.email); });
+  if (!memo.team) { memo.team = []; try { memo.team = PORTAL_TEAM ? teamRows_() : []; } catch (e) {} }
+  memo.team.forEach(function(t) { if (t.status === "ACTIVE" && t.kind === "CLIENT" && keyOf(t.account) === k) add(t.email); });
+  if (!memo.ml) memo.ml = clientMailMl_();
+  memo.ml.forEach(function(m) { if (keyOf(m.name) === k) add(m.emails); });
+  clients.forEach(function(c) { if (c.key === k && /@/.test(c.contact)) add(c.contact); });
+  return out.slice(0, 10);
+}
+// The Masterlist's client tab ("ML - Client"), when it has a column of emails: its heading row is one of the first five → [{ name, emails }]
+function clientMailMl_() {
+  var out = [];
+  try {
+    var sh = tab_((typeof MLIST_PREFIX === "string" ? MLIST_PREFIX : "ML - ") + "Client");
+    if (!sh || sh.getLastRow() < 2) return out;
+    var vals = sh.getRange(1, 1, Math.min(sh.getLastRow(), 3000), Math.min(sh.getLastColumn(), 40)).getValues(), hr = -1, cN = -1, cE = -1;
+    for (var r = 0; r < Math.min(5, vals.length) && hr < 0; r++) {
+      var h = vals[r].map(function(x) { return up_(x); }), e = -1, n = -1;
+      h.forEach(function(x, i) { if (e < 0 && /EMAIL/.test(x)) e = i; });
+      h.forEach(function(x, i) { if (n < 0 && /^(CLIENT|CLIENT NAME|COMPANY|COMPANY NAME|NAME|CONSIGNEE)$/.test(x)) n = i; });
+      if (e > -1 && n > -1) { hr = r; cN = n; cE = e; }
+    }
+    if (hr < 0) return out;
+    vals.slice(hr + 1).forEach(function(v) { var n = clean_(v[cN]), e = clean_(v[cE]); if (n && /@/.test(e)) out.push({ name: n, emails: e }); });
+  } catch (e) {}
+  return out;
+}
+// What was sent: { "LODGED|ABCU1234567": true, … } of the last CLIENT_MAIL_KEEP_DAYS days; one not sent counts for a day
+function clientMailSent_() {
+  var sh = tab_(CLIENT_MAIL_SHEET), out = {}, since = Date.now() - CLIENT_MAIL_KEEP_DAYS * 86400000;
+  if (!sh || sh.getLastRow() < 2) return out;
+  var day = Date.now() - 86400000;      // not sent (no address yet, no quota, failed): tried again after a day
+  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function(v) {
+    if (!(v[0] instanceof Date) || v[0].getTime() < (/^(NO |FAILED)/.test(up_(v[6])) ? day : since)) return;
+    out[up_(v[1]) + "|" + normKey_(v[2])] = true;
+  });
+  return out;
+}
+function clientMailLink_() { return /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") + "shipper/" : (appLinks_().office || ""); }
+// The email of one client for one event. its = [{ containerNo, size, bl, line, port, gp, dlv }]
+function clientMailText_(kind, client, its) {
+  var nos = its.map(function(x) { return x.containerNo; }), one = its.length === 1, link = clientMailLink_();
+  var lines = its.map(function(x) {
+    return "• " + x.containerNo + (x.size ? " (" + x.size + " ft)" : "") + (x.bl ? " · BL " + x.bl : "") + (x.line ? " · " + x.line : "") + (x.port ? " · " + x.port : "") +
+      (kind === "GATEPASS" && x.gp ? " · gate pass " + x.gp : "") + (kind === "GATEPASS" && x.dlv ? " · warehouse: " + x.dlv : "");
+  }).join("\n");
+  var noWh = its.some(function(x) { return !x.dlv; });
+  if (kind === "LODGED") return {
+    subject: "2C: choose the warehouse for " + (one ? nos[0] : its.length + " containers"),
+    body: "Hello " + client + ",\n\nThe entry of " + (one ? "this container was" : "these containers were") + " lodged with customs:\n\n" + lines + "\n\n" +
+      "Please open 2C Shipper and choose the warehouse where " + (one ? "it" : "each") + " will be delivered (Containers tab → Choose a warehouse). " +
+      "You can add a new warehouse address in the Warehouses tab.\n\n" + (link ? "2C Shipper: " + link + "\n\n" : "") +
+      "Sign in with the email and password of your 2C Shipper account.\n\n2C Crystal Trucking\n\n(This is an automatic message. Please do not reply to it.)" };
+  return {
+    subject: "2C: set the delivery date and time for " + (one ? nos[0] : its.length + " containers"),
+    body: "Hello " + client + ",\n\nThe gate pass of " + (one ? "this container" : "these containers") + " was released:\n\n" + lines + "\n\n" +
+      "Please open 2C Shipper and set the date and time you want " + (one ? "it" : "each") + " delivered" + (noWh ? ", and the warehouse where it goes" : "") +
+      " (Containers tab → " + (noWh ? "Choose a warehouse and the delivery date" : "Change") + ").\n\n" + (link ? "2C Shipper: " + link + "\n\n" : "") +
+      "Sign in with the email and password of your 2C Shipper account.\n\n2C Crystal Trucking\n\n(This is an automatic message. Please do not reply to it.)" };
+}
+// Finds the containers that were lodged or got their gate pass and emails their clients. source = "BROKER" | "TIMER" | "TEST".
+// The first run only notes what is there already (SOURCE "BEFORE"), so that old containers get no email. → words for the log
+function clientMailRun_(source) {
+  if (!clientMailOn_()) return "";
+  return withLock_(function() {
+    var sent = clientMailSent_(), first = !tab_(CLIENT_MAIL_SHEET), clients = clientRows_(), memo = {}, dm = whOn_() ? dlvMap_() : {}, by = {}, now = new Date();
+    var want = function(kind, k, client, x) {
+      if (!k || !clean_(client) || sent[kind + "|" + k]) return;
+      var d = dm[k], cl = clientFind_(clients, client), ck = cl ? cl.key : clientKey_(client);
+      if (d && d.client && clientKey_(d.client) !== ck && !(clientFind_(clients, d.client) && clientFind_(clients, d.client).key === ck)) d = null;
+      x.dlv = d && d.id ? d.name + ", " + d.address : "";
+      if (CLIENT_MAIL_SKIP_SET && !first && (kind === "LODGED" ? !!(d && d.id) : !!(d && d.on))) return;
+      sent[kind + "|" + k] = true;
+      var g = by[kind + "|" + ck] = by[kind + "|" + ck] || { kind: kind, client: cl ? cl.name : up_(client), its: [] };
+      g.its.push(x);
+    };
+    var bs = bsOn_() ? bsRows_() : [], last = bsSteps_().length - 1, lod = bsLodgedStep_(), gateNos = {};
+    if (CLIENT_MAIL_GATEPASS) {
+      var ships = [], dmap = {};
+      try { ships = shipRows_(4000); dmap = shipDispatches_(); } catch (e) {}
+      ships.forEach(function(q) {
+        if (q.kind !== "LOADED" || !atPort_(q) || !q.gatepass || shipState_(q, dmap) !== "AVAILABLE") return;
+        var cl = clean_(q.client) ? q.client : (clientMatch_(clients, q.consignee) || {}).name;
+        gateNos[q.containerNo] = 1;
+        want("GATEPASS", q.containerNo, cl, { containerNo: q.containerNo, size: q.size, bl: txt_(up_(q.bl), 40), line: txt_(up_(q.line), 40), port: portOf_(q.port) || q.port, gp: gateDay_(q.gatepass) });
+      });
+    }
+    if (CLIENT_MAIL_LODGED) bs.forEach(function(r) {
+      if (r.removed || r.step < lod || r.step >= last || gateNos[r.containerNo]) return;
+      var cl = clean_(r.client) ? r.client : (clientMatch_(clients, r.consignee) || {}).name;
+      want("LODGED", r.containerNo, cl, { containerNo: r.containerNo, size: r.size, bl: r.bl, line: r.line, port: portOf_(r.port) || r.port });
+    });
+    var sh = ownSheet_(CLIENT_MAIL_SHEET, CLIENT_MAIL_HEADERS), rows = [], nMail = 0, nNone = 0, quota = mailQuota_();
+    Object.keys(by).forEach(function(key) {
+      var g = by[key], to = first ? [] : clientMailTo_(g.client, clients, memo), m = clientMailText_(g.kind, g.client, g.its), how = first ? "BEFORE" : source;
+      if (!first && to.length && quota !== 0) {
+        try { MailApp.sendEmail(to.join(","), m.subject, m.body); nMail++; if (quota > 0) quota--; }
+        catch (e) { how = "FAILED: " + txt_(e && e.message || e, 80); jobProblem_("clientMailRun_", e); }
+      } else if (!first) { how = to.length ? "NO QUOTA" : "NO EMAIL ADDRESS"; nNone++; }
+      g.its.forEach(function(x) { rows.push([now, g.kind, x.containerNo, g.client, to.join(", "), first ? "" : m.subject, how]); });
+      if (!first) { try { logBoard_("2C", g.kind === "LODGED" ? "CLIENT EMAIL · LODGED" : "CLIENT EMAIL · GATE PASS", g.client + " · " + g.its.map(function(x) { return x.containerNo; }).join(", ") + " · " + (to.length ? to.join(", ") : how)); } catch (e) {} }
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, CLIENT_MAIL_HEADERS.length).setValues(rows);
+    return first ? "Client emails: started (" + rows.length + " containers already there get none)." : nMail || nNone ? "Client emails: " + nMail + " sent" + (nNone ? ", " + nNone + " without an address" : "") + "." : "";
+  }, true);
 }
 // The board: the containers of the brokers that have no gate pass yet, so that dispatch sees what comes. Shipments screen.
 function bsBoard_() {
@@ -9871,6 +10004,7 @@ function portalTick(e) {
   try { c = alertTypedDispatches_(); } catch (e) { c = "Dispatch alerts failed: " + e.message; jobProblem_("alertTypedDispatches_", e); }
   try { var ist = incomingSync_("TIMER", true); if (ist) c += ist.ok ? " Incoming sheet: " + ist.waiting + " waiting." : " Incoming sheet failed: " + ist.error; } catch (e) { jobProblem_("incomingSync_", e); }
   try { c += " " + checkStorageDates_(); } catch (e) { c += " Storage check failed: " + e.message; jobProblem_("checkStorageDates", e); }
+  try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
   return a + " " + b + " " + c + " " + d + (n ? " " + n : "");
