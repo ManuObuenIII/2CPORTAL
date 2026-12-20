@@ -112,7 +112,7 @@ if (!window.__step95) { KEEP_SCREENS = false; KEEP_ON_PHONE = false; }
 if (!window.__step95) { BOARD_READY_SECS = 0; }
 //   __step20dec  December 20: a broker's first sign-in with the calculator's password chooses a 2C Broker password (BROKER_FIRST_CHANGE), the Client tab
 //                of the Masterlist by broker with addresses and emails (MLIST_CLIENT_VIEW).
-if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = false; }
+if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = false; SHIP_ADDR_PICKER = false; }
 //   __clientMail20  December 20: emails to the client when the entry is lodged and when the gate pass is released, and lodged containers on 2C Shipper
 //                (CLIENT_MAIL_ON, CLIENT_SEE_LODGED). The browser checks were written without them; servertest.js checks them.
 if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }

@@ -1000,6 +1000,9 @@
     .mlc-addr { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px 12px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; }
     .mlc-addr .wide { grid-column:1/-1; } .mlc-addr label { font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; display:block; margin-bottom:3px; }
     .mlc-acts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    .mlc-unit { position:relative; display:flex; align-items:center; } .mlc-unit i { position:absolute; font-style:normal; font-weight:700; color:var(--sub); pointer-events:none; }
+    .mlc-unit.peso i { left:11px; } .mlc-unit.peso input { padding-left:26px; text-align:right; } .mlc-unit.km i { right:11px; } .mlc-unit.km input { padding-right:36px; text-align:right; }
+    .mlc-was { display:block; color:#92400e; font-size:11.5px; margin-top:3px; }
   </style>
 </head>
 <body>
@@ -5182,12 +5185,16 @@ function mlCvList() {
     if ((b.code + " " + b.name).toLowerCase().indexOf(q) > -1) return true;
     return all.some(function(c) { return c.broker === b.code && (c.name + " " + c.code).toLowerCase().indexOf(q) > -1; });
   });
+  var un = ML.data.cv.unlinked || [];
+  var unH = un.length ? '<div class="mlc-sec" style="margin-top:16px"><div class="mlc-head"><h4>Addresses from 2C Shipper not under a client yet</h4><span class="muted">' + un.length + '</span></div>' +
+    '<p class="muted" style="margin:0 0 8px">The 2C Shipper account has a name that is not in the Client tab. Type the email of its log-in in the client\'s Email Addresses (or give the client the same name) and its addresses move under that client.</p>' +
+    un.map(function(a) { return '<div class="mlc-card"><div class="grow"><b>' + esc(a.client) + '</b> · ' + esc(a.name) + '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small></div></div>'; }).join("") + '</div>' : '';
   box.innerHTML = '<div class="mlc-head"><h4>Brokers</h4><span class="muted">' + list.length + (q ? ' found' : '') + ' · ' + all.length + ' clients</span><span class="grow"></span>' +
     (can && ML.data.cv.broker ? '<button type="button" class="btn sm" data-mlgo="newbroker">+ Add broker</button>' : '') + '</div>' +
     (list.length ? '<table class="mlc-list"><thead><tr><th>Code</th><th>Broker</th><th>Clients</th><th>Status</th><th></th></tr></thead><tbody>' + list.map(function(b) {
       return '<tr data-mlb="' + esc(b.code) + '"><td><b>' + esc(b.code || "—") + '</b></td><td>' + esc(b.name) + (b.known ? '' : b.code ? ' <span class="mlc-off">(not in the Broker tab)</span>' : '') + '</td><td class="n">' + b.n + '</td><td' +
         (/inactive/i.test(b.status) ? ' class="mlc-off"' : '') + '>' + esc(b.status) + '</td><td class="go">›</td></tr>'; }).join("") + '</tbody></table>'
-      : '<div class="empty" style="padding:16px">No broker or client matches.</div>');
+      : '<div class="empty" style="padding:16px">No broker or client matches.</div>') + unH;
 }
 function mlCvClientRows() {
   var q = ML.find.toLowerCase(), list = mlCvClients().filter(function(c) { return c.broker === ML.cv.b && (!q || (c.name + " " + c.code + " " + c.emails.join(" ")).toLowerCase().indexOf(q) > -1); });
@@ -5206,17 +5213,57 @@ function mlCvBroker() {
   box.innerHTML = h;
 }
 // a form of one row: one field per column (heading = label); fixed = { column: value } for a new row
+/* December 20 (MANU: "wh cash, driver rate, basic rate, variable rate is in philippines peso / contact info is cellphone number / unload from and unload
+   to are time / POD is in KM"): a field takes its kind from its heading. peso → ₱ and a number; phone → a cellphone number (09XX XXX XXXX); time → a
+   time picker; km → a number of kilometres. What is saved is plain: 1500.50, "0917 123 4567" (kept as text, so the first 0 stays), "8:00 AM", 12.5. */
+var ML_KINDS = [[/^WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE/, "peso"], [/^CONTACT INFO|CELL ?PHONE|MOBILE/, "phone"], [/^UNLOAD (FROM|TO)$/, "time"], [/^POD$/, "km"]];
+function mlKind(label) { var u = String(label || "").toUpperCase().replace(/\s+/g, " ").trim(); for (var i = 0; i < ML_KINDS.length; i++) if (ML_KINDS[i][0].test(u)) return ML_KINDS[i][1]; return ""; }
+function mlNum(v) { var t = String(v == null ? "" : v).replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? t : null; }
+// the value of a cell as its field shows it
+function mlKindIn(kind, v) {
+  v = String(v == null ? "" : v).trim(); if (!v) return "";
+  if (kind === "peso" || kind === "km") { var n = mlNum(v); return n == null ? v : String(Number(n)); }
+  if (kind === "time") { var m = v.match(/^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*([AaPp])?\.?[Mm]?\.?$/); if (!m || (!m[2] && !m[3])) return "";
+    var h = Number(m[1]) % 24, ap = m[3] ? m[3].toUpperCase() : ""; if (ap === "P" && h < 12) h += 12; if (ap === "A" && h === 12) h = 0; return (h < 10 ? "0" : "") + h + ":" + (m[2] || "00"); }
+  if (kind === "phone") { var d = v.replace(/[\s\-().]/g, "").replace(/^\+?63(?=9)/, "0"); if (/^09\d{9}$/.test(d)) return d.slice(0, 4) + " " + d.slice(4, 7) + " " + d.slice(7); }
+  return v;
+}
+// what is saved from a field; an error text when it is not that kind of value
+function mlKindOut(kind, v, label) {
+  v = String(v == null ? "" : v).trim(); if (!v) return { v: "" };
+  if (kind === "peso" || kind === "km") { var n = mlNum(v); if (n == null || Number(n) < 0) return { err: label + ": type an amount " + (kind === "km" ? "in kilometres (for example 12.5)" : "in pesos (for example 1500)") };
+    return { v: String(Math.round(Number(n) * 100) / 100) }; }
+  if (kind === "phone") { var d = v.replace(/[\s\-().]/g, "").replace(/^\+?63(?=9)/, "0");
+    if (!/^09\d{9}$/.test(d)) return { err: label + ": type a cellphone number like 0917 123 4567" };
+    return { v: d.slice(0, 4) + " " + d.slice(4, 7) + " " + d.slice(7) }; }
+  if (kind === "time") { var m = v.match(/^(\d{2}):(\d{2})$/); if (!m) return { err: label + ": choose a time" };
+    var h = Number(m[1]); return { v: (h % 12 || 12) + ":" + m[2] + " " + (h < 12 ? "AM" : "PM") }; }
+  return { v: v };
+}
+// a form of one row: one field per column (heading = label); opt.typed = each field takes the kind of its heading (peso, phone, time, km)
 function mlCvFormHtml(id, head, vals, can, opt) {
   opt = opt || {};
   return '<div class="mlc-form" id="' + id + '">' + head.map(function(lab, j) {
-    var c = j + 1, v = String(vals[j] == null ? "" : vals[j]), big = c === opt.email || c === opt.addr || v.length > 60;
-    var ctl = big ? '<textarea data-c="' + c + '" data-old="' + esc(v) + '"' + (can ? '' : ' disabled') + (c === opt.email ? ' placeholder="One email per line"' : '') + '>' + esc(v) + '</textarea>'
-      : '<input data-c="' + c + '" data-old="' + esc(v) + '" value="' + esc(v) + '"' + (can ? '' : ' disabled') + '>';
-    return '<div' + (big ? ' class="wide"' : '') + '><label>' + esc(lab || ("Column " + c)) + '</label>' + ctl + '</div>'; }).join("") + '</div>';
+    var c = j + 1, v = String(vals[j] == null ? "" : vals[j]), kind = opt.typed ? mlKind(lab) : "", big = !kind && (c === opt.email || c === opt.addr || v.length > 60), ctl;
+    var base = ' data-c="' + c + '" data-old="' + esc(v) + '"' + (can ? '' : ' disabled');
+    if (kind) {
+      var shown = mlKindIn(kind, v);
+      var attr = kind === "time" ? ' type="time"' : kind === "phone" ? ' type="tel" inputmode="tel" maxlength="16" placeholder="09XX XXX XXXX"' : ' type="text" inputmode="decimal" placeholder="0"';
+      ctl = '<span class="mlc-unit ' + kind + '">' + (kind === "peso" ? '<i>₱</i>' : '') + '<input' + base + ' data-kind="' + kind + '" data-norm="' + esc(shown) + '"' + attr + ' value="' + esc(shown) + '">' + (kind === "km" ? '<i>km</i>' : '') + '</span>' +
+        (shown === "" && v ? '<small class="mlc-was">Was: ' + esc(v) + '</small>' : '');
+    } else ctl = big ? '<textarea' + base + (c === opt.email ? ' placeholder="One email per line"' : '') + '>' + esc(v) + '</textarea>' : '<input' + base + ' value="' + esc(v) + '">';
+    return '<div' + (big ? ' class="wide"' : '') + '><label>' + esc(lab || ("Column " + c)) + (kind === "peso" ? ' (₱)' : kind === "km" ? ' (km)' : '') + '</label>' + ctl + '</div>'; }).join("") + '</div>';
 }
-function mlCvEdits(id, r) {
+// the changed fields as cells to save; a field of a kind is saved in its plain form (bad = the fields that are not that kind of value)
+function mlCvEdits(id, r, bad) {
   var out = [], f = $(id); if (!f) return out;
-  Array.prototype.forEach.call(f.querySelectorAll("[data-c]"), function(x) { var v = x.value, o = x.getAttribute("data-old"); if (v.trim() !== o.trim()) out.push({ r: r, c: Number(x.getAttribute("data-c")), v: v, old: o }); });
+  Array.prototype.forEach.call(f.querySelectorAll("[data-c]"), function(x) {
+    var o = x.getAttribute("data-old"), k = x.getAttribute("data-kind");
+    if (k) { if (x.value.trim() === (x.getAttribute("data-norm") || "").trim()) return;
+      var lab = x.closest("div").querySelector("label"), res = mlKindOut(k, x.value, lab ? lab.textContent.replace(/\s*\((₱|km)\)$/, "") : "");
+      if (res.err) { if (bad) bad.push(res.err); return; }
+      if (res.v !== o.trim()) out.push({ r: r, c: Number(x.getAttribute("data-c")), v: res.v, old: o }); return; }
+    if (x.value.trim() !== o.trim()) out.push({ r: r, c: Number(x.getAttribute("data-c")), v: x.value, old: o }); });
   return out;
 }
 function mlCvBrokerForm() {
@@ -5237,7 +5284,7 @@ function mlCvClientForm() {
   if (!c && cv.cols.status) vals[cv.cols.status - 1] = "Active";
   var h = '<div class="mlc-head"><h4>' + (c ? esc(c.name) : 'New client') + '</h4><span class="grow"></span>' + (can ? '<button type="button" class="btn sm" data-mlgo="saveclient">' + (c ? 'Save client' : 'Add client') + '</button>' +
     (c ? '<button type="button" class="btn sm plain" data-mlgo="delclient">Delete client</button>' : '') : '') + '</div>';
-  h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr });
+  h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr, typed: true });
   box.innerHTML = h;
   if (!c) Array.prototype.forEach.call($("mlcCF").querySelectorAll("[data-c]"), function(x) { var v = vals[Number(x.getAttribute("data-c")) - 1]; if (v) { x.value = v; x.parentNode.classList.add("chg"); } });
   if (!c) return;
@@ -5258,7 +5305,21 @@ function mlCvClientForm() {
       (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
     : '<div class="muted">No address yet' + (cv.cols.addr ? ' (besides the Delivery Address above)' : '') + '.</div>';
   ad += '</div>';
-  box.insertAdjacentHTML("beforeend", em + ad);
+  var pr = cv.proposals ? '<div class="mlc-sec" id="mlcProps"><div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator</span></div><div class="muted">Reading…</div></div>' : '';
+  box.insertAdjacentHTML("beforeend", em + ad + pr);
+  if (cv.proposals) mlCvProposals(c);
+}
+// December 20 (MANU: "saved proposal from <the 2C Truck Rate Calculator> should link here"): the proposals saved for this client, newest first
+async function mlCvProposals(c) {
+  var r = ML.cv.r, out;
+  try { out = await call("boardMlProposals", B.token, { name: c.name, code: c.code }); } catch (e) { out = { err: e.message || String(e) }; }
+  var box = $("mlcProps"); if (!box || ML.cv.r !== r) return;
+  var list = out.list || [], head = '<div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator' + (list.length ? ' · ' + list.length + (out.more ? '+' : '') : '') + '</span></div>';
+  box.innerHTML = head + (out.err ? '<div class="muted">' + esc(out.err) + '</div>' : !list.length ? '<div class="muted">No proposal saved for ' + esc(c.name) + ' in the calculator.</div>' : list.map(function(p) {
+    var st = String(p.status || "Draft"), cls = /accepted/i.test(st) ? "ship" : /declined|expired/i.test(st) ? "none" : "wait";
+    return '<div class="mlc-card"><div class="grow"><b>' + esc(p.id) + '</b><span class="mlc-tag ' + cls + '">' + esc(st.toUpperCase()) + '</span>' + (p.newer ? '<span class="mlc-tag none">REPLACED BY ' + esc(p.newer) + '</span>' : '') +
+      '<small>' + esc(p.date) + ' · ' + esc([p.from, p.to].filter(Boolean).join(" → ")) + '</small><small>₱' + esc(num(p.rate)) + (p.tax ? ' · ' + esc(p.tax) : '') + (p.valid ? ' · valid until ' + esc(p.valid) : '') + (p.broker ? ' · ' + esc(p.broker) : '') + '</small></div>' +
+      (p.pdf ? '<a class="btn sm plain" href="' + esc(p.pdf) + '" target="_blank" rel="noopener">PDF</a>' : '') + '</div>'; }).join(""));
 }
 function mlCvAddrForm(id) {
   var c = mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0]; if (!c) return;
@@ -5303,7 +5364,8 @@ function mlCvClick(e) {
         mlCvSave("boardMasterlistRows", [{ k: bt2.k, op: "delete", rows: [{ r: br2.r, sig: br2.v.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001") }] }], async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = m; ML.cv = { b: null, r: 0, nb: false, nc: false }; return d; }); });
     }
     if (go === "saveclient") {
-      var tb = mlTab(), col = ML.data.cv.cols, rr = cv.r || tb.lastRow + 1, ed2 = mlCvEdits("mlcCF", rr);
+      var tb = mlTab(), col = ML.data.cv.cols, rr = cv.r || tb.lastRow + 1, bad2 = [], ed2 = mlCvEdits("mlcCF", rr, bad2);
+      if (bad2.length) return toast(bad2.join(" · "), true);
       if (!ed2.length) return toast("Nothing changed.");
       var nm = col.name ? $("mlcCF").querySelector('[data-c="' + col.name + '"]') : null;
       if (nm && !nm.value.trim()) return toast("Type the name of the client.", true);
@@ -5350,7 +5412,8 @@ function mlCvClick(e) {
 $("mlWrap").addEventListener("input", function(e) {
   if (!mlCvMode()) return;
   var x = e.target; if (!x || !x.hasAttribute || !x.hasAttribute("data-old")) return;
-  x.parentNode.classList.toggle("chg", x.value.trim() !== x.getAttribute("data-old").trim());
+  var was = x.hasAttribute("data-norm") ? x.getAttribute("data-norm") : x.getAttribute("data-old");
+  x.closest(".mlc-form > div, .mlc-form").classList.toggle("chg", x.value.trim() !== was.trim());
 });
 $("mlView").onclick = async function() {
   if (mlCvDirty() && !(await mlAsk("The changes typed on this form are not saved. Leave them?", "Leave without saving"))) return;

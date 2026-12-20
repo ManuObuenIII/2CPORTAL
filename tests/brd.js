@@ -6834,7 +6834,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
     await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
     await s.addScriptTag({ path: path.resolve('mlsample.js') });
-    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; propsStale_(); });
+    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; __props.PROPOSALS_SHEET_ID='OFF'; propsStale_(); });
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('mlist')); await s.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
     await s.click('#mlTabs [data-mlk="client"]'); await s.waitForFunction(()=>ML.k==='client' && !ML.busy);
@@ -6854,6 +6854,20 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.evaluate(()=>!!document.querySelector('#mlcCF .chg')), 'a changed field turns yellow until saved');
     await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
     ok(await s.evaluate(e=>db_().getSheetByName('ML - Client').rows[2][e-1]==='alpha@example.com\nops@example.com' && document.querySelectorAll('.mlc-card [data-mllogin]').length===2, ecol), 'the email addresses are saved (one per line) and each shows whether it has a 2C Shipper log-in');
+    ok(!tabs20.includes('Broker'), 'the Broker sub tab is gone: brokers are kept on the Client tab: ' + tabs20.join('|'));
+    // MANU: "wh cash, driver rate, basic rate, variable rate is in philippines peso / contact info is cellphone number / unload from and unload to are time / POD is in KM"
+    await s.evaluate(()=>{ const t=db_().getSheetByName('ML - Client'), w=Math.max(...t.rows.map(r=>r.length));
+      t.rows.forEach(r=>{ while(r.length<w) r.push(''); }); t.rows[0].push('WH Cash','Contact Info','Unload From','Unload To','POD','Driver Rate'); t.rows.forEach((r,i)=>{ if(i) r.push('','','','','',''); });
+      const a=t.rows[2], n=a.length; a[n-6]='1500'; a[n-5]='09171234567'; a[n-4]='08:00'; a[n-3]='5 PM'; a[n-2]='42 km'; a[n-1]='abc';
+      if (typeof mlistChanged_==='function') mlistChanged_(); });
+    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && !!document.getElementById('mlcCF') && !!document.querySelector('#mlcCF [data-kind="peso"]'));
+    const ty = await s.evaluate(()=>{ const g=k=>[...document.querySelectorAll('#mlcCF [data-kind="'+k+'"]')]; return { peso: g('peso').map(i=>i.value).join('|'), unit: !!document.querySelector('#mlcCF .mlc-unit.peso') && !!document.querySelector('#mlcCF .mlc-unit.km'),
+      phone: g('phone').map(i=>i.value+'/'+i.type).join('|'), time: g('time').map(i=>i.value+'/'+i.type).join('|'), km: g('km').map(i=>i.value).join('|'), was: (document.querySelector('#mlcCF .mlc-was')||{}).textContent||'' }; });
+    ok(ty.peso==='1500|abc' && ty.unit && ty.phone==='0917 123 4567/tel' && ty.time==='08:00/time|17:00/time' && ty.km==='42' && !ty.was,
+       'typed fields: ₱ amounts, a cellphone number, times (5 PM read as 17:00), km: ' + JSON.stringify(ty));
+    await s.evaluate(()=>{ const i=document.querySelector('#mlcCF [data-kind="peso"]'); i.value='2,000'; i.dispatchEvent(new Event('input',{bubbles:true})); const t=document.querySelectorAll('#mlcCF [data-kind="time"]')[0]; t.value='07:30'; t.dispatchEvent(new Event('input',{bubbles:true})); });
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client').rows[2], n=a.length; return a[n-6]==='2000' && a[n-4]==='7:30 AM' && a[n-5]==='09171234567'; }), 'saved as a plain amount (2000) and a time (7:30 AM); the fields not changed stay as they were');
     await s.click('[data-mladdr=""]'); await s.fill('.mlc-addr [data-ak="name"]','Main warehouse'); await s.fill('.mlc-addr [data-ak="address"]','12 Test Street, Barangay Uno'); await s.fill('.mlc-addr [data-ak="city"]','Valenzuela');
     await s.fill('.mlc-addr [data-ak="contact"]','Ana'); await s.fill('.mlc-addr [data-ak="phone"]','0917 000 0000');
     await s.click('[data-mladdrsave]'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===1);
@@ -6880,6 +6894,54 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.setViewportSize({width:390,height:844}); await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('tr[data-mlb="TBR1"]'); await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
     await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:9000}).catch(()=>{}); await s.evaluate(()=>{ document.getElementById('mlWrap').scrollTop=400; });
     await s.screenshot({path:'shots/b238-masterlist-client-phone.png'});
+    await s.setViewportSize({width:1280,height:800});
+    // saved proposals of the 2C Truck Rate Calculator on the client's page
+    await s.evaluate(()=>{ const R=[]; for(let i=0;i<52;i++) R.push('H'+(i+1)); const row=(id,rate,st,newer,date)=>{ const r=Array(52).fill(''); r[0]=date; r[1]=date; r[2]='Test Broker One'; r[3]='Manila Port'; r[4]='Balagtas, Bulacan'; r[18]=rate; r[19]='VAT Inclusive'; r[35]=id; r[37]='https://drive.google.com/file/d/x'+id+'/view'; r[40]='Test Client Alpha'; r[47]='2027-01-15'; r[48]=st; r[51]=newer; return r; };
+      __BOOKS['PROPBRD']=new __SS([new __Sheet('Rate',[R,row('2C-1','21500','Superseded','2C-2','2026-12-10'),row('2C-2','22800','Sent','','2026-12-18'),row('2C-9','19000','Draft','','2026-12-19')])]); __BOOKS['PROPBRD'].tabs[0].rows[3][40]='Other Client';
+      __props.PROPOSALS_SHEET_ID='PROPBRD'; propsStale_(); });
+    await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && ML.data.cv && ML.data.cv.proposals); await s.click('tr[data-mlb="TBR1"]'); await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
+    await s.waitForFunction(()=>/2C-2/.test((document.getElementById('mlcProps')||{}).textContent||''));
+    const pr = (await s.textContent('#mlcProps')).replace(/\s+/g,' ');
+    ok(/2C-2.*22,800.*2C-1.*REPLACED BY 2C-2/i.test(pr) && !/2C-9/.test(pr) && await s.$$eval('#mlcProps a[href^="https://drive.google.com"]', a=>a.length)===2, 'Saved proposals: the client\'s proposals from the calculator, newest first, with the rate, the status and the PDF: ' + pr.slice(0,200));
+    await s.evaluate(()=>document.getElementById('mlcProps').scrollIntoView({block:'center'}));
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b239-masterlist-proposals.png'});
+    // an address added on 2C Shipper by an account not yet matched to a Masterlist client
+    await s.evaluate(()=>{ db_().getSheetByName('ML - Client Addresses').appendRow(['WHZETA01','','Zeta Warehousing','','Zeta main','9 Zeta St','Malabon','','','','ACTIVE','2C Shipper',new Date(),'zeta@example.com (2C Shipper)']); if (typeof mlistChanged_==='function') mlistChanged_(); });
+    await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && /not under a client yet/.test(document.querySelector('.mlc').textContent));
+    ok(/Zeta main/.test(await s.textContent('.mlc')), 'the brokers page lists the 2C Shipper addresses not under a client yet');
+    // the 2C Shipper address form, as in the calculator (Province by route area → City / Municipality → Barangay → street)
+    const T20 = await s.evaluate(()=>{ CLIENT_LOGIN=true; TRACK_ON=true; SHIPPER_WAREHOUSES=true;
+      placesListMemo_={ provinces:[['1300000000','Metro Manila (NCR)','METRO MANILA'],['0301400000','Bulacan','NORTH - NLEX / CENTRAL LUZON'],['0306900000','Tarlac','NORTH - NLEX / CENTRAL LUZON']],
+        groups:[['METRO MANILA',['1300000000']],['NORTH - NLEX / CENTRAL LUZON',['0301400000','0306900000']]],
+        cities:[['1380100000','City of Caloocan','1300000000',''],['0301402000','Balagtas','0301400000',''],['0301403000','City of Baliwag','0301400000','R']], brgyOff:{} };
+      placesMemo_={ p:[], c:[], b:{'0301402000':'Borol 1st|Borol 2nd|Dalig'} };
+      const U=db_().getSheetByName('USERNAME'); U.appendRow(['hr1','test-pass-3','HR','','owner@example.com','HR Carla','','']); CacheService.getScriptCache().remove('2c_office_roles_v1');
+      const hr=officeLogin('hr1','test-pass-3').token, cl=boardClientLogin(hr,{action:'ADD',email:'alpha.wh@example.com',client:'Test Client Alpha'});
+      clientNewPassword('alpha.wh@example.com',cl.temp,'Alpha#2026');
+      return trackPage_('', 'shipper'); });
+    require('fs').writeFileSync('tracktest20.html', T20);
+    const t = await c20.newPage(); t.errs=[]; t.on('pageerror', e=>t.errs.push('PAGEERR '+e.message));
+    await t.setViewportSize({width:390,height:844});
+    await t.exposeFunction('__srv', (fn,args)=>s.evaluate(([fn,args])=>window[fn].apply(null,args), [fn,args]));
+    await t.addInitScript(()=>{ const mk=(good,bad)=>new Proxy({}, { get:(_,name)=> name==='withSuccessHandler' ? f=>mk(f,bad) : name==='withFailureHandler' ? f=>mk(good,f) :
+        (...a)=>{ window.__srv(name,a).then(r=>good&&good(r), e=>bad&&bad(e)); } }); window.google={ script:{ run: mk(null,null) } }; });
+    await t.goto('file://' + path.resolve('tracktest20.html')); await t.waitForSelector('#sign:not([hidden])');
+    await t.fill('#bE','alpha.wh@example.com'); await t.fill('#bP','Alpha#2026'); await t.click('#bGo'); await t.waitForSelector('[data-s="w"]:visible');
+    await t.click('[data-s="w"]'); await t.waitForSelector('#whAdd'); await t.click('#whAdd'); await t.waitForSelector('#wPv');
+    ok(await t.$$eval('#wPv optgroup', g=>g.map(x=>x.label).join('|'))==='1. METRO MANILA|2. NORTH - NLEX / CENTRAL LUZON' && await t.isDisabled('#wCy'), '2C Shipper Add a warehouse: the provinces grouped by route area as in the calculator; the city waits for the province');
+    await t.fill('#wN','Bulacan warehouse'); await t.selectOption('#wPv','0301400000');
+    ok((await t.$$eval('#wCy option', o=>o.map(x=>x.textContent))).join('|')==='Choose city or municipality|Balagtas|City of Baliwag (for Operations review)', 'the cities of the province, one for review marked');
+    await t.selectOption('#wCy','0301402000'); await t.waitForFunction(()=>!document.getElementById('wBg').disabled);
+    await t.selectOption('#wBg','Borol 1st'); await t.fill('#wLn','Lot 5 Blk 2'); await t.fill('#wP','Cara');
+    ok(/Address: Lot 5 Blk 2, Borol 1st, Balagtas, Bulacan/.test(await t.textContent('#wPrev')), 'the address is shown as it will be saved');
+    await t.screenshot({path:'shots/b240-shipper-add-warehouse.png'});
+    await t.click('#wGo'); await t.waitForFunction(()=>!document.getElementById('wGo'));
+    ok(await s.evaluate(()=>db_().getSheetByName('CLIENT WAREHOUSES').rows.some(r=>r[3]==='Lot 5 Blk 2, Borol 1st, Balagtas, Bulacan') && db_().getSheetByName('ML - Client Addresses').rows.some(r=>r[5]==='Lot 5 Blk 2, Borol 1st, Balagtas, Bulacan' && r[1]==='TCA')),
+       'saved on 2C Shipper and copied to the client\'s addresses in the Masterlist');
+    ok(!/₱|rate/i.test(await t.textContent('#wh').catch(()=>'')) , 'no rate on 2C Shipper');
+    ok(t.errs.length===0, '2C Shipper: no page error: ' + t.errs.join(' | '));
+    await t.close();
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c20.close(); }
   // ---- update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): the Dispatch form empties at once,
