@@ -20,6 +20,9 @@
     .sub { color:var(--sub); font-size:13px; }
     .row { display:flex; gap:10px; align-items:center; }
     .grow { flex:1; min-width:0; }
+    /* a heading beside a note or a button keeps its words on one line; when the line is too narrow the note goes under it (December 21) */
+    .row:has(> h2.grow, > h3.grow, > h4.grow) { flex-wrap:wrap; }
+    .row > h2.grow, .row > h3.grow, .row > h4.grow { flex:1 1 auto; min-width:min(100%, max-content); overflow-wrap:normal; word-break:normal; }
     .card { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:16px; margin-bottom:14px; }
     .card h3 { font-size:16px; margin-bottom:10px; }
     .btn { border:0; border-radius:10px; padding:9px 14px; font:inherit; font-weight:700; background:var(--brand2); color:#fff; cursor:pointer; }
