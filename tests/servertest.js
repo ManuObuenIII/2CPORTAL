@@ -77,7 +77,7 @@ SHIP_BUDGET_PREFILL=false;      // the older sections were written with the trip
 ok(BROKER_OWN_PASSWORD===true && PW_CHANGE_EMAIL===true && PORTAL_TEAM===true && PORTAL_TEAM_MAX===20 && SHIPPER_WAREHOUSES===true && WH_MAX===30 && DLV_KEEP_DAYS===60 && TRACK_WAITING===true &&
    ACCT_MAIL_TEMP===true && TRACK_TAB_CONTAINERS===false && APP_LINKS_GITHUB===true && USER_SCREENS===true,
   'as delivered (December 14, step 73): 2C Broker keeps its own passwords, an email after a password is chosen, users of the accounts, the warehouses of a shipper, the containers waiting at the port on the pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens each office account may open');
-BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
+BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false; var __cm20=[CLIENT_MAIL_ON,CLIENT_SEE_LODGED]; CLIENT_MAIL_ON=false; CLIENT_SEE_LODGED=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
 var __br95=BOARD_READY_SECS; BOARD_READY_SECS=0;      // update 95: the ready answer of the board is checked in keep95.js; the checks here change the sheet behind the server and read again
 OLD_APP_WARN=false; POR_EIR_PROOFS=false; PLAN_DETAILS_LOCKED=false; SEAL_NO_REQUIRED=false; BUDGET_ASK_AT_START=false; BUDGET_LOCKED=false; PLACE_SHORT=false;      // the older sections were written without them; the section of December 10 at the end turns them on again
 const mp=tab('MANPOWER'), pwc=mp.rows[0].indexOf('PORTAL PASSWORD');
@@ -10022,6 +10022,51 @@ console.log('— December 19 (step 94): the problem log on its own, and a lighte
   ok(line && line.level!=='bad' && cells<=(TALA_BOARD_ROWS+1)*w && cells>0, 'the sheet check reads the heading and the newest '+TALA_BOARD_ROWS+' Tala rows only ('+cells+' cells of '+tala.rows.length*w+'): '+(line&&line.text.slice(0,60)));
   tala.rows=keepT;
   ok(APP_BUILD===94 && APP_CHANGES[0].v===94, 'version 94 and its line of changes');
+}
+console.log('— December 20: emails to the client when the entry is lodged and when the gate pass is released');
+{ const K={ on:CLIENT_MAIL_ON, sl:CLIENT_SEE_LODGED, gf:TRACK_GATEPASS_FIRST, tr:TRACK_ON, cl:CLIENT_LOGIN, wh:SHIPPER_WAREHOUSES, tw:TRACK_WAITING, bo:bsOn_, br:bsRows_, sr:shipRows_, ss:shipState_, sd:shipDispatches_, dm:dlvMap_ };
+  ok(__cm20[0]===true && __cm20[1]===true && CLIENT_MAIL_LODGED===true && CLIENT_MAIL_GATEPASS===true && bsSteps_()[bsLodgedStep_()]==='Entry lodged',
+     'as delivered: the emails are on, a lodged container shows on 2C Shipper, and "Entry lodged" is the lodging');
+  CLIENT_MAIL_ON=true; CLIENT_SEE_LODGED=true; TRACK_GATEPASS_FIRST=true; TRACK_ON=true; CLIENT_LOGIN=true; SHIPPER_WAREHOUSES=true; TRACK_WAITING=true;
+  const hr=officeLogin('hr1','test-pass-3').token, me='MAILTEST CO';
+  boardClientLogin(hr,{action:'ADD',email:'mail.client@example.com',client:me,type:'TRUCKING'});
+  boardClientLogin(hr,{action:'ADD',email:'cy.only@example.com',client:me+' CY',type:'CY'});
+  const B=[], Q=[], bs=(no,step,client,o)=>Object.assign({ id:'BS'+no, containerNo:no, step:step, client:client||me, consignee:'', broker:'SOME BROKER', port:'MICT', hist:[], size:'40', line:'SAMPLE LINE', bl:'BL'+no.slice(-3), removed:false }, o||{});
+  const sq=(no,gp,client)=>({ containerNo:no, kind:'LOADED', source:'INCOMING', gatepass:gp, client:client||me, consignee:'', size:'20', bl:'GBL'+no.slice(-3), line:'SAMPLE LINE', port:'MICT', status:'AVAILABLE', addedAt:new Date() });
+  let DM={};
+  bsOn_=()=>true; bsRows_=()=>B.slice(); shipRows_=()=>Q.slice(); shipState_=()=>'AVAILABLE'; shipDispatches_=()=>({}); dlvMap_=()=>DM;
+  B.push(bs('MLTU2000001',1)); Q.push(sq('MLTU2000002',new Date()));
+  let m0=__mail.length, r=clientMailRun_('TEST');
+  ok(__mail.length===m0 && /started/.test(r) && rows(CLIENT_MAIL_SHEET).filter(x=>x[6]==='BEFORE').length===2, 'the first run sends nothing: the containers already lodged or with a gate pass are noted as before ('+r+')');
+  B.push(bs('MLTU2000003',0), bs('MLTU2000004',1), bs('MLTU2000005',2), bs('MLTU2000006',1,'NOADDR CO'));
+  Q.push(sq('MLTU2000007',new Date()), sq('MLTU2000008',''));
+  m0=__mail.length; r=clientMailRun_('TEST');
+  const sent=__mail.slice(m0), lod=sent.find(x=>/warehouse/.test(x.subj)), gp=sent.find(x=>/delivery date/.test(x.subj));
+  ok(sent.length===2 && lod && gp, 'two emails, one per client and event: '+sent.map(x=>x.to+' · '+x.subj).join(' | '));
+  ok(lod.to==='mail.client@example.com' && /2 containers/.test(lod.subj) && /MLTU2000004/.test(lod.body) && /MLTU2000005/.test(lod.body) && !/MLTU2000003/.test(lod.body) && /lodged/.test(lod.body) &&
+     /choose the warehouse/.test(lod.body) && lod.body.indexOf(APP_PAGES_BASE+'shipper/')>0, 'lodged: the client\'s log-in gets one email with its lodged containers (not the one with the BL only) and the 2C Shipper link');
+  ok(gp.to==='mail.client@example.com' && /MLTU2000007/.test(gp.subj) && /gate pass .* was released|gate pass of this container was released/i.test(gp.body) && /date and time/.test(gp.body) && /and the warehouse/.test(gp.body) && !/MLTU2000008/.test(gp.body),
+     'gate pass: the email asks for the date and time (and the warehouse, none chosen yet); a container without a gate pass gets none');
+  ok(sent.every(x=>x.to.indexOf('cy.only')<0) && rows(CLIENT_MAIL_SHEET).some(x=>x[2]==='MLTU2000006' && x[6]==='NO EMAIL ADDRESS'), 'a CY log-in gets none; a client with no email is noted NO EMAIL ADDRESS');
+  m0=__mail.length; clientMailRun_('TEST');
+  ok(__mail.length===m0, 'each container gets each email once');
+  // already chosen on 2C Shipper: no email
+  DM={ MLTU2000009:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.' }, MLTU2000010:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.', on:new Date() }, MLTU2000011:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.' } };
+  B.push(bs('MLTU2000009',1)); Q.push(sq('MLTU2000010',new Date()), sq('MLTU2000011',new Date()));
+  m0=__mail.length; clientMailRun_('TEST');
+  const s2=__mail.slice(m0);
+  ok(s2.length===1 && /MLTU2000011/.test(s2[0].body) && !/MLTU2000010/.test(s2[0].body) && /warehouse: Main warehouse/.test(s2[0].body) && !/and the warehouse/.test(s2[0].body),
+     'no email when the warehouse (lodged) or the date (gate pass) is already set; the gate pass email names the warehouse chosen');
+  // the client's page: lodged shows, BL only does not
+  Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; });
+  const d=trackFor_('', { kind:'CLIENT', name:me, email:'mail.client@example.com' }), by=n=>(d.list||[]).find(x=>x.containerNo===n);
+  ok(d.ok && by('MLTU2000004') && by('MLTU2000004').customs && by('MLTU2000004').canSet===true && !by('MLTU2000003'), 'on 2C Shipper a lodged container shows (WITH THE BROKER) and its warehouse can be chosen; a BL only does not show');
+  CLIENT_SEE_LODGED=false; Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; });
+  ok(!(trackFor_('', { kind:'CLIENT', name:me, email:'mail.client@example.com' }).list||[]).some(x=>x.containerNo==='MLTU2000004'), 'CLIENT_SEE_LODGED = false: from the gate pass on only, as in update 92');
+  CLIENT_MAIL_ON=false; m0=__mail.length; B.push(bs('MLTU2000012',1)); ok(clientMailRun_('TEST')==='' && __mail.length===m0, 'CLIENT_MAIL_ON = false: nothing is sent');
+  ok(/clientMailRun_\("BROKER"\)/.test(brokerShipStatus.toString()) && /clientMailRun_\("TIMER"\)/.test(portalTick.toString()), 'the check runs when a broker changes a status and every 30 minutes (portalTick)');
+  CLIENT_MAIL_ON=K.on; CLIENT_SEE_LODGED=K.sl; TRACK_GATEPASS_FIRST=K.gf; TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; SHIPPER_WAREHOUSES=K.wh; TRACK_WAITING=K.tw;
+  bsOn_=K.bo; bsRows_=K.br; shipRows_=K.sr; shipState_=K.ss; shipDispatches_=K.sd; dlvMap_=K.dm;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
