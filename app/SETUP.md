@@ -730,6 +730,12 @@ Drivers can keep using the portal while you do this. Nothing changes for them un
     - **Check it.** Board, Shipments: press **Read the sheet now**. Open the Incoming sheet: a column **Gatepass** is at its right end, with the days from OCL's sheet for the containers that wait. On Shipments those containers show a green **GATE PASS** pill. Open a client's tracking link (or 2C Shipper): only those containers are under At the port, marked GATE PASS. The office can also type a day in the Gatepass column itself.
     - **What was assumed. Say so if it is wrong.** Clients see a container at the port only from its gate pass on, and no longer see a container still with the broker (before update 92 they saw both). The broker's page is not changed. A container is shown to the client named on it (OCL for the rows of OCL's sheet) and to the client whose name is its consignee.
 
+96. Planner: the tab Assign driver; Shipments is called Booking, Planning is called Planner. Nothing is run and there is no new permission.
+    - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56. The number at the top is then **v96**.
+    - **Check it.** Board menu: the screens are called **Booking** (was Shipments) and **Planner** (was Planning). Open Planner: it opens on **Assign driver**, the containers waiting for a tractor that have a booking date and time, the earliest booking first. Pick a driver on a row and press **Assign**: the trip joins that driver's line and is on the tab **Driver assigned** (it was called Plan).
+    - **Switch:** `PLAN_ASSIGN_TAB = false` in `Code.gs` takes the tab off (the tab is called Plan again).
+    - **What was assumed. Say so if it is wrong.** "Trips with booking date and time" are the containers on the Booking list (typed there, or read from the Outgoing tab) that have no driver yet. Assign sends a single trip; a double transaction or a 2 × 20 is still planned with the Plan a trip form. Versions 93 to 95 are in other updates that are not merged yet.
+
 ## First-time setup
 ### 1. Create the Apps Script project
 1. Go to script.google.com and click **New project**. Name it "2C Driver Portal".

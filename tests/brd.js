@@ -1598,8 +1598,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       ['NAA 1234','NBB 5678','NCC 9012'].forEach(pl=>{ getInbox(__tok[pl],pl).dispatch.forEach(x=>boardCancelDispatch(B.token,x.id)); __free(pl); });
       boardTruckWorkSet(B.token,'NCC 9012','HUSTLING'); boardTruckWorkSet(B.token,'NBB 5678','HUSTLING'); boardTruckWorkSet(B.token,'NAA 1234','BYAHERO'); });
     await nav('ship'); await spReady();
-    ok(/^Shipments/.test(await p.textContent('#nav button[data-go="ship"] .tx')) && /Nothing is waiting for a tractor\. Upload the yard report/.test(await p.textContent('#spList')) && (await p.textContent('#spReport'))==='No report uploaded yet' && await p.isHidden('#spPrev'),
-       'the menu has a Shipments screen; it starts empty and asks for the yard report');
+    ok(/^Booking/.test(await p.textContent('#nav button[data-go="ship"] .tx')) && /Nothing is waiting for a tractor\. Upload the yard report/.test(await p.textContent('#spList')) && (await p.textContent('#spReport'))==='No report uploaded yet' && await p.isHidden('#spPrev'),
+       'the menu has a Shipments screen (called Booking since update 96); it starts empty and asks for the yard report');
     await p.setInputFiles('#spFile', path.resolve('build.py')); await p.waitForFunction(()=>document.getElementById('spFileMsg').textContent!=='');
     ok(/Choose the Excel file of the report \(\.xlsx\)/.test(await p.textContent('#spFileMsg')) && await p.isHidden('#spPrev'), 'a file that is not an Excel .xlsx is refused: ' + await p.textContent('#spFileMsg'));
     await p.setInputFiles('#spFile', SAMPLE); await p.waitForSelector('#spPrev:not([hidden])');
@@ -1793,7 +1793,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        'Driver salary shows the Hustling salary as a table: return only 1,000 · return with pick-up loaded 1,000 + 500 · pick-up loaded only 1,000 · 2 × 20ft 1,300 and 1,300 + 500');
     const heads = (await p.$$eval('#rtHsTable th', ts=>ts.map(t=>t.textContent))).join(' | '), firsts = (await p.$$eval('#rtHsTable td:first-child', ts=>ts.map(t=>t.textContent))).join(' | ');
     ok(heads==='Container | Return onlyOutgoing, no pick-up | Return with pick-up loadedDouble transaction | Pick-up loaded onlyIncoming' && firsts==='20ft / 40ft | 2 × 20ft' &&
-       /A double transaction the dispatcher assigns on Dispatch or on Shipments is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg\./.test(await p.textContent('#rtLeg2Note')),
+       /A double transaction the dispatcher assigns on Dispatch or on Booking is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg\./.test(await p.textContent('#rtLeg2Note')),
        'with the lines and the columns of the table, each column also named as the dispatcher assigns it: ' + heads + ' · ' + firsts);
     await p.locator('#rtPayCard').scrollIntoViewIfNeeded(); await quiet(); await p.locator('#rtPayCard').screenshot({path:'shots/b43-driver-salary.png'});
     await p.click('#rtHsSave'); await p.waitForTimeout(150);
@@ -2182,7 +2182,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(chips.indexOf('Storage days 4')>-1 && b0.filter(x=>/Storage validity|Demurrage/.test(x)).length===4 && b0.some(x=>x.indexOf(W[0])>-1 && /2 days left/.test(x)), 'the bell lists them under "Storage days": ' + b0[0].slice(0,70));
     await w.screenshot({path:'shots/b72-bell-storage-days.png'});
     await w.click('#bellList .bell-item'); await w.waitForFunction(()=>B.tab==='ship');
-    ok(await w.textContent('#sbTitle')==='Shipments', 'a tap on such a line opens Shipments');
+    ok(await w.textContent('#sbTitle')==='Booking', 'a tap on such a line opens Shipments');
     // ---- the Check screen: the backup and the problem log
     await to('check'); await w.waitForFunction(()=>CK.data && document.querySelectorAll('#ckList .ck').length>5);
     const ckOf = area=>w.evaluate(area=>{ const c=[...document.querySelectorAll('#ckList .ck')].filter(x=>x.querySelector('b').textContent===area)[0]; return c?c.textContent.replace(/\s+/g,' '):''; }, area);
@@ -3423,8 +3423,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- the two screens
     const navs = await q.$$eval('#nav button[data-go]', bs=>bs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')));
-    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planning' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
-       (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planning',
+    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
+       (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planner',
        'as delivered one trip at a time is on, and the menu has Planning just before Dispatch');
     const how0 = await qt('#dpFormCard > p.muted');
     ok(await q.isVisible('#plFormSlot #dpFormCard') && (await qt('#dpFormTitle'))==='Plan a trip' && (await qt('#dpGo'))==='Add to the plan' &&
@@ -3475,7 +3475,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const dpStat = id=>q.$$eval('#dispatchList tr', (rs,id)=>{ const r=rs.filter(x=>x.querySelector('button[data-id="'+id+'"]'))[0]; return r ? r.cells[6].textContent.replace(/\s+/g,' ').trim() : ''; }, id);
     const dm = await dqRow('MARIO REYES'), dqRule = await qt('#dqRule');
     ok(await q.isVisible('#dqCard') && (await q.$('#dpWrap #dpFormCard'))===null && (await qt('#sbTitle'))==='Dispatch' && (await qt('#dqCard h3'))==='What each driver sees now' && (await qt('#dqCount'))==='1 shown · 2 waiting' &&
-       dqRule==='A driver sees one trip at a time. The next trip of the line shows when the driver has no trip under way, and while the trip under way is on the way to the Tala yard or has arrived there. “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planning screen.',
+       dqRule==='A driver sees one trip at a time. The next trip of the line shows when the driver has no trip under way, and while the trip under way is on the way to the Tala yard or has arrived there. “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planner screen.',
        'the Dispatch screen has no form any more: its first card is "What each driver sees now", with the rule');
     ok(dm && dm[0]==='MARIO REYESNCC 9012' && dm[1]==='No update from this tractor yet' && /^SHOWN Tala → Port \(Empty\)TALA CONTAINER YARD → MICT \(MANILA INTERNATIONAL CONTAINER TERMINAL\) · \w{11} · 40' · since /.test(dm[2]) &&
        dm[3]==='2 tripsNext: Port → Tala (Loaded) · MICT (MANILA INTERNATIONAL CONTAINER TERMINAL) → TALA CONTAINER YARD' && dm[4]==='',
@@ -4815,16 +4815,16 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])');
     const optOf = async(list,no)=>s.$eval(list+' .combo-opt[data-no="'+no+'"]', e=>({ t:e.querySelector('.co-bud')?e.querySelector('.co-bud').textContent:'', nob:e.classList.contains('nob') }));
     const listed = await s.$$eval('#dpContList .combo-opt', a=>a.map(x=>x.getAttribute('data-no'))), o2 = await optOf('#dpContList',E[2]), nobSum = await st('#dpDestSum');
-    ok(listed.indexOf(E[0])<0 && listed.indexOf(E[1])<0 && listed.indexOf(E[4])<0 && o2.t==='BUDGETED ₱1,500.00' && !o2.nob && /3 without a trip budget are not counted: set it on Shipments/.test(nobSum) && /MICT ?1/.test(nobSum),
+    ok(listed.indexOf(E[0])<0 && listed.indexOf(E[1])<0 && listed.indexOf(E[4])<0 && o2.t==='BUDGETED ₱1,500.00' && !o2.nob && /3 without a trip budget are not counted: set it on Booking/.test(nobSum) && /MICT ?1/.test(nobSum),
        'only the containers tagged BUDGETED are listed and counted; the chips say how many are left out (update 68: "containers without a budget should not be here"): ' + listed.join() + ' / ' + nobSum);
     await sq(); await s.locator('#dpFormCard').screenshot({path:'shots/b144-dispatch-budgeted-or-not.png'});
     await s.fill('#dpCont',E[0]);
     const stop0 = await toastText(/no trip budget/);
-    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Shipments \\(Set budget\\); a container is assigned once it is tagged BUDGETED\\.$').test(stop0) && await s.isHidden('#dpShipInfo') && (await s.inputValue('#dpCont'))==='',
+    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\(Set budget\\); a container is assigned once it is tagged BUDGETED\\.$').test(stop0) && await s.isHidden('#dpShipInfo') && (await s.inputValue('#dpCont'))==='',
        'a container without a budget, typed in full, is not taken: ' + stop0);
     await sq(); await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])'); await s.fill('#dpCont',E[4].slice(4)); await s.waitForTimeout(150);
     const found4 = await s.$$eval('#dpContList .combo-opt', a=>a.map(x=>x.getAttribute('data-no')).join());
-    ok(found4==='' && await s.isHidden('#dpShipInfo') && /no trip budget yet and are not listed: set it on Shipments/.test(await st('#dpShipNote')), 'searched, it is not found: it is not on the list, and the note under the field says why: ' + await st('#dpShipNote'));
+    ok(found4==='' && await s.isHidden('#dpShipInfo') && /no trip budget yet and are not listed: set it on Booking/.test(await st('#dpShipNote')), 'searched, it is not found: it is not on the list, and the note under the field says why: ' + await st('#dpShipNote'));
     await sq(); await s.fill('#dpCont',E[4]);
     const stop4b = await toastText(/no trip budget/);
     ok(new RegExp('^'+E[4]+' has no trip budget yet').test(stop4b) && (await s.inputValue('#dpCont'))==='' && await s.isHidden('#dpShipInfo') && await s.evaluate(()=>!B.dpShip), 'nor by typing its number in full: the field is emptied and the form says why');
@@ -4842,7 +4842,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/Trip budget ?₱3,600\.00 · fixed expenses ₱1,200\.00 · BUDGETED/.test(info3) && D3.cont===E[3] && D3.budget===3600 && D3.fixed===1200 && D3.last==='TRIP BUDGET,FIXED EXPENSES',
        'assigned: the trip takes the budget and the fixed expenses of its container, kept in two new last columns of DISPATCH');
     const refusedA = await s.evaluate((a)=>{ try { boardCreateDispatch(B.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'40'}); return 'made'; } catch (e) { return e.message; } }, { TALA:C.TALA, MICT:C.MICT, no:E[0] });
-    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Shipments \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
+    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
 
     // ---- Shipments for the Admin: everything of dispatch, and the budget too; a trip that is sent and not started takes a change
     await sq(); await s.evaluate(()=>go('ship')); await shipReady(5); await s.waitForFunction(()=>SP.data.assigned.length===1);
@@ -4869,7 +4869,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.waitForSelector('#flCards .fcard[data-p="NCC 9012"] [data-budget]'); await s.click('#flCards .fcard[data-p="NCC 9012"] [data-budget]'); await s.waitForSelector('#sbAmount');
     await s.waitForFunction(()=>/₱3,800\.00/.test(document.getElementById('sbNote').textContent)).catch(()=>{});
     const sbNote = await st('#sbNote');
-    ok(/Budget set on Shipments for this trip \(₱1,200\.00 of it fixed expenses\): ₱3,800\.00/.test(sbNote) && (await s.inputValue('#sbAmount'))==='3800', 'Send budget on Fleet proposes the budget set on Shipments, not the one of the rate matrix: ' + sbNote);
+    ok(/Budget set on Booking for this trip \(₱1,200\.00 of it fixed expenses\): ₱3,800\.00/.test(sbNote) && (await s.inputValue('#sbAmount'))==='3800', 'Send budget on Fleet proposes the budget set on Booking, not the one of the rate matrix: ' + sbNote);
     await sq(); await s.screenshot({path:'shots/b146-send-budget-set-on-shipments.png'});
     await s.keyboard.press('Escape'); await s.evaluate(()=>closeModal());
 
@@ -5145,7 +5145,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/Sent before the trip: it goes with the next trip sent to this driver/.test(dbRow), 'Disbursements marks the budget that was sent before its trip, now that the trip is sent');
     await s.evaluate(()=>{ go('fleet'); sendBudget('JUAN DELA CRUZ'); }); await s.waitForSelector('#sbSave');
     const note1 = await st('#sbNote'), top1 = await st('#sbTop');
-    ok((await s.inputValue('#sbAmount'))==='' && /Budget set on Shipments for this trip \(₱260\.00 of it fixed expenses\): ₱500\.00\./.test(note1) && /The budget of the trip above is asked from the driver at the start of the trip\. What you send here comes on top of it/.test(top1),
+    ok((await s.inputValue('#sbAmount'))==='' && /Budget set on Booking for this trip \(₱260\.00 of it fixed expenses\): ₱500\.00\./.test(note1) && /The budget of the trip above is asked from the driver at the start of the trip\. What you send here comes on top of it/.test(top1),
        'with the trip waiting: its budget (500) is named but not filled in; what is sent is a new budget released on top: ' + top1);
     await s.screenshot({path:'shots/b153-send-budget-new-on-top.png'});
     await s.click('#sbClose');
@@ -5370,7 +5370,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       return { val:x.value, first:x.options[0].textContent, firstOff:x.options[0].disabled, groups:[...x.querySelectorAll('optgroup')].map(g=>g.label+':'+g.children.length), last:x.options[x.options.length-1].value+'|'+x.options[x.options.length-1].textContent,
         q:!!document.getElementById('sbTripQ'), note:(document.getElementById('sbContNote')||{}).textContent, label:document.querySelector('label[for="sbTripSel"]').textContent,
         opt1:x.querySelector('optgroup option').textContent }; });
-    ok(sel.val==='' && sel.first==='Choose the container' && sel.firstOff && sel.groups.join()==='On Shipments, not sent yet:10' && sel.last==='NONE|No container yet' && sel.q &&
+    ok(sel.val==='' && sel.first==='Choose the container' && sel.firstOff && sel.groups.join()==='On Booking, not sent yet:10' && sel.last==='NONE|No container yet' && sel.q &&
        sel.label==='Container this budget is for' && sel.note==='This driver has no trip right now. Choose the container the money is for.' && new RegExp('^'+C[0]+" · 40' · ").test(sel.opt1),
        'a driver not on a trip: Send budget asks "Container this budget is for", listing the 10 containers on Shipments not sent yet, and No container yet: ' + JSON.stringify(sel));
     await s.click('#sbCash'); await s.fill('#sbAmount','500'); await s.click('#sbSave');
@@ -5381,7 +5381,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.selectOption('#sbTripSel', 'CONT:'+C[0]);
     await s.waitForFunction(c=>document.getElementById('sbTripSel') && document.getElementById('sbTripSel').value==='CONT:'+c && document.getElementById('sbAmount'), C[0]);
     const one = await s.evaluate(()=>({ note:(document.getElementById('sbContNote')||{}).textContent, amt:document.getElementById('sbAmount').value, info:document.getElementById('sbNote').textContent, route:document.querySelector('#sbTrip span').textContent }));
-    ok(one.note==='This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver within 7 days.' && /Budget set on Shipments for this trip.*: ₱700\.00\./.test(one.info) && /^MICT.* → (TCSI|TALA)/.test(one.route),
+    ok(one.note==='This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver within 7 days.' && /Budget set on Booking for this trip.*: ₱700\.00\./.test(one.info) && /^MICT.* → (TCSI|TALA)/.test(one.route),
        'choosing a container: its route, the budget set for it on Shipments, and a note that the money goes with its trip once it is sent: ' + JSON.stringify(one));
     await s.click('#sbCash'); await s.fill('#sbAmount','500');
     await s.screenshot({path:'shots/b161-send-budget-container.png'});
@@ -5875,7 +5875,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await logIn('dispatch','test-pass-1');
     await s.evaluate(()=>go('ship')); await shipReady(3,0);
     const b0 = await budOf(E[0]), b1 = await budOf(E[1]), b2 = await budOf(E[2]);
-    ok(C.pre===true && C.req===true && /^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(b0) && b1==='NOT IN THE RATE MATRIX' && /^₱3,000\.00 ?set on Shipments by Encoder Eva$/.test(b2),
+    ok(C.pre===true && C.req===true && /^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(b0) && b1==='NOT IN THE RATE MATRIX' && /^₱3,000\.00 ?set on Booking by Encoder Eva$/.test(b2),
        'Shipments: the Trip budget column shows the budget of the rate matrix with its fixed expenses, NOT IN THE RATE MATRIX when the matrix has none, and a budget set before as it was: ' + [b0,b1,b2].join(' / '));
     ok(await s.$$eval('#spList [data-bud], #spAssigned [data-bud]', a=>a.length)===0 && await s.$$eval('#spList input[data-pick]', a=>a.length)===0 && await s.isHidden('#spBudSeg') && await s.isHidden('#spBudMany') && await s.isVisible('#spBudBar') && !/Set budget|Change/.test(await st('#spList')),
        'no Set budget and no Change button, no ticks, no "Set budget for the ticked" and no budget filter');
@@ -6398,7 +6398,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const tiles0 = await it('#bpTiles');
     ok(/3 To request ₱5,200\.00 of trip budgets/.test(tiles0) && /0 Waiting for Finance/.test(tiles0) && /₱0\.00 With the planner/.test(tiles0), 'the tiles: 3 to request (₱5,200.00), nothing waiting, nothing with the planner: ' + tiles0);
     const rowTxt = async(no)=>(await s.$eval('#bpCList tr:has-text("'+no+'")', r=>r.innerText.replace(/\s+/g,' ').trim()).catch(()=>''));
-    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Shipments/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
+    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Booking/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
        'each container with its trip budget and fixed expenses, from the rate matrix or set on Shipments; the one to ATI (no budget) is not listed');
     ok(await s.isDisabled('#bpSend'), 'Send is off until a container is ticked');
     await s.check('#bpCList input[data-bpc="SB76-E1"]'); await s.check('#bpCList input[data-bpc="SB76-E3"]');

@@ -105,3 +105,5 @@ if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_T
 //   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
 //                Older checks see the containers at the port and those still with the broker on the client's page, as before.
 if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
+//   __step96     update step 96 (December 20): Planner opens on the tab Assign driver (PLAN_ASSIGN_TAB). Older checks open it on the plan per driver.
+if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
