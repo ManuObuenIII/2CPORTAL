@@ -5691,7 +5691,7 @@ console.log('— Outgoing tab of the Movements sheet: the days stored and the bo
      JSON.stringify(o.by[Y1])===JSON.stringify([2,7,'2099-09-07','14:00']) && JSON.stringify(o.by[Y2])===JSON.stringify([3,3,'2099-10-07','04:00']) && JSON.stringify(o.by[Y3])===JSON.stringify([4,0,'','']) &&
      JSON.stringify(o.by[Y4])===JSON.stringify([5,2,'2099-10-08','06:00']) && JSON.stringify(o.by[Y7])===JSON.stringify([9,'','next week','14:30']) && o.by[Y6]===undefined && Object.keys(o.by).length===5,
      'the tab is read by its headings: 5 containers with their days stored, booking day and booking time; a number typed with spaces and a dash is the same container; "3 days" is 3 and 0 is kept; a row that says none of the three, a second row of a container and a line that is no container are passed over');
-  ok(JSON.stringify(outOf_(Y1))===JSON.stringify({row:2,days:7,booking:'Sep 7, 2:00 PM'}) && outOf_(Y2).booking==='Oct 7, 4:00 AM' && outOf_(Y3).days===0 && outOf_(Y3).booking==='' && outOf_(Y4).booking==='Oct 8, 6:00 AM' &&
+  ok(JSON.stringify(outOf_(Y1))===JSON.stringify({row:2,days:7,booking:'Sep 7, 2:00 PM',ms:new Date(2099,8,7,14,0).getTime()}) && outOf_(Y2).booking==='Oct 7, 4:00 AM' && outOf_(Y3).days===0 && outOf_(Y3).booking==='' && outOf_(Y4).booking==='Oct 8, 6:00 AM' &&
      outOf_(Y7).days==='' && outOf_(Y7).booking==='next week, 2:30 PM' && outOf_(Y5)===null && outOf_(Y6)===null && outOf_('')===null && outOf_(door(Y1)).days===7,
      'a container gets what its row says: days stored 7 and "Sep 7, 2:00 PM"; a time kept as a time cell or as a fraction of a day is read too; a container the tab does not list gets nothing');
   let oi=outInfo_();
@@ -5745,7 +5745,7 @@ console.log('— Outgoing tab of the Movements sheet: the days stored and the bo
   // ---- other ways to keep the tab
   book.tabs[1]=new __Sheet('Outgoing',[['Outgoing containers of the week'],[],['Container Number','Days in yard','Booking Date & Time','Remarks'],[Y1,'12',new Date(2099,8,9,15,30),''],[Y2,4,new Date(2099,8,10),'call first']]); fresh();
   o=moveOutData_();
-  ok(o.head===3 && o.n===2 && o.miss.length===0 && JSON.stringify(outOf_(Y1))===JSON.stringify({row:4,days:12,booking:'Sep 9, 3:30 PM'}) && JSON.stringify(outOf_(Y2))===JSON.stringify({row:5,days:4,booking:'Sep 10'}),
+  ok(o.head===3 && o.n===2 && o.miss.length===0 && JSON.stringify(outOf_(Y1))===JSON.stringify({row:4,days:12,booking:'Sep 9, 3:30 PM',ms:new Date(2099,8,9,15,30).getTime()}) && JSON.stringify(outOf_(Y2))===JSON.stringify({row:5,days:4,booking:'Sep 10',ms:new Date(2099,8,10).getTime()}),
      'the headings may stand under a title, and the booking may be one column "Booking Date & Time": its day and its time are both read');
   book.tabs[1]=new __Sheet('Outgoing',[['CONTAINER NO.','Booking Date'],[Y1,new Date(2099,8,7)]]); fresh();
   oi=outInfo_(); chk=sheetCheck_().filter(x=>x.area==='Movements sheet');
@@ -6644,7 +6644,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
 
   // ---- no assigning before the budget
   const nDisp=()=>rows('DISPATCH').length, n0=nDisp();
-  throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'}), new RegExp('^'+E1+' has no trip budget yet\\. It is set on Shipments \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$'),
+  throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'}), new RegExp('^'+E1+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$'),
      'a container picked on the Dispatch form that has no budget is refused');
   throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40'}), /has no trip budget yet/, 'the same container typed by hand is refused too');
   { const nD=rows('DISPATCH').length, ra=boardShipmentsAssign(adm.token,[{id:'SB-E1',plate:P1}]);
@@ -6695,7 +6695,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
   ok(/The trip that is already sent takes the new budget\.$/.test(r.message) && r.trips===1 && dcell(d.id,'TRIP BUDGET')===4000 && dcell(d.id,'FIXED EXPENSES')===1000 && one(E1).state==='ASSIGNED' && one(E1).budget===4000,
      'a budget changed while the trip is sent and not started goes to the trip too: '+r.message);
   r=tap('On The Way Pickup',{dispatchId:d.id,budgetSaid:'YES'});
-  ok(r.ok && dcell(d.id,'BUDGET ASKED')===4000 && dcell(d.id,'DRIVER BUDGET')==='YES' && /Budget received: ₱4,000\.00, said at the start of the trip · the budget set on Shipments, nothing recorded as released yet/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')),
+  ok(r.ok && dcell(d.id,'BUDGET ASKED')===4000 && dcell(d.id,'DRIVER BUDGET')==='YES' && /Budget received: ₱4,000\.00, said at the start of the trip · the budget set on Booking, nothing recorded as released yet/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')),
      'the driver says yes to ₱4,000 at the start, and the office reads that it was the budget set on Shipments');
   throws(()=>boardShipBudget(en.token,{ids:['SB-E1'],budget:4500}),new RegExp('^'+E1+' is already on the way\\. The budget of a trip that has started is not changed here\\.$'),'once the trip has started its budget is not changed on Shipments');
   ok(until('Container Dropped',E1), '(the trip is finished)');
@@ -7351,7 +7351,7 @@ console.log('— December 12 (step 61): fewer EIR photos, the Proof of Return wi
   let r=tap('On The Way Pickup',{dispatchId:dA.id,budgetSaid:'YES'});
   const pa=plans().find(x=>x.source==='PLAN:'+dA.id);
   ok(r.ok && pa && pa.amount===700 && pa.purpose==='TRIP BUDGET' && pa.name===ME && pa.trip==='DISPATCH:'+dA.id && pa.plate===P1 && pa.got===700 && pa.by==='DRIVER APP' &&
-     /^Budget of the trip \(set on Shipments\), received as the driver said at the start of the trip$/.test(pa.remarks) && dcell(dA.id,'DRIVER BUDGET')==='YES',
+     /^Budget of the trip \(set on Booking\), received as the driver said at the start of the trip$/.test(pa.remarks) && dcell(dA.id,'DRIVER BUDGET')==='YES',
      '"yes" at the start writes the 700 into Disbursements: a TRIP BUDGET of the driver for that trip, already confirmed, recorded by the driver app: ' + (pa ? pa.remarks : 'none'));
   ok(r2_(before0-onHand())===700, 'and the fund on hand goes down by 700: ' + before0 + ' → ' + onHand());
   { const L=boardDisbursements(hr.token,{}), row=L.rows.find(x=>x.id===pa.id), liq=liquidation_(fmt_(new Date(),'yyyy-MM-dd'),fmt_(new Date(),'yyyy-MM-dd'));
@@ -8198,7 +8198,7 @@ SHIP_BUDGET_PREFILL=true;
   ok(threw==='', 'a container without a set budget is not refused at dispatch (SHIP_BUDGET_REQUIRED does not count)');
   { let tk=null, er=''; try { tk=shipTake_([{id:'SB70-E2',no:E2}],'TALA_PORT',TALA_YARD_NAME,'NAA 1234','JUAN DELA CRUZ','Dispatcher Test'); } catch(e) { er=e.message; }
     ok(er==='' && tk && tk.length===1 && ST.rows.find(r=>r[SHC['SHIPMENT ID']]==='SB70-E2')[SHC['STATUS']]==='ASSIGNED', 'a new trip takes a container without a set budget off the list: nothing holds it back'); }
-  throws(()=>boardShipBudget(adm.token,{ids:['SB70-E1'],budget:1000}), /^The trip budget comes from the rate matrix, so it is not set on Shipments\. Dispatch adds more with Send budget/, 'Set budget is refused by the server too');
+  throws(()=>boardShipBudget(adm.token,{ids:['SB70-E1'],budget:1000}), /^The trip budget comes from the rate matrix, so it is not set on Booking\. Dispatch adds more with Send budget/, 'Set budget is refused by the server too');
   SHIP_BUDGET_PREFILL=false;
   v=av(); x1=one(v,E1);
   threw=''; try { shipBudgetNeed_(['SB70-E1']); } catch(e) { threw=e.message; }
@@ -10021,7 +10021,7 @@ console.log('— December 19 (step 94): the problem log on its own, and a lighte
   let line; try { line=sheetCheck_().filter(x=>x.area==='TALA 2C MOVEMENTS')[0]; } finally { RP.getValues=gv; }
   ok(line && line.level!=='bad' && cells<=(TALA_BOARD_ROWS+1)*w && cells>0, 'the sheet check reads the heading and the newest '+TALA_BOARD_ROWS+' Tala rows only ('+cells+' cells of '+tala.rows.length*w+'): '+(line&&line.text.slice(0,60)));
   tala.rows=keepT;
-  ok(APP_BUILD===94 && APP_CHANGES[0].v===94, 'version 94 and its line of changes');
+  ok(APP_BUILD>=94 && APP_CHANGES.some(c=>c.v===94), 'version 94 and its line of changes');
 }
 console.log('— December 20: emails to the client when the entry is lodged and when the gate pass is released');
 { const K={ on:CLIENT_MAIL_ON, sl:CLIENT_SEE_LODGED, gf:TRACK_GATEPASS_FIRST, tr:TRACK_ON, cl:CLIENT_LOGIN, wh:SHIPPER_WAREHOUSES, tw:TRACK_WAITING, bo:bsOn_, br:bsRows_, sr:shipRows_, ss:shipState_, sd:shipDispatches_, dm:dlvMap_ };
@@ -10067,6 +10067,34 @@ console.log('— December 20: emails to the client when the entry is lodged and 
   ok(/clientMailRun_\("BROKER"\)/.test(brokerShipStatus.toString()) && /clientMailRun_\("TIMER"\)/.test(portalTick.toString()), 'the check runs when a broker changes a status and every 30 minutes (portalTick)');
   CLIENT_MAIL_ON=K.on; CLIENT_SEE_LODGED=K.sl; TRACK_GATEPASS_FIRST=K.gf; TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; SHIPPER_WAREHOUSES=K.wh; TRACK_WAITING=K.tw;
   bsOn_=K.bo; bsRows_=K.br; shipRows_=K.sr; shipState_=K.ss; shipDispatches_=K.sd; dlvMap_=K.dm;
+}
+console.log('— December 20 (step 96): Planner has the tab Assign driver (containers with a booking, earliest first); Shipments is Booking, Planning is Planner');
+{ const K96={ tab:PLAN_ASSIGN_TAB, q:TRIP_QUEUE, ed:SHIP_BOOKING_EDIT, pre:SHIP_BUDGET_PREFILL, req:SHIP_BUDGET_ON };
+  ok(APP_BUILD>=96 && APP_CHANGES[0].v===APP_BUILD && APP_CHANGES.some(c=>c.v===96) && PLAN_ASSIGN_TAB===true &&
+     BOARD_SCREENS.find(x=>x[0]==='ship')[1]==='Booking' && BOARD_SCREENS.find(x=>x[0]==='plan')[1]==='Planner',
+     'as delivered: version 96, the tab Assign driver on; the screens are called Booking and Planner');
+  TRIP_QUEUE=true; SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
+  const adm=officeLogin('dispatch','test-pass-1');
+  const ST=tab('SHIPMENTS'), keep={ rows:ST.rows, max:ST.maxCols }, A1='ASGU9600011', A2='ASGU9600022', A3='ASGU9600033';
+  const sp=(id,no)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40';
+    v[SHC['STATUS']]='AVAILABLE'; v[SHC['DESTINATION']]='MICT'; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; return v; };
+  ST.rows=[SHIP_HEADERS.slice(), sp('SA-1',A1), sp('SA-2',A2), sp('SA-3',A3)]; ST.maxCols=SHIP_HEADERS.length;
+  const dayIn=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd');
+  boardShipBooking(adm.token,{id:'SA-1',day:dayIn(3),time:'09:00'});
+  boardShipBooking(adm.token,{id:'SA-3',day:dayIn(1),time:'16:15'});
+  let bd=boardData(adm.token), off=no=>bd.ship.list.find(q=>q.containerNo===no);
+  ok(bd.plan && bd.plan.assign===true && off(A1).bookingMs===new Date(dayIn(3)+'T09:00:00').getTime() && off(A3).bookingMs===new Date(dayIn(1)+'T16:15:00').getTime() && !off(A2).booking && !off(A2).bookingMs,
+     'the board is told to show Assign driver, and each booked container carries the time of its booking to put them in order; one without a booking has none');
+  // Assign: the board sends the trip the Plan a trip form sends for a picked container
+  const x=off(A3), r=boardCreateDispatch(adm.token,{driver:'PEDRO SANTOS',work:x.work,tripType:x.tripType,pickup:x.pickup,drop:x.drop,containerNo:x.containerNo,size:x.size,shippingLine:x.line,client:x.client||'',shipId:x.id});
+  bd=boardData(adm.token);
+  const g=bd.plan.drivers.find(q=>String(q.driver).toUpperCase()==='PEDRO SANTOS');
+  ok(r.ok!==false && !bd.ship.list.some(q=>q.containerNo===A3) && !!g && g.items.concat(g.cont).some(q=>q.containerNo===A3),
+     'assigned to a driver from the tab, the container leaves the waiting list and is in that driver\'s line (the tab Driver assigned)');
+  boardCancelDispatch(adm.token, r.id || (g.items.find(q=>q.containerNo===A3)||{}).id);
+  PLAN_ASSIGN_TAB=false; ok(boardData(adm.token).plan.assign===false, 'PLAN_ASSIGN_TAB = false: no such tab');
+  ST.rows=keep.rows; ST.maxCols=keep.max;
+  PLAN_ASSIGN_TAB=K96.tab; TRIP_QUEUE=K96.q; SHIP_BOOKING_EDIT=K96.ed; SHIP_BUDGET_PREFILL=K96.pre; SHIP_BUDGET_ON=K96.req;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

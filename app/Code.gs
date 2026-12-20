@@ -103,7 +103,7 @@ var FREE_HOURS_CONSIGNEE = 4;
 // Office board: what each ACCOUNT type of the admin site (USERNAME tab, ACCOUNT column) may do. Everyone who can log in can look.
 //   dispatch = create / cancel trips · money = cash advances and payroll · repairs = SOS and repair requests
 //   chat = read and answer drivers · check = the sheet check · users = the Users screen (email addresses, "Email link")
-//   budget = set the trip budget of a container on Shipments (the encoder). An account type with ENCODER in its name has it too.
+//   budget = set the trip budget of a container on Booking (the encoder). An account type with ENCODER in its name has it too.
 //   bplan = Budget planning: ask Finance for the trip budgets of containers, give them to dispatch, make the liquidation (the budget planner)
 //   finance = Budget planning: approve the budget requests and mark them transferred (Finance)
 //   An account type with PLANNER in its name has bplan; one with FINANCE in its name has finance and money (update 76).
@@ -220,11 +220,11 @@ var BUDGET_BY_CONTAINER = true;           // Send budget asks which container th
 var BUDGET_CONT_DAYS = 7;                 // a budget sent for a container not sent yet goes with the first trip of that container sent to the same driver within these days
 var BUDGET_FOLLOWS_HOURS = 12;            // a trip budget recorded while its driver has no trip (Send budget, Disbursements) goes with the next trip sent to that
                                           // driver within these hours: the trip report, Trips and the payslip count it for that trip. 0 → it stays with no trip
-var NEW_BUDGET_ON_TOP = true;             // a trip budget released with Send budget (Disbursements) is a new budget on top of the budget of the trip (set on Shipments,
+var NEW_BUDGET_ON_TOP = true;             // a trip budget released with Send budget (Disbursements) is a new budget on top of the budget of the trip (set on Booking,
                                           // else the rate matrix): the driver received both. false → what was released takes the place of that budget
 var NEW_BUDGET_SINCE = "2026-12-10";      // a trip report saved before version 57 also counts a budget released for its trip after it, or sent before the trip was
                                           // dispatched, when it was recorded on or after this day (yyyy-MM-dd)
-var FIXED_FROM_MATRIX = true;             // the fixed expenses of a container's trip budget on Shipments are those of its movement in the rate matrix: shown, not
+var FIXED_FROM_MATRIX = true;             // the fixed expenses of a container's trip budget on Booking are those of its movement in the rate matrix: shown, not
                                           // typed. false → the encoder types them
 var TRIP_DIESEL = false;                  // the driver's trip report asks for diesel (liters and pesos), and Trips has a Diesel column. false → neither (diesel
                                           // bought on the road can still be written as an expense item)
@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 95;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 96;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,13 +258,17 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 96, date: "Dec 20, 2026",
+    o: ["Planning has a new tab, Assign driver: the containers that have a booking date and time and no driver yet, the earliest booking first. Pick the driver on the row and press Assign: the trip joins that driver's line.",
+        "The trips that have a driver now show on the tab Driver assigned (it was called Plan), so the two are apart.",
+        "Two screens have new names in the menu: Shipments is now Booking, and Planning is now Planner."],
+    d: [] },
   { v: 95, date: "Dec 19, 2026",
     o: ["The board opens at once: it shows what it had the last time (with a small \"Updating…\" in the corner) and the new data comes in a moment later, like Facebook.",
         "Shipments, Payroll, Trips, Analytics and the other screens open at once too, with the list they had the last time, and refresh by themselves while you look. After a save the screen waits for the new list, so it never shows the old one.",
         "After a save (SOS, maintenance, cash advance, withdrawal, Planning, Fleet budget) the button is done as soon as the portal answers; the board refreshes in the background.",
         "A refresh of the board while nothing changed gets its answer ready from the server in a second or two, without opening the spreadsheet. Any save, driver's tap or edit in the sheet makes the next refresh read the sheets again."],
     d: ["Mas mabilis magbukas ang Aking Byahe at Sahod: lumalabas agad ang huling listahan kahit isinara mo ang app, at nag-a-update ito nang kusa."] },
-    d: [] },
   { v: 94, date: "Dec 19, 2026",
     o: ["The problem log on the Check screen shows at once: it is read on its own (only its newest lines) instead of waiting for the whole sheet check, and the board keeps the last list, so opening Check again shows it immediately while it is brought up to date.",
         "The problem log refreshes by itself while Check is open, and the sheet check reads only the newest rows of TALA 2C MOVEMENTS, so it finishes much sooner too."],
@@ -570,6 +574,10 @@ var FLAG_HEADERS = ["AT", "FLAG ID", "KIND", "DRIVER", "PLATE", "DISPATCH ID", "
 var FLAG_TAIL_ROWS = 1500;                // the portal reads this many last rows of DRIVER FLAGS
 var NEW_TRIP_POPUP = true;                // update 74: a new trip from the office opens a pop-up with its details on the driver's phone (once per trip)
 var PHOTO_CAMERA_FIRST = true;            // update 74: a photo button opens the camera at once; then a preview: use it, take it again, or "Pumili sa gallery"
+// update 96 (MANU, Dec 20: "add subtab for assign driver, show trips with booking date and time then the trips with driver assigned show on different tab"):
+// Planning opens on Assign driver, the containers waiting with a booking date & time (earliest first), each with a driver to pick; the trips with a
+// driver are on the tab Driver assigned (the plan per driver). false = no such tab, the tab is called Plan again.
+var PLAN_ASSIGN_TAB = true;
 var PLAN_HISTORY_DAYS = 3;                // update 74: Planning also lists the trips started (with the driver's statuses), done and cancelled in the last days; 0 = only the plan
 var BUDGET_CONFIRM_ON = true;             // a trip budget that Disbursements released is confirmed by its driver in the app, with the amount received. false = nobody is asked
 var BUDGET_CONFIRM_START = "";            // "" = the budgets recorded after this version is first opened (kept in Script Property BUDGET_CONFIRM_START). Or a day: "2026-12-09"
@@ -853,15 +861,15 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "STATUS", "PLATE", "DRIVER", "DISPATCH ID", "ASSIGNED AT", "ASSIGNED BY", "ADDED BY", "FILE", "UPDATED AT", "TRIP",
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
-  "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Shipments
+  "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
   "GATE PASS"];      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
-   Shipments screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
+   Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
    Planning. When the container is sent to a driver, that budget is the budget of its trip: the driver is asked about it at the start of the
    trip, Send budget proposes it, and the trip report has it. The fixed expenses set here are the fixed expenses of the trip. A container
    without a set budget keeps the figures of the rate matrix, as before. Who may set it: the right "budget" in BOARD_ROLES.
-   false = no budget on Shipments, as in the versions before. */
+   false = no budget on Booking, as in the versions before. */
 var SHIP_BUDGET_ON = true;
 // true = a container of Shipments is assigned only once it is tagged BUDGETED: the Dispatch form refuses it before (MANU, December 10:
 // "Block until it is budgeted"). false = it warns only (NO BUDGET YET), and the rate matrix gives the budget until one is set.
@@ -870,14 +878,14 @@ var SHIP_BUDGET_MAX = 200000;       // one container: more than this is taken fo
 // Update 70 (MANU, December 13: "remove the set budget since trip budget is already prefilled, additional budget will just be added by dispatch"):
 // true = the trip budget of a container is the one of the rate matrix (salary matrix): Shipments and the Dispatch form show it, there is no
 // "Set budget", no container is held back for a budget (SHIP_BUDGET_REQUIRED does not count), and dispatch adds more with Send budget.
-// A budget that was set on Shipments before stays the budget of that container. false = the encoder sets it, as in updates 55 to 69.
+// A budget that was set on Booking before stays the budget of that container. false = the encoder sets it, as in updates 55 to 69.
 var SHIP_BUDGET_PREFILL = true;
 // Update 87 (MANU, December 18: "remove trip budget column, add also booking date and time that can be encoded").
 // SHIP_BUDGET_COLUMN: false = the list of Shipments has no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_PREFILL): nothing
 // is set there. The budget still shows on the Dispatch form, Fleet, Disbursements and the trip. With SHIP_BUDGET_PREFILL false the encoder sets the
 // budget in that column, so it stays whatever this says. true = the column as in updates 70 to 86.
 var SHIP_BUDGET_COLUMN = false;
-// SHIP_BOOKING_EDIT: true = the office types the booking date & time of a container on Shipments (an account that dispatches, or one that sets
+// SHIP_BOOKING_EDIT: true = the office types the booking date & time of a container on Booking (an account that dispatches, or one that sets
 // budgets: the encoder). It is kept in the tab SHIPMENTS (BOOKING AT, BOOKING BY, BOOKING SET AT) and shows wherever the booking of the Outgoing tab
 // of the Movements sheet shows: Shipments, the Dispatch form, the dispatched trips, the checker's Outgoing list. A typed booking comes before the
 // one of the Outgoing tab; taking it off brings the one of the tab back. false = only the Outgoing tab, as before.
@@ -989,7 +997,7 @@ var INCOMING_MAX_ROWS = 1500;             // update 90: the LAST this many rows 
 // Update 90: the OCL sheet lists every container of OCL, whoever trucks it. Only a row whose Trucking is one of these is 2C's to bring in; the
 // other rows are read (for the check) but never wait for a 2C tractor. [] → every row counts. A sheet without a Trucking column: every row counts.
 var INCOMING_TRUCKING = [];               // update 91: [] (the office's sheet has no Trucking column; OCL_TRUCKING picks the rows copied from OCL)
-var INCOMING_CLIENT = "OCL";              // the client of the containers of the sheet (CLIENT on Shipments); "" → none
+var INCOMING_CLIENT = "OCL";              // the client of the containers of the sheet (CLIENT on Booking); "" → none
 var INCOMING_HEAD_ROWS = 10;              // the heading row ("Container No.") is looked for in this many first rows
 // Update 91: the rows of OCL's Google Sheet ("2c Copy Dispatch", One Crystal Logistics OPC) are copied into the Incoming sheet above, each time
 // the portal reads it. A row of OCL's sheet is copied when it waits at the port for 2C: a container number, Trucking one of OCL_TRUCKING, no
@@ -1029,7 +1037,7 @@ var MOVEMENT_PLACES_MAX = 200;
 // false → only the RETURN DEPOTS list counts, as before.
 var MOVEMENT_CY_DEPOTS = true;
 // The tab of the same spreadsheet that lists the outgoing containers (the empties that leave the Tala yard) with DAYS STORED, Booking Date and
-// Booking Time. The portal takes these three by the container number and shows them on Shipments, in the Dispatch form and in the list of
+// Booking Time. The portal takes these three by the container number and shows them on Booking, in the Dispatch form and in the list of
 // dispatched trips. They change no amount and no rule, and the list of empties still comes from the yard report. "" = the tab is not read.
 var MOVEMENT_OUT_TAB = "Outgoing";
 var MOVEMENT_OUT_MAX = 600;
@@ -1038,7 +1046,7 @@ var MOVEMENT_OUT_MAX = 600;
 // false → a hidden row counts like any other row.
 var INCOMING_SKIP_HIDDEN = true;
 var INCOMING_HIDDEN_MAX = 250;            // at most this many waiting rows are asked in one reading whether they are hidden (each one takes a moment)
-// Every sheet of the yard report as it was uploaded (Pending, Available Loaded, Available Empty, Incomplete), shown on the Shipments screen
+// Every sheet of the yard report as it was uploaded (Pending, Available Loaded, Available Empty, Incomplete), shown on the Booking screen
 var YARD_SHEET = "YARD REPORT";
 var YARD_COLS = 16;
 var YARD_MAX_ROWS = 1500;
@@ -1198,7 +1206,7 @@ function trackOtherApp_(as) {
    Warehouses (MANU: "clients - will see containers linked to them, they can add warehouses addresses, they will assign the address where
    the container will be delivered, can add multiple addresses"): a client signed in on 2C Shipper keeps its warehouses (tab CLIENT
    WAREHOUSES) and picks, for each of its containers, the one it is delivered to (tab DELIVERY ADDRESSES; the newest row of a container
-   counts, for DLV_KEEP_DAYS). Its page also lists its containers on Shipments that have no trip yet. The office sees the address on
+   counts, for DLV_KEEP_DAYS). Its page also lists its containers on Booking that have no trip yet. The office sees the address on
    Shipments and on the Dispatch form, and the driver on a delivery trip. It can be changed until the delivery has left the pick-up. */
 var BROKER_OWN_PASSWORD = true;           // false → as before update 73: the calculator's temporary password signs in with a reminder (BROKER_TEMP_OK)
 // MANU 2026-12-20: "when brokers and clients log-in for the first time, they will be asked to change their password". Clients, users of an account
@@ -1250,7 +1258,7 @@ var SHIPPER_WAREHOUSES = true;            // the Warehouses tab of 2C Shipper an
 var WH_MAX = 30;                          // warehouses of one client
 var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago than this no longer counts (container numbers come back)
 // Update 89 (December 19): with the warehouse, the client sets the date and time it wants the container delivered (column DELIVER ON of the
-// DELIVERY ADDRESSES tab). The office reads it with the address on Shipments, the Dispatch form and the driver's trip. false → the warehouse only.
+// DELIVERY ADDRESSES tab). The office reads it with the address on Booking, the Dispatch form and the driver's trip. false → the warehouse only.
 var SHIPPER_DELIVERY_TIME = true;
 var DLV_AHEAD_DAYS = 60;                  // the latest day a client may choose, counted from today
 var BPW_SHEET = "BROKER PASSWORDS";
@@ -1743,7 +1751,7 @@ function portalPageJs_() {
 }
 /* The count tiles of the tracking pages are filters (update 73; MANU, December 14, on the tiles of the broker page: "this should be clickable
    to filter, add more status filters"). A tap shows the containers in that status; a second tap, or All, shows them all again.
-   TRACK_WAITING: the loaded containers on Shipments that wait for a trip (at the port, from the Incoming sheet, or in the Tala yard) are on the
+   TRACK_WAITING: the loaded containers on Booking that wait for a trip (at the port, from the Incoming sheet, or in the Tala yard) are on the
    page of their client and of their broker too, under "At the port". */
 var TRACK_WAITING = true;
 /* Update 92 (MANU, December 19: "once the container has gatepass, it should show on the client's portal"). On the page of a client (the client link,
@@ -3515,7 +3523,7 @@ function containerFromText_(text, expect) {
 function fixedExp_(t, memo) {
   if (!FIXED_EXPENSES_ON || !t) return 0;
   memo = memo || {};
-  if (SHIP_BUDGET_ON && clean_(t.tripId)) {          // the fixed expenses the encoder set on Shipments for the containers of this trip
+  if (SHIP_BUDGET_ON && clean_(t.tripId)) {          // the fixed expenses the encoder set on Booking for the containers of this trip
     if (!memo.setFixed) memo.setFixed = setFixedByTrip_();
     if (memo.setFixed[clean_(t.tripId)] !== undefined) return memo.setFixed[clean_(t.tripId)];
   }
@@ -5175,7 +5183,7 @@ function trackFor_(key, sess) {
     if (broker) {       // the link of a broker: the Broker of Shipments; where it names none, whoever the trip is billed to
       var named = ships.filter(function(q) { return !!clean_(q.broker); });
       if (named.length) return named.some(function(q) { return mine(q.broker); });
-      var cb = "";      // December 12: no broker on Shipments: the broker the 2C calculator gives the client
+      var cb = "";      // December 12: no broker on Booking: the broker the 2C calculator gives the client
       [client].concat(ships.map(function(q) { return q.client; })).forEach(function(x) { if (!cb && clean_(x)) cb = calcBrokerOf_(x); });
       if (cb) return mine(cb);
       return !!client && mine(client);      // billed to the brokerage itself: on its link and, since update 68, on its signed-in page too
@@ -5421,7 +5429,7 @@ function ydCharges_(r, cur) {
   });
   return { days: days, items: items, total: Math.round(total * 100) / 100, running: !r.outAt, kept: !!r.rates, rated: !!(r.rates || (cur && cur.set)) };
 }
-// Whose a container is: the client of its dispatch (else the client or consignee on Shipments), the broker on Shipments, else the broker the 2C
+// Whose a container is: the client of its dispatch (else the client or consignee on Booking), the broker on Booking, else the broker the 2C
 // calculator gives the client
 function ydWhoseFn_() {
   var clients = BILLING_ON ? clientRows_() : [], shipsOf = {}, byNo = {};
@@ -5435,7 +5443,7 @@ function ydWhoseFn_() {
     return { client: client, broker: broker, line: q0 ? up_(q0.line) : "", size: q0 ? ydSize_(q0.size) : "",
       sizeRaw: q0 ? ydSizeRaw_(q0.size) : "", type: q0 ? ydType_(String(q0.size).replace(/^\s*\d+\s*/, "")) : "", weight: q0 ? ydWeight_(q0.weight) : "", load: q0 ? ydLoad_(q0.kind) : "" };
   };
-  fn.shipOf = function(no) { return byNo[normKey_(no)] || null; };      // update 87: the newest row of a container on Shipments
+  fn.shipOf = function(no) { return byNo[normKey_(no)] || null; };      // update 87: the newest row of a container on Booking
   return fn;
 }
 // The trips of the last CY_DAYS that bring a container to the yard (into: the final drop is the yard) or take one out (outOf: the pick-up is the
@@ -5534,7 +5542,7 @@ function boardYard(token, p) {
       var ob = null;
       try { ob = outOf_(r.containerNo); } catch (e) {}
       o.dest = (b && up_(b.drop)) || r.destination || "";
-      var sq = whose.shipOf ? whose.shipOf(r.containerNo) : null;      // update 87: the booking typed on Shipments comes first
+      var sq = whose.shipOf ? whose.shipOf(r.containerNo) : null;      // update 87: the booking typed on Booking comes first
       o.bookingAt = (sq && /^(AVAILABLE|ASSIGNED)$/.test(sq.status) && shipBooking_(sq)) || (ob && ob.booking) || r.booking || "";
     }
     if (wal) { var wb = wal[clientKey_(ydPayer_(r))], wx = wb ? wb.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null; o.stopped = !!(wx && !wx.covered); }
@@ -6274,7 +6282,7 @@ function boardTrackTrace(token) {
     if (!c && !(d && d.client)) c = clientMatch_(clients, drop) || (drop2 ? clientMatch_(clients, drop2) : null);
     if (!c) ships.forEach(function(q) { if (!c) c = (clean_(q.client) ? clientFind_(clients, q.client) : null) || (clean_(q.consignee) ? clientMatch_(clients, q.consignee) : null); });
     ships.forEach(function(q) { var b = up_(q.broker); if (b && bro.indexOf(b) < 0) { bro.push(b); bc.push(clientFind_(clients, b)); } });
-    if (!bro.length) {      // no broker on Shipments: the broker the 2C calculator gives the client (December 12)
+    if (!bro.length) {      // no broker on Booking: the broker the 2C calculator gives the client (December 12)
       var cb = ""; [c ? c.name : "", d ? d.client : ""].concat(ships.map(function(q) { return q.client; })).forEach(function(x) { if (!cb && clean_(x)) cb = calcBrokerOf_(x); });
       if (cb) { bro.push(up_(cb)); bc.push(clientFind_(clients, cb)); }
     }
@@ -6821,7 +6829,7 @@ function clientMailRun_(source) {
     return first ? "Client emails: started (" + rows.length + " containers already there get none)." : nMail || nNone ? "Client emails: " + nMail + " sent" + (nNone ? ", " + nNone + " without an address" : "") + "." : "";
   }, true);
 }
-// The board: the containers of the brokers that have no gate pass yet, so that dispatch sees what comes. Shipments screen.
+// The board: the containers of the brokers that have no gate pass yet, so that dispatch sees what comes. Booking screen.
 function bsBoard_() {
   if (!bsOn_()) return null;
   var steps = bsSteps_(), last = steps.length - 1, out = [];
@@ -9017,7 +9025,7 @@ function dispatchFor_(name, plate, list) {
   });
 }
 /* ---- One trip at a time (TRIP_QUEUE): the trips the office planned for a driver wait in line, and the driver sees only the next one ---- */
-// PLAN ORDER of a waiting trip: empty = in the order the trips were sent · 1, 2, 3 … = the order the office set on the Planning screen ·
+// PLAN ORDER of a waiting trip: empty = in the order the trips were sent · 1, 2, 3 … = the order the office set on the Planner screen ·
 //   0 = "Show to driver now": first in line, and shown whatever the driver is doing.
 // SHOWN TO DRIVER: when the driver first got the trip. The email and the chat message go out at that moment, not when the trip is planned.
 function queueOn_() { return !!TRIP_QUEUE; }
@@ -9140,7 +9148,7 @@ function planBoard_(dAll, ft, m) {
       cont: cont, items: q.items.map(item) };
   });
   dAll.forEach(function(d) { delete d.ride; });
-  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft) };
+  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON };
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): the trips the drivers started, with
 // every status sent after the start, and the trips done and cancelled in the last PLAN_HISTORY_DAYS days, newest first
@@ -10339,8 +10347,8 @@ var USCR_CACHE = "2c_uscr_v1";
 // key (the data-go of the menu), name, group of the menu, what it needs ("a|b": the first the account has, else a)
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Chassis", "OPERATION", ""],
-  ["plan", "Planning", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
-  ["ship", "Shipments", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
+  ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
+  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
   ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
@@ -12268,7 +12276,7 @@ function sheetCheck_() {
         'Name the tab that lists the outgoing containers "' + MOVEMENT_OUT_TAB + '", or type its name at MOVEMENT_OUT_TAB in Code.gs ("" = no such tab is read).');
       else if (ogd.on && !ogd.head) add("warn", "Movements sheet", 'Tab "' + ogd.tab + '" has no heading row the portal can read: it looks in the first ' + MOVEMENT_HEAD_ROWS + " rows for CONTAINER NO. together with DAYS STORED, Booking Date or Booking Time.");
       else if (ogd.on) {
-        add("ok", "Movements sheet", 'Tab "' + ogd.tab + '": the days stored and the booking of ' + ogd.n + " container" + (ogd.n === 1 ? " are" : "s are") + " read, by the container number. They are shown on Shipments, in the Dispatch form and in the list of dispatched trips, and change no amount. The list of empties itself still comes from the yard report.");
+        add("ok", "Movements sheet", 'Tab "' + ogd.tab + '": the days stored and the booking of ' + ogd.n + " container" + (ogd.n === 1 ? " are" : "s are") + " read, by the container number. They are shown on Booking, in the Dispatch form and in the list of dispatched trips, and change no amount. The list of empties itself still comes from the yard report.");
         if (ogd.miss.length) add("warn", "Movements sheet", "Row " + ogd.head + ' of the tab "' + ogd.tab + '" has no heading ' + ogd.miss.join(", ") + ": that detail stays empty.", "Type the heading in row " + ogd.head + " of the tab, spelled as here.");
         if (ogd.twice) add("warn", "Movements sheet", ogd.twice + (ogd.twice === 1 ? " container number stands" : " container numbers stand") + ' twice in the tab "' + ogd.tab + '": the first row counts.');
         if (ogd.more) add("warn", "Movements sheet", 'The tab "' + ogd.tab + '" has ' + ogd.more + " more rows than the portal reads (MOVEMENT_OUT_MAX is " + MOVEMENT_OUT_MAX + ").");
@@ -13393,7 +13401,7 @@ function budgetPlanDisb_(name, plate, disp, amount, how) {
     var src = "PLAN:" + disp.id, had = disbRows_().filter(function(d) { return !d.voided && d.source === src; })[0];
     if (had) return had.id;
     var id = disbAuto_(src, { name: name, amount: r2_(amount), purpose: "TRIP BUDGET", plate: plate || disp.plate, trip: "DISPATCH:" + disp.id,
-      dest: disp.drop || "", remarks: "Budget of the trip (" + (setBudgetOf_(disp) !== null ? "set on Shipments" : "rate matrix") + "), received as the driver said " + (how || "in the app"), by: "DRIVER APP" });
+      dest: disp.drop || "", remarks: "Budget of the trip (" + (setBudgetOf_(disp) !== null ? "set on Booking" : "rate matrix") + "), received as the driver said " + (how || "in the app"), by: "DRIVER APP" });
     if (!id) return "";
     var d = disbRows_(BUDGET_TAIL_ROWS).filter(function(x) { return x.id === id; })[0];
     if (d) budgetMark_(d, d.amount, "budget of the trip, said by the driver");
@@ -13403,7 +13411,7 @@ function budgetPlanDisb_(name, plate, disp, amount, how) {
 /* The budget of a trip, asked at its start (BUDGET_ASK_AT_START) and not typed on its trip report (BUDGET_LOCKED).                        */
 // The budget the rate matrix plans for a trip the office sent. o = the pick-up loaded that goes with it (a double transaction), else null.
 function planBudget_(d, o) {
-  var setOwn = setBudgetOf_(d), setOther = o ? setBudgetOf_(o) : null;      // what the encoder set on Shipments for its containers comes first
+  var setOwn = setBudgetOf_(d), setOther = o ? setBudgetOf_(o) : null;      // what the encoder set on Booking for its containers comes first
   if (setOwn !== null && (!o || setOther !== null)) return r2_(setOwn + (setOther || 0));
   try {
     var rates = billRates_(), two = !!d.containerNo2, own = setOwn !== null ? setOwn : moveValue_(rates, d.client, d.pickup, d.drop, "budget", two, d.work, d.size, !!o);
@@ -13442,7 +13450,7 @@ function startBudget_(name, d, o, rows, sentOnly) {
   }
   if (any || sentOnly) return null;            // what was released for it is confirmed already · the plan of a double was asked with its return
   var plan = d.budgetAsked > 0 ? d.budgetAsked : planBudget_(d, o);
-  return plan > 0 ? { amount: plan, kind: "PLAN", how: "", ref: "", ids: [], plan: plan, sent: 0, set: setBudgetOf_(d) !== null || (!!o && setBudgetOf_(o) !== null) } : null;      // set: the encoder set it on Shipments
+  return plan > 0 ? { amount: plan, kind: "PLAN", how: "", ref: "", ids: [], plan: plan, sent: 0, set: setBudgetOf_(d) !== null || (!!o && setBudgetOf_(o) !== null) } : null;      // set: the encoder set it on Booking
 }
 // The driver's answer at the start of a trip: was its budget received? Call it with the lock held. YES: the budgets released for the trip that
 // were still open are confirmed with their amounts. NO: they stay open (the driver can confirm them later), and the office hears of it.
@@ -13456,7 +13464,7 @@ function budgetAtStart_(name, plate, disp, yes, at) {
   // NEW_BUDGET_ON_TOP: BUDGET ASKED is the budget of the trip only; the new budgets released are confirmed on their own rows of DISBURSEMENTS
   dispatchMark_(disp.row, { "BUDGET ASKED": NEW_BUDGET_ON_TOP ? b.plan || 0 : b.amount, "DRIVER BUDGET": yes ? "YES" : "NO", "DRIVER BUDGET AT": at || new Date() });
   logDriver_(name, plate, "BUDGET", (yes ? "Budget received: " + pesoText_(b.amount) + ", said at the start of the trip" : "Budget NOT received: the driver says the " + pesoText_(b.amount) + " of this trip has not arrived (asked at the start of the trip)") +
-    (b.kind === "SENT" ? " · released by the office" + (b.how ? " by " + b.how : "") : (b.set ? " · the budget set on Shipments" : " · the budget of the rate matrix") + ", nothing recorded as released yet") + (disp.drop ? " · " + disp.pickup + " → " + disp.drop : ""), disp.id);
+    (b.kind === "SENT" ? " · released by the office" + (b.how ? " by " + b.how : "") : (b.set ? " · the budget set on Booking" : " · the budget of the rate matrix") + ", nothing recorded as released yet") + (disp.drop ? " · " + disp.pickup + " → " + disp.drop : ""), disp.id);
 }
 // What the portal knows of the budget of a finished trip, for its trip report (BUDGET_LOCKED). ctx (optional) = { disb, list }.
 // → null (nothing is known: the driver types the budget, as before) or { confirmed: what the driver said yes to, open: what is not answered
@@ -13573,7 +13581,7 @@ function budgetContext_(name, pick) {
       kind: "WAIT", nos: [d.containerNo, d.containerNo2].filter(Boolean),
       label: "Trip waiting for the driver: " + d.tripLabel + (d.containerNo2 ? " 2×20" : "") + (d.drop ? " · " + d.drop : "") });
   });
-  // BUDGET_BY_CONTAINER: the label names the container, and the containers that wait on Shipments can be chosen ("CONT:" + the number)
+  // BUDGET_BY_CONTAINER: the label names the container, and the containers that wait on Booking can be chosen ("CONT:" + the number)
   var ships = [];
   if (BUDGET_BY_CONTAINER) {
     list.forEach(function(x) { x.cont = x.nos.join(" + "); if (x.cont) x.label += " · " + x.cont; });
@@ -13732,7 +13740,7 @@ function boardDisbContext(token, name, pick) {
   var budget = null, rates = [], combos = [], combo = null;
   if (c.trip) { try { rates = billRates_(); budget = moveValue_(rates, c.client, c.pickup, c.dest, "budget", !!c.two20, c.work, c.size, !!c.next); } catch (e) {} }      // a 2×20 return: the budget of its 2×20 movement
   if (c.after20) budget = HUSTLING_2X20_PICKUP_BUDGET;        // the pickup right after a 2×20 return: the set amount of the Hustling Program
-  // The budget the encoder set on Shipments for the containers of this trip comes before the rate matrix (SHIP_BUDGET_ON)
+  // The budget the encoder set on Booking for the containers of this trip comes before the rate matrix (SHIP_BUDGET_ON)
   var setOwn = c.trip && c.set !== null && c.set !== undefined ? c.set : null, setNext = c.next && c.setNext !== null && c.setNext !== undefined ? c.setNext : null,
     setRet = c.ret && c.ret.set !== null && c.ret.set !== undefined ? c.ret.set : null;
   if (setOwn !== null) budget = setOwn;
@@ -13770,7 +13778,7 @@ function boardDisbContext(token, name, pick) {
   }
   return { double: dblOut, combos: combos, combo: combo, isReturn: !!c.isReturn, driver: me, plate: c.plate, trip: c.trip, dest: c.dest, label: c.label, sent: r2_(sent), route: c.trip ? [c.pickup, c.dest].filter(Boolean).join(" → ") : "",
     budget: budget === null ? 0 : r2_(budget), gcash: gc, trips: c.trips, two20: !!c.two20, after20: !!c.after20, fees: budgetFees_(c),
-    set: setOwn === null ? null : { budget: r2_(setOwn), fixed: r2_(Number(c.setFixed) || 0) },      // set on Shipments by the encoder
+    set: setOwn === null ? null : { budget: r2_(setOwn), fixed: r2_(Number(c.setFixed) || 0) },      // set on Booking by the encoder
     byCont: !!c.byCont, ask: !!c.ask, none: !!c.none, cont: c.cont || "", contDays: BUDGET_CONT_DAYS,      // BUDGET_BY_CONTAINER: the container is chosen
     reader: RECEIPT_READ, needPhoto: BUDGET_GCASH_PHOTO, refBlock: REF_BLOCK };      // Send budget: the photo of a GCash transaction is read, and asked for
 }
@@ -13944,7 +13952,7 @@ function boardLiquidationPdf(token, from, to) {
    "add a new tab for budget planning for user budget planner / step 1 - select containers with exisiting rate matrix and assigned trip budget from system /
     step 2-generate budget request and send to finance for approval / step 3-when budget is confirmed and budget is transferred, it will be added to the users
     disbursement tab / step 4-select containers with approved budget and disburse to dispatcher / step 5-generate liquidation from disbursement in pdf"
-   The budget planner (right "bplan") ticks containers of Shipments whose trip budget the system gives (the rate matrix, or set on Shipments) and sends one
+   The budget planner (right "bplan") ticks containers of Shipments whose trip budget the system gives (the rate matrix, or set on Booking) and sends one
    budget request to Finance (right "finance"). Finance approves it (or does not, with the reason) and marks it transferred: it is then received on the
    planner's Disbursement tab. The planner gives the budget of chosen containers to a dispatcher: that is recorded as a fund received by the dispatcher on
    Disbursements, from which dispatch sends the trip budgets to the drivers as before. The liquidation PDF of a request shows what came from Finance,
@@ -13998,7 +14006,7 @@ function bpCtx_(token, need) {
 function bpWho_(c) { return up_(c.name) || "OFFICE"; }
 // Shipment id → request id, for the containers that are in a request that still counts (not rejected or cancelled)
 function bpTaken_(rows) { var m = {}; rows.forEach(function(r) { if (r.ship && r.status !== "REJECTED" && r.status !== "CANCELLED") m[r.ship] = r.req; }); return m; }
-// Step 1: the containers whose trip budget the system gives (set on Shipments, or the rate matrix of their movement), waiting or sent and not started
+// Step 1: the containers whose trip budget the system gives (set on Booking, or the rate matrix of their movement), waiting or sent and not started
 function bpPlannable_(taken) {
   var m = master_(), dmap = shipDispatches_(), memo = {}, out = [];
   shipRows_().forEach(function(s) {
@@ -14246,7 +14254,7 @@ function boardBudgetRequestPdf(token, id) {
     g.containers.map(function(x, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + hx_(x.containerNo) + '</b></td><td>' + hx_(x.size ? x.size + "'" : "") + '</td><td>' + hx_(x.trip) + '</td><td>' + hx_(x.route) + '</td><td>' + hx_(x.client) + '</td>' + cell(x.fixed) + cell(x.budget) + '</tr>'; }).join("") +
     '<tr class="tot"><td colspan="7">TOTAL · ' + g.n + ' container' + (g.n === 1 ? '' : 's') + '</td>' + cell(g.total) + '</tr></table>' +
     '<table class="sig"><tr><td><span>Prepared by<i>' + hx_(g.planner) + '</i></span></td><td><span>Checked by</span></td><td><span>Approved by (Finance)' + (g.apBy && g.status !== "REJECTED" ? '<i>' + hx_(g.apBy) + '</i>' : '') + '</span></td></tr></table>' +
-    '<p class="mut">The trip budget of each container is the one the system gives it: the rate matrix of its movement, or the budget set on Shipments. From the 2C Driver Portal.</p></body></html>';
+    '<p class="mut">The trip budget of each container is the one the system gives it: the rate matrix of its movement, or the budget set on Booking. From the 2C Driver Portal.</p></body></html>';
   var fname = "2C_Budget_request_" + g.id;
   logBoard_(who, "BUDGET REQUEST PDF", g.id);
   return { fileName: fname + ".pdf", contentType: "application/pdf", base64: Utilities.base64Encode(htmlPdf_(html, fname).getBytes()) };
@@ -14635,7 +14643,7 @@ function shipGate_(v) {
   return !t || /^(-+|N\/?A|NONE|NO|PENDING|WAITING|TBA|TBC|X)$/i.test(t) ? "" : txt_(t, 40);
 }
 function gateDay_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
-// Update 87: the booking date & time typed on Shipments. The cell BOOKING AT holds a date; one typed into the tab by hand as "2026-12-20 14:30"
+// Update 87: the booking date & time typed on Booking. The cell BOOKING AT holds a date; one typed into the tab by hand as "2026-12-20 14:30"
 // counts too. Anything else, or a tab of the version before → "" (none typed).
 function shipBookCell_(v) {
   if (v instanceof Date) return isNaN(v.getTime()) ? "" : v;
@@ -14650,15 +14658,15 @@ function shipBooking_(s) {
   if (!d) return "";
   return fmt_(d, "HH:mm") === "00:00" ? fmt_(d, "MMM d") : fmt_(d, "MMM d, h:mm a");
 }
-/* The office types the booking date & time of a container on Shipments, changes it or takes it off.
+/* The office types the booking date & time of a container on Booking, changes it or takes it off.
    p = { id: shipment id, day: "2026-12-20", time: "14:30" ("" = the day only), clear: true = take the typed booking off }
    A container that waits, is sent or is on the way can be set; one that is done or off the list cannot. Who: dispatch, or the right "budget". */
 function boardShipBooking(token, p) {
   screenNeed_(token, "ship");
   var ctx = needOfficeCtx_(token);
   if (ctx.perms.indexOf("dispatch") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
-  if (!SHIPMENTS_ON) throw new Error("The Shipments screen is turned off (SHIPMENTS_ON in Code.gs).");
-  if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Shipments (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Booking (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
   p = p || {};
   var id = clean_(p.id), clear = p.clear === true, at = "";
   if (!id) throw new Error("Choose the container.");
@@ -14705,7 +14713,7 @@ function shipBudgetSum_(list) {
   return n ? { budget: r2_(b), fixed: r2_(f), n: n, of: list.length } : null;
 }
 function noBudgetError_(nos) {
-  return new Error(nos.join(" and ") + (nos.length === 1 ? " has" : " have") + " no trip budget yet. It is set on Shipments (\"Set budget\"); a container is assigned once it is tagged BUDGETED.");
+  return new Error(nos.join(" and ") + (nos.length === 1 ? " has" : " have") + " no trip budget yet. It is set on Booking (\"Set budget\"); a container is assigned once it is tagged BUDGETED.");
 }
 // Before anything of a trip is written: the containers picked from Shipments must have their budget (SHIP_BUDGET_REQUIRED)
 function shipBudgetNeed_(ids) {
@@ -14735,13 +14743,13 @@ function shipFixedOf_(x, st, dmap, memo) {
     return p ? p.fixed : 0;
   } catch (e) { return 0; }
 }
-/* The encoder sets the trip budget of containers on Shipments, or takes it off (the right "budget").
+/* The encoder sets the trip budget of containers on Booking, or takes it off (the right "budget").
    p = { ids: [shipment ids], budget, fixed: the part of it that is fixed expenses (empty = none), clear: true = take the budget off }
    A container that waits, or is sent and not started, can be set; its trip, when it has one, takes the new figures. */
 function boardShipBudget(token, p) {
   var who = needOffice_(token, "budget");
-  if (!shipBudgetOn_()) throw new Error("The trip budget on Shipments is turned off (SHIP_BUDGET_ON in Code.gs).");
-  if (SHIP_BUDGET_PREFILL) throw new Error("The trip budget comes from the rate matrix, so it is not set on Shipments. Dispatch adds more with Send budget (SHIP_BUDGET_PREFILL in Code.gs).");
+  if (!shipBudgetOn_()) throw new Error("The trip budget on Booking is turned off (SHIP_BUDGET_ON in Code.gs).");
+  if (SHIP_BUDGET_PREFILL) throw new Error("The trip budget comes from the rate matrix, so it is not set on Booking. Dispatch adds more with Send budget (SHIP_BUDGET_PREFILL in Code.gs).");
   p = p || {};
   var seen = {}, ids = (Array.isArray(p.ids) ? p.ids : [p.id]).map(function(x) { return clean_(x); }).filter(function(id) { if (!id || seen[id]) return false; seen[id] = true; return true; }), clear = p.clear === true;
   if (!ids.length) throw new Error("Choose the container.");
@@ -14881,8 +14889,8 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]) });
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
     var og = outOf_(x.containerNo), bk = shipBooking_(x);
-    if (og) { out[out.length - 1].daysStored = og.days; out[out.length - 1].booking = og.booking; }
-    if (bk) out[out.length - 1].booking = bk;      // update 87: the booking typed on Shipments comes first
+    if (og) { out[out.length - 1].daysStored = og.days; out[out.length - 1].booking = og.booking; out[out.length - 1].bookingMs = og.ms || 0; }
+    if (bk) { out[out.length - 1].booking = bk; out[out.length - 1].bookingMs = x.bookingAt.getTime(); }      // update 87: the booking typed on Booking comes first
   });
   out.sort(function(a, b) { return (a.lctMs || a.storageMs || 9e15) - (b.lctMs || b.storageMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
   return { n: out.length, list: out.slice(0, SHIP_MAX_ROWS) };
@@ -14897,7 +14905,7 @@ function dispatchCargo_(d, ships) {
   if (!nos.length) nos = [""];
   return nos.map(function(no) {
     var x = no ? (ships || []).filter(function(q) { return q.containerNo === no; })[0] : null, og = no ? outOf_(no) : null;
-    var bk = x ? shipBooking_(x) : "";      // update 87: the booking typed on Shipments comes first
+    var bk = x ? shipBooking_(x) : "";      // update 87: the booking typed on Booking comes first
     var more = function(c) { if (og) { c.days = og.days; c.booking = og.booking; } if (bk) c.booking = bk; return c; };      // what the Outgoing tab of the Movements sheet says
     if (!x) return more({ containerNo: no, size: d.size, kind: empty ? "EMPTY" : "LOADED", line: d.shippingLine || "", source: "" });
     return more({ containerNo: no, size: x.size || d.size, kind: x.kind, line: x.line || d.shippingLine || "", source: x.source,
@@ -14953,7 +14961,7 @@ function shipLink_(taken, dispatchId) {
 /* The office's Incoming sheet (a Google Sheet of its own)             */
 /* It lists the loaded containers that wait at the port. The portal    */
 /* reads it into the SHIPMENTS tab (source INCOMING), so that the      */
-/* Shipments screen and the Dispatch form offer them, and writes what  */
+/* Booking screen and the Dispatch form offer them, and writes what  */
 /* happens to each container back into the sheet.                      */
 /* ------------------------------------------------------------------ */
 var INCOMING_STATE_KEY = "2c_incoming_state_v1";
@@ -15385,7 +15393,7 @@ function incomingNote_(s) {
   if (s.bl) out.push("BL " + s.bl);
   return out.join(" · ");
 }
-// The button "Read the sheet now" of the Shipments screen
+// The button "Read the sheet now" of the Booking screen
 function boardIncomingSync(token) {
   var who = needOffice_(token, "dispatch");
   if (!incomingOn_()) throw new Error("The Incoming sheet is switched off (INCOMING_ON and INCOMING_SHEET_ID in Code.gs).");
@@ -15445,14 +15453,14 @@ function boardYardReport(token) {
 }
 
 
-/* ---- the Shipments screen of the board ---- */
+/* ---- the Booking screen of the board ---- */
 // update 84: the tabs read once in this request (readOnce_)
 function boardShipments() { var a = arguments; return readOnce_(function() { return boardShipmentsRo_.apply(null, a); }); }
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
   if (!canD && !canB) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
-  if (!SHIPMENTS_ON) throw new Error("The Shipments screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
@@ -15472,7 +15480,7 @@ function boardShipmentsRo_(token) {
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
-    if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Shipments comes first; the form opens with its day and time
+    if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Booking comes first; the form opens with its day and time
       base.bookingTab = base.booking || ""; base.booking = shipBooking_(s); base.bookingTyped = true; base.bookingBy = s.bookingBy;
       base.bookingDay = fmt_(s.bookingAt, "yyyy-MM-dd"); base.bookingTime = fmt_(s.bookingAt, "HH:mm") === "00:00" ? "" : fmt_(s.bookingAt, "HH:mm");
     }
@@ -15527,7 +15535,7 @@ function boardShipmentsRo_(token) {
 // with an empty sheet still says "none of that kind is available now". sync: take off the unassigned rows that are no longer in the file.
 function boardShipmentsUpload(token, p) {
   var who = needOffice_(token, "dispatch");
-  if (!SHIPMENTS_ON) throw new Error("The Shipments screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   p = p || {};
   var rows = Array.isArray(p.rows) ? p.rows : [], kinds = {}, seen = {}, good = [], skipped = [];
   (Array.isArray(p.kinds) ? p.kinds : []).forEach(function(k) { k = up_(k); if (k === "EMPTY" || k === "LOADED") kinds[k] = true; });
@@ -15591,14 +15599,14 @@ function boardShipmentsUpload(token, p) {
   logBoard_(who, "SHIPMENTS UPLOADED", (file || "a file") + " · " + res.added + " added" + (res.kept ? ", " + res.kept + " kept" : "") + (res.gone ? ", " + res.gone + " taken off" : "") + (skipped.length ? ", " + skipped.length + " skipped" : ""));
   return res;
 }
-// Not on the board since 2026-12-05: the Shipments screen only lists what is available, and the dispatcher assigns on the Dispatch form
+// Not on the board since 2026-12-05: the Booking screen only lists what is available, and the dispatcher assigns on the Dispatch form
 // (dispatchCreate_ takes the rows). Kept so that a list of shipments can still be assigned in one call.
 // picks: [{ id, plate, port, trip }]. The plate decides the driver (TRUCK ASSIGN). Each shipment becomes a dispatch.
 // opts.pair (on unless false): two 20-foot empties for the same place on the same tractor go as one 2 × 20 trip.
 // opts.double (on unless false): an empty going out and a loaded coming in on the same tractor go as one double transaction.
 function boardShipmentsAssign(token, picks, opts) {
   var who = needOffice_(token, "dispatch");
-  if (!SHIPMENTS_ON) throw new Error("The Shipments screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   picks = (Array.isArray(picks) ? picks : []).filter(function(x) { return x && clean_(x.id) && clean_(x.plate); });
   if (!picks.length) throw new Error("Choose a plate for at least one shipment.");
   if (picks.length > 40) throw new Error("Assign up to 40 shipments at a time.");
@@ -16280,10 +16288,15 @@ function outBooking_(day, time) {
   if (d && t) return fmt_(new Date(+d[1], +d[2] - 1, +d[3], +t[1], +t[2]), "MMM d, h:mm a");
   return [d ? fmt_(new Date(+d[1], +d[2] - 1, +d[3], 12), "MMM d") : clean_(day), t ? fmt_(new Date(2000, 0, 1, +t[1], +t[2]), "h:mm a") : clean_(time)].filter(Boolean).join(", ");
 }
-// What the tab says about a container → { row, days, booking } or null when the tab does not list it. days "" and booking "" = none typed.
+// update 96: the time of a booking of the Outgoing tab, to put the bookings in order (Assign driver on Planner); a day with no time counts as its midnight, 0 = no day
+function outBookingMs_(day, time) {
+  var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || ""), t = /^(\d{2}):(\d{2})$/.exec(time || "");
+  return d ? new Date(+d[1], +d[2] - 1, +d[3], t ? +t[1] : 0, t ? +t[2] : 0).getTime() : 0;
+}
+// What the tab says about a container → { row, days, booking, ms } or null when the tab does not list it. days "" and booking "" = none typed.
 function outOf_(no) {
   var k = normKey_(no), o = k ? moveOutData_() : null, v = o && o.by ? o.by[k] : null;
-  return v ? { row: v[0], days: v[1], booking: outBooking_(v[2], v[3]) } : null;
+  return v ? { row: v[0], days: v[1], booking: outBooking_(v[2], v[3]), ms: outBookingMs_(v[2], v[3]) } : null;
 }
 // For a screen of the board → null (no tab is to be read) or { tab, found, url, n, head, days, booking, miss, twice, more, error }.
 // days, booking: the tab has that column, so a container without one can say so.

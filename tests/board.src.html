@@ -921,6 +921,12 @@
     .pl-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
     .pl-tabs button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
     .pl-tabs button.on { background:#b91c1c; color:#fff; border-color:#b91c1c; }
+    /* update 96: Assign driver on Planner */
+    .pa-tbl td { vertical-align:top; }
+    .pa-tbl .pa-bk { font-weight:700; white-space:nowrap; }
+    .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
+    .pa-pick { display:flex; flex-direction:column; gap:6px; }
+    .pa-go { display:flex; gap:6px; align-items:center; }
     /* Budget planning (update 76) */
     #bpTabs i { font-style:normal; font-weight:800; margin-left:2px; }
     .bp-top { flex-wrap:wrap; align-items:flex-start; }
@@ -1023,10 +1029,10 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Chassis</b><small>Where each trailer chassis is, and on which tractor</small></span></button>
-      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planning</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
+      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
-      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Shipments</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
+      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
       <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
       <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
@@ -2375,7 +2381,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 95;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 96;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3204,13 +3210,13 @@ function dpLockFields() {
 }
 // The incoming container of a double transaction: the loaded ones at the chosen source (one with no port on the list can be at any)
 function dpDblItems(all) { var src = $("dpDblSrc").value; return dpShipIncoming(all).filter(function(x) { return !src || !x.pickup || samePlace(x.pickup, src); }); }
-// Is the Container no. field a dropdown of the yard report and the Incoming sheet? For the three transactions, when the Shipments screen is on.
+// Is the Container no. field a dropdown of the yard report and the Incoming sheet? For the three transactions, when the Booking screen is on.
 function dpComboOn() { var tx = dpTx(); return !!(B.data.ship && B.data.ship.on) && (tx === "IN" || tx === "OUT" || tx === "DOUBLE"); }
 // What the Container no. field lists: the containers of the transaction, for the destination or the source chosen in step 4
 function dpBudOn() { return !!(B.data && B.data.ship && B.data.ship.budgetOn); }
 // A container of Shipments that cannot be assigned yet: its trip budget is not set (SHIP_BUDGET_REQUIRED)
 function dpNoBudget(x) { return dpBudOn() && !!B.data.ship.budgetRequired && !!x && !budSet(x); }
-function dpBudStop(x) { toast(x.containerNo + " has no trip budget yet. It is set on Shipments (Set budget); a container is assigned once it is tagged BUDGETED."); }
+function dpBudStop(x) { toast(x.containerNo + " has no trip budget yet. It is set on Booking (Set budget); a container is assigned once it is tagged BUDGETED."); }
 function dpShipAll(all) {
   var t = dpTrip();
   if (t.tx === "IN") return dpShipIncoming(all).filter(function(x) { return !t.pickup || !x.pickup || samePlace(x.pickup, t.pickup); });
@@ -3234,7 +3240,7 @@ function dpSrcRows() {
   return { rows: out, none: none, other: other, total: list.length, nob: dpShipIncoming(true).length - list.length };
 }
 function dpPlaceFill(sel, sum, data, what, kind) {
-  var el = $(sel), keep = el.value, counts = !!(B.data.ship && B.data.ship.on);      // with the Shipments screen off there is nothing to count
+  var el = $(sel), keep = el.value, counts = !!(B.data.ship && B.data.ship.on);      // with the Booking screen off there is nothing to count
   el.innerHTML = '<option value="">Choose the ' + what + '…</option>' + data.rows.map(function(d) {
     return '<option value="' + esc(d.name) + '">' + esc(d.name) + (!counts ? '' : ' · ' + (d.n ? d.n + (d.n === 1 ? ' container' : ' containers') : 'none waiting')) + '</option>'; }).join("");
   if (data.rows.some(function(d) { return d.name === keep; })) el.value = keep;
@@ -3247,7 +3253,7 @@ function dpPlaceFill(sel, sum, data, what, kind) {
       : '<span class="muted dp-none">No ' + kind + ' waits on the list now. Type the container number, or leave it to the driver.</span>' + dpNobText(data.nob));
 }
 // the containers left out because their trip budget is not set (update 68)
-function dpNobText(n) { return n > 0 ? '<span class="muted dp-none dp-nob">' + n + ' without a trip budget ' + (n === 1 ? 'is' : 'are') + ' not counted: set it on Shipments (Set budget)</span>' : ''; }
+function dpNobText(n) { return n > 0 ? '<span class="muted dp-none dp-nob">' + n + ' without a trip budget ' + (n === 1 ? 'is' : 'are') + ' not counted: set it on Booking (Set budget)</span>' : ''; }
 function dpPlaces() {
   var src = dpSrcRows();
   dpPlaceFill("dpDest", "dpDestSum", dpDestRows(), "destination", "empty container");
@@ -3329,9 +3335,9 @@ function dpShipInfo() {
     (x.flow ? '<span class="kind">' + esc(x.flow) + '</span>' : '') + '<button type="button" id="dpShipClear">Clear</button></div><dl>' +
     row("Shipping line", x.line) + row("Trip", x.tripLabel) +
     (x.kind === "EMPTY" ? row("Return to", x.drop || x.dest) : row("Consignee", x.consignee) + row("Deliver to (client's warehouse)", x.dto) + row("Port", x.pickup)) +
-    (dpBudOn() && budPre() ? row("Trip budget", budOf(x) !== null ? peso(budOf(x)) + (budFix(x) > 0 ? " · fixed expenses " + peso(budFix(x)) : "") + (budSet(x) ? " · set on Shipments" : " · rate matrix") + ". Dispatch adds more with Send budget."
+    (dpBudOn() && budPre() ? row("Trip budget", budOf(x) !== null ? peso(budOf(x)) + (budFix(x) > 0 ? " · fixed expenses " + peso(budFix(x)) : "") + (budSet(x) ? " · set on Booking" : " · rate matrix") + ". Dispatch adds more with Send budget."
         : x.noRate ? "Not in the rate matrix: dispatch sends it with Send budget" : "From the rate matrix, once the trip is chosen") :
-     dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Shipments" : "")) : "") +
+     dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Booking" : "")) : "") +
     row("LCT", x.lct ? x.lct + (x.late ? " (expired)" : "") : "") + row("Days stored", hasVal(x.daysStored) ? String(x.daysStored) : "") + row("Booking date &amp; time", x.booking) + row("Client", x.client) +
     (dpInc(x) ? row("Storage validity", x.storage ? x.storage + dueTxt(x.storageDays, x.storageLate) : "") + row("Demurrage", x.demurrage ? x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate) : "") + row("Gatepass remarks", x.remarks) + row("Gate pass", x.gatepass ? x.gatepass + " · shown on the client's page" : "") +
       row("Broker", x.broker) + row("Item", x.item) + row("Weight", x.weight) + row("BL no.", x.bl) : "") + '</dl>';
@@ -3346,7 +3352,7 @@ function dpShipCount() {
   var t = dpTrip(), n = dpShipAll().length, inc = t.tx === "IN", place = inc ? t.pickup : t.drop;
   return n + (inc ? " loaded container" : " empty container") + (n === 1 ? "" : "s") + " on the list" + (place ? " for this " + (inc ? "source" : "destination") : "") + ".";
 }
-function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Shipments (Set budget)." : ""; }
+function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Booking (Set budget)." : ""; }
 // update 83: the clients of billing, then the clients and brokers of the Masterlist (Active rows)
 function dpClientList() {
   var d = B.data || {}, out = (d.clients || []).slice(), seen = {};
@@ -3372,7 +3378,7 @@ function dpShipNote() {
     : B.dpShipGone ? B.dpShipGone + " is no longer available: somebody else assigned it, or it was taken off the list."
     : !on ? "" : dpShipAll().length ? dpShipCount() + " Choose one, or type a number that is not on the list." + dpNobNote()
     : n ? "No container on the list fits this " + (dpTx() === "IN" ? "source" : "destination") + ". Type the container number, or leave it to the driver." + dpNobNote()
-    : "Nothing is available on the yard report now. Type the container number, or upload the report on the Shipments screen.";
+    : "Nothing is available on the yard report now. Type the container number, or upload the report on the Booking screen.";
 }
 // The board came again: a picked container somebody else took in the meantime is let go, and the lists are the new ones
 function dpShipOptions() {
@@ -3759,7 +3765,7 @@ function plNow(g) {
   if (!n) return "no update from this tractor yet";
   return n.running ? esc(n.status) + (n.tripLabel ? " · " + esc(n.tripLabel) : "") + (n.pickup || n.drop ? " · " + esc(n.pickup) + " → " + esc(n.drop) : "") : "no trip under way" + (n.status ? " (" + esc(n.status) + ")" : "");
 }
-// Where the form stands: on the Planning screen while one trip at a time is on, on the Dispatch screen when it is off
+// Where the form stands: on the Planner screen while one trip at a time is on, on the Dispatch screen when it is off
 function planLayout(on) {
   var card = $("dpFormCard"), slot = $("plFormSlot"), home = $("dpWrap");
   if (on && card.parentNode !== slot) slot.appendChild(card);
@@ -3778,14 +3784,69 @@ function planSaid(r, pl, driver) {
   return what + ": trip " + pl.pos + " of " + pl.of + " in the line of " + driver + ". The driver sees it " + (pl.pos > 1 ? "after the trip" + (pl.pos > 2 ? "s" : "") + " before it, " : "") + plWhen(pl.shows) + ".";
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): tabs above the plan
-var PLT = { tab: "plan" };
+// update 96 (MANU: "add subtab for assign driver, show trips with booking date and time then the trips with driver assigned show on different tab"):
+// Assign driver comes first and the screen opens on it; the plan per driver is the tab Driver assigned
+var PLT = { tab: "", pick: {}, port: {} };
 function plTabs(p) {
-  var h = p && p.hist, el = $("plTabs");
-  el.hidden = !h;
-  if (!h) { PLT.tab = "plan"; return; }
+  var h = p && p.hist, a = !!(p && p.assign), el = $("plTabs");
+  el.hidden = !h && !a;
+  if (!PLT.tab) PLT.tab = a ? "assign" : "plan";
+  if ((!a && PLT.tab === "assign") || (!h && /^(started|done|cancelled)$/.test(PLT.tab))) PLT.tab = "plan";
+  if (el.hidden) return;
   var n = 0; p.drivers.forEach(function(g) { n += g.items.length; });
-  el.innerHTML = [["plan", "Plan", n], ["started", "Status", h.started.length], ["done", "Done", h.done.length], ["cancelled", "Cancelled", h.cancelled.length]].map(function(t) {
+  var tabs = (a ? [["assign", "Assign driver", plAssignList().length]] : []).concat([["plan", a ? "Driver assigned" : "Plan", n]]);
+  if (h) tabs = tabs.concat([["started", "Status", h.started.length], ["done", "Done", h.done.length], ["cancelled", "Cancelled", h.cancelled.length]]);
+  el.innerHTML = tabs.map(function(t) {
     return '<button type="button" data-plt="' + t[0] + '"' + (PLT.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + ' · ' + t[2] + '</button>'; }).join("");
+}
+// The containers waiting on the list that have a booking date & time, the earliest booking first (a booking with no time read as its day)
+function plAssignList() {
+  return dpShipList().filter(function(x) { return !!x.booking; }).slice().sort(function(a, b) {
+    return (a.bookingMs || 9e15) - (b.bookingMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
+}
+// The drivers for a container: those whose tractor does its kind of trip first, then the others
+function plAssignDrivers(x, keep) {
+  var d = B.data, works = d.options.work || {}, kind = x.work || "", inLine = {};
+  if (d.plan) d.plan.drivers.forEach(function(g) { inLine[String(g.driver).toUpperCase()] = g.items.length + g.cont.length; });
+  var opt = function(v) { var q = inLine[String(v.name).toUpperCase()] || 0; return '<option value="' + esc(v.name) + '"' + (v.name === keep ? ' selected' : '') + '>' + esc(v.name) + (v.plate ? ' · ' + esc(v.plate) : ' · no tractor') + (q ? ' · ' + q + ' planned' : '') + '</option>'; };
+  var mine = d.drivers.filter(function(v) { return kind && dpTruckWork(v) === kind; }), rest = d.drivers.filter(function(v) { return mine.indexOf(v) < 0; });
+  return '<option value="">Choose a driver…</option>' + (mine.length && works[kind] ? '<optgroup label="With a ' + esc(works[kind].label) + ' tractor">' + mine.map(opt).join("") + '</optgroup>' + (rest.length ? '<optgroup label="Other drivers">' + rest.map(opt).join("") + '</optgroup>' : '')
+    : d.drivers.map(opt).join(""));
+}
+function plAssign(p) {
+  var list = plAssignList(), ok = can("dispatch"), all = dpShipList().length, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
+  $("plRule").textContent = "Containers waiting for a tractor that have a booking date and time, the earliest booking first. Pick the driver and press Assign: the trip joins that driver's line and moves to the tab Driver assigned." +
+    (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
+  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Trip</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
+    var nob = dpNoBudget(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? "Choose its trip with the Plan a trip form." : nob ? "No trip budget yet: set it on Booking first." : "";
+    return '<tr data-ship="' + esc(x.id) + '"><td class="pa-bk">' + esc(x.booking) + (x.lct ? '<div class="muted">LCT ' + esc(x.lct) + (x.late ? ' (expired)' : '') + '</div>' : '') + '</td>' +
+      '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div></td>' +
+      '<td><b>' + esc(x.tripLabel || "—") + '</b>' + (x.tripType ? kindTag({ work: x.work, workLabel: (B.data.options.work[x.work] || {}).label }) : '') +
+        '<div class="muted">' + esc(x.pickup || (needPort ? "Port" : "")) + (x.drop ? ' → ' + esc(x.drop) : '') + '</div></td>' +
+      '<td>' + esc(x.line || "—") + (x.client ? '<div class="muted">' + esc(x.client) + '</div>' : '') + '</td>' +
+      '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
+        '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
+        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "") + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div></div>') + '</td></tr>';
+  }).join("") + '</table></div>'
+    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking, or plan the trip with the form." : "No container waits for a tractor now.") + '</div>';
+}
+// Assign: the same trip the Plan a trip form makes for a container picked from the list
+async function plAssignGo(b) {
+  var tr = b.closest("tr[data-ship]"), id = tr ? tr.getAttribute("data-ship") : "", x = dpShipOf(id);
+  if (!x || b.disabled) return;
+  var drv = tr.querySelector('select[data-pa="driver"]').value, ps = tr.querySelector('select[data-pa="port"]'), port = ps ? ps.value : x.pickup;
+  if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
+  if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
+  var p = { driver: drv, work: x.work, tripType: x.tripType, pickup: port, drop: x.drop, drop2: "", containerNo: x.containerNo, containerNo2: "",
+    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", notes: "", client: x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id };
+  b.disabled = true;
+  try {
+    var r = await call("boardCreateDispatch", B.token, p), pl = r.plan && r.plan.on ? r.plan : null;
+    delete PLT.pick[id]; delete PLT.port[id];
+    toast(r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : "")), !!r.warning);
+    await load(false); if (!typing("dpFormCard")) dpShipOptions();
+    if (SP.data) loadShip(true);
+  } catch (e) { fail(e); b.disabled = false; if (/available shipments|Refresh the board/.test(e.message)) load(false); }
 }
 function plHist(p) {
   var h = p.hist, k = PLT.tab, list = h[k] || [];
@@ -3812,6 +3873,7 @@ function renderPlan() {
   p.drivers.forEach(function(g) { trips += g.items.length + g.cont.length; seen += g.cont.length + g.items.filter(function(x) { return x.shown; }).length; });
   $("plRule").textContent = plRule(p.shows) + " Set the order of a driver's trips with ▲ and ▼.";
   $("plCount").textContent = p.drivers.length ? p.drivers.length + " driver" + (p.drivers.length === 1 ? "" : "s") + " · " + trips + " trip" + (trips === 1 ? "" : "s") + " planned" : "";
+  if (PLT.tab === "assign" && p.assign) plAssign(p); else
   if (PLT.tab !== "plan" && p.hist) plHist(p); else
   $("planList").innerHTML = p.drivers.length ? p.drivers.map(function(g) {
     var n = g.items.length;
@@ -3838,7 +3900,7 @@ function renderPlan() {
       }).join("") + '</ol></div>';
   }).join("") : '<div class="empty">No trip is planned. Plan the trips of the day with the form: each driver gets them one at a time, in the order shown here.</div>';
   // Dispatch: what each driver sees now
-  $("dqRule").textContent = plRule(p.shows) + (ok ? " “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planning screen." : "");
+  $("dqRule").textContent = plRule(p.shows) + (ok ? " “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planner screen." : "");
   $("dqCount").textContent = p.drivers.length ? seen + " shown · " + (trips - seen) + " waiting" : "";
   $("dqList").innerHTML = p.drivers.length ? '<table><tr><th>Driver</th><th>Now</th><th>On the driver\'s phone</th><th>Waiting in line</th><th></th></tr>' + p.drivers.map(function(g) {
     var see = g.cont.concat(g.items.filter(function(x) { return x.shown; })), wait = g.items.filter(function(x) { return !x.shown; }), next = wait[0];
@@ -3851,7 +3913,7 @@ function renderPlan() {
         }).join("") : '<span class="pill off">NO NEW TRIP</span><div class="muted">The next one shows ' + plWhen(p.shows) + '</div>') + '</td>' +
       '<td>' + (wait.length ? '<b>' + wait.length + '</b> trip' + (wait.length === 1 ? '' : 's') + '<div class="muted">Next: ' + esc(plName(next)) + ' · ' + plRoute(next) + '</div>' : '<span class="muted">None</span>') + '</td>' +
       '<td>' + (ok && next && !see.length ? '<button class="btn sm" data-pl="now">Show the next trip now</button>' : '') + '</td></tr>';
-  }).join("") + '</table>' : '<div class="empty">No trip waits for a driver.' + (ok ? ' Plan the trips of the day on the Planning screen.' : '') + '</div>';
+  }).join("") + '</table>' : '<div class="empty">No trip waits for a driver.' + (ok ? ' Plan the trips of the day on the Planner screen.' : '') + '</div>';
 }
 // A button of the plan: one place earlier or later, show to the driver now, cancel
 async function planAct(b) {
@@ -3865,7 +3927,16 @@ async function planAct(b) {
     if (how === "cancel") { if (!typing("dpFormCard")) dpShipOptions(); if (SP.data) loadShip(true); }
   } catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
 }
-$("planList").onclick = $("dqList").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
+$("planList").onclick = $("dqList").onclick = function(e) {
+  var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
+  if (a) { plAssignGo(a); return; }
+  var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
+// what is picked on a row of Assign driver stays when the board repaints
+$("planList").addEventListener("change", function(e) {
+  var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null; if (!tr) return;
+  var id = tr.getAttribute("data-ship"), k = s.getAttribute("data-pa");
+  if (k === "driver") PLT.pick[id] = s.value; else if (k === "port") PLT.port[id] = s.value;
+});
 
 /* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */
 // MANU: "add pop-up notification if driver informs that budget is not received, lock the system until dispatch confirms that budget is sent";
@@ -4332,7 +4403,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
         : 'This pick-up follows the return to ' + esc(c.combo.returnDest) + '. One rate for the two: <b>' + esc(peso(c.combo.budget)) + '</b>.') +
       ' Sent for the return: <b>' + esc(peso(c.combo.sentReturn)) + '</b>.' +
       (c.combo.left > 0 ? ' Still to send: <b>' + esc(peso(c.combo.left)) + '</b>.' : ' Nothing more to send for this pick-up.')
-    : !c.trip ? "" : c.budget > 0 ? (c.set ? 'Budget set on Shipments for this trip' + (c.set.fixed > 0 ? ' (' + esc(peso(c.set.fixed)) + ' of it fixed expenses)' : '') + ': '
+    : !c.trip ? "" : c.budget > 0 ? (c.set ? 'Budget set on Booking for this trip' + (c.set.fixed > 0 ? ' (' + esc(peso(c.set.fixed)) + ' of it fixed expenses)' : '') + ': '
         : c.after20 ? 'Budget of a pickup right after a 2 × 20 return: ' : c.two20 ? 'Budget of this 2 × 20ft movement: ' : 'Budget of this movement: ') + '<b>' + esc(peso(c.budget)) + '</b>.'
     : 'No ' + (c.two20 ? '2 × 20ft ' : '') + 'movement on the Rates screen has a budget for this trip, so type the amount.';
   if (c.trip && c.sent > 0) note += ' Already sent for this trip: <b>' + esc(peso(c.sent)) + '</b>.' + (c.budget > 0 && !left ? ' The budget of this movement is fully sent.' : '');
@@ -4344,7 +4415,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
   var onTop = !!(B.data && B.data.options && B.data.options.onTop), fh = B.data && B.data.options ? Number(B.data.options.followsHours) || 0 : 0;
   // NEW_BUDGET_ON_TOP: the budget of the trip is asked from the driver at its start; what is sent here is a new budget released on top of it, so nothing is proposed
   var first = onTop ? 0 : dbl ? leftOf(dbl.budget) : left;
-  // BUDGET_BY_CONTAINER: the container is chosen: a trip of the driver, a container that waits on Shipments, or none yet
+  // BUDGET_BY_CONTAINER: the container is chosen: a trip of the driver, a container that waits on Booking, or none yet
   var tripText = function(x) { return String(x.label).replace(/^Trip waiting for the driver: /, "Waiting: ").replace(/^Running trip: /, "Running: ").replace(/^Not sent yet: /, ""); };
   var contSel = function() {
     var opt = function(x) { return '<option value="' + esc(x.trip) + '"' + (x.trip === c.trip ? ' selected' : '') + '>' + esc(tripText(x)) + '</option>'; };
@@ -4353,7 +4424,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
     return '<label for="sbTripSel">Container this budget is for</label>' + (ships.length > 8 ? '<input id="sbTripQ" placeholder="Search a container no." autocomplete="off">' : '') +
       '<select id="sbTripSel">' + (c.ask ? '<option value="" selected disabled>Choose the container</option>' : '') +
       (mine.length ? '<optgroup label="Trips of this driver">' + mine.map(opt).join("") + '</optgroup>' : '') +
-      (ships.length ? '<optgroup label="On Shipments, not sent yet">' + ships.map(opt).join("") + '</optgroup>' : '') +
+      (ships.length ? '<optgroup label="On Booking, not sent yet">' + ships.map(opt).join("") + '</optgroup>' : '') +
       '<option value="NONE"' + (!c.trip && !c.ask ? ' selected' : '') + '>No container yet</option></select>' +
       (c.route ? '<span>' + esc(c.route) + '</span>' : '') +
       (cont ? '<span id="sbContNote">This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver' + (c.contDays ? ' within ' + c.contDays + ' days' : '') + '.</span>'
@@ -4422,9 +4493,9 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
     SB.readMsg = msg; if ($("sbReadMsg") && SB.how === "GCASH") $("sbReadMsg").textContent = msg;
   };
   if ($("sbTripSel")) $("sbTripSel").onchange = function() { sendBudget(name, this.value); };       // another trip: its own budget and what was sent for it
-  if ($("sbTripQ")) $("sbTripQ").oninput = function() {      // a long list of containers on Shipments: only those with the typed characters
+  if ($("sbTripQ")) $("sbTripQ").oninput = function() {      // a long list of containers on Booking: only those with the typed characters
     var q = this.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    Array.prototype.forEach.call($("sbTripSel").querySelectorAll('optgroup[label^="On Shipments"] option'), function(o) { o.hidden = !!q && o.textContent.replace(/[^A-Za-z0-9]/g, "").toUpperCase().indexOf(q) < 0; });
+    Array.prototype.forEach.call($("sbTripSel").querySelectorAll('optgroup[label^="On Booking"] option'), function(o) { o.hidden = !!q && o.textContent.replace(/[^A-Za-z0-9]/g, "").toUpperCase().indexOf(q) < 0; });
   };
   if ($("sbRate")) $("sbRate").onchange = function() {      // the return on its own, or one amount for the return with its pick-up loaded
     var x = this.value === "" ? null : combos[Number(this.value)], l = leftOf(x ? x.budget : c.budget);
@@ -6675,8 +6746,8 @@ function renderBplan() {
 }
 // Step 1 and 2: the containers, and the request to Finance
 function bpConts(d) {
-  if (!d.containers.length) return '<div class="empty">No container waits with a trip budget. A container is listed here when the rate matrix gives its movement a trip budget (Rates), or a budget is set on Shipments.</div>';
-  return '<p class="sub">Step 1: tick the containers. Each shows the trip budget the system gives it: the rate matrix of its movement, or the budget set on Shipments. Step 2: send them to Finance as one budget request.</p>' +
+  if (!d.containers.length) return '<div class="empty">No container waits with a trip budget. A container is listed here when the rate matrix gives its movement a trip budget (Rates), or a budget is set on Booking.</div>';
+  return '<p class="sub">Step 1: tick the containers. Each shows the trip budget the system gives it: the rate matrix of its movement, or the budget set on Booking. Step 2: send them to Finance as one budget request.</p>' +
     '<div class="bar"><input type="search" id="bpQ" placeholder="Search container, client, route" maxlength="60" style="max-width:280px" aria-label="Search the containers" value="' + esc(BP.q) + '">' +
     '<label class="chk"><input type="checkbox" id="bpAll"> Tick all shown</label><span class="grow"></span><span class="muted" id="bpSelSum"></span></div>' +
     '<div class="scroll" id="bpCList">' + bpConList(d) + '</div>' +
@@ -6694,7 +6765,7 @@ function bpConList(d) {
     return '<tr data-bpid="' + esc(x.id) + '"' + (x.req ? ' class="bp-in"' : '') + '><td class="ck">' + (x.req ? '' : '<input type="checkbox" data-bpc="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (BP.sel[x.id] ? ' checked' : '') + '>') + '</td>' +
       '<td><b>' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + "'" : "", x.line].filter(Boolean).join(" · ")) + '</div>' + (x.req ? '<div><span class="pill info">IN ' + esc(x.req) + '</span></div>' : '') + '</td>' +
       '<td>' + esc(x.trip) + '<div class="muted">' + esc(x.route) + '</div></td><td>' + esc(x.client || "—") + '</td><td>' + bpNow(x) + '</td>' +
-      '<td class="num">' + esc(peso(x.fixed)) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b><div class="muted">' + (x.from === "SET" ? "set on Shipments" : "rate matrix") + '</div></td></tr>';
+      '<td class="num">' + esc(peso(x.fixed)) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b><div class="muted">' + (x.from === "SET" ? "set on Booking" : "rate matrix") + '</div></td></tr>';
   }).join("") + '</table>';
 }
 function bpConSum() {
@@ -7432,7 +7503,7 @@ var US_GROUPS = ["OPERATION", "CONTAINER YARD", "FINANCE", "POD", "REPORTS", "SE
 function usScrPanel(u, sc) {
   var sel = US.scrSel;
   return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
-    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planning, Dispatch, Confirm trips, Shipments and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planner, Dispatch, Confirm trips, Booking and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
     '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
       var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
       return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {
@@ -8101,7 +8172,7 @@ Array.prototype.forEach.call($("spSeg").querySelectorAll("button"), function(b) 
 Array.prototype.forEach.call($("spBudSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.bud = b.getAttribute("data-b"); renderShip(); }; });
 /* The trip budget of a container (SHIP_BUDGET_ON): the tag, the amounts, who set them, and the button of who may set them */
 function budSet(x) { return !!x && x.budget !== "" && x.budget !== undefined && x.budget !== null; }
-// Update 70 (SHIP_BUDGET_PREFILL): the trip budget comes from the rate matrix and is not set on Shipments; dispatch adds more with Send budget
+// Update 70 (SHIP_BUDGET_PREFILL): the trip budget comes from the rate matrix and is not set on Booking; dispatch adds more with Send budget
 function budPre() { return !!(B.data && B.data.ship && B.data.ship.budgetPrefill); }
 function budOf(x) { return budSet(x) ? Number(x.budget) : x && x.plan ? Number(x.plan.budget) || 0 : null; }      // set before, else the rate matrix
 function budFix(x) { return budSet(x) ? Number(x.fixed) || 0 : x && x.plan ? Number(x.plan.fixed) || 0 : 0; }
@@ -8109,7 +8180,7 @@ function budCell(x, edit) {
   if (SP.data && SP.data.budget && SP.data.budget.prefill) {      // update 70: what the trip gets, nothing to set
     var b = budOf(x), f = budFix(x);
     return b !== null ? '<div class="sp-bamt"><b>' + esc(peso(b)) + '</b></div>' + (f > 0 ? '<div class="muted">fixed expenses ' + esc(peso(f)) + '</div>' : '') +
-        '<div class="muted sp-bsrc">' + (budSet(x) ? 'set on Shipments' + (x.budgetBy ? ' by ' + esc(x.budgetBy) : '') : 'rate matrix') + '</div>'
+        '<div class="muted sp-bsrc">' + (budSet(x) ? 'set on Booking' + (x.budgetBy ? ' by ' + esc(x.budgetBy) : '') : 'rate matrix') + '</div>'
       : x.noRate ? '<span class="pill warn sp-bud" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span>'
       : x.state === "AVAILABLE" ? '<span class="muted sp-bsrc">rate matrix, once the trip is chosen on Dispatch</span>' : '<span class="muted">—</span>';
   }
@@ -8132,7 +8203,7 @@ function shipBookForm(x) {
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
     '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
-      : 'It shows on Shipments, on the Dispatch form and with the dispatched trip.') + '</p>' +
+      : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + '</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="bkMsg"></span>' + (typed ? '<button class="btn sm plain" id="bkOff">Take the booking off</button>' : '') + '<button class="btn" id="bkSave">' + (typed ? 'Save the change' : 'Save') + '</button></div>');
   var send = async function(b, p) {
     b.disabled = true; el.querySelector("#bkMsg").textContent = "Saving…";
@@ -8348,7 +8419,7 @@ function renderRates() {
   if (!typing("rtHsTable")) { $("rtHsRet").value = hv(hq.ret); $("rtHsPickup").value = hv(hq.pickup); $("rtHs20").value = hv(hq.two20); $("rtLeg2").value = hv(hp.leg2); hsEcho(); }
   $("rtLeg2Note").textContent = (hp.leg2 === null ? "Every Hustling leg is paid on its own: a pick-up right after a return pays what a pick-up loaded only pays."
     : "A return of an empty and the pick-up that follows it within " + hp.hours + " hours are one trip: that pick-up pays " + peso(hp.leg2) + "." +
-      " A double transaction the dispatcher assigns on Dispatch or on Shipments is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg.") +
+      " A double transaction the dispatcher assigns on Dispatch or on Booking is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg.") +
     " This table pays every Hustling trip, whatever its two places. Where an amount is left empty, the trip is paid the salary of its movement in the list above, else by the salary matrix below." +
     (d.budgetOn && hp.pickup20 ? " The pickup right after a 2 × 20 return has a budget of " + peso(hp.pickup20) + "." : "");
   // the movements of 2C's Hustling Program that the list does not have yet
@@ -9347,7 +9418,7 @@ function renderTrack() {
   $("ttCalc").hidden = !k.on;
   if (k.on) $("ttCalc").innerHTML = k.ok
     ? '<b>🧮 2C calculator</b> · ' + k.brokers + ' broker' + (k.brokers === 1 ? '' : 's') + ', ' + k.clients + ' client' + (k.clients === 1 ? '' : 's') + (k.at ? ' · read ' + esc(k.at) : '') +
-      '<div class="sub">A container with no broker on Shipments goes to the broker of its client in the calculator.' + (k.err ? ' ' + esc(k.err) : '') + '</div>' +
+      '<div class="sub">A container with no broker on Booking goes to the broker of its client in the calculator.' + (k.err ? ' ' + esc(k.err) : '') + '</div>' +
       (k.login ? '<div class="row" style="margin-top:6px"><div class="grow sub">' + (k.app ? 'Brokers sign in on 2C Broker' : 'Brokers sign in with their calculator email and password') + (k.url ? ': <b id="ttCalcUrl" style="overflow-wrap:anywhere">' + esc(k.url) + '</b>' : ' on the tracking page.') + '</div>' +
         (k.url ? '<button class="btn sm plain" id="ttCalcCopy">Copy</button>' : '') + '</div>' : '')
     : '<b>🧮 2C calculator</b><div class="sub">It could not be read: ' + esc(k.err || "no answer") + '. The brokers of the clients and the broker sign-in wait for it.</div>';

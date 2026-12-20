@@ -116,3 +116,5 @@ if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = fals
 //   __clientMail20  December 20: emails to the client when the entry is lodged and when the gate pass is released, and lodged containers on 2C Shipper
 //                (CLIENT_MAIL_ON, CLIENT_SEE_LODGED). The browser checks were written without them; servertest.js checks them.
 if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }
+//   __step96     update step 96 (December 20): Planner opens on the tab Assign driver (PLAN_ASSIGN_TAB). Older checks open it on the plan per driver.
+if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
