@@ -9678,7 +9678,7 @@ console.log('— December 18 (step 89): the live view of a container on the trac
   ok(v.ok && v.kind==='PICKUP' && v.moving===true && v.head==='The tractor is on the way' && v.to==='MICT' && v.toLL && Math.abs(v.toLL.lat-14.6085)<1e-6 && v.truck && Math.abs(v.truck.lat-14.62)<1e-6 && v.route===null && v.mins===0,
      'on the way to the pick-up: the tractor where the phone was, the pick-up from its map link on DESTINATIONS; no Maps service here, so no road and no minutes: '+JSON.stringify([v.head,v.to,v.toLL,v.truck]));
   ok(v.plate===plate.toUpperCase() && v.driver==='PEDRO SANTOS' && v.size==='40' && v.refresh===30 && v.heading>=0 && v.heading<360, 'the card: plate, driver, container size');
-  ok(!/₱|0917|GCASH/i.test(JSON.stringify(v)), 'no money and no driver phone number in the answer');
+  ok(!/₱|GCASH/i.test(JSON.stringify(v)) && !/0917/.test(JSON.stringify(Object.assign({}, v, { driverPhone: '' }))), 'no money in the answer, and the driver\'s number only as driverPhone (Call driver, update 89)');
   // a stand-in for the Maps service of Apps Script
   let asks=0; global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[14.62,120.97,14.615,120.965,14.61,120.96,14.6085,120.958],
     newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>{ asks++; return { routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1500 }, distance:{ value:5400 }, end_location:{ lat:14.6085, lng:120.958 } }] }] }; } }; return o; } };
@@ -9885,6 +9885,49 @@ console.log('— December 19 (step 89): trucking clients and CY clients');
   ok(html.indexOf('D.ctype')>0 && html.indexOf('data-s="k">CY bookings')>0, 'the 2C Shipper page shows the tabs of the type');
   CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
   CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
+}
+console.log('— December 19 (step 93): star reviews of the driver and of 2C; call the driver and the office');
+{ const K={ tr:TRACK_ON, lv:TRACK_LIVE, cp:CONTAINER_PHOTO_REQUIRED, rt:TRACK_ROUTE }; TRACK_ON=true; TRACK_LIVE=true; TRACK_ROUTE=false; CONTAINER_PHOTO_REQUIRED=false;
+  ok(REVIEW_ON===true && REVIEW_DAYS===14 && TRACK_CALL_DRIVER===true && APP_CHANGES.some(c=>c.v===93 && c.o.some(i=>/star/i.test(i))), 'delivered with star reviews and the Call driver button');
+  const t=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token, clr=()=>Object.keys(__cache).forEach(k=>{ if(/^track_|^2c_live_|^2c_route_/.test(k)) delete __cache[k]; });
+  boardClientSave(t,{name:'RATE FOODS INC.'}); boardClientSave(t,{name:'OTHER RATE CORP'});
+  const key=(boardClientTrack(hr,'RATE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1], key2=(boardClientTrack(hr,'OTHER RATE CORP','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+  let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  const plate=plateFor_('PEDRO SANTOS', master_()) || 'NBB 5678';
+  const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'RATE FOODS WAREHOUSE', containerNo:'TGHU8900027', size:'40', client:'RATE FOODS INC.'});
+  const rs=(st,i)=>recordStatus({token:tok, plate:plate, status:st, qid:'rv89'+i, lat:14.6, lon:120.97, dispatchId:dd.id, containerNo:'TGHU8900027', size:'40', sealNo:'SL89002', shippingLine:'MAERSK', receivedBy:'Ms. Receiver', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'});
+  ['At Empty Return','Container Dropped'].forEach((st,i)=>{ try { recordStatus({token:tok, plate:plate, status:st, qid:'rv89e'+i, lat:14.6, lon:120.97, emptyReturnTo:'NORTH DEPOT', receivedBy:'Depot', receiverPosition:'Checker', noPhotoReason:'test run'}); } catch(e) {} });      // the trip of the block before ends first
+  rs('On The Way Pickup',0); rs('At Pickup',1); rs('Container Out',2); rs('On The Way Drop',3); clr();
+  let it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it && !it.rid && it.lid, 'a container on its way cannot be rated yet');
+  const v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.driverPhone==='0917 000 0002' && v.driver, 'the live card can call the driver (the number in MANPOWER): '+v.driverPhone);
+  TRACK_CALL_DRIVER=false; delete __cache['2c_live_'+it.lid]; ok(trackLive(key,'','',it.lid).driverPhone==='', 'TRACK_CALL_DRIVER = false: the office only'); TRACK_CALL_DRIVER=true;
+  ok(trackPhone_("'0917 123 4567 / 0918 000 1111")==='0917 123 4567' && trackPhone_('call me')==='', 'a phone cell gives its first number');
+  rs('At Drop',4); rs('Unloading Start',5); rs('Unloading End',6); rs('On The Way Empty Return',7); rs('At Empty Return',8); rs('Container Dropped',9); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it && it.done && /^[a-f0-9]{16}$/.test(it.rid) && it.rev===null && !it.lid, 'a delivered container has Rate this delivery');
+  ok(trackData(key2).list.every(q=>q.rid!==it.rid) && trackReviewInfo(key2,'','',it.rid).ok===false, 'another client\'s link cannot open it');
+  throws(()=>trackReview(key2,'','',it.rid,{driver:5,company:5}), /can no longer be rated/, 'nor rate it');
+  throws(()=>trackReviewInfo('','bogus','shipper',it.rid), /Session expired/, 'no link and no sign-in: refused');
+  const inf=trackReviewInfo(key,'','',it.rid);
+  ok(inf.ok && /PEDRO/i.test(inf.driver) && inf.containerNo==='TGHU8900027' && inf.rev===null && 'face' in inf, 'the rating window shows the driver (name, photo) and the container');
+  throws(()=>trackReview(key,'','',it.rid,{driver:0,company:5}), /stars for the driver/, 'the driver needs 1 to 5 stars');
+  throws(()=>trackReview(key,'','',it.rid,{driver:4,company:9}), /stars for 2C/, 'and 2C');
+  const r=trackReview(key,'','',it.rid,{driver:5,company:4,text:'Fast and polite driver.'});
+  ok(r.ok && r.rev.d===5 && r.rev.c===4, 'the client rates: '+r.message);
+  const R=rows('REVIEWS'), last=R[R.length-1];
+  ok(R[0].join('|')===REVIEW_HEADERS.join('|') && last[3]==='TGHU8900027' && last[4]==='RATE FOODS INC.' && /PEDRO/i.test(last[5]) && last[7]===5 && last[8]===4 && last[9]==='Fast and polite driver.' && last[11]==='Tracking link', 'kept in the tab REVIEWS');
+  throws(()=>trackReview(key,'','',it.rid,{driver:1,company:1}), /rated already/, 'once per delivery');
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it.rev && it.rev.d===5 && it.rev.c===4 && trackReviewInfo(key,'','',it.rid).rev.text==='Fast and polite driver.', 'the page shows the rating given');
+  TRACK_SCREEN=true; const b=boardReviews(t);
+  ok(b.on && b.company.n>=1 && b.drivers.some(x=>/PEDRO/i.test(x.driver) && x.avg===5) && b.list[0].containerNo==='TGHU8900027', 'the board lists the reviews, 2C\'s average and each driver\'s');
+  throws(()=>boardReviews('bogus'), /./, 'the board reviews need a log-in'); TRACK_SCREEN=false;
+  const html=trackPage_(key);
+  ok(html.indexOf('trackReview(KEY')>0 && html.indexOf('.rv-go')>0 && html.indexOf('lvCallDrv')>0, 'the page has the rating and the Call driver button');
+  REVIEW_ON=false; clr(); ok(trackData(key).list.every(q=>!q.rid) && trackPage_(key).indexOf('trackReview(KEY')<0 && trackReviewInfo(key,'','',it.rid).ok===false, 'REVIEW_ON = false: no rating'); REVIEW_ON=true;
+  TRACK_ON=K.tr; TRACK_LIVE=K.lv; CONTAINER_PHOTO_REQUIRED=K.cp; TRACK_ROUTE=K.rt; clr();
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
