@@ -110,3 +110,6 @@ if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
 if (!window.__step95) { KEEP_SCREENS = false; KEEP_ON_PHONE = false; }
 // update 95: the ready answer of the board (BOARD_READY_SECS) is kept only on a page that sets __step95; older checks change the sheet behind the page and read again
 if (!window.__step95) { BOARD_READY_SECS = 0; }
+//   __step20dec  December 20: a broker's first sign-in with the calculator's password chooses a 2C Broker password (BROKER_FIRST_CHANGE), the Client tab
+//                of the Masterlist by broker with addresses and emails (MLIST_CLIENT_VIEW).
+if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = false; }

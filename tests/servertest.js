@@ -13,6 +13,7 @@ global.window=global;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+BROKER_FIRST_CHANGE=false;      // December 20: the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
@@ -9410,6 +9411,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
 { delete __cache['2c_office_roles_v1'];
   const U=tab('USERNAME'); [['hr1','test-pass-3','HR'],['disp83','test-pass-83','Dispatcher'],['sec83','test-pass-84','Security'],['adm83','test-pass-85','Admin']].forEach(a=>{ if(!U.rows.some(x=>x[0]===a[0])) U.rows.push([a[0],a[1],a[2],'','owner@example.com',a[0].toUpperCase(),'','']); });
   delete __cache['2c_office_roles_v1'];
+  ok(MLIST_EDIT_ON_BOARD===true, 'as delivered (December 19): the Masterlist is edited on the board'); MLIST_EDIT_ON_BOARD=false; MLIST_CLIENT_VIEW=false;      // the checks of update 83 below import again from the sheet (the December 20 checks at the end turn the client view on)
   ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD>=83 && APP_CHANGES.some(c=>c.v===83), 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
   const src=mlSample(); __props.MLIST_SHEET_ID='MLTEST'; delete __props.MLIST_META;
   const adm=officeLogin('adm83','test-pass-85'), hr=officeLogin('hr1','test-pass-3'), dp=officeLogin('disp83','test-pass-83'), sec=officeLogin('sec83','test-pass-84');
@@ -9466,6 +9468,77 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   __webCall=true; throws(()=>importMasterlist(), /editor only|Apps Script editor/, 'importMasterlist runs from the editor only'); __webCall=false;
   MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;
   ok(BOARD_SCREENS.some(s=>s[0]==='mlist' && s[2]==='SETUP') && uscrDefault_(permsFor_(['HR'],'x')).indexOf('mlist')>-1 && uscrDefault_(permsFor_(['SECURITY'],'x')).indexOf('mlist')<0, 'Users screen: Masterlist is a screen of SETUP, given to HR, not to Security');
+  // ---- December 19 (MANU: "masterlists are already uploaded, make the user edit on the system and not the spreadsheet")
+  MLIST_EDIT_ON_BOARD=true; { const m=mlistMeta_(); delete m.warned; __props.MLIST_META=JSON.stringify(m); }
+  tab('ML - Penalty').protection=null; tab('ML - Broker').protection=null;
+  let e19=boardMasterlist(adm.token,'broker');
+  ok(e19.can.imp===false && e19.srcUrl==='' && e19.onBoard===true && boardData(adm.token).mlist.imp===false, 'edited on the board: no Import again and no link to the Google Sheet, even for an Admin');
+  throws(()=>boardMasterlistImport(adm.token,'broker'), /edited on the board now/, 'Import again is refused by the server');
+  throws(()=>importMasterlist(), /edited on the board now/, 'importMasterlist in the editor refuses too (it would replace the changes made on the board)');
+  ok(tab('ML - Penalty').protection && tab('ML - Penalty').protection.warn===true && /Edit the Masterlist on the 2C Board/.test(tab('ML - Penalty').protection.desc) && tab('ML - Broker').protection.warn===true,
+     'each ML tab of DATABASE 2C warns whoever types in it in the spreadsheet to use the Masterlist screen (a warning only)');
+  const before=__opened.length; boardMasterlist(adm.token,'penalty'); ok(!__opened.slice(before).includes('MLTEST'), 'the Google Sheet is not opened any more');
+  e19=boardMasterlistSave(hr.token,{k:'broker',edits:[{r:2,c:4,v:'Active (checked)',old:tab('ML - Broker').getRange(2,4).getDisplayValues()[0][0]}]});
+  ok(e19.saved===1 && tab('ML - Broker').rows[1][3]==='Active (checked)', 'a change on the board is saved into the system as before (the warning does not stop the portal)');
+
+  // ---- December 20 (MANU: brokers first, then a broker's clients, then the client's details to edit, several addresses, the ones the client adds
+  //      on 2C Shipper too; brokers can be added; email addresses of a client; a first sign-in chooses a password)
+  MLIST_CLIENT_VIEW=true; CLIENT_TYPES=false;
+  const K20={wh:SHIPPER_WAREHOUSES,own:BROKER_OWN_PASSWORD,cl:CLIENT_LOGIN,tr:TRACK_ON,bl:BROKER_LOGIN,am:ACCT_MAIL_TEMP}; SHIPPER_WAREHOUSES=true; BROKER_OWN_PASSWORD=true; CLIENT_LOGIN=true; TRACK_ON=true; BROKER_LOGIN=true; ACCT_MAIL_TEMP=false;
+  let v=boardMasterlist(adm.token,'client');
+  ok(v.cv && v.cv.brokers.map(b=>b.code).join()==='TBR1,TBR2' && /^Test Broker One/.test(v.cv.brokers[0].name) && v.cv.cols.broker===1 && v.cv.cols.name===2 && v.cv.cols.code===3 && v.cv.cols.status===4,
+     'the Client tab answers the view by broker: the brokers of the Broker tab, and which column of the Client tab is which');
+  ok(v.cv.cols.email>0 && tab('ML - Client').rows[0][v.cv.cols.email-1]==='Email Addresses', 'a column Email Addresses is added at the end of the Client tab (the first opening by an editor)');
+  ok(v.cv.broker && v.cv.broker.k==='broker' && v.cv.broker.rows.length===2 && v.cv.broker.cols.code===2 && v.cv.broker.cols.name===3 && v.cv.broker.head[2]==='Broker SL Name',
+     'the Broker tab comes with it (rows, headings, columns) so a broker\'s details are edited and a broker added on the same view');
+  ok(v.tabs.some(t=>t.k==='client-addresses' && t.name==='Client Addresses') && !!tab('ML - Client Addresses') && tab('ML - Client Addresses').rows[0][0]==='ADDRESS ID', 'the addresses are a Masterlist tab of their own: ML - Client Addresses');
+  ok(/added and changed on the Client tab/.test(boardMasterlist(adm.token,'client-addresses').tab.ro||''), 'that tab is read only in the table (addresses are changed from a client, so 2C Shipper keeps the same list)');
+  throws(()=>boardMlAddrSave(dp.token,{client:'Test Client Alpha',address:'12 Test Street'}), /not change it/, 'a Dispatcher reads but does not add addresses');
+  v=boardMlAddrSave(adm.token,{client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Main WH',address:'12 Test Street, Valenzuela',contact:'Ana',phone:'0917 000 0000'});
+  const a1=v.cv.addrs.find(a=>a.id===v.savedAddr);
+  ok(a1 && a1.code==='TCA' && a1.broker==='TBR1' && a1.source==='Board' && a1.phone==='0917 000 0000', 'an address added on the board: in ML - Client Addresses with the client code and broker');
+  ok(whRows_().some(w=>w.id===a1.id && w.key===clientKey_('Test Client Alpha') && w.status==='ACTIVE' && w.name==='Main WH'), 'and a warehouse of the client on 2C Shipper (same id)');
+  v=boardMlAddrSave(adm.token,{id:a1.id,client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Main WH',address:'14 Test Street, Valenzuela'});
+  ok(v.cv.addrs.filter(a=>a.code==='TCA').length===1 && v.cv.addrs.find(a=>a.id===a1.id).address==='14 Test Street, Valenzuela' && whRows_().find(w=>w.id===a1.id).address==='14 Test Street, Valenzuela', 'a change is saved on both');
+  throws(()=>boardMlAddrSave(adm.token,{client:'Test Client Alpha',address:'x'}), /address/, 'an address is needed');
+  const L=boardClientLogin(adm.token,{action:'ADD',email:'alpha20@example.com',client:'Test Client Alpha'});
+  ok(brokerSignIn('alpha20@example.com',L.temp,'shipper').change==='CLIENT', 'a client\'s first sign-in asks for its own password (as since update 66)');
+  const ct=clientNewPassword('alpha20@example.com',L.temp,'AlphaPass#20').token;
+  ok(shipperWarehouses(ct).list.some(w=>w.name==='Main WH'), 'the client sees the address the office added in its Warehouses');
+  const w2=shipperSaveWarehouse(ct,{name:'Second WH',address:'34 Other Road, Caloocan',contact:'Ben'}).saved;
+  v=boardMasterlist(hr.token,'client');
+  const a2=v.cv.addrs.find(a=>a.id===w2);
+  ok(a2 && a2.code==='TCA' && a2.broker==='TBR1' && a2.client==='Test Client Alpha' && a2.source==='2C Shipper' && /2C Shipper/.test(a2.by), 'an address the client adds on 2C Shipper goes into the Masterlist, under its Client row');
+  shipperSaveWarehouse(ct,{id:w2,name:'Second WH',address:'36 Other Road, Caloocan'});
+  ok(boardMasterlist(hr.token,'client').cv.addrs.find(a=>a.id===w2).address==='36 Other Road, Caloocan', 'and so does a change');
+  shipperRemoveWarehouse(ct,w2);
+  ok(!boardMasterlist(hr.token,'client').cv.addrs.some(a=>a.id===w2), 'and a removal');
+  v=boardMlAddrRemove(adm.token,a1.id);
+  ok(!v.cv.addrs.some(a=>a.id===a1.id) && whRows_().find(w=>w.id===a1.id).status==='REMOVED' && !shipperWarehouses(ct).list.some(w=>w.id===a1.id), 'removed on the board: gone on 2C Shipper too');
+  ok(v.cv.logins['alpha20@example.com'] && v.cv.logins['alpha20@example.com'].first===false && v.cv.canLogin===true && boardMasterlist(dp.token,'client').cv.canLogin===false, 'the client details know which emails have a 2C Shipper log-in, and who may give one');
+  ok(mlEmails_('a@x.com, B@x.com\nc@x.com;a@x.com').join()==='a@x.com,b@x.com,c@x.com', 'several emails in the cell: one per line or separated by commas');
+  MLIST_CLIENT_VIEW=false; ok(boardMasterlist(adm.token,'client').cv===null, 'MLIST_CLIENT_VIEW = false: the plain table only'); MLIST_CLIENT_VIEW=true;
+  // a broker that signs in with the password it chose in the 2C calculator: the first time, it chooses a 2C Broker password
+  const K20c={on:CALC_ON,id:__props.CALC_SHEET_ID}, salt20='Kp7Lm2Pw9Xc4Vb20', CID20='CALCTESTBOOK0000000000001220';
+  __BOOKS[CID20]=new __SS([
+    new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],
+      ['BRK-M','Sample Broker M','Ma Sample','09170000020','5000','','broker.m@example.com','','','','','AM']]),
+    new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code']]),
+    new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+    new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By'],['broker.m@example.com','BRK-M',calcHash_('Mpass#2020',salt20),salt20,'','2026-12-01 10:00','','']])]);
+  Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+  CALC_ON=true; __props.CALC_SHEET_ID=CID20; propsStale_(); calcMemo_=null;
+  BROKER_FIRST_CHANGE=true;
+  const fb=brokerSignIn('broker.m@example.com','Mpass#2020','BROKER');
+  ok(fb.change==='BROKER1' && !fb.token, 'a broker\'s first sign-in with its calculator password asks for its own 2C Broker password (no session yet)');
+  throws(()=>brokerNewPassword('broker.m@example.com','Mpass#2020','Mpass#2020'), /new password/, 'not the same password again');
+  const nb=brokerNewPassword('broker.m@example.com','Mpass#2020','NewMpass#2020');
+  ok(nb.token && nb.kind==='BROKER', 'the chosen password is saved and the broker is signed in');
+  ok(brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').token && !brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').change, 'from then on that password signs in directly');
+  ok(/first sign-in on 2C Broker/.test(TRACK_ACCT_JS), 'the page says it is the first sign-in');
+  delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+  CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
+  BROKER_FIRST_CHANGE=false; SHIPPER_WAREHOUSES=K20.wh; BROKER_OWN_PASSWORD=K20.own; CLIENT_LOGIN=K20.cl; TRACK_ON=K20.tr; BROKER_LOGIN=K20.bl; ACCT_MAIL_TEMP=K20.am;
 }
 
 // ---- update 84: the driver app offline (doPost, the raw page) and each tab read once

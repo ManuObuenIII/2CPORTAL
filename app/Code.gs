@@ -1201,6 +1201,10 @@ function trackOtherApp_(as) {
    counts, for DLV_KEEP_DAYS). Its page also lists its containers on Shipments that have no trip yet. The office sees the address on
    Shipments and on the Dispatch form, and the driver on a delivery trip. It can be changed until the delivery has left the pick-up. */
 var BROKER_OWN_PASSWORD = true;           // false → as before update 73: the calculator's temporary password signs in with a reminder (BROKER_TEMP_OK)
+// MANU 2026-12-20: "when brokers and clients log-in for the first time, they will be asked to change their password". Clients, users of an account
+// and brokers on a temporary password already chose their own at the first sign-in; a broker that signed in with the password it chose in the
+// 2C calculator went in directly. true → that first sign-in also asks for a 2C Broker password (typed twice); after it, that password signs in.
+var BROKER_FIRST_CHANGE = true;
 var PW_CHANGE_EMAIL = true;               // an email to the owner after a password is chosen (without the password)
 var PORTAL_TEAM = true;                   // the Users tab of 2C Broker and 2C Shipper
 var PORTAL_TEAM_MAX = 20;                 // users a broker or a client may add
@@ -1338,11 +1342,12 @@ function brokerNewPassword(email, temp, pw) {
   if (!emailOk_(email)) throw new Error("Wrong email or password.");
   if (!TRACK_ON || !brokerLoginOn_() || !BROKER_OWN_PASSWORD) throw new Error("The broker sign-in is turned off. Ask 2C Crystal Trucking for your tracking link.");
   if (pw.length < 8 || pw.length > 100) throw new Error("Choose a password of at least 8 characters.");
-  if (pw === temp) throw new Error("Choose a password that is not the temporary one.");
+  if (pw === temp) throw new Error("Choose a new password, not the one you signed in with.");
   var cache = CacheService.getScriptCache(), fk = "2c_bfail_" + email, fails = Number(cache.get(fk) || 0);
   if (fails >= 6) throw new Error("Too many wrong tries. Try again in 15 minutes, or ask 2C Crystal Trucking.");
   var u = brokerUserOf_(email);
-  if (!u || brokerPwState_(u, temp) !== "TEMP") { cache.put(fk, String(fails + 1), 900); throw new Error("Wrong email or password."); }
+  var pst0 = u ? brokerPwState_(u, temp) : "";
+  if (!(pst0 === "TEMP" || (pst0 === "CALC" && BROKER_FIRST_CHANGE))) { cache.put(fk, String(fails + 1), 900); throw new Error("Wrong email or password."); }
   var b = calcBook_().brokers.filter(function(x) { return x.id === u.brokerId; })[0];
   if (!b) throw new Error("Your brokerage was not found in the 2C calculator. Ask 2C Crystal Trucking.");
   return withLock_(function() {
@@ -1481,6 +1486,7 @@ function shipperSaveWarehouse(token, w) {
       sh.appendRow([o.id, up_(s.name), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, s.email || s.name, now]);
     }
     try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
+    mlAddrFromShipper_(s.name, o, false);      // the Masterlist's Client Addresses (MLIST_CLIENT_VIEW)
     try { logBoard_(s.name, "WAREHOUSE", (edit ? "changed " : "added ") + o.name + ": " + o.address); } catch (e) {}
     var r = shipperWarehouses(token); r.saved = o.id; r.message = (edit ? "Saved: " : "Added: ") + o.name + "."; return r;
   });
@@ -1493,6 +1499,7 @@ function shipperRemoveWarehouse(token, id) {
     var sh = ownSheet_(WH_SHEET, WH_HEADERS);
     sh.getRange(hit.row, 9).setValue("REMOVED"); sh.getRange(hit.row, 12).setValue(new Date());
     try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
+    mlAddrFromShipper_(s.name, hit, true);
     try { logBoard_(s.name, "WAREHOUSE", "removed " + hit.name); } catch (e) {}
     var r = shipperWarehouses(token); r.message = hit.name + " is removed. Containers already set to it keep its address."; return r;
   });
@@ -5104,6 +5111,7 @@ function brokerSignIn(email, password, as) {
   var b = calcBook_().brokers.filter(function(x) { return x.id === u.brokerId; })[0];
   if (!b) throw new Error("Your brokerage was not found in the 2C calculator. Ask 2C Crystal Trucking.");
   if (pst === "TEMP") return { ok: true, change: "BROKER" };      // update 73: a temporary password: the page asks for a 2C Broker password, typed twice
+  if (pst === "CALC" && BROKER_FIRST_CHANGE && BROKER_OWN_PASSWORD) return { ok: true, change: "BROKER1" };      // December 20: the first sign-in with the calculator's password chooses a 2C Broker password too
   var tok = signedIn_({ id: b.id, name: b.name, kind: "BROKER", email: email });
   if (pst === "OWN") { try { var ob = bpwOf_(email); if (ob) ownSheet_(BPW_SHEET, BPW_HEADERS).getRange(ob.row, 11).setValue(new Date()); } catch (e) {} }
   try { logBoard_(b.name, "BROKER SIGN-IN", "Tracking page"); } catch (e) {}
@@ -7185,7 +7193,7 @@ var BS_CSS = ".bs-tiles{grid-template-columns:repeat(auto-fill,minmax(118px,1fr)
   ".bs-new .act{margin-top:10px}.act.sec:disabled{opacity:.5}.dt label.chk{display:flex;gap:8px;align-items:center;font-weight:400;color:#0f172a;font-size:14px;margin:0}.dt label.chk input{width:auto;margin:0}";
 
 var TRACK_ACCT_CSS = ".tmpn{background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.tabs button{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;color:#475569;box-shadow:0 2px 8px rgba(15,23,42,.06);cursor:pointer;white-space:nowrap}.tabs button.on{background:#d71920;color:#fff}.act{border:0;border-radius:10px;padding:9px 14px;background:#d71920;color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:10px}.pill.red{background:#fee2e2;color:#991b1b}.pill.sent{background:#e2e8f0;color:#334155}.amt{font-weight:800;font-size:17px;margin-top:6px}.stop{margin-top:8px;color:#991b1b;font-weight:600;font-size:13.5px}.okm{background:#ecfdf5;color:#065f46;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;overflow-wrap:anywhere}.h3{font-size:15px;margin:16px 0 8px}.hist{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(15,23,42,.06);overflow:hidden;margin-bottom:10px}.hist .hr{display:flex;gap:10px;padding:10px 14px;border-top:1px solid #f1f5f9;font-size:13.5px}.hist .hr:first-child{border-top:0}.hist .grow{flex:1;min-width:0;overflow-wrap:anywhere}.hist .m{font-weight:700;white-space:nowrap}.hist .m.plus{color:#065f46}.dt label{display:block;font-size:13px;color:#475569;margin:4px 0;font-weight:600}.dt .go{width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.dt .go:disabled{opacity:.6}.dt .er{color:#b91c1c;font-weight:600;margin-top:10px;min-height:1.2em;overflow-wrap:anywhere}.dt p.r{margin:6px 0 12px}.dt table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.dt td,.dt th{padding:6px 4px;border-top:1px solid #f1f5f9;text-align:left;vertical-align:top;overflow-wrap:anywhere}.dt td.n,.dt th.n{text-align:right;white-space:nowrap}#acct .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#acct .tile{min-width:0;overflow-wrap:anywhere}#acct .tile b{font-size:18px}";
-var TRACK_ACCT_JS = "var A=null,TAB=\"c\",AT=null,FL=\"\",CE=\"\",CP=\"\",CK=\"CLIENT\",PWM=\"\";\nfunction em(er,d){return String(er&&er.message||d).split(\"\\n\")[0].replace(/^.*?Error: /,\"\")}\nfunction peso(n){n=Number(n)||0;return(n<0?\"\u2212\":\"\")+\"\u20b1\"+Math.abs(n).toLocaleString(\"en-PH\",{minimumFractionDigits:2,maximumFractionDigits:2})}\n/* the first sign-in of a client: the password from 2C works once, to choose their own */\nfunction chg(e,p,k){CE=e;CP=p;CK=k===\"BROKER\"||k===\"TEAM\"?k:\"CLIENT\";$(\"sign\").hidden=true;$(\"chg\").hidden=false;$(\"cErr\").textContent=\"\";$(\"bN\").value=\"\";$(\"bN2\").value=\"\";var t=$(\"chgT\");if(t)t.textContent=CK===\"BROKER\"?\"You signed in with a temporary password. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"TEAM\"?\"The temporary password in your email works once. Choose your own, of at least 8 characters.\":\"The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.\";$(\"bN\").focus()}\nfunction setPw(){var a=$(\"bN\").value,b=$(\"bN2\").value;if(a.length<8){$(\"cErr\").textContent=\"Choose a password of at least 8 characters.\";return}\nif(a!==b){$(\"cErr\").textContent=\"The two passwords are not the same.\";return}\n$(\"bSet\").disabled=true;$(\"cErr\").textContent=\"Saving\u2026\";\ngoogle.script.run.withSuccessHandler(function(r){$(\"bSet\").disabled=false;$(\"bN\").value=\"\";$(\"bN2\").value=\"\";$(\"bP\").value=\"\";CP=\"\";TOK=r.token;try{localStorage.setItem(TK,TOK);localStorage.removeItem(\"2c_btemp\")}catch(x){}PWM=\"Your new password is saved.\"+(r.emailed?\" We sent you an email that it was changed.\":\"\");setTimeout(function(){PWM=\"\";pwNote()},20000);\n$(\"chg\").hidden=true;off(\"Reading your containers\u2026\");load()}).withFailureHandler(function(er){$(\"bSet\").disabled=false;$(\"cErr\").textContent=em(er,\"Could not save.\")})[CK===\"BROKER\"?\"brokerNewPassword\":CK===\"TEAM\"?\"teamNewPassword\":\"clientNewPassword\"](CE,CP,a)}\nif($(\"bSet\")){$(\"bSet\").onclick=setPw;$(\"bN2\").addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")setPw()})}\n/* a broker signed in: Containers, Billing, CY charges, E-wallet */\nvar _draw=draw;draw=function(){_draw();tmpNote();pwNote();acctShow()};\nfunction pwNote(){var n=$(\"pwOk\");if(!n)return;n.hidden=!PWM||!D||!D.ok;n.textContent=PWM}\nfunction tmpNote(){var n=$(\"tmpNote\");if(!n)return;var on=false;try{on=!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"&&localStorage.getItem(\"2c_btemp\")===\"1\"}catch(x){}n.hidden=!on}\nvar _sf=signForm;signForm=function(t){A=null;PWM=\"\";try{localStorage.removeItem(\"2c_btemp\")}catch(x){}if($(\"tmpNote\"))$(\"tmpNote\").hidden=true;TAB=\"c\";FL=\"\";if($(\"chg\"))$(\"chg\").hidden=true;if($(\"tabs\")){$(\"tabs\").hidden=true;$(\"acct\").hidden=true}_sf(t)};\nfunction isB(){return BA&&!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"}\nfunction acctShow(){var tb=$(\"tabs\");if(!tb)return;if(!isB()){tb.hidden=true;$(\"acct\").hidden=true;return}tb.hidden=false;\nArray.prototype.forEach.call(tb.querySelectorAll(\"button\"),function(b){var on=b.getAttribute(\"data-t\")===TAB;b.className=on?\"on\":\"\";b.setAttribute(\"aria-selected\",on?\"true\":\"false\")});\nif(!A||Date.now()-A._t>120000)loadAcct();\nif(TAB===\"c\"){$(\"acct\").hidden=true;return}\n$(\"tiles\").hidden=true;$(\"find\").hidden=true;$(\"list\").innerHTML=\"\";$(\"msg\").hidden=true;$(\"foot\").textContent=\"\";$(\"acct\").hidden=false;renderAcct()}\nfunction loadAcct(){if(AT)return;AT=1;google.script.run.withSuccessHandler(function(a){AT=null;A=a;A._t=Date.now();badge();if(TAB!==\"c\")renderAcct()})\n.withFailureHandler(function(e){AT=null;if(/Session expired/.test(em(e,\"\")))return;if(TAB!==\"c\"&&!A)$(\"acct\").innerHTML='<div class=\"msg\">'+esc(em(e,\"Your account could not be read just now.\"))+\"<\/div>\"}).brokerAccount(TOK)}\nfunction badge(){var b=document.querySelector('#tabs [data-t=\"b\"]'),y=document.querySelector('#tabs [data-t=\"y\"]');if(!A||!b)return;\nb.textContent=\"Billing\"+(A.billing&&A.billing.count?\" (\"+A.billing.count+\")\":\"\");y.textContent=\"CY charges\"+(A.cy&&A.cy.stopped?\" (!)\":\"\")}\nfunction tiles(x){return'<div class=\"tiles\">'+x.map(function(t){return'<div class=\"tile\"><b>'+t[0]+\"<\/b>\"+esc(t[1])+\"<\/div>\"}).join(\"\")+\"<\/div>\"}\nfunction renderAcct(){if(TAB===\"s\"&&window.shipView){window.shipView($(\"acct\"));return}if(TAB===\"u\"&&window.teamView){window.teamView($(\"acct\"));return}var a=A,h=\"\";if(!a){$(\"acct\").innerHTML='<div class=\"msg\">Reading your account\u2026<\/div>';return}\nif(FL)h+='<div class=\"okm\" role=\"status\">'+esc(FL)+\"<\/div>\";\nif(TAB===\"b\")h+=billHtml(a);else if(TAB===\"y\")h+=cyHtml(a);else h+=walletHtml(a);\nh+='<p class=\"foot\">Read '+esc(a.at)+\". The history goes back \"+a.days+\" days.<\/p>\";$(\"acct\").innerHTML=h}\nfunction billHtml(a){var b=a.billing;if(!b)return'<div class=\"msg\">Billing is not open on this page yet.<\/div>';\nvar h=tiles([[peso(b.unpaid),\"Balance to pay\"],[peso(b.overdue),\"Overdue\"],[esc(b.next||\"\u2014\"),\"Next due date\"]]);\nif(!b.list.length)h+='<div class=\"msg\">No statement of account yet.<\/div>';\nh+=b.list.map(function(x,i){var st=x.paid?[\"PAID\",\"s5\"]:x.sent?[\"PAYMENT SENT\",\"sent\"]:x.overdue?[\"OVERDUE\",\"red\"]:[\"TO PAY\",\"s0\"];\nreturn'<div class=\"c\"><div class=\"top\"><button type=\"button\" class=\"no\" data-st=\"'+esc(x.no)+'\" title=\"See the moves of this statement\">'+esc(x.no)+'<\/button><span class=\"pill '+st[1]+'\">'+st[0]+\"<\/span><\/div>\"+\n'<div class=\"amt\">'+peso(x.total)+'<\/div><div class=\"r\">'+esc(x.client)+\" \u00b7 \"+x.count+\" move\"+(x.count===1?\"\":\"s\")+(x.period?\" \u00b7 \"+esc(x.period):\"\")+\"<\/div>\"+\n'<div class=\"r\">'+(x.paid?\"Paid \"+esc(x.paidOn):\"Statement of \"+esc(x.date)+\" \u00b7 due \"+esc(x.due))+\"<\/div>\"+\n(x.sent?'<div class=\"r\">You sent '+peso(x.sent.amount)+\" on \"+esc(x.sent.at)+\" (ref \"+esc(x.sent.ref)+\"). 2C Crystal Trucking will confirm it.<\/div>\":\"\")+\n(!x.paid&&!x.sent?'<button type=\"button\" class=\"act\" data-pay=\"'+i+'\">Send proof of payment<\/button>':\"\")+\"<\/div>\"}).join(\"\");\nif(a.sent&&a.sent.length)h+='<h3 class=\"h3\">Payments you sent<\/h3><div class=\"hist\">'+a.sent.map(function(p){\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(p.no)+\"<\/b> \u00b7 ref \"+esc(p.ref)+'<div class=\"r\">'+esc(p.at)+\" \u00b7 \"+(p.status===\"CONFIRMED\"?\"confirmed\":p.status===\"REJECTED\"?\"not accepted: \"+esc(p.note):\"waiting for confirmation\")+'<\/div><\/div><div class=\"m\">'+peso(p.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction itemsText(x){return x.items.map(function(i){return esc(i.label)+\" \"+(i.perDay?i.n+\" \u00d7 \"+peso(i.each)+\" = \":\"\")+peso(i.amount)}).join(\" \u00b7 \")}\nfunction cyHtml(a){var y=a.cy;if(!y)return'<div class=\"msg\">CY charges are not open on this page yet.<\/div>';\nvar h=tiles([[peso(y.payable),\"To pay now, in the yard\"],[y.inYard.length,\"In the yard (\"+y.yard+\")\"],[y.stopped,\"Cannot leave yet\"]]);\nif(!y.rated)h+='<div class=\"msg\">The CY rates are not set yet: the days are counted, the charges come later.<\/div>';\nh+=y.inYard.length?y.inYard.map(function(x){return'<div class=\"c\"><div class=\"top\"><span class=\"no\">'+esc(x.containerNo)+\"<\/span>\"+(x.size?'<span class=\"sz\">'+esc(x.size)+\" ft<\/span>\":\"\")+\n'<span class=\"pill '+(x.covered?\"s0\":\"red\")+'\">'+(x.covered?\"IN THE YARD\":\"BOOKING STOPPED\")+\"<\/span><\/div>\"+'<div class=\"amt\">'+peso(x.total)+' <span class=\"sz\">so far<\/span><\/div>'+\n'<div class=\"r\">'+(x.client?esc(x.client)+\" \u00b7 \":\"\")+\"grounded \"+esc(x.inAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+\"<\/div>\"+(x.items.length?'<div class=\"r\">'+itemsText(x)+\"<\/div>\":\"\")+\n(x.covered?\"\":'<div class=\"stop\">Your e-wallet does not cover this container, so it cannot leave the yard. Deposit to your e-wallet.<\/div>')+\"<\/div>\"}).join(\"\"):'<div class=\"msg\">None of your containers is in the yard.<\/div>';\nif(y.out.length)h+='<h3 class=\"h3\">Out of the yard<\/h3><div class=\"hist\">'+y.out.map(function(x){return'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.containerNo)+\"<\/b>\"+(x.size?\" \u00b7 \"+esc(x.size)+\" ft\":\"\")+\n'<div class=\"r\">'+esc(x.inAt)+\" \u2192 \"+esc(x.outAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+(a.wallet?\" \u00b7 paid from your e-wallet\":\"\")+'<\/div><\/div><div class=\"m\">'+peso(x.total)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction walletHtml(a){var w=a.wallet;if(!w)return'<div class=\"msg\">The e-wallet is not open on this page yet.<\/div>';\nvar h=tiles([[peso(w.balance),\"Balance\"],[peso(w.running),\"CY charges so far\"],[peso(w.pending),\"Waiting for confirmation\"]]);\nh+='<div class=\"c\"><div class=\"r\">The CY charges of each container are paid from your e-wallet when it leaves the yard.'+(w.stop?\" A container can leave when your balance covers its charges; the containers that went in first are covered first.\":\"\")+\"<\/div>\"+\n(w.stopped?'<div class=\"stop\">'+w.stopped+\" container\"+(w.stopped===1?\"\":\"s\")+\" cannot leave the yard now. Deposit at least \"+peso(-w.available)+\".<\/div>\":\"\")+\n'<button type=\"button\" class=\"act\" data-dep=\"1\">Deposit<\/button><\/div>';\nh+='<h3 class=\"h3\">History<\/h3>'+(w.history.length?'<div class=\"hist\">'+w.history.map(function(x){var st=x.status===\"PENDING\"?\"waiting for confirmation\":x.status===\"REJECTED\"?\"not accepted: \"+esc(x.note):x.status===\"CONFIRMED\"?\"confirmed\":\"\";\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.what)+\"<\/b>\"+(x.ref?\" \u00b7 ref \"+esc(x.ref):\"\")+'<div class=\"r\">'+esc(x.at)+(st?\" \u00b7 \"+st:\"\")+'<\/div><\/div><div class=\"m'+(x.amount>0&&x.status===\"CONFIRMED\"?\" plus\":\"\")+'\">'+(x.amount>0?\"+\":\"\")+peso(x.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\":'<div class=\"msg\">Nothing yet.<\/div>');\nreturn h}\nfunction sheet(label,inner){var b=document.createElement(\"div\");b.className=\"dt-bg\";b.id=\"pay\";\nb.innerHTML='<div class=\"dt\" role=\"dialog\" aria-modal=\"true\" aria-label=\"'+esc(label)+'\"><button type=\"button\" class=\"x\" id=\"payX\" aria-label=\"Close\">\u00d7<\/button>'+inner+\"<\/div>\";document.body.appendChild(b);\nvar shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};$(\"payX\").onclick=shut;b.onclick=function(e){if(e.target===b)shut()};$(\"payX\").focus();return shut}\nfunction shrink(f,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement(\"canvas\");\nc.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext(\"2d\").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.82))};\nim.onerror=function(){cb(String(r.result))};im.src=String(r.result)};r.readAsDataURL(f)}\nfunction payForm(st){var dep=!st,shut=sheet(dep?\"Deposit to your e-wallet\":\"Payment of \"+st.no,\n\"<h2>\"+(dep?\"Deposit to your e-wallet\":\"Payment of \"+esc(st.no))+'<\/h2><p class=\"r\">'+(dep?\"Deposit by bank transfer or GCash to 2C Crystal Trucking, then send the proof here. It goes into your e-wallet once 2C Crystal Trucking confirms it.\"\n:\"Pay \"+peso(st.total)+\" to 2C Crystal Trucking, then send the proof here. The statement is marked paid once 2C Crystal Trucking confirms it.\")+\"<\/p>\"+\n'<label for=\"pAmt\">Amount paid (\u20b1)<\/label><input id=\"pAmt\" type=\"number\" inputmode=\"decimal\" min=\"1\" step=\"0.01\" value=\"'+(st?st.total:\"\")+'\">'+\n'<label for=\"pRef\">Reference no.<\/label><input id=\"pRef\" type=\"text\" autocomplete=\"off\" maxlength=\"30\" placeholder=\"As on the receipt or the screenshot\">'+\n'<label for=\"pPh\">Photo or screenshot of the proof<\/label><input id=\"pPh\" type=\"file\" accept=\"image/*\">'+\n'<button type=\"button\" class=\"go\" id=\"pGo\">Send<\/button><div class=\"er\" id=\"pErr\" role=\"alert\"><\/div>');\nvar er=function(t){$(\"pErr\").textContent=t};\n$(\"pGo\").onclick=function(){var amt=Number($(\"pAmt\").value),ref=$(\"pRef\").value.trim(),f=$(\"pPh\").files&&$(\"pPh\").files[0],g=$(\"pGo\");\nif(!(amt>0))return er(\"Type the amount you paid.\");if(ref.replace(/[^A-Za-z0-9]/g,\"\").length<4)return er(\"Type the reference no. of your payment.\");if(!f)return er(\"Add a photo or a screenshot of the proof of payment.\");\ng.disabled=true;er(\"Sending\u2026\");\nshrink(f,function(data){google.script.run.withSuccessHandler(function(r){shut();FL=r.message||\"Sent.\";A=null;loadAcct();renderAcct()})\n.withFailureHandler(function(e){g.disabled=false;er(em(e,\"Could not send.\"))}).brokerSendPayment(TOK,{kind:dep?\"DEPOSIT\":\"STATEMENT\",no:st?st.no:\"\",amount:amt,ref:ref,photo:{data:data,type:\"image/jpeg\"}})})}}\nfunction stmt(no){var shut=sheet(\"Statement \"+no,\"<h2>\"+esc(no)+'<\/h2><div id=\"stBody\" class=\"r\">Reading\u2026<\/div>');\ngoogle.script.run.withSuccessHandler(function(x){var e=$(\"stBody\");if(!e)return;e.className=\"\";e.innerHTML='<p class=\"r\">'+esc(x.client)+\" \u00b7 \"+esc(x.date)+(x.paid?\" \u00b7 paid \"+esc(x.paidOn):\" \u00b7 due \"+esc(x.due))+\"<\/p>\"+\n'<table><tr><th>Date<\/th><th>Container<\/th><th>From \u2192 to<\/th><th class=\"n\">Amount<\/th><\/tr>'+x.rows.map(function(r){return\"<tr><td>\"+esc(r.date)+\"<\/td><td>\"+esc(r.cont)+(r.size?\" \u00b7 \"+esc(r.size)+\"'\":\"\")+\"<\/td><td>\"+esc(r.from)+\" \u2192 \"+esc(r.to)+'<\/td><td class=\"n\">'+peso(r.total)+\"<\/td><\/tr>\"}).join(\"\")+\n'<tr><td colspan=\"3\"><b>Total<\/b><\/td><td class=\"n\"><b>'+peso(x.total)+\"<\/b><\/td><\/tr><\/table>\"}).withFailureHandler(function(er){var e=$(\"stBody\");if(e)e.textContent=em(er,\"Could not be read.\")}).brokerStatement(TOK,no)}\nif($(\"tabs\")){$(\"tabs\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button[data-t]\"):null;if(!t)return;TAB=t.getAttribute(\"data-t\");FL=\"\";draw()});\n$(\"acct\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button\"):null;if(!t||!A)return;\nif(t.hasAttribute(\"data-pay\")&&A.billing)payForm(A.billing.list[+t.getAttribute(\"data-pay\")]);else if(t.hasAttribute(\"data-dep\"))payForm(null);else if(t.hasAttribute(\"data-st\"))stmt(t.getAttribute(\"data-st\"))})}\n";
+var TRACK_ACCT_JS = "var A=null,TAB=\"c\",AT=null,FL=\"\",CE=\"\",CP=\"\",CK=\"CLIENT\",PWM=\"\";\nfunction em(er,d){return String(er&&er.message||d).split(\"\\n\")[0].replace(/^.*?Error: /,\"\")}\nfunction peso(n){n=Number(n)||0;return(n<0?\"\u2212\":\"\")+\"\u20b1\"+Math.abs(n).toLocaleString(\"en-PH\",{minimumFractionDigits:2,maximumFractionDigits:2})}\n/* the first sign-in of a client: the password from 2C works once, to choose their own */\nfunction chg(e,p,k){CE=e;CP=p;CK=k===\"BROKER\"||k===\"TEAM\"?k:k===\"BROKER1\"?\"BROKER\":\"CLIENT\";$(\"sign\").hidden=true;$(\"chg\").hidden=false;$(\"cErr\").textContent=\"\";$(\"bN\").value=\"\";$(\"bN2\").value=\"\";var t=$(\"chgT\");if(t)t.textContent=k===\"BROKER1\"?\"This is your first sign-in on 2C Broker. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"BROKER\"?\"You signed in with a temporary password. Choose your own password for 2C Broker, of at least 8 characters. The 2C calculator keeps its own password.\":CK===\"TEAM\"?\"The temporary password in your email works once. Choose your own, of at least 8 characters.\":\"The password 2C Crystal Trucking gave you works once. Choose your own, of at least 8 characters.\";$(\"bN\").focus()}\nfunction setPw(){var a=$(\"bN\").value,b=$(\"bN2\").value;if(a.length<8){$(\"cErr\").textContent=\"Choose a password of at least 8 characters.\";return}\nif(a!==b){$(\"cErr\").textContent=\"The two passwords are not the same.\";return}\n$(\"bSet\").disabled=true;$(\"cErr\").textContent=\"Saving\u2026\";\ngoogle.script.run.withSuccessHandler(function(r){$(\"bSet\").disabled=false;$(\"bN\").value=\"\";$(\"bN2\").value=\"\";$(\"bP\").value=\"\";CP=\"\";TOK=r.token;try{localStorage.setItem(TK,TOK);localStorage.removeItem(\"2c_btemp\")}catch(x){}PWM=\"Your new password is saved.\"+(r.emailed?\" We sent you an email that it was changed.\":\"\");setTimeout(function(){PWM=\"\";pwNote()},20000);\n$(\"chg\").hidden=true;off(\"Reading your containers\u2026\");load()}).withFailureHandler(function(er){$(\"bSet\").disabled=false;$(\"cErr\").textContent=em(er,\"Could not save.\")})[CK===\"BROKER\"?\"brokerNewPassword\":CK===\"TEAM\"?\"teamNewPassword\":\"clientNewPassword\"](CE,CP,a)}\nif($(\"bSet\")){$(\"bSet\").onclick=setPw;$(\"bN2\").addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")setPw()})}\n/* a broker signed in: Containers, Billing, CY charges, E-wallet */\nvar _draw=draw;draw=function(){_draw();tmpNote();pwNote();acctShow()};\nfunction pwNote(){var n=$(\"pwOk\");if(!n)return;n.hidden=!PWM||!D||!D.ok;n.textContent=PWM}\nfunction tmpNote(){var n=$(\"tmpNote\");if(!n)return;var on=false;try{on=!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"&&localStorage.getItem(\"2c_btemp\")===\"1\"}catch(x){}n.hidden=!on}\nvar _sf=signForm;signForm=function(t){A=null;PWM=\"\";try{localStorage.removeItem(\"2c_btemp\")}catch(x){}if($(\"tmpNote\"))$(\"tmpNote\").hidden=true;TAB=\"c\";FL=\"\";if($(\"chg\"))$(\"chg\").hidden=true;if($(\"tabs\")){$(\"tabs\").hidden=true;$(\"acct\").hidden=true}_sf(t)};\nfunction isB(){return BA&&!KEY&&!!TOK&&!!D&&D.ok&&D.kind===\"BROKER\"}\nfunction acctShow(){var tb=$(\"tabs\");if(!tb)return;if(!isB()){tb.hidden=true;$(\"acct\").hidden=true;return}tb.hidden=false;\nArray.prototype.forEach.call(tb.querySelectorAll(\"button\"),function(b){var on=b.getAttribute(\"data-t\")===TAB;b.className=on?\"on\":\"\";b.setAttribute(\"aria-selected\",on?\"true\":\"false\")});\nif(!A||Date.now()-A._t>120000)loadAcct();\nif(TAB===\"c\"){$(\"acct\").hidden=true;return}\n$(\"tiles\").hidden=true;$(\"find\").hidden=true;$(\"list\").innerHTML=\"\";$(\"msg\").hidden=true;$(\"foot\").textContent=\"\";$(\"acct\").hidden=false;renderAcct()}\nfunction loadAcct(){if(AT)return;AT=1;google.script.run.withSuccessHandler(function(a){AT=null;A=a;A._t=Date.now();badge();if(TAB!==\"c\")renderAcct()})\n.withFailureHandler(function(e){AT=null;if(/Session expired/.test(em(e,\"\")))return;if(TAB!==\"c\"&&!A)$(\"acct\").innerHTML='<div class=\"msg\">'+esc(em(e,\"Your account could not be read just now.\"))+\"<\/div>\"}).brokerAccount(TOK)}\nfunction badge(){var b=document.querySelector('#tabs [data-t=\"b\"]'),y=document.querySelector('#tabs [data-t=\"y\"]');if(!A||!b)return;\nb.textContent=\"Billing\"+(A.billing&&A.billing.count?\" (\"+A.billing.count+\")\":\"\");y.textContent=\"CY charges\"+(A.cy&&A.cy.stopped?\" (!)\":\"\")}\nfunction tiles(x){return'<div class=\"tiles\">'+x.map(function(t){return'<div class=\"tile\"><b>'+t[0]+\"<\/b>\"+esc(t[1])+\"<\/div>\"}).join(\"\")+\"<\/div>\"}\nfunction renderAcct(){if(TAB===\"s\"&&window.shipView){window.shipView($(\"acct\"));return}if(TAB===\"u\"&&window.teamView){window.teamView($(\"acct\"));return}var a=A,h=\"\";if(!a){$(\"acct\").innerHTML='<div class=\"msg\">Reading your account\u2026<\/div>';return}\nif(FL)h+='<div class=\"okm\" role=\"status\">'+esc(FL)+\"<\/div>\";\nif(TAB===\"b\")h+=billHtml(a);else if(TAB===\"y\")h+=cyHtml(a);else h+=walletHtml(a);\nh+='<p class=\"foot\">Read '+esc(a.at)+\". The history goes back \"+a.days+\" days.<\/p>\";$(\"acct\").innerHTML=h}\nfunction billHtml(a){var b=a.billing;if(!b)return'<div class=\"msg\">Billing is not open on this page yet.<\/div>';\nvar h=tiles([[peso(b.unpaid),\"Balance to pay\"],[peso(b.overdue),\"Overdue\"],[esc(b.next||\"\u2014\"),\"Next due date\"]]);\nif(!b.list.length)h+='<div class=\"msg\">No statement of account yet.<\/div>';\nh+=b.list.map(function(x,i){var st=x.paid?[\"PAID\",\"s5\"]:x.sent?[\"PAYMENT SENT\",\"sent\"]:x.overdue?[\"OVERDUE\",\"red\"]:[\"TO PAY\",\"s0\"];\nreturn'<div class=\"c\"><div class=\"top\"><button type=\"button\" class=\"no\" data-st=\"'+esc(x.no)+'\" title=\"See the moves of this statement\">'+esc(x.no)+'<\/button><span class=\"pill '+st[1]+'\">'+st[0]+\"<\/span><\/div>\"+\n'<div class=\"amt\">'+peso(x.total)+'<\/div><div class=\"r\">'+esc(x.client)+\" \u00b7 \"+x.count+\" move\"+(x.count===1?\"\":\"s\")+(x.period?\" \u00b7 \"+esc(x.period):\"\")+\"<\/div>\"+\n'<div class=\"r\">'+(x.paid?\"Paid \"+esc(x.paidOn):\"Statement of \"+esc(x.date)+\" \u00b7 due \"+esc(x.due))+\"<\/div>\"+\n(x.sent?'<div class=\"r\">You sent '+peso(x.sent.amount)+\" on \"+esc(x.sent.at)+\" (ref \"+esc(x.sent.ref)+\"). 2C Crystal Trucking will confirm it.<\/div>\":\"\")+\n(!x.paid&&!x.sent?'<button type=\"button\" class=\"act\" data-pay=\"'+i+'\">Send proof of payment<\/button>':\"\")+\"<\/div>\"}).join(\"\");\nif(a.sent&&a.sent.length)h+='<h3 class=\"h3\">Payments you sent<\/h3><div class=\"hist\">'+a.sent.map(function(p){\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(p.no)+\"<\/b> \u00b7 ref \"+esc(p.ref)+'<div class=\"r\">'+esc(p.at)+\" \u00b7 \"+(p.status===\"CONFIRMED\"?\"confirmed\":p.status===\"REJECTED\"?\"not accepted: \"+esc(p.note):\"waiting for confirmation\")+'<\/div><\/div><div class=\"m\">'+peso(p.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction itemsText(x){return x.items.map(function(i){return esc(i.label)+\" \"+(i.perDay?i.n+\" \u00d7 \"+peso(i.each)+\" = \":\"\")+peso(i.amount)}).join(\" \u00b7 \")}\nfunction cyHtml(a){var y=a.cy;if(!y)return'<div class=\"msg\">CY charges are not open on this page yet.<\/div>';\nvar h=tiles([[peso(y.payable),\"To pay now, in the yard\"],[y.inYard.length,\"In the yard (\"+y.yard+\")\"],[y.stopped,\"Cannot leave yet\"]]);\nif(!y.rated)h+='<div class=\"msg\">The CY rates are not set yet: the days are counted, the charges come later.<\/div>';\nh+=y.inYard.length?y.inYard.map(function(x){return'<div class=\"c\"><div class=\"top\"><span class=\"no\">'+esc(x.containerNo)+\"<\/span>\"+(x.size?'<span class=\"sz\">'+esc(x.size)+\" ft<\/span>\":\"\")+\n'<span class=\"pill '+(x.covered?\"s0\":\"red\")+'\">'+(x.covered?\"IN THE YARD\":\"BOOKING STOPPED\")+\"<\/span><\/div>\"+'<div class=\"amt\">'+peso(x.total)+' <span class=\"sz\">so far<\/span><\/div>'+\n'<div class=\"r\">'+(x.client?esc(x.client)+\" \u00b7 \":\"\")+\"grounded \"+esc(x.inAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+\"<\/div>\"+(x.items.length?'<div class=\"r\">'+itemsText(x)+\"<\/div>\":\"\")+\n(x.covered?\"\":'<div class=\"stop\">Your e-wallet does not cover this container, so it cannot leave the yard. Deposit to your e-wallet.<\/div>')+\"<\/div>\"}).join(\"\"):'<div class=\"msg\">None of your containers is in the yard.<\/div>';\nif(y.out.length)h+='<h3 class=\"h3\">Out of the yard<\/h3><div class=\"hist\">'+y.out.map(function(x){return'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.containerNo)+\"<\/b>\"+(x.size?\" \u00b7 \"+esc(x.size)+\" ft\":\"\")+\n'<div class=\"r\">'+esc(x.inAt)+\" \u2192 \"+esc(x.outAt)+\" \u00b7 \"+x.days+\" day\"+(x.days===1?\"\":\"s\")+(a.wallet?\" \u00b7 paid from your e-wallet\":\"\")+'<\/div><\/div><div class=\"m\">'+peso(x.total)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\";\nreturn h}\nfunction walletHtml(a){var w=a.wallet;if(!w)return'<div class=\"msg\">The e-wallet is not open on this page yet.<\/div>';\nvar h=tiles([[peso(w.balance),\"Balance\"],[peso(w.running),\"CY charges so far\"],[peso(w.pending),\"Waiting for confirmation\"]]);\nh+='<div class=\"c\"><div class=\"r\">The CY charges of each container are paid from your e-wallet when it leaves the yard.'+(w.stop?\" A container can leave when your balance covers its charges; the containers that went in first are covered first.\":\"\")+\"<\/div>\"+\n(w.stopped?'<div class=\"stop\">'+w.stopped+\" container\"+(w.stopped===1?\"\":\"s\")+\" cannot leave the yard now. Deposit at least \"+peso(-w.available)+\".<\/div>\":\"\")+\n'<button type=\"button\" class=\"act\" data-dep=\"1\">Deposit<\/button><\/div>';\nh+='<h3 class=\"h3\">History<\/h3>'+(w.history.length?'<div class=\"hist\">'+w.history.map(function(x){var st=x.status===\"PENDING\"?\"waiting for confirmation\":x.status===\"REJECTED\"?\"not accepted: \"+esc(x.note):x.status===\"CONFIRMED\"?\"confirmed\":\"\";\nreturn'<div class=\"hr\"><div class=\"grow\"><b>'+esc(x.what)+\"<\/b>\"+(x.ref?\" \u00b7 ref \"+esc(x.ref):\"\")+'<div class=\"r\">'+esc(x.at)+(st?\" \u00b7 \"+st:\"\")+'<\/div><\/div><div class=\"m'+(x.amount>0&&x.status===\"CONFIRMED\"?\" plus\":\"\")+'\">'+(x.amount>0?\"+\":\"\")+peso(x.amount)+\"<\/div><\/div>\"}).join(\"\")+\"<\/div>\":'<div class=\"msg\">Nothing yet.<\/div>');\nreturn h}\nfunction sheet(label,inner){var b=document.createElement(\"div\");b.className=\"dt-bg\";b.id=\"pay\";\nb.innerHTML='<div class=\"dt\" role=\"dialog\" aria-modal=\"true\" aria-label=\"'+esc(label)+'\"><button type=\"button\" class=\"x\" id=\"payX\" aria-label=\"Close\">\u00d7<\/button>'+inner+\"<\/div>\";document.body.appendChild(b);\nvar shut=function(){if(b.parentNode)b.parentNode.removeChild(b)};$(\"payX\").onclick=shut;b.onclick=function(e){if(e.target===b)shut()};$(\"payX\").focus();return shut}\nfunction shrink(f,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement(\"canvas\");\nc.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext(\"2d\").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.82))};\nim.onerror=function(){cb(String(r.result))};im.src=String(r.result)};r.readAsDataURL(f)}\nfunction payForm(st){var dep=!st,shut=sheet(dep?\"Deposit to your e-wallet\":\"Payment of \"+st.no,\n\"<h2>\"+(dep?\"Deposit to your e-wallet\":\"Payment of \"+esc(st.no))+'<\/h2><p class=\"r\">'+(dep?\"Deposit by bank transfer or GCash to 2C Crystal Trucking, then send the proof here. It goes into your e-wallet once 2C Crystal Trucking confirms it.\"\n:\"Pay \"+peso(st.total)+\" to 2C Crystal Trucking, then send the proof here. The statement is marked paid once 2C Crystal Trucking confirms it.\")+\"<\/p>\"+\n'<label for=\"pAmt\">Amount paid (\u20b1)<\/label><input id=\"pAmt\" type=\"number\" inputmode=\"decimal\" min=\"1\" step=\"0.01\" value=\"'+(st?st.total:\"\")+'\">'+\n'<label for=\"pRef\">Reference no.<\/label><input id=\"pRef\" type=\"text\" autocomplete=\"off\" maxlength=\"30\" placeholder=\"As on the receipt or the screenshot\">'+\n'<label for=\"pPh\">Photo or screenshot of the proof<\/label><input id=\"pPh\" type=\"file\" accept=\"image/*\">'+\n'<button type=\"button\" class=\"go\" id=\"pGo\">Send<\/button><div class=\"er\" id=\"pErr\" role=\"alert\"><\/div>');\nvar er=function(t){$(\"pErr\").textContent=t};\n$(\"pGo\").onclick=function(){var amt=Number($(\"pAmt\").value),ref=$(\"pRef\").value.trim(),f=$(\"pPh\").files&&$(\"pPh\").files[0],g=$(\"pGo\");\nif(!(amt>0))return er(\"Type the amount you paid.\");if(ref.replace(/[^A-Za-z0-9]/g,\"\").length<4)return er(\"Type the reference no. of your payment.\");if(!f)return er(\"Add a photo or a screenshot of the proof of payment.\");\ng.disabled=true;er(\"Sending\u2026\");\nshrink(f,function(data){google.script.run.withSuccessHandler(function(r){shut();FL=r.message||\"Sent.\";A=null;loadAcct();renderAcct()})\n.withFailureHandler(function(e){g.disabled=false;er(em(e,\"Could not send.\"))}).brokerSendPayment(TOK,{kind:dep?\"DEPOSIT\":\"STATEMENT\",no:st?st.no:\"\",amount:amt,ref:ref,photo:{data:data,type:\"image/jpeg\"}})})}}\nfunction stmt(no){var shut=sheet(\"Statement \"+no,\"<h2>\"+esc(no)+'<\/h2><div id=\"stBody\" class=\"r\">Reading\u2026<\/div>');\ngoogle.script.run.withSuccessHandler(function(x){var e=$(\"stBody\");if(!e)return;e.className=\"\";e.innerHTML='<p class=\"r\">'+esc(x.client)+\" \u00b7 \"+esc(x.date)+(x.paid?\" \u00b7 paid \"+esc(x.paidOn):\" \u00b7 due \"+esc(x.due))+\"<\/p>\"+\n'<table><tr><th>Date<\/th><th>Container<\/th><th>From \u2192 to<\/th><th class=\"n\">Amount<\/th><\/tr>'+x.rows.map(function(r){return\"<tr><td>\"+esc(r.date)+\"<\/td><td>\"+esc(r.cont)+(r.size?\" \u00b7 \"+esc(r.size)+\"'\":\"\")+\"<\/td><td>\"+esc(r.from)+\" \u2192 \"+esc(r.to)+'<\/td><td class=\"n\">'+peso(r.total)+\"<\/td><\/tr>\"}).join(\"\")+\n'<tr><td colspan=\"3\"><b>Total<\/b><\/td><td class=\"n\"><b>'+peso(x.total)+\"<\/b><\/td><\/tr><\/table>\"}).withFailureHandler(function(er){var e=$(\"stBody\");if(e)e.textContent=em(er,\"Could not be read.\")}).brokerStatement(TOK,no)}\nif($(\"tabs\")){$(\"tabs\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button[data-t]\"):null;if(!t)return;TAB=t.getAttribute(\"data-t\");FL=\"\";draw()});\n$(\"acct\").addEventListener(\"click\",function(e){var t=e.target.closest?e.target.closest(\"button\"):null;if(!t||!A)return;\nif(t.hasAttribute(\"data-pay\")&&A.billing)payForm(A.billing.list[+t.getAttribute(\"data-pay\")]);else if(t.hasAttribute(\"data-dep\"))payForm(null);else if(t.hasAttribute(\"data-st\"))stmt(t.getAttribute(\"data-st\"))})}\n";
 function trackPage_(key, as, opt) {
   var k = trackKeyOk_(key) ? String(key) : "", logo = "";
   opt = opt || {};
@@ -17609,13 +17617,36 @@ var MLIST_NEW_COLS = 10;                   // columns that can be added after th
 // the title rows of a tab whose sheet freezes none (the sheet itself says it for the others): how many rows stay on top
 var MLIST_TOP_ROWS = { "penalty": 2, "port - return": 3, "client": 2, "tala to empty return": 2 };
 var MLIST_META_KEY = "MLIST_META";
+// MANU 2026-12-19: "masterlists are already uploaded, make the user edit on the system and not the spreadsheet". The board is where the Masterlist is
+// changed: Import again and the link to the Google Sheet are gone (the sheet is not read any more, so a change typed there does nothing), and each
+// "ML - " tab of DATABASE 2C warns whoever types in it there to use the Masterlist screen instead (a warning only: the portal still writes it).
+// false → Import again and the sheet link come back (as before), and no warning on the tabs.
+var MLIST_EDIT_ON_BOARD = true;
+var MLIST_SHEET_WARNING = "Edit the Masterlist on the 2C Board (Menu › SETUP › Masterlist), not here.";
 
 function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF" ? p : p === "OFF" ? "" : MLIST_SHEET_ID; }
 function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
 function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
 function mlistChanged_() { mlReadMemo_ = {}; try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
-function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: c.perms.indexOf("check") > -1 }; }
+function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
+// The warning on an "ML - " tab of DATABASE 2C when somebody types in it in the spreadsheet (once per tab; a warning, so the portal can still write)
+function mlistWarnTab_(sh) {
+  if (!MLIST_EDIT_ON_BOARD || !sh || !sh.protect) return false;
+  try {
+    var have = sh.getProtections ? sh.getProtections(SpreadsheetApp.ProtectionType.SHEET) : [];
+    if (have && have.length) return false;
+    sh.protect().setDescription(MLIST_SHEET_WARNING).setWarningOnly(true);
+    return true;
+  } catch (e) { return false; }
+}
+function mlistWarnAll_() {
+  if (!MLIST_EDIT_ON_BOARD) return;
+  var m = mlistMeta_();
+  if (m.warned) return;
+  m.tabs.forEach(function(t) { mlistWarnTab_(db_().getSheetByName(t.sheet)); });
+  m.warned = true; propSet_(MLIST_META_KEY, JSON.stringify(m));
+}
 function mlistCtx_(token, what) {
   if (!MLIST_ON) throw new Error("The Masterlist is turned off (MLIST_ON in Code.gs).");
   screenNeed_(token, "mlist");
@@ -17652,6 +17683,7 @@ function mlistCopyTab_(src, entry) {
   if (!top) top = MLIST_TOP_ROWS[name.toLowerCase()] || 1;
   top = Math.min(top, nr);
   sh.setFrozenRows(top);
+  mlistWarnTab_(sh);
   return { k: entry && entry.k ? entry.k : mlistKey_(name), name: name, sheet: target, src: src.getName(), rows: nr, cols: nc, top: top };
 }
 // Copies the tabs of the Google Sheet. only = the source names to copy again (null = all); new tabs of the sheet are always added.
@@ -17698,8 +17730,11 @@ function mlistData_(c, k, message) {
   if (!m.tabs.length) return { ok: true, empty: true, can: c.ml, tabs: [], message: message || "" };
   var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
   var id = m.src || mlistSrcId_();
-  return { ok: true, can: c.ml, tabs: m.tabs.map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
-    srcUrl: id ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "" };
+  var d = { ok: true, can: c.ml, tabs: m.tabs.map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
+    srcUrl: id && !MLIST_EDIT_ON_BOARD ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", onBoard: !!MLIST_EDIT_ON_BOARD, tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "",
+    cv: mlCvOn_() && tab === mlCvClientK_() ? mlClientView_(c) : null };
+  if (d.tab && mlCvOn_() && tab === MLADDR_K) d.tab.ro = "Addresses are added and changed on the Client tab: open a broker, then a client.";      // update below: kept in step with 2C Shipper
+  return d;
 }
 // The Masterlist screen: the sub tabs and one tab (k; none = the first). The first opening makes the copy.
 function boardMasterlist(token, k) {
@@ -17708,6 +17743,8 @@ function boardMasterlist(token, k) {
     var r = mlistImport_(c.name, null);
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
+  try { mlistWarnAll_(); } catch (e) {}
+  if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrSheet_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
   return mlistData_(c, clean_(k), message);
 }
 // What a person types into a cell: a text that starts like a formula is kept as text
@@ -17788,6 +17825,8 @@ function boardMasterlistRows(token, p) {
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
 function boardMasterlistImport(token, k) {
+  mlistCtx_(token);
+  if (MLIST_EDIT_ON_BOARD) throw new Error("The Masterlist is edited on the board now; it is not imported from the Google Sheet any more.");
   var c = mlistCtx_(token, "import"), m = mlistMeta_(), t = m.tabs.filter(function(x) { return x.k === clean_(k); })[0];
   var r = mlistImport_(c.name, t ? [t.src] : null);
   return mlistData_(c, clean_(k), "Imported again from the Google Sheet: " + r.done.join(", ") + ".");
@@ -17795,6 +17834,7 @@ function boardMasterlistImport(token, k) {
 // For the editor: copies every tab of the Masterlist sheet again (what was changed on the board is replaced)
 function importMasterlist(e) {
   editorOnly_(e);
+  if (MLIST_EDIT_ON_BOARD && mlistMeta_().tabs.length) throw new Error("The Masterlist is edited on the board now (MLIST_EDIT_ON_BOARD). Importing again would replace those changes. Set MLIST_EDIT_ON_BOARD = false first if that is really wanted.");
   var r = mlistImport_("Editor", null);
   Logger.log("Masterlist: " + r.done.join(", "));
   return r.done;
@@ -17860,4 +17900,192 @@ function mlParties_() {
 function mlMaster_() {
   if (!MLIST_ON || !MLIST_USE) return null;
   try { var p = mlParties_(); return { lines: mlLines_(), cyLines: mlCyLines_().map(function(c) { return { cy: c.cy, lines: c.lines }; }).filter(function(c) { return c.lines.length; }), parties: p }; } catch (e) { return null; }
+}
+
+
+/* ---- Clients by broker, with their addresses (MANU 2026-12-20: "i want this to look like, a list of brokers first then when clicked will show a list
+   of the clients of the broker, then show details of the client which can be edited, as clients can have multiple addresses, additional addressed
+   added by client should also go to this masterlist") ----
+   The Client tab of the Masterlist opens as: brokers (the Broker tab, with how many clients each has in the Client tab) → a broker's clients → one
+   client: every column of its Client row as a form, and its addresses. The addresses are a tab of the Masterlist of their own, "ML - Client Addresses",
+   one row per address (a client has as many as it needs). An address a client adds, changes or removes on 2C Shipper (its Warehouses) is written
+   there too, and an address added on the board is also a warehouse of that client on 2C Shipper (same ADDRESS ID = WAREHOUSE ID), so both sides see
+   one list. The Delivery Address column of the Client tab stays (shown as the client's main address). The Table button still shows the plain table.
+   MLIST_CLIENT_VIEW = false → the Client tab is the plain table only and nothing is copied from 2C Shipper. */
+var MLIST_CLIENT_VIEW = true;
+var MLADDR_NAME = "Client Addresses";
+var MLADDR_K = "client-addresses";
+var MLADDR_HEADERS = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "SOURCE", "CHANGED AT", "CHANGED BY"];
+var MLADDR_MAX = 50;                        // addresses of one client
+
+function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
+function mlCvClientK_() { var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "client" || clean_(x.name).toLowerCase() === "client"; })[0]; return t ? t.k : ""; }
+// The tab "ML - Client Addresses" (made the first time, with the warehouses clients already have on 2C Shipper), and its place among the sub tabs
+function mlAddrSheet_() {
+  var ss = db_(), name = (MLIST_PREFIX + MLADDR_NAME).slice(0, 99), sh = ss.getSheetByName(name), made = false;
+  if (!sh) {
+    sh = ss.insertSheet(name); made = true;
+    if (sh.getMaxColumns() < MLADDR_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), MLADDR_HEADERS.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, MLADDR_HEADERS.length).setValues([MLADDR_HEADERS]);
+    sh.setFrozenRows(1);
+    mlistWarnTab_(sh);
+  }
+  var m = mlistMeta_();
+  if (m.tabs.length && !m.tabs.some(function(t) { return t.k === MLADDR_K; })) { m.tabs.push({ k: MLADDR_K, name: MLADDR_NAME, sheet: name, src: "", own: true }); mlistMetaSave_(m); }
+  if (made) {
+    try {
+      var cl = mlClientRows_(), now = new Date(), rows = whRows_().filter(function(w) { return w.status === "ACTIVE"; }).map(function(w) {
+        var c = mlClientFor_(cl, w.client);
+        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"];
+      });
+      if (rows.length) sh.getRange(2, 1, rows.length, MLADDR_HEADERS.length).setValues(rows);
+    } catch (e) {}
+  }
+  return sh;
+}
+function mlAddrRows_() {
+  var sh = db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, MLADDR_HEADERS.length).getDisplayValues().forEach(function(v, i) {
+    var id = clean_(v[0]); if (!id) return;
+    out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
+      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]) });
+  });
+  return out;
+}
+// The rows of the Client tab: [{ r, broker, name, code, status }] (r = the row in "ML - Client")
+function mlClientRows_() {
+  var k = mlCvClientK_(); if (!k) return [];
+  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), out = [];
+  if (last <= top) return out;
+  var nc = Math.max(1, sh.getLastColumn()), all = sh.getRange(1, 1, last, nc).getDisplayValues(), col = mlClientCols_(all, top);
+  all.slice(top).forEach(function(v, i) {
+    var name = col.name ? clean_(v[col.name - 1]) : "";
+    if (!name) return;
+    out.push({ r: top + i + 1, broker: col.broker ? up_(v[col.broker - 1]) : "", name: name, code: col.code ? up_(v[col.code - 1]) : "", status: col.status ? clean_(v[col.status - 1]) : "" });
+  });
+  return out;
+}
+// Which column is which in the Client tab (1-based; 0 = not there), by the heading (an empty heading cell takes the title row above)
+function mlClientCols_(all, top) {
+  var head = (all[top - 1] || []).map(function(h, j) { for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) return up_(all[r][j]); return ""; });
+  var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(head[j])) return j + 1; return 0; };
+  return { broker: at(/^BROKER( SL)? CODE$/) || at(/^BROKER/), name: at(/^CLIENT NAME$/) || at(/^(CLIENT|NAME)$/), code: at(/^CLIENT CODE$/), status: at(/^STATUS$/), addr: at(/^DELIVERY ADDRESS$/) || at(/^(?!E-?MAIL).*ADDRESS$/),
+    email: at(/^EMAIL ADDRESS(ES)?$/) || at(/^E-?MAILS?$/) };
+}
+// The Client row of a 2C Shipper account (by its name, or its code)
+function mlClientFor_(rows, who) {
+  var k = clientKey_(who); if (!k) return null;
+  return rows.filter(function(c) { return clientKey_(c.name) === k; })[0] || rows.filter(function(c) { return c.code && clientKey_(c.code) === k; })[0] || null;
+}
+function mlAddrPub_(a) { return { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by }; }
+// MANU 2026-12-20 "on client details add email addresses": a column Email Addresses at the end of the Client tab (several, one per line or
+// separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
+function mlClientEmailCol_() {
+  var k = mlCvClientK_(); if (!k) return 0;
+  var sh = mlistEntry_(k).sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
+  var col = mlClientCols_(sh.getRange(1, 1, top, nc).getDisplayValues(), top);
+  if (col.email) return col.email;
+  if (sh.getMaxColumns() < nc + 1) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
+  sh.getRange(1, nc + 1).setValue("Email Addresses");
+  mlistChanged_();
+  return nc + 1;
+}
+// The emails of a cell: one per line, or separated by commas or semicolons
+function mlEmails_(v) { var out = []; String(v || "").split(/[\s,;]+/).forEach(function(x) { x = x.trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
+// The Broker tab, for its form: { k, top, head: [labels], rows: [{ r, v: [shown] }], cols }
+function mlBrokerTab_() {
+  var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "broker" || clean_(x.name).toLowerCase() === "broker"; })[0];
+  if (!t) return null;
+  var sh = db_().getSheetByName(t.sheet); if (!sh) return null;
+  var top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
+  var all = sh.getRange(1, 1, Math.max(last, top), nc).getDisplayValues();
+  var head = all[top - 1].map(function(h, j) { var parts = []; for (var r = 0; r < top; r++) if (clean_(all[r][j])) parts.push(clean_(all[r][j])); return parts.join(" "); });
+  var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(up_(head[j]))) return j + 1; return 0; };
+  var rows = []; all.slice(top).forEach(function(v, i) { if (v.some(function(x) { return clean_(x); })) rows.push({ r: top + i + 1, v: v }); });
+  return { k: t.k, top: top, lastRow: last, head: head, rows: rows, cols: { code: at(/^BROKER( SL)? CODE$/) || at(/CODE$/), name: at(/^BROKER( SL)? NAME$/) || at(/NAME$/), status: at(/^STATUS$/) } };
+}
+// What the board needs for the view by broker: the brokers, which column is which, the addresses (the clients are the rows of the tab itself)
+function mlClientView_(c) {
+  var k = mlCvClientK_(); if (!k) return null;
+  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
+  var all = sh.getRange(1, 1, Math.max(top, 1), nc).getDisplayValues(), col = mlClientCols_(all, top), brokers = [];
+  mlRead_("Broker").forEach(function(o) {
+    var code = up_(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])), name = mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]);
+    if (!code || !name || brokers.some(function(b) { return b.code === code; })) return;
+    brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
+  });
+  var addrs = [];
+  try { addrs = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }).map(mlAddrPub_); } catch (x) {}
+  var logins = {};
+  try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
+  var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
+  return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin };
+}
+// The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
+function boardMlAddrSave(token, a) {
+  var c = mlistCtx_(token, "edit");
+  if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
+  a = a || {};
+  var client = txt_(a.client, 120), code = up_(a.code).slice(0, 40), broker = up_(a.broker).slice(0, 40), id = clean_(a.id);
+  if (!client) throw new Error("Open a client first.");
+  var o = whClean_({ id: id, name: clean_(a.name) || "Address", address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes });
+  var msg = withLock_(function() {
+    var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
+    var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
+    if (id) {
+      var hit = list.filter(function(x) { return x.id === id; })[0];
+      if (!hit) throw new Error("This address was not found. Refresh.");
+      sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
+    } else {
+      if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
+      id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name]);
+    }
+    mlAddrToShipper_(id, client, o, false, c.name);
+    return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
+  });
+  mlistChanged_();
+  logBoard_(c.name, "MASTERLIST ADDRESS", msg + " " + o.address);
+  var d = mlistData_(c, mlCvClientK_(), msg); d.savedAddr = id; return d;
+}
+function boardMlAddrRemove(token, id) {
+  var c = mlistCtx_(token, "edit"); id = clean_(id);
+  if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
+  var msg = withLock_(function() {
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status === "ACTIVE"; })[0];
+    if (!hit) throw new Error("This address was not found. Refresh.");
+    sh.getRange(hit.row, 11, 1, 4).setValues([["REMOVED", hit.source, new Date(), c.name]]);
+    mlAddrToShipper_(id, hit.client, null, true, c.name);
+    return hit.name + " of " + hit.client + " is removed.";
+  });
+  mlistChanged_();
+  logBoard_(c.name, "MASTERLIST ADDRESS", msg);
+  return mlistData_(c, mlCvClientK_(), msg + " Containers already set to it keep its address.");
+}
+// The same address as a warehouse of the client on 2C Shipper (CLIENT WAREHOUSES): changed, added or marked REMOVED
+function mlAddrToShipper_(id, client, o, removed, who) {
+  if (!SHIPPER_WAREHOUSES) return;
+  try {
+    var sh = ownSheet_(WH_SHEET, WH_HEADERS), hit = whRows_().filter(function(w) { return w.id === id; })[0], now = new Date();
+    if (hit) {
+      if (removed) sh.getRange(hit.row, 9).setValue("REMOVED");
+      else sh.getRange(hit.row, 3, 1, 7).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE"]]);
+      sh.getRange(hit.row, 12).setValue(now);
+    } else if (!removed) sh.appendRow([id, up_(client), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, who + " (board)", now]);
+  } catch (e) {}
+}
+// 2C Shipper → the Masterlist: what a client adds, changes or removes in its Warehouses is written into "ML - Client Addresses"
+function mlAddrFromShipper_(who, w, removed) {
+  if (!mlCvOn_() || !mlistMeta_().tabs.length || !w || !w.id) return;
+  try {
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === w.id; })[0], now = new Date(), by = who + " (2C Shipper)";
+    if (removed) { if (hit) sh.getRange(hit.row, 11, 1, 4).setValues([["REMOVED", hit.source, now, by]]); }
+    else {
+      var cl = mlClientFor_(mlClientRows_(), who);
+      var row = [w.id, cl ? cl.code : hit ? hit.code : "", cl ? cl.name : hit ? hit.client : up_(who), cl ? cl.broker : hit ? hit.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", hit ? hit.source : "2C Shipper", now, by];
+      if (hit) sh.getRange(hit.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    }
+    mlistChanged_();
+  } catch (e) {}
 }
