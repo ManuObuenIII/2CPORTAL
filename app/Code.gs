@@ -261,7 +261,7 @@ var APP_CHANGES = [
   { v: 94, date: "Dec 19, 2026",
     o: ["The problem log on the Check screen shows at once: it is read on its own (only its newest lines) instead of waiting for the whole sheet check, and the board keeps the last list, so opening Check again shows it immediately while it is brought up to date.",
         "The problem log refreshes by itself while Check is open, and the sheet check reads only the newest rows of TALA 2C MOVEMENTS, so it finishes much sooner too."],
-      d: [] },
+    d: [] },
   { v: 93, date: "Dec 19, 2026",
     o: ["Star reviews: once a container is delivered, the client (and the broker) can rate the driver, with the driver's photo, and 2C from 1 to 5 stars, with a comment. The office sees them on Track and trace under Star reviews, with each driver's average.",
         "The live map card now has two buttons: Call driver (the number in MANPOWER) and Call office."],
