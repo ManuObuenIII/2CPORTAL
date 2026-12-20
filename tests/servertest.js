@@ -1,6 +1,6 @@
 // Server-only tests: Code.gs against the in-memory mocks, in Node
 const fs=require('fs'), vm=require('vm');
-global.window=global;
+global.window=global; global.__req=require;
 // The pay checks have the drivers make trips in the hours before and then read "this week". On a Sunday (Manila time), the first day of a
 // pay week, those trips are in last week. The test is then told that it is Saturday, 4 PM, as the board test does. TEST_CLOCK_BACK_H=<hours>
 // moves the clock by hand, 0 leaves it.
@@ -13,7 +13,7 @@ global.window=global;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
-BROKER_FIRST_CHANGE=false;      // December 20: the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
@@ -9536,6 +9536,51 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   ok(nb.token && nb.kind==='BROKER', 'the chosen password is saved and the broker is signed in');
   ok(brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').token && !brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').change, 'from then on that password signs in directly');
   ok(/first sign-in on 2C Broker/.test(TRACK_ACCT_JS), 'the page says it is the first sign-in');
+  // ---- December 20, later: the address form of 2C Shipper as in the calculator (Province by route area → City → Barangay → street)
+  SHIP_ADDR_PICKER=true; placesMemo_=null; placesListMemo_=null; delete __cache['2c_places_v1'];
+  __BOOKS[CID20].tabs.push(new __Sheet('Destination Index',[['Official Region','Operational Group','Province','Province Display Sequence','City/Municipality','City Code (PSGC)','Barangay','Land Accessibility','Service Coverage Status','Assigned Route ID','Alternative Route IDs','Notes'],
+    ['Region III','NORTH - NLEX / CENTRAL LUZON','Bulacan','2','','','','','Served','','',''],['NCR','METRO MANILA','Metro Manila (NCR)','1','','','','','Served','','',''],
+    ['Region IV-B','ISLANDS','Palawan','9','','','','','Not Served','','',''],['Region III','','Bulacan','','Angat','0301401000','','','Not Served','','',''],
+    ['Region III','','Bulacan','','Balagtas','0301402000','Borol 2nd','Island','Not Served','','',''],['Region III','','Bulacan','','City of Baliwag','0301403000','','','For Review','','','']]));
+  let pl=shipperPlaces(ct);
+  ok(pl.groups.map(g=>g[0]).join('|')==='METRO MANILA|NORTH - NLEX / CENTRAL LUZON' && pl.groups[1][1][0]==='0301400000' && !pl.provinces.some(p=>p[1]==='Palawan'),
+     'the provinces come grouped by route area in the order of the calculator\'s Destination Index; a Not Served province is not offered');
+  ok(!pl.cities.some(c=>c[1]==='Angat') && pl.cities.some(c=>c[1]==='Balagtas') && pl.cities.find(c=>c[1]==='City of Baliwag')[3]==='R', 'a Not Served municipality is left out; one For Review is marked');
+  ok(shipperBarangays(ct,'0301402000').indexOf('Borol 1st')>-1 && shipperBarangays(ct,'0301402000').indexOf('Borol 2nd')<0, 'the barangays of a city, without the Not Served ones');
+  let wp=shipperSaveWarehouse(ct,{name:'Picked WH',cityCode:'0301402000',barangay:'Borol 1st',line:'Lot 5 Blk 2',contact:'Cara'});
+  const wpw=whRows_().find(w=>w.id===wp.saved);
+  ok(wpw.address==='Lot 5 Blk 2, Borol 1st, Balagtas, Bulacan' && wpw.city==='Balagtas' && wpw.cityCode==='0301402000' && wpw.barangay==='Borol 1st' && wpw.line==='Lot 5 Blk 2' && shipperWarehouses(ct).list.find(w=>w.id===wp.saved).cityCode==='0301402000',
+     'the address is written as the calculator writes it (street, barangay, city, province) and the picks are kept to edit it again');
+  ok(boardMasterlist(adm.token,'client').cv.addrs.find(a=>a.id===wp.saved).address==='Lot 5 Blk 2, Borol 1st, Balagtas, Bulacan', 'and it is in the client\'s Masterlist addresses');
+  throws(()=>shipperSaveWarehouse(ct,{name:'X1',cityCode:'0301401000'}), /outside the trucking service area/, 'a Not Served city is refused');
+  throws(()=>shipperSaveWarehouse(ct,{name:'X2',cityCode:'0301402000',barangay:'Borol 2nd'}), /barangay is not in Balagtas/, 'a Not Served or unknown barangay is refused');
+  throws(()=>shipperSaveWarehouse(ct,{name:'X3',address:'Some typed street 123'}), /Choose the province/, 'a typed address is not taken any more');
+  wp=shipperSaveWarehouse(ct,{id:wp.saved,name:'Picked WH',cityCode:'1380100000',barangay:'',line:''});
+  ok(whRows_().find(w=>w.id===wp.saved).address==='City of Caloocan, Metro Manila', 'Metro Manila is written as in the calculator; barangay and street may be empty');
+  ok(/shipperPlaces/.test(portalPageJs_.toString()) && /Choose province/.test(portalPageJs_.toString()), 'the 2C Shipper form has the Province, City / Municipality and Barangay lists');
+  // ---- saved proposals of the 2C Truck Rate Calculator on the client details (office only)
+  const PR=(id,date,client,dest,rate,status,pdf,newer,cid)=>{ const r=new Array(53).fill(''); r[0]=new Date('2026-12-0'+date+'T10:00:00'); r[1]='2026-12-0'+date; r[2]='TBR1'; r[3]='Manila Port'; r[4]=dest; r[18]=rate; r[19]='Non-VAT'; r[35]=id; r[37]=pdf; r[40]=client; r[42]=cid||''; r[47]='2026-12-2'+date; r[48]=status; r[51]=newer||''; return r; };
+  __BOOKS['PROPTEST']=new __SS([new __Sheet('Rate',[PR('2C-1',1,'Test Client Alpha','Malolos, Bulacan',38000,'Sent','https://drive.google.com/file/d/abc/view'),PR('2C-2',2,'Someone Else','Tarlac',50000,'Draft',''),
+    PR('2C-3',3,'TEST CLIENT ALPHA','Balagtas, Bulacan',41000.5,'','javascript:alert(1)','2C-4'),PR('2C-4',4,'','Balagtas, Bulacan',41500,'Accepted','','', 'CL-ALPHA')])]);
+  __BOOKS[CID20].tabs.find(t=>t.name==='Clients').rows.push(['CL-ALPHA','BRK-M','Test Client Alpha','','','','','','TCA']); Object.keys(__cache).forEach(k=>{ if(/^2c_calc/.test(k)) delete __cache[k]; }); calcMemo_=null;
+  __props.PROPOSALS_SHEET_ID='PROPTEST'; propsStale_();
+  const pr=boardMlProposals(adm.token,{name:'Test Client Alpha',code:'TCA'});
+  ok(pr.list.map(p=>p.id).join()==='2C-4,2C-3,2C-1' && pr.list[0].status==='Accepted' && pr.list[1].status==='Draft' && pr.list[1].newer==='2C-4' && pr.list[1].rate===41000.5 && pr.list[2].pdf==='https://drive.google.com/file/d/abc/view' && pr.list[1].pdf==='',
+     'the client details list its saved proposals, newest first: by its name or by the calculator\'s client of the same name; status, replaced by, rate; only an https PDF link');
+  ok(boardMasterlist(adm.token,'client').cv.proposals===true && boardMasterlist(dp.token,'client').cv.proposals===false, 'only accounts that change the Masterlist see proposals (they hold rates)');
+  throws(()=>boardMlProposals(dp.token,{name:'Test Client Alpha'}), /not change it/, 'a Dispatcher cannot read them');
+  __props.PROPOSALS_SHEET_ID='OFF'; propsStale_(); ok(boardMlProposals(adm.token,{name:'Test Client Alpha'}).off===true, 'PROPOSALS_SHEET_ID OFF: none');
+  // ---- an address from a 2C Shipper account whose name is not in the Client tab: listed apart, linked by an email of the client
+  const LZ=boardClientLogin(adm.token,{action:'ADD',email:'zeta20@example.com',client:'Zeta Warehousing'}); const zt=clientNewPassword('zeta20@example.com',LZ.temp,'ZetaPass#20').token;
+  const zw=shipperSaveWarehouse(zt,{name:'Zeta WH',cityCode:'0301402000',barangay:'',line:'Km 30'}).saved;
+  v=boardMasterlist(adm.token,'client');
+  ok(v.cv.unlinked.some(a=>a.id===zw && a.client==='ZETA WAREHOUSING'), 'an address of an account whose name is not a client is listed as not under a client yet');
+  const ec=v.cv.cols.email, rB=tab('ML - Client').rows.findIndex(r=>r[1]==='Test Client Beta')+1;
+  boardMasterlistSave(adm.token,{k:'client',edits:[{r:rB,c:ec,v:'zeta20@example.com',old:''}]});
+  v=boardMasterlist(adm.token,'client');
+  ok(!v.cv.unlinked.length && v.cv.addrs.find(a=>a.id===zw).code==='TCB' && v.cv.addrs.find(a=>a.id===zw).client==='Test Client Beta', 'typing the email of that log-in on a client links the address to the client');
+  ok(!v.tabs.some(t=>t.k==='broker') && v.tabs.some(t=>t.k==='client'), 'the Broker sub tab is not shown (brokers are on the Client tab)');
+  SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
   CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
   BROKER_FIRST_CHANGE=false; SHIPPER_WAREHOUSES=K20.wh; BROKER_OWN_PASSWORD=K20.own; CLIENT_LOGIN=K20.cl; TRACK_ON=K20.tr; BROKER_LOGIN=K20.bl; ACCT_MAIL_TEMP=K20.am;

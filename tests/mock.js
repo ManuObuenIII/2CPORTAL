@@ -101,6 +101,7 @@
     computeDigest:(alg,str)=>sha256(str),
     base64Encode:(x)=>{ if(typeof x==='string') return btoa(unescape(encodeURIComponent(x))); let s=''; for(let i=0;i<x.length;i+=8000) s+=String.fromCharCode.apply(null,x.slice(i,i+8000).map(b=>(b+256)%256)); return btoa(s); },
     computeHmacSha256Signature:(payload,secret)=>{ let h=0; const s=secret+payload; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return String(h); },
+    ungzip:(blob)=>{ if(typeof g.__req!=="function") throw new Error("ungzip is not in the browser stand-in"); return g.Utilities.newBlob(g.__req("zlib").gunzipSync(Buffer.from(blob.getBytes())).toString("utf8"),"text/plain"); },
     newBlob:(data,type,name)=>({ data, type, name, getDataAsString(){ return typeof data==="string"?data:String(data);}, getBytes(){ return data; }, getContentType(){ return type; },
       getName(){ return this.name; }, setName(n){ this.name=n; return this; },
       getAs(t){ if(t!=="application/pdf"||typeof data!=="string") throw new Error("Converting from "+type+" to "+t+" is not supported."); g.__pdfs.push(data); return g.Utilities.newBlob("%PDF-1.4\n"+data,t,String(name||"file").replace(/\.html$/,"")+".pdf"); } }),
@@ -166,7 +167,8 @@
   // a page that is served: the settings doGet puts on it are kept, so that a test can look at them
   const page=(o)=>{ o.meta={}; o.setTitle=(t)=>{ o.title=t; return o; }; o.addMetaTag=(k,v)=>{ o.meta[k]=v; return o; }; o.setXFrameOptionsMode=(m)=>{ o.frame=m; return o; }; o.setFaviconUrl=(u)=>{ if(!/^https?:\/\/\S+$/.test(u)) throw new Error('Invalid argument: iconUrl'); o.favicon=u; return o; }; return o; };
   g.HtmlService={ XFrameOptionsMode:{ ALLOWALL:"ALLOWALL" },
-    createHtmlOutputFromFile:(f)=>page({ file:f, getContent:()=>g.__indexHtml||(typeof document!=="undefined"?document.documentElement.outerHTML:"") }),
+    createHtmlOutputFromFile:(f)=>{ if(f==="PlacesData"){ if(g.__placesB64==null){ if(typeof g.__req==="function") g.__placesB64=g.__req("fs").readFileSync(g.__req("path").join(process.cwd(),"../app/PlacesData.html"),"utf8"); else throw new Error("No HTML file named PlacesData was found."); } return page({ file:f, getContent:()=>g.__placesB64 }); }
+      return page({ file:f, getContent:()=>g.__indexHtml||(typeof document!=="undefined"?document.documentElement.outerHTML:"") }); },
     createHtmlOutput:(h)=>page({ getContent:()=>h, getAs:(t)=>g.Utilities.newBlob(h,"text/html","page.html").getAs(t) }) };
   // update 84: ContentService for doPost and the raw app page
   g.ContentService={ MimeType:{ TEXT:"TEXT", JSON:"JSON" }, createTextOutput:(t)=>{ const o={ t:String(t), mime:"TEXT", setMimeType(m){ o.mime=m; return o; }, getContent(){ return o.t; }, getMimeType(){ return o.mime; } }; return o; } };

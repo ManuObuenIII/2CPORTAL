@@ -1278,7 +1278,7 @@ var APP_LINKS_GITHUB = true;              // update 73: the Users screen and its
 var TEAM_SHEET = "PORTAL TEAM";
 var TEAM_HEADERS = ["EMAIL", "KIND", "ACCOUNT ID", "ACCOUNT", "NAME", "PASSWORD HASH", "SALT", "MUST CHANGE", "STATUS", "ADDED AT", "ADDED BY", "LAST SIGN-IN"];
 var WH_SHEET = "CLIENT WAREHOUSES";
-var WH_HEADERS = ["WAREHOUSE ID", "CLIENT", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "ADDED AT", "ADDED BY", "CHANGED AT"];
+var WH_HEADERS = ["WAREHOUSE ID", "CLIENT", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "ADDED AT", "ADDED BY", "CHANGED AT", "CITY CODE", "BARANGAY", "STREET"];      // the last three: December 20 (SHIP_ADDR_PICKER)
 var DLV_SHEET = "DELIVERY ADDRESSES";
 var DLV_HEADERS = ["SET AT", "CONTAINER NO.", "CLIENT", "WAREHOUSE ID", "NAME", "ADDRESS", "CONTACT", "NOTES", "SET BY", "DELIVER ON"];      // DELIVER ON: update 89
 function pwOk_(pw, hash, salt) { return !!salt && !!hash && String(hash) === calcHash_(pw, salt); }
@@ -1465,30 +1465,36 @@ function shipperSes_(token) {
 function whRows_() {
   var sh = tab_(WH_SHEET), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, WH_HEADERS.length).getValues().forEach(function(v, i) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(WH_HEADERS.length, Math.max(12, sh.getLastColumn()))).getValues().forEach(function(v, i) {
     var id = clean_(v[0]);
     if (!id) return;
     out.push({ row: i + 2, id: id, client: clean_(v[1]), key: clientKey_(v[1]), name: clean_(v[2]), address: clean_(v[3]), city: clean_(v[4]), contact: clean_(v[5]),
-      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE" });
+      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE",
+      cityCode: placeCode_(v[12]), barangay: clean_(v[13]), line: clean_(v[14]) });
   });
   return out;
 }
 function whOfClient_(name) { var k = clientKey_(name); return whRows_().filter(function(w) { return w.key === k && w.status === "ACTIVE"; }); }
-function whPub_(w) { return { id: w.id, name: w.name, address: w.address, city: w.city, contact: w.contact, phone: w.phone, notes: w.notes }; }
+function whPub_(w) { return { id: w.id, name: w.name, address: w.address, city: w.city, contact: w.contact, phone: w.phone, notes: w.notes, cityCode: w.cityCode || "", barangay: w.barangay || "", line: w.line || "" }; }
 function shipperWarehouses(token) {
   var s = shipperSes_(token);
   return { ok: true, max: WH_MAX, list: whOfClient_(s.name).map(whPub_) };
 }
-function whClean_(w) {
+function whClean_(w, picker) {
   w = w || {};
-  var o = { id: clean_(w.id), name: txt_(w.name, 60), address: txt_(w.address, 300), city: txt_(w.city, 60), contact: txt_(w.contact, 60), phone: clean_(w.phone).slice(0, 30), notes: txt_(w.notes, 200) };
+  var o = { id: clean_(w.id), name: txt_(w.name, 60), address: txt_(w.address, 300), city: txt_(w.city, 60), contact: txt_(w.contact, 60), phone: clean_(w.phone).slice(0, 30), notes: txt_(w.notes, 200),
+    cityCode: "", barangay: "", line: "" };
+  if (picker && placesOn_()) {      // December 20: province → city or municipality → barangay → street, as in the 2C Truck Rate Calculator
+    var pl = placeCompose_(w.cityCode, w.barangay, w.line);
+    o.address = pl.full; o.city = pl.city; o.cityCode = pl.code; o.barangay = pl.barangay; o.line = pl.line;
+  }
   if (!o.name) throw new Error("Type the name of the warehouse.");
   if (o.address.replace(/\s/g, "").length < 5) throw new Error("Type the address of the warehouse.");
   if (o.phone && !/^[0-9+()\-\s\/]{7,30}$/.test(o.phone)) throw new Error("The contact number has only digits, spaces and + ( ) -.");
   return o;
 }
 function shipperSaveWarehouse(token, w) {
-  var s = shipperSes_(token), o = whClean_(w), edit = !!o.id;
+  var s = shipperSes_(token), o = whClean_(w, SHIP_ADDR_PICKER), edit = !!o.id;
   return withLock_(function() {
     var sh = ownSheet_(WH_SHEET, WH_HEADERS), mine = whOfClient_(s.name), now = new Date();
     if (mine.some(function(x) { return x.id !== o.id && up_(x.name) === up_(o.name); })) throw new Error("You have a warehouse with this name already.");
@@ -1496,14 +1502,14 @@ function shipperSaveWarehouse(token, w) {
       var hit = mine.filter(function(x) { return x.id === o.id; })[0];
       if (!hit) throw new Error("This warehouse was not found. Read the page again.");
       sh.getRange(hit.row, 3, 1, 6).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes]]);
-      sh.getRange(hit.row, 12).setValue(now);
+      sh.getRange(hit.row, 12, 1, 4).setValues([[now, o.cityCode ? "'" + o.cityCode : "", o.barangay, o.line]]);
     } else {
       if (mine.length >= WH_MAX) throw new Error("At most " + WH_MAX + " warehouses. Remove one you no longer use.");
       o.id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([o.id, up_(s.name), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, s.email || s.name, now]);
+      sh.appendRow([o.id, up_(s.name), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, s.email || s.name, now, o.cityCode ? "'" + o.cityCode : "", o.barangay, o.line]);
     }
     try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
-    mlAddrFromShipper_(s.name, o, false);      // the Masterlist's Client Addresses (MLIST_CLIENT_VIEW)
+    mlAddrFromShipper_(s.name, o, false, s.email);      // the Masterlist's Client Addresses (MLIST_CLIENT_VIEW)
     try { logBoard_(s.name, "WAREHOUSE", (edit ? "changed " : "added ") + o.name + ": " + o.address); } catch (e) {}
     var r = shipperWarehouses(token); r.saved = o.id; r.message = (edit ? "Saved: " : "Added: ") + o.name + "."; return r;
   });
@@ -1590,7 +1596,7 @@ function shipperSetDelivery(token, containerNo, whId, when) {
     return { ok: true, message: (w ? k + " is delivered to " + w.name : k + ": no warehouse chosen") + (on ? ", on " + dlvOnText_(on) : "") + "." };
   });
 }
-var WH_CSS = ".dlo{margin-top:4px}.dlo b{color:#047857}.dlw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.dlw input{margin-bottom:4px}.dlh{margin:0 0 10px;font-size:12.5px}" +
+var WH_CSS = "#wPv,#wCy,#wBg{width:100%;min-width:0;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin-bottom:12px;background:#fff;color:inherit}.dlw>div{min-width:0}.dlo{margin-top:4px}.dlo b{color:#047857}.dlw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.dlw input{margin-bottom:4px}.dlh{margin:0 0 10px;font-size:12.5px}" +
   ".dlv{margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:13.5px;overflow-wrap:anywhere}.dlv .dk{font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}" +
   ".dlv .r{display:inline}.lnk{border:0;background:none;padding:0;margin-left:6px;font:inherit;font-size:13.5px;font-weight:700;color:#b91c1c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}" +
   ".dt .lnk{display:block;margin:12px 0 0}.whp{display:grid;gap:8px;margin-bottom:12px}.dt label.whc{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:400;color:#0f172a;font-size:14px}" +
@@ -1684,16 +1690,63 @@ function portalPageJs_() {
     }).join("") : '<div class="msg">No warehouse yet.</div>';
     box.innerHTML = h;
   }
+  // December 20: the address is picked as in the 2C Truck Rate Calculator: Province (grouped by route area) → City / Municipality → Barangay → street
+  var PL = null, PLT = null, BRG = {};
+  function loadPlaces(cb) {
+    if (PL) { cb(); return; }
+    google.script.run.withSuccessHandler(function(r) { PL = r || { off: true }; PL.byCode = {}; (PL.cities || []).forEach(function(c) { PL.byCode[c[0]] = c; }); cb(); })
+      .withFailureHandler(function() { PL = { off: true }; cb(); }).shipperPlaces(TOK);
+  }
+  var opt = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+  function provOpts(sel) {
+    var name = {}; PL.provinces.forEach(function(p) { name[p[0]] = p[1]; });
+    if (!PL.groups || !PL.groups.length) return PL.provinces.map(function(p) { return opt(p[0], p[1], p[0] === sel); }).join("");
+    return PL.groups.map(function(g, i) { return '<optgroup label="' + esc((i + 1) + ". " + g[0]) + '">' + g[1].map(function(k) { return opt(k, name[k], k === sel); }).join("") + '</optgroup>'; }).join("");
+  }
   function whForm(w, x) {
-    var v = w || {}, f = function(id, lab, val, ph, type, max) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || "text") + '" maxlength="' + max + '" value="' + esc(val || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>'; };
+    if (!PL) { loadPlaces(function() { whForm(w, x); }); return; }
+    var v = w || {}, pick = !PL.off, f = function(id, lab, val, ph, type, max) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || "text") + '" maxlength="' + max + '" value="' + esc(val || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>'; };
+    var city0 = pick && v.cityCode ? PL.byCode[v.cityCode] : null;
+    var where = pick ? '<div class="dlw"><div><label for="wPv">Province</label><select id="wPv">' + opt("", "Choose province", !city0) + provOpts(city0 ? city0[2] : "") + '</select></div>' +
+        '<div><label for="wCy">City / Municipality</label><select id="wCy" disabled>' + opt("", "Choose the province first", true) + '</select></div></div>' +
+        '<label for="wBg">Barangay <span class="mut">(optional)</span></label><select id="wBg" disabled>' + opt("", "Choose the city or municipality first", true) + '</select>' +
+        f("wLn", 'Lot # / Street / Landmark <span class="mut">(optional)</span>', v.line, "e.g. Lot 5 Blk 2, Diversion Rd., near Shell station", "text", 200) +
+        '<div class="r dlh" id="wPrev">' + (v.address && !city0 ? 'Now: ' + esc(v.address) + '. Choose the province and city or municipality again.' : 'Choose the province and city or municipality.') + '</div>'
+      : f("wA", "Address", v.address, "Street, barangay", "text", 300) + f("wC", "City or municipality", v.city, "", "text", 60);
     var shut = sheet(w ? "Edit warehouse" : "Add a warehouse", '<h2>' + (w ? 'Edit warehouse' : 'Add a warehouse') + '</h2>' +
-      f("wN", "Name", v.name, "Main warehouse", "text", 60) + f("wA", "Address", v.address, "Street, barangay", "text", 300) + f("wC", "City or municipality", v.city, "", "text", 60) +
+      f("wN", "Name", v.name, "Main warehouse", "text", 60) + where +
       f("wP", "Contact person", v.contact, "Who receives the container", "text", 60) + f("wT", "Contact number", v.phone, "", "tel", 30) + f("wO", "Notes for the driver", v.notes, "Gate, hours, landmark", "text", 200) +
       '<button type="button" class="go" id="wGo">Save</button><div class="er" id="wErr" role="alert"></div>');
+    var prev = function() {
+      if (!pick || !$("wPrev")) return;
+      var c = PL.byCode[$("wCy").value]; if (!c) { $("wPrev").textContent = "Choose the province and city or municipality."; return; }
+      var pv = ""; PL.provinces.forEach(function(p) { if (p[0] === c[2]) pv = p[1]; });
+      $("wPrev").innerHTML = 'Address: <b>' + esc([$("wLn").value.trim(), $("wBg").value, c[1], pv === "Metro Manila (NCR)" ? "Metro Manila" : pv].filter(Boolean).join(", ")) + '</b>';
+    };
+    var cityChanged = function(keepB) {
+      var code = $("wCy").value, sel = $("wBg"); sel.disabled = true;
+      if (!code) { sel.innerHTML = opt("", "Choose the city or municipality first", true); prev(); return; }
+      var fill = function(list) { if ($("wCy").value !== code) return; sel.innerHTML = opt("", "No barangay (optional)", !keepB) + list.map(function(b) { return opt(b, b, b === keepB); }).join(""); sel.disabled = false; prev(); };
+      if (BRG[code]) fill(BRG[code]);
+      else { sel.innerHTML = opt("", "Reading the barangays…", true); google.script.run.withSuccessHandler(function(l) { BRG[code] = l || []; fill(BRG[code]); }).withFailureHandler(function() { BRG[code] = []; fill([]); }).shipperBarangays(TOK, code); }
+      prev();
+    };
+    var provChanged = function(keepC, keepB) {
+      var pv = $("wPv").value, sel = $("wCy"), list = PL.cities.filter(function(c) { return c[2] === pv; });
+      sel.innerHTML = opt("", pv ? "Choose city or municipality" : "Choose the province first", !keepC) + list.map(function(c) { return opt(c[0], c[1] + (c[3] === "R" ? " (for Operations review)" : ""), c[0] === keepC); }).join("");
+      sel.disabled = !pv; cityChanged(keepB);
+    };
+    if (pick) {
+      $("wPv").onchange = function() { provChanged(); }; $("wCy").onchange = function() { cityChanged(); }; $("wBg").onchange = prev; $("wLn").oninput = prev;
+      if (city0) provChanged(city0[0], v.barangay);
+    }
     $("wGo").onclick = function() {
-      var o = { id: v.id || "", name: $("wN").value.trim(), address: $("wA").value.trim(), city: $("wC").value.trim(), contact: $("wP").value.trim(), phone: $("wT").value.trim(), notes: $("wO").value.trim() };
+      var o = { id: v.id || "", name: $("wN").value.trim(), contact: $("wP").value.trim(), phone: $("wT").value.trim(), notes: $("wO").value.trim() };
+      if (pick) { o.cityCode = $("wCy").value; o.barangay = $("wBg").value; o.line = $("wLn").value.replace(/\s+/g, " ").trim(); }
+      else { o.address = $("wA").value.trim(); o.city = $("wC").value.trim(); }
       if (!o.name) { $("wErr").textContent = "Type the name of the warehouse."; return; }
-      if (o.address.replace(/\s/g, "").length < 5) { $("wErr").textContent = "Type the address of the warehouse."; return; }
+      if (pick && !o.cityCode) { $("wErr").textContent = "Choose the province and the city or municipality."; return; }
+      if (!pick && o.address.replace(/\s/g, "").length < 5) { $("wErr").textContent = "Type the address of the warehouse."; return; }
       $("wGo").disabled = true; $("wErr").textContent = "Saving…";
       google.script.run.withSuccessHandler(function(r) { shut(); WH = r; WH._t = Date.now(); SFL = r.message || "Saved."; if (x) pickDlv(x); else whDraw(); })
         .withFailureHandler(function(e) { $("wGo").disabled = false; $("wErr").textContent = sem(e, "Could not save."); }).shipperSaveWarehouse(TOK, o);
@@ -18187,7 +18240,8 @@ function mlistData_(c, k, message) {
   if (!m.tabs.length) return { ok: true, empty: true, can: c.ml, tabs: [], message: message || "" };
   var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
   var id = m.src || mlistSrcId_();
-  var d = { ok: true, can: c.ml, tabs: m.tabs.map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
+  var bkHide = mlCvOn_() ? (m.tabs.filter(function(t) { return clean_(t.src).toLowerCase() === "broker" || clean_(t.name).toLowerCase() === "broker"; })[0] || {}).k : "";      // December 20 (MANU: "remove broker tab"): brokers are on the Client tab
+  var d = { ok: true, can: c.ml, tabs: m.tabs.filter(function(t) { return !bkHide || t.k !== bkHide || t.k === tab; }).map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
     srcUrl: id && !MLIST_EDIT_ON_BOARD ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", onBoard: !!MLIST_EDIT_ON_BOARD, tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "",
     cv: mlCvOn_() && tab === mlCvClientK_() ? mlClientView_(c) : null };
   if (d.tab && mlCvOn_() && tab === MLADDR_K) d.tab.ro = "Addresses are added and changed on the Client tab: open a broker, then a client.";      // update below: kept in step with 2C Shipper
@@ -18419,7 +18473,8 @@ function mlClientRows_() {
   all.slice(top).forEach(function(v, i) {
     var name = col.name ? clean_(v[col.name - 1]) : "";
     if (!name) return;
-    out.push({ r: top + i + 1, broker: col.broker ? up_(v[col.broker - 1]) : "", name: name, code: col.code ? up_(v[col.code - 1]) : "", status: col.status ? clean_(v[col.status - 1]) : "" });
+    out.push({ r: top + i + 1, broker: col.broker ? up_(v[col.broker - 1]) : "", name: name, code: col.code ? up_(v[col.code - 1]) : "", status: col.status ? clean_(v[col.status - 1]) : "",
+      emails: col.email ? mlEmails_(v[col.email - 1]) : [] });
   });
   return out;
 }
@@ -18431,9 +18486,14 @@ function mlClientCols_(all, top) {
     email: at(/^EMAIL ADDRESS(ES)?$/) || at(/^E-?MAILS?$/) };
 }
 // The Client row of a 2C Shipper account (by its name, or its code)
-function mlClientFor_(rows, who) {
-  var k = clientKey_(who); if (!k) return null;
-  return rows.filter(function(c) { return clientKey_(c.name) === k; })[0] || rows.filter(function(c) { return c.code && clientKey_(c.code) === k; })[0] || null;
+// December 20: or by an email: the email the client signed in with, or any email of its 2C Shipper log-ins, typed in the Email Addresses of a Client row
+function mlClientFor_(rows, who, emails) {
+  var k = clientKey_(who), hit = null;
+  if (k) hit = rows.filter(function(c) { return clientKey_(c.name) === k; })[0] || rows.filter(function(c) { return c.code && clientKey_(c.code) === k; })[0] || null;
+  if (hit) return hit;
+  var es = (emails || []).map(function(e) { return clean_(e).toLowerCase(); }).filter(Boolean);
+  if (!es.length && k) { try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) es.push(u.email); }); } catch (e) {} }
+  return es.length ? rows.filter(function(c) { return (c.emails || []).some(function(e) { return es.indexOf(e) > -1; }); })[0] || null : null;
 }
 function mlAddrPub_(a) { return { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by }; }
 // MANU 2026-12-20 "on client details add email addresses": a column Email Addresses at the end of the Client tab (several, one per line or
@@ -18472,12 +18532,23 @@ function mlClientView_(c) {
     if (!code || !name || brokers.some(function(b) { return b.code === code; })) return;
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
-  var addrs = [];
-  try { addrs = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }).map(mlAddrPub_); } catch (x) {}
+  var addrs = [], unlinked = [];
+  try {
+    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, ash = null;
+    act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
+      if (a.code) return;
+      cl = cl || mlClientRows_();
+      var m = mlClientFor_(cl, a.client);
+      if (m && (m.code || clientKey_(m.name) !== a.key)) { ash = ash || db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)); ash.getRange(a.row, 2, 1, 3).setValues([[m.code, m.name, m.broker]]); a.code = m.code; a.client = m.name; a.key = clientKey_(m.name); a.broker = m.broker; }
+      else if (!m) unlinked.push(mlAddrPub_(a));
+    });
+    addrs = act.map(mlAddrPub_);
+  } catch (x) {}
   var logins = {};
   try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
-  return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin };
+  return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
+    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()) };
 }
 // The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
 function boardMlAddrSave(token, a) {
@@ -18533,16 +18604,125 @@ function mlAddrToShipper_(id, client, o, removed, who) {
   } catch (e) {}
 }
 // 2C Shipper → the Masterlist: what a client adds, changes or removes in its Warehouses is written into "ML - Client Addresses"
-function mlAddrFromShipper_(who, w, removed) {
+function mlAddrFromShipper_(who, w, removed, email) {
   if (!mlCvOn_() || !mlistMeta_().tabs.length || !w || !w.id) return;
   try {
     var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === w.id; })[0], now = new Date(), by = who + " (2C Shipper)";
     if (removed) { if (hit) sh.getRange(hit.row, 11, 1, 4).setValues([["REMOVED", hit.source, now, by]]); }
     else {
-      var cl = mlClientFor_(mlClientRows_(), who);
+      var cl = mlClientFor_(mlClientRows_(), who, email ? [email] : null);
       var row = [w.id, cl ? cl.code : hit ? hit.code : "", cl ? cl.name : hit ? hit.client : up_(who), cl ? cl.broker : hit ? hit.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", hit ? hit.source : "2C Shipper", now, by];
       if (hit) sh.getRange(hit.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     }
     mlistChanged_();
   } catch (e) {}
 }
+
+
+/* ---- December 20: the saved proposals of the 2C Truck Rate Calculator ----
+   MANU: "saved proposal from <the 2C Truck Rate Calculator> should link here": the client details list the proposals saved in the calculator
+   for that client (its tab "Proposals", else its first tab): id, date, destination, rate, status, valid until, the PDF. Only read; accounts that
+   change the Masterlist see them. PROPOSALS_SHEET_ID (Script Property PROPOSALS_SHEET_ID wins; OFF = none). */
+var PROPOSALS_SHEET_ID = "1Ib0Kwa0t60TlAoAfGn2OBUKo_qh5q1lBCWcn6HphBqs";
+var PROPOSALS_MAX = 40;
+function propSheetId_() { var p = prop_("PROPOSALS_SHEET_ID"); return p === "OFF" ? "" : p || PROPOSALS_SHEET_ID; }
+// The saved proposals of one client. p = { name, code } (of its Client row)
+function boardMlProposals(token, p) {
+  var c = mlistCtx_(token, "edit"); p = p || {};
+  var id = propSheetId_(); if (!id) return { ok: true, off: true, list: [] };
+  var key = clientKey_(p.name), code = clientKey_(p.code), ids = {};
+  if (!key) throw new Error("Open a client first.");
+  try { calcBook_().clients.forEach(function(x) { if (x.id && (clientKey_(x.name) === key || (code && clientKey_(x.code) === code))) ids[x.id] = 1; }); } catch (e) {}
+  var sh;
+  try { var book = SpreadsheetApp.openById(id); sh = book.getSheetByName("Proposals") || book.getSheets()[0]; }
+  catch (e) { throw new Error("The proposals of the 2C calculator cannot be opened (" + e.message + "). The spreadsheet must be shared with the account that runs the portal."); }
+  if (!sh || sh.getLastRow() < 1) return { ok: true, list: [] };
+  var vals = sh.getRange(1, 1, sh.getLastRow(), Math.min(53, Math.max(1, sh.getLastColumn()))).getValues(), out = [];
+  var g = function(r, n) { return r.length >= n ? r[n - 1] : ""; }, day = function(v) { return v instanceof Date ? fmt_(v, "MMM d, yyyy") : clean_(v); };
+  for (var i = vals.length - 1; i >= 0 && out.length < PROPOSALS_MAX; i--) {
+    var r = vals[i], pid = clean_(g(r, 36)); if (!pid) continue;
+    if (!(clientKey_(g(r, 41)) === key || ids[clean_(g(r, 43))])) continue;
+    out.push({ id: pid, date: day(g(r, 2)), broker: clean_(g(r, 3)), from: clean_(g(r, 4)), to: clean_(g(r, 5)), rate: num_(g(r, 19)) || 0, tax: clean_(g(r, 20)),
+      status: clean_(g(r, 49)) || "Draft", valid: day(g(r, 48)), newer: clean_(g(r, 52)), pdf: /^https:\/\//.test(clean_(g(r, 38))) ? clean_(g(r, 38)) : "" });
+  }
+  return { ok: true, list: out, more: out.length >= PROPOSALS_MAX };
+}
+
+
+/* ---- December 20: the address form of 2C Shipper as in the 2C Truck Rate Calculator (MANU: "when shipper adds address, should look like this",
+   with the calculator's New address form: Province grouped by route area, City / Municipality, Barangay, Lot # / Street / Landmark) ----
+   The places are the calculator's: the PSGC list of provinces, cities/municipalities and barangays (PlacesData.html of the calculator, copied into
+   this project as PlacesData.html; source: Philippine Statistics Authority PSGC via github.com/bendlikeabamboo/barangay, MIT licence; when the
+   file is not in the Apps Script project it is read from PLACES_URL), and which of them are served, in which group and order, from the tab
+   "Destination Index" of the RATE CALCULATOR spreadsheet (CALC_SHEET_ID). Not Served places are not offered. The address is written as the
+   calculator writes it: street, barangay, city, province. SHIP_ADDR_PICKER = false → the free text fields of before. */
+var SHIP_ADDR_PICKER = true;
+var PLACES_URL = "https://raw.githubusercontent.com/ManuObuenIII/2CPORTAL/main/app/PlacesData.html";
+var placesMemo_ = null, placesListMemo_ = null;
+function placeCode_(v) { var s = String(v == null ? "" : v).replace(/\D/g, ""); return s ? ("0000000000" + s).slice(-10) : ""; }
+function placesOn_() { if (!SHIP_ADDR_PICKER) return false; try { return !!placesList_().cities.length; } catch (e) { return false; } }
+function placesData_() {
+  if (placesMemo_) return placesMemo_;
+  var b64 = "";
+  try { b64 = HtmlService.createHtmlOutputFromFile("PlacesData").getContent(); } catch (e) {}
+  if (!b64) { var r = UrlFetchApp.fetch(PLACES_URL, { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) throw new Error("The list of places could not be read."); b64 = r.getContentText(); }
+  b64 = b64.replace(/[^A-Za-z0-9+\/=]/g, "");
+  return (placesMemo_ = JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), "application/x-gzip")).getDataAsString("UTF-8")));
+}
+function placesCoverage_(v) { var s = String(v || "").toLowerCase(); return /not|no |exclud/.test(s) ? "Not Served" : /review|pending|check/.test(s) ? "For Review" : s ? "Served" : ""; }
+// The served places, as the calculator's dropdowns show them → { provinces: [[key, name, group]], groups: [[group, [keys]]], cities: [[code, name, province key, "R" = for review]] }
+function placesList_() {
+  if (placesListMemo_) return placesListMemo_;
+  var cache = null; try { cache = CacheService.getScriptCache(); var hit = cache.get("2c_places_v1"); if (hit) return (placesListMemo_ = JSON.parse(hit)); } catch (e) {}
+  var d = placesData_(), provKey = {}, cityCode = {}, dest = { order: [], prov: {}, city: {}, brgy: {} }, t = function(v) { return clean_(v).replace(/\s+/g, " "); };
+  d.p.forEach(function(p) { provKey[p[1].toLowerCase()] = p[0]; });
+  d.c.forEach(function(c) { cityCode[c[2] + "|" + c[1].toLowerCase()] = c[0]; });
+  try {
+    var sh = calcId_() ? SpreadsheetApp.openById(calcId_()).getSheetByName("Destination Index") : null;
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(12, sh.getLastColumn())).getDisplayValues().forEach(function(r) {
+      var key = provKey[t(r[2]).toLowerCase()]; if (!key) return;
+      var name = t(r[4]), code = placeCode_(r[5]), brgy = t(r[6]), cov = placesCoverage_(r[8]);
+      if (!name && !code) { if (!dest.prov[key]) dest.order.push(key); dest.prov[key] = { g: t(r[1]) || "OTHER DESTINATIONS", s: Number(t(r[3])) || 999, c: cov || "Served" }; return; }
+      code = code || cityCode[key + "|" + name.toLowerCase()]; if (!code) return;
+      if (brgy) dest.brgy[code + "|" + brgy.toLowerCase()] = cov; else dest.city[code] = cov;
+    });
+  } catch (e) {}
+  var out = { provinces: [], groups: [], cities: [], brgyOff: {} }, groupOf = {};
+  if (dest.order.length) {
+    dest.order.sort(function(x, y) { return dest.prov[x].s - dest.prov[y].s; }).forEach(function(key) {
+      var p = dest.prov[key]; if (p.c === "Not Served") return;
+      var name = ""; d.p.forEach(function(x) { if (x[0] === key) name = x[1]; }); if (!name) return;
+      if (!groupOf[p.g]) { groupOf[p.g] = [p.g, []]; out.groups.push(groupOf[p.g]); }
+      groupOf[p.g][1].push(key); out.provinces.push([key, name, p.g]);
+    });
+    var served = {}; out.provinces.forEach(function(p) { served[p[0]] = dest.prov[p[0]]; });
+    d.c.forEach(function(c) { if (!served[c[2]]) return; var cov = dest.city[c[0]] || served[c[2]].c; if (cov !== "Not Served") out.cities.push([c[0], c[1], c[2], cov === "For Review" ? "R" : ""]); });
+    for (var k in dest.brgy) if (dest.brgy[k] === "Not Served") out.brgyOff[k] = 1;
+  } else {      // the Destination Index cannot be read: every place, no groups
+    d.p.forEach(function(p) { out.provinces.push([p[0], p[1], ""]); });
+    d.c.forEach(function(c) { out.cities.push([c[0], c[1], c[2], ""]); });
+  }
+  try { var js = JSON.stringify(out); if (cache && js.length < 95000) cache.put("2c_places_v1", js, 600); } catch (e) {}
+  return (placesListMemo_ = out);
+}
+function placesBarangays_(code) {
+  code = placeCode_(code); var off = placesList_().brgyOff || {};
+  return String(placesData_().b[code] || "").split("|").filter(function(b) { return b && !off[code + "|" + b.toLowerCase()]; });
+}
+// The address of a place picked in the form → { code, city, province, barangay, line, full }
+function placeCompose_(cityCode, barangay, line) {
+  var L = placesList_(), code = placeCode_(cityCode), city = L.cities.filter(function(c) { return c[0] === code; })[0];
+  if (!city) throw new Error(code ? "This city or municipality is outside the trucking service area. Deliveries needing a ferry or RORO are arranged separately." : "Choose the province and the city or municipality.");
+  var prov = ""; L.provinces.forEach(function(p) { if (p[0] === city[2]) prov = p[1]; });
+  var b = txt_(barangay, 80), ln = txt_(line, 200);
+  if (b && placesBarangays_(code).indexOf(b) < 0) throw new Error("That barangay is not in " + city[1] + " or is outside the trucking service area. Choose it from the list, or leave it empty.");
+  var full = [ln, b, city[1], prov === "Metro Manila (NCR)" ? "Metro Manila" : prov].filter(Boolean).join(", ");
+  return { code: code, city: city[1], province: prov, barangay: b, line: ln, full: full };
+}
+// 2C Shipper: the provinces and cities of the form (null when the list cannot be read: the page keeps the free text fields)
+function shipperPlaces(token) {
+  shipperSes_(token);
+  if (!SHIP_ADDR_PICKER) return { ok: true, off: true };
+  try { var L = placesList_(); return { ok: true, provinces: L.provinces, groups: L.groups, cities: L.cities }; } catch (e) { return { ok: true, off: true, err: String(e && e.message || e) }; }
+}
+function shipperBarangays(token, cityCode) { shipperSes_(token); return placesBarangays_(cityCode); }
