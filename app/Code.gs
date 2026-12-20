@@ -409,11 +409,11 @@ var APP_CHANGES = [
     d: ["Sa delivery sa warehouse: nakasulat na sa byahe ang address ng warehouse na pinili ng kliyente (📍 Ihatid sa).",
         "GPS: tuloy-tuloy na kinukuha habang bukas ang app. Kapag hindi makuha, may 📍 Ayusin sa itaas: sinasabi kung bakit at paano ayusin."] },
   { v: 72, date: "Dec 14, 2026",
-    o: ["2C Broker and 2C Shipper, two separate apps: the broker portal (manuobueniii.github.io/2CPORTAL/broker: containers, Billing, CY charges, E-wallet) takes broker accounts alone, and the shipper portal (…/shipper: their containers) takes the clients alone. Each can be installed with its own name and icon."],
+    o: ["2C Broker and 2C Shipper, two separate apps: the broker portal (app.2ctechsystems.com/broker: containers, Billing, CY charges, E-wallet) takes broker accounts alone, and the shipper portal (…/shipper: their containers) takes the clients alone. Each can be installed with its own name and icon."],
     d: [] },
   { v: 71, date: "Dec 13, 2026",
-    o: ["2C Driver and 2C Board can be installed as apps on a phone, a tablet or a computer from their GitHub pages (manuobueniii.github.io/2CPORTAL and …/board)."],
-    d: ["Puwede nang i-install ang 2C Driver bilang app sa phone, tablet o computer: buksan ang manuobueniii.github.io/2CPORTAL at pindutin ang I-install."] },
+    o: ["2C Driver and 2C Board can be installed as apps on a phone, a tablet or a computer from their GitHub pages (app.2ctechsystems.com and …/board)."],
+    d: ["Puwede nang i-install ang 2C Driver bilang app sa phone, tablet o computer: buksan ang app.2ctechsystems.com at pindutin ang I-install."] },
   { v: 70, date: "Dec 13, 2026",
     o: ["Shipments: no Set budget. The trip budget of each container comes from the rate matrix and is shown there and on the Dispatch form; dispatch adds more with Send budget.",
         "Dispatch form: every waiting container is listed again, with its budget from the rate matrix (or NOT IN THE RATE MATRIX).",
@@ -1185,7 +1185,7 @@ function checkerIconUrl_() {
   if (/^https:\/\/\S+$/i.test(p)) return p;
   return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-checker-192.png" : "";
 }
-var APP_PAGES_BASE = "https://manuobueniii.github.io/2CPORTAL/";
+var APP_PAGES_BASE = "https://app.2ctechsystems.com/";
 function trackAs_(v) {
   v = String(v == null ? "" : v).trim().toUpperCase();
   return v === "BROKER" || v === "BROKERS" ? "BROKER" : v === "SHIPPER" || v === "SHIPPERS" || v === "CLIENT" || v === "CLIENTS" ? "SHIPPER" : "";
