@@ -105,3 +105,6 @@ if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_T
 //   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
 //                Older checks see the containers at the port and those still with the broker on the client's page, as before.
 if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
+//   __step20dec  December 20: a broker's first sign-in with the calculator's password chooses a 2C Broker password (BROKER_FIRST_CHANGE), the Client tab
+//                of the Masterlist by broker with addresses and emails (MLIST_CLIENT_VIEW).
+if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = false; }

@@ -6792,6 +6792,64 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await m.screenshot({path:'shots/b227-masterlist-phone-readonly.png'});
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c85.close(); }
+
+  // ================= December 20: the Client tab of the Masterlist by broker, addresses, emails, brokers added =================
+  console.log("— December 20: Masterlist clients by broker: brokers → clients → client details, addresses (also from 2C Shipper), emails, new brokers");
+  { const c20 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1280,height:800}, timezoneId:'Asia/Manila' }); await clockBack(c20);
+    await c20.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; window.__step82=true; window.__step20dec=true; });
+    const s = await c20.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.addScriptTag({ path: path.resolve('mlsample.js') });
+    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; propsStale_(); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.evaluate(()=>go('mlist')); await s.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
+    await s.click('#mlTabs [data-mlk="client"]'); await s.waitForFunction(()=>ML.k==='client' && !ML.busy);
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    const tabs20 = await s.$$eval('#mlTabs button', bs=>bs.map(b=>b.textContent));
+    ok(tabs20[tabs20.length-1]==='Client Addresses', 'the addresses are a sub tab of their own: ' + tabs20.join('|'));
+    ok(await s.evaluate(()=>!!document.querySelector('.mlc') && !document.getElementById('mlGrid') && [...document.querySelectorAll('tr[data-mlb]')].map(x=>x.getAttribute('data-mlb')).join()==='TBR1,TBR2' &&
+       /Test Broker One/.test(document.querySelector('tr[data-mlb="TBR1"]').textContent) && document.querySelector('tr[data-mlb="TBR1"] td.n').textContent==='2' && !document.getElementById('mlView').hidden && document.getElementById('mlView').textContent==='Table'),
+       'the Client tab opens as the list of brokers (with how many clients each has), not the table');
+    await s.screenshot({path:'shots/b236-masterlist-brokers.png'});
+    await s.click('tr[data-mlb="TBR1"]');
+    ok(await s.evaluate(()=>!!document.getElementById('mlcBF') && document.querySelectorAll('tr[data-mlcr]').length===2 && /Brokers.*TBR1/.test(document.querySelector('.mlc-crumb').textContent)), 'a click on a broker: its details (editable) and its clients');
+    await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
+    ok(await s.evaluate(()=>!!document.getElementById('mlcCF') && /Test Client Alpha/.test(document.querySelector('.mlc-crumb').textContent) && document.querySelector('#mlcCF [data-c="2"]').value==='Test Client Alpha'), 'a click on a client: every column of its row as a form');
+    const ecol = await s.evaluate(()=>ML.data.cv.cols.email);
+    await s.fill('#mlcCF [data-c="'+ecol+'"]', 'alpha@example.com, OPS@example.com');
+    ok(await s.evaluate(()=>!!document.querySelector('#mlcCF .chg')), 'a changed field turns yellow until saved');
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
+    ok(await s.evaluate(e=>db_().getSheetByName('ML - Client').rows[2][e-1]==='alpha@example.com\nops@example.com' && document.querySelectorAll('.mlc-card [data-mllogin]').length===2, ecol), 'the email addresses are saved (one per line) and each shows whether it has a 2C Shipper log-in');
+    await s.click('[data-mladdr=""]'); await s.fill('.mlc-addr [data-ak="name"]','Main warehouse'); await s.fill('.mlc-addr [data-ak="address"]','12 Test Street, Barangay Uno'); await s.fill('.mlc-addr [data-ak="city"]','Valenzuela');
+    await s.fill('.mlc-addr [data-ak="contact"]','Ana'); await s.fill('.mlc-addr [data-ak="phone"]','0917 000 0000');
+    await s.click('[data-mladdrsave]'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===1);
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1], w=db_().getSheetByName('CLIENT WAREHOUSES'); return a[1]==='TCA' && a[4]==='Main warehouse' && a[11]==='Board' && !!w && w.rows.some(r=>r[0]===a[0] && r[1]==='TEST CLIENT ALPHA'); }),
+       'an address added on the client: in ML - Client Addresses and in the client\'s Warehouses on 2C Shipper');
+    await s.evaluate(()=>{ db_().getSheetByName('ML - Client Addresses').appendRow(['WHSHIP01','TCA','Test Client Alpha','TBR1','Second warehouse','34 Other Road','Caloocan','Ben','','','ACTIVE','2C Shipper',new Date(),'alpha (2C Shipper)']); });
+    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===2);
+    ok(await s.evaluate(()=>/ADDED BY THE CLIENT/.test(document.querySelector('.mlc-card[data-aid="WHSHIP01"]').textContent)), 'an address the client added on 2C Shipper shows as added by the client');
+    await s.screenshot({path:'shots/b237-masterlist-client-details.png', fullPage:false});
+    await s.click('[data-mllogin="alpha@example.com"]'); await s.click('#mlYes');
+    await s.waitForSelector('.modal:has-text("2C Shipper log-in")');
+    ok(await s.evaluate(()=>/first sign-in they choose their own|works once/i.test(document.querySelector('.modal').textContent)), 'Give a 2C Shipper log-in: a temporary password, and they choose their own at the first sign-in');
+    await s.click('.modal .btn'); await s.waitForFunction(()=>!ML.busy && /FIRST SIGN-IN NOT YET/.test(document.querySelector('.mlc').textContent));
+    ok(true, 'the email then shows its log-in, waiting for the first sign-in');
+    await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('[data-mlgo="newbroker"]');
+    await s.fill('#mlcBF [data-c="2"]','tbr5'); await s.fill('#mlcBF [data-c="3"]','Test Broker Five');
+    await s.click('[data-mlgo="savebroker"]'); await s.waitForFunction(()=>!ML.busy && ML.cv.b==='TBR5' && !!document.getElementById('mlcClients'));
+    ok(await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows.some(r=>r[1]==='tbr5' && r[2]==='Test Broker Five' && r[3]==='Active')), '+ Add broker: a row of the Broker tab, then the broker\'s page');
+    await s.click('[data-mlgo="newclient"]'); await s.fill('#mlcCF [data-c="2"]','Test Client Five'); await s.fill('#mlcCF [data-c="3"]','TC5');
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && ML.cv.r>0);
+    ok(await s.evaluate(()=>db_().getSheetByName('ML - Client').rows.some(r=>r[0]==='TBR5' && r[1]==='Test Client Five' && r[3]==='Active')), '+ Add client under a broker: a Client row with that broker code');
+    await s.click('#mlView'); ok(await s.evaluate(()=>!!document.getElementById('mlGrid') && document.getElementById('mlView').textContent==='By broker'), 'Table shows the plain table; By broker goes back');
+    await s.click('#mlView');
+    await s.setViewportSize({width:390,height:844}); await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('tr[data-mlb="TBR1"]'); await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:9000}).catch(()=>{}); await s.evaluate(()=>{ document.getElementById('mlWrap').scrollTop=400; });
+    await s.screenshot({path:'shots/b238-masterlist-client-phone.png'});
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c20.close(); }
   // ---- update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): the Dispatch form empties at once,
   // "✓ Submitted · saving in the background…" in the corner, "✓ Saved" when done; a refusal puts every field back
   { const c86 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1280,height:900}, timezoneId:'Asia/Manila' }); await clockBack(c86);
