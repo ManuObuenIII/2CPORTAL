@@ -5544,7 +5544,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('track')); await s.waitForFunction(()=>TT.data && !TT.busy && document.querySelectorAll('#ttList tr[data-tt]').length>=2);
     const calc = (await s.textContent('#ttCalc')).replace(/\s+/g,' ');
-    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in (with their calculator email and password|on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\/)/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in (since update 73: on 2C Broker, its GitHub page): ' + calc);
+    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in (with their calculator email and password|on 2C Broker: https:\/\/(?:manuobueniii\.github\.io\/2CPORTAL|app\.2ctechsystems\.com)\/broker\/)/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in (since update 73: on 2C Broker, its GitHub page): ' + calc);
     const rw = await s.$$eval('#ttList tr[data-tt]', trs=>trs.map(tr=>[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join('|')));
     ok(rw.some(x=>/^MSKU6410013.*\|SAMPLE CLIENT D ?Broker SAMPLE BROKER C\|/.test(x)) && rw.some(x=>/^MSKU6410029.*\|SAMPLE CLIENT A ?Broker SAMPLE BROKER A\|/.test(x)), 'each container shows the broker of its client in the calculator: ' + rw.map(x=>x.slice(0,70)).join(' / '));
     await s.screenshot({path:'shots/b166-track-calculator.png'});
@@ -6024,7 +6024,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const bopts = await s.$$eval('#ttNm option', a=>a.map(x=>x.textContent));
     await s.selectOption('#ttNm','SAMPLE BROKER H'); await s.fill('#ttEm','broker.h@example.com'); await s.click('#ttGo'); await s.waitForSelector('#ttTemp');
     const bt = await st('#ttTemp'), bmsg = await st('.modal');
-    ok(bopts.indexOf('SAMPLE BROKER H')>-1 && bt.length>=8 && /2C Broker account of SAMPLE BROKER H/.test(bmsg) && /manuobueniii\.github\.io\/2CPORTAL\/broker\//.test(bmsg), '+ Broker account: a brokerage of the calculator and an email give a temporary password, shown once with the link of 2C Broker');
+    ok(bopts.indexOf('SAMPLE BROKER H')>-1 && bt.length>=8 && /2C Broker account of SAMPLE BROKER H/.test(bmsg) && /(?:manuobueniii\.github\.io\/2CPORTAL|app\.2ctechsystems\.com)\/broker\//.test(bmsg), '+ Broker account: a brokerage of the calculator and an email give a temporary password, shown once with the link of 2C Broker');
     await s.screenshot({ path:'shots/b185-track-new-broker-account.png' });
     await s.click('#ttX'); await s.waitForTimeout(150);
     await s.click('#ttAddC'); await s.waitForSelector('#ttNm');
@@ -6044,7 +6044,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Users: the links of the four apps, and the screens of each office account
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(links.length===5 && /2C Driver, for drivers.*2CPORTAL\/driver\//.test(links[0]) && /2C Board.*2CPORTAL\/board\//.test(links[1]) && /2C Checker.*2CPORTAL\/checker\//.test(links[2]) && /2C Broker, for brokers.*2CPORTAL\/broker\//.test(links[3]) && /2C Shipper, for clients.*2CPORTAL\/shipper\//.test(links[4]),      // update 86: 2C Checker too
+    ok(links.length===5 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[4]),      // update 86: 2C Checker too
       
        'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
     const prow = '#usList tr[data-k="office|planner1"]';
@@ -6960,7 +6960,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('users')); await s.waitForSelector('#usList table'); await s.waitForSelector('#usLinks [data-copy="checker"]');
     const lk = (await s.textContent('#usLinks')).replace(/\s+/g,' '), row = (await s.textContent('#usList tr:has-text("Checker Carlo")')).replace(/\s+/g,' ');
-    ok(/2C Checker, for the CY checker.*2CPORTAL\/checker\//.test(lk) && /CHECKER APP/.test(row) && /a checker 2C Checker/.test(await s.textContent('#usLinksSub')), 'Users: the links of the apps include 2C Checker, and the checker\'s row says CHECKER APP: ' + row.slice(0,120));
+    ok(/2C Checker, for the CY checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(lk) && /CHECKER APP/.test(row) && /a checker 2C Checker/.test(await s.textContent('#usLinksSub')), 'Users: the links of the apps include 2C Checker, and the checker\'s row says CHECKER APP: ' + row.slice(0,120));
     await s.fill('#usList tr:has-text("Checker Carlo") .us-mail','carlo.checker@example.com');
     await s.click('#usList tr:has-text("Checker Carlo") .us-send');
     await s.waitForFunction(()=>/The\s2C\sChecker\slink\swas\semailed/.test(document.body.textContent), null, {timeout:15000}).catch(()=>{});

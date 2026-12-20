@@ -17,7 +17,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await p.fill('#liUser', 'dispatch'); await p.fill('#liPw', 'test-pass-1'); await p.click('#liBtn');
   await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => B.data.options.keepScreens === true && !!localStorage.getItem('2c_bk:boardData')), 'after the first reading the board keeps its data on this computer (2c_bk:boardData)');
-  ok(await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('2c_bk:boardData')); return e.t === B.token.slice(-12) && e.b === PAGE_BUILD && e.b === 95; }), 'the copy carries the end of the log-in token and the page version 95');
+  ok(await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('2c_bk:boardData')); return e.t === B.token.slice(-12) && e.b === PAGE_BUILD && e.b >= 95; }), 'the copy carries the end of the log-in token and the page version');
 
   // next opening: the server is slow (3 s); the board shows the kept copy at once with "Updating…"
   await p.evaluate(() => { window.__slowFns = { boardData: 3000 }; B.data = null; KEEP.mem = {}; show('loadingView'); start(); });
