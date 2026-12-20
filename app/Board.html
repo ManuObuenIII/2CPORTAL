@@ -359,6 +359,8 @@
     /* update 84: "✓ Submitted · saving in the background…" */
     #saveChip { position:fixed; left:50%; bottom:18px; margin-left:-150px; width:300px; text-align:center; box-sizing:border-box; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
     #saveChip.on { opacity:1; transform:none; } #saveChip.done { background:#15803d; }
+    #keptChip { position:fixed; right:14px; top:64px; z-index:9997; background:rgba(31,41,55,.86); color:#fff; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s; }
+    #keptChip.on { opacity:1; }
     #toasts { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; align-items:center; max-width:90vw; pointer-events:none; }
     .toast { background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; box-shadow:var(--shadow); }
     .toast.bad { background:var(--bad); }
@@ -438,6 +440,7 @@
     .sc-box.warn { border-color:#fcd34d; background:#fffbeb; }
     .modal.sc-wide { width:min(800px, 100%); } #scPage { padding-top:18px; } #scPage h3 { margin-bottom:4px; }
     #csList td .muted, #csUnknown td .muted { display:block; font-size:12px; } #csList tr.cs-out td { opacity:.6; }
+    #csList select.cs-dr, #csList select.cs-wk, #csFree select { width:auto; min-width:130px; max-width:240px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #csList select.cs-tr { width:auto; min-width:150px; max-width:220px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #usFind { width:260px; max-width:100%; } #usList td .muted { display:block; font-size:12px; }
     #usList input.us-mail { width:270px; min-width:190px; max-width:100%; } #usList .us-note { margin-top:4px; } #usList .us-note.bad { color:#b91c1c; font-weight:700; }
@@ -456,6 +459,9 @@
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
     .tt-pw #ttTemp { font:700 18px ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; }
     .tt-ty { width:auto; min-width:0; padding:6px 8px; font-size:13px; margin:0; }
+    .tt-st { color:#e2e8f0; letter-spacing:1px; white-space:nowrap; } .tt-st i { font-style:normal; } .tt-st i.on { color:#f5a524; }
+    .tt-rv-big { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 10px; } .tt-rv-big b { font-size:30px; } .tt-rv-big .tt-st { font-size:20px; } .tt-rv-big span:last-child { color:var(--muted,#64748b); }
+    .tt-rv-who { display:flex; align-items:center; gap:8px; } .tt-rv-face { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; background:#fee2e2; color:#b91c1c; font-weight:800; font-size:12px; display:inline-grid; place-items:center; }
     input[type="checkbox"] { width:18px; height:18px; padding:0; flex:none; accent-color:var(--brand); vertical-align:middle; }
     label.chk { display:inline-flex; gap:8px; align-items:center; font-weight:600; font-size:13px; color:var(--ink); margin:0; text-transform:none; letter-spacing:0; cursor:pointer; }
     .bl-un td { vertical-align:top; }
@@ -916,6 +922,12 @@
     .pl-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
     .pl-tabs button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
     .pl-tabs button.on { background:#b91c1c; color:#fff; border-color:#b91c1c; }
+    /* update 96: Assign driver on Planner */
+    .pa-tbl td { vertical-align:top; }
+    .pa-tbl .pa-bk { font-weight:700; white-space:nowrap; }
+    .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
+    .pa-pick { display:flex; flex-direction:column; gap:6px; }
+    .pa-go { display:flex; gap:6px; align-items:center; }
     /* Budget planning (update 76) */
     #bpTabs i { font-style:normal; font-weight:800; margin-left:2px; }
     .bp-top { flex-wrap:wrap; align-items:flex-start; }
@@ -963,6 +975,31 @@
     table.ml-grid tr:hover td.act button { opacity:1; } table.ml-grid td.act button:hover { background:#fdecec; }
     .ml-foot { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; font-size:12px; color:var(--muted); }
     @media (max-width:640px) { .ml-wrap { max-height:calc(100vh - 250px); } .ml-bar input[type=search] { width:100%; } }
+    /* December 20: the Client tab by broker (brokers → a broker's clients → one client's details and addresses) */
+    .mlc { padding:12px 14px 16px; font-size:13.5px; }
+    .mlc-crumb { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; font-size:13px; color:var(--muted); }
+    .mlc-crumb button { border:0; background:none; color:var(--brand2); font:inherit; font-weight:700; cursor:pointer; padding:2px 4px; border-radius:6px; }
+    .mlc-crumb button:hover { background:#fdecec; } .mlc-crumb b { color:var(--ink); }
+    .mlc-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0 8px; } .mlc-head h4 { margin:0; font-size:15px; }
+    table.mlc-list { width:100%; border-collapse:collapse; } table.mlc-list th, table.mlc-list td { padding:10px 8px; border-bottom:1px solid var(--line); text-align:left; }
+    table.mlc-list th { font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--sub); background:#f8fafc; }
+    table.mlc-list tbody tr { cursor:pointer; } table.mlc-list tbody tr:hover td { background:#fafafa; } table.mlc-list td.go { width:24px; color:var(--muted); text-align:right; }
+    table.mlc-list td.n { font-variant-numeric:tabular-nums; }
+    .mlc-off { color:var(--muted); }
+    .mlc-form { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; margin:6px 0 10px; }
+    .mlc-form label { display:block; font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; letter-spacing:.03em; margin-bottom:3px; }
+    .mlc-form input, .mlc-form textarea, .mlc-addr input { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:13.5px; background:#fff; }
+    .mlc-form input:disabled, .mlc-form textarea:disabled { background:#f8fafc; color:var(--ink); }
+    .mlc-form .wide { grid-column:1/-1; } .mlc-form textarea { min-height:64px; resize:vertical; }
+    .mlc-form .chg input, .mlc-form .chg textarea { background:#fef3c7; }
+    .mlc-sec { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+    .mlc-card { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; display:flex; gap:10px; align-items:flex-start; }
+    .mlc-card { flex-wrap:wrap; } .mlc-card .grow { min-width:0; flex:1 1 220px; overflow-wrap:break-word; } .mlc-card small { color:var(--muted); display:block; margin-top:2px; }
+    .mlc-tag { font-size:11px; font-weight:800; border-radius:999px; padding:2px 8px; background:#e0f2fe; color:#075985; margin-left:6px; white-space:nowrap; }
+    .mlc-tag.ship { background:#dcfce7; color:#166534; } .mlc-tag.wait { background:#fef3c7; color:#92400e; } .mlc-tag.none { background:#f1f5f9; color:var(--muted); }
+    .mlc-addr { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px 12px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; }
+    .mlc-addr .wide { grid-column:1/-1; } .mlc-addr label { font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; display:block; margin-bottom:3px; }
+    .mlc-acts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   </style>
 </head>
 <body>
@@ -977,6 +1014,7 @@
     <label for="liPw">Password</label><input id="liPw" type="password" autocomplete="current-password">
     <button class="btn" id="liBtn" style="width:100%;margin-top:14px;padding:12px">Log in</button>
     <p class="muted" id="liMsg" style="text-align:center"></p>
+    <p class="li-fp" style="text-align:center;margin:4px 0 0"><a href="#" id="liFp">Forgot password?</a></p>
     <a class="btn li-open" id="liOpen" href="#" target="_top" hidden></a>
   </div>
 </section>
@@ -992,11 +1030,11 @@
     <div class="dr-sec" data-sec="ops"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-ops"><span class="dr-gl">OPERATION</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-ops">
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
-      <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Chassis</b><small>Where each trailer chassis is, and on which tractor</small></span></button>
-      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planning</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
+      <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
+      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
-      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Shipments</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
+      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
       <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
       <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
@@ -1026,7 +1064,6 @@
       <button data-go="wait"><span class="ic">⏱️</span><span class="tx"><b>Waiting time</b><small>Hours at consignees and pickups</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="set"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-set"><span class="dr-gl">SETUP</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-set">
-      <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
       <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
       <button data-go="mlist" id="navMlist" hidden><span class="ic">📚</span><span class="tx"><b>Masterlist</b><small>Penalty, tabs, remarks, consignees, brokers, ports, clients</small></span></button>
       <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
@@ -1399,6 +1436,7 @@
       <div class="pl-tabs" id="mlTabs" role="tablist"></div>
       <div class="ml-bar">
         <input type="search" id="mlFind" placeholder="Search this tab" aria-label="Search this tab">
+        <button class="btn sm plain" id="mlView" hidden title="See this tab as a plain table, or by broker">Table</button>
         <button class="btn sm plain" id="mlAdd" title="An empty row at the end">+ Add row</button>
         <span class="grow"></span>
         <span class="ml-pend" id="mlPend" hidden></span>
@@ -1587,15 +1625,19 @@
     </div>
     <div data-tab="chassis" hidden>
       <div class="tiles" id="csTiles"></div>
-      <div class="card" id="csCard"><div class="row cs-top"><h3 class="grow">Trailers and chassis <span class="muted" id="csCount"></span></h3>
+      <div class="card" id="csCard"><div class="row cs-top"><h3 class="grow">Driver, tractor and chassis <span class="muted" id="csCount"></span></h3>
           <div class="seg" id="csSeg"><button data-f="ALL" class="on">All</button><button data-f="TRIP">On a trip</button><button data-f="STAND">Standing</button><button data-f="REPAIR">In repair</button></div>
-          <input id="csFind" type="search" placeholder="Search chassis, tractor, place" aria-label="Search the chassis list"></div>
+          <input id="csFind" type="search" placeholder="Search chassis, tractor, driver" aria-label="Search the chassis list"></div>
         <p class="sub" id="csLead"></p>
         <div class="scroll" id="csList"></div>
       </div>
       <div class="card" id="csUnknownCard" hidden><h3>Typed by drivers, not on the list <span class="muted" id="csUnknownCount"></span></h3>
         <p class="sub">Numbers that drivers typed as the trailer or chassis of a trip and that are not on your list. Add the ones that are yours. A number typed wrong stops coming once the driver chooses from the list.</p>
         <div class="scroll" id="csUnknown"></div>
+      </div>
+      <div class="card" id="csFreeCard" hidden><h3>Tractors with no chassis <span class="muted" id="csFreeCount"></span></h3>
+        <p class="sub">Each tractor that no chassis above is on. Match its driver and a chassis here too.</p>
+        <div class="scroll" id="csFree"></div>
       </div>
       <div class="card" id="csFormCard" hidden><h3 id="csFormTitle">Add a chassis</h3>
         <div class="rt-form">
@@ -1613,14 +1655,6 @@
           <textarea id="csMany" rows="6" placeholder="One number on each line" aria-label="Chassis numbers, one on each line"></textarea>
           <div class="row" style="margin-top:10px"><span class="muted grow" id="csManyMsg"></span><button class="btn" id="csManySave">Add these</button></div>
         </details>
-      </div>
-    </div>
-    <div data-tab="work" hidden>
-      <div class="tiles" id="twTiles"></div>
-      <div class="card" id="twCard"><div class="row"><h3 class="grow">Tractors <span class="muted" id="twCount"></span></h3>
-          <div class="seg" id="twSeg"><button data-f="ALL" class="on">All</button><button data-f="BYAHERO">Byahero</button><button data-f="HUSTLING">Hustling</button></div></div>
-        <p class="sub">Who drives each tractor comes from TRUCK ASSIGN in DATABASE 2C and is changed on the admin site. Here you choose what the tractor is assigned for. A trip dispatched to it starts as that kind of trip, and you can change that for one trip on the Dispatch form.</p>
-        <div class="scroll" id="twList"></div>
       </div>
       <div class="card" id="twMoveCard"><h3>Movements of a Byahero and of a Hustling trip</h3><div class="tw-moves" id="twMoves"></div></div>
       <div class="card" id="twDepotCard"><h3>Designated return depots <span class="muted" id="twDepotCount"></span></h3>
@@ -1816,12 +1850,12 @@
 
     <div data-tab="check" hidden>
       <div class="bar"><button class="btn sm" id="ckRun">Run the check again</button><div class="grow sub" id="ckLabel"></div></div>
-      <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <div class="card" id="pbCard" hidden>
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Problem log</h3><button class="btn sm plain" id="pbCopy">Copy the list</button></div>
         <p class="sub" id="pbLead"></p>
         <div class="scroll" id="pbList"></div>
       </div>
+      <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <p class="muted">The check only reads DATABASE 2C and the portal's settings. It changes nothing. The same check runs from the Apps Script editor with checkSheet.</p>
     </div>
 
@@ -1884,6 +1918,11 @@
         <div id="ttBroWrap"><h4>Brokers · 2C Broker</h4><div class="scroll" id="ttBro"></div></div>
         <div id="ttCliWrap"><h4>Clients · 2C Shipper</h4><div class="scroll" id="ttCli"></div></div>
         <div id="ttTeamWrap"><h4>Users the brokers and the clients added</h4><div class="scroll" id="ttTeam"></div></div></div>
+      <div class="card tt-rv" id="ttRvCard" hidden><div class="row" style="flex-wrap:wrap;gap:8px"><h3 class="grow">Star reviews</h3><span class="sub" id="ttRvAt"></span></div>
+        <p class="sub">What the clients and brokers rated after each delivery on Track and trace: the driver and 2C, 1 to 5 stars.</p>
+        <div class="tt-rv-top" id="ttRvTop"></div>
+        <div id="ttRvDrvWrap"><h4>Drivers</h4><div class="scroll" id="ttRvDrv"></div></div>
+        <div id="ttRvListWrap"><h4>Latest reviews</h4><div class="scroll" id="ttRvList"></div></div></div>
       <div class="card" id="ttAccNo" hidden><p class="sub">Broker and client accounts are made by an account that handles money (Admin, HR).</p></div>
       <div class="tiles" id="ttTiles"></div>
       <div class="card tt-calc" id="ttCalc" hidden></div>
@@ -1891,7 +1930,7 @@
         <p class="sub">Every container of the last <span id="ttDays">30</span> days, moving first, as its client and its broker see it on their tracking link. Press a container number for its updates.</p>
         <div class="scroll" id="ttList"></div></div>
       <div class="card" id="ttLinksCard"><h3>Tracking links</h3>
-        <p class="sub">The names of Rates → Clients. A broker link also shows the containers of the broker's clients in the 2C calculator. A link opens a page with that name's containers only, without a log-in: no names of drivers, no phone numbers, no money. Press Links to make, copy, renew or turn off a link.</p>
+        <p class="sub">The names of Rates → Clients. A broker link also shows the containers of the broker's clients in the 2C calculator. A link opens a page with that name's containers only, without a log-in and without money. A container on its way shows the driver, the call buttons and the live map; a delivered one can be rated. Press Links to make, copy, renew or turn off a link.</p>
         <div class="scroll" id="ttLinks"></div></div>
     </div>
 
@@ -1904,6 +1943,99 @@
 <div id="loadingView" style="text-align:center;padding-top:30vh" class="muted">Loading…</div>
 <div id="printArea"></div>
 
+<script>
+/* update 97: the pop-up "Forgot password?" (a copy of forgotJs_ in Code.gs: keep the two the same) */
+(function () {
+  if (window.fpOpen) return;
+  var T = {
+    en: { title: "Forgot password", lead: "Type the ID number, username or email you log in with. We will email you a 6-digit code.", id: "ID number, username or email",
+      send: "Email me a code", code: "6-digit code", pw: "New password", pw2: "New password again", save: "Save new password", again: "Send a new code",
+      cancel: "Cancel", wait: "One moment…", noId: "Type your ID number, username or email.", noCode: "Type the 6-digit code from the email.",
+      short: "Choose a password of at least {n} characters.", diff: "The two passwords are not the same.", ok: "Your password was changed. Logging in…" },
+    tl: { title: "Nakalimutan ang password", lead: "Ilagay ang ID number o email na ginagamit ninyo sa pag-log in. Padadalhan namin kayo ng 6-digit na code sa email.",
+      id: "ID number o email", send: "Ipadala ang code", code: "6-digit na code", pw: "Bagong password", pw2: "Ulitin ang bagong password", save: "I-save ang bagong password",
+      again: "Magpadala ng bagong code", cancel: "Kanselahin", wait: "Sandali lang…", noId: "Ilagay ang inyong ID number o email.", noCode: "Ilagay ang 6-digit na code galing sa email.",
+      short: "Hindi bababa sa {n} na character ang bagong password.", diff: "Hindi pareho ang dalawang password.", ok: "Napalitan na ang password. Nagla-log in…" }
+  };
+  var css = ".fpw-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    ".fpw-box{background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 18px 50px rgba(15,23,42,.3);padding:20px;width:100%;max-width:380px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.4}" +
+    ".fpw-box h3{margin:0 0 6px;font-size:19px}.fpw-box p{margin:0 0 12px;color:#475569;font-size:13.5px}.fpw-box label{display:block;font-weight:700;font-size:13px;margin:0 0 4px;color:#334155}" +
+    ".fpw-box input{display:block;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin:0 0 10px;background:#fff;color:#0f172a}" +
+    ".fpw-box input:focus{outline:2px solid #fecaca;border-color:#d71920}.fpw-code{letter-spacing:.4em;font-size:20px!important;text-align:center;font-weight:800}" +
+    ".fpw-go{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:#d71920;color:#fff;font:inherit;font-weight:800;cursor:pointer}.fpw-go:disabled{opacity:.6}" +
+    ".fpw-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.fpw-links button{background:none;border:0;color:#b91c1c;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px 0}" +
+    ".fpw-links button:disabled{color:#94a3b8;cursor:default}.fpw-msg{min-height:1.2em;margin-top:10px;font-size:13.5px;font-weight:600;text-align:center;overflow-wrap:anywhere}.fpw-msg.er{color:#b91c1c}.fpw-msg.ok{color:#15803d}";
+  function el(t, a, kids) {
+    var e = document.createElement(t);
+    for (var k in a) { if (k === "text") e.textContent = a[k]; else if (k === "cls") e.className = a[k]; else e.setAttribute(k, a[k]); }
+    (kids || []).forEach(function(c) { e.appendChild(c); });
+    return e;
+  }
+  function errText(e) { return String(e && e.message || e || "").split("\n")[0].replace(/^.*?Error: /, ""); }
+  function viaRun(fn, args) {
+    return new Promise(function(res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
+  }
+  // o: { here, tl, id (typed so far), call(fn, args) → Promise (google.script.run without it), done(id, password) }
+  window.fpOpen = function(o) {
+    o = o || {};
+    var L = o.tl ? T.tl : T.en, call = o.call || viaRun, min = o.tl ? 6 : 8, timer = null;
+    if (!document.getElementById("fpwCss")) document.head.appendChild(el("style", { id: "fpwCss", text: css }));
+    var old = document.getElementById("fpwBg"); if (old) old.parentNode.removeChild(old);
+    var msg = el("div", { cls: "fpw-msg", role: "alert", id: "fpwMsg" });
+    var idIn = el("input", { id: "fpwId", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+    idIn.value = String(o.id || "").trim();
+    var sendB = el("button", { type: "button", cls: "fpw-go", id: "fpwSend", text: L.send });
+    var codeIn = el("input", { id: "fpwCode", cls: "fpw-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "••••••" });
+    var pwIn = el("input", { id: "fpwPw", type: "password", autocomplete: "new-password" }), pw2In = el("input", { id: "fpwPw2", type: "password", autocomplete: "new-password" });
+    var saveB = el("button", { type: "button", cls: "fpw-go", id: "fpwSave", text: L.save });
+    var againB = el("button", { type: "button", id: "fpwAgain", text: L.again }), cancelB = el("button", { type: "button", id: "fpwCancel", text: L.cancel });
+    var lead = el("p", { id: "fpwLead", text: L.lead });
+    var step1 = el("div", { id: "fpwStep1" }, [el("label", { "for": "fpwId", text: L.id }), idIn, sendB]);
+    var step2 = el("div", { id: "fpwStep2", hidden: "" }, [el("label", { "for": "fpwCode", text: L.code }), codeIn, el("label", { "for": "fpwPw", text: L.pw }), pwIn,
+      el("label", { "for": "fpwPw2", text: L.pw2 }), pw2In, saveB]);
+    var box = el("div", { cls: "fpw-box", role: "dialog", "aria-modal": "true", "aria-labelledby": "fpwTitle" },
+      [el("h3", { id: "fpwTitle", text: L.title }), lead, step1, step2, msg, el("div", { cls: "fpw-links" }, [againB, cancelB])]);
+    var bg = el("div", { cls: "fpw-bg", id: "fpwBg" }, [box]);
+    againB.hidden = true;
+    document.body.appendChild(bg);
+    function say(t, kind) { msg.textContent = t || ""; msg.className = "fpw-msg" + (kind ? " " + kind : ""); }
+    function close() { if (timer) clearInterval(timer); if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    function cool(secs) {
+      if (timer) clearInterval(timer);
+      var left = secs; againB.disabled = true; againB.textContent = L.again + " (" + left + ")";
+      timer = setInterval(function() { left--; if (left <= 0) { clearInterval(timer); timer = null; againB.disabled = false; againB.textContent = L.again; } else againB.textContent = L.again + " (" + left + ")"; }, 1000);
+    }
+    function send() {
+      var id = idIn.value.trim();
+      if (!id) { say(L.noId, "er"); idIn.focus(); return; }
+      sendB.disabled = true; againB.disabled = true; say(L.wait);
+      call("forgotPassword", [id, o.here]).then(function(r) {
+        sendB.disabled = false;
+        min = r && r.min || min;
+        step1.hidden = true; step2.hidden = false; againB.hidden = false; lead.textContent = r && r.message || "";
+        pwIn.placeholder = L.short.replace("{n}", min).replace(/\.$/, ""); say("");
+        cool(60); codeIn.focus();
+      }, function(e) { sendB.disabled = false; againB.disabled = false; say(errText(e), "er"); });
+    }
+    function save() {
+      var id = idIn.value.trim(), c = codeIn.value.replace(/\s+/g, ""), p = pwIn.value;
+      if (!/^\d{6}$/.test(c)) { say(L.noCode, "er"); codeIn.focus(); return; }
+      if (p.length < min) { say(L.short.replace("{n}", min), "er"); pwIn.focus(); return; }
+      if (p !== pw2In.value) { say(L.diff, "er"); pw2In.focus(); return; }
+      saveB.disabled = true; say(L.wait);
+      call("forgotPasswordReset", [id, c, p, o.here]).then(function(r) {
+        say(r && r.message || L.ok, "ok");
+        setTimeout(function() { close(); if (o.done) o.done(r && r.id || id, p); }, 700);
+      }, function(e) { saveB.disabled = false; say(errText(e), "er"); });
+    }
+    sendB.onclick = send; againB.onclick = send; saveB.onclick = save; cancelB.onclick = close;
+    idIn.addEventListener("keydown", function(e) { if (e.key === "Enter") send(); });
+    codeIn.addEventListener("input", function() { codeIn.value = codeIn.value.replace(/\D/g, "").slice(0, 6); });
+    pw2In.addEventListener("keydown", function(e) { if (e.key === "Enter") save(); });
+    (idIn.value ? sendB : idIn).focus();
+  };
+})();
+</script>
 <script>
 /* A thin line at the top says the portal is working. It shows for what follows a tap, a click or a key, and for what that starts next; the refresh of every minute stays silent. */
 var uiBusyN = 0, uiTouched = 0, uiBusyUntil = 0;
@@ -1923,7 +2055,25 @@ function saveChip(d, ok) {
   SAVE_CHIP.t = setTimeout(function() { c.className = ""; }, 1400);
 }
 function call(fn) {
-  var args = Array.prototype.slice.call(arguments, 1), now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (typeof KEEP !== "undefined" && B.token) {
+    if (KEEP.reads[fn] && keepOn()) return keepCall2(fn, args);
+    if (!KEEP.pure.test(fn)) keepStale();
+  }
+  return callNet(fn, args);
+}
+// update 95: a screen's list: the kept answer at once (and the sheet read in the background), or the sheet's answer when there is no usable copy
+function keepCall2(fn, args) {
+  var k = keepKey(fn, args), e = keepRead(k), tab = KEEP.reads[fn];
+  if (e && e.ok && Date.now() - (e.w || 0) < KEEP.fresh) return Promise.resolve(e.v);      // read moments ago (the repaint after a background reading)
+  var t0 = Date.now(), net = callNet(fn, args).then(function(v) { if (B.token) keepWrite(k, v, t0); return v; });
+  if (!e || !e.ok) return net;
+  var old; try { old = JSON.stringify(e.v); } catch (x) { old = ""; }
+  net.then(function(v) { var now; try { now = JSON.stringify(v); } catch (x) { now = "?"; } if (now !== old) keepRepaint(tab); }, function(err) { if (/session expired/i.test(err && err.message || "")) fail(err); });
+  return Promise.resolve(e.v);
+}
+function callNet(fn, args) {
+  var now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
   var end = function() { if (!shown || over) return; over = true; uiBusyUntil = Date.now() + 400; uiBusy(-1); };
   if (shown) { uiBusy(1); setTimeout(end, 30000); }
   var chip = false, chipT = shown && SAVE_FN.test(fn) ? setTimeout(function() { chip = true; saveChip(1); }, 300) : 0;
@@ -2201,7 +2351,7 @@ var store = { mem: {},
   set: function(k, v) { this.mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} },
   del: function(k) { delete this.mem[k]; try { localStorage.removeItem(k); } catch (e) {} } };
 function fail(e) {
-  if (/session expired/i.test(e.message)) { store.del("2c_office_token"); B.token = ""; show("loginView"); $("liMsg").textContent = e.message; }
+  if (/session expired/i.test(e.message)) { if (typeof keepWipe === "function") { keepWipe(); KEEP.kept = false; keptChip(false); } store.del("2c_office_token"); B.token = ""; show("loginView"); $("liMsg").textContent = e.message; }
   else toast(e.message, true);
 }
 function hours(v) { return v === "" || v == null ? "—" : v + " h"; }
@@ -2268,12 +2418,19 @@ async function liGo(code) {
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
+// update 97: "Forgot password?": a 6-digit code by email, then a new password, then the log-in (drivers, brokers and shippers; an office password stays on the admin site)
+$("liFp").onclick = function(e) {
+  e.preventDefault();
+  fpOpen({ here: CHK.on ? "checker" : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
+    done: function(id, pw) { $("liUser").value = id; $("liPw").value = pw; $("liBtn").click(); } });
+};
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
   YD.data = null; ["cyTiles", "cyDash", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
+  keepWipe(); KEEP.kept = false; keptChip(false);      // update 95: the kept copies of this log-in go
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
@@ -2320,7 +2477,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 92;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 97;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2390,11 +2547,78 @@ function updDone() {
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
 }
-$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "work") loadTruckWork(); if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
+$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "chassis") { loadChassis(); loadTruckWork(); } if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
 
 async function start() {
+  if (keptStart()) return;      // update 95: the board shows the copy it kept at once and reads the sheet in the background
   try { await load(false); show("appView"); if (!go(B.wantTab || B.tab)) go("live"); }
   catch (e) { show("loginView"); if (!/session expired/i.test(e.message)) $("liMsg").textContent = e.message; }
+}
+/* ---------- update 95 (MANU: "improve speed more like using facebook") ----------
+   Facebook shows what it already had the moment it opens and brings the new posts a moment later. The board does the same:
+   - KEEP_BOARD: the data of the board (boardData) is kept on this computer after each reading. The next opening paints that copy at once,
+     with a small "Updating…" chip, and the fresh data replaces it softly a moment later.
+   - KEEP_SCREENS: each screen's list (Shipments, Payroll, Trips, Analytics …) is kept too. A screen opened again shows its kept list at once
+     and is read in the background; when the answer differs, the screen is painted again with it. A save, or a change the live refresh sees,
+     makes the next reading wait for the sheet, as before, so a screen never shows a list from before a save.
+   The copies carry the end of the log-in token: another log-in never sees them, and Log out (or an expired session) wipes them.
+   The server switch KEEP_SCREENS (Code.gs) turns both off: false = every opening waits for the sheet, as before. */
+var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000, mem: {}, dirtyAt: 0, kept: false, days: 3,
+  reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "chassis",
+    boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
+    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts" },
+  // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
+  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel)$/ };
+function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
+function keepTok() { return String(B.token || "").slice(-12); }
+function keepKey(fn, args) { var a = args.slice(); if (a[0] === B.token) a.shift(); return KEEP.pre + fn + ":" + JSON.stringify(a); }
+function keepRead(k) {
+  var e = KEEP.mem[k];
+  if (!e) { try { e = JSON.parse(localStorage.getItem(k) || "null"); } catch (x) { e = null; } if (e) KEEP.mem[k] = e; }
+  if (!e || e.t !== keepTok() || e.b !== PAGE_BUILD || Date.now() - (e.at || 0) > KEEP.days * 86400000) return null;
+  e.ok = (e.at || 0) > KEEP.dirtyAt;      // read before the last save (or change): it waits for the sheet
+  return e;
+}
+function keepWrite(k, v, t0) {
+  var e = { t: keepTok(), b: PAGE_BUILD, at: t0 || Date.now(), w: Date.now(), v: v }, txt;      // at = when the reading started: one that started before a save stays "waits"
+  KEEP.mem[k] = e;
+  try { txt = JSON.stringify(e); } catch (x) { return; }
+  if (txt.length > KEEP.max) { try { localStorage.removeItem(k); } catch (x) {} return; }
+  try { localStorage.setItem(k, txt); }
+  catch (x) { keepWipe(k); try { localStorage.setItem(k, txt); } catch (y) {} }      // storage full: the other kept lists make room
+}
+// all kept copies go (but the one named in spare): Log out, an expired session, storage full
+function keepWipe(spare) {
+  var ks = [], i;
+  try { for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(KEEP.pre) === 0 && k !== spare) ks.push(k); } } catch (x) {}
+  ks.forEach(function(k) { try { localStorage.removeItem(k); } catch (x) {} });
+  Object.keys(KEEP.mem).forEach(function(k) { if (k !== spare) delete KEEP.mem[k]; });
+}
+// a save (or a change seen by the live refresh): every kept list waits for the sheet at its next reading
+function keepStale() { KEEP.dirtyAt = Date.now(); }
+function keptChip(on) {
+  var c = $("keptChip");
+  if (!c) { c = document.createElement("div"); c.id = "keptChip"; c.setAttribute("role", "status"); c.textContent = "Updating…"; document.body.appendChild(c); }
+  c.className = on ? "on" : "";
+}
+function keptStart() {
+  var e = keepRead(KEEP.board);
+  if (!e || !e.v || !e.v.options || !e.v.options.keepScreens) return false;
+  B.data = e.v; KEEP.kept = true;
+  try { show("appView"); fillForms(); render(); if (!go(B.wantTab || B.tab)) go("live"); keptChip(true); }
+  catch (x) { B.data = null; KEEP.kept = false; keptChip(false); show("loadingView"); return false; }
+  load(false, true).catch(function(x) { keptChip(false); });
+  return true;
+}
+// the fresh answer of a screen read in the background differs from the kept one: the screen that shows is painted again with it
+var KEEP_PAINT = { payroll: loadPayroll, fuel: loadFuel, wait: loadWait, stats: loadAnalytics, score: loadScore, chassis: function() { loadChassis(true); },
+  users: function() { loadUsers(true); }, por: function() { loadPor(true); }, bplan: function() { loadBplan(true); }, yard: loadCyard, accts: loadAccts };
+function keepRepaint(tab) {
+  if (B.tab !== tab) return;
+  var sec = document.querySelector('[data-tab="' + tab + '"]'), a = document.activeElement, m = $("modalRoot");
+  if ((m && m.firstChild) || (a && sec && sec.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return;      // a window is open or a field has the cursor: the next opening shows it
+  var fn = LIVE_SCREENS[tab] || KEEP_PAINT[tab];
+  if (fn) fn();
 }
 var loading = false, loadAgain = false, loadBg = true;
 // bg = true: a refresh in the background (the timer, the live refresh, coming back to the tab). It paints softly and keeps what is being typed.
@@ -2403,9 +2627,12 @@ async function load(manual, bg) {
   if (loading) { loadAgain = true; if (!bg) loadBg = false; return; }      // one is under way, and it may have read the sheet before the change that asks for this one: another follows it
   loading = true;
   try {
-    var first = !B.data;
+    var first = !B.data, fromKept = KEEP.kept, t0 = Date.now();
     B.data = await call("boardData", B.token);
     liveGot(B.data.pulse);
+    if (fromKept) { KEEP.kept = false; keptChip(false); setTimeout(updDone, 300); }
+    if (keepOn()) { var kd = B.data; setTimeout(function() { if (B.data === kd && B.token) keepWrite(KEEP.board, kd, t0); }, 0); }
+    else if (fromKept || KEEP.mem[KEEP.board]) keepWipe();
     if (first) setTimeout(updDone, 300);
     setTimeout(function() { if (B.data) verCheck(B.data.build); }, 0);      // update 74: a new version on the server
     softly(first ? 0 : bg ? 1 : 2, function() {
@@ -2413,7 +2640,7 @@ async function load(manual, bg) {
       render();
     });
     if (manual) toast("Updated.");
-  } catch (e) { if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
+  } catch (e) { if (KEEP.kept) keptChip(false); if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
   loading = false;
   if (loadAgain) { var again = loadBg; loadAgain = false; loadBg = true; await load(false, again); }
 }
@@ -2450,7 +2677,7 @@ function liveSeen(m) {
   if (!LV.marks) return;
   for (k in m) if (m[k] !== LV.marks[k]) changed += k;
   if (changed) {
-    LV.marks = m; LV.hits++; LV.want = true;
+    LV.marks = m; LV.hits++; LV.want = true; keepStale();
     load(false, true);
     if (B.chatOpen && B.chatT && changed.indexOf("c") > -1) openThread(B.chatT.driver, B.chatT.room);
   }
@@ -2459,8 +2686,8 @@ function liveSeen(m) {
 // The screen that shows has its own list (Shipments, Disbursements, Billing …): it is read again too, unless this user is in the middle of something there
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
-  rates: function() { loadRates("live"); }, work: function() { loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit) loadMlist(ML.k, true); }
+  rates: function() { loadRates("live"); }, chassis: function() { if (!CS.busy) loadChassis(true); loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
+  confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit && !mlCvDirty()) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -2488,6 +2715,7 @@ if (window.MutationObserver) new MutationObserver(fitSoon).observe(document.body
 window.addEventListener("resize", fitSoon);
 function go(tab) {
   if (tab === "chat") { if (can("chat")) toggleChat(true); tab = B.tab || "live"; }      // chat is a floating panel now; old links with tab=chat still open it
+  if (tab === "work") tab = "chassis";      // MANU 2026-12-20: the Truck assignment tab is gone; the Chassis screen is the truck assignment now
   var b = document.querySelector('#nav button[data-go="' + String(tab || "").replace(/[^a-z]/gi, "") + '"]');
   if (!b || b.hidden) return false;
   B.tab = b.getAttribute("data-go");
@@ -2513,15 +2741,14 @@ function go(tab) {
   if (B.tab === "mgmt") loadMgmt();
   if (B.tab === "rates") loadRates();
   if (B.tab === "mlist") loadMlist();
-  if (B.tab === "work") loadTruckWork();
-  if (B.tab === "chassis") loadChassis();
+  if (B.tab === "chassis") { loadChassis(); loadTruckWork(); }
   if (B.tab === "users") loadUsers();
   if (B.tab === "score") loadScore();
   if (B.tab === "ship") loadShip();
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check" && !CK.data) loadCheck();
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else loadProblems(true); }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -3079,13 +3306,13 @@ function dpLockFields() {
 }
 // The incoming container of a double transaction: the loaded ones at the chosen source (one with no port on the list can be at any)
 function dpDblItems(all) { var src = $("dpDblSrc").value; return dpShipIncoming(all).filter(function(x) { return !src || !x.pickup || samePlace(x.pickup, src); }); }
-// Is the Container no. field a dropdown of the yard report and the Incoming sheet? For the three transactions, when the Shipments screen is on.
+// Is the Container no. field a dropdown of the yard report and the Incoming sheet? For the three transactions, when the Booking screen is on.
 function dpComboOn() { var tx = dpTx(); return !!(B.data.ship && B.data.ship.on) && (tx === "IN" || tx === "OUT" || tx === "DOUBLE"); }
 // What the Container no. field lists: the containers of the transaction, for the destination or the source chosen in step 4
 function dpBudOn() { return !!(B.data && B.data.ship && B.data.ship.budgetOn); }
 // A container of Shipments that cannot be assigned yet: its trip budget is not set (SHIP_BUDGET_REQUIRED)
 function dpNoBudget(x) { return dpBudOn() && !!B.data.ship.budgetRequired && !!x && !budSet(x); }
-function dpBudStop(x) { toast(x.containerNo + " has no trip budget yet. It is set on Shipments (Set budget); a container is assigned once it is tagged BUDGETED."); }
+function dpBudStop(x) { toast(x.containerNo + " has no trip budget yet. It is set on Booking (Set budget); a container is assigned once it is tagged BUDGETED."); }
 function dpShipAll(all) {
   var t = dpTrip();
   if (t.tx === "IN") return dpShipIncoming(all).filter(function(x) { return !t.pickup || !x.pickup || samePlace(x.pickup, t.pickup); });
@@ -3109,7 +3336,7 @@ function dpSrcRows() {
   return { rows: out, none: none, other: other, total: list.length, nob: dpShipIncoming(true).length - list.length };
 }
 function dpPlaceFill(sel, sum, data, what, kind) {
-  var el = $(sel), keep = el.value, counts = !!(B.data.ship && B.data.ship.on);      // with the Shipments screen off there is nothing to count
+  var el = $(sel), keep = el.value, counts = !!(B.data.ship && B.data.ship.on);      // with the Booking screen off there is nothing to count
   el.innerHTML = '<option value="">Choose the ' + what + '…</option>' + data.rows.map(function(d) {
     return '<option value="' + esc(d.name) + '">' + esc(d.name) + (!counts ? '' : ' · ' + (d.n ? d.n + (d.n === 1 ? ' container' : ' containers') : 'none waiting')) + '</option>'; }).join("");
   if (data.rows.some(function(d) { return d.name === keep; })) el.value = keep;
@@ -3122,7 +3349,7 @@ function dpPlaceFill(sel, sum, data, what, kind) {
       : '<span class="muted dp-none">No ' + kind + ' waits on the list now. Type the container number, or leave it to the driver.</span>' + dpNobText(data.nob));
 }
 // the containers left out because their trip budget is not set (update 68)
-function dpNobText(n) { return n > 0 ? '<span class="muted dp-none dp-nob">' + n + ' without a trip budget ' + (n === 1 ? 'is' : 'are') + ' not counted: set it on Shipments (Set budget)</span>' : ''; }
+function dpNobText(n) { return n > 0 ? '<span class="muted dp-none dp-nob">' + n + ' without a trip budget ' + (n === 1 ? 'is' : 'are') + ' not counted: set it on Booking (Set budget)</span>' : ''; }
 function dpPlaces() {
   var src = dpSrcRows();
   dpPlaceFill("dpDest", "dpDestSum", dpDestRows(), "destination", "empty container");
@@ -3204,9 +3431,9 @@ function dpShipInfo() {
     (x.flow ? '<span class="kind">' + esc(x.flow) + '</span>' : '') + '<button type="button" id="dpShipClear">Clear</button></div><dl>' +
     row("Shipping line", x.line) + row("Trip", x.tripLabel) +
     (x.kind === "EMPTY" ? row("Return to", x.drop || x.dest) : row("Consignee", x.consignee) + row("Deliver to (client's warehouse)", x.dto) + row("Port", x.pickup)) +
-    (dpBudOn() && budPre() ? row("Trip budget", budOf(x) !== null ? peso(budOf(x)) + (budFix(x) > 0 ? " · fixed expenses " + peso(budFix(x)) : "") + (budSet(x) ? " · set on Shipments" : " · rate matrix") + ". Dispatch adds more with Send budget."
+    (dpBudOn() && budPre() ? row("Trip budget", budOf(x) !== null ? peso(budOf(x)) + (budFix(x) > 0 ? " · fixed expenses " + peso(budFix(x)) : "") + (budSet(x) ? " · set on Booking" : " · rate matrix") + ". Dispatch adds more with Send budget."
         : x.noRate ? "Not in the rate matrix: dispatch sends it with Send budget" : "From the rate matrix, once the trip is chosen") :
-     dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Shipments" : "")) : "") +
+     dpBudOn() ? row("Trip budget", budSet(x) ? peso(x.budget) + (x.fixed > 0 ? " · fixed expenses " + peso(x.fixed) : "") + " · BUDGETED" : "Not set yet" + (dpNoBudget(x) ? ": it cannot be assigned before it is set on Booking" : "")) : "") +
     row("LCT", x.lct ? x.lct + (x.late ? " (expired)" : "") : "") + row("Days stored", hasVal(x.daysStored) ? String(x.daysStored) : "") + row("Booking date &amp; time", x.booking) + row("Client", x.client) +
     (dpInc(x) ? row("Storage validity", x.storage ? x.storage + dueTxt(x.storageDays, x.storageLate) : "") + row("Demurrage", x.demurrage ? x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate) : "") + row("Gatepass remarks", x.remarks) + row("Gate pass", x.gatepass ? x.gatepass + " · shown on the client's page" : "") +
       row("Broker", x.broker) + row("Item", x.item) + row("Weight", x.weight) + row("BL no.", x.bl) : "") + '</dl>';
@@ -3221,7 +3448,7 @@ function dpShipCount() {
   var t = dpTrip(), n = dpShipAll().length, inc = t.tx === "IN", place = inc ? t.pickup : t.drop;
   return n + (inc ? " loaded container" : " empty container") + (n === 1 ? "" : "s") + " on the list" + (place ? " for this " + (inc ? "source" : "destination") : "") + ".";
 }
-function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Shipments (Set budget)." : ""; }
+function dpNobNote() { var k = dpShipAll(true).length - dpShipAll().length; return k > 0 ? " " + k + " more " + (k === 1 ? "has" : "have") + " no trip budget yet and " + (k === 1 ? "is" : "are") + " not listed: set it on Booking (Set budget)." : ""; }
 // update 83: the clients of billing, then the clients and brokers of the Masterlist (Active rows)
 function dpClientList() {
   var d = B.data || {}, out = (d.clients || []).slice(), seen = {};
@@ -3247,7 +3474,7 @@ function dpShipNote() {
     : B.dpShipGone ? B.dpShipGone + " is no longer available: somebody else assigned it, or it was taken off the list."
     : !on ? "" : dpShipAll().length ? dpShipCount() + " Choose one, or type a number that is not on the list." + dpNobNote()
     : n ? "No container on the list fits this " + (dpTx() === "IN" ? "source" : "destination") + ". Type the container number, or leave it to the driver." + dpNobNote()
-    : "Nothing is available on the yard report now. Type the container number, or upload the report on the Shipments screen.";
+    : "Nothing is available on the yard report now. Type the container number, or upload the report on the Booking screen.";
 }
 // The board came again: a picked container somebody else took in the meantime is let go, and the lists are the new ones
 function dpShipOptions() {
@@ -3634,7 +3861,7 @@ function plNow(g) {
   if (!n) return "no update from this tractor yet";
   return n.running ? esc(n.status) + (n.tripLabel ? " · " + esc(n.tripLabel) : "") + (n.pickup || n.drop ? " · " + esc(n.pickup) + " → " + esc(n.drop) : "") : "no trip under way" + (n.status ? " (" + esc(n.status) + ")" : "");
 }
-// Where the form stands: on the Planning screen while one trip at a time is on, on the Dispatch screen when it is off
+// Where the form stands: on the Planner screen while one trip at a time is on, on the Dispatch screen when it is off
 function planLayout(on) {
   var card = $("dpFormCard"), slot = $("plFormSlot"), home = $("dpWrap");
   if (on && card.parentNode !== slot) slot.appendChild(card);
@@ -3653,14 +3880,69 @@ function planSaid(r, pl, driver) {
   return what + ": trip " + pl.pos + " of " + pl.of + " in the line of " + driver + ". The driver sees it " + (pl.pos > 1 ? "after the trip" + (pl.pos > 2 ? "s" : "") + " before it, " : "") + plWhen(pl.shows) + ".";
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): tabs above the plan
-var PLT = { tab: "plan" };
+// update 96 (MANU: "add subtab for assign driver, show trips with booking date and time then the trips with driver assigned show on different tab"):
+// Assign driver comes first and the screen opens on it; the plan per driver is the tab Driver assigned
+var PLT = { tab: "", pick: {}, port: {} };
 function plTabs(p) {
-  var h = p && p.hist, el = $("plTabs");
-  el.hidden = !h;
-  if (!h) { PLT.tab = "plan"; return; }
+  var h = p && p.hist, a = !!(p && p.assign), el = $("plTabs");
+  el.hidden = !h && !a;
+  if (!PLT.tab) PLT.tab = a ? "assign" : "plan";
+  if ((!a && PLT.tab === "assign") || (!h && /^(started|done|cancelled)$/.test(PLT.tab))) PLT.tab = "plan";
+  if (el.hidden) return;
   var n = 0; p.drivers.forEach(function(g) { n += g.items.length; });
-  el.innerHTML = [["plan", "Plan", n], ["started", "Status", h.started.length], ["done", "Done", h.done.length], ["cancelled", "Cancelled", h.cancelled.length]].map(function(t) {
+  var tabs = (a ? [["assign", "Assign driver", plAssignList().length]] : []).concat([["plan", a ? "Driver assigned" : "Plan", n]]);
+  if (h) tabs = tabs.concat([["started", "Status", h.started.length], ["done", "Done", h.done.length], ["cancelled", "Cancelled", h.cancelled.length]]);
+  el.innerHTML = tabs.map(function(t) {
     return '<button type="button" data-plt="' + t[0] + '"' + (PLT.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + ' · ' + t[2] + '</button>'; }).join("");
+}
+// The containers waiting on the list that have a booking date & time, the earliest booking first (a booking with no time read as its day)
+function plAssignList() {
+  return dpShipList().filter(function(x) { return !!x.booking; }).slice().sort(function(a, b) {
+    return (a.bookingMs || 9e15) - (b.bookingMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
+}
+// The drivers for a container: those whose tractor does its kind of trip first, then the others
+function plAssignDrivers(x, keep) {
+  var d = B.data, works = d.options.work || {}, kind = x.work || "", inLine = {};
+  if (d.plan) d.plan.drivers.forEach(function(g) { inLine[String(g.driver).toUpperCase()] = g.items.length + g.cont.length; });
+  var opt = function(v) { var q = inLine[String(v.name).toUpperCase()] || 0; return '<option value="' + esc(v.name) + '"' + (v.name === keep ? ' selected' : '') + '>' + esc(v.name) + (v.plate ? ' · ' + esc(v.plate) : ' · no tractor') + (q ? ' · ' + q + ' planned' : '') + '</option>'; };
+  var mine = d.drivers.filter(function(v) { return kind && dpTruckWork(v) === kind; }), rest = d.drivers.filter(function(v) { return mine.indexOf(v) < 0; });
+  return '<option value="">Choose a driver…</option>' + (mine.length && works[kind] ? '<optgroup label="With a ' + esc(works[kind].label) + ' tractor">' + mine.map(opt).join("") + '</optgroup>' + (rest.length ? '<optgroup label="Other drivers">' + rest.map(opt).join("") + '</optgroup>' : '')
+    : d.drivers.map(opt).join(""));
+}
+function plAssign(p) {
+  var list = plAssignList(), ok = can("dispatch"), all = dpShipList().length, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
+  $("plRule").textContent = "Containers waiting for a tractor that have a booking date and time, the earliest booking first. Pick the driver and press Assign: the trip joins that driver's line and moves to the tab Driver assigned." +
+    (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
+  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Trip</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
+    var nob = dpNoBudget(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? "Choose its trip with the Plan a trip form." : nob ? "No trip budget yet: set it on Booking first." : "";
+    return '<tr data-ship="' + esc(x.id) + '"><td class="pa-bk">' + esc(x.booking) + (x.lct ? '<div class="muted">LCT ' + esc(x.lct) + (x.late ? ' (expired)' : '') + '</div>' : '') + '</td>' +
+      '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div></td>' +
+      '<td><b>' + esc(x.tripLabel || "—") + '</b>' + (x.tripType ? kindTag({ work: x.work, workLabel: (B.data.options.work[x.work] || {}).label }) : '') +
+        '<div class="muted">' + esc(x.pickup || (needPort ? "Port" : "")) + (x.drop ? ' → ' + esc(x.drop) : '') + '</div></td>' +
+      '<td>' + esc(x.line || "—") + (x.client ? '<div class="muted">' + esc(x.client) + '</div>' : '') + '</td>' +
+      '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
+        '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
+        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "") + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div></div>') + '</td></tr>';
+  }).join("") + '</table></div>'
+    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking, or plan the trip with the form." : "No container waits for a tractor now.") + '</div>';
+}
+// Assign: the same trip the Plan a trip form makes for a container picked from the list
+async function plAssignGo(b) {
+  var tr = b.closest("tr[data-ship]"), id = tr ? tr.getAttribute("data-ship") : "", x = dpShipOf(id);
+  if (!x || b.disabled) return;
+  var drv = tr.querySelector('select[data-pa="driver"]').value, ps = tr.querySelector('select[data-pa="port"]'), port = ps ? ps.value : x.pickup;
+  if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
+  if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
+  var p = { driver: drv, work: x.work, tripType: x.tripType, pickup: port, drop: x.drop, drop2: "", containerNo: x.containerNo, containerNo2: "",
+    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", notes: "", client: x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id };
+  b.disabled = true;
+  try {
+    var r = await call("boardCreateDispatch", B.token, p), pl = r.plan && r.plan.on ? r.plan : null;
+    delete PLT.pick[id]; delete PLT.port[id];
+    toast(r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : "")), !!r.warning);
+    await load(false); if (!typing("dpFormCard")) dpShipOptions();
+    if (SP.data) loadShip(true);
+  } catch (e) { fail(e); b.disabled = false; if (/available shipments|Refresh the board/.test(e.message)) load(false); }
 }
 function plHist(p) {
   var h = p.hist, k = PLT.tab, list = h[k] || [];
@@ -3687,6 +3969,7 @@ function renderPlan() {
   p.drivers.forEach(function(g) { trips += g.items.length + g.cont.length; seen += g.cont.length + g.items.filter(function(x) { return x.shown; }).length; });
   $("plRule").textContent = plRule(p.shows) + " Set the order of a driver's trips with ▲ and ▼.";
   $("plCount").textContent = p.drivers.length ? p.drivers.length + " driver" + (p.drivers.length === 1 ? "" : "s") + " · " + trips + " trip" + (trips === 1 ? "" : "s") + " planned" : "";
+  if (PLT.tab === "assign" && p.assign) plAssign(p); else
   if (PLT.tab !== "plan" && p.hist) plHist(p); else
   $("planList").innerHTML = p.drivers.length ? p.drivers.map(function(g) {
     var n = g.items.length;
@@ -3713,7 +3996,7 @@ function renderPlan() {
       }).join("") + '</ol></div>';
   }).join("") : '<div class="empty">No trip is planned. Plan the trips of the day with the form: each driver gets them one at a time, in the order shown here.</div>';
   // Dispatch: what each driver sees now
-  $("dqRule").textContent = plRule(p.shows) + (ok ? " “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planning screen." : "");
+  $("dqRule").textContent = plRule(p.shows) + (ok ? " “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planner screen." : "");
   $("dqCount").textContent = p.drivers.length ? seen + " shown · " + (trips - seen) + " waiting" : "";
   $("dqList").innerHTML = p.drivers.length ? '<table><tr><th>Driver</th><th>Now</th><th>On the driver\'s phone</th><th>Waiting in line</th><th></th></tr>' + p.drivers.map(function(g) {
     var see = g.cont.concat(g.items.filter(function(x) { return x.shown; })), wait = g.items.filter(function(x) { return !x.shown; }), next = wait[0];
@@ -3726,7 +4009,7 @@ function renderPlan() {
         }).join("") : '<span class="pill off">NO NEW TRIP</span><div class="muted">The next one shows ' + plWhen(p.shows) + '</div>') + '</td>' +
       '<td>' + (wait.length ? '<b>' + wait.length + '</b> trip' + (wait.length === 1 ? '' : 's') + '<div class="muted">Next: ' + esc(plName(next)) + ' · ' + plRoute(next) + '</div>' : '<span class="muted">None</span>') + '</td>' +
       '<td>' + (ok && next && !see.length ? '<button class="btn sm" data-pl="now">Show the next trip now</button>' : '') + '</td></tr>';
-  }).join("") + '</table>' : '<div class="empty">No trip waits for a driver.' + (ok ? ' Plan the trips of the day on the Planning screen.' : '') + '</div>';
+  }).join("") + '</table>' : '<div class="empty">No trip waits for a driver.' + (ok ? ' Plan the trips of the day on the Planner screen.' : '') + '</div>';
 }
 // A button of the plan: one place earlier or later, show to the driver now, cancel
 async function planAct(b) {
@@ -3736,11 +4019,20 @@ async function planAct(b) {
   try {
     var r = how === "cancel" ? await call("boardCancelDispatch", B.token, id) : how === "now" ? await call("boardPlanShow", B.token, id) : await call("boardPlanMove", B.token, id, how === "up" ? -1 : 1);
     toast(how === "cancel" ? (r.message || "Cancelled.") + (r.freed ? (r.freed === 1 ? " Its container is" : " Its " + r.freed + " containers are") + " on the Available list again." : "") : r.message);
-    await load(false);
+    load(false);
     if (how === "cancel") { if (!typing("dpFormCard")) dpShipOptions(); if (SP.data) loadShip(true); }
   } catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
 }
-$("planList").onclick = $("dqList").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
+$("planList").onclick = $("dqList").onclick = function(e) {
+  var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
+  if (a) { plAssignGo(a); return; }
+  var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
+// what is picked on a row of Assign driver stays when the board repaints
+$("planList").addEventListener("change", function(e) {
+  var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null; if (!tr) return;
+  var id = tr.getAttribute("data-ship"), k = s.getAttribute("data-pa");
+  if (k === "driver") PLT.pick[id] = s.value; else if (k === "port") PLT.port[id] = s.value;
+});
 
 /* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */
 // MANU: "add pop-up notification if driver informs that budget is not received, lock the system until dispatch confirms that budget is sent";
@@ -3781,7 +4073,7 @@ document.addEventListener("click", async function(e) {
       var rec = q("[data-frec]"), rev = q("[data-frev]");
       r = await call("boardBudgetSent", B.token, id, { amount: q("[data-fa]").value, method: q("[data-fm]").value, ref: q("[data-fr]").value, note: q("[data-fn]").value, record: !!(rec && rec.checked), reverse: !!(rev && rev.checked) });
     } else r = await call("boardContainerAnswer", B.token, id, b.getAttribute("data-fca"), q("[data-fn]").value);
-    toast(r.message); FP.open = ""; await load(false);
+    toast(r.message); FP.open = ""; load(false);
     if (B.tab === "disb" && typeof loadDisb === "function") loadDisb(true);
   } catch (err) { fail(err); b.disabled = false; }
 });
@@ -3969,7 +4261,7 @@ function renderSos() {
       (s.ack || !can("repairs") ? '' : '<button class="btn sm" style="margin-top:8px" data-row="' + s.row + '" data-ms="' + s.ms + '">Mark as seen</button>') + '</div>';
   }).join("") : '<div class="empty">No SOS.</div>';
   Array.prototype.forEach.call($("sosList").querySelectorAll("button"), function(b) {
-    b.onclick = async function() { b.disabled = true; try { await call("boardAckSos", B.token, +b.getAttribute("data-row"), +b.getAttribute("data-ms")); await load(false); } catch (e) { fail(e); b.disabled = false; } };
+    b.onclick = async function() { b.disabled = true; try { await call("boardAckSos", B.token, +b.getAttribute("data-row"), +b.getAttribute("data-ms")); load(false); } catch (e) { fail(e); b.disabled = false; } };
   });
   $("maintList").innerHTML = d.maint.length ? d.maint.map(function(m, i) {
     var cls = m.status === "DONE" ? "ok" : m.status === "IN PROGRESS" ? "warn" : "bad";
@@ -3991,7 +4283,7 @@ function renderSos() {
     b.onclick = async function() {
       var i = +b.getAttribute("data-save"), m = d.maint[i];
       b.disabled = true;
-      try { await call("boardSetMaintenance", B.token, m.id, $("maintList").querySelector('select[data-i="' + i + '"]').value, $("maintList").querySelector('input[data-n="' + i + '"]').value); toast("Saved."); await load(false); }
+      try { await call("boardSetMaintenance", B.token, m.id, $("maintList").querySelector('select[data-i="' + i + '"]').value, $("maintList").querySelector('input[data-n="' + i + '"]').value); toast("Saved."); load(false); }
       catch (e) { fail(e); b.disabled = false; }
     };
   });
@@ -4045,7 +4337,7 @@ function renderCa() {
     b.onclick = async function() {
       var i = +b.getAttribute("data-no"), c = list[i];
       b.disabled = true;
-      try { await call("boardDecideCA", B.token, c.id, false, "", q('input[data-n="' + i + '"]').value); toast("Denied. The driver is told."); await load(false); }
+      try { await call("boardDecideCA", B.token, c.id, false, "", q('input[data-n="' + i + '"]').value); toast("Denied. The driver is told."); load(false); }
       catch (e) { fail(e); b.disabled = false; }
     };
   });
@@ -4150,7 +4442,7 @@ async function sendCa(c, amount, note) {
       toast("Approved: " + peso(r.released) + (cash ? " in cash" : " by GCash") + ". " + (r.chat ? "The driver has it as a message in the chat" + (r.proof ? ", with the photo" : "") + ". " : "") + "It is deducted in their Sahod this week.");
       if (r.warn) toast(r.warn, true);
       if (r.chat === false) toast("The message to the driver could not be written in the chat. Tell the driver yourself.", true);
-      await load(false);
+      load(false);
     } catch (e) { if ($("caMsg")) $("caMsg").textContent = ""; fail(e); if ($("caSave")) $("caSave").disabled = false; }
   };
   $("caAmount").focus();
@@ -4207,7 +4499,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
         : 'This pick-up follows the return to ' + esc(c.combo.returnDest) + '. One rate for the two: <b>' + esc(peso(c.combo.budget)) + '</b>.') +
       ' Sent for the return: <b>' + esc(peso(c.combo.sentReturn)) + '</b>.' +
       (c.combo.left > 0 ? ' Still to send: <b>' + esc(peso(c.combo.left)) + '</b>.' : ' Nothing more to send for this pick-up.')
-    : !c.trip ? "" : c.budget > 0 ? (c.set ? 'Budget set on Shipments for this trip' + (c.set.fixed > 0 ? ' (' + esc(peso(c.set.fixed)) + ' of it fixed expenses)' : '') + ': '
+    : !c.trip ? "" : c.budget > 0 ? (c.set ? 'Budget set on Booking for this trip' + (c.set.fixed > 0 ? ' (' + esc(peso(c.set.fixed)) + ' of it fixed expenses)' : '') + ': '
         : c.after20 ? 'Budget of a pickup right after a 2 × 20 return: ' : c.two20 ? 'Budget of this 2 × 20ft movement: ' : 'Budget of this movement: ') + '<b>' + esc(peso(c.budget)) + '</b>.'
     : 'No ' + (c.two20 ? '2 × 20ft ' : '') + 'movement on the Rates screen has a budget for this trip, so type the amount.';
   if (c.trip && c.sent > 0) note += ' Already sent for this trip: <b>' + esc(peso(c.sent)) + '</b>.' + (c.budget > 0 && !left ? ' The budget of this movement is fully sent.' : '');
@@ -4219,7 +4511,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
   var onTop = !!(B.data && B.data.options && B.data.options.onTop), fh = B.data && B.data.options ? Number(B.data.options.followsHours) || 0 : 0;
   // NEW_BUDGET_ON_TOP: the budget of the trip is asked from the driver at its start; what is sent here is a new budget released on top of it, so nothing is proposed
   var first = onTop ? 0 : dbl ? leftOf(dbl.budget) : left;
-  // BUDGET_BY_CONTAINER: the container is chosen: a trip of the driver, a container that waits on Shipments, or none yet
+  // BUDGET_BY_CONTAINER: the container is chosen: a trip of the driver, a container that waits on Booking, or none yet
   var tripText = function(x) { return String(x.label).replace(/^Trip waiting for the driver: /, "Waiting: ").replace(/^Running trip: /, "Running: ").replace(/^Not sent yet: /, ""); };
   var contSel = function() {
     var opt = function(x) { return '<option value="' + esc(x.trip) + '"' + (x.trip === c.trip ? ' selected' : '') + '>' + esc(tripText(x)) + '</option>'; };
@@ -4228,7 +4520,7 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
     return '<label for="sbTripSel">Container this budget is for</label>' + (ships.length > 8 ? '<input id="sbTripQ" placeholder="Search a container no." autocomplete="off">' : '') +
       '<select id="sbTripSel">' + (c.ask ? '<option value="" selected disabled>Choose the container</option>' : '') +
       (mine.length ? '<optgroup label="Trips of this driver">' + mine.map(opt).join("") + '</optgroup>' : '') +
-      (ships.length ? '<optgroup label="On Shipments, not sent yet">' + ships.map(opt).join("") + '</optgroup>' : '') +
+      (ships.length ? '<optgroup label="On Booking, not sent yet">' + ships.map(opt).join("") + '</optgroup>' : '') +
       '<option value="NONE"' + (!c.trip && !c.ask ? ' selected' : '') + '>No container yet</option></select>' +
       (c.route ? '<span>' + esc(c.route) + '</span>' : '') +
       (cont ? '<span id="sbContNote">This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver' + (c.contDays ? ' within ' + c.contDays + ' days' : '') + '.</span>'
@@ -4297,9 +4589,9 @@ async function sendBudget(name, pick) {       // pick = the trip chosen in the d
     SB.readMsg = msg; if ($("sbReadMsg") && SB.how === "GCASH") $("sbReadMsg").textContent = msg;
   };
   if ($("sbTripSel")) $("sbTripSel").onchange = function() { sendBudget(name, this.value); };       // another trip: its own budget and what was sent for it
-  if ($("sbTripQ")) $("sbTripQ").oninput = function() {      // a long list of containers on Shipments: only those with the typed characters
+  if ($("sbTripQ")) $("sbTripQ").oninput = function() {      // a long list of containers on Booking: only those with the typed characters
     var q = this.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    Array.prototype.forEach.call($("sbTripSel").querySelectorAll('optgroup[label^="On Shipments"] option'), function(o) { o.hidden = !!q && o.textContent.replace(/[^A-Za-z0-9]/g, "").toUpperCase().indexOf(q) < 0; });
+    Array.prototype.forEach.call($("sbTripSel").querySelectorAll('optgroup[label^="On Booking"] option'), function(o) { o.hidden = !!q && o.textContent.replace(/[^A-Za-z0-9]/g, "").toUpperCase().indexOf(q) < 0; });
   };
   if ($("sbRate")) $("sbRate").onchange = function() {      // the return on its own, or one amount for the return with its pick-up loaded
     var x = this.value === "" ? null : combos[Number(this.value)], l = leftOf(x ? x.budget : c.budget);
@@ -4584,9 +4876,9 @@ async function loadLog() {
    MANU (after the first try that looked like Excel): "i dont mean it to look exactly like excel". So it is a table like the board's others: the title
    rows of the sheet are its heading, a click on a cell opens it for typing, Enter goes down, Tab goes right, the arrows move. A block copied from a
    spreadsheet can still be pasted. What is changed stays yellow until Save (Ctrl+S). 🗑 at the end of a row deletes it (asked first). */
-var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false };
+var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false, view: "cv", cv: { b: null, r: 0, nb: false, nc: false } };
 function mlPendN() { return Object.keys(ML.pend).length; }
-function mlCan() { return !!(ML.data && ML.data.can && ML.data.can.edit); }
+function mlCan() { return !!(ML.data && ML.data.can && ML.data.can.edit && !(ML.data.tab && ML.data.tab.ro)); }
 function mlTab() { return ML.data && ML.data.tab ? ML.data.tab : null; }
 function mlOrig(r, c) { var t = mlTab(), row = t && t.rows[r - 1]; return row && row[c - 1] != null ? String(row[c - 1]) : ""; }
 function mlVal(r, c) { var p = ML.pend[r + ":" + c]; return p ? p.v : mlOrig(r, c); }
@@ -4614,7 +4906,7 @@ async function loadMlist(k, live) {
 function mlGot(d, keep) {
   var same = ML.data && ML.data.tab && d.tab && ML.data.tab.k === d.tab.k;
   ML.data = d;
-  if (!same) { ML.pend = {}; ML.clash = {}; ML.extra = 0; ML.rsel = 0; ML.sel = { r: 0, c: 0 }; $("mlFind").value = ML.find = ""; }
+  if (!same) { ML.pend = {}; ML.clash = {}; ML.extra = 0; ML.rsel = 0; ML.sel = { r: 0, c: 0 }; $("mlFind").value = ML.find = ""; ML.cv = { b: null, r: 0, nb: false, nc: false }; }
   ML.k = d.tab ? d.tab.k : "";
   if (!keep) ML.extra = 0;
   if (d.message) toast(d.message);
@@ -4626,19 +4918,23 @@ function mlTabs() {
 }
 function mlBar() {
   var d = ML.data || {}, can = mlCan(), n = mlPendN();
-  $("mlAdd").hidden = !can || !d.tab;
-  $("mlSave").hidden = !can; $("mlSave").disabled = !n;
+  var cvm = mlCvMode();
+  $("mlView").hidden = !d.cv; $("mlView").textContent = cvm ? "Table" : "By broker";
+  $("mlFind").placeholder = cvm ? (ML.cv.r ? "Search this client" : ML.cv.b != null ? "Search the clients of this broker" : "Search brokers and clients") : "Search this tab";
+  $("mlAdd").hidden = !can || !d.tab || cvm;
+  $("mlSave").hidden = !can || cvm; $("mlSave").disabled = !n;
   $("mlUndo").hidden = !n;
   $("mlPend").hidden = !n; $("mlPend").textContent = n + " change" + (n === 1 ? "" : "s") + " not saved";
   $("mlImp").hidden = !(d.can && d.can.imp && d.tab);
   $("mlSrc").hidden = !d.srcUrl; if (d.srcUrl) $("mlSrc").href = d.srcUrl;
   var t = d.tab;
   $("mlInfo").textContent = !t ? "" : (t.sheet + " in DATABASE 2C · " + Math.max(0, t.lastRow - t.top) + " rows" + (t.cut ? " (only the first " + t.rows.length + " shown)" : "") +
-    (d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (can ? "" : " · read only"));
+    (d.onBoard ? " · edit it here; the Google Sheet is not used any more" : d.at ? " · imported " + d.at + (d.by ? " by " + d.by : "") : "") + (t.ro ? " · " + t.ro : can ? "" : " · read only"));
 }
 function mlRender() {
   var d = ML.data;
   mlTabs(); mlBar();
+  if (mlCvMode()) { mlCvRender(); return; }
   if (!d || d.empty || !d.tab) {
     $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + (d && d.empty ? "The Masterlist is not imported yet. An Admin can open this screen to import it from the Google Sheet." : "Loading…") + '</div>';
     return;
@@ -4782,10 +5078,12 @@ async function mlRows(op) {
 }
 $("mlTabs").onclick = async function(e) {
   var b = e.target.closest ? e.target.closest("button[data-mlk]") : null; if (!b || b.getAttribute("data-mlk") === ML.k) return;
+  if (mlCvDirty() && !(await mlAsk("The changes typed on this client or broker are not saved. Leave them?", "Leave without saving"))) return;
   if (mlPendN() && !(await mlAsk(mlPendN() + " change" + (mlPendN() === 1 ? " is" : "s are") + " not saved on " + mlTab().name + ". Leave them?", "Leave without saving"))) return;
   ML.pend = {}; loadMlist(b.getAttribute("data-mlk"));
 };
 $("mlWrap").addEventListener("click", function(e) {
+  if (mlCvMode()) { mlCvClick(e); return; }
   var del = e.target.closest ? e.target.closest("button[data-mldel]") : null;
   if (del) { ML.rsel = Number(del.getAttribute("data-mldel")); mlRows("delete"); return; }
   var td = e.target.closest ? e.target.closest("[data-c]") : null; if (!td || td.classList.contains("ed")) return;
@@ -4793,9 +5091,9 @@ $("mlWrap").addEventListener("click", function(e) {
   mlSelect(r, c, true);
   if (mlCan() && !mlFormula(r, c)) mlEdit(); else $("mlWrap").focus({ preventScroll: true });      // a click opens the cell for typing
 });
-$("mlWrap").addEventListener("dblclick", function(e) { var td = e.target.closest ? e.target.closest("[data-c]") : null; if (td && !td.classList.contains("ed")) mlEdit(); });
+$("mlWrap").addEventListener("dblclick", function(e) { if (mlCvMode()) return; var td = e.target.closest ? e.target.closest("[data-c]") : null; if (td && !td.classList.contains("ed")) mlEdit(); });
 $("mlWrap").addEventListener("keydown", function(e) {
-  if (ML.edit || e.target.id === "mlCell" || !mlTab()) return;
+  if (ML.edit || e.target.id === "mlCell" || !mlTab() || mlCvMode()) return;
   var r = ML.sel.r, c = ML.sel.c, k = e.key, mod = e.ctrlKey || e.metaKey;
   if (mod && (k === "s" || k === "S")) { e.preventDefault(); mlSave(); return; }
   if (mod && (k === "c" || k === "C")) { var v = mlVal(r, c); try { navigator.clipboard.writeText(v); } catch (x) {} return; }
@@ -4808,21 +5106,258 @@ $("mlWrap").addEventListener("keydown", function(e) {
   if (k.length === 1 && mlCan() && !mlFormula(r, c)) { e.preventDefault(); mlEdit(k); }
 });
 $("mlWrap").addEventListener("paste", function(e) {
-  if (ML.edit) return;
+  if (ML.edit || mlCvMode()) return;
   var t = (e.clipboardData || window.clipboardData).getData("text"); if (t == null) return;
   e.preventDefault(); mlPaste(t);
 });
-$("mlFind").oninput = function() { ML.find = $("mlFind").value.trim(); mlRender(); };
+$("mlFind").oninput = function() { ML.find = $("mlFind").value.trim(); if (mlCvMode()) mlCvList(); else mlRender(); };
 $("mlAdd").onclick = function() { var t = mlTab(); if (!t) return; ML.extra++; mlRender(); mlSelect(t.rows.length + ML.extra, 1); $("mlWrap").focus({ preventScroll: true }); };
 $("mlSave").onclick = mlSave;
 $("mlUndo").onclick = async function() { if (await mlAsk("Discard the " + mlPendN() + " change" + (mlPendN() === 1 ? "" : "s") + " not saved?", "Discard")) { ML.pend = {}; ML.extra = 0; mlRender(); } };
-$("mlRefresh").onclick = async function() { if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; loadMlist(ML.k); };
+$("mlRefresh").onclick = async function() { if (mlCvDirty() && !(await mlAsk("Refresh and leave the changes typed on this form?", "Refresh"))) return; if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; loadMlist(ML.k); };
 $("mlImp").onclick = async function() {
   var t = mlTab(); if (!t) return;
   if (!(await mlAsk("Copy " + t.name + " again from the Google Sheet? What was changed here on the board in this tab is replaced by the sheet.", "Import again"))) return;
   try { ML.pend = {}; mlGot(await call("boardMasterlistImport", B.token, ML.k), false); } catch (e) { fail(e); }
 };
-window.addEventListener("beforeunload", function(e) { if (mlPendN()) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", function(e) { if (mlPendN() || mlCvDirty()) { e.preventDefault(); e.returnValue = ""; } });
+/* ---------- December 20: the Client tab by broker (MANU: "a list of brokers first then when clicked will show a list of the clients of the broker, then show
+   details of the client which can be edited, as clients can have multiple addresses, additional addressed added by client should also go to this
+   masterlist"; "brokers and its details can also be added on this masterlist"; "on client details add email addresses").
+   Brokers (the Broker tab) → a broker: its details (a form of its Broker row) and its clients → a client: every column of its Client row as a form,
+   its email addresses (with the 2C Shipper log-in of each), and its addresses (ML - Client Addresses, the same list as the client's Warehouses on
+   2C Shipper). Saving writes the cells through boardMasterlistSave, so a cell somebody changed first is not overwritten. "Table" shows the plain table. */
+function mlCvMode() { return !!(ML.data && ML.data.cv && ML.view === "cv" && ML.data.tab); }
+function mlCvDirty() { var w = $("mlWrap"); return !!(mlCvMode() && w && w.querySelector(".mlc .chg, .mlc-addr[data-open]")); }
+function mlHeadLabel(rows, top, c) { var parts = []; for (var r = 0; r < top; r++) { var v = String((rows[r] || [])[c - 1] || "").trim(); if (v) parts.push(v); } return parts.join(" ") || "Column " + c; }
+function mlCvClients() {
+  var t = mlTab(), cv = ML.data.cv, col = cv.cols, out = [];
+  for (var r = t.top + 1; r <= t.rows.length; r++) {
+    var row = t.rows[r - 1] || [], name = col.name ? String(row[col.name - 1] || "").trim() : "";
+    if (!name) continue;
+    out.push({ r: r, name: name, broker: col.broker ? String(row[col.broker - 1] || "").trim().toUpperCase() : "", code: col.code ? String(row[col.code - 1] || "").trim() : "",
+      status: col.status ? String(row[col.status - 1] || "").trim() : "", emails: col.email ? mlEmailList(row[col.email - 1]) : [], row: row });
+  }
+  return out;
+}
+function mlEmailList(v) { var out = []; String(v || "").split(/[\s,;]+/).forEach(function(x) { x = x.trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
+function mlCvAddrsOf(c) {
+  var key = String(c.name).toUpperCase().replace(/[^A-Z0-9]/g, ""), code = String(c.code || "").toUpperCase();
+  return (ML.data.cv.addrs || []).filter(function(a) { return (code && a.code === code) || a.key === key; });
+}
+function mlCvBrokers() {
+  var cv = ML.data.cv, list = (cv.brokers || []).map(function(b) { return { code: b.code, name: b.name, status: b.status, n: 0, known: true }; }), by = {};
+  list.forEach(function(b) { by[b.code] = b; });
+  mlCvClients().forEach(function(c) { var b = by[c.broker]; if (!b) { b = by[c.broker] = { code: c.broker, name: c.broker ? "" : "No broker", status: "", n: 0, known: false }; list.push(b); } b.n++; });
+  return list;
+}
+function mlCvBrokerRow(code) { var bt = ML.data.cv.broker; if (!bt) return null; return bt.rows.filter(function(x) { return String(x.v[bt.cols.code - 1] || "").trim().toUpperCase() === code; })[0] || null; }
+function mlCvCrumb() {
+  var cv = ML.cv, h = ['<div class="mlc-crumb"><button type="button" data-mlgo="top">Brokers</button>'];
+  if (cv.nb) h.push('› <b>New broker</b>');
+  else if (cv.b != null) {
+    var b = mlCvBrokers().filter(function(x) { return x.code === cv.b; })[0];
+    h.push('› ' + (cv.r || cv.nc ? '<button type="button" data-mlgo="broker">' : '<b>') + esc(cv.b || "No broker") + (b && b.name && b.code ? ' · ' + esc(b.name) : '') + (cv.r || cv.nc ? '</button>' : '</b>'));
+    if (cv.nc) h.push('› <b>New client</b>');
+    else if (cv.r) { var c = mlCvClients().filter(function(x) { return x.r === cv.r; })[0]; h.push('› <b>' + esc(c ? c.name : "Client") + '</b>'); }
+  }
+  return h.join(" ") + '</div>';
+}
+function mlCvRender() {
+  var cv = ML.cv, w = $("mlWrap");
+  if (cv.r && !mlCvClients().some(function(x) { return x.r === cv.r; })) cv.r = 0;
+  w.innerHTML = '<div class="mlc">' + mlCvCrumb() + '<div id="mlcBody"></div></div>';
+  if (cv.nb) mlCvBrokerForm(null);
+  else if (cv.r || cv.nc) mlCvClientForm();
+  else if (cv.b != null) mlCvBroker();
+  else mlCvList();
+}
+// the level that has a list (brokers, or a broker's clients) is redrawn as the search box is typed in
+function mlCvList() {
+  var cv = ML.cv, box = $("mlcBody"); if (!box) return;
+  if (cv.r || cv.nc || cv.nb) return;
+  if (cv.b != null) { var l = $("mlcClients"); if (l) l.innerHTML = mlCvClientRows(); return; }
+  var q = ML.find.toLowerCase(), can = mlCan(), all = mlCvClients(), list = mlCvBrokers().filter(function(b) {
+    if (!q) return true;
+    if ((b.code + " " + b.name).toLowerCase().indexOf(q) > -1) return true;
+    return all.some(function(c) { return c.broker === b.code && (c.name + " " + c.code).toLowerCase().indexOf(q) > -1; });
+  });
+  box.innerHTML = '<div class="mlc-head"><h4>Brokers</h4><span class="muted">' + list.length + (q ? ' found' : '') + ' · ' + all.length + ' clients</span><span class="grow"></span>' +
+    (can && ML.data.cv.broker ? '<button type="button" class="btn sm" data-mlgo="newbroker">+ Add broker</button>' : '') + '</div>' +
+    (list.length ? '<table class="mlc-list"><thead><tr><th>Code</th><th>Broker</th><th>Clients</th><th>Status</th><th></th></tr></thead><tbody>' + list.map(function(b) {
+      return '<tr data-mlb="' + esc(b.code) + '"><td><b>' + esc(b.code || "—") + '</b></td><td>' + esc(b.name) + (b.known ? '' : b.code ? ' <span class="mlc-off">(not in the Broker tab)</span>' : '') + '</td><td class="n">' + b.n + '</td><td' +
+        (/inactive/i.test(b.status) ? ' class="mlc-off"' : '') + '>' + esc(b.status) + '</td><td class="go">›</td></tr>'; }).join("") + '</tbody></table>'
+      : '<div class="empty" style="padding:16px">No broker or client matches.</div>');
+}
+function mlCvClientRows() {
+  var q = ML.find.toLowerCase(), list = mlCvClients().filter(function(c) { return c.broker === ML.cv.b && (!q || (c.name + " " + c.code + " " + c.emails.join(" ")).toLowerCase().indexOf(q) > -1); });
+  return list.length ? '<table class="mlc-list"><thead><tr><th>Client</th><th>Code</th><th>Status</th><th>Addresses</th><th>Emails</th><th></th></tr></thead><tbody>' + list.map(function(c) {
+    return '<tr data-mlcr="' + c.r + '"><td><b>' + esc(c.name) + '</b></td><td>' + esc(c.code) + '</td><td' + (/inactive/i.test(c.status) ? ' class="mlc-off"' : '') + '>' + esc(c.status) + '</td><td class="n">' +
+      mlCvAddrsOf(c).length + '</td><td class="n">' + c.emails.length + '</td><td class="go">›</td></tr>'; }).join("") + '</tbody></table>'
+    : '<div class="empty" style="padding:16px">' + (q ? 'No client matches.' : 'No client under this broker yet.') + '</div>';
+}
+function mlCvBroker() {
+  var box = $("mlcBody"), can = mlCan(), b = ML.cv.b, br = b ? mlCvBrokerRow(b) : null;
+  var h = '';
+  if (br) h += mlCvFormHtml("mlcBF", ML.data.cv.broker.head, br.v, can, {}) + (can ? '<div class="mlc-acts"><button type="button" class="btn sm" data-mlgo="savebroker">Save broker</button>' +
+    (mlCvClients().some(function(c) { return c.broker === b; }) ? '' : '<button type="button" class="btn sm plain" data-mlgo="delbroker">Delete broker</button>') + '</div>' : '');
+  else if (b) h += '<p class="muted" style="margin:0 0 8px">' + esc(b) + ' is not in the Broker tab.' + (can && ML.data.cv.broker ? ' <button type="button" class="btn sm plain" data-mlgo="newbroker" data-code="' + esc(b) + '">Add it as a broker</button>' : '') + '</p>';
+  h += '<div class="mlc-sec"><div class="mlc-head"><h4>Clients</h4><span class="grow"></span>' + (can ? '<button type="button" class="btn sm" data-mlgo="newclient">+ Add client</button>' : '') + '</div><div id="mlcClients">' + mlCvClientRows() + '</div></div>';
+  box.innerHTML = h;
+}
+// a form of one row: one field per column (heading = label); fixed = { column: value } for a new row
+function mlCvFormHtml(id, head, vals, can, opt) {
+  opt = opt || {};
+  return '<div class="mlc-form" id="' + id + '">' + head.map(function(lab, j) {
+    var c = j + 1, v = String(vals[j] == null ? "" : vals[j]), big = c === opt.email || c === opt.addr || v.length > 60;
+    var ctl = big ? '<textarea data-c="' + c + '" data-old="' + esc(v) + '"' + (can ? '' : ' disabled') + (c === opt.email ? ' placeholder="One email per line"' : '') + '>' + esc(v) + '</textarea>'
+      : '<input data-c="' + c + '" data-old="' + esc(v) + '" value="' + esc(v) + '"' + (can ? '' : ' disabled') + '>';
+    return '<div' + (big ? ' class="wide"' : '') + '><label>' + esc(lab || ("Column " + c)) + '</label>' + ctl + '</div>'; }).join("") + '</div>';
+}
+function mlCvEdits(id, r) {
+  var out = [], f = $(id); if (!f) return out;
+  Array.prototype.forEach.call(f.querySelectorAll("[data-c]"), function(x) { var v = x.value, o = x.getAttribute("data-old"); if (v.trim() !== o.trim()) out.push({ r: r, c: Number(x.getAttribute("data-c")), v: v, old: o }); });
+  return out;
+}
+function mlCvBrokerForm() {
+  var bt = ML.data.cv.broker, box = $("mlcBody");
+  if (!bt) { box.innerHTML = '<div class="empty" style="padding:16px">There is no Broker tab in the Masterlist.</div>'; return; }
+  box.innerHTML = '<div class="mlc-head"><h4>New broker</h4><span class="grow"></span><button type="button" class="btn sm" data-mlgo="savebroker">Add broker</button></div>' + mlCvFormHtml("mlcBF", bt.head, bt.head.map(function() { return ""; }), true, {}) +
+    '<p class="muted" style="margin:4px 0 0">Then add its clients from its page.</p>';
+  var pre = {}; if (bt.cols.code && ML.cv.code) pre[bt.cols.code] = ML.cv.code; if (bt.cols.status) pre[bt.cols.status] = "Active";
+  Object.keys(pre).forEach(function(c) { var x = $("mlcBF").querySelector('[data-c="' + c + '"]'); if (x) { x.value = pre[c]; x.parentNode.classList.add("chg"); } });
+  var f = $("mlcBF").querySelector('[data-c="' + (bt.cols.code || 1) + '"]'); if (f && !f.value) f.focus();
+}
+function mlCvClientForm() {
+  var box = $("mlcBody"), t = mlTab(), cv = ML.data.cv, can = mlCan(), c = ML.cv.r ? mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0] : null;
+  var nc = 0; t.rows.forEach(function(x) { nc = Math.max(nc, x.length); });
+  var head = []; for (var j = 1; j <= nc; j++) head.push(mlHeadLabel(t.rows, t.top, j));
+  var vals = c ? c.row.slice() : head.map(function() { return ""; });
+  if (!c && cv.cols.broker) vals[cv.cols.broker - 1] = ML.cv.b || "";
+  if (!c && cv.cols.status) vals[cv.cols.status - 1] = "Active";
+  var h = '<div class="mlc-head"><h4>' + (c ? esc(c.name) : 'New client') + '</h4><span class="grow"></span>' + (can ? '<button type="button" class="btn sm" data-mlgo="saveclient">' + (c ? 'Save client' : 'Add client') + '</button>' +
+    (c ? '<button type="button" class="btn sm plain" data-mlgo="delclient">Delete client</button>' : '') : '') + '</div>';
+  h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr });
+  box.innerHTML = h;
+  if (!c) Array.prototype.forEach.call($("mlcCF").querySelectorAll("[data-c]"), function(x) { var v = vals[Number(x.getAttribute("data-c")) - 1]; if (v) { x.value = v; x.parentNode.classList.add("chg"); } });
+  if (!c) return;
+  // the emails, each with its 2C Shipper log-in
+  var em = '<div class="mlc-sec"><div class="mlc-head"><h4>2C Shipper log-ins</h4><span class="muted">of the email addresses above</span></div>';
+  em += c.emails.length ? c.emails.map(function(e) {
+    var lg = (cv.logins || {})[e], tag = lg ? (lg.first ? '<span class="mlc-tag wait">2C SHIPPER · FIRST SIGN-IN NOT YET</span>' : '<span class="mlc-tag ship">2C SHIPPER LOG-IN</span>') : '<span class="mlc-tag none">NO LOG-IN</span>';
+    return '<div class="mlc-card"><div class="grow"><b>' + esc(e) + '</b>' + tag + (lg && lg.client && lg.client.toUpperCase() !== c.name.toUpperCase() ? '<small>Its log-in is for ' + esc(lg.client) + '</small>' : '') +
+      (lg && lg.last ? '<small>Last sign-in ' + esc(lg.last) + '</small>' : '') + '</div>' + (!lg && cv.canLogin ? '<button type="button" class="btn sm plain" data-mllogin="' + esc(e) + '">Give a 2C Shipper log-in</button>' : '') + '</div>'; }).join("")
+    : '<div class="muted" style="margin:0 0 6px">No email yet.</div>';
+  em += '</div>';
+  // the addresses
+  var al = mlCvAddrsOf(c), ad = '<div class="mlc-sec"><div class="mlc-head"><h4>Addresses</h4><span class="muted">' + al.length + ' · the same list as the client\'s Warehouses on 2C Shipper</span><span class="grow"></span>' +
+    (can && al.length < (cv.max || 50) ? '<button type="button" class="btn sm" data-mladdr="">+ Add address</button>' : '') + '</div><div id="mlcAddrNew"></div>';
+  ad += al.length ? al.map(function(a) {
+    return '<div class="mlc-card" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
+      '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') +
+      (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
+    : '<div class="muted">No address yet' + (cv.cols.addr ? ' (besides the Delivery Address above)' : '') + '.</div>';
+  ad += '</div>';
+  box.insertAdjacentHTML("beforeend", em + ad);
+}
+function mlCvAddrForm(id) {
+  var c = mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0]; if (!c) return;
+  var a = id ? (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0] : null, v = a || {};
+  var host = a ? document.querySelector('.mlc-card[data-aid="' + id.replace(/"/g, "") + '"]') : $("mlcAddrNew"); if (!host) return;
+  var f = function(k, lab, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><label>' + lab + '</label><input data-ak="' + k + '" value="' + esc(val || "") + '"></div>'; };
+  var html = '<div class="mlc-addr" data-open="1" data-for="' + esc(id || "") + '">' + f("name", "Name", v.name || (a ? "" : "Warehouse " + (mlCvAddrsOf(c).length + 1))) + f("address", "Address", v.address, true) + f("city", "City or municipality", v.city) +
+    f("contact", "Contact person", v.contact) + f("phone", "Contact number", v.phone) + f("notes", "Notes", v.notes, true) +
+    '<div class="wide mlc-acts"><button type="button" class="btn sm" data-mladdrsave="' + esc(id || "") + '">Save address</button><button type="button" class="btn sm plain" data-mladdrx="1">Cancel</button></div></div>';
+  if (a) { host.outerHTML = html; } else host.innerHTML = html;
+  var first = document.querySelector('.mlc-addr[data-open] input[data-ak="address"]'); if (first) first.focus();
+}
+async function mlCvSave(fn, args, after) {
+  if (ML.busy) return; ML.busy = true;
+  try { var d = await call.apply(null, [fn, B.token].concat(args)); if (after) d = await after(d); if (d) { ML.data = d; ML.k = d.tab ? d.tab.k : ML.k; if (d.message) toast(d.message); mlRender(); } }
+  catch (e) { fail(e); }
+  ML.busy = false;
+}
+async function mlCvReload(d) { return d && d.cv ? d : await call("boardMasterlist", B.token, ML.k); }
+function mlCvClick(e) {
+  var t = e.target, q = function(sel) { return t.closest ? t.closest(sel) : null; }, el, cv = ML.cv, can = mlCan();
+  if ((el = q("[data-mlgo]"))) {
+    var go = el.getAttribute("data-mlgo");
+    var leave = function(fn) { if (mlCvDirty()) { mlAsk("The changes typed here are not saved. Leave them?", "Leave without saving").then(function(y) { if (y) fn(); }); } else fn(); };
+    if (go === "top") return leave(function() { ML.cv = { b: null, r: 0, nb: false, nc: false }; $("mlFind").value = ML.find = ""; mlRender(); });
+    if (go === "broker") return leave(function() { cv.r = 0; cv.nc = false; mlRender(); });
+    if (go === "newbroker") return leave(function() { ML.cv = { b: null, r: 0, nb: true, nc: false, code: el.getAttribute("data-code") || "" }; mlRender(); });
+    if (go === "newclient") return leave(function() { cv.nc = true; cv.r = 0; mlRender(); });
+    if (go === "savebroker") {
+      var bt = ML.data.cv.broker, br = cv.nb ? null : mlCvBrokerRow(cv.b), r = br ? br.r : bt.lastRow + 1, ed = mlCvEdits("mlcBF", r);
+      if (!ed.length) return toast("Nothing changed.");
+      var codeIn = $("mlcBF").querySelector('[data-c="' + bt.cols.code + '"]'), nameIn = $("mlcBF").querySelector('[data-c="' + bt.cols.name + '"]');
+      if (bt.cols.code && codeIn && !codeIn.value.trim()) return toast("Type the broker code.", true);
+      if (bt.cols.name && nameIn && !nameIn.value.trim()) return toast("Type the name of the broker.", true);
+      var newCode = codeIn ? codeIn.value.trim().toUpperCase() : cv.b;
+      if (cv.nb && mlCvBrokerRow(newCode)) return toast(newCode + " is in the Broker tab already.", true);
+      return mlCvSave("boardMasterlistSave", [{ k: bt.k, edits: ed }], async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = "Broker " + newCode + ": " + m; ML.cv = { b: newCode, r: 0, nb: false, nc: false }; return d; });
+    }
+    if (go === "delbroker") {
+      var bt2 = ML.data.cv.broker, br2 = mlCvBrokerRow(cv.b); if (!br2) return;
+      return mlAsk("Delete the broker " + cv.b + " from the Broker tab? It has no client.", "Delete").then(function(y) { if (!y) return;
+        mlCvSave("boardMasterlistRows", [{ k: bt2.k, op: "delete", rows: [{ r: br2.r, sig: br2.v.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001") }] }], async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = m; ML.cv = { b: null, r: 0, nb: false, nc: false }; return d; }); });
+    }
+    if (go === "saveclient") {
+      var tb = mlTab(), col = ML.data.cv.cols, rr = cv.r || tb.lastRow + 1, ed2 = mlCvEdits("mlcCF", rr);
+      if (!ed2.length) return toast("Nothing changed.");
+      var nm = col.name ? $("mlcCF").querySelector('[data-c="' + col.name + '"]') : null;
+      if (nm && !nm.value.trim()) return toast("Type the name of the client.", true);
+      if (col.email) { var ex = $("mlcCF").querySelector('[data-c="' + col.email + '"]'), bad = ex ? mlEmailList(ex.value).filter(function(x) { return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x); }) : [];
+        if (bad.length) return toast("Not an email address: " + bad.join(", "), true);
+        if (ex) ed2.forEach(function(x) { if (x.c === col.email) x.v = mlEmailList(x.v).join("\n"); }); }
+      var bIn = col.broker ? $("mlcCF").querySelector('[data-c="' + col.broker + '"]') : null;
+      return mlCvSave("boardMasterlistSave", [{ k: ML.k, edits: ed2 }], async function(d) { cv.nc = false; cv.r = rr; if (bIn) cv.b = bIn.value.trim().toUpperCase(); return d; });
+    }
+    if (go === "delclient") {
+      var c = mlCvClients().filter(function(x) { return x.r === cv.r; })[0]; if (!c) return;
+      return mlAsk("Delete the client " + c.name + " from the Client tab? Its addresses stay in ML - Client Addresses.", "Delete").then(function(y) { if (!y) return;
+        mlCvSave("boardMasterlistRows", [{ k: ML.k, op: "delete", rows: [{ r: c.r, sig: mlRowSig(c.r) }] }], async function(d) { cv.r = 0; return d; }); });
+    }
+    return;
+  }
+  if ((el = q("tr[data-mlb]"))) { ML.cv = { b: el.getAttribute("data-mlb"), r: 0, nb: false, nc: false }; $("mlFind").value = ML.find = ""; mlRender(); return; }
+  if ((el = q("tr[data-mlcr]"))) { cv.r = Number(el.getAttribute("data-mlcr")); $("mlFind").value = ML.find = ""; mlRender(); return; }
+  if (!can && !q("[data-mllogin]")) return;
+  if ((el = q("[data-mladdrsave]"))) {
+    var c2 = mlCvClients().filter(function(x) { return x.r === cv.r; })[0], box = q(".mlc-addr"), o = { id: el.getAttribute("data-mladdrsave"), client: c2.name, code: c2.code, broker: c2.broker };
+    Array.prototype.forEach.call(box.querySelectorAll("[data-ak]"), function(x) { o[x.getAttribute("data-ak")] = x.value.trim(); });
+    if (o.address.replace(/\s/g, "").length < 5) return toast("Type the address.", true);
+    return mlCvSave("boardMlAddrSave", [o]);
+  }
+  if (q("[data-mladdrx]")) { mlRender(); return; }
+  if ((el = q("[data-mladdrdel]"))) {
+    var id = el.getAttribute("data-mladdrdel"), a = (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0];
+    return mlAsk("Remove the address " + (a ? a.name : "") + "? It is removed from the client's Warehouses on 2C Shipper too. Containers already set to it keep its address.", "Remove").then(function(y) { if (y) mlCvSave("boardMlAddrRemove", [id]); });
+  }
+  if ((el = q("[data-mladdr]"))) { if (document.querySelector(".mlc-addr[data-open]")) return toast("Save or cancel the address being typed first.", true); mlCvAddrForm(el.getAttribute("data-mladdr")); return; }
+  if ((el = q("[data-mllogin]"))) {
+    var c3 = mlCvClients().filter(function(x) { return x.r === cv.r; })[0], mail = el.getAttribute("data-mllogin");
+    return mlAsk("Give " + mail + " a 2C Shipper log-in for " + c3.name + "? A temporary password is made; at the first sign-in they choose their own.", "Give a log-in").then(async function(y) {
+      if (!y) return;
+      try { var r = await call("boardClientLogin", B.token, { action: "ADD", email: mail, client: c3.name });
+        openModal('<h3 style="margin:0 0 8px">2C Shipper log-in</h3><p style="margin:0 0 8px;line-height:1.45">' + esc(r.message) + '</p>' + (r.temp && !r.emailed ? '<p style="margin:0 0 12px">Temporary password: <b style="font-size:16px;letter-spacing:.04em">' + esc(r.temp) + '</b></p>' : '') +
+          '<div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">OK</button></div>');
+        loadMlist(ML.k, true);
+      } catch (x) { fail(x); }
+    });
+  }
+}
+$("mlWrap").addEventListener("input", function(e) {
+  if (!mlCvMode()) return;
+  var x = e.target; if (!x || !x.hasAttribute || !x.hasAttribute("data-old")) return;
+  x.parentNode.classList.toggle("chg", x.value.trim() !== x.getAttribute("data-old").trim());
+});
+$("mlView").onclick = async function() {
+  if (mlCvDirty() && !(await mlAsk("The changes typed on this form are not saved. Leave them?", "Leave without saving"))) return;
+  if (ML.view !== "cv" && mlPendN() && !(await mlAsk(mlPendN() + " change" + (mlPendN() === 1 ? " is" : "s are") + " not saved on the table. Leave them?", "Leave without saving"))) return;
+  ML.view = ML.view === "cv" ? "table" : "cv"; ML.pend = {}; $("mlFind").value = ML.find = ""; mlRender();
+};
+
 
 /* ---------- chat (floating panel, bottom right) ---------- */
 // ---- The look (UI_LOOK in Code.gs): SOCIAL since December 11, CLASSIC the look of December 5. The board remembers the last one for its log-in page.
@@ -5322,7 +5857,7 @@ function renderWd() {
     try {
       var r = await call("boardDecideWithdrawal", B.token, x.id, send, ref, note);
       toast(send ? "Saved: " + peso(x.amount) + " sent to " + x.driver + "." + (r.closed && r.closed.length ? " The week " + r.closed.join(", ") + " is now paid in full." : "") : "Rejected. The driver is told why.");
-      WD.open = ""; await load(false); if (PY.data) loadPayroll();
+      WD.open = ""; load(false); if (PY.data) loadPayroll();
     } catch (e) { fail(e); b.disabled = false; }
   });
 }
@@ -6307,8 +6842,8 @@ function renderBplan() {
 }
 // Step 1 and 2: the containers, and the request to Finance
 function bpConts(d) {
-  if (!d.containers.length) return '<div class="empty">No container waits with a trip budget. A container is listed here when the rate matrix gives its movement a trip budget (Rates), or a budget is set on Shipments.</div>';
-  return '<p class="sub">Step 1: tick the containers. Each shows the trip budget the system gives it: the rate matrix of its movement, or the budget set on Shipments. Step 2: send them to Finance as one budget request.</p>' +
+  if (!d.containers.length) return '<div class="empty">No container waits with a trip budget. A container is listed here when the rate matrix gives its movement a trip budget (Rates), or a budget is set on Booking.</div>';
+  return '<p class="sub">Step 1: tick the containers. Each shows the trip budget the system gives it: the rate matrix of its movement, or the budget set on Booking. Step 2: send them to Finance as one budget request.</p>' +
     '<div class="bar"><input type="search" id="bpQ" placeholder="Search container, client, route" maxlength="60" style="max-width:280px" aria-label="Search the containers" value="' + esc(BP.q) + '">' +
     '<label class="chk"><input type="checkbox" id="bpAll"> Tick all shown</label><span class="grow"></span><span class="muted" id="bpSelSum"></span></div>' +
     '<div class="scroll" id="bpCList">' + bpConList(d) + '</div>' +
@@ -6326,7 +6861,7 @@ function bpConList(d) {
     return '<tr data-bpid="' + esc(x.id) + '"' + (x.req ? ' class="bp-in"' : '') + '><td class="ck">' + (x.req ? '' : '<input type="checkbox" data-bpc="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (BP.sel[x.id] ? ' checked' : '') + '>') + '</td>' +
       '<td><b>' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + "'" : "", x.line].filter(Boolean).join(" · ")) + '</div>' + (x.req ? '<div><span class="pill info">IN ' + esc(x.req) + '</span></div>' : '') + '</td>' +
       '<td>' + esc(x.trip) + '<div class="muted">' + esc(x.route) + '</div></td><td>' + esc(x.client || "—") + '</td><td>' + bpNow(x) + '</td>' +
-      '<td class="num">' + esc(peso(x.fixed)) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b><div class="muted">' + (x.from === "SET" ? "set on Shipments" : "rate matrix") + '</div></td></tr>';
+      '<td class="num">' + esc(peso(x.fixed)) + '</td><td class="num"><b class="amt">' + esc(peso(x.budget)) + '</b><div class="muted">' + (x.from === "SET" ? "set on Booking" : "rate matrix") + '</div></td></tr>';
   }).join("") + '</table>';
 }
 function bpConSum() {
@@ -6798,48 +7333,29 @@ $("mgCsv").onclick = function() {
     [["Total of these dates", "", d.moves, d.amount], ["Fees so far", "", d.totalMoves, d.totalFees], ["Paid so far", "", "", d.totalPaid], ["Still to pay", "", "", d.balance]]));
 };
 
-/* ---------- truck assignment: Byahero or Hustling, and the designated return depots ---------- */
-var TW = { data: null, busy: false, filter: "ALL" };
+/* ---------- the movements of a Byahero and a Hustling trip, and the designated return depots ---------- */
+/* MANU 2026-12-20: "remove the truck assignment tab, this should be the truck assignment": these two cards sit under the list of the
+   Truck assignment screen (the former Chassis screen), where Byahero or Hustling is now picked in the row of each tractor. */
+var TW = { data: null, busy: false };
 function truckWorkClear() {
-  TW.data = null; TW.filter = "ALL";
-  ["twTiles", "twList", "twMoves", "twDepots"].forEach(function(id) { $(id).innerHTML = ""; });
-  ["twCount", "twDepotCount", "tdMsg"].forEach(function(id) { $(id).textContent = ""; });
+  TW.data = null;
+  ["twMoves", "twDepots"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["twDepotCount", "tdMsg"].forEach(function(id) { $(id).textContent = ""; });
   $("tdName").value = $("tdNotes").value = "";
 }
 async function loadTruckWork(quietly) {
-  if (TW.busy || !B.token) return;
+  $("twMoveCard").hidden = $("twDepotCard").hidden = !can("dispatch");
+  if (TW.busy || !B.token || !can("dispatch")) return;
   TW.busy = true;
   try { TW.data = await call("boardTruckWork", B.token); softly(quietly === "live" ? 1 : 2, renderTruckWork); }
   catch (e) { if (!quietly) fail(e); }
   TW.busy = false;
 }
 // After a change here, Fleet and the dispatch form must know it too
-async function truckWorkChanged() { await loadTruckWork(); await load(false); if (B.data) driverChanged(); }
+async function truckWorkChanged() { await loadTruckWork(); await loadChassis(true); await load(false); if (B.data) driverChanged(); }
 function renderTruckWork() {
   var d = TW.data; if (!d) return;
-  var kinds = Object.keys(d.works), n = function(k) { return d.counts[k] || 0; };
-  $("twTiles").innerHTML = kinds.map(function(k) { return '<div class="tile"><b>' + n(k) + '</b>' + esc(d.works[k].label) + '</div>'; }).join("") +
-    '<div class="tile"><b>' + (d.depots.length + d.otherDepots.length + (d.sheetDepots || []).length) + '</b>Return depots</div>';
-  Array.prototype.forEach.call($("twSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === TW.filter); });
-  var shown = d.trucks.filter(function(x) { return TW.filter === "ALL" || x.work === TW.filter; });
-  $("twCount").textContent = "· " + (TW.filter === "ALL" ? d.trucks.length : shown.length + " of " + d.trucks.length);
-  var busy = typing("twList");
-  if (!busy) $("twList").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver (TRUCK ASSIGN)</th><th>Now</th><th>Assigned for</th><th>Set by</th></tr>' +
-    shown.map(function(x) {
-      return '<tr><td class="nw"><b>' + esc(x.plate) + '</b></td><td>' + (x.driver ? esc(x.driver) : '<span class="muted">No driver in TRUCK ASSIGN</span>') + '</td>' +
-        '<td>' + (x.status ? esc(x.status) : '<span class="muted">No update yet</span>') + '</td>' +
-        '<td><select class="tw-sel" data-plate="' + esc(x.plate) + '" aria-label="What ' + esc(x.plate) + ' is assigned for">' +
-          kinds.map(function(k) { return '<option value="' + k + '"' + (k === x.work ? ' selected' : '') + '>' + esc(d.works[k].label) + '</option>'; }).join("") + '</select></td>' +
-        '<td>' + (x.setBy ? esc(x.setBy) + '<div class="muted">' + esc(x.setAt) + '</div>' : '<span class="muted">Not set, so ' + esc(d.works[d.defaultWork].label) + '</span>') + '</td></tr>';
-    }).join("") + '</table>' : '<div class="empty">No tractor is assigned for ' + esc((d.works[TW.filter] || {}).label || "this") + '.</div>';
-  Array.prototype.forEach.call($("twList").querySelectorAll("select.tw-sel"), function(sel) {
-    sel.onchange = async function() {
-      sel.disabled = true;
-      try { var r = await call("boardTruckWorkSet", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); await truckWorkChanged(); }
-      catch (e) { fail(e); sel.blur(); await loadTruckWork(true); }
-      sel.disabled = false;
-    };
-  });
+  var kinds = Object.keys(d.works);
   $("twMoves").innerHTML = kinds.map(function(k) {
     return '<div><h4>' + esc(d.works[k].label) + (k === d.defaultWork ? ' <span class="muted">(a tractor nobody has set)</span>' : '') + '</h4><ol>' +
       d.works[k].types.map(function(t) { return '<li>' + esc(t.label) + (t.flow ? ' <span class="kind">' + esc(t.flow) + '</span>' : '') + '</li>'; }).join("") + '</ol>' +
@@ -6869,7 +7385,6 @@ function renderTruckWork() {
     };
   });
 }
-Array.prototype.forEach.call($("twSeg").querySelectorAll("button"), function(b) { b.onclick = function() { TW.filter = b.getAttribute("data-f"); renderTruckWork(); }; });
 $("tdSave").onclick = async function() {
   var name = $("tdName").value.trim();
   if (!name) { $("tdMsg").textContent = "Type the name of the depot."; $("tdName").focus(); return; }
@@ -7064,7 +7579,7 @@ var US_GROUPS = ["OPERATION", "CONTAINER YARD", "FINANCE", "POD", "REPORTS", "SE
 function usScrPanel(u, sc) {
   var sel = US.scrSel;
   return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
-    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planning, Dispatch, Confirm trips, Shipments and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planner, Dispatch, Confirm trips and Booking the dispatch rights (which Truck assignment needs for its changes); SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
     '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
       var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
       return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {
@@ -7198,10 +7713,10 @@ $("usAllOffice").onclick = function() { usAsk("office"); };
 var CS = { data: null, busy: false, filter: "ALL", find: "", edit: null };
 function chassisClear() {
   CS.data = null; CS.filter = "ALL"; CS.find = ""; CS.edit = null;
-  ["csTiles", "csList", "csUnknown", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["csTiles", "csList", "csUnknown", "csFree", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
   ["csCount", "csLead", "csUnknownCount", "csMsg", "csManyMsg"].forEach(function(id) { $(id).textContent = ""; });
   ["csNo", "csType", "csNotes", "csMany", "csFind"].forEach(function(id) { $(id).value = ""; });
-  $("csUnknownCard").hidden = true; $("csFormCard").hidden = true;
+  $("csUnknownCard").hidden = true; $("csFormCard").hidden = true; $("csFreeCard").hidden = true;
 }
 async function loadChassis(quietly) {
   if (CS.busy || !B.token) return;
@@ -7218,19 +7733,44 @@ function csWhere(sn, days) {
   return '<b>' + esc(sn.place || sn.last || "—") + '</b><span class="muted">' + (sn.hooked ? 'Still on the tractor' : 'Left there: the tractor has had another chassis since') + ' · last trip ' + ago + ' (' + esc(sn.at) + ')</span>';
 }
 // Update 79 (MANU: "should be able to assign tractor plate number here"): the tractor the office assigns a chassis to, picked from the tractors of the system
-function csTrOptions(sel, none) {
+function csTrOptions(sel, none, plateOnly) {
   var list = (CS.data && CS.data.tractors) || [], k = String(sel || "").toUpperCase(), have = false;
-  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
+  var o = list.map(function(t) { var on = t.plate === k; have = have || on; return '<option value="' + esc(t.plate) + '"' + (on ? ' selected' : '') + '>' + esc(t.plate) + (t.driver && !plateOnly ? ' · ' + esc(t.driver) : '') + '</option>'; }).join("");
   return '<option value="">' + esc(none) + '</option>' + (k && !have ? '<option value="' + esc(k) + '" selected>' + esc(k) + '</option>' : '') + o;
 }
+// MANU 2026-12-19: "separate driver column and tractor plate number column": the row shows the tractor's plate in one column and its driver in the next
+function csOther(x) { var sn = x.seen; return sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, "")) ? sn : null; }
 function csTractorCell(x, canEdit) {
-  var sn = x.seen, other = sn && sn.plate && (!x.tractor || sn.plate.replace(/[^A-Z0-9]/g, "") !== x.tractor.replace(/[^A-Z0-9]/g, ""));
-  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…") + '</select>'
-    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : '');
-  var drv = x.tractor && !canEdit ? (x.tractorDriver ? '<span class="muted">' + esc(x.tractorDriver) + '</span>' : '') : '';
-  var trip = sn ? (x.tractor ? (other ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '')
-      : (canEdit ? '<span class="muted">Last trip on ' + esc(sn.plate) + ' · ' + esc(sn.driver) + '</span>' : '<b>' + esc(sn.plate) + '</b><span class="muted">' + esc(sn.driver) + '</span>')) : '';
-  return (head || (sn ? '' : '<span class="muted">—</span>')) + drv + trip;
+  var sn = x.seen, other = csOther(x);
+  var head = canEdit ? '<select class="cs-tr" data-tr="' + x.row + '" aria-label="Tractor of ' + esc(x.no) + '">' + csTrOptions(x.tractor, "Assign tractor…", true) + '</select>'
+    : (x.tractor ? '<b>' + esc(x.tractor) + '</b>' : (sn ? '<b>' + esc(sn.plate) + '</b>' : ''));
+  var trip = other && (x.tractor || canEdit) ? '<span class="muted">Last trip on ' + esc(other.plate) + '</span>' : '';
+  return (head || '<span class="muted">—</span>') + trip;
+}
+// MANU 2026-12-20: "this should be the truck assignment, matching driver, tractor and trailer": the driver of a tractor is picked here too
+function csDrOptions(plate, cur) {
+  var k = String(plate || "").replace(/[^A-Z0-9]/gi, "").toUpperCase(), c = String(cur || "").toUpperCase(), have = false;
+  var o = ((CS.data && CS.data.drivers) || []).map(function(d) {
+    var on = d.name === c, elsewhere = d.plate && d.plate.replace(/[^A-Z0-9]/g, "") !== k; have = have || on;
+    return '<option value="' + esc(d.name) + '"' + (on ? ' selected' : '') + '>' + esc(d.name) + (elsewhere ? ' (on ' + esc(d.plate) + ')' : '') + '</option>';
+  }).join("");
+  return '<option value="">' + (c ? 'No driver' : 'Assign driver…') + '</option>' + (c && !have ? '<option value="' + esc(c) + '" selected>' + esc(c) + '</option>' : '') + o;
+}
+function csDrSelect(plate, cur) { return '<select class="cs-dr" data-plate="' + esc(plate) + '" aria-label="Driver of ' + esc(plate) + '">' + csDrOptions(plate, cur) + '</select>'; }
+function csWorkCell(plate, work, canEdit) {
+  var d = CS.data, w = d.works || {};
+  if (!plate) return '<span class="muted">—</span>';
+  if (!canEdit) return esc(w[work] || work || "");
+  return '<select class="cs-wk" data-plate="' + esc(plate) + '" aria-label="What ' + esc(plate) + ' is assigned for">' +
+    Object.keys(w).map(function(k) { return '<option value="' + k + '"' + (k === (work || d.defaultWork) ? ' selected' : '') + '>' + esc(w[k]) + '</option>'; }).join("") + '</select>';
+}
+function csDriverCell(x, canEdit) {
+  var sn = x.seen, other = csOther(x);
+  var head = x.tractor && CS.data.setDriver ? csDrSelect(x.tractor, x.tractorDriver)
+    : x.tractor ? (x.tractorDriver ? '<b>' + esc(x.tractorDriver) + '</b>' : '<span class="muted">No driver on this tractor</span>')
+    : (!canEdit && sn && sn.driver ? '<b>' + esc(sn.driver) + '</b>' : '');
+  var trip = other && other.driver && (x.tractor || canEdit) ? '<span class="muted">Last trip: ' + esc(other.driver) + '</span>' : '';
+  return (head || (trip ? '' : '<span class="muted">—</span>')) + trip;
 }
 function csPill(x) {
   if (x.status === "REPAIR") return '<span class="pill bad">IN REPAIR</span>';
@@ -7247,7 +7787,8 @@ function renderChassis() {
   $("csTiles").innerHTML = '<div class="tile"><b>' + c.inUse + '</b>In use</div><div class="tile"><b>' + c.onTrip + '</b>On a trip now</div>' +
     '<div class="tile"><b>' + c.standing + '</b>Standing ' + d.idleDays + ' days or more</div><div class="tile"><b>' + c.repair + '</b>In repair</div>' +
     (c.unknown ? '<div class="tile"><b>' + c.unknown + '</b>Typed by drivers, not on the list</div>' : '');
-  $("csLead").textContent = d.list.length ? (d.canEdit ? "Pick the tractor of each chassis in its row. The driver of that tractor then sees this chassis in the app and does not type it. " : "") + "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
+  $("csLead").textContent = d.list.length ? (d.canEdit ? "Match the tractor of each chassis in its row" + (d.setDriver ? ", the driver of that tractor, and what the tractor is assigned for (Byahero or Hustling)" : " and what the tractor is assigned for (Byahero or Hustling)") + ". The driver then sees this chassis in the app and does not type it. " +
+      (d.setDriver ? "A driver picked here is written to TRUCK ASSIGN, the same list the admin site keeps. " : "") : "") + "On a trip and Standing come from the trips of the last " + d.days + " days. Read " + d.checked + "."
     : (d.canEdit ? "No chassis on the list yet. Add them below, one at a time or all at once. Drivers then choose the number in the app instead of typing it." : "No chassis on the list yet. An account that may dispatch adds them here.");
   Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === CS.filter); });
   var q = CS.find.trim().toUpperCase(), shown = d.list.filter(function(x) {
@@ -7257,12 +7798,12 @@ function renderChassis() {
     return !q || [x.no, x.type, x.notes, x.tractor, x.tractorDriver, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
   });
   $("csCount").textContent = d.list.length ? "· " + (shown.length === d.list.length ? d.list.length : shown.length + " of " + d.list.length) : "";
-  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
+  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor plate no.</th><th>Driver</th><th>Assigned for</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     shown.map(function(x) {
       var sn = x.seen;
       return '<tr' + (x.status === "OUT" ? ' class="cs-out"' : '') + '><td class="nw"><b>' + esc(x.no) + '</b>' + (x.type ? '<span class="muted">' + esc(x.type) + '</span>' : '') + '</td><td class="nw">' + csPill(x) + '</td>' +
-        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td>' +
-        '<td>' + csWhere(sn, d.days) + '</td><td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
+        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td><td class="nw">' + csDriverCell(x, d.canEdit) + '</td><td class="nw">' + csWorkCell(x.tractor, x.work, d.canEdit) + '</td>' +
+        '<td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm plain" data-ed="' + x.row + '">Change</button> <button class="btn sm plain" data-rm="' + x.row + '">Remove</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : (d.list.length ? '<div class="empty">No chassis matches.</div>' : '');
   var byRow = function(r) { return d.list.filter(function(x) { return x.row === +r; })[0]; };
@@ -7285,10 +7826,42 @@ function renderChassis() {
       await loadChassis(true);
     };
   });
+  // the tractors no chassis is on: their driver, Byahero or Hustling, and a free chassis can be matched here
+  var free = d.canEdit ? (d.tractors || []).filter(function(t) { return !t.chassis; }) : [], loose = d.list.filter(function(x) { return !x.tractor && x.status !== "OUT"; });
+  $("csFreeCard").hidden = !free.length;
+  $("csFreeCount").textContent = free.length ? "· " + free.length : "";
+  if (!typing("csFree")) $("csFree").innerHTML = free.length ? '<table><tr><th>Tractor plate no.</th><th>Driver</th><th>Assigned for</th><th>Chassis</th></tr>' +
+    free.map(function(t) {
+      return '<tr><td class="nw"><b>' + esc(t.plate) + '</b></td><td class="nw">' + (d.setDriver ? csDrSelect(t.plate, t.driver) : (t.driver ? esc(t.driver) : '<span class="muted">No driver on this tractor</span>')) + '</td>' +
+        '<td class="nw">' + csWorkCell(t.plate, t.work, true) + '</td><td class="nw"><select class="cs-ch" data-plate="' + esc(t.plate) + '" aria-label="Chassis of ' + esc(t.plate) + '"><option value="">' + (loose.length ? 'Assign chassis…' : 'No free chassis') + '</option>' +
+        loose.map(function(x) { return '<option value="' + esc(x.no) + '">' + esc(x.no) + (x.type ? ' · ' + esc(x.type) : '') + '</option>'; }).join("") + '</select></td></tr>';
+    }).join("") + '</table>' : '';
+  Array.prototype.forEach.call(document.querySelectorAll("#csList select.cs-dr, #csFree select.cs-dr"), function(sel) {
+    sel.onchange = async function() {
+      sel.disabled = true;
+      try { var r = await call("boardTruckDriverSave", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
+      await loadChassis(true); await load(false); if (B.data) driverChanged();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#csList select.cs-wk, #csFree select.cs-wk"), function(sel) {
+    sel.onchange = async function() {
+      sel.disabled = true;
+      try { var r = await call("boardTruckWorkSet", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
+      await truckWorkChanged();
+    };
+  });
+  Array.prototype.forEach.call($("csFree").querySelectorAll("select.cs-ch"), function(sel) {
+    sel.onchange = async function() {
+      if (!sel.value) return;
+      sel.disabled = true;
+      try { var r = await call("boardChassisSave", B.token, { no: sel.value, tractor: sel.getAttribute("data-plate"), tractorOnly: true }); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
+      await loadChassis(true);
+    };
+  });
   $("csUnknownCount").textContent = d.unknown.length ? "· " + d.unknown.length : "";
-  $("csUnknown").innerHTML = d.unknown.length ? '<table><tr><th>Typed as</th><th>Tractor</th><th>Where it is</th><th>Trips</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
+  $("csUnknown").innerHTML = d.unknown.length ? '<table><tr><th>Typed as</th><th>Tractor plate no.</th><th>Driver</th><th>Where it is</th><th>Trips</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     d.unknown.map(function(u, i) {
-      return '<tr><td class="nw"><b>' + esc(u.no) + '</b></td><td class="nw"><b>' + esc(u.plate) + '</b><span class="muted">' + esc(u.driver) + '</span></td><td>' + csWhere(u, d.days) + '</td><td>' + u.trips + '</td>' +
+      return '<tr><td class="nw"><b>' + esc(u.no) + '</b></td><td class="nw"><b>' + esc(u.plate) + '</b></td><td class="nw">' + (u.driver ? esc(u.driver) : '<span class="muted">—</span>') + '</td><td>' + csWhere(u, d.days) + '</td><td>' + u.trips + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm" data-add="' + i + '">Add to the list</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : '';
   Array.prototype.forEach.call($("csUnknown").querySelectorAll("[data-add]"), function(b) {
@@ -7726,7 +8299,7 @@ Array.prototype.forEach.call($("spSeg").querySelectorAll("button"), function(b) 
 Array.prototype.forEach.call($("spBudSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.bud = b.getAttribute("data-b"); renderShip(); }; });
 /* The trip budget of a container (SHIP_BUDGET_ON): the tag, the amounts, who set them, and the button of who may set them */
 function budSet(x) { return !!x && x.budget !== "" && x.budget !== undefined && x.budget !== null; }
-// Update 70 (SHIP_BUDGET_PREFILL): the trip budget comes from the rate matrix and is not set on Shipments; dispatch adds more with Send budget
+// Update 70 (SHIP_BUDGET_PREFILL): the trip budget comes from the rate matrix and is not set on Booking; dispatch adds more with Send budget
 function budPre() { return !!(B.data && B.data.ship && B.data.ship.budgetPrefill); }
 function budOf(x) { return budSet(x) ? Number(x.budget) : x && x.plan ? Number(x.plan.budget) || 0 : null; }      // set before, else the rate matrix
 function budFix(x) { return budSet(x) ? Number(x.fixed) || 0 : x && x.plan ? Number(x.plan.fixed) || 0 : 0; }
@@ -7734,7 +8307,7 @@ function budCell(x, edit) {
   if (SP.data && SP.data.budget && SP.data.budget.prefill) {      // update 70: what the trip gets, nothing to set
     var b = budOf(x), f = budFix(x);
     return b !== null ? '<div class="sp-bamt"><b>' + esc(peso(b)) + '</b></div>' + (f > 0 ? '<div class="muted">fixed expenses ' + esc(peso(f)) + '</div>' : '') +
-        '<div class="muted sp-bsrc">' + (budSet(x) ? 'set on Shipments' + (x.budgetBy ? ' by ' + esc(x.budgetBy) : '') : 'rate matrix') + '</div>'
+        '<div class="muted sp-bsrc">' + (budSet(x) ? 'set on Booking' + (x.budgetBy ? ' by ' + esc(x.budgetBy) : '') : 'rate matrix') + '</div>'
       : x.noRate ? '<span class="pill warn sp-bud" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span>'
       : x.state === "AVAILABLE" ? '<span class="muted sp-bsrc">rate matrix, once the trip is chosen on Dispatch</span>' : '<span class="muted">—</span>';
   }
@@ -7757,7 +8330,7 @@ function shipBookForm(x) {
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
     '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
-      : 'It shows on Shipments, on the Dispatch form and with the dispatched trip.') + '</p>' +
+      : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + '</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="bkMsg"></span>' + (typed ? '<button class="btn sm plain" id="bkOff">Take the booking off</button>' : '') + '<button class="btn" id="bkSave">' + (typed ? 'Save the change' : 'Save') + '</button></div>');
   var send = async function(b, p) {
     b.disabled = true; el.querySelector("#bkMsg").textContent = "Saving…";
@@ -7973,7 +8546,7 @@ function renderRates() {
   if (!typing("rtHsTable")) { $("rtHsRet").value = hv(hq.ret); $("rtHsPickup").value = hv(hq.pickup); $("rtHs20").value = hv(hq.two20); $("rtLeg2").value = hv(hp.leg2); hsEcho(); }
   $("rtLeg2Note").textContent = (hp.leg2 === null ? "Every Hustling leg is paid on its own: a pick-up right after a return pays what a pick-up loaded only pays."
     : "A return of an empty and the pick-up that follows it within " + hp.hours + " hours are one trip: that pick-up pays " + peso(hp.leg2) + "." +
-      " A double transaction the dispatcher assigns on Dispatch or on Shipments is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg.") +
+      " A double transaction the dispatcher assigns on Dispatch or on Booking is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg.") +
     " This table pays every Hustling trip, whatever its two places. Where an amount is left empty, the trip is paid the salary of its movement in the list above, else by the salary matrix below." +
     (d.budgetOn && hp.pickup20 ? " The pickup right after a 2 × 20 return has a budget of " + peso(hp.pickup20) + "." : "");
   // the movements of 2C's Hustling Program that the list does not have yet
@@ -8915,8 +9488,28 @@ async function loadTrack() {
   try {
     TT.data = await call("boardTrackTrace", B.token);
     TT.acc = TT.data.accounts ? await call("boardPortalLogins", B.token) : null;
-    renderTrack();
+    try { TT.rv = await call("boardReviews", B.token); } catch (e) { TT.rv = null; }      // update 93: star reviews
+    renderTrack(); ttRvRender();
   } catch (e) { fail(e); } finally { TT.busy = false; }
+}
+// update 93: the star reviews of the drivers and of 2C
+function ttStars(n) { var h = ""; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= Math.round(n) ? "on" : "") + '">★</i>'; return '<span class="tt-st" title="' + n + ' of 5">' + h + '</span>'; }
+function ttRvRender() {
+  var r = TT.rv, card = $("ttRvCard");
+  if (!card) return;
+  card.hidden = !r || !r.on;
+  if (!r || !r.on) return;
+  var q = $("ttFind").value.trim().toUpperCase(), face = function(x) { return x.face ? '<img class="tt-rv-face" alt="" src="' + esc(x.face) + '" onerror="this.style.visibility=\'hidden\'">' : '<span class="tt-rv-face ini">' + esc(String(x.driver || "?").split(/\s+/).slice(0, 2).map(function(w) { return w.charAt(0); }).join("")) + '</span>'; };
+  $("ttRvAt").textContent = r.at ? "Read " + r.at : "";
+  $("ttRvTop").innerHTML = '<div class="tt-rv-big"><b>' + (r.company.n ? r.company.avg.toFixed(1) : "—") + '</b>' + ttStars(r.company.avg) + '<span>2C Crystal Trucking · ' + r.company.n + ' rating' + (r.company.n === 1 ? '' : 's') + '</span></div>';
+  var dr = r.drivers.filter(function(x) { return !q || x.driver.toUpperCase().indexOf(q) > -1; });
+  $("ttRvDrvWrap").hidden = !r.drivers.length;
+  $("ttRvDrv").innerHTML = paTable(["Driver", "Stars", "Ratings", "1 or 2 stars"], dr.map(function(x) {
+    return '<tr><td><div class="tt-rv-who">' + face(x) + '<b>' + esc(x.driver) + '</b></div></td><td class="nw"><b>' + x.avg.toFixed(1) + '</b> ' + ttStars(x.avg) + '</td><td>' + x.n + '</td><td>' + (x.low ? '<span class="pill bad">' + x.low + '</span>' : '0') + '</td></tr>'; }), "No driver matches.");
+  var li = r.list.filter(function(x) { return !q || [x.driver, x.client, x.containerNo, x.plate, x.text].join(" ").toUpperCase().indexOf(q) > -1; });
+  $("ttRvList").innerHTML = paTable(["When", "Container", "Client", "Driver", "2C", "Comment"], li.map(function(x) {
+    return '<tr><td class="nw">' + esc(x.at) + '</td><td class="nw"><b>' + esc(x.containerNo) + '</b></td><td>' + esc(x.client) + '<div class="muted">' + esc(x.from) + '</div></td><td class="nw">' + (x.driver ? esc(x.driver) + '<div>' + ttStars(x.d) + '</div>' : '—') + '</td><td class="nw">' + ttStars(x.c) + '</td><td>' + esc(x.text || "") + '</td></tr>'; }),
+    r.list.length ? "No review matches." : "No review yet. Clients rate a container on Track and trace once it is delivered.");
 }
 function ttStage(x) { return x.done ? '<span class="pill ok">DONE</span>' : x.stage === 0 ? '<span class="pill off">SCHEDULED</span>' : '<span class="pill info">MOVING</span>'; }
 function renderTrack() {
@@ -8952,7 +9545,7 @@ function renderTrack() {
   $("ttCalc").hidden = !k.on;
   if (k.on) $("ttCalc").innerHTML = k.ok
     ? '<b>🧮 2C calculator</b> · ' + k.brokers + ' broker' + (k.brokers === 1 ? '' : 's') + ', ' + k.clients + ' client' + (k.clients === 1 ? '' : 's') + (k.at ? ' · read ' + esc(k.at) : '') +
-      '<div class="sub">A container with no broker on Shipments goes to the broker of its client in the calculator.' + (k.err ? ' ' + esc(k.err) : '') + '</div>' +
+      '<div class="sub">A container with no broker on Booking goes to the broker of its client in the calculator.' + (k.err ? ' ' + esc(k.err) : '') + '</div>' +
       (k.login ? '<div class="row" style="margin-top:6px"><div class="grow sub">' + (k.app ? 'Brokers sign in on 2C Broker' : 'Brokers sign in with their calculator email and password') + (k.url ? ': <b id="ttCalcUrl" style="overflow-wrap:anywhere">' + esc(k.url) + '</b>' : ' on the tracking page.') + '</div>' +
         (k.url ? '<button class="btn sm plain" id="ttCalcCopy">Copy</button>' : '') + '</div>' : '')
     : '<b>🧮 2C calculator</b><div class="sub">It could not be read: ' + esc(k.err || "no answer") + '. The brokers of the clients and the broker sign-in wait for it.</div>';
@@ -8964,7 +9557,7 @@ function renderTrack() {
         '<td>' + (d.canLinks ? '<button class="btn sm plain" data-ttlink="' + i + '">🔗 Links</button>' : '') + '</td></tr>';
     }).join("") + '</table>' + (d.canLinks ? '' : '<p class="muted">Links are made by an account that handles money (Admin, HR).</p>');
 }
-$("ttFind").oninput = function() { renderTrack(); };
+$("ttFind").oninput = function() { renderTrack(); ttRvRender(); };
 /* update 73: the accounts of 2C Broker and 2C Shipper (boardPortalLogins). New password and Remove are pressed twice. */
 function ttAccRender() {
   var a = TT.acc, card = $("ttAccCard");
@@ -9248,6 +9841,8 @@ $("wtCsv").onclick = function() {
 var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
+  if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
+  loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };
     var bad = c.items.filter(function(x) { return x.level === "bad"; }).length, warn = c.items.filter(function(x) { return x.level === "warn"; }).length;
@@ -9256,12 +9851,31 @@ async function loadCheck() {
     $("ckList").innerHTML = c.items.slice().sort(function(a, b) { return order[a.level] - order[b.level]; }).map(function(x) {
       return '<div class="ck"><div>' + icon[x.level] + '</div><b>' + esc(x.area) + '</b><div class="txt">' + esc(x.text) + '</div>' + (x.fix ? '<div class="fix">What to do: ' + esc(x.fix) + '</div>' : '') + '</div>';
     }).join("");
-    renderProblems(c.problems);
+    if (PBV.old || !PBV.data) { PBV.check = { at: c.at, problems: c.problems }; renderProblems(c.problems); }      // a server older than 94, or the list could not be read
   } catch (e) { $("ckLabel").textContent = ""; fail(e); }
   $("ckRun").disabled = false;
 }
 $("ckRun").onclick = loadCheck;
 // What went wrong on the drivers' phones, on this board and in the timed jobs (the PROBLEM LOG tab), newest first
+// Update 94: the list comes from boardProblems, which reads only the newest rows of PROBLEM LOG. The board keeps the last answer (in memory),
+// so opening Check again shows it at once; it is read again then, and every PB_EVERY ms while Check is open.
+var PBV = { data: null, busy: false, old: false, check: null, timer: 0 }, PB_EVERY = 30000;
+async function loadProblems(quiet) {
+  if (PBV.old || PBV.busy || !B.token) return;
+  PBV.busy = true;
+  if (!PBV.data && !quiet) { $("pbCard").hidden = false; $("pbLead").textContent = "Reading the problem log…"; $("pbCopy").hidden = true; }
+  try {
+    var r = await call("boardProblems", B.token);
+    PBV.data = r; softly(quiet ? 1 : 0, function() { renderProblems(r.problems); });
+  } catch (e) {
+    if (/function not found|boardProblems is not a function/i.test(String(e && e.message || e))) { PBV.old = true; if (CK.data) renderProblems(CK.data.problems); }      // the server is older than 94: the sheet check brings the list
+    else if (!quiet && !PBV.data) $("pbLead").textContent = "The problem log could not be read just now. It is tried again in a moment.";
+  }
+  PBV.busy = false;
+  clearTimeout(PBV.timer);
+  if (!PBV.old) PBV.timer = setTimeout(pbTick, PB_EVERY);
+}
+function pbTick() { if (B.tab !== "check") return; if (document.hidden) PBV.timer = setTimeout(pbTick, PB_EVERY); else loadProblems(true); }
 var PB_KIND = { ERROR: ["bad", "Error"], PAGE: ["bad", "Page error"], SLOW: ["warn", "Slow"] };
 function renderProblems(p) {
   $("pbCard").hidden = !p || !p.on;
@@ -9277,8 +9891,8 @@ function renderProblems(p) {
       '</td><td>' + esc(x.msg) + (x.det ? '<div class="muted pb-det">' + esc(x.det) + '</div>' : '') + '</td><td class="muted pb-det">' + esc(x.device) + '</td></tr>'; }).join("") + '</table>' : '';
 }
 $("pbCopy").onclick = async function() {
-  var p = CK.data && CK.data.problems; if (!p || !p.rows.length) return;
-  var text = "2C PORTAL PROBLEM LOG · " + p.rows.length + " latest · copied " + CK.data.at + "\n\n" + p.rows.map(function(x) {
+  var src = PBV.data || PBV.check || CK.data, p = src && src.problems; if (!p || !p.rows.length) return;
+  var text = "2C PORTAL PROBLEM LOG · " + p.rows.length + " latest · copied " + src.at + "\n\n" + p.rows.map(function(x) {
     return [x.at, x.where, x.kind, x.doing, x.msg, x.det, x.took ? x.took + " ms" : "", x.device].filter(function(v) { return !!v; }).join(" | "); }).join("\n");
   try { await navigator.clipboard.writeText(text); toast("Problem log copied (" + p.rows.length + " lines, without names)."); } catch (e) { prompt("Copy the problem log:", text); }
 };

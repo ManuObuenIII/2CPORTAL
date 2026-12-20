@@ -82,7 +82,7 @@ if (!window.__step81) { CY_DASH = false; }
 //   __step82     update step 82 (December 17): the checker only picks the container no. and the plate no. (CY_SELECT_ONLY)
 if (!window.__step82) { CY_SELECT_ONLY = false; CY_IN_LATEST_ONLY = false; }
 //   __step89     update step 89 (December 18): the live view of a container on the tracking pages (map, trailer icon, minutes left, driver card)
-if (!window.__step89) { TRACK_LIVE = false; CLIENT_TYPES = false; }      // CLIENT_TYPES: update 89, trucking and CY clients
+if (!window.__step89) { TRACK_LIVE = false; CLIENT_TYPES = false; REVIEW_ON = false; TRACK_CALL_DRIVER = false; }      // CLIENT_TYPES: update 89, trucking and CY clients
 if (!window.__oldApp) OLD_APP_WARN = false;
 //   __step75     update step 75 (December 15): the Shipments tab of 2C Broker (BROKER_SHIP), and the board's menu in groups that open and close.
 //                The older checks click any screen of the menu: without __step75 every group starts open.
@@ -105,3 +105,16 @@ if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_T
 //   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
 //                Older checks see the containers at the port and those still with the broker on the client's page, as before.
 if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
+//   __step95     update step 95 (December 19): the board opens with the copy it kept and screens show their kept lists at once (KEEP_SCREENS); the driver
+//                app keeps Aking Byahe and Sahod on the phone (KEEP_ON_PHONE). Older checks count the readings and expect each opening to wait for the sheet.
+if (!window.__step95) { KEEP_SCREENS = false; KEEP_ON_PHONE = false; }
+// update 95: the ready answer of the board (BOARD_READY_SECS) is kept only on a page that sets __step95; older checks change the sheet behind the page and read again
+if (!window.__step95) { BOARD_READY_SECS = 0; }
+//   __step20dec  December 20: a broker's first sign-in with the calculator's password chooses a 2C Broker password (BROKER_FIRST_CHANGE), the Client tab
+//                of the Masterlist by broker with addresses and emails (MLIST_CLIENT_VIEW).
+if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = false; }
+//   __clientMail20  December 20: emails to the client when the entry is lodged and when the gate pass is released, and lodged containers on 2C Shipper
+//                (CLIENT_MAIL_ON, CLIENT_SEE_LODGED). The browser checks were written without them; servertest.js checks them.
+if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }
+//   __step96     update step 96 (December 20): Planner opens on the tab Assign driver (PLAN_ASSIGN_TAB). Older checks open it on the plan per driver.
+if (!window.__step96) { PLAN_ASSIGN_TAB = false; }

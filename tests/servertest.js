@@ -13,6 +13,7 @@ global.window=global;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+BROKER_FIRST_CHANGE=false;      // December 20: the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
@@ -76,7 +77,8 @@ SHIP_BUDGET_PREFILL=false;      // the older sections were written with the trip
 ok(BROKER_OWN_PASSWORD===true && PW_CHANGE_EMAIL===true && PORTAL_TEAM===true && PORTAL_TEAM_MAX===20 && SHIPPER_WAREHOUSES===true && WH_MAX===30 && DLV_KEEP_DAYS===60 && TRACK_WAITING===true &&
    ACCT_MAIL_TEMP===true && TRACK_TAB_CONTAINERS===false && APP_LINKS_GITHUB===true && USER_SCREENS===true,
   'as delivered (December 14, step 73): 2C Broker keeps its own passwords, an email after a password is chosen, users of the accounts, the warehouses of a shipper, the containers waiting at the port on the pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens each office account may open');
-BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
+BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false; var __cm20=[CLIENT_MAIL_ON,CLIENT_SEE_LODGED]; CLIENT_MAIL_ON=false; CLIENT_SEE_LODGED=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
+var __br95=BOARD_READY_SECS; BOARD_READY_SECS=0;      // update 95: the ready answer of the board is checked in keep95.js; the checks here change the sheet behind the server and read again
 OLD_APP_WARN=false; POR_EIR_PROOFS=false; PLAN_DETAILS_LOCKED=false; SEAL_NO_REQUIRED=false; BUDGET_ASK_AT_START=false; BUDGET_LOCKED=false; PLACE_SHORT=false;      // the older sections were written without them; the section of December 10 at the end turns them on again
 const mp=tab('MANPOWER'), pwc=mp.rows[0].indexOf('PORTAL PASSWORD');
 ok(pwc>19,'PORTAL PASSWORD column added after the admin columns ('+pwc+')');
@@ -3900,7 +3902,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
-  const OPEN=['apiPing','doGet','doPost','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
+  const OPEN=['apiPing','doGet','doPost','forgotPassword','forgotPasswordReset','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
   const LOGIN=['brokerNewPassword','brokerSignIn','clientNewPassword','loginUser','officeLogin','portalSignIn','teamNewPassword'];      // portalSignIn: the one log-in of every app (step 78)      // brokerSignIn: the tracking page, with the 2C calculator account (step 64); clientNewPassword: the first sign-in of a client (step 66)
 
   // ---- every function the page can call, with no log-in
@@ -5689,7 +5691,7 @@ console.log('— Outgoing tab of the Movements sheet: the days stored and the bo
      JSON.stringify(o.by[Y1])===JSON.stringify([2,7,'2099-09-07','14:00']) && JSON.stringify(o.by[Y2])===JSON.stringify([3,3,'2099-10-07','04:00']) && JSON.stringify(o.by[Y3])===JSON.stringify([4,0,'','']) &&
      JSON.stringify(o.by[Y4])===JSON.stringify([5,2,'2099-10-08','06:00']) && JSON.stringify(o.by[Y7])===JSON.stringify([9,'','next week','14:30']) && o.by[Y6]===undefined && Object.keys(o.by).length===5,
      'the tab is read by its headings: 5 containers with their days stored, booking day and booking time; a number typed with spaces and a dash is the same container; "3 days" is 3 and 0 is kept; a row that says none of the three, a second row of a container and a line that is no container are passed over');
-  ok(JSON.stringify(outOf_(Y1))===JSON.stringify({row:2,days:7,booking:'Sep 7, 2:00 PM'}) && outOf_(Y2).booking==='Oct 7, 4:00 AM' && outOf_(Y3).days===0 && outOf_(Y3).booking==='' && outOf_(Y4).booking==='Oct 8, 6:00 AM' &&
+  ok(JSON.stringify(outOf_(Y1))===JSON.stringify({row:2,days:7,booking:'Sep 7, 2:00 PM',ms:new Date(2099,8,7,14,0).getTime()}) && outOf_(Y2).booking==='Oct 7, 4:00 AM' && outOf_(Y3).days===0 && outOf_(Y3).booking==='' && outOf_(Y4).booking==='Oct 8, 6:00 AM' &&
      outOf_(Y7).days==='' && outOf_(Y7).booking==='next week, 2:30 PM' && outOf_(Y5)===null && outOf_(Y6)===null && outOf_('')===null && outOf_(door(Y1)).days===7,
      'a container gets what its row says: days stored 7 and "Sep 7, 2:00 PM"; a time kept as a time cell or as a fraction of a day is read too; a container the tab does not list gets nothing');
   let oi=outInfo_();
@@ -5743,7 +5745,7 @@ console.log('— Outgoing tab of the Movements sheet: the days stored and the bo
   // ---- other ways to keep the tab
   book.tabs[1]=new __Sheet('Outgoing',[['Outgoing containers of the week'],[],['Container Number','Days in yard','Booking Date & Time','Remarks'],[Y1,'12',new Date(2099,8,9,15,30),''],[Y2,4,new Date(2099,8,10),'call first']]); fresh();
   o=moveOutData_();
-  ok(o.head===3 && o.n===2 && o.miss.length===0 && JSON.stringify(outOf_(Y1))===JSON.stringify({row:4,days:12,booking:'Sep 9, 3:30 PM'}) && JSON.stringify(outOf_(Y2))===JSON.stringify({row:5,days:4,booking:'Sep 10'}),
+  ok(o.head===3 && o.n===2 && o.miss.length===0 && JSON.stringify(outOf_(Y1))===JSON.stringify({row:4,days:12,booking:'Sep 9, 3:30 PM',ms:new Date(2099,8,9,15,30).getTime()}) && JSON.stringify(outOf_(Y2))===JSON.stringify({row:5,days:4,booking:'Sep 10',ms:new Date(2099,8,10).getTime()}),
      'the headings may stand under a title, and the booking may be one column "Booking Date & Time": its day and its time are both read');
   book.tabs[1]=new __Sheet('Outgoing',[['CONTAINER NO.','Booking Date'],[Y1,new Date(2099,8,7)]]); fresh();
   oi=outInfo_(); chk=sheetCheck_().filter(x=>x.area==='Movements sheet');
@@ -6642,7 +6644,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
 
   // ---- no assigning before the budget
   const nDisp=()=>rows('DISPATCH').length, n0=nDisp();
-  throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'}), new RegExp('^'+E1+' has no trip budget yet\\. It is set on Shipments \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$'),
+  throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'}), new RegExp('^'+E1+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$'),
      'a container picked on the Dispatch form that has no budget is refused');
   throws(()=>boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40'}), /has no trip budget yet/, 'the same container typed by hand is refused too');
   { const nD=rows('DISPATCH').length, ra=boardShipmentsAssign(adm.token,[{id:'SB-E1',plate:P1}]);
@@ -6693,7 +6695,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
   ok(/The trip that is already sent takes the new budget\.$/.test(r.message) && r.trips===1 && dcell(d.id,'TRIP BUDGET')===4000 && dcell(d.id,'FIXED EXPENSES')===1000 && one(E1).state==='ASSIGNED' && one(E1).budget===4000,
      'a budget changed while the trip is sent and not started goes to the trip too: '+r.message);
   r=tap('On The Way Pickup',{dispatchId:d.id,budgetSaid:'YES'});
-  ok(r.ok && dcell(d.id,'BUDGET ASKED')===4000 && dcell(d.id,'DRIVER BUDGET')==='YES' && /Budget received: ₱4,000\.00, said at the start of the trip · the budget set on Shipments, nothing recorded as released yet/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')),
+  ok(r.ok && dcell(d.id,'BUDGET ASKED')===4000 && dcell(d.id,'DRIVER BUDGET')==='YES' && /Budget received: ₱4,000\.00, said at the start of the trip · the budget set on Booking, nothing recorded as released yet/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')),
      'the driver says yes to ₱4,000 at the start, and the office reads that it was the budget set on Shipments');
   throws(()=>boardShipBudget(en.token,{ids:['SB-E1'],budget:4500}),new RegExp('^'+E1+' is already on the way\\. The budget of a trip that has started is not changed here\\.$'),'once the trip has started its budget is not changed on Shipments');
   ok(until('Container Dropped',E1), '(the trip is finished)');
@@ -7349,7 +7351,7 @@ console.log('— December 12 (step 61): fewer EIR photos, the Proof of Return wi
   let r=tap('On The Way Pickup',{dispatchId:dA.id,budgetSaid:'YES'});
   const pa=plans().find(x=>x.source==='PLAN:'+dA.id);
   ok(r.ok && pa && pa.amount===700 && pa.purpose==='TRIP BUDGET' && pa.name===ME && pa.trip==='DISPATCH:'+dA.id && pa.plate===P1 && pa.got===700 && pa.by==='DRIVER APP' &&
-     /^Budget of the trip \(set on Shipments\), received as the driver said at the start of the trip$/.test(pa.remarks) && dcell(dA.id,'DRIVER BUDGET')==='YES',
+     /^Budget of the trip \(set on Booking\), received as the driver said at the start of the trip$/.test(pa.remarks) && dcell(dA.id,'DRIVER BUDGET')==='YES',
      '"yes" at the start writes the 700 into Disbursements: a TRIP BUDGET of the driver for that trip, already confirmed, recorded by the driver app: ' + (pa ? pa.remarks : 'none'));
   ok(r2_(before0-onHand())===700, 'and the fund on hand goes down by 700: ' + before0 + ' → ' + onHand());
   { const L=boardDisbursements(hr.token,{}), row=L.rows.find(x=>x.id===pa.id), liq=liquidation_(fmt_(new Date(),'yyyy-MM-dd'),fmt_(new Date(),'yyyy-MM-dd'));
@@ -7737,8 +7739,8 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v===c.v+1)),
-      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, one after the other');
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 97: newest first; a number taken by a version still waiting to be merged may be missing
+      'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
     const dn=getAppChanges(d1.token), on=boardChanges(gd.token);
@@ -8196,7 +8198,7 @@ SHIP_BUDGET_PREFILL=true;
   ok(threw==='', 'a container without a set budget is not refused at dispatch (SHIP_BUDGET_REQUIRED does not count)');
   { let tk=null, er=''; try { tk=shipTake_([{id:'SB70-E2',no:E2}],'TALA_PORT',TALA_YARD_NAME,'NAA 1234','JUAN DELA CRUZ','Dispatcher Test'); } catch(e) { er=e.message; }
     ok(er==='' && tk && tk.length===1 && ST.rows.find(r=>r[SHC['SHIPMENT ID']]==='SB70-E2')[SHC['STATUS']]==='ASSIGNED', 'a new trip takes a container without a set budget off the list: nothing holds it back'); }
-  throws(()=>boardShipBudget(adm.token,{ids:['SB70-E1'],budget:1000}), /^The trip budget comes from the rate matrix, so it is not set on Shipments\. Dispatch adds more with Send budget/, 'Set budget is refused by the server too');
+  throws(()=>boardShipBudget(adm.token,{ids:['SB70-E1'],budget:1000}), /^The trip budget comes from the rate matrix, so it is not set on Booking\. Dispatch adds more with Send budget/, 'Set budget is refused by the server too');
   SHIP_BUDGET_PREFILL=false;
   v=av(); x1=one(v,E1);
   threw=''; try { shipBudgetNeed_(['SB70-E1']); } catch(e) { threw=e.message; }
@@ -8257,7 +8259,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(brokerLoginOn_() && CLIENT_LOGIN, 'the test runs with both sign-ins on (brokers from a made-up calculator, clients from 2C)');
   const bl=boardChanges(adm.token).list;
   const b72=bl.find(x=>x.v===72);
-  ok(bl[0].v===APP_BUILD && b72 && /2C Broker and 2C Shipper, two separate apps/.test(b72.items[0]) && /2CPORTAL\/broker/.test(b72.items[0]) && /…\/shipper/.test(b72.items[0]), 'the version number: 72 tells the change on the board');
+  ok(bl[0].v===APP_BUILD && b72 && /2C Broker and 2C Shipper, two separate apps/.test(b72.items[0]) && /2ctechsystems\.com\/broker/.test(b72.items[0]) && /…\/shipper/.test(b72.items[0]), 'the version number: 72 tells the change on the board');
   const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
   const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
   ok(dl[0].v===APP_BUILD && (APP_BUILD===72 ? /^Walang bago sa app ng driver/.test(dl[0].items[0]) : !dl.some(x=>x.v===72)) && dl.some(x=>x.v===71), 'the driver app lists version 72 only while it is the newest (it has no driver line)');
@@ -8282,7 +8284,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(kb===doGet({parameter:{page:'track',k:K72}}).getContent() && kb.indexOf('var KEY="'+K72+'"')>0, 'a tracking link with a key (k=) is the same page with or without as=');
   // the sign-in: each portal its own accounts
   const cl=boardClientLogin(hr.token,{action:'ADD',email:'shipper.e@example.com',client:'SAMPLE CLIENT D'});
-  throws(()=>brokerSignIn('shipper.e@example.com',cl.temp,'broker'), /This is 2C Broker, the portal of the brokers\. Shippers sign in on 2C Shipper: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/shipper\//,
+  throws(()=>brokerSignIn('shipper.e@example.com',cl.temp,'broker'), /This is 2C Broker, the portal of the brokers\. Shippers sign in on 2C Shipper: https:\/\/app\.2ctechsystems\.com\/shipper\//,
      'a client on 2C Broker is refused, with the link of 2C Shipper');
   ok(brokerSignIn('shipper.e@example.com',cl.temp,'shipper').change==='CLIENT', 'on 2C Shipper the client signs in, and chooses a password the first time');
   const ct=clientNewPassword('shipper.e@example.com',cl.temp,'Shipper#2026');
@@ -8290,7 +8292,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(ct.ok && st.ok && st.kind==='CLIENT' && brokerTrackData(st.token,'shipper').ok===true && brokerTrackData(st.token).ok===true, 'the shipper portal reads the containers of the client');
   throws(()=>brokerTrackData(st.token,'broker'), /Session expired/, 'a client session is not read on 2C Broker');
   throws(()=>brokerSignIn('shipper.e@example.com','Shipper#2026','broker'), /This is 2C Broker/, 'the client\'s own password does not open 2C Broker either');
-  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','shipper'), /This is 2C Shipper, the portal of the shippers\. Brokers sign in on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\//,
+  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','shipper'), /This is 2C Shipper, the portal of the shippers\. Brokers sign in on 2C Broker: https:\/\/app\.2ctechsystems\.com\/broker\//,
      'a broker on 2C Shipper is refused, with the link of 2C Broker');
   throws(()=>brokerSignIn('broker.c@example.com','wrong-pass','shipper'), /Wrong email or password/, 'a broker email with a wrong password on 2C Shipper only says wrong (nothing tells it is a broker)');
   const sb=brokerSignIn('broker.c@example.com','Broker#Pass1','broker');
@@ -8374,8 +8376,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- a client: the password of the office, a new one typed twice, an email without it
   __mail.length=0;
   const cl=boardClientLogin(hr.token,{action:'ADD',email:'wh.client@example.com',client:'WHTEST CLIENT'});
-  ok(cl.ok && cl.temp && cl.emailed===true && mails('wh.client@example.com').length===1 && mails('wh.client@example.com')[0].body.indexOf(cl.temp)>0 && /2CPORTAL\/shipper\//.test(mails('wh.client@example.com')[0].body) &&
-     cl.link==='https://manuobueniii.github.io/2CPORTAL/shipper/' && /The temporary password was sent to wh\.client@example\.com/.test(cl.message), 'a client log-in made by the office: the temporary password goes to the client by email (with the link of 2C Shipper) and is shown once');
+  ok(cl.ok && cl.temp && cl.emailed===true && mails('wh.client@example.com').length===1 && mails('wh.client@example.com')[0].body.indexOf(cl.temp)>0 && /2ctechsystems\.com\/shipper\//.test(mails('wh.client@example.com')[0].body) &&
+     cl.link==='https://app.2ctechsystems.com/shipper/' && /The temporary password was sent to wh\.client@example\.com/.test(cl.message), 'a client log-in made by the office: the temporary password goes to the client by email (with the link of 2C Shipper) and is shown once');
   ok(brokerSignIn('wh.client@example.com',cl.temp,'shipper').change==='CLIENT', 'at the first sign-in the client is asked for a new password');
   __mail.length=0;
   const cn=clientNewPassword('wh.client@example.com',cl.temp,'WhClient#2026'), m1=mails('wh.client@example.com');
@@ -8449,7 +8451,7 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- users of an account
   __mail.length=0;
   const ta=portalTeamAdd(tok,{name:'Ben Staff',email:'ben.staff@example.com'}), tm=mails('ben.staff@example.com');
-  ok(ta.ok && ta.temp && ta.emailed && tm.length===1 && tm[0].body.indexOf(ta.temp)>0 && /2CPORTAL\/shipper\//.test(tm[0].body) && ta.list.length===1 && ta.list[0].state==='NEW' &&
+  ok(ta.ok && ta.temp && ta.emailed && tm.length===1 && tm[0].body.indexOf(ta.temp)>0 && /2ctechsystems\.com\/shipper\//.test(tm[0].body) && ta.list.length===1 && ta.list[0].state==='NEW' &&
      rows('PORTAL TEAM').some(r=>r[0]==='ben.staff@example.com' && r[1]==='CLIENT' && r[3]==='WHTEST CLIENT' && r[7]==='Y'), 'a client adds a user: a temporary password by email, kept in PORTAL TEAM');
   throws(()=>portalTeamAdd(tok,{name:'Again',email:'ben.staff@example.com'}), /already has an account/, 'an email that has an account cannot be added again');
   throws(()=>portalTeamAdd(tok,{name:'Broker',email:'broker.f@example.com'}), /already has an account/, 'nor the email of a broker of the calculator');
@@ -8489,10 +8491,10 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   const pa=boardPortalLogins(hr.token);
   ok(pa.ok && pa.brokerOn && pa.clientOn && pa.teamOn && pa.brokerNames.join()==='SAMPLE BROKER F,SAMPLE BROKER G' && pa.brokers.some(x=>x.email==='broker.f@example.com' && x.broker==='SAMPLE BROKER F' && !x.first) &&
      pa.clients.some(x=>x.email==='wh.client@example.com') && pa.team.some(x=>x.email==='cy.clerk@example.com' && x.kind==='BROKER') && !pa.team.some(x=>x.email==='ben.staff@example.com') &&
-     pa.apps.broker==='https://manuobueniii.github.io/2CPORTAL/broker/' && pa.apps.shipper==='https://manuobueniii.github.io/2CPORTAL/shipper/', 'Track and trace lists the broker and client accounts, the users they added, and the two apps');
+     pa.apps.broker==='https://app.2ctechsystems.com/broker/' && pa.apps.shipper==='https://app.2ctechsystems.com/shipper/', 'Track and trace lists the broker and client accounts, the users they added, and the two apps');
   if(officeCtx_(pl.token).perms.indexOf('money')<0) throws(()=>boardPortalLogins(pl.token), /cannot do this/, 'an account that handles no money does not get them');
   const tt=boardTrackTrace(hr.token);
-  ok(tt.containers===false && tt.list.length===0 && tt.accounts===true && tt.links.length>0 && tt.links.every(c=>c.nClient===-1) && tt.calc.url==='https://manuobueniii.github.io/2CPORTAL/broker/' && tt.calc.app===true,
+  ok(tt.containers===false && tt.list.length===0 && tt.accounts===true && tt.links.length>0 && tt.links.every(c=>c.nClient===-1) && tt.calc.url==='https://app.2ctechsystems.com/broker/' && tt.calc.app===true,
      'and no longer the containers (TRACK_TAB_CONTAINERS = false); the tracking links stay, and brokers are sent to 2C Broker');
   __mail.length=0;
   const ba=boardBrokerLogin(hr.token,{action:'ADD',broker:'Sample Broker G',email:'broker.g@example.com'});
@@ -8520,10 +8522,10 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
 
   // ---- the links of the apps: their GitHub pages
   const us=boardUsers(adm.token).links;
-  ok(us.driver==='https://manuobueniii.github.io/2CPORTAL/driver/' && us.office==='https://manuobueniii.github.io/2CPORTAL/board/' && us.broker==='https://manuobueniii.github.io/2CPORTAL/broker/' &&
-     us.shipper==='https://manuobueniii.github.io/2CPORTAL/shipper/' && us.github===true, 'the Users screen gives the GitHub pages of the four apps');
+  ok(us.driver==='https://app.2ctechsystems.com/driver/' && us.office==='https://app.2ctechsystems.com/board/' && us.broker==='https://app.2ctechsystems.com/broker/' &&
+     us.shipper==='https://app.2ctechsystems.com/shipper/' && us.github===true, 'the Users screen gives the GitHub pages of the four apps');
   const om=linkMail_({kind:'office',name:'Sample',account:'ADMIN'},us.office);
-  ok(/This is the link of the 2C Office Board:\nhttps:\/\/manuobueniii\.github\.io\/2CPORTAL\/board\/\n/.test(om.body), 'and its email sends the GitHub page of the board');
+  ok(/This is the link of the 2C Office Board:\nhttps:\/\/app\.2ctechsystems\.com\/board\/\n/.test(om.body), 'and its email sends the GitHub page of the board');
   APP_LINKS_GITHUB=false;
   ok(boardUsers(adm.token).links.office===appUrl_()+'?page=board', 'APP_LINKS_GITHUB = false: the web app links as before');
   APP_LINKS_GITHUB=true;
@@ -8531,8 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===33 && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 33 screens of the board in the groups of the menu, and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===32 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 32 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -9159,7 +9161,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   // ---- an office account on the driver app: the board opens, with a code that works once, on the board only
   r=portalSignIn('dispatch','test-pass-1','driver');
   ok(r.here===false && r.app==='board' && r.name==='2C Board' && /^[A-Za-z0-9]{40}$/.test(r.go) && !r.r && !r.token, 'an office username on 2C Driver: the answer names 2C Board and a one-time code, and carries no session itself');
-  ok(r.url===appUrl_()+'?page=board&go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/board/?go='+r.go, 'the address of the board (Apps Script) and of the installed 2C Board (GitHub), each with the code');
+  ok(r.url===appUrl_()+'?page=board&go='+r.go && r.pages==='https://app.2ctechsystems.com/board/?go='+r.go, 'the address of the board (Apps Script) and of the installed 2C Board (GitHub), each with the code');
   throws(()=>portalGo(r.go,'driver'), exp, 'the code does not open the driver app');
   const og=portalGo(r.go,'board');
   ok(!!og.token && officeCtx_(og.token).user==='dispatch' && og.perms.length>0, 'on the board the code gives what officeLogin gives: the office session');
@@ -9168,7 +9170,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   throws(()=>portalGo('A'.repeat(40),'board'), exp, 'and a code nobody made');
   // ---- a driver on the board
   r=portalSignIn('2C-0003','plain78','board');
-  ok(r.here===false && r.app==='driver' && r.url===appUrl_()+'?go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/driver/?go='+r.go, 'a driver\'s ID number on 2C Board: 2C Driver opens');
+  ok(r.here===false && r.app==='driver' && r.url===appUrl_()+'?go='+r.go && r.pages==='https://app.2ctechsystems.com/driver/?go='+r.go, 'a driver\'s ID number on 2C Board: 2C Driver opens');
   { const s=portalGo(r.go,'driver'); ok(!!s.token && s.user.idNo==='2C-0003' && getSession(s.token).user.idNo==='2C-0003' && 'mustChange' in s, 'and the driver app signs in with the code: the same answer as loginUser (the first-password check included)'); }
   r=portalSignIn('dispatch','test-pass-1','board');
   ok(r.here===true && r.app==='board' && officeCtx_(r.r.token).user==='dispatch', 'an office account on the board: as before');
@@ -9182,7 +9184,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   // ---- a client (2C Shipper): the first password of the office, then their own
   const hr=officeLogin('hr1','test-pass-3'), cl=boardClientLogin(hr.token,{action:'ADD',email:'one.login@example.com',client:'ONE LOGIN CLIENT'});
   r=portalSignIn('one.login@example.com',cl.temp,'driver');
-  ok(r.here===false && r.app==='shipper' && /page=track&as=shipper&go=/.test(r.url) && /2CPORTAL\/shipper\/\?go=/.test(r.pages), 'a client\'s email on 2C Driver, with the password the office gave: 2C Shipper opens');
+  ok(r.here===false && r.app==='shipper' && /page=track&as=shipper&go=/.test(r.url) && /2ctechsystems\.com\/shipper\/\?go=/.test(r.pages), 'a client\'s email on 2C Driver, with the password the office gave: 2C Shipper opens');
   { const g=portalGo(r.go,'shipper');
     ok(g.change==='CLIENT' && g.email==='one.login@example.com' && g.p===cl.temp && !g.token, 'there the code asks for their own password first (the email and the password of the office, once)');
     const t=clientNewPassword(g.email, g.p, 'OneLogin#2026'); ok(!!t.token, 'and the new password is saved as on 2C Shipper'); }
@@ -9409,6 +9411,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
 { delete __cache['2c_office_roles_v1'];
   const U=tab('USERNAME'); [['hr1','test-pass-3','HR'],['disp83','test-pass-83','Dispatcher'],['sec83','test-pass-84','Security'],['adm83','test-pass-85','Admin']].forEach(a=>{ if(!U.rows.some(x=>x[0]===a[0])) U.rows.push([a[0],a[1],a[2],'','owner@example.com',a[0].toUpperCase(),'','']); });
   delete __cache['2c_office_roles_v1'];
+  ok(MLIST_EDIT_ON_BOARD===true, 'as delivered (December 19): the Masterlist is edited on the board'); MLIST_EDIT_ON_BOARD=false; MLIST_CLIENT_VIEW=false;      // the checks of update 83 below import again from the sheet (the December 20 checks at the end turn the client view on)
   ok(MLIST_ON===true && MLIST_SHEET_ID==='1QkzZR1kgZRsHnWduJPdP3VEaF1QWO-6MgLZSccq7MaM' && MLIST_AUTO_IMPORT===true && APP_BUILD>=83 && APP_CHANGES.some(c=>c.v===83), 'as delivered: the Masterlist is on, read from MANU\'s Google Sheet, build 83');
   const src=mlSample(); __props.MLIST_SHEET_ID='MLTEST'; delete __props.MLIST_META;
   const adm=officeLogin('adm83','test-pass-85'), hr=officeLogin('hr1','test-pass-3'), dp=officeLogin('disp83','test-pass-83'), sec=officeLogin('sec83','test-pass-84');
@@ -9465,6 +9468,77 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   __webCall=true; throws(()=>importMasterlist(), /editor only|Apps Script editor/, 'importMasterlist runs from the editor only'); __webCall=false;
   MLIST_ON=false; ok(boardData(adm.token).mlist===null, 'MLIST_ON = false: no Masterlist'); throws(()=>boardMasterlist(adm.token), /turned off/, 'and the screen says so'); MLIST_ON=true;
   ok(BOARD_SCREENS.some(s=>s[0]==='mlist' && s[2]==='SETUP') && uscrDefault_(permsFor_(['HR'],'x')).indexOf('mlist')>-1 && uscrDefault_(permsFor_(['SECURITY'],'x')).indexOf('mlist')<0, 'Users screen: Masterlist is a screen of SETUP, given to HR, not to Security');
+  // ---- December 19 (MANU: "masterlists are already uploaded, make the user edit on the system and not the spreadsheet")
+  MLIST_EDIT_ON_BOARD=true; { const m=mlistMeta_(); delete m.warned; __props.MLIST_META=JSON.stringify(m); }
+  tab('ML - Penalty').protection=null; tab('ML - Broker').protection=null;
+  let e19=boardMasterlist(adm.token,'broker');
+  ok(e19.can.imp===false && e19.srcUrl==='' && e19.onBoard===true && boardData(adm.token).mlist.imp===false, 'edited on the board: no Import again and no link to the Google Sheet, even for an Admin');
+  throws(()=>boardMasterlistImport(adm.token,'broker'), /edited on the board now/, 'Import again is refused by the server');
+  throws(()=>importMasterlist(), /edited on the board now/, 'importMasterlist in the editor refuses too (it would replace the changes made on the board)');
+  ok(tab('ML - Penalty').protection && tab('ML - Penalty').protection.warn===true && /Edit the Masterlist on the 2C Board/.test(tab('ML - Penalty').protection.desc) && tab('ML - Broker').protection.warn===true,
+     'each ML tab of DATABASE 2C warns whoever types in it in the spreadsheet to use the Masterlist screen (a warning only)');
+  const before=__opened.length; boardMasterlist(adm.token,'penalty'); ok(!__opened.slice(before).includes('MLTEST'), 'the Google Sheet is not opened any more');
+  e19=boardMasterlistSave(hr.token,{k:'broker',edits:[{r:2,c:4,v:'Active (checked)',old:tab('ML - Broker').getRange(2,4).getDisplayValues()[0][0]}]});
+  ok(e19.saved===1 && tab('ML - Broker').rows[1][3]==='Active (checked)', 'a change on the board is saved into the system as before (the warning does not stop the portal)');
+
+  // ---- December 20 (MANU: brokers first, then a broker's clients, then the client's details to edit, several addresses, the ones the client adds
+  //      on 2C Shipper too; brokers can be added; email addresses of a client; a first sign-in chooses a password)
+  MLIST_CLIENT_VIEW=true; CLIENT_TYPES=false;
+  const K20={wh:SHIPPER_WAREHOUSES,own:BROKER_OWN_PASSWORD,cl:CLIENT_LOGIN,tr:TRACK_ON,bl:BROKER_LOGIN,am:ACCT_MAIL_TEMP}; SHIPPER_WAREHOUSES=true; BROKER_OWN_PASSWORD=true; CLIENT_LOGIN=true; TRACK_ON=true; BROKER_LOGIN=true; ACCT_MAIL_TEMP=false;
+  let v=boardMasterlist(adm.token,'client');
+  ok(v.cv && v.cv.brokers.map(b=>b.code).join()==='TBR1,TBR2' && /^Test Broker One/.test(v.cv.brokers[0].name) && v.cv.cols.broker===1 && v.cv.cols.name===2 && v.cv.cols.code===3 && v.cv.cols.status===4,
+     'the Client tab answers the view by broker: the brokers of the Broker tab, and which column of the Client tab is which');
+  ok(v.cv.cols.email>0 && tab('ML - Client').rows[0][v.cv.cols.email-1]==='Email Addresses', 'a column Email Addresses is added at the end of the Client tab (the first opening by an editor)');
+  ok(v.cv.broker && v.cv.broker.k==='broker' && v.cv.broker.rows.length===2 && v.cv.broker.cols.code===2 && v.cv.broker.cols.name===3 && v.cv.broker.head[2]==='Broker SL Name',
+     'the Broker tab comes with it (rows, headings, columns) so a broker\'s details are edited and a broker added on the same view');
+  ok(v.tabs.some(t=>t.k==='client-addresses' && t.name==='Client Addresses') && !!tab('ML - Client Addresses') && tab('ML - Client Addresses').rows[0][0]==='ADDRESS ID', 'the addresses are a Masterlist tab of their own: ML - Client Addresses');
+  ok(/added and changed on the Client tab/.test(boardMasterlist(adm.token,'client-addresses').tab.ro||''), 'that tab is read only in the table (addresses are changed from a client, so 2C Shipper keeps the same list)');
+  throws(()=>boardMlAddrSave(dp.token,{client:'Test Client Alpha',address:'12 Test Street'}), /not change it/, 'a Dispatcher reads but does not add addresses');
+  v=boardMlAddrSave(adm.token,{client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Main WH',address:'12 Test Street, Valenzuela',contact:'Ana',phone:'0917 000 0000'});
+  const a1=v.cv.addrs.find(a=>a.id===v.savedAddr);
+  ok(a1 && a1.code==='TCA' && a1.broker==='TBR1' && a1.source==='Board' && a1.phone==='0917 000 0000', 'an address added on the board: in ML - Client Addresses with the client code and broker');
+  ok(whRows_().some(w=>w.id===a1.id && w.key===clientKey_('Test Client Alpha') && w.status==='ACTIVE' && w.name==='Main WH'), 'and a warehouse of the client on 2C Shipper (same id)');
+  v=boardMlAddrSave(adm.token,{id:a1.id,client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Main WH',address:'14 Test Street, Valenzuela'});
+  ok(v.cv.addrs.filter(a=>a.code==='TCA').length===1 && v.cv.addrs.find(a=>a.id===a1.id).address==='14 Test Street, Valenzuela' && whRows_().find(w=>w.id===a1.id).address==='14 Test Street, Valenzuela', 'a change is saved on both');
+  throws(()=>boardMlAddrSave(adm.token,{client:'Test Client Alpha',address:'x'}), /address/, 'an address is needed');
+  const L=boardClientLogin(adm.token,{action:'ADD',email:'alpha20@example.com',client:'Test Client Alpha'});
+  ok(brokerSignIn('alpha20@example.com',L.temp,'shipper').change==='CLIENT', 'a client\'s first sign-in asks for its own password (as since update 66)');
+  const ct=clientNewPassword('alpha20@example.com',L.temp,'AlphaPass#20').token;
+  ok(shipperWarehouses(ct).list.some(w=>w.name==='Main WH'), 'the client sees the address the office added in its Warehouses');
+  const w2=shipperSaveWarehouse(ct,{name:'Second WH',address:'34 Other Road, Caloocan',contact:'Ben'}).saved;
+  v=boardMasterlist(hr.token,'client');
+  const a2=v.cv.addrs.find(a=>a.id===w2);
+  ok(a2 && a2.code==='TCA' && a2.broker==='TBR1' && a2.client==='Test Client Alpha' && a2.source==='2C Shipper' && /2C Shipper/.test(a2.by), 'an address the client adds on 2C Shipper goes into the Masterlist, under its Client row');
+  shipperSaveWarehouse(ct,{id:w2,name:'Second WH',address:'36 Other Road, Caloocan'});
+  ok(boardMasterlist(hr.token,'client').cv.addrs.find(a=>a.id===w2).address==='36 Other Road, Caloocan', 'and so does a change');
+  shipperRemoveWarehouse(ct,w2);
+  ok(!boardMasterlist(hr.token,'client').cv.addrs.some(a=>a.id===w2), 'and a removal');
+  v=boardMlAddrRemove(adm.token,a1.id);
+  ok(!v.cv.addrs.some(a=>a.id===a1.id) && whRows_().find(w=>w.id===a1.id).status==='REMOVED' && !shipperWarehouses(ct).list.some(w=>w.id===a1.id), 'removed on the board: gone on 2C Shipper too');
+  ok(v.cv.logins['alpha20@example.com'] && v.cv.logins['alpha20@example.com'].first===false && v.cv.canLogin===true && boardMasterlist(dp.token,'client').cv.canLogin===false, 'the client details know which emails have a 2C Shipper log-in, and who may give one');
+  ok(mlEmails_('a@x.com, B@x.com\nc@x.com;a@x.com').join()==='a@x.com,b@x.com,c@x.com', 'several emails in the cell: one per line or separated by commas');
+  MLIST_CLIENT_VIEW=false; ok(boardMasterlist(adm.token,'client').cv===null, 'MLIST_CLIENT_VIEW = false: the plain table only'); MLIST_CLIENT_VIEW=true;
+  // a broker that signs in with the password it chose in the 2C calculator: the first time, it chooses a 2C Broker password
+  const K20c={on:CALC_ON,id:__props.CALC_SHEET_ID}, salt20='Kp7Lm2Pw9Xc4Vb20', CID20='CALCTESTBOOK0000000000001220';
+  __BOOKS[CID20]=new __SS([
+    new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)','Position','Email','MOA File ID','MOA File Name','Truck Agreement File ID','Truck Agreement File Name','Access Code'],
+      ['BRK-M','Sample Broker M','Ma Sample','09170000020','5000','','broker.m@example.com','','','','','AM']]),
+    new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code']]),
+    new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']]),
+    new __Sheet('Portal Users',[['Email','Broker ID','Password Hash','Salt','Must Change','Created','Last Sign-in','Added By'],['broker.m@example.com','BRK-M',calcHash_('Mpass#2020',salt20),salt20,'','2026-12-01 10:00','','']])]);
+  Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+  CALC_ON=true; __props.CALC_SHEET_ID=CID20; propsStale_(); calcMemo_=null;
+  BROKER_FIRST_CHANGE=true;
+  const fb=brokerSignIn('broker.m@example.com','Mpass#2020','BROKER');
+  ok(fb.change==='BROKER1' && !fb.token, 'a broker\'s first sign-in with its calculator password asks for its own 2C Broker password (no session yet)');
+  throws(()=>brokerNewPassword('broker.m@example.com','Mpass#2020','Mpass#2020'), /new password/, 'not the same password again');
+  const nb=brokerNewPassword('broker.m@example.com','Mpass#2020','NewMpass#2020');
+  ok(nb.token && nb.kind==='BROKER', 'the chosen password is saved and the broker is signed in');
+  ok(brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').token && !brokerSignIn('broker.m@example.com','NewMpass#2020','BROKER').change, 'from then on that password signs in directly');
+  ok(/first sign-in on 2C Broker/.test(TRACK_ACCT_JS), 'the page says it is the first sign-in');
+  delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
+  CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
+  BROKER_FIRST_CHANGE=false; SHIPPER_WAREHOUSES=K20.wh; BROKER_OWN_PASSWORD=K20.own; CLIENT_LOGIN=K20.cl; TRACK_ON=K20.tr; BROKER_LOGIN=K20.bl; ACCT_MAIL_TEMP=K20.am;
 }
 
 // ---- update 84: the driver app offline (doPost, the raw page) and each tab read once
@@ -9678,7 +9752,7 @@ console.log('— December 18 (step 89): the live view of a container on the trac
   ok(v.ok && v.kind==='PICKUP' && v.moving===true && v.head==='The tractor is on the way' && v.to==='MICT' && v.toLL && Math.abs(v.toLL.lat-14.6085)<1e-6 && v.truck && Math.abs(v.truck.lat-14.62)<1e-6 && v.route===null && v.mins===0,
      'on the way to the pick-up: the tractor where the phone was, the pick-up from its map link on DESTINATIONS; no Maps service here, so no road and no minutes: '+JSON.stringify([v.head,v.to,v.toLL,v.truck]));
   ok(v.plate===plate.toUpperCase() && v.driver==='PEDRO SANTOS' && v.size==='40' && v.refresh===30 && v.heading>=0 && v.heading<360, 'the card: plate, driver, container size');
-  ok(!/₱|0917|GCASH/i.test(JSON.stringify(v)), 'no money and no driver phone number in the answer');
+  ok(!/₱|GCASH/i.test(JSON.stringify(v)) && !/0917/.test(JSON.stringify(Object.assign({}, v, { driverPhone: '' }))), 'no money in the answer, and the driver\'s number only as driverPhone (Call driver, update 89)');
   // a stand-in for the Maps service of Apps Script
   let asks=0; global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, decodePolyline:()=>[14.62,120.97,14.615,120.965,14.61,120.96,14.6085,120.958],
     newDirectionFinder:()=>{ const o={ setOrigin:()=>o, setMode:()=>o, setRegion:()=>o, setDestination:()=>o, getDirections:()=>{ asks++; return { routes:[{ overview_polyline:{ points:'x' }, legs:[{ duration:{ value:1500 }, distance:{ value:5400 }, end_location:{ lat:14.6085, lng:120.958 } }] }] }; } }; return o; } };
@@ -9885,6 +9959,261 @@ console.log('— December 19 (step 89): trucking clients and CY clients');
   ok(html.indexOf('D.ctype')>0 && html.indexOf('data-s="k">CY bookings')>0, 'the 2C Shipper page shows the tabs of the type');
   CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
   CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
+}
+console.log('— December 19 (step 93): star reviews of the driver and of 2C; call the driver and the office');
+{ const K={ tr:TRACK_ON, lv:TRACK_LIVE, cp:CONTAINER_PHOTO_REQUIRED, rt:TRACK_ROUTE }; TRACK_ON=true; TRACK_LIVE=true; TRACK_ROUTE=false; CONTAINER_PHOTO_REQUIRED=false;
+  ok(REVIEW_ON===true && REVIEW_DAYS===14 && TRACK_CALL_DRIVER===true && APP_CHANGES.some(c=>c.v===93 && c.o.some(i=>/star/i.test(i))), 'delivered with star reviews and the Call driver button');
+  const t=officeLogin('dispatch','test-pass-1').token, hr=officeLogin('hr1','test-pass-3').token, clr=()=>Object.keys(__cache).forEach(k=>{ if(/^track_|^2c_live_|^2c_route_/.test(k)) delete __cache[k]; });
+  boardClientSave(t,{name:'RATE FOODS INC.'}); boardClientSave(t,{name:'OTHER RATE CORP'});
+  const key=(boardClientTrack(hr,'RATE FOODS INC.','make').url.match(/k=([a-f0-9]{32})$/)||[])[1], key2=(boardClientTrack(hr,'OTHER RATE CORP','make').url.match(/k=([a-f0-9]{32})$/)||[])[1];
+  let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  const plate=plateFor_('PEDRO SANTOS', master_()) || 'NBB 5678';
+  const dd=boardCreateDispatch(t,{driver:'PEDRO SANTOS', work:'BYAHERO', tripType:'PORT_WH', pickup:'MICT', drop:'RATE FOODS WAREHOUSE', containerNo:'TGHU8900027', size:'40', client:'RATE FOODS INC.'});
+  const rs=(st,i)=>recordStatus({token:tok, plate:plate, status:st, qid:'rv89'+i, lat:14.6, lon:120.97, dispatchId:dd.id, containerNo:'TGHU8900027', size:'40', sealNo:'SL89002', shippingLine:'MAERSK', receivedBy:'Ms. Receiver', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'});
+  ['At Empty Return','Container Dropped'].forEach((st,i)=>{ try { recordStatus({token:tok, plate:plate, status:st, qid:'rv89e'+i, lat:14.6, lon:120.97, emptyReturnTo:'NORTH DEPOT', receivedBy:'Depot', receiverPosition:'Checker', noPhotoReason:'test run'}); } catch(e) {} });      // the trip of the block before ends first
+  rs('On The Way Pickup',0); rs('At Pickup',1); rs('Container Out',2); rs('On The Way Drop',3); clr();
+  let it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it && !it.rid && it.lid, 'a container on its way cannot be rated yet');
+  const v=trackLive(key,'','',it.lid);
+  ok(v.ok && v.driverPhone==='0917 000 0002' && v.driver, 'the live card can call the driver (the number in MANPOWER): '+v.driverPhone);
+  TRACK_CALL_DRIVER=false; delete __cache['2c_live_'+it.lid]; ok(trackLive(key,'','',it.lid).driverPhone==='', 'TRACK_CALL_DRIVER = false: the office only'); TRACK_CALL_DRIVER=true;
+  ok(trackPhone_("'0917 123 4567 / 0918 000 1111")==='0917 123 4567' && trackPhone_('call me')==='', 'a phone cell gives its first number');
+  rs('At Drop',4); rs('Unloading Start',5); rs('Unloading End',6); rs('On The Way Empty Return',7); rs('At Empty Return',8); rs('Container Dropped',9); clr();
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it && it.done && /^[a-f0-9]{16}$/.test(it.rid) && it.rev===null && !it.lid, 'a delivered container has Rate this delivery');
+  ok(trackData(key2).list.every(q=>q.rid!==it.rid) && trackReviewInfo(key2,'','',it.rid).ok===false, 'another client\'s link cannot open it');
+  throws(()=>trackReview(key2,'','',it.rid,{driver:5,company:5}), /can no longer be rated/, 'nor rate it');
+  throws(()=>trackReviewInfo('','bogus','shipper',it.rid), /Session expired/, 'no link and no sign-in: refused');
+  const inf=trackReviewInfo(key,'','',it.rid);
+  ok(inf.ok && /PEDRO/i.test(inf.driver) && inf.containerNo==='TGHU8900027' && inf.rev===null && 'face' in inf, 'the rating window shows the driver (name, photo) and the container');
+  throws(()=>trackReview(key,'','',it.rid,{driver:0,company:5}), /stars for the driver/, 'the driver needs 1 to 5 stars');
+  throws(()=>trackReview(key,'','',it.rid,{driver:4,company:9}), /stars for 2C/, 'and 2C');
+  const r=trackReview(key,'','',it.rid,{driver:5,company:4,text:'Fast and polite driver.'});
+  ok(r.ok && r.rev.d===5 && r.rev.c===4, 'the client rates: '+r.message);
+  const R=rows('REVIEWS'), last=R[R.length-1];
+  ok(R[0].join('|')===REVIEW_HEADERS.join('|') && last[3]==='TGHU8900027' && last[4]==='RATE FOODS INC.' && /PEDRO/i.test(last[5]) && last[7]===5 && last[8]===4 && last[9]==='Fast and polite driver.' && last[11]==='Tracking link', 'kept in the tab REVIEWS');
+  throws(()=>trackReview(key,'','',it.rid,{driver:1,company:1}), /rated already/, 'once per delivery');
+  it=trackData(key).list.find(q=>q.containerNo==='TGHU8900027');
+  ok(it.rev && it.rev.d===5 && it.rev.c===4 && trackReviewInfo(key,'','',it.rid).rev.text==='Fast and polite driver.', 'the page shows the rating given');
+  TRACK_SCREEN=true; const b=boardReviews(t);
+  ok(b.on && b.company.n>=1 && b.drivers.some(x=>/PEDRO/i.test(x.driver) && x.avg===5) && b.list[0].containerNo==='TGHU8900027', 'the board lists the reviews, 2C\'s average and each driver\'s');
+  throws(()=>boardReviews('bogus'), /./, 'the board reviews need a log-in'); TRACK_SCREEN=false;
+  const html=trackPage_(key);
+  ok(html.indexOf('trackReview(KEY')>0 && html.indexOf('.rv-go')>0 && html.indexOf('lvCallDrv')>0, 'the page has the rating and the Call driver button');
+  REVIEW_ON=false; clr(); ok(trackData(key).list.every(q=>!q.rid) && trackPage_(key).indexOf('trackReview(KEY')<0 && trackReviewInfo(key,'','',it.rid).ok===false, 'REVIEW_ON = false: no rating'); REVIEW_ON=true;
+  TRACK_ON=K.tr; TRACK_LIVE=K.lv; CONTAINER_PHOTO_REQUIRED=K.cp; TRACK_ROUTE=K.rt; clr();
+}
+console.log('— December 19 (step 94): the problem log on its own, and a lighter sheet check');
+{ const o=officeLogin('dispatch','test-pass-1'), d=loginUser('2C-0003','000000');
+  Object.keys(__cache).forEach(k=>{ if(/^prob/.test(k)) delete __cache[k]; });
+  logProblem(d.token,[{kind:'ERROR',fn:'step94',msg:'TypeError: step 94',at:Date.now()}],{ua:'TestPhone',screen:'1x1',plate:'NCC 9012'});
+  const r=boardProblems(o.token), ck=boardCheck(o.token);
+  ok(r.problems.on && r.problems.rows[0].doing==='step94' && /\d/.test(r.at) && JSON.stringify(r.problems.rows)===JSON.stringify(ck.problems.rows), 'boardProblems gives the same newest-first list as the sheet check, on its own');
+  throws(()=>boardProblems(officeLogin('hr1','test-pass-3').token),/cannot do this/,'only an account that may open Check reads it');
+  throws(()=>boardProblems(d.token),/./,'a driver cannot read it');
+  throws(()=>boardProblems('not-a-session'),/./,'nobody who is not logged in can read it');
+  const keepShow=PROBLEM_SHOW; PROBLEM_SHOW=1; ok(boardProblems(o.token).problems.rows.length===1, 'PROBLEM_SHOW sets how many lines it gives'); PROBLEM_SHOW=keepShow;
+  PROBLEM_ON=false; ok(boardProblems(o.token).problems.on===false, 'PROBLEM_ON = false: no list'); PROBLEM_ON=true;
+  // the sheet check reads only the newest rows of the Tala tab
+  const tala=tab('TALA 2C MOVEMENTS'), keepT=tala.rows.slice(), w=tala.rows[0].length;
+  for(let i=0;i<TALA_BOARD_ROWS+500;i++) tala.rows.push(tala.rows[tala.rows.length-1].slice());
+  let cells=0; const RP=Object.getPrototypeOf(tala.getRange(1,1)), gv=RP.getValues; RP.getValues=function(){ if(this.sh===tala) cells+=this.nr*this.nc; return gv.apply(this,arguments); };
+  let line; try { line=sheetCheck_().filter(x=>x.area==='TALA 2C MOVEMENTS')[0]; } finally { RP.getValues=gv; }
+  ok(line && line.level!=='bad' && cells<=(TALA_BOARD_ROWS+1)*w && cells>0, 'the sheet check reads the heading and the newest '+TALA_BOARD_ROWS+' Tala rows only ('+cells+' cells of '+tala.rows.length*w+'): '+(line&&line.text.slice(0,60)));
+  tala.rows=keepT;
+  ok(APP_BUILD>=94 && APP_CHANGES.some(c=>c.v===94), 'version 94 and its line of changes');
+}
+console.log('— December 20: emails to the client when the entry is lodged and when the gate pass is released');
+{ const K={ on:CLIENT_MAIL_ON, sl:CLIENT_SEE_LODGED, gf:TRACK_GATEPASS_FIRST, tr:TRACK_ON, cl:CLIENT_LOGIN, wh:SHIPPER_WAREHOUSES, tw:TRACK_WAITING, bo:bsOn_, br:bsRows_, sr:shipRows_, ss:shipState_, sd:shipDispatches_, dm:dlvMap_ };
+  ok(__cm20[0]===true && __cm20[1]===true && CLIENT_MAIL_LODGED===true && CLIENT_MAIL_GATEPASS===true && bsSteps_()[bsLodgedStep_()]==='Entry lodged',
+     'as delivered: the emails are on, a lodged container shows on 2C Shipper, and "Entry lodged" is the lodging');
+  CLIENT_MAIL_ON=true; CLIENT_SEE_LODGED=true; TRACK_GATEPASS_FIRST=true; TRACK_ON=true; CLIENT_LOGIN=true; SHIPPER_WAREHOUSES=true; TRACK_WAITING=true;
+  const hr=officeLogin('hr1','test-pass-3').token, me='MAILTEST CO';
+  boardClientLogin(hr,{action:'ADD',email:'mail.client@example.com',client:me,type:'TRUCKING'});
+  boardClientLogin(hr,{action:'ADD',email:'cy.only@example.com',client:me+' CY',type:'CY'});
+  const B=[], Q=[], bs=(no,step,client,o)=>Object.assign({ id:'BS'+no, containerNo:no, step:step, client:client||me, consignee:'', broker:'SOME BROKER', port:'MICT', hist:[], size:'40', line:'SAMPLE LINE', bl:'BL'+no.slice(-3), removed:false }, o||{});
+  const sq=(no,gp,client)=>({ containerNo:no, kind:'LOADED', source:'INCOMING', gatepass:gp, client:client||me, consignee:'', size:'20', bl:'GBL'+no.slice(-3), line:'SAMPLE LINE', port:'MICT', status:'AVAILABLE', addedAt:new Date() });
+  let DM={};
+  bsOn_=()=>true; bsRows_=()=>B.slice(); shipRows_=()=>Q.slice(); shipState_=()=>'AVAILABLE'; shipDispatches_=()=>({}); dlvMap_=()=>DM;
+  B.push(bs('MLTU2000001',1)); Q.push(sq('MLTU2000002',new Date()));
+  let m0=__mail.length, r=clientMailRun_('TEST');
+  ok(__mail.length===m0 && /started/.test(r) && rows(CLIENT_MAIL_SHEET).filter(x=>x[6]==='BEFORE').length===2, 'the first run sends nothing: the containers already lodged or with a gate pass are noted as before ('+r+')');
+  B.push(bs('MLTU2000003',0), bs('MLTU2000004',1), bs('MLTU2000005',2), bs('MLTU2000006',1,'NOADDR CO'));
+  Q.push(sq('MLTU2000007',new Date()), sq('MLTU2000008',''));
+  m0=__mail.length; r=clientMailRun_('TEST');
+  const sent=__mail.slice(m0), lod=sent.find(x=>/warehouse/.test(x.subj)), gp=sent.find(x=>/delivery date/.test(x.subj));
+  ok(sent.length===2 && lod && gp, 'two emails, one per client and event: '+sent.map(x=>x.to+' · '+x.subj).join(' | '));
+  ok(lod.to==='mail.client@example.com' && /2 containers/.test(lod.subj) && /MLTU2000004/.test(lod.body) && /MLTU2000005/.test(lod.body) && !/MLTU2000003/.test(lod.body) && /lodged/.test(lod.body) &&
+     /choose the warehouse/.test(lod.body) && lod.body.indexOf(APP_PAGES_BASE+'shipper/')>0, 'lodged: the client\'s log-in gets one email with its lodged containers (not the one with the BL only) and the 2C Shipper link');
+  ok(gp.to==='mail.client@example.com' && /MLTU2000007/.test(gp.subj) && /gate pass .* was released|gate pass of this container was released/i.test(gp.body) && /date and time/.test(gp.body) && /and the warehouse/.test(gp.body) && !/MLTU2000008/.test(gp.body),
+     'gate pass: the email asks for the date and time (and the warehouse, none chosen yet); a container without a gate pass gets none');
+  ok(sent.every(x=>x.to.indexOf('cy.only')<0) && rows(CLIENT_MAIL_SHEET).some(x=>x[2]==='MLTU2000006' && x[6]==='NO EMAIL ADDRESS'), 'a CY log-in gets none; a client with no email is noted NO EMAIL ADDRESS');
+  m0=__mail.length; clientMailRun_('TEST');
+  ok(__mail.length===m0, 'each container gets each email once');
+  // already chosen on 2C Shipper: no email
+  DM={ MLTU2000009:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.' }, MLTU2000010:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.', on:new Date() }, MLTU2000011:{ client:me, id:'WH1', name:'Main warehouse', address:'Sample St.' } };
+  B.push(bs('MLTU2000009',1)); Q.push(sq('MLTU2000010',new Date()), sq('MLTU2000011',new Date()));
+  m0=__mail.length; clientMailRun_('TEST');
+  const s2=__mail.slice(m0);
+  ok(s2.length===1 && /MLTU2000011/.test(s2[0].body) && !/MLTU2000010/.test(s2[0].body) && /warehouse: Main warehouse/.test(s2[0].body) && !/and the warehouse/.test(s2[0].body),
+     'no email when the warehouse (lodged) or the date (gate pass) is already set; the gate pass email names the warehouse chosen');
+  // the client's page: lodged shows, BL only does not
+  Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; });
+  const d=trackFor_('', { kind:'CLIENT', name:me, email:'mail.client@example.com' }), by=n=>(d.list||[]).find(x=>x.containerNo===n);
+  ok(d.ok && by('MLTU2000004') && by('MLTU2000004').customs && by('MLTU2000004').canSet===true && !by('MLTU2000003'), 'on 2C Shipper a lodged container shows (WITH THE BROKER) and its warehouse can be chosen; a BL only does not show');
+  CLIENT_SEE_LODGED=false; Object.keys(__cache).forEach(k=>{ if(/^track_/.test(k)) delete __cache[k]; });
+  ok(!(trackFor_('', { kind:'CLIENT', name:me, email:'mail.client@example.com' }).list||[]).some(x=>x.containerNo==='MLTU2000004'), 'CLIENT_SEE_LODGED = false: from the gate pass on only, as in update 92');
+  CLIENT_MAIL_ON=false; m0=__mail.length; B.push(bs('MLTU2000012',1)); ok(clientMailRun_('TEST')==='' && __mail.length===m0, 'CLIENT_MAIL_ON = false: nothing is sent');
+  ok(/clientMailRun_\("BROKER"\)/.test(brokerShipStatus.toString()) && /clientMailRun_\("TIMER"\)/.test(portalTick.toString()), 'the check runs when a broker changes a status and every 30 minutes (portalTick)');
+  CLIENT_MAIL_ON=K.on; CLIENT_SEE_LODGED=K.sl; TRACK_GATEPASS_FIRST=K.gf; TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; SHIPPER_WAREHOUSES=K.wh; TRACK_WAITING=K.tw;
+  bsOn_=K.bo; bsRows_=K.br; shipRows_=K.sr; shipState_=K.ss; shipDispatches_=K.sd; dlvMap_=K.dm;
+}
+console.log('— December 20 (step 96): Planner has the tab Assign driver (containers with a booking, earliest first); Shipments is Booking, Planning is Planner');
+{ const K96={ tab:PLAN_ASSIGN_TAB, q:TRIP_QUEUE, ed:SHIP_BOOKING_EDIT, pre:SHIP_BUDGET_PREFILL, req:SHIP_BUDGET_ON };
+  ok(APP_BUILD>=96 && APP_CHANGES[0].v===APP_BUILD && APP_CHANGES.some(c=>c.v===96) && PLAN_ASSIGN_TAB===true &&
+     BOARD_SCREENS.find(x=>x[0]==='ship')[1]==='Booking' && BOARD_SCREENS.find(x=>x[0]==='plan')[1]==='Planner',
+     'as delivered: version 96, the tab Assign driver on; the screens are called Booking and Planner');
+  TRIP_QUEUE=true; SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
+  const adm=officeLogin('dispatch','test-pass-1');
+  const ST=tab('SHIPMENTS'), keep={ rows:ST.rows, max:ST.maxCols }, A1='ASGU9600011', A2='ASGU9600022', A3='ASGU9600033';
+  const sp=(id,no)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='EMPTY'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40';
+    v[SHC['STATUS']]='AVAILABLE'; v[SHC['DESTINATION']]='MICT'; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; return v; };
+  ST.rows=[SHIP_HEADERS.slice(), sp('SA-1',A1), sp('SA-2',A2), sp('SA-3',A3)]; ST.maxCols=SHIP_HEADERS.length;
+  const dayIn=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd');
+  boardShipBooking(adm.token,{id:'SA-1',day:dayIn(3),time:'09:00'});
+  boardShipBooking(adm.token,{id:'SA-3',day:dayIn(1),time:'16:15'});
+  let bd=boardData(adm.token), off=no=>bd.ship.list.find(q=>q.containerNo===no);
+  ok(bd.plan && bd.plan.assign===true && off(A1).bookingMs===new Date(dayIn(3)+'T09:00:00').getTime() && off(A3).bookingMs===new Date(dayIn(1)+'T16:15:00').getTime() && !off(A2).booking && !off(A2).bookingMs,
+     'the board is told to show Assign driver, and each booked container carries the time of its booking to put them in order; one without a booking has none');
+  // Assign: the board sends the trip the Plan a trip form sends for a picked container
+  const x=off(A3), r=boardCreateDispatch(adm.token,{driver:'PEDRO SANTOS',work:x.work,tripType:x.tripType,pickup:x.pickup,drop:x.drop,containerNo:x.containerNo,size:x.size,shippingLine:x.line,client:x.client||'',shipId:x.id});
+  bd=boardData(adm.token);
+  const g=bd.plan.drivers.find(q=>String(q.driver).toUpperCase()==='PEDRO SANTOS');
+  ok(r.ok!==false && !bd.ship.list.some(q=>q.containerNo===A3) && !!g && g.items.concat(g.cont).some(q=>q.containerNo===A3),
+     'assigned to a driver from the tab, the container leaves the waiting list and is in that driver\'s line (the tab Driver assigned)');
+  boardCancelDispatch(adm.token, r.id || (g.items.find(q=>q.containerNo===A3)||{}).id);
+  PLAN_ASSIGN_TAB=false; ok(boardData(adm.token).plan.assign===false, 'PLAN_ASSIGN_TAB = false: no such tab');
+  ST.rows=keep.rows; ST.maxCols=keep.max;
+  PLAN_ASSIGN_TAB=K96.tab; TRIP_QUEUE=K96.q; SHIP_BOOKING_EDIT=K96.ed; SHIP_BUDGET_PREFILL=K96.pre; SHIP_BUDGET_ON=K96.req;
+}
+console.log('— December 20 (step 97): forgot password, a 6-digit code by email');
+{ const K={ tr:TRACK_ON, cl:CLIENT_LOGIN, bl:BROKER_LOGIN, own:BROKER_OWN_PASSWORD, pwm:PW_CHANGE_EMAIL, team:PORTAL_TEAM, q:__mailQuota }; TRACK_ON=true; CLIENT_LOGIN=true; BROKER_LOGIN=true; BROKER_OWN_PASSWORD=true; PW_CHANGE_EMAIL=true; PORTAL_TEAM=true; __mailQuota=100;
+  const clr=()=>Object.keys(__cache).filter(k=>/^2c_otp_|^login_fail_|^2c_bfail_/.test(k)).forEach(k=>delete __cache[k]);
+  const lastCode=to=>{ const m=__mail.filter(x=>x.to===to).pop(); const c=m&&String(m.subj).match(/(\d{6})$/); return c?c[1]:''; };
+  clr();
+  ok(FORGOT_PW===true && OTP_MINUTES===10 && OTP_TRIES===5 && OTP_GAP_SECS===60 && OTP_SENDS_PER_HOUR===5 && DRIVER_API.indexOf('forgotPassword')>-1 && DRIVER_API.indexOf('forgotPasswordReset')>-1,
+     'delivered on: codes work 10 minutes and 5 wrong tries, one a minute, 5 an hour; the offline driver app can call both');
+  // a driver: the email of MANPOWER
+  const mp=tab('MANPOWER'), ec=mp.rows[0].indexOf('email address'), ic=mp.rows[0].indexOf('id-number'), r1=mp.rows.findIndex(r=>r[ic]==='2C-0001'), keepE=mp.rows[r1][ec];
+  mp.rows[r1][ec]='juan.driver@example.com';
+  throws(()=>forgotPassword('','driver'), /Ilagay ang inyong ID number/, 'the driver app asks for the ID number');
+  throws(()=>forgotPassword('2C-9999','driver'), /Walang account/, 'an ID number with no account');
+  let n0=__mail.length, f=forgotPassword('2c-0001','driver');
+  const m=__mail[__mail.length-1], code=lastCode('juan.driver@example.com');
+  ok(f.ok && f.sent && f.to==='ju•••@example.com' && f.min===6 && __mail.length===n0+1 && m.to==='juan.driver@example.com' && /^Code ng 2C: \d{6}$/.test(m.subj) && m.body.indexOf(code)>0 && /10 minuto/.test(m.body) && !/password:/i.test(m.body),
+     'a driver gets the code at the email of MANPOWER, in Tagalog: '+f.message);
+  ok(!JSON.stringify(Object.keys(__cache).filter(k=>/^2c_otp_/.test(k)).map(k=>__cache[k])).includes(code), 'the code is kept scrambled, never as typed');
+  throws(()=>forgotPassword('2C-0001','driver'), /Maghintay ng \d+ segundo/, 'another code only after a minute');
+  throws(()=>forgotPasswordReset('2C-0001','12345','Bagong#1','driver'), /6-digit/, 'the code has 6 digits');
+  throws(()=>forgotPasswordReset('2C-0001',code,'abc','driver'), /6 na character/, 'the driver rules of a password (6 or more)');
+  throws(()=>forgotPasswordReset('2C-0001',code,'000000','driver'), /iba sa 000000/, 'never 000000');
+  const wrong=code==='000001'?'000002':'000001';
+  throws(()=>forgotPasswordReset('2C-0001',wrong,'Bagong#1','driver'), /Mali ang code\. 4 subok pa/, 'a wrong code says how many tries are left');
+  const pc=mp.rows[0].indexOf('PORTAL PASSWORD'), pwBefore=mp.rows[r1][pc];
+  let rr=forgotPasswordReset('2C-0001',' '+code+' ','Bagong#1','driver');
+  ok(rr.ok && rr.id==='2C-0001' && mp.rows[r1][pc]!==pwBefore && /^sha256\$/.test(mp.rows[r1][pc]), 'the right code saves the new password, scrambled: '+rr.message);
+  ok(loginUser('2C-0001','Bagong#1').token && portalSignIn('2C-0001','Bagong#1','driver').here===true, 'the driver logs in with it');
+  throws(()=>forgotPasswordReset('2C-0001',code,'Iba#2026','driver'), /expired/, 'a code works once');
+  ok(rows('BOARD LOG').some(r=>r.join('|').indexOf('PASSWORD RESET')>-1) && rows('BOARD LOG').some(r=>r.join('|').indexOf('PASSWORD CODE')>-1) && !rows('BOARD LOG').some(r=>r.join('|').indexOf(code)>-1),
+     'the board log has the code sent and the reset, never the code');
+  // five wrong tries end a code; expiry
+  clr(); forgotPassword('2C-0001','driver'); const c2=lastCode('juan.driver@example.com'), w2=c2==='111111'?'222222':'111111';
+  for(let i=0;i<4;i++) try{ forgotPasswordReset('2C-0001',w2,'Bagong#2','driver'); }catch(e){}
+  throws(()=>forgotPasswordReset('2C-0001',w2,'Bagong#2','driver'), /Humingi ng bagong code/, 'the fifth wrong code ends it');
+  throws(()=>forgotPasswordReset('2C-0001',c2,'Bagong#2','driver'), /expired/, 'and then the right one does not work either');
+  clr(); forgotPassword('2C-0001','driver'); const c3=lastCode('juan.driver@example.com');
+  const ok3=Object.keys(__cache).find(k=>/^2c_otp_driver_/.test(k) && !/_q$/.test(k)), o3=JSON.parse(__cache[ok3]); o3.exp=Date.now()-1; __cache[ok3]=JSON.stringify(o3);
+  throws(()=>forgotPasswordReset('2C-0001',c3,'Bagong#2','driver'), /expired/, 'a code older than 10 minutes is refused');
+  // five codes an hour
+  clr(); for(let i=0;i<5;i++){ forgotPassword('2C-0001','driver'); const q=Object.keys(__cache).find(k=>/_q$/.test(k)), o=JSON.parse(__cache[q]); o.last=0; __cache[q]=JSON.stringify(o); }
+  throws(()=>forgotPassword('2C-0001','driver'), /isang oras/, 'at most 5 codes an hour');
+  // no email
+  clr(); mp.rows[r1][ec]='';
+  throws(()=>forgotPassword('2C-0001','driver'), /Walang email/, 'a driver with no email is told to call the office');
+  mp.rows[r1][ec]='juan.driver@example.com';
+  // the driver's email typed on another app, office accounts
+  clr(); f=forgotPassword('juan.driver@example.com','board');
+  ok(f.sent && /^We sent/.test(f.message) && f.min===6, 'on the board, a driver\'s email finds the driver (in English)');
+  throws(()=>forgotPassword('hr1','board'), /admin site/, 'an office account is told to ask an Admin (its password is the admin site\'s)');
+  // a client (2C Shipper)
+  clr(); n0=__mail.length; f=forgotPassword('Cy.Client@example.com','shipper');
+  ok(f.sent && f.min===8 && __mail[__mail.length-1].to==='cy.client@example.com' && /^Your 2C code: \d{6}$/.test(__mail[__mail.length-1].subj) && /2C Shipper/.test(__mail[__mail.length-1].body), 'a client gets the code by email, in English, naming 2C Shipper');
+  throws(()=>forgotPasswordReset('cy.client@example.com',lastCode('cy.client@example.com'),'short','shipper'), /at least 8/, 'at least 8 characters for a client');
+  n0=__mail.length; rr=forgotPasswordReset('cy.client@example.com',lastCode('cy.client@example.com'),'Shipper#Reset96','shipper');
+  ok(rr.ok && rr.emailed && __mail.slice(n0).some(x=>/your password was changed/.test(x.subj)) && brokerSignIn('cy.client@example.com','Shipper#Reset96','shipper').kind==='CLIENT', 'the client signs in with the new password, and gets the email "your password was changed"');
+  throws(()=>brokerSignIn('cy.client@example.com','CyClient#2026','shipper'), /Wrong email or password/, 'the old password no longer works');
+  // a broker: a new 2C Broker password, the calculator is not written
+  const CIDB=Object.keys(__BOOKS).find(k=>{ try{ const sh=__BOOKS[k].getSheetByName('Portal Users'); return sh && sh.rows.some(r=>r[0]==='broker.f@example.com'); }catch(e){ return false; } }), KC={ on:CALC_ON, cid:__props.CALC_SHEET_ID };
+  Object.keys(__cache).forEach(k=>{ if(/^2c_calc/.test(k)) delete __cache[k]; }); CALC_ON=true; __props.CALC_SHEET_ID=CIDB; propsStale_(); calcMemo_=null;
+  clr(); f=forgotPassword('broker.f@example.com','broker');
+  const bRows=rows('BROKER PASSWORDS').length;
+  rr=forgotPasswordReset('broker.f@example.com',lastCode('broker.f@example.com'),'BrokerF#Reset96','broker');
+  ok(rr.ok && rows('BROKER PASSWORDS').length===bRows+1 && brokerSignIn('broker.f@example.com','BrokerF#Reset96','broker').kind==='BROKER', 'a broker gets a 2C Broker password and signs in with it');
+  throws(()=>brokerSignIn('broker.f@example.com','BrokerF#2026','broker'), /Wrong email or password/, 'its old password no longer works');
+  ok(rows('BROKER PASSWORDS').slice(-1)[0][7]==='' && __BOOKS[CIDB].getSheetByName('Portal Users').rows.find(r=>r[0]==='broker.f@example.com')[2]===calcHash_('CalcTemp#73','Zq7Lm2Pw9Xc4Vb1N'), 'the 2C calculator is not written');
+  BROKER_OWN_PASSWORD=false; clr();
+  throws(()=>forgotPassword('broker.f@example.com','broker'), /2C calculator portal/, 'BROKER_OWN_PASSWORD = false: a broker changes it in the calculator');
+  BROKER_OWN_PASSWORD=true;
+  // a user a broker added (PORTAL TEAM), and a first password ended by the code
+  clr(); ownSheet_(TEAM_SHEET, TEAM_HEADERS).appendRow(['amy.team@example.com','BROKER','BRK-F','SAMPLE BROKER F','Amy Team',calcHash_('TempTeam#1','tsalt96'),'tsalt96','Y','ACTIVE',new Date(),'test','']);
+  ok(brokerSignIn('amy.team@example.com','TempTeam#1','broker').change==='TEAM', 'a user a broker added, still on the temporary password');
+  forgotPassword('amy.team@example.com','broker'); rr=forgotPasswordReset('amy.team@example.com',lastCode('amy.team@example.com'),'AmyTeam#96','broker');
+  ok(rr.ok && !teamOf_('amy.team@example.com').mustChange && brokerSignIn('amy.team@example.com','AmyTeam#96','broker').ok, 'resets with the code, and that ends the temporary password: signed in');
+  ownSheet_(TEAM_SHEET, TEAM_HEADERS).getRange(teamOf_('amy.team@example.com').row, 9).setValue('REMOVED');
+  // the code is for the account it was sent to
+  clr(); forgotPassword('juan.driver@example.com','login'); const cj=lastCode('juan.driver@example.com');
+  throws(()=>forgotPasswordReset('cy.client@example.com',cj,'Shipper#Other1','shipper'), /expired/, 'a code works only for the account it was sent to');
+  // the pages
+  const lp=loginPage_(false), tp=trackPage_('','broker'), ix=fs.readFileSync('../app/Index.html','utf8'), bd=fs.readFileSync('../app/Board.html','utf8');
+  const body=forgotJs_.toString().replace(/^function forgotJs_\(\) \{\n/,'').replace(/\}$/,'');
+  ok(lp.indexOf('id="uFp"')>0 && lp.indexOf('window.fpOpen')>0 && tp.indexOf('id="bFp"')>0 && tp.indexOf('window.fpOpen')>0, '2C Portal and 2C Broker have the link and the pop-up');
+  ok(ix.indexOf(body)>0 && bd.indexOf(body)>0 && ix.indexOf('id="liFp"')>0 && bd.indexOf('id="liFp"')>0, 'the driver app and the board carry the same pop-up as Code.gs');
+  FORGOT_PW=false;
+  throws(()=>forgotPassword('2C-0001','driver'), /Hindi pa bukas/, 'FORGOT_PW = false: off');
+  ok(loginPage_(false).indexOf('id="uFp"')<0 && trackPage_('','broker').indexOf('id="bFp"')<0 && loginPage_(false).indexOf('window.fpOpen')<0, 'and the pages have no link');
+  FORGOT_PW=true;
+  CALC_ON=KC.on; __props.CALC_SHEET_ID=KC.cid; propsStale_(); calcMemo_=null;
+  mp.rows[r1][ec]=keepE; clr(); TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; BROKER_LOGIN=K.bl; BROKER_OWN_PASSWORD=K.own; PW_CHANGE_EMAIL=K.pwm; PORTAL_TEAM=K.team; __mailQuota=K.q;
+}
+console.log('— December 20: Truck assignment (the former Chassis screen) matches driver, tractor and chassis; the driver is written to TRUCK ASSIGN');
+{ const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), TA=tab('TRUCK ASSIGN'), keepTA=TA.rows.slice(), K=TRUCK_ASSIGN_ON_BOARD;
+  refreshMasterData();
+  const who=()=>{ const m=master_(); const o2={}; Object.keys(m.assign).forEach(k=>o2[m.assign[k].plate]=up_(m.assign[k].driver)); return o2; };
+  const w0=who();
+  let b=boardChassis(o.token);
+  ok(b.setDriver===true && b.drivers.length>=3 && b.drivers.some(d=>d.name==='MARIO REYES' && d.plate==='NCC 9012') && !b.drivers.some(d=>d.name==='ANA LOPEZ') && b.works.HUSTLING==='Hustling' && b.tractors.every(t=>'chassis' in t && t.work),
+     'the screen gets the active drivers of MANPOWER with their tractor (not the planner), Byahero / Hustling and the chassis of each tractor');
+  ok(boardChassis(hr.token).setDriver===false && boardChassis(hr.token).drivers.length===0, 'an account that may not dispatch gets no driver pick');
+  throws(()=>boardTruckDriverSave(hr.token,'NCC 9012','PEDRO SANTOS'),/cannot do this/,'and cannot set a driver');
+  throws(()=>boardTruckDriverSave(o.token,'ZZZ 0000','PEDRO SANTOS'),/not in the PLATE tab/,'an unknown tractor is refused');
+  throws(()=>boardTruckDriverSave(o.token,'NCC 9012','ANA LOPEZ'),/not an active driver/,'only an active driver of MANPOWER');
+  let n=TA.rows.length, r=boardTruckDriverSave(o.token,'NCC 9012','mario reyes');
+  ok(r.same && TA.rows.length===n, 'the driver it already has: nothing written → '+r.message);
+  r=boardTruckDriverSave(o.token,'NCC 9012','PEDRO SANTOS');
+  const last=TA.rows[TA.rows.length-1], w1=who();
+  ok(TA.rows.length===n+1 && last[1]==='PEDRO SANTOS' && last[2]==='NCC 9012' && last[3]==='ASSIGN' && /2C board/.test(last[4]) && last[0] instanceof Date,
+     'a new driver adds an ASSIGN row to TRUCK ASSIGN in its own columns: '+last.slice(1).join(' | '));
+  ok(w1['NCC 9012']==='PEDRO SANTOS' && !w1['NBB 5678'] && !Object.values(w1).includes('MARIO REYES') && /PEDRO SANTOS now drives NCC 9012/.test(r.message) && /MARIO REYES has no tractor now/.test(r.message) && /NBB 5678 has no driver now/.test(r.message),
+     'replayed, PEDRO SANTOS leaves NBB 5678 and MARIO REYES has no tractor: '+r.message);
+  ok(rows('BOARD LOG').some(v=>v[2]==='TRUCK DRIVER' && /NCC 9012/.test(v[3])), 'the board log has it');
+  r=boardTruckDriverSave(o.token,'NCC 9012','');
+  ok(TA.rows[TA.rows.length-1][3]==='REMOVE' && TA.rows[TA.rows.length-1][1]==='PEDRO SANTOS' && !who()['NCC 9012'] && /NCC 9012 has no driver now/.test(r.message), 'no driver: a REMOVE row with the driver it had');
+  ok(boardTruckDriverSave(o.token,'NCC 9012','').same, 'a tractor with no driver stays as it is');
+  TRUCK_ASSIGN_ON_BOARD=false;
+  throws(()=>boardTruckDriverSave(o.token,'NCC 9012','MARIO REYES'),/admin site/,'TRUCK_ASSIGN_ON_BOARD = false: the driver is set on the admin site only');
+  ok(boardChassis(o.token).setDriver===false, 'and the screen shows the driver without a pick');
+  TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
+  ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

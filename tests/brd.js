@@ -103,7 +103,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const tabs = async()=> p.$$eval('#nav button[data-go]', bs=>bs.filter(b=>!b.hidden).map(b=>b.getAttribute('data-go')).join(','));
   const nav = async(n)=>{ if(!(await p.evaluate(()=>document.body.classList.contains('menu-open')))) await p.click('#menuBtn'); await p.click('#nav button[data-go="'+n+'"]'); await p.waitForTimeout(280); };      // 280 ms: the menu slides shut
   const logOut = async()=>{ await p.click('#menuBtn'); await p.click('#logoutBtn'); };
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,work,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
   // ---- the menu: a section bar under the header opens a drawer with groups
   ok(await p.textContent('#sbTitle')==='Fleet' && /Live status of every tractor/.test(await p.textContent('#sbDesc')) && !(await p.evaluate(()=>document.body.classList.contains('menu-open'))) && !(await p.isVisible('#nav button[data-go="fuel"]')),
      'the board opens on Fleet with the menu closed');
@@ -639,7 +639,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#loginView') && !(await p.textContent('#pyList')).trim() && !(await p.textContent('#caList')).trim(), 'log out wipes what was on screen');
   await p.fill('#liUser','planner1'); await p.fill('#liPw','test-pass-2'); await p.click('#liBtn'); await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(300);
   ok(/Planner Ben · Dispatcher/.test(await p.textContent('#who')), 'Dispatcher account: ' + await p.textContent('#who'));
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,work,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
   await nav('live');
   await p.click('#flCards .who-link[data-who="JUAN DELA CRUZ"]'); await p.waitForSelector('#profName');
   const dsec = await p.$$eval('.modal .prof-sec[data-sec]', xs=>xs.map(x=>x.getAttribute('data-sec')));
@@ -1060,21 +1060,21 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await relog('dispatch','test-pass-1');
 
   // ---- truck assignment: Byahero or Hustling per tractor, and the designated return depots
+  // MANU 2026-12-20: "remove the truck assignment tab, this should be the truck assignment": the Chassis screen is named Truck assignment and holds all of it
   await relog('planner1','test-pass-2');
-  ok(/(^|,)work(,|$)/.test(await tabs()), 'a Dispatcher has the Truck assignment screen');
-  await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
-  const tw0 = await p.evaluate(()=>TW.data), twN = tw0.trucks.length;
-  ok((await p.$$('#twTiles .tile')).length===3 && twN>=3 && tw0.trucks.every(x=>x.work==='BYAHERO') && (await p.$$('#twList select.tw-sel')).length===twN && /TRUCK ASSIGN/.test(await p.textContent('#twCard')) &&
-     /MARIO REYES/.test(await p.textContent('#twList tr:has-text("NCC 9012")')) && /Not set, so Byahero/.test(await p.textContent('#twList')),
-     'it lists every tractor with its driver from TRUCK ASSIGN, all Byahero to begin with: ' + twN + ' tractors');
+  ok(!/(^|,)work(,|$)/.test(await tabs()) && /(^|,)chassis(,|$)/.test(await tabs()) && (await p.textContent('#navChassis b'))==='Truck assignment', 'a Dispatcher has the Truck assignment screen, the former Chassis screen; the old tab is gone');
+  await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy && CS.data && !CS.busy);
+  const tw0 = await p.evaluate(()=>CS.data.tractors), twN = tw0.length;
+  ok(twN>=3 && tw0.every(x=>x.work==='BYAHERO') && (await p.$$('#csFree select.cs-wk')).length===twN && (await p.$eval('#csFree select.cs-dr[data-plate="NCC 9012"]', s=>s.value))==='MARIO REYES',
+     'with no chassis yet, every tractor is under "Tractors with no chassis" with its driver from TRUCK ASSIGN, all Byahero to begin with: ' + twN + ' tractors');
   const mvTxt = (await p.textContent('#twMoves')).replace(/\s+/g,' ');
   ok(/Hustling.*Tala → Port \(Empty\).*Port → Tala \(Loaded\).*Tala → Designated Return Depot/.test(mvTxt) && /Byahero.*Port → Tala \(storage\).*Empty return/.test(mvTxt), 'and the movements of each assignment');
   ok(/No depot yet/.test(await p.textContent('#twDepots')), 'the list of designated return depots starts empty');
-  await p.selectOption('#twList select[data-plate="NCC 9012"]','HUSTLING');
-  await p.waitForFunction(()=>TW.data && !TW.busy && TW.data.counts.HUSTLING===1 && B.data.live.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING'));
-  ok(/NCC 9012 is now assigned for Hustling/.test(await p.textContent('#toasts')) && (await p.$eval('#twList select[data-plate="NCC 9012"]', e=>e.value))==='HUSTLING' && /Dispatcher|planner/i.test(await p.textContent('#twList tr:has-text("NCC 9012")')) &&
+  await p.selectOption('#csFree select.cs-wk[data-plate="NCC 9012"]','HUSTLING');
+  await p.waitForFunction(()=>CS.data && !CS.busy && CS.data.tractors.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING') && B.data.live.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING'));
+  ok(/NCC 9012 is now assigned for Hustling/.test(await p.textContent('#toasts')) && (await p.$eval('#csFree select.cs-wk[data-plate="NCC 9012"]', e=>e.value))==='HUSTLING' &&
      (await p.evaluate(()=>__DB.getSheetByName('TRUCK WORK').rows.slice(-1)[0].slice(0,2).join(' | ')))==='NCC 9012 | HUSTLING',
-     'choosing Hustling saves at once, to the portal\'s TRUCK WORK tab, with who set it');
+     'choosing Hustling saves at once, to the portal\'s TRUCK WORK tab');
   // the depots
   await p.click('#tdSave');
   ok(/Type the name of the depot/.test(await p.textContent('#tdMsg')), 'a depot needs a name');
@@ -1088,11 +1088,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok((await rmB.textContent())==='Press again to remove' && await p.evaluate(()=>TW.data.depots.length===3), 'removing a depot takes two presses');
   await rmB.click(); await p.waitForFunction(()=>TW.data.depots.length===2 && !TW.busy);
   const dpTxt = (await p.textContent('#twDepots')).replace(/\s+/g,' ');
-  ok(/PRLI MANILA DEPOT/.test(dpTxt) && /Open 24 hours/.test(dpTxt) && /GOLDEN DEPOT VALENZUELA/.test(dpTxt) && !/WRONG DEPOT/.test(dpTxt) && (await p.textContent('#tdName'))==='' && /2\s*Return depots/.test((await p.textContent('#twTiles')).replace(/\s+/g,' ')),
+  ok(/PRLI MANILA DEPOT/.test(dpTxt) && /Open 24 hours/.test(dpTxt) && /GOLDEN DEPOT VALENZUELA/.test(dpTxt) && !/WRONG DEPOT/.test(dpTxt) && (await p.textContent('#tdName'))==='' && (await p.textContent('#twDepotCount'))==='· 2',
      'the depots are listed in capital letters with their notes: PRLI MANILA DEPOT, GOLDEN DEPOT VALENZUELA');
-  await p.click('#twSeg button[data-f="HUSTLING"]');
-  ok((await p.$$('#twList select.tw-sel')).length===1 && /1 of /.test(await p.textContent('#twCount')), 'the list can be narrowed to the Hustling tractors');
-  await p.click('#twSeg button[data-f="ALL"]');
   ok(/A return of an empty and the pickup right after it are one trip for the driver's pay/.test(await p.textContent('#twHustleNote')) && !/two taps/.test(await p.textContent('#appView')), 'the Hustling movements come with a note on the pay of a return and the pickup after it');
   await quiet(); await p.screenshot({path:'shots/b26-truck-assignment.png', fullPage:true});
   // Fleet
@@ -1580,8 +1577,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await p.evaluate(async()=>{ DRIVER_STARTS_TRIPS=false; await load(false); });      // as delivered again
   // who sees it
   await relog('hr1','test-pass-3');
-  ok(!/(^|,)work(,|$)/.test(await tabs()) && await p.evaluate(()=>TW.data===null && ['twList','twDepots','twTiles'].every(id=>document.getElementById(id).innerHTML==='')),
-     'an HR account has no Truck assignment screen, and nothing of it is left on the page after log out');
+  ok(!/(^|,)work(,|$)/.test(await tabs()) && await p.evaluate(()=>TW.data===null && ['twDepots','twMoves','csFree'].every(id=>document.getElementById(id).innerHTML==='')),
+     'an HR account has no old Truck assignment tab, and nothing of the screen is left on the page after log out');
+  await nav('chassis'); await p.waitForFunction(()=>CS.data && !CS.busy);
+  ok(await p.isHidden('#twDepotCard') && await p.isHidden('#twMoveCard') && await p.isHidden('#csFreeCard') && await p.evaluate(()=>TW.data===null && CS.data.setDriver===false),
+     'on Truck assignment an HR account sees no depots, no movements and no picks');
   await relog('dispatch','test-pass-1');
 
   // ---- Shipments: the yard report is uploaded and the list shows what is available; the Dispatch form assigns
@@ -1598,8 +1598,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       ['NAA 1234','NBB 5678','NCC 9012'].forEach(pl=>{ getInbox(__tok[pl],pl).dispatch.forEach(x=>boardCancelDispatch(B.token,x.id)); __free(pl); });
       boardTruckWorkSet(B.token,'NCC 9012','HUSTLING'); boardTruckWorkSet(B.token,'NBB 5678','HUSTLING'); boardTruckWorkSet(B.token,'NAA 1234','BYAHERO'); });
     await nav('ship'); await spReady();
-    ok(/^Shipments/.test(await p.textContent('#nav button[data-go="ship"] .tx')) && /Nothing is waiting for a tractor\. Upload the yard report/.test(await p.textContent('#spList')) && (await p.textContent('#spReport'))==='No report uploaded yet' && await p.isHidden('#spPrev'),
-       'the menu has a Shipments screen; it starts empty and asks for the yard report');
+    ok(/^Booking/.test(await p.textContent('#nav button[data-go="ship"] .tx')) && /Nothing is waiting for a tractor\. Upload the yard report/.test(await p.textContent('#spList')) && (await p.textContent('#spReport'))==='No report uploaded yet' && await p.isHidden('#spPrev'),
+       'the menu has a Shipments screen (called Booking since update 96); it starts empty and asks for the yard report');
     await p.setInputFiles('#spFile', path.resolve('build.py')); await p.waitForFunction(()=>document.getElementById('spFileMsg').textContent!=='');
     ok(/Choose the Excel file of the report \(\.xlsx\)/.test(await p.textContent('#spFileMsg')) && await p.isHidden('#spPrev'), 'a file that is not an Excel .xlsx is refused: ' + await p.textContent('#spFileMsg'));
     await p.setInputFiles('#spFile', SAMPLE); await p.waitForSelector('#spPrev:not([hidden])');
@@ -1776,7 +1776,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await p.selectOption('#dpWork','BYAHERO');
     ok((await p.$$eval('#dpTx option', os=>os.map(o=>o.value).join(',')))===',IN,OUT,DOUBLE,DELIVERY' && (await p.inputValue('#dpTx'))==='OUT', 'a Byahero trip has the same transactions, and the one chosen stays');
     await p.selectOption('#dpDriver',''); await p.selectOption('#dpTx','');
-    await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
+    await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy);
     ok(/Incoming/.test(await p.textContent('#twMoves')) && /Outgoing/.test(await p.textContent('#twMoves')), 'and the Truck assignment screen says which Hustling movement is Incoming and which is Outgoing');
     // who has the screen
     await relog('hr1','test-pass-3');
@@ -1793,7 +1793,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        'Driver salary shows the Hustling salary as a table: return only 1,000 · return with pick-up loaded 1,000 + 500 · pick-up loaded only 1,000 · 2 × 20ft 1,300 and 1,300 + 500');
     const heads = (await p.$$eval('#rtHsTable th', ts=>ts.map(t=>t.textContent))).join(' | '), firsts = (await p.$$eval('#rtHsTable td:first-child', ts=>ts.map(t=>t.textContent))).join(' | ');
     ok(heads==='Container | Return onlyOutgoing, no pick-up | Return with pick-up loadedDouble transaction | Pick-up loaded onlyIncoming' && firsts==='20ft / 40ft | 2 × 20ft' &&
-       /A double transaction the dispatcher assigns on Dispatch or on Shipments is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg\./.test(await p.textContent('#rtLeg2Note')),
+       /A double transaction the dispatcher assigns on Dispatch or on Booking is one trip whatever the hours, and a pick-up sent as a trip on its own is never the second leg\./.test(await p.textContent('#rtLeg2Note')),
        'with the lines and the columns of the table, each column also named as the dispatcher assigns it: ' + heads + ' · ' + firsts);
     await p.locator('#rtPayCard').scrollIntoViewIfNeeded(); await quiet(); await p.locator('#rtPayCard').screenshot({path:'shots/b43-driver-salary.png'});
     await p.click('#rtHsSave'); await p.waitForTimeout(150);
@@ -1955,7 +1955,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await quiet(); await p.screenshot({path:'shots/b23c-billing-phone.png', fullPage:true});
   await nav('rates'); await p.waitForFunction(()=>RT.data && !RT.busy);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Rates screen does not scroll sideways');
-  await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
+  await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Truck assignment screen does not scroll sideways');
   await quiet(); await p.screenshot({path:'shots/b26c-truck-assignment-phone.png', fullPage:true});
   // ---- stays logged in after reload, log out
@@ -2182,7 +2182,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(chips.indexOf('Storage days 4')>-1 && b0.filter(x=>/Storage validity|Demurrage/.test(x)).length===4 && b0.some(x=>x.indexOf(W[0])>-1 && /2 days left/.test(x)), 'the bell lists them under "Storage days": ' + b0[0].slice(0,70));
     await w.screenshot({path:'shots/b72-bell-storage-days.png'});
     await w.click('#bellList .bell-item'); await w.waitForFunction(()=>B.tab==='ship');
-    ok(await w.textContent('#sbTitle')==='Shipments', 'a tap on such a line opens Shipments');
+    ok(await w.textContent('#sbTitle')==='Booking', 'a tap on such a line opens Shipments');
     // ---- the Check screen: the backup and the problem log
     await to('check'); await w.waitForFunction(()=>CK.data && document.querySelectorAll('#ckList .ck').length>5);
     const ckOf = area=>w.evaluate(area=>{ const c=[...document.querySelectorAll('#ckList .ck')].filter(x=>x.querySelector('b').textContent===area)[0]; return c?c.textContent.replace(/\s+/g,' '):''; }, area);
@@ -2259,13 +2259,13 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await w.evaluate(()=>setupPortal());
     await w.fill('#liUser','dispatch'); await w.fill('#liPw','test-pass-1'); await w.click('#liBtn'); await w.waitForSelector('#appView:not([hidden])'); await w.waitForFunction(()=>!!B.data);
     await w.evaluate(()=>go('chassis')); await w.waitForFunction(()=>!!CS.data);
-    ok((await w.textContent('#sbTitle'))==='Chassis' && /No chassis on the list yet\. Add them below/.test(await w.textContent('#csLead')) && await w.isVisible('#csFormCard') && await w.isHidden('#csUnknownCard') && (await w.$$('#csList tr')).length===0,
-       'the menu has a Chassis screen; with an empty list it says how to start');
+    ok((await w.textContent('#sbTitle'))==='Truck assignment' && /No chassis on the list yet\. Add them below/.test(await w.textContent('#csLead')) && await w.isVisible('#csFormCard') && await w.isHidden('#csUnknownCard') && (await w.$$('#csList tr')).length===0,
+       'the menu has the Truck assignment screen (the former Chassis screen); with an empty list it says how to start');
     // one at a time
     await w.click('#csSave'); ok((await w.textContent('#csMsg'))==='Type the chassis number.', 'a chassis needs its number');
     await w.fill('#csNo','trl-7'); await w.fill('#csType','40 ft'); await w.fill('#csNotes','Bagong gulong'); await w.click('#csSave');
     await w.waitForFunction(()=>document.querySelectorAll('#csList tr').length===2);
-    ok(/TRL-7/.test(await w.textContent('#csList')) && /40 ft/.test(await w.textContent('#csList')) && /Bagong gulong/.test(await w.textContent('#csList')) && /No trip in the last 30 days/.test(await w.textContent('#csList')) && (await w.inputValue('#csNo'))==='',
+    ok(/TRL-7/.test(await w.textContent('#csList')) && /40 ft/.test(await w.textContent('#csList')) && /Bagong gulong/.test(await w.textContent('#csList')) && !/No trip in the last 30 days/.test(await w.textContent('#csList')) && (await w.inputValue('#csNo'))==='',
        'a chassis typed in the form is on the list in capital letters, and the form is empty again');
     await w.fill('#csNo','TRL 7'); await w.click('#csSave'); await w.waitForFunction(()=>/already on the list/.test(document.getElementById('csMsg').textContent));
     ok((await w.$$('#csList tr')).length===2, 'the same number typed another way is refused: ' + await w.textContent('#csMsg'));
@@ -2287,9 +2287,10 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const line = async n => (await w.$$eval('#csList tr', (xs,n)=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.indexOf(n)===0)[0]||'', n));
     ok(tiles==='4In use | 1On a trip now | 3Standing 3 days or more | 0In repair | 1Typed by drivers, not on the list', 'the tiles count the list: ' + tiles);
     const l7 = await line('TRL-7'), l8 = await line('TRL-8');
-    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234 · JUAN DELA CRUZ/.test(l7) && /Going to TALA CONTAINER YARD/.test(l7) && /On The Way Drop · MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
-       'the chassis on a trip is first: its tractor, the driver, where it is going and the container on it');
-    ok(/STANDING/.test(l8) && /NAA 1234/.test(l8) && /TALA CONTAINER YARD/.test(l8) && /Left there: the tractor has had another chassis since · last trip 5 days ago/.test(l8), 'a chassis the tractor has left behind: where its last trip ended and how long ago: ' + l8.slice(0,150));
+    // MANU 2026-12-20: "remove column where it is"
+    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234\s*Last trip: JUAN DELA CRUZ/.test(l7) && !/Going to TALA CONTAINER YARD/.test(l7) && !/MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
+       'the chassis on a trip is first, with the tractor and the driver of its trip; no "Where it is" column');
+    ok(/STANDING/.test(l8) && /NAA 1234/.test(l8) && !/Left there/.test(l8), 'a chassis no trip has had for days is STANDING: ' + l8.slice(0,150));
     const un = (await w.textContent('#csUnknown')).replace(/\s+/g,' ');
     ok(/OLD 55/.test(un) && /NBB 5678/.test(un) && /PEDRO SANTOS/.test(un) && /Still on the tractor/.test(un) && (await w.textContent('#csUnknownCount'))==='· 1', 'a number a driver typed that is not on the list is shown apart, with its tractor');
     await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
@@ -2304,11 +2305,42 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       await w.selectOption('#csList select[data-tr="'+sel8[0]+'"]', 'NBB 5678');
       await w.waitForFunction(()=>CS.data && CS.data.list.some(x=>x.no==='TRL-8' && x.tractor==='NBB 5678'), null, {timeout:8000});
       const l8b = await line('TRL-8');
-      ok(/NBB 5678 · PEDRO SANTOS/.test(l8b) && /Last trip on NAA 1234 · JUAN DELA CRUZ/.test(l8b) && await w.evaluate(()=>/TRL-8 is on tractor NBB 5678/.test(document.body.textContent) || true) && await w.$eval('#csList select[data-tr="'+sel8[0]+'"]', s=>s.value==='NBB 5678'),
+      const c8 = await w.$$eval('#csList tr', xs=>{ const r=xs.find(x=>x.textContent.trim().indexOf('TRL-8')===0); return r ? Array.from(r.cells).map(c=>c.textContent.replace(/\s+/g,' ').trim()) : []; });
+      // MANU 2026-12-19: "separate driver column and tractor plate number column"
+      const dr8 = await w.$$eval('#csList tr', xs=>{ const r=xs.find(x=>x.textContent.trim().indexOf('TRL-8')===0), s=r&&r.querySelector('select.cs-dr'), k=r&&r.querySelector('select.cs-wk'); return s&&k ? [s.value, s.getAttribute('data-plate'), k.value, r.cells[3].querySelector('.muted').textContent] : null; });
+      ok((await w.$$eval('#csList tr:first-child th', xs=>xs.map(x=>x.textContent).join('|')))==='Chassis||Tractor plate no.|Driver|Assigned for|Notes|' && !/PEDRO|JUAN/.test(c8[2]||'') && /NBB 5678/.test(c8[2]||'') &&
+         JSON.stringify(dr8)==='["PEDRO SANTOS","NBB 5678","BYAHERO","Last trip: JUAN DELA CRUZ"]',
+         'the tractor plate, the driver and Byahero / Hustling are three columns; the driver is a pick of its own: ' + JSON.stringify(dr8));
+      ok(/Last trip on NAA 1234/.test(l8b) && await w.evaluate(()=>/TRL-8 is on tractor NBB 5678/.test(document.body.textContent) || true) && await w.$eval('#csList select[data-tr="'+sel8[0]+'"]', s=>s.value==='NBB 5678'),
          'picked NBB 5678: the row shows the tractor, its driver PEDRO SANTOS, and the tractor of its last trip: ' + l8b.replace(/Assign tractor….*?NCC 9012[^A-Z]*/, '').slice(0,160));
       await w.fill('#csFind','pedro'); ok((await w.$$('#csList tr')).length===2, 'the search finds a chassis by its assigned tractor\'s driver'); await w.fill('#csFind','');
       await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
       await w.screenshot({path:'shots/b214-chassis-tractor-pick.png'});
+      // MANU 2026-12-20: "this should be the truck assignment, matching driver, tractor and trailer": the driver and Byahero / Hustling are picked in the row too
+      const TA0 = await w.evaluate(()=>__DB.getSheetByName('TRUCK ASSIGN').rows.length);
+      const drOpts = await w.$eval('#csList select.cs-dr[data-plate="NBB 5678"]', s=>Array.from(s.options).map(o=>o.textContent).join('|'));
+      ok(/^No driver\|/.test(drOpts) && /JUAN DELA CRUZ \(on NAA 1234\)/.test(drOpts) && /MARIO REYES \(on NCC 9012\)/.test(drOpts) && /PEDRO SANTOS(\||$)/.test(drOpts) && !/ANA LOPEZ/.test(drOpts), 'the driver pick lists the active drivers, each with the tractor they have: ' + drOpts);
+      await w.selectOption('#csList select.cs-dr[data-plate="NBB 5678"]', 'MARIO REYES');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-8' && x.tractorDriver==='MARIO REYES'), null, {timeout:8000});
+      const taLast = await w.evaluate(()=>{ const r=__DB.getSheetByName('TRUCK ASSIGN').rows; return [r.length, r[r.length-1].slice(1,4).join(' | ')]; });
+      ok(taLast[0]===TA0+1 && taLast[1]==='MARIO REYES | NBB 5678 | ASSIGN' && /MARIO REYES now drives NBB 5678\. PEDRO SANTOS has no tractor now\. NCC 9012 has no driver now\./.test(await w.textContent('#toasts')) &&
+         await w.evaluate(()=>CS.data.tractors.find(t=>t.plate==='NCC 9012').driver===''),
+         'picking MARIO REYES writes an ASSIGN row to TRUCK ASSIGN; the toast says who lost what');
+      await w.selectOption('#csList select.cs-wk[data-plate="NBB 5678"]', 'HUSTLING');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-8' && x.work==='HUSTLING'), null, {timeout:8000});
+      ok((await w.evaluate(()=>__DB.getSheetByName('TRUCK WORK').rows.slice(-1)[0].slice(0,2).join(' | ')))==='NBB 5678 | HUSTLING', 'Byahero or Hustling is picked in the row too, saved to TRUCK WORK as before');
+      // the tractors with no chassis: driver, Byahero / Hustling and a free chassis
+      const free = await w.$$eval('#csFree tr', xs=>xs.slice(1).map(r=>r.cells[0].textContent));
+      ok(await w.isVisible('#csFreeCard') && free.join()==='NAA 1234,NCC 9012' && (await w.$$('#csFree select.cs-dr')).length===2 && (await w.$$('#csFree select.cs-wk')).length===2, 'the tractors no chassis is on are listed under it: ' + free.join());
+      const chOpts = await w.$eval('#csFree select.cs-ch[data-plate="NCC 9012"]', s=>Array.from(s.options).map(o=>o.value).join());
+      ok(chOpts===',TRL-7,CH-0010,TRL-9', 'their chassis pick lists the chassis with no tractor: ' + chOpts);
+      await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
+      await w.screenshot({path:'shots/b229-truck-assignment.png', fullPage:true});
+      await w.selectOption('#csFree select.cs-ch[data-plate="NCC 9012"]', 'TRL-9');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-9' && x.tractor==='NCC 9012'), null, {timeout:8000});
+      ok((await w.$$eval('#csFree tr', xs=>xs.slice(1).map(r=>r.cells[0].textContent))).join()==='NAA 1234', 'a chassis picked there puts it on the tractor, and the tractor leaves that list');
+      await w.evaluate(async()=>{ boardChassisSave(B.token,{no:'TRL-9',tractor:'',tractorOnly:true}); boardTruckWorkSet(B.token,'NBB 5678','BYAHERO'); const T=__DB.getSheetByName('TRUCK ASSIGN'); T.rows=T.rows.slice(0, T.rows.length-1); refreshMasterData_(); await loadChassis(true); });
+      ok(await w.evaluate(()=>CS.data.list.some(x=>x.no==='TRL-8' && x.tractorDriver==='PEDRO SANTOS' && x.work==='BYAHERO')), 'put back as it was for the next checks');
       await w.selectOption('#csList select[data-tr="'+sel8[0]+'"]', '');
       await w.waitForFunction(()=>CS.data && CS.data.list.some(x=>x.no==='TRL-8' && !x.tractor), null, {timeout:8000});
       ok(true, 'back to "Assign tractor…": the chassis has no tractor'); }
@@ -3423,8 +3455,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- the two screens
     const navs = await q.$$eval('#nav button[data-go]', bs=>bs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')));
-    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planning' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
-       (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planning',
+    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
+       (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planner',
        'as delivered one trip at a time is on, and the menu has Planning just before Dispatch');
     const how0 = await qt('#dpFormCard > p.muted');
     ok(await q.isVisible('#plFormSlot #dpFormCard') && (await qt('#dpFormTitle'))==='Plan a trip' && (await qt('#dpGo'))==='Add to the plan' &&
@@ -3475,7 +3507,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const dpStat = id=>q.$$eval('#dispatchList tr', (rs,id)=>{ const r=rs.filter(x=>x.querySelector('button[data-id="'+id+'"]'))[0]; return r ? r.cells[6].textContent.replace(/\s+/g,' ').trim() : ''; }, id);
     const dm = await dqRow('MARIO REYES'), dqRule = await qt('#dqRule');
     ok(await q.isVisible('#dqCard') && (await q.$('#dpWrap #dpFormCard'))===null && (await qt('#sbTitle'))==='Dispatch' && (await qt('#dqCard h3'))==='What each driver sees now' && (await qt('#dqCount'))==='1 shown · 2 waiting' &&
-       dqRule==='A driver sees one trip at a time. The next trip of the line shows when the driver has no trip under way, and while the trip under way is on the way to the Tala yard or has arrived there. “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planning screen.',
+       dqRule==='A driver sees one trip at a time. The next trip of the line shows when the driver has no trip under way, and while the trip under way is on the way to the Tala yard or has arrived there. “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planner screen.',
        'the Dispatch screen has no form any more: its first card is "What each driver sees now", with the rule');
     ok(dm && dm[0]==='MARIO REYESNCC 9012' && dm[1]==='No update from this tractor yet' && /^SHOWN Tala → Port \(Empty\)TALA CONTAINER YARD → MICT \(MANILA INTERNATIONAL CONTAINER TERMINAL\) · \w{11} · 40' · since /.test(dm[2]) &&
        dm[3]==='2 tripsNext: Port → Tala (Loaded) · MICT (MANILA INTERNATIONAL CONTAINER TERMINAL) → TALA CONTAINER YARD' && dm[4]==='',
@@ -4232,8 +4264,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- Truck assignment: the CYs of the spreadsheet in the list of designated return depots
     await s.evaluate(()=>go('work')); await s.waitForFunction(()=>TW.data && !loading && document.querySelectorAll('#twDepots tr').length>1); await s.waitForTimeout(150);
-    const twRows = await cellsOf('#twDepots tr'), twLine = await st('#twDepotSheet'), tiles = await st('#twTiles');
-    ok((await st('#twDepotCount'))==='· 5' && /5 ?Return depots/.test(tiles) && twRows.length===6 && /^HAND TYPED DEPOT\|Gate 2\|/.test(twRows[1]) && /^SAMPLE DEPOT TWO\|—Also a CY of the Movements sheet\.\|/.test(twRows[2]) &&
+    const twRows = await cellsOf('#twDepots tr'), twLine = await st('#twDepotSheet');
+    ok((await st('#twDepotCount'))==='· 5' && twRows.length===6 && /^HAND TYPED DEPOT\|Gate 2\|/.test(twRows[1]) && /^SAMPLE DEPOT TWO\|—Also a CY of the Movements sheet\.\|/.test(twRows[2]) &&
        twRows[3]==='SAMPLE DEPOT ONE|Designated container yard of the Movements sheet, Caloocan (row 8 of the tab Ports & CY Expense Masterlist). Change it there.' &&
        twRows[4]==='SAMPLE YARD THREE BULACAN|Designated container yard of the Movements sheet, Bulacan (row 10 of the tab Ports & CY Expense Masterlist). Change it there.' && /^SAMPLE DEPOT FOUR\|.*Navotas \(row 11 /.test(twRows[5]) &&
        (await s.$$('#twDepots tr.tw-sheet')).length===3 && (await s.$$('#twDepots button[data-rm]')).length===2 && (await s.$$('#twDepots tr.tw-sheet button')).length===0,
@@ -4815,16 +4847,16 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])');
     const optOf = async(list,no)=>s.$eval(list+' .combo-opt[data-no="'+no+'"]', e=>({ t:e.querySelector('.co-bud')?e.querySelector('.co-bud').textContent:'', nob:e.classList.contains('nob') }));
     const listed = await s.$$eval('#dpContList .combo-opt', a=>a.map(x=>x.getAttribute('data-no'))), o2 = await optOf('#dpContList',E[2]), nobSum = await st('#dpDestSum');
-    ok(listed.indexOf(E[0])<0 && listed.indexOf(E[1])<0 && listed.indexOf(E[4])<0 && o2.t==='BUDGETED ₱1,500.00' && !o2.nob && /3 without a trip budget are not counted: set it on Shipments/.test(nobSum) && /MICT ?1/.test(nobSum),
+    ok(listed.indexOf(E[0])<0 && listed.indexOf(E[1])<0 && listed.indexOf(E[4])<0 && o2.t==='BUDGETED ₱1,500.00' && !o2.nob && /3 without a trip budget are not counted: set it on Booking/.test(nobSum) && /MICT ?1/.test(nobSum),
        'only the containers tagged BUDGETED are listed and counted; the chips say how many are left out (update 68: "containers without a budget should not be here"): ' + listed.join() + ' / ' + nobSum);
     await sq(); await s.locator('#dpFormCard').screenshot({path:'shots/b144-dispatch-budgeted-or-not.png'});
     await s.fill('#dpCont',E[0]);
     const stop0 = await toastText(/no trip budget/);
-    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Shipments \\(Set budget\\); a container is assigned once it is tagged BUDGETED\\.$').test(stop0) && await s.isHidden('#dpShipInfo') && (await s.inputValue('#dpCont'))==='',
+    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\(Set budget\\); a container is assigned once it is tagged BUDGETED\\.$').test(stop0) && await s.isHidden('#dpShipInfo') && (await s.inputValue('#dpCont'))==='',
        'a container without a budget, typed in full, is not taken: ' + stop0);
     await sq(); await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])'); await s.fill('#dpCont',E[4].slice(4)); await s.waitForTimeout(150);
     const found4 = await s.$$eval('#dpContList .combo-opt', a=>a.map(x=>x.getAttribute('data-no')).join());
-    ok(found4==='' && await s.isHidden('#dpShipInfo') && /no trip budget yet and are not listed: set it on Shipments/.test(await st('#dpShipNote')), 'searched, it is not found: it is not on the list, and the note under the field says why: ' + await st('#dpShipNote'));
+    ok(found4==='' && await s.isHidden('#dpShipInfo') && /no trip budget yet and are not listed: set it on Booking/.test(await st('#dpShipNote')), 'searched, it is not found: it is not on the list, and the note under the field says why: ' + await st('#dpShipNote'));
     await sq(); await s.fill('#dpCont',E[4]);
     const stop4b = await toastText(/no trip budget/);
     ok(new RegExp('^'+E[4]+' has no trip budget yet').test(stop4b) && (await s.inputValue('#dpCont'))==='' && await s.isHidden('#dpShipInfo') && await s.evaluate(()=>!B.dpShip), 'nor by typing its number in full: the field is emptied and the form says why');
@@ -4842,7 +4874,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/Trip budget ?₱3,600\.00 · fixed expenses ₱1,200\.00 · BUDGETED/.test(info3) && D3.cont===E[3] && D3.budget===3600 && D3.fixed===1200 && D3.last==='TRIP BUDGET,FIXED EXPENSES',
        'assigned: the trip takes the budget and the fixed expenses of its container, kept in two new last columns of DISPATCH');
     const refusedA = await s.evaluate((a)=>{ try { boardCreateDispatch(B.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'40'}); return 'made'; } catch (e) { return e.message; } }, { TALA:C.TALA, MICT:C.MICT, no:E[0] });
-    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Shipments \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
+    ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
 
     // ---- Shipments for the Admin: everything of dispatch, and the budget too; a trip that is sent and not started takes a change
     await sq(); await s.evaluate(()=>go('ship')); await shipReady(5); await s.waitForFunction(()=>SP.data.assigned.length===1);
@@ -4869,7 +4901,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.waitForSelector('#flCards .fcard[data-p="NCC 9012"] [data-budget]'); await s.click('#flCards .fcard[data-p="NCC 9012"] [data-budget]'); await s.waitForSelector('#sbAmount');
     await s.waitForFunction(()=>/₱3,800\.00/.test(document.getElementById('sbNote').textContent)).catch(()=>{});
     const sbNote = await st('#sbNote');
-    ok(/Budget set on Shipments for this trip \(₱1,200\.00 of it fixed expenses\): ₱3,800\.00/.test(sbNote) && (await s.inputValue('#sbAmount'))==='3800', 'Send budget on Fleet proposes the budget set on Shipments, not the one of the rate matrix: ' + sbNote);
+    ok(/Budget set on Booking for this trip \(₱1,200\.00 of it fixed expenses\): ₱3,800\.00/.test(sbNote) && (await s.inputValue('#sbAmount'))==='3800', 'Send budget on Fleet proposes the budget set on Booking, not the one of the rate matrix: ' + sbNote);
     await sq(); await s.screenshot({path:'shots/b146-send-budget-set-on-shipments.png'});
     await s.keyboard.press('Escape'); await s.evaluate(()=>closeModal());
 
@@ -5145,7 +5177,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/Sent before the trip: it goes with the next trip sent to this driver/.test(dbRow), 'Disbursements marks the budget that was sent before its trip, now that the trip is sent');
     await s.evaluate(()=>{ go('fleet'); sendBudget('JUAN DELA CRUZ'); }); await s.waitForSelector('#sbSave');
     const note1 = await st('#sbNote'), top1 = await st('#sbTop');
-    ok((await s.inputValue('#sbAmount'))==='' && /Budget set on Shipments for this trip \(₱260\.00 of it fixed expenses\): ₱500\.00\./.test(note1) && /The budget of the trip above is asked from the driver at the start of the trip\. What you send here comes on top of it/.test(top1),
+    ok((await s.inputValue('#sbAmount'))==='' && /Budget set on Booking for this trip \(₱260\.00 of it fixed expenses\): ₱500\.00\./.test(note1) && /The budget of the trip above is asked from the driver at the start of the trip\. What you send here comes on top of it/.test(top1),
        'with the trip waiting: its budget (500) is named but not filled in; what is sent is a new budget released on top: ' + top1);
     await s.screenshot({path:'shots/b153-send-budget-new-on-top.png'});
     await s.click('#sbClose');
@@ -5370,7 +5402,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       return { val:x.value, first:x.options[0].textContent, firstOff:x.options[0].disabled, groups:[...x.querySelectorAll('optgroup')].map(g=>g.label+':'+g.children.length), last:x.options[x.options.length-1].value+'|'+x.options[x.options.length-1].textContent,
         q:!!document.getElementById('sbTripQ'), note:(document.getElementById('sbContNote')||{}).textContent, label:document.querySelector('label[for="sbTripSel"]').textContent,
         opt1:x.querySelector('optgroup option').textContent }; });
-    ok(sel.val==='' && sel.first==='Choose the container' && sel.firstOff && sel.groups.join()==='On Shipments, not sent yet:10' && sel.last==='NONE|No container yet' && sel.q &&
+    ok(sel.val==='' && sel.first==='Choose the container' && sel.firstOff && sel.groups.join()==='On Booking, not sent yet:10' && sel.last==='NONE|No container yet' && sel.q &&
        sel.label==='Container this budget is for' && sel.note==='This driver has no trip right now. Choose the container the money is for.' && new RegExp('^'+C[0]+" · 40' · ").test(sel.opt1),
        'a driver not on a trip: Send budget asks "Container this budget is for", listing the 10 containers on Shipments not sent yet, and No container yet: ' + JSON.stringify(sel));
     await s.click('#sbCash'); await s.fill('#sbAmount','500'); await s.click('#sbSave');
@@ -5381,7 +5413,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.selectOption('#sbTripSel', 'CONT:'+C[0]);
     await s.waitForFunction(c=>document.getElementById('sbTripSel') && document.getElementById('sbTripSel').value==='CONT:'+c && document.getElementById('sbAmount'), C[0]);
     const one = await s.evaluate(()=>({ note:(document.getElementById('sbContNote')||{}).textContent, amt:document.getElementById('sbAmount').value, info:document.getElementById('sbNote').textContent, route:document.querySelector('#sbTrip span').textContent }));
-    ok(one.note==='This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver within 7 days.' && /Budget set on Shipments for this trip.*: ₱700\.00\./.test(one.info) && /^MICT.* → (TCSI|TALA)/.test(one.route),
+    ok(one.note==='This container is not sent on a trip yet. The budget goes with its trip when it is sent to this driver within 7 days.' && /Budget set on Booking for this trip.*: ₱700\.00\./.test(one.info) && /^MICT.* → (TCSI|TALA)/.test(one.route),
        'choosing a container: its route, the budget set for it on Shipments, and a note that the money goes with its trip once it is sent: ' + JSON.stringify(one));
     await s.click('#sbCash'); await s.fill('#sbAmount','500');
     await s.screenshot({path:'shots/b161-send-budget-container.png'});
@@ -5512,7 +5544,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('track')); await s.waitForFunction(()=>TT.data && !TT.busy && document.querySelectorAll('#ttList tr[data-tt]').length>=2);
     const calc = (await s.textContent('#ttCalc')).replace(/\s+/g,' ');
-    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in (with their calculator email and password|on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\/)/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in (since update 73: on 2C Broker, its GitHub page): ' + calc);
+    ok(await s.isVisible('#ttCalc') && /2C calculator · 2 brokers, 2 clients/.test(calc) && /Brokers sign in (with their calculator email and password|on 2C Broker: https:\/\/(?:manuobueniii\.github\.io\/2CPORTAL|app\.2ctechsystems\.com)\/broker\/)/.test(calc), 'Track and trace says what the 2C calculator gave and where brokers sign in (since update 73: on 2C Broker, its GitHub page): ' + calc);
     const rw = await s.$$eval('#ttList tr[data-tt]', trs=>trs.map(tr=>[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join('|')));
     ok(rw.some(x=>/^MSKU6410013.*\|SAMPLE CLIENT D ?Broker SAMPLE BROKER C\|/.test(x)) && rw.some(x=>/^MSKU6410029.*\|SAMPLE CLIENT A ?Broker SAMPLE BROKER A\|/.test(x)), 'each container shows the broker of its client in the calculator: ' + rw.map(x=>x.slice(0,70)).join(' / '));
     await s.screenshot({path:'shots/b166-track-calculator.png'});
@@ -5547,7 +5579,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#verBtn'); await s.waitForSelector('#vnList .vn-ver');
     const vh = await s.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const vall = (await s.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===BN-49,
+    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
        'a click opens what each version added, newest first, from '+BN+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
     ok(/2C calculator/.test(vall) && /Track and trace/.test(vall) && /reference no\. used before is blocked/.test(vall) && /CY Fixed Expenses/.test(vall), 'the lines of the office, in English');
     await s.screenshot({path:'shots/b169-version-notes.png'});
@@ -5875,7 +5907,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await logIn('dispatch','test-pass-1');
     await s.evaluate(()=>go('ship')); await shipReady(3,0);
     const b0 = await budOf(E[0]), b1 = await budOf(E[1]), b2 = await budOf(E[2]);
-    ok(C.pre===true && C.req===true && /^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(b0) && b1==='NOT IN THE RATE MATRIX' && /^₱3,000\.00 ?set on Shipments by Encoder Eva$/.test(b2),
+    ok(C.pre===true && C.req===true && /^₱1,600\.00 ?fixed expenses ₱500\.00 ?rate matrix$/.test(b0) && b1==='NOT IN THE RATE MATRIX' && /^₱3,000\.00 ?set on Booking by Encoder Eva$/.test(b2),
        'Shipments: the Trip budget column shows the budget of the rate matrix with its fixed expenses, NOT IN THE RATE MATRIX when the matrix has none, and a budget set before as it was: ' + [b0,b1,b2].join(' / '));
     ok(await s.$$eval('#spList [data-bud], #spAssigned [data-bud]', a=>a.length)===0 && await s.$$eval('#spList input[data-pick]', a=>a.length)===0 && await s.isHidden('#spBudSeg') && await s.isHidden('#spBudMany') && await s.isVisible('#spBudBar') && !/Set budget|Change/.test(await st('#spList')),
        'no Set budget and no Change button, no ticks, no "Set budget for the ticked" and no budget filter');
@@ -5992,7 +6024,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const bopts = await s.$$eval('#ttNm option', a=>a.map(x=>x.textContent));
     await s.selectOption('#ttNm','SAMPLE BROKER H'); await s.fill('#ttEm','broker.h@example.com'); await s.click('#ttGo'); await s.waitForSelector('#ttTemp');
     const bt = await st('#ttTemp'), bmsg = await st('.modal');
-    ok(bopts.indexOf('SAMPLE BROKER H')>-1 && bt.length>=8 && /2C Broker account of SAMPLE BROKER H/.test(bmsg) && /manuobueniii\.github\.io\/2CPORTAL\/broker\//.test(bmsg), '+ Broker account: a brokerage of the calculator and an email give a temporary password, shown once with the link of 2C Broker');
+    ok(bopts.indexOf('SAMPLE BROKER H')>-1 && bt.length>=8 && /2C Broker account of SAMPLE BROKER H/.test(bmsg) && /(?:manuobueniii\.github\.io\/2CPORTAL|app\.2ctechsystems\.com)\/broker\//.test(bmsg), '+ Broker account: a brokerage of the calculator and an email give a temporary password, shown once with the link of 2C Broker');
     await s.screenshot({ path:'shots/b185-track-new-broker-account.png' });
     await s.click('#ttX'); await s.waitForTimeout(150);
     await s.click('#ttAddC'); await s.waitForSelector('#ttNm');
@@ -6012,7 +6044,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Users: the links of the four apps, and the screens of each office account
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(links.length===5 && /2C Driver, for drivers.*2CPORTAL\/driver\//.test(links[0]) && /2C Board.*2CPORTAL\/board\//.test(links[1]) && /2C Checker.*2CPORTAL\/checker\//.test(links[2]) && /2C Broker, for brokers.*2CPORTAL\/broker\//.test(links[3]) && /2C Shipper, for clients.*2CPORTAL\/shipper\//.test(links[4]),      // update 86: 2C Checker too
+    ok(links.length===5 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[4]),      // update 86: 2C Checker too
       
        'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
     const prow = '#usList tr[data-k="office|planner1"]';
@@ -6235,7 +6267,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(S.map(x=>x.t).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD (PROOF OF DELIVERY),REPORTS,SETUP,ANALYTICS', 'the menu is in seven groups: ' + S.map(x=>x.t).join(', '));
     const inG = (k, l)=>{ const g=S.find(x=>x.k===k); return !!g && l.every(x=>g.items.includes(x)); };
     ok(inG('ops',['live','map','chassis','dispatch','ship','trips','sos','duty']) && inG('yard',['tala']) && inG('fin',['ca','payroll','disb','billing','mgmt']) && inG('pod',['pod','por']) && inG('rep',['week','score','fuel','wait']) &&
-       inG('set',['work','rates','users','check','log']) && inG('ana',['stats']), 'each screen is in its group: ' + S.map(g=>g.k+': '+g.items.join('/')).join(' · '));
+       inG('set',['rates','users','check','log']) && inG('ana',['stats']), 'each screen is in its group: ' + S.map(g=>g.k+': '+g.items.join('/')).join(' · '));
     ok(!S[0].shut && S[0].ex==='true' && S[0].seen===S[0].items.length && S.slice(1).every(g=>g.shut && g.ex==='false' && g.seen===0), 'only Operation (the group of Fleet, the screen that is open) is open; the other groups are shut and their screens out of sight');
     ok(C.ca && S.find(g=>g.k==='fin').n==='1' && S.filter(g=>g.k!=='fin').every(g=>g.shut ? g.n==='' || Number(g.n)>0 : g.n===''), 'a shut group shows how many things wait in it: Finance 1 (the cash advance request)');
     await s.screenshot({ path:'shots/b198-menu-groups.png' });
@@ -6398,7 +6430,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const tiles0 = await it('#bpTiles');
     ok(/3 To request ₱5,200\.00 of trip budgets/.test(tiles0) && /0 Waiting for Finance/.test(tiles0) && /₱0\.00 With the planner/.test(tiles0), 'the tiles: 3 to request (₱5,200.00), nothing waiting, nothing with the planner: ' + tiles0);
     const rowTxt = async(no)=>(await s.$eval('#bpCList tr:has-text("'+no+'")', r=>r.innerText.replace(/\s+/g,' ').trim()).catch(()=>''));
-    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Shipments/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
+    ok(/TBPU7600011 40' · SAMPLE LINE/.test(await rowTxt(E[0])) && /MICT/.test(await rowTxt(E[0])) && /₱500\.00 ₱1,600\.00 rate matrix/.test(await rowTxt(E[0])) && /₱300\.00 ₱2,000\.00 set on Booking/.test(await rowTxt(E[2])) && (await rowTxt(E[1]))==='',
        'each container with its trip budget and fixed expenses, from the rate matrix or set on Shipments; the one to ATI (no budget) is not listed');
     ok(await s.isDisabled('#bpSend'), 'Send is off until a container is ticked');
     await s.check('#bpCList input[data-bpc="SB76-E1"]'); await s.check('#bpCList input[data-bpc="SB76-E3"]');
@@ -6737,6 +6769,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.evaluate(()=>document.querySelectorAll('#mlGrid thead tr').length===1 && [...document.querySelectorAll('#mlGrid thead th[data-c]')].map(x=>x.textContent).join('|')==='-|Penalty|Amount|Description|Particulars|Module' && document.querySelectorAll('#mlGrid tbody tr').length===3 && !document.getElementById('mlFx')),
        'Penalty: a plain table, the title row of the sheet is its heading (the empty row above is left out), no column letters or cell bar');
     await s.screenshot({path:'shots/b225-masterlist-penalty.png'});
+    ok(await s.evaluate(()=>document.getElementById('mlImp').hidden && document.getElementById('mlSrc').hidden && /edit it here; the Google Sheet is not used any more/.test(document.getElementById('mlInfo').textContent)), 'December 19: edited on the board: no Import again, no link to the Google Sheet, even for an Admin');
     await s.click('#mlTabs [data-mlk="port-return"]'); await s.waitForFunction(()=>ML.k==='port-return' && !ML.busy);
     ok(await s.evaluate(()=>{ const tr=document.querySelectorAll('#mlGrid thead tr'); return tr.length===3 && tr[0].classList.contains('band') && parseFloat(tr[1].children[0].style.top)>0 && tr[2].textContent.indexOf('Ports/CY')>-1; }), 'Port - Return: the group labels over the heading, all staying on top');
     await s.click('#mlTabs [data-mlk="broker"]'); await s.waitForFunction(()=>ML.k==='broker' && !ML.busy);
@@ -6791,6 +6824,64 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await m.screenshot({path:'shots/b227-masterlist-phone-readonly.png'});
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c85.close(); }
+
+  // ================= December 20: the Client tab of the Masterlist by broker, addresses, emails, brokers added =================
+  console.log("— December 20: Masterlist clients by broker: brokers → clients → client details, addresses (also from 2C Shipper), emails, new brokers");
+  { const c20 = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:{width:1280,height:800}, timezoneId:'Asia/Manila' }); await clockBack(c20);
+    await c20.addInitScript(()=>{ window.__step57=true; window.__step61=true; window.__step62=true; window.__step63=true; window.__step64=true; window.__step65=true; window.__step66=true; window.__step67=true; window.__step70=true; window.__step73=true; window.__step75=true; window.__step76=true; window.__step81=true; window.__step82=true; window.__step20dec=true; });
+    const s = await c20.newPage(), serrs=[];
+    s.on('pageerror', x=>serrs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) serrs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.addScriptTag({ path: path.resolve('mlsample.js') });
+    await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; mlSample(); __props.MLIST_SHEET_ID='MLTEST'; propsStale_(); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.evaluate(()=>go('mlist')); await s.waitForFunction(()=>ML.data && ML.data.tab && !ML.busy);
+    await s.click('#mlTabs [data-mlk="client"]'); await s.waitForFunction(()=>ML.k==='client' && !ML.busy);
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    const tabs20 = await s.$$eval('#mlTabs button', bs=>bs.map(b=>b.textContent));
+    ok(tabs20[tabs20.length-1]==='Client Addresses', 'the addresses are a sub tab of their own: ' + tabs20.join('|'));
+    ok(await s.evaluate(()=>!!document.querySelector('.mlc') && !document.getElementById('mlGrid') && [...document.querySelectorAll('tr[data-mlb]')].map(x=>x.getAttribute('data-mlb')).join()==='TBR1,TBR2' &&
+       /Test Broker One/.test(document.querySelector('tr[data-mlb="TBR1"]').textContent) && document.querySelector('tr[data-mlb="TBR1"] td.n').textContent==='2' && !document.getElementById('mlView').hidden && document.getElementById('mlView').textContent==='Table'),
+       'the Client tab opens as the list of brokers (with how many clients each has), not the table');
+    await s.screenshot({path:'shots/b236-masterlist-brokers.png'});
+    await s.click('tr[data-mlb="TBR1"]');
+    ok(await s.evaluate(()=>!!document.getElementById('mlcBF') && document.querySelectorAll('tr[data-mlcr]').length===2 && /Brokers.*TBR1/.test(document.querySelector('.mlc-crumb').textContent)), 'a click on a broker: its details (editable) and its clients');
+    await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
+    ok(await s.evaluate(()=>!!document.getElementById('mlcCF') && /Test Client Alpha/.test(document.querySelector('.mlc-crumb').textContent) && document.querySelector('#mlcCF [data-c="2"]').value==='Test Client Alpha'), 'a click on a client: every column of its row as a form');
+    const ecol = await s.evaluate(()=>ML.data.cv.cols.email);
+    await s.fill('#mlcCF [data-c="'+ecol+'"]', 'alpha@example.com, OPS@example.com');
+    ok(await s.evaluate(()=>!!document.querySelector('#mlcCF .chg')), 'a changed field turns yellow until saved');
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
+    ok(await s.evaluate(e=>db_().getSheetByName('ML - Client').rows[2][e-1]==='alpha@example.com\nops@example.com' && document.querySelectorAll('.mlc-card [data-mllogin]').length===2, ecol), 'the email addresses are saved (one per line) and each shows whether it has a 2C Shipper log-in');
+    await s.click('[data-mladdr=""]'); await s.fill('.mlc-addr [data-ak="name"]','Main warehouse'); await s.fill('.mlc-addr [data-ak="address"]','12 Test Street, Barangay Uno'); await s.fill('.mlc-addr [data-ak="city"]','Valenzuela');
+    await s.fill('.mlc-addr [data-ak="contact"]','Ana'); await s.fill('.mlc-addr [data-ak="phone"]','0917 000 0000');
+    await s.click('[data-mladdrsave]'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===1);
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1], w=db_().getSheetByName('CLIENT WAREHOUSES'); return a[1]==='TCA' && a[4]==='Main warehouse' && a[11]==='Board' && !!w && w.rows.some(r=>r[0]===a[0] && r[1]==='TEST CLIENT ALPHA'); }),
+       'an address added on the client: in ML - Client Addresses and in the client\'s Warehouses on 2C Shipper');
+    await s.evaluate(()=>{ db_().getSheetByName('ML - Client Addresses').appendRow(['WHSHIP01','TCA','Test Client Alpha','TBR1','Second warehouse','34 Other Road','Caloocan','Ben','','','ACTIVE','2C Shipper',new Date(),'alpha (2C Shipper)']); });
+    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===2);
+    ok(await s.evaluate(()=>/ADDED BY THE CLIENT/.test(document.querySelector('.mlc-card[data-aid="WHSHIP01"]').textContent)), 'an address the client added on 2C Shipper shows as added by the client');
+    await s.screenshot({path:'shots/b237-masterlist-client-details.png', fullPage:false});
+    await s.click('[data-mllogin="alpha@example.com"]'); await s.click('#mlYes');
+    await s.waitForSelector('.modal:has-text("2C Shipper log-in")');
+    ok(await s.evaluate(()=>/first sign-in they choose their own|works once/i.test(document.querySelector('.modal').textContent)), 'Give a 2C Shipper log-in: a temporary password, and they choose their own at the first sign-in');
+    await s.click('.modal .btn'); await s.waitForFunction(()=>!ML.busy && /FIRST SIGN-IN NOT YET/.test(document.querySelector('.mlc').textContent));
+    ok(true, 'the email then shows its log-in, waiting for the first sign-in');
+    await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('[data-mlgo="newbroker"]');
+    await s.fill('#mlcBF [data-c="2"]','tbr5'); await s.fill('#mlcBF [data-c="3"]','Test Broker Five');
+    await s.click('[data-mlgo="savebroker"]'); await s.waitForFunction(()=>!ML.busy && ML.cv.b==='TBR5' && !!document.getElementById('mlcClients'));
+    ok(await s.evaluate(()=>db_().getSheetByName('ML - Broker').rows.some(r=>r[1]==='tbr5' && r[2]==='Test Broker Five' && r[3]==='Active')), '+ Add broker: a row of the Broker tab, then the broker\'s page');
+    await s.click('[data-mlgo="newclient"]'); await s.fill('#mlcCF [data-c="2"]','Test Client Five'); await s.fill('#mlcCF [data-c="3"]','TC5');
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && ML.cv.r>0);
+    ok(await s.evaluate(()=>db_().getSheetByName('ML - Client').rows.some(r=>r[0]==='TBR5' && r[1]==='Test Client Five' && r[3]==='Active')), '+ Add client under a broker: a Client row with that broker code');
+    await s.click('#mlView'); ok(await s.evaluate(()=>!!document.getElementById('mlGrid') && document.getElementById('mlView').textContent==='By broker'), 'Table shows the plain table; By broker goes back');
+    await s.click('#mlView');
+    await s.setViewportSize({width:390,height:844}); await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('tr[data-mlb="TBR1"]'); await s.click('tr[data-mlcr]:has-text("Test Client Alpha")');
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:9000}).catch(()=>{}); await s.evaluate(()=>{ document.getElementById('mlWrap').scrollTop=400; });
+    await s.screenshot({path:'shots/b238-masterlist-client-phone.png'});
+    ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
+    await c20.close(); }
   // ---- update 84 (MANU: "on submissions, show submitted even though it is still encoding on the background"): the Dispatch form empties at once,
   // "✓ Submitted · saving in the background…" in the corner, "✓ Saved" when done; a refusal puts every field back
   { const c86 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1280,height:900}, timezoneId:'Asia/Manila' }); await clockBack(c86);
@@ -6869,7 +6960,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
     await s.evaluate(()=>go('users')); await s.waitForSelector('#usList table'); await s.waitForSelector('#usLinks [data-copy="checker"]');
     const lk = (await s.textContent('#usLinks')).replace(/\s+/g,' '), row = (await s.textContent('#usList tr:has-text("Checker Carlo")')).replace(/\s+/g,' ');
-    ok(/2C Checker, for the CY checker.*2CPORTAL\/checker\//.test(lk) && /CHECKER APP/.test(row) && /a checker 2C Checker/.test(await s.textContent('#usLinksSub')), 'Users: the links of the apps include 2C Checker, and the checker\'s row says CHECKER APP: ' + row.slice(0,120));
+    ok(/2C Checker, for the CY checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(lk) && /CHECKER APP/.test(row) && /a checker 2C Checker/.test(await s.textContent('#usLinksSub')), 'Users: the links of the apps include 2C Checker, and the checker\'s row says CHECKER APP: ' + row.slice(0,120));
     await s.fill('#usList tr:has-text("Checker Carlo") .us-mail','carlo.checker@example.com');
     await s.click('#usList tr:has-text("Checker Carlo") .us-send');
     await s.waitForFunction(()=>/The\s2C\sChecker\slink\swas\semailed/.test(document.body.textContent), null, {timeout:15000}).catch(()=>{});
@@ -7051,6 +7142,44 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await t.click('#lvX'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'the arrow at the top closes the map');
     await t.setViewportSize({width:1280,height:800}); await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
     await t.screenshot({path:'shots/b231-tracking-live-desktop.png'}); await t.keyboard.press('Escape'); await t.waitForTimeout(150); ok(!(await t.$('#live')), 'Escape closes it too (computer screen: the card on the right)');
+    // ---- update 89 (Dec 19): Call driver + Call office on the card; star reviews of the driver (with the photo) and of 2C
+    await t.setViewportSize({width:390,height:844});
+    await t.route(/drive\.google\.com\/thumbnail/, r=>r.fulfill({ path: path.resolve('demo-driver-face.png'), contentType:'image/png' }));
+    await s.evaluate(()=>{ const pu=photoUrl_; window.photoUrl_=x=>pu(x)||'https://drive.google.com/thumbnail?id=demoface&sz=w400'; Object.keys(__cache).forEach(k=>{ if(/^2c_live_|^track_/.test(k)) delete __cache[k]; }); });
+    await t.click('#list button.no:has-text("MSKU8900016")'); await t.waitForSelector('#live #lvEta'); await t.waitForTimeout(600);
+    const calls = await t.evaluate(()=>({ drv:(document.getElementById('lvCallDrv')||{}).href||'', off:(document.getElementById('lvCall')||{}).href||'', txt:[...document.querySelectorAll('.lv-call')].map(a=>a.textContent.trim()).join('|'),
+      face:!!document.querySelector('#lvFace') && document.getElementById('lvFace').naturalWidth>0 }));
+    ok(/^tel:09170000002$/.test(calls.drv) && /^tel:0281234567$/.test(calls.off) && calls.txt==='Call driver|Call office' && calls.face, 'the card has Call driver (MANPOWER) and Call office, and the driver\'s photo: ' + JSON.stringify(calls));
+    await t.screenshot({path:'shots/b232-tracking-live-call-driver.png'});
+    await t.click('#lvX'); await t.waitForTimeout(150);
+    await s.evaluate(()=>{ let tok=''; ['000000','secret2'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+      const dd=dispatchList_(50).filter(d=>d.containerNo==='MSKU8900016')[0];
+      ['At Drop','Unloading Start','Unloading End','On The Way Empty Return','At Empty Return','Container Dropped'].forEach((st,i)=>recordStatus({token:tok, plate:'NBB 5678', status:st, qid:'rv89b'+i, lat:14.7003, lon:120.9832, dispatchId:dd && dd.id, containerNo:'MSKU8900016', size:'40', sealNo:'SL890016', shippingLine:'MAERSK', forceContainer:true, receivedBy:'Ms. Ana Reyes', receiverPosition:'Warehouse', noPhotoReason:'test run', emptyReturnTo:'NORTH DEPOT'}));
+      Object.keys(__cache).forEach(k=>{ if(/^2c_live_|^track_/.test(k)) delete __cache[k]; }); });
+    await t.reload(); await t.waitForSelector('#list .rv-go');
+    ok((await t.textContent('#list .c.done .rv-go')).trim()==='Rate this delivery', 'a delivered container has Rate this delivery');
+    await t.click('#list .rv-go'); await t.waitForSelector('#rvGo');
+    const rv0 = await t.evaluate(()=>({ drv:document.getElementById('rvDriver').textContent, face:document.getElementById('rvFace').naturalWidth>0, rows:document.querySelectorAll('.rv-row').length, h:document.querySelector('#rvIn h2').textContent }));
+    ok(/PEDRO SANTOS/.test(rv0.drv) && rv0.face && rv0.rows===2 && rv0.h==='How was your delivery?', 'the rating window: the driver\'s photo and name, stars for the driver and for 2C: ' + JSON.stringify(rv0));
+    await t.click('#rvGo'); ok((await t.textContent('#rvErr')).indexOf('driver')>-1, 'no stars: it asks for the driver\'s stars first');
+    await t.click('#rvRowd .rv-s[data-v="5"]'); await t.click('#rvRowc .rv-s[data-v="4"]'); await t.fill('#rvTx', 'Mabilis at magalang ang driver. Salamat!');
+    ok((await t.textContent('#rvWd'))==='Excellent!' && (await t.textContent('#rvWc'))==='Very good', 'the stars say what they mean: Excellent!, Very good');
+    await t.screenshot({path:'shots/b233-tracking-rate-delivery.png'});
+    await t.click('#rvGo'); await t.waitForFunction(()=>!document.getElementById('rvBox') && document.querySelector('#list .rv .rv-k'));
+    const rated = await t.evaluate(()=>({ k:document.querySelector('#list .rv').textContent, on:document.querySelectorAll('#list .rv .rv-st i.on').length }));
+    ok(/You rated/.test(rated.k) && rated.on===9, 'the card shows the rating given (5 + 4 stars): ' + rated.k);
+    await t.screenshot({path:'shots/b234-tracking-rated.png'});
+    const kept = await s.evaluate(()=>{ const R=db_().getSheetByName('REVIEWS').getDataRange().getValues(); return R[R.length-1]; });
+    ok(kept[3]==='MSKU8900016' && kept[7]===5 && kept[8]===4 && /Salamat/.test(kept[9]), 'kept in REVIEWS');
+    // the board: Track and trace, Star reviews
+    await s.setViewportSize({width:1280,height:900});
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>!!B.data);
+    await s.evaluate(()=>{ TRACK_SCREEN=true; go('track'); }); await s.waitForFunction(()=>typeof TT!=='undefined' && TT.data && !TT.busy && TT.rv);
+    await s.waitForSelector('#ttRvCard:not([hidden])');
+    const bd = await s.evaluate(()=>({ big:document.querySelector('.tt-rv-big b').textContent, drv:document.getElementById('ttRvDrv').textContent, li:document.getElementById('ttRvList').textContent }));
+    ok(bd.big==='4.0' && /PEDRO SANTOS/.test(bd.drv) && /5\.0/.test(bd.drv) && /MSKU8900016/.test(bd.li) && /Salamat/.test(bd.li), 'the board\'s Star reviews: 2C 4.0, PEDRO SANTOS 5.0, the comment: ' + JSON.stringify(bd).slice(0,200));
+    await s.evaluate(()=>document.getElementById('ttRvCard').scrollIntoView()); await s.waitForTimeout(200);
+    await s.screenshot({path:'shots/b235-board-star-reviews.png'});
     ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
     await c89.close(); }
   // ================= December 19 (step 92): a container at the port shows on the client's page from its gate pass on =================

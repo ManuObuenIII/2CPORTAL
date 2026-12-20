@@ -2147,7 +2147,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
        'at "Simulan ang byahe" the question names the budget set on Shipments, ₱3,500.00, "Itinakda ng opisina para sa byaheng ito", not the ₱200 of the rate matrix');
     await d.screenshot({path:'shots/97-budget-question-set-by-office.png'});
     await d.click('#baYes'); await d.waitForFunction(()=>!document.getElementById('lockBg') && app.st && app.st.tripType==='TALA_PORT');
-    const Y = await d.evaluate((id)=>{ const x=dispatchList_().find(q=>q.id===id); return { asked:x.budgetAsked, said:x.budgetSaid, act:__DB.getSheetByName('DRIVER ACTIVITY').rows.map(r=>r.join(' | ')).filter(t=>/the budget set on Shipments/.test(t)).length }; }, C.dA);
+    const Y = await d.evaluate((id)=>{ const x=dispatchList_().find(q=>q.id===id); return { asked:x.budgetAsked, said:x.budgetSaid, act:__DB.getSheetByName('DRIVER ACTIVITY').rows.map(r=>r.join(' | ')).filter(t=>/the budget set on (Shipments|Booking)/.test(t)).length }; }, C.dA);
     ok(Y.asked===3500 && Y.said==='YES' && Y.act===1, 'the answer "yes" is kept on the trip with the ₱3,500 that were asked, and the activity of the driver says that it was the budget set on Shipments');
 
     // ---- the trip report: the budget is the confirmed one, and the fixed expenses are the ones the office set
@@ -3241,7 +3241,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.fill('#liId','dispatch'); await d.fill('#liPw','test-pass-1'); await d.click('#liBtn');
     await d.waitForFunction(()=>window.__posted.length===1);
     const P = await d.evaluate(()=>({ p:window.__posted[0], href:document.getElementById('liOpen').getAttribute('href'), opened:window.__winOpen.length }));
-    ok(P.p.type==='2c-go' && /^https:\/\/manuobueniii\.github\.io\/2CPORTAL\/board\/\?go=[A-Za-z0-9]{40}$/.test(P.p.url) && P.href===P.p.url && P.opened===0, 'inside the installed app: the page of the installed 2C Board on GitHub, asked of the page around the app');
+    ok(P.p.type==='2c-go' && /^https:\/\/(manuobueniii\.github\.io\/2CPORTAL|app\.2ctechsystems\.com)\/board\/\?go=[A-Za-z0-9]{40}$/.test(P.p.url) && P.href===P.p.url && P.opened===0, 'inside the installed app: the page of the installed 2C Board on GitHub, asked of the page around the app');
     await d.evaluate(()=>{ IN_PWA=false; });
     // a driver who logged in on another app arrives with the one-time code
     const code = await d.evaluate(()=>portalSignIn('2c-0001','000000','board').go);
