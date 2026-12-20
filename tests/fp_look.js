@@ -1,4 +1,4 @@
-// update 96: "Forgot password?" in the driver app and on the board (pictures shots/d150-d152, b240-b241)
+// update 97: "Forgot password?" in the driver app and on the board (pictures shots/d150-d152, b240-b241)
 const { chromium } = require('playwright');
 const path = require('path');
 let fails = 0;

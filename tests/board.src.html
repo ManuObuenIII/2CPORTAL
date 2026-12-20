@@ -1906,7 +1906,7 @@
 <div id="printArea"></div>
 
 <script>
-/* update 96: the pop-up "Forgot password?" (a copy of forgotJs_ in Code.gs: keep the two the same) */
+/* update 97: the pop-up "Forgot password?" (a copy of forgotJs_ in Code.gs: keep the two the same) */
 (function () {
   if (window.fpOpen) return;
   var T = {
@@ -2362,7 +2362,7 @@ async function liGo(code) {
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
-// update 96: "Forgot password?": a 6-digit code by email, then a new password, then the log-in (drivers, brokers and shippers; an office password stays on the admin site)
+// update 97: "Forgot password?": a 6-digit code by email, then a new password, then the log-in (drivers, brokers and shippers; an office password stays on the admin site)
 $("liFp").onclick = function(e) {
   e.preventDefault();
   fpOpen({ here: CHK.on ? "checker" : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
@@ -2420,7 +2420,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 96;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 97;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }

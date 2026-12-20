@@ -5547,7 +5547,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#verBtn'); await s.waitForSelector('#vnList .vn-ver');
     const vh = await s.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const vall = (await s.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 96: a number taken by a version still waiting to be merged may be missing
+    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
        'a click opens what each version added, newest first, from '+BN+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
     ok(/2C calculator/.test(vall) && /Track and trace/.test(vall) && /reference no\. used before is blocked/.test(vall) && /CY Fixed Expenses/.test(vall), 'the lines of the office, in English');
     await s.screenshot({path:'shots/b169-version-notes.png'});

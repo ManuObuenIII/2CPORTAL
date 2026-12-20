@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 96;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 97;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,7 +258,7 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 96, date: "Dec 20, 2026",
+  { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
         "Each code sent and each password reset is written to the board log (never the code). At most one code a minute and five an hour per account; five wrong codes end a code."],
@@ -2595,7 +2595,7 @@ function portalGo(code, here) {
   return g.r;
 }
 /* ------------------------------------------------------------------ */
-/* Forgot password: a code by email (update 96)                       */
+/* Forgot password: a code by email (update 97)                       */
 /* ------------------------------------------------------------------ */
 /* MANU, December 20: "add forgot password feature, then email OTP". Every log-in (2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper,
    2C Portal) has a link "Forgot password?". The person types the same ID number, username or email they log in with; forgotPassword finds the
@@ -2745,7 +2745,7 @@ function forgotPasswordReset(id, code, password, here) {
     return { ok: true, id: a.login, emailed: emailed, message: tl ? "Napalitan na ang password. Nagla-log in…" : "Your password was changed. Logging in…" };
   });
 }
-// The pop-up "Forgot password?" of every log-in (update 96). Its body is copied as is into Index.html and the board (a check in servertest.js keeps the copies the same).
+// The pop-up "Forgot password?" of every log-in (update 97). Its body is copied as is into Index.html and the board (a check in servertest.js keeps the copies the same).
 function forgotJs_() {
   if (window.fpOpen) return;
   var T = {

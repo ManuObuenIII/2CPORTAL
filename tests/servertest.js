@@ -7737,7 +7737,7 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 96: newest first; a number taken by a version still waiting to be merged may be missing
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 97: newest first; a number taken by a version still waiting to be merged may be missing
       'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
@@ -9886,7 +9886,7 @@ console.log('— December 19 (step 89): trucking clients and CY clients');
   CLIENT_TYPES=false; ok(clientType_(me)==='BOTH' && brokerTrackData(tok,'shipper').ctype==='BOTH' && shipperCyBookings(tok).ok, 'CLIENT_TYPES = false: every client sees all, as before');
   CLIENT_TYPES=K.ty; CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; SHIPPER_WAREHOUSES=K.wh;
 }
-console.log('— December 20 (step 96): forgot password, a 6-digit code by email');
+console.log('— December 20 (step 97): forgot password, a 6-digit code by email');
 { const K={ tr:TRACK_ON, cl:CLIENT_LOGIN, bl:BROKER_LOGIN, own:BROKER_OWN_PASSWORD, pwm:PW_CHANGE_EMAIL, team:PORTAL_TEAM, q:__mailQuota }; TRACK_ON=true; CLIENT_LOGIN=true; BROKER_LOGIN=true; BROKER_OWN_PASSWORD=true; PW_CHANGE_EMAIL=true; PORTAL_TEAM=true; __mailQuota=100;
   const clr=()=>Object.keys(__cache).filter(k=>/^2c_otp_|^login_fail_|^2c_bfail_/.test(k)).forEach(k=>delete __cache[k]);
   const lastCode=to=>{ const m=__mail.filter(x=>x.to===to).pop(); const c=m&&String(m.subj).match(/(\d{6})$/); return c?c[1]:''; };
