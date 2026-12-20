@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # The installable apps 2C Driver and 2C Board on GitHub Pages (MANU, December 13: "it should be an installable app on phone, tablet and pc").
-#   manuobueniii.github.io/2CPORTAL/driver/  → 2C Driver      manuobueniii.github.io/2CPORTAL/board/ → 2C Board
-#   manuobueniii.github.io/2CPORTAL/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
-#   manuobueniii.github.io/2CPORTAL/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
-#   manuobueniii.github.io/2CPORTAL/checker/ → 2C Checker (?page=checker), update 85, MANU December 18: "add checker own portal"
-#   manuobueniii.github.io/2CPORTAL/login/   → 2C Portal (?page=login), update 78, MANU December 15: "I want a unified log-in": one log-in for every account
-#   manuobueniii.github.io/2CPORTAL/         → goes on to driver/ (the first link that was given out)
+#   app.2ctechsystems.com/driver/  → 2C Driver      app.2ctechsystems.com/board/ → 2C Board
+#   app.2ctechsystems.com/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
+#   app.2ctechsystems.com/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
+#   app.2ctechsystems.com/checker/ → 2C Checker (?page=checker), update 85, MANU December 18: "add checker own portal"
+#   app.2ctechsystems.com/login/   → 2C Portal (?page=login), update 78, MANU December 15: "I want a unified log-in": one log-in for every account
+#   app.2ctechsystems.com/         → goes on to driver/ (the first link that was given out)
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.
 # Inside, the app itself runs full screen from Apps Script (…/exec?pwa=1, in a frame that may use the GPS, the camera and the microphone).
 # A bar offers "Install" where the browser can (Chrome, Edge), the steps on an iPhone or iPad, and Chrome when opened inside Viber or Facebook.

@@ -8257,7 +8257,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(brokerLoginOn_() && CLIENT_LOGIN, 'the test runs with both sign-ins on (brokers from a made-up calculator, clients from 2C)');
   const bl=boardChanges(adm.token).list;
   const b72=bl.find(x=>x.v===72);
-  ok(bl[0].v===APP_BUILD && b72 && /2C Broker and 2C Shipper, two separate apps/.test(b72.items[0]) && /2CPORTAL\/broker/.test(b72.items[0]) && /…\/shipper/.test(b72.items[0]), 'the version number: 72 tells the change on the board');
+  ok(bl[0].v===APP_BUILD && b72 && /2C Broker and 2C Shipper, two separate apps/.test(b72.items[0]) && /2ctechsystems\.com\/broker/.test(b72.items[0]) && /…\/shipper/.test(b72.items[0]), 'the version number: 72 tells the change on the board');
   const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), jr=mpw.rows.find(r=>r[0]==='JUAN DELA CRUZ'), keepPw=jr[pc]; jr[pc]='000000';
   const dl=getAppChanges(loginUser('2C-0001','000000').token).list; jr[pc]=keepPw;
   ok(dl[0].v===APP_BUILD && (APP_BUILD===72 ? /^Walang bago sa app ng driver/.test(dl[0].items[0]) : !dl.some(x=>x.v===72)) && dl.some(x=>x.v===71), 'the driver app lists version 72 only while it is the newest (it has no driver line)');
@@ -8282,7 +8282,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(kb===doGet({parameter:{page:'track',k:K72}}).getContent() && kb.indexOf('var KEY="'+K72+'"')>0, 'a tracking link with a key (k=) is the same page with or without as=');
   // the sign-in: each portal its own accounts
   const cl=boardClientLogin(hr.token,{action:'ADD',email:'shipper.e@example.com',client:'SAMPLE CLIENT D'});
-  throws(()=>brokerSignIn('shipper.e@example.com',cl.temp,'broker'), /This is 2C Broker, the portal of the brokers\. Shippers sign in on 2C Shipper: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/shipper\//,
+  throws(()=>brokerSignIn('shipper.e@example.com',cl.temp,'broker'), /This is 2C Broker, the portal of the brokers\. Shippers sign in on 2C Shipper: https:\/\/app\.2ctechsystems\.com\/shipper\//,
      'a client on 2C Broker is refused, with the link of 2C Shipper');
   ok(brokerSignIn('shipper.e@example.com',cl.temp,'shipper').change==='CLIENT', 'on 2C Shipper the client signs in, and chooses a password the first time');
   const ct=clientNewPassword('shipper.e@example.com',cl.temp,'Shipper#2026');
@@ -8290,7 +8290,7 @@ console.log('— December 14 (step 72): 2C Broker and 2C Shipper, two separate p
   ok(ct.ok && st.ok && st.kind==='CLIENT' && brokerTrackData(st.token,'shipper').ok===true && brokerTrackData(st.token).ok===true, 'the shipper portal reads the containers of the client');
   throws(()=>brokerTrackData(st.token,'broker'), /Session expired/, 'a client session is not read on 2C Broker');
   throws(()=>brokerSignIn('shipper.e@example.com','Shipper#2026','broker'), /This is 2C Broker/, 'the client\'s own password does not open 2C Broker either');
-  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','shipper'), /This is 2C Shipper, the portal of the shippers\. Brokers sign in on 2C Broker: https:\/\/manuobueniii\.github\.io\/2CPORTAL\/broker\//,
+  throws(()=>brokerSignIn('broker.c@example.com','Broker#Pass1','shipper'), /This is 2C Shipper, the portal of the shippers\. Brokers sign in on 2C Broker: https:\/\/app\.2ctechsystems\.com\/broker\//,
      'a broker on 2C Shipper is refused, with the link of 2C Broker');
   throws(()=>brokerSignIn('broker.c@example.com','wrong-pass','shipper'), /Wrong email or password/, 'a broker email with a wrong password on 2C Shipper only says wrong (nothing tells it is a broker)');
   const sb=brokerSignIn('broker.c@example.com','Broker#Pass1','broker');
@@ -8374,8 +8374,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- a client: the password of the office, a new one typed twice, an email without it
   __mail.length=0;
   const cl=boardClientLogin(hr.token,{action:'ADD',email:'wh.client@example.com',client:'WHTEST CLIENT'});
-  ok(cl.ok && cl.temp && cl.emailed===true && mails('wh.client@example.com').length===1 && mails('wh.client@example.com')[0].body.indexOf(cl.temp)>0 && /2CPORTAL\/shipper\//.test(mails('wh.client@example.com')[0].body) &&
-     cl.link==='https://manuobueniii.github.io/2CPORTAL/shipper/' && /The temporary password was sent to wh\.client@example\.com/.test(cl.message), 'a client log-in made by the office: the temporary password goes to the client by email (with the link of 2C Shipper) and is shown once');
+  ok(cl.ok && cl.temp && cl.emailed===true && mails('wh.client@example.com').length===1 && mails('wh.client@example.com')[0].body.indexOf(cl.temp)>0 && /2ctechsystems\.com\/shipper\//.test(mails('wh.client@example.com')[0].body) &&
+     cl.link==='https://app.2ctechsystems.com/shipper/' && /The temporary password was sent to wh\.client@example\.com/.test(cl.message), 'a client log-in made by the office: the temporary password goes to the client by email (with the link of 2C Shipper) and is shown once');
   ok(brokerSignIn('wh.client@example.com',cl.temp,'shipper').change==='CLIENT', 'at the first sign-in the client is asked for a new password');
   __mail.length=0;
   const cn=clientNewPassword('wh.client@example.com',cl.temp,'WhClient#2026'), m1=mails('wh.client@example.com');
@@ -8449,7 +8449,7 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- users of an account
   __mail.length=0;
   const ta=portalTeamAdd(tok,{name:'Ben Staff',email:'ben.staff@example.com'}), tm=mails('ben.staff@example.com');
-  ok(ta.ok && ta.temp && ta.emailed && tm.length===1 && tm[0].body.indexOf(ta.temp)>0 && /2CPORTAL\/shipper\//.test(tm[0].body) && ta.list.length===1 && ta.list[0].state==='NEW' &&
+  ok(ta.ok && ta.temp && ta.emailed && tm.length===1 && tm[0].body.indexOf(ta.temp)>0 && /2ctechsystems\.com\/shipper\//.test(tm[0].body) && ta.list.length===1 && ta.list[0].state==='NEW' &&
      rows('PORTAL TEAM').some(r=>r[0]==='ben.staff@example.com' && r[1]==='CLIENT' && r[3]==='WHTEST CLIENT' && r[7]==='Y'), 'a client adds a user: a temporary password by email, kept in PORTAL TEAM');
   throws(()=>portalTeamAdd(tok,{name:'Again',email:'ben.staff@example.com'}), /already has an account/, 'an email that has an account cannot be added again');
   throws(()=>portalTeamAdd(tok,{name:'Broker',email:'broker.f@example.com'}), /already has an account/, 'nor the email of a broker of the calculator');
@@ -8489,10 +8489,10 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   const pa=boardPortalLogins(hr.token);
   ok(pa.ok && pa.brokerOn && pa.clientOn && pa.teamOn && pa.brokerNames.join()==='SAMPLE BROKER F,SAMPLE BROKER G' && pa.brokers.some(x=>x.email==='broker.f@example.com' && x.broker==='SAMPLE BROKER F' && !x.first) &&
      pa.clients.some(x=>x.email==='wh.client@example.com') && pa.team.some(x=>x.email==='cy.clerk@example.com' && x.kind==='BROKER') && !pa.team.some(x=>x.email==='ben.staff@example.com') &&
-     pa.apps.broker==='https://manuobueniii.github.io/2CPORTAL/broker/' && pa.apps.shipper==='https://manuobueniii.github.io/2CPORTAL/shipper/', 'Track and trace lists the broker and client accounts, the users they added, and the two apps');
+     pa.apps.broker==='https://app.2ctechsystems.com/broker/' && pa.apps.shipper==='https://app.2ctechsystems.com/shipper/', 'Track and trace lists the broker and client accounts, the users they added, and the two apps');
   if(officeCtx_(pl.token).perms.indexOf('money')<0) throws(()=>boardPortalLogins(pl.token), /cannot do this/, 'an account that handles no money does not get them');
   const tt=boardTrackTrace(hr.token);
-  ok(tt.containers===false && tt.list.length===0 && tt.accounts===true && tt.links.length>0 && tt.links.every(c=>c.nClient===-1) && tt.calc.url==='https://manuobueniii.github.io/2CPORTAL/broker/' && tt.calc.app===true,
+  ok(tt.containers===false && tt.list.length===0 && tt.accounts===true && tt.links.length>0 && tt.links.every(c=>c.nClient===-1) && tt.calc.url==='https://app.2ctechsystems.com/broker/' && tt.calc.app===true,
      'and no longer the containers (TRACK_TAB_CONTAINERS = false); the tracking links stay, and brokers are sent to 2C Broker');
   __mail.length=0;
   const ba=boardBrokerLogin(hr.token,{action:'ADD',broker:'Sample Broker G',email:'broker.g@example.com'});
@@ -8520,10 +8520,10 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
 
   // ---- the links of the apps: their GitHub pages
   const us=boardUsers(adm.token).links;
-  ok(us.driver==='https://manuobueniii.github.io/2CPORTAL/driver/' && us.office==='https://manuobueniii.github.io/2CPORTAL/board/' && us.broker==='https://manuobueniii.github.io/2CPORTAL/broker/' &&
-     us.shipper==='https://manuobueniii.github.io/2CPORTAL/shipper/' && us.github===true, 'the Users screen gives the GitHub pages of the four apps');
+  ok(us.driver==='https://app.2ctechsystems.com/driver/' && us.office==='https://app.2ctechsystems.com/board/' && us.broker==='https://app.2ctechsystems.com/broker/' &&
+     us.shipper==='https://app.2ctechsystems.com/shipper/' && us.github===true, 'the Users screen gives the GitHub pages of the four apps');
   const om=linkMail_({kind:'office',name:'Sample',account:'ADMIN'},us.office);
-  ok(/This is the link of the 2C Office Board:\nhttps:\/\/manuobueniii\.github\.io\/2CPORTAL\/board\/\n/.test(om.body), 'and its email sends the GitHub page of the board');
+  ok(/This is the link of the 2C Office Board:\nhttps:\/\/app\.2ctechsystems\.com\/board\/\n/.test(om.body), 'and its email sends the GitHub page of the board');
   APP_LINKS_GITHUB=false;
   ok(boardUsers(adm.token).links.office===appUrl_()+'?page=board', 'APP_LINKS_GITHUB = false: the web app links as before');
   APP_LINKS_GITHUB=true;
@@ -9159,7 +9159,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   // ---- an office account on the driver app: the board opens, with a code that works once, on the board only
   r=portalSignIn('dispatch','test-pass-1','driver');
   ok(r.here===false && r.app==='board' && r.name==='2C Board' && /^[A-Za-z0-9]{40}$/.test(r.go) && !r.r && !r.token, 'an office username on 2C Driver: the answer names 2C Board and a one-time code, and carries no session itself');
-  ok(r.url===appUrl_()+'?page=board&go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/board/?go='+r.go, 'the address of the board (Apps Script) and of the installed 2C Board (GitHub), each with the code');
+  ok(r.url===appUrl_()+'?page=board&go='+r.go && r.pages==='https://app.2ctechsystems.com/board/?go='+r.go, 'the address of the board (Apps Script) and of the installed 2C Board (GitHub), each with the code');
   throws(()=>portalGo(r.go,'driver'), exp, 'the code does not open the driver app');
   const og=portalGo(r.go,'board');
   ok(!!og.token && officeCtx_(og.token).user==='dispatch' && og.perms.length>0, 'on the board the code gives what officeLogin gives: the office session');
@@ -9168,7 +9168,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   throws(()=>portalGo('A'.repeat(40),'board'), exp, 'and a code nobody made');
   // ---- a driver on the board
   r=portalSignIn('2C-0003','plain78','board');
-  ok(r.here===false && r.app==='driver' && r.url===appUrl_()+'?go='+r.go && r.pages==='https://manuobueniii.github.io/2CPORTAL/driver/?go='+r.go, 'a driver\'s ID number on 2C Board: 2C Driver opens');
+  ok(r.here===false && r.app==='driver' && r.url===appUrl_()+'?go='+r.go && r.pages==='https://app.2ctechsystems.com/driver/?go='+r.go, 'a driver\'s ID number on 2C Board: 2C Driver opens');
   { const s=portalGo(r.go,'driver'); ok(!!s.token && s.user.idNo==='2C-0003' && getSession(s.token).user.idNo==='2C-0003' && 'mustChange' in s, 'and the driver app signs in with the code: the same answer as loginUser (the first-password check included)'); }
   r=portalSignIn('dispatch','test-pass-1','board');
   ok(r.here===true && r.app==='board' && officeCtx_(r.r.token).user==='dispatch', 'an office account on the board: as before');
@@ -9182,7 +9182,7 @@ console.log('— December 15 (step 78): one log-in for every app (UNIFIED_LOGIN)
   // ---- a client (2C Shipper): the first password of the office, then their own
   const hr=officeLogin('hr1','test-pass-3'), cl=boardClientLogin(hr.token,{action:'ADD',email:'one.login@example.com',client:'ONE LOGIN CLIENT'});
   r=portalSignIn('one.login@example.com',cl.temp,'driver');
-  ok(r.here===false && r.app==='shipper' && /page=track&as=shipper&go=/.test(r.url) && /2CPORTAL\/shipper\/\?go=/.test(r.pages), 'a client\'s email on 2C Driver, with the password the office gave: 2C Shipper opens');
+  ok(r.here===false && r.app==='shipper' && /page=track&as=shipper&go=/.test(r.url) && /2ctechsystems\.com\/shipper\/\?go=/.test(r.pages), 'a client\'s email on 2C Driver, with the password the office gave: 2C Shipper opens');
   { const g=portalGo(r.go,'shipper');
     ok(g.change==='CLIENT' && g.email==='one.login@example.com' && g.p===cl.temp && !g.token, 'there the code asks for their own password first (the email and the password of the office, once)');
     const t=clientNewPassword(g.email, g.p, 'OneLogin#2026'); ok(!!t.token, 'and the new password is saved as on 2C Shipper'); }
