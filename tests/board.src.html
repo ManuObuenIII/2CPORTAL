@@ -440,6 +440,7 @@
     .sc-box.warn { border-color:#fcd34d; background:#fffbeb; }
     .modal.sc-wide { width:min(800px, 100%); } #scPage { padding-top:18px; } #scPage h3 { margin-bottom:4px; }
     #csList td .muted, #csUnknown td .muted { display:block; font-size:12px; } #csList tr.cs-out td { opacity:.6; }
+    #csList select.cs-dr, #csList select.cs-wk, #csFree select { width:auto; min-width:130px; max-width:240px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #csList select.cs-tr { width:auto; min-width:150px; max-width:220px; padding:6px 8px; font-size:13px; font-weight:700; margin:0; }
     #usFind { width:260px; max-width:100%; } #usList td .muted { display:block; font-size:12px; }
     #usList input.us-mail { width:270px; min-width:190px; max-width:100%; } #usList .us-note { margin-top:4px; } #usList .us-note.bad { color:#b91c1c; font-weight:700; }
@@ -1029,7 +1030,7 @@
     <div class="dr-sec" data-sec="ops"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-ops"><span class="dr-gl">OPERATION</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-ops">
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
-      <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Chassis</b><small>Where each trailer chassis is, and on which tractor</small></span></button>
+      <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
@@ -1063,7 +1064,6 @@
       <button data-go="wait"><span class="ic">⏱️</span><span class="tx"><b>Waiting time</b><small>Hours at consignees and pickups</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="set"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-set"><span class="dr-gl">SETUP</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-set">
-      <button data-go="work" data-perm="dispatch" id="navWork"><span class="ic">🚛</span><span class="tx"><b>Truck assignment</b><small>Byahero or Hustling per tractor, return depots</small></span></button>
       <button data-go="rates" data-perm="money" id="navRates"><span class="ic">🏷️</span><span class="tx"><b>Rates</b><small>Movements, salary and budget per move, clients</small></span></button>
       <button data-go="mlist" id="navMlist" hidden><span class="ic">📚</span><span class="tx"><b>Masterlist</b><small>Penalty, tabs, remarks, consignees, brokers, ports, clients</small></span></button>
       <button data-go="users" data-perm="users" id="navUsers"><span class="ic">👥</span><span class="tx"><b>Users</b><small>Office accounts and drivers · email them their link</small></span></button>
@@ -1625,15 +1625,19 @@
     </div>
     <div data-tab="chassis" hidden>
       <div class="tiles" id="csTiles"></div>
-      <div class="card" id="csCard"><div class="row cs-top"><h3 class="grow">Trailers and chassis <span class="muted" id="csCount"></span></h3>
+      <div class="card" id="csCard"><div class="row cs-top"><h3 class="grow">Driver, tractor and chassis <span class="muted" id="csCount"></span></h3>
           <div class="seg" id="csSeg"><button data-f="ALL" class="on">All</button><button data-f="TRIP">On a trip</button><button data-f="STAND">Standing</button><button data-f="REPAIR">In repair</button></div>
-          <input id="csFind" type="search" placeholder="Search chassis, tractor, place" aria-label="Search the chassis list"></div>
+          <input id="csFind" type="search" placeholder="Search chassis, tractor, driver" aria-label="Search the chassis list"></div>
         <p class="sub" id="csLead"></p>
         <div class="scroll" id="csList"></div>
       </div>
       <div class="card" id="csUnknownCard" hidden><h3>Typed by drivers, not on the list <span class="muted" id="csUnknownCount"></span></h3>
         <p class="sub">Numbers that drivers typed as the trailer or chassis of a trip and that are not on your list. Add the ones that are yours. A number typed wrong stops coming once the driver chooses from the list.</p>
         <div class="scroll" id="csUnknown"></div>
+      </div>
+      <div class="card" id="csFreeCard" hidden><h3>Tractors with no chassis <span class="muted" id="csFreeCount"></span></h3>
+        <p class="sub">Each tractor that no chassis above is on. Match its driver and a chassis here too.</p>
+        <div class="scroll" id="csFree"></div>
       </div>
       <div class="card" id="csFormCard" hidden><h3 id="csFormTitle">Add a chassis</h3>
         <div class="rt-form">
@@ -1651,14 +1655,6 @@
           <textarea id="csMany" rows="6" placeholder="One number on each line" aria-label="Chassis numbers, one on each line"></textarea>
           <div class="row" style="margin-top:10px"><span class="muted grow" id="csManyMsg"></span><button class="btn" id="csManySave">Add these</button></div>
         </details>
-      </div>
-    </div>
-    <div data-tab="work" hidden>
-      <div class="tiles" id="twTiles"></div>
-      <div class="card" id="twCard"><div class="row"><h3 class="grow">Tractors <span class="muted" id="twCount"></span></h3>
-          <div class="seg" id="twSeg"><button data-f="ALL" class="on">All</button><button data-f="BYAHERO">Byahero</button><button data-f="HUSTLING">Hustling</button></div></div>
-        <p class="sub">Who drives each tractor comes from TRUCK ASSIGN in DATABASE 2C and is changed on the admin site. Here you choose what the tractor is assigned for. A trip dispatched to it starts as that kind of trip, and you can change that for one trip on the Dispatch form.</p>
-        <div class="scroll" id="twList"></div>
       </div>
       <div class="card" id="twMoveCard"><h3>Movements of a Byahero and of a Hustling trip</h3><div class="tw-moves" id="twMoves"></div></div>
       <div class="card" id="twDepotCard"><h3>Designated return depots <span class="muted" id="twDepotCount"></span></h3>
@@ -2551,7 +2547,7 @@ function updDone() {
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
 }
-$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "work") loadTruckWork(); if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
+$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "chassis") { loadChassis(); loadTruckWork(); } if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
 
 async function start() {
   if (keptStart()) return;      // update 95: the board shows the copy it kept at once and reads the sheet in the background
@@ -2568,7 +2564,7 @@ async function start() {
    The copies carry the end of the log-in token: another log-in never sees them, and Log out (or an expired session) wipes them.
    The server switch KEEP_SCREENS (Code.gs) turns both off: false = every opening waits for the sheet, as before. */
 var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000, mem: {}, dirtyAt: 0, kept: false, days: 3,
-  reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "work",
+  reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "chassis",
     boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
     boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts" },
   // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
@@ -2690,7 +2686,7 @@ function liveSeen(m) {
 // The screen that shows has its own list (Shipments, Disbursements, Billing …): it is read again too, unless this user is in the middle of something there
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
-  rates: function() { loadRates("live"); }, work: function() { loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
+  rates: function() { loadRates("live"); }, chassis: function() { if (!CS.busy) loadChassis(true); loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
   confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit && !mlCvDirty()) loadMlist(ML.k, true); }
 };
 function liveScreen() {
@@ -2719,6 +2715,7 @@ if (window.MutationObserver) new MutationObserver(fitSoon).observe(document.body
 window.addEventListener("resize", fitSoon);
 function go(tab) {
   if (tab === "chat") { if (can("chat")) toggleChat(true); tab = B.tab || "live"; }      // chat is a floating panel now; old links with tab=chat still open it
+  if (tab === "work") tab = "chassis";      // MANU 2026-12-20: the Truck assignment tab is gone; the Chassis screen is the truck assignment now
   var b = document.querySelector('#nav button[data-go="' + String(tab || "").replace(/[^a-z]/gi, "") + '"]');
   if (!b || b.hidden) return false;
   B.tab = b.getAttribute("data-go");
@@ -2744,8 +2741,7 @@ function go(tab) {
   if (B.tab === "mgmt") loadMgmt();
   if (B.tab === "rates") loadRates();
   if (B.tab === "mlist") loadMlist();
-  if (B.tab === "work") loadTruckWork();
-  if (B.tab === "chassis") loadChassis();
+  if (B.tab === "chassis") { loadChassis(); loadTruckWork(); }
   if (B.tab === "users") loadUsers();
   if (B.tab === "score") loadScore();
   if (B.tab === "ship") loadShip();
@@ -7337,48 +7333,29 @@ $("mgCsv").onclick = function() {
     [["Total of these dates", "", d.moves, d.amount], ["Fees so far", "", d.totalMoves, d.totalFees], ["Paid so far", "", "", d.totalPaid], ["Still to pay", "", "", d.balance]]));
 };
 
-/* ---------- truck assignment: Byahero or Hustling, and the designated return depots ---------- */
-var TW = { data: null, busy: false, filter: "ALL" };
+/* ---------- the movements of a Byahero and a Hustling trip, and the designated return depots ---------- */
+/* MANU 2026-12-20: "remove the truck assignment tab, this should be the truck assignment": these two cards sit under the list of the
+   Truck assignment screen (the former Chassis screen), where Byahero or Hustling is now picked in the row of each tractor. */
+var TW = { data: null, busy: false };
 function truckWorkClear() {
-  TW.data = null; TW.filter = "ALL";
-  ["twTiles", "twList", "twMoves", "twDepots"].forEach(function(id) { $(id).innerHTML = ""; });
-  ["twCount", "twDepotCount", "tdMsg"].forEach(function(id) { $(id).textContent = ""; });
+  TW.data = null;
+  ["twMoves", "twDepots"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["twDepotCount", "tdMsg"].forEach(function(id) { $(id).textContent = ""; });
   $("tdName").value = $("tdNotes").value = "";
 }
 async function loadTruckWork(quietly) {
-  if (TW.busy || !B.token) return;
+  $("twMoveCard").hidden = $("twDepotCard").hidden = !can("dispatch");
+  if (TW.busy || !B.token || !can("dispatch")) return;
   TW.busy = true;
   try { TW.data = await call("boardTruckWork", B.token); softly(quietly === "live" ? 1 : 2, renderTruckWork); }
   catch (e) { if (!quietly) fail(e); }
   TW.busy = false;
 }
 // After a change here, Fleet and the dispatch form must know it too
-async function truckWorkChanged() { await loadTruckWork(); await load(false); if (B.data) driverChanged(); }
+async function truckWorkChanged() { await loadTruckWork(); await loadChassis(true); await load(false); if (B.data) driverChanged(); }
 function renderTruckWork() {
   var d = TW.data; if (!d) return;
-  var kinds = Object.keys(d.works), n = function(k) { return d.counts[k] || 0; };
-  $("twTiles").innerHTML = kinds.map(function(k) { return '<div class="tile"><b>' + n(k) + '</b>' + esc(d.works[k].label) + '</div>'; }).join("") +
-    '<div class="tile"><b>' + (d.depots.length + d.otherDepots.length + (d.sheetDepots || []).length) + '</b>Return depots</div>';
-  Array.prototype.forEach.call($("twSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === TW.filter); });
-  var shown = d.trucks.filter(function(x) { return TW.filter === "ALL" || x.work === TW.filter; });
-  $("twCount").textContent = "· " + (TW.filter === "ALL" ? d.trucks.length : shown.length + " of " + d.trucks.length);
-  var busy = typing("twList");
-  if (!busy) $("twList").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver (TRUCK ASSIGN)</th><th>Now</th><th>Assigned for</th><th>Set by</th></tr>' +
-    shown.map(function(x) {
-      return '<tr><td class="nw"><b>' + esc(x.plate) + '</b></td><td>' + (x.driver ? esc(x.driver) : '<span class="muted">No driver in TRUCK ASSIGN</span>') + '</td>' +
-        '<td>' + (x.status ? esc(x.status) : '<span class="muted">No update yet</span>') + '</td>' +
-        '<td><select class="tw-sel" data-plate="' + esc(x.plate) + '" aria-label="What ' + esc(x.plate) + ' is assigned for">' +
-          kinds.map(function(k) { return '<option value="' + k + '"' + (k === x.work ? ' selected' : '') + '>' + esc(d.works[k].label) + '</option>'; }).join("") + '</select></td>' +
-        '<td>' + (x.setBy ? esc(x.setBy) + '<div class="muted">' + esc(x.setAt) + '</div>' : '<span class="muted">Not set, so ' + esc(d.works[d.defaultWork].label) + '</span>') + '</td></tr>';
-    }).join("") + '</table>' : '<div class="empty">No tractor is assigned for ' + esc((d.works[TW.filter] || {}).label || "this") + '.</div>';
-  Array.prototype.forEach.call($("twList").querySelectorAll("select.tw-sel"), function(sel) {
-    sel.onchange = async function() {
-      sel.disabled = true;
-      try { var r = await call("boardTruckWorkSet", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); await truckWorkChanged(); }
-      catch (e) { fail(e); sel.blur(); await loadTruckWork(true); }
-      sel.disabled = false;
-    };
-  });
+  var kinds = Object.keys(d.works);
   $("twMoves").innerHTML = kinds.map(function(k) {
     return '<div><h4>' + esc(d.works[k].label) + (k === d.defaultWork ? ' <span class="muted">(a tractor nobody has set)</span>' : '') + '</h4><ol>' +
       d.works[k].types.map(function(t) { return '<li>' + esc(t.label) + (t.flow ? ' <span class="kind">' + esc(t.flow) + '</span>' : '') + '</li>'; }).join("") + '</ol>' +
@@ -7408,7 +7385,6 @@ function renderTruckWork() {
     };
   });
 }
-Array.prototype.forEach.call($("twSeg").querySelectorAll("button"), function(b) { b.onclick = function() { TW.filter = b.getAttribute("data-f"); renderTruckWork(); }; });
 $("tdSave").onclick = async function() {
   var name = $("tdName").value.trim();
   if (!name) { $("tdMsg").textContent = "Type the name of the depot."; $("tdName").focus(); return; }
@@ -7603,7 +7579,7 @@ var US_GROUPS = ["OPERATION", "CONTAINER YARD", "FINANCE", "POD", "REPORTS", "SE
 function usScrPanel(u, sc) {
   var sel = US.scrSel;
   return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
-    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planner, Dispatch, Confirm trips, Booking and Truck assignment the dispatch rights; SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planner, Dispatch, Confirm trips and Booking the dispatch rights (which Truck assignment needs for its changes); SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
     '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
       var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
       return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {
@@ -7737,10 +7713,10 @@ $("usAllOffice").onclick = function() { usAsk("office"); };
 var CS = { data: null, busy: false, filter: "ALL", find: "", edit: null };
 function chassisClear() {
   CS.data = null; CS.filter = "ALL"; CS.find = ""; CS.edit = null;
-  ["csTiles", "csList", "csUnknown", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["csTiles", "csList", "csUnknown", "csFree", "csStatus", "csTractor"].forEach(function(id) { $(id).innerHTML = ""; });
   ["csCount", "csLead", "csUnknownCount", "csMsg", "csManyMsg"].forEach(function(id) { $(id).textContent = ""; });
   ["csNo", "csType", "csNotes", "csMany", "csFind"].forEach(function(id) { $(id).value = ""; });
-  $("csUnknownCard").hidden = true; $("csFormCard").hidden = true;
+  $("csUnknownCard").hidden = true; $("csFormCard").hidden = true; $("csFreeCard").hidden = true;
 }
 async function loadChassis(quietly) {
   if (CS.busy || !B.token) return;
@@ -7771,9 +7747,27 @@ function csTractorCell(x, canEdit) {
   var trip = other && (x.tractor || canEdit) ? '<span class="muted">Last trip on ' + esc(other.plate) + '</span>' : '';
   return (head || '<span class="muted">—</span>') + trip;
 }
+// MANU 2026-12-20: "this should be the truck assignment, matching driver, tractor and trailer": the driver of a tractor is picked here too
+function csDrOptions(plate, cur) {
+  var k = String(plate || "").replace(/[^A-Z0-9]/gi, "").toUpperCase(), c = String(cur || "").toUpperCase(), have = false;
+  var o = ((CS.data && CS.data.drivers) || []).map(function(d) {
+    var on = d.name === c, elsewhere = d.plate && d.plate.replace(/[^A-Z0-9]/g, "") !== k; have = have || on;
+    return '<option value="' + esc(d.name) + '"' + (on ? ' selected' : '') + '>' + esc(d.name) + (elsewhere ? ' (on ' + esc(d.plate) + ')' : '') + '</option>';
+  }).join("");
+  return '<option value="">' + (c ? 'No driver' : 'Assign driver…') + '</option>' + (c && !have ? '<option value="' + esc(c) + '" selected>' + esc(c) + '</option>' : '') + o;
+}
+function csDrSelect(plate, cur) { return '<select class="cs-dr" data-plate="' + esc(plate) + '" aria-label="Driver of ' + esc(plate) + '">' + csDrOptions(plate, cur) + '</select>'; }
+function csWorkCell(plate, work, canEdit) {
+  var d = CS.data, w = d.works || {};
+  if (!plate) return '<span class="muted">—</span>';
+  if (!canEdit) return esc(w[work] || work || "");
+  return '<select class="cs-wk" data-plate="' + esc(plate) + '" aria-label="What ' + esc(plate) + ' is assigned for">' +
+    Object.keys(w).map(function(k) { return '<option value="' + k + '"' + (k === (work || d.defaultWork) ? ' selected' : '') + '>' + esc(w[k]) + '</option>'; }).join("") + '</select>';
+}
 function csDriverCell(x, canEdit) {
   var sn = x.seen, other = csOther(x);
-  var head = x.tractor ? (x.tractorDriver ? '<b>' + esc(x.tractorDriver) + '</b>' : '<span class="muted">No driver on this tractor</span>')
+  var head = x.tractor && CS.data.setDriver ? csDrSelect(x.tractor, x.tractorDriver)
+    : x.tractor ? (x.tractorDriver ? '<b>' + esc(x.tractorDriver) + '</b>' : '<span class="muted">No driver on this tractor</span>')
     : (!canEdit && sn && sn.driver ? '<b>' + esc(sn.driver) + '</b>' : '');
   var trip = other && other.driver && (x.tractor || canEdit) ? '<span class="muted">Last trip: ' + esc(other.driver) + '</span>' : '';
   return (head || (trip ? '' : '<span class="muted">—</span>')) + trip;
@@ -7793,7 +7787,8 @@ function renderChassis() {
   $("csTiles").innerHTML = '<div class="tile"><b>' + c.inUse + '</b>In use</div><div class="tile"><b>' + c.onTrip + '</b>On a trip now</div>' +
     '<div class="tile"><b>' + c.standing + '</b>Standing ' + d.idleDays + ' days or more</div><div class="tile"><b>' + c.repair + '</b>In repair</div>' +
     (c.unknown ? '<div class="tile"><b>' + c.unknown + '</b>Typed by drivers, not on the list</div>' : '');
-  $("csLead").textContent = d.list.length ? (d.canEdit ? "Pick the tractor of each chassis in its row. The driver of that tractor then sees this chassis in the app and does not type it. " : "") + "The place comes from the trips of the last " + d.days + " days: the chassis number the driver gave when the trip started or at the gate out. Read " + d.checked + "."
+  $("csLead").textContent = d.list.length ? (d.canEdit ? "Match the tractor of each chassis in its row" + (d.setDriver ? ", the driver of that tractor, and what the tractor is assigned for (Byahero or Hustling)" : " and what the tractor is assigned for (Byahero or Hustling)") + ". The driver then sees this chassis in the app and does not type it. " +
+      (d.setDriver ? "A driver picked here is written to TRUCK ASSIGN, the same list the admin site keeps. " : "") : "") + "On a trip and Standing come from the trips of the last " + d.days + " days. Read " + d.checked + "."
     : (d.canEdit ? "No chassis on the list yet. Add them below, one at a time or all at once. Drivers then choose the number in the app instead of typing it." : "No chassis on the list yet. An account that may dispatch adds them here.");
   Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === CS.filter); });
   var q = CS.find.trim().toUpperCase(), shown = d.list.filter(function(x) {
@@ -7803,12 +7798,12 @@ function renderChassis() {
     return !q || [x.no, x.type, x.notes, x.tractor, x.tractorDriver, x.seen ? x.seen.plate : "", x.seen ? x.seen.driver : "", x.seen ? x.seen.place : ""].join(" ").toUpperCase().indexOf(q) > -1;
   });
   $("csCount").textContent = d.list.length ? "· " + (shown.length === d.list.length ? d.list.length : shown.length + " of " + d.list.length) : "";
-  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor plate no.</th><th>Driver</th><th>Where it is</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
+  $("csList").innerHTML = shown.length ? '<table><tr><th>Chassis</th><th></th><th>Tractor plate no.</th><th>Driver</th><th>Assigned for</th><th>Notes</th>' + (d.canEdit ? '<th></th>' : '') + '</tr>' +
     shown.map(function(x) {
       var sn = x.seen;
       return '<tr' + (x.status === "OUT" ? ' class="cs-out"' : '') + '><td class="nw"><b>' + esc(x.no) + '</b>' + (x.type ? '<span class="muted">' + esc(x.type) + '</span>' : '') + '</td><td class="nw">' + csPill(x) + '</td>' +
-        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td><td class="nw">' + csDriverCell(x, d.canEdit) + '</td>' +
-        '<td>' + csWhere(sn, d.days) + '</td><td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
+        '<td class="nw">' + csTractorCell(x, d.canEdit) + '</td><td class="nw">' + csDriverCell(x, d.canEdit) + '</td><td class="nw">' + csWorkCell(x.tractor, x.work, d.canEdit) + '</td>' +
+        '<td>' + (x.notes ? esc(x.notes) : '<span class="muted">—</span>') + '</td>' +
         (d.canEdit ? '<td class="nw"><button class="btn sm plain" data-ed="' + x.row + '">Change</button> <button class="btn sm plain" data-rm="' + x.row + '">Remove</button></td>' : '') + '</tr>';
     }).join("") + '</table>' : (d.list.length ? '<div class="empty">No chassis matches.</div>' : '');
   var byRow = function(r) { return d.list.filter(function(x) { return x.row === +r; })[0]; };
@@ -7828,6 +7823,38 @@ function renderChassis() {
       if (!x || !pressTwice(b, "Press again to remove")) return;
       b.disabled = true;
       try { var r = await call("boardChassisRemove", B.token, x.row, x.no); toast(r.message); if (CS.edit === x.no) chassisEdit(null); } catch (e) { fail(e); }
+      await loadChassis(true);
+    };
+  });
+  // the tractors no chassis is on: their driver, Byahero or Hustling, and a free chassis can be matched here
+  var free = d.canEdit ? (d.tractors || []).filter(function(t) { return !t.chassis; }) : [], loose = d.list.filter(function(x) { return !x.tractor && x.status !== "OUT"; });
+  $("csFreeCard").hidden = !free.length;
+  $("csFreeCount").textContent = free.length ? "· " + free.length : "";
+  if (!typing("csFree")) $("csFree").innerHTML = free.length ? '<table><tr><th>Tractor plate no.</th><th>Driver</th><th>Assigned for</th><th>Chassis</th></tr>' +
+    free.map(function(t) {
+      return '<tr><td class="nw"><b>' + esc(t.plate) + '</b></td><td class="nw">' + (d.setDriver ? csDrSelect(t.plate, t.driver) : (t.driver ? esc(t.driver) : '<span class="muted">No driver on this tractor</span>')) + '</td>' +
+        '<td class="nw">' + csWorkCell(t.plate, t.work, true) + '</td><td class="nw"><select class="cs-ch" data-plate="' + esc(t.plate) + '" aria-label="Chassis of ' + esc(t.plate) + '"><option value="">' + (loose.length ? 'Assign chassis…' : 'No free chassis') + '</option>' +
+        loose.map(function(x) { return '<option value="' + esc(x.no) + '">' + esc(x.no) + (x.type ? ' · ' + esc(x.type) : '') + '</option>'; }).join("") + '</select></td></tr>';
+    }).join("") + '</table>' : '';
+  Array.prototype.forEach.call(document.querySelectorAll("#csList select.cs-dr, #csFree select.cs-dr"), function(sel) {
+    sel.onchange = async function() {
+      sel.disabled = true;
+      try { var r = await call("boardTruckDriverSave", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
+      await loadChassis(true); await load(false); if (B.data) driverChanged();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#csList select.cs-wk, #csFree select.cs-wk"), function(sel) {
+    sel.onchange = async function() {
+      sel.disabled = true;
+      try { var r = await call("boardTruckWorkSet", B.token, sel.getAttribute("data-plate"), sel.value); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
+      await truckWorkChanged();
+    };
+  });
+  Array.prototype.forEach.call($("csFree").querySelectorAll("select.cs-ch"), function(sel) {
+    sel.onchange = async function() {
+      if (!sel.value) return;
+      sel.disabled = true;
+      try { var r = await call("boardChassisSave", B.token, { no: sel.value, tractor: sel.getAttribute("data-plate"), tractorOnly: true }); toast(r.message); sel.blur(); } catch (e) { fail(e); sel.blur(); }
       await loadChassis(true);
     };
   });

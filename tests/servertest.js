@@ -8533,8 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===33 && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 33 screens of the board in the groups of the menu, and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===32 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 32 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -10184,6 +10184,36 @@ console.log('— December 20 (step 97): forgot password, a 6-digit code by email
   FORGOT_PW=true;
   CALC_ON=KC.on; __props.CALC_SHEET_ID=KC.cid; propsStale_(); calcMemo_=null;
   mp.rows[r1][ec]=keepE; clr(); TRACK_ON=K.tr; CLIENT_LOGIN=K.cl; BROKER_LOGIN=K.bl; BROKER_OWN_PASSWORD=K.own; PW_CHANGE_EMAIL=K.pwm; PORTAL_TEAM=K.team; __mailQuota=K.q;
+}
+console.log('— December 20: Truck assignment (the former Chassis screen) matches driver, tractor and chassis; the driver is written to TRUCK ASSIGN');
+{ const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), TA=tab('TRUCK ASSIGN'), keepTA=TA.rows.slice(), K=TRUCK_ASSIGN_ON_BOARD;
+  refreshMasterData();
+  const who=()=>{ const m=master_(); const o2={}; Object.keys(m.assign).forEach(k=>o2[m.assign[k].plate]=up_(m.assign[k].driver)); return o2; };
+  const w0=who();
+  let b=boardChassis(o.token);
+  ok(b.setDriver===true && b.drivers.length>=3 && b.drivers.some(d=>d.name==='MARIO REYES' && d.plate==='NCC 9012') && !b.drivers.some(d=>d.name==='ANA LOPEZ') && b.works.HUSTLING==='Hustling' && b.tractors.every(t=>'chassis' in t && t.work),
+     'the screen gets the active drivers of MANPOWER with their tractor (not the planner), Byahero / Hustling and the chassis of each tractor');
+  ok(boardChassis(hr.token).setDriver===false && boardChassis(hr.token).drivers.length===0, 'an account that may not dispatch gets no driver pick');
+  throws(()=>boardTruckDriverSave(hr.token,'NCC 9012','PEDRO SANTOS'),/cannot do this/,'and cannot set a driver');
+  throws(()=>boardTruckDriverSave(o.token,'ZZZ 0000','PEDRO SANTOS'),/not in the PLATE tab/,'an unknown tractor is refused');
+  throws(()=>boardTruckDriverSave(o.token,'NCC 9012','ANA LOPEZ'),/not an active driver/,'only an active driver of MANPOWER');
+  let n=TA.rows.length, r=boardTruckDriverSave(o.token,'NCC 9012','mario reyes');
+  ok(r.same && TA.rows.length===n, 'the driver it already has: nothing written → '+r.message);
+  r=boardTruckDriverSave(o.token,'NCC 9012','PEDRO SANTOS');
+  const last=TA.rows[TA.rows.length-1], w1=who();
+  ok(TA.rows.length===n+1 && last[1]==='PEDRO SANTOS' && last[2]==='NCC 9012' && last[3]==='ASSIGN' && /2C board/.test(last[4]) && last[0] instanceof Date,
+     'a new driver adds an ASSIGN row to TRUCK ASSIGN in its own columns: '+last.slice(1).join(' | '));
+  ok(w1['NCC 9012']==='PEDRO SANTOS' && !w1['NBB 5678'] && !Object.values(w1).includes('MARIO REYES') && /PEDRO SANTOS now drives NCC 9012/.test(r.message) && /MARIO REYES has no tractor now/.test(r.message) && /NBB 5678 has no driver now/.test(r.message),
+     'replayed, PEDRO SANTOS leaves NBB 5678 and MARIO REYES has no tractor: '+r.message);
+  ok(rows('BOARD LOG').some(v=>v[2]==='TRUCK DRIVER' && /NCC 9012/.test(v[3])), 'the board log has it');
+  r=boardTruckDriverSave(o.token,'NCC 9012','');
+  ok(TA.rows[TA.rows.length-1][3]==='REMOVE' && TA.rows[TA.rows.length-1][1]==='PEDRO SANTOS' && !who()['NCC 9012'] && /NCC 9012 has no driver now/.test(r.message), 'no driver: a REMOVE row with the driver it had');
+  ok(boardTruckDriverSave(o.token,'NCC 9012','').same, 'a tractor with no driver stays as it is');
+  TRUCK_ASSIGN_ON_BOARD=false;
+  throws(()=>boardTruckDriverSave(o.token,'NCC 9012','MARIO REYES'),/admin site/,'TRUCK_ASSIGN_ON_BOARD = false: the driver is set on the admin site only');
+  ok(boardChassis(o.token).setDriver===false, 'and the screen shows the driver without a pick');
+  TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
+  ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

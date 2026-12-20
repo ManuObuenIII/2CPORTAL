@@ -103,7 +103,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const tabs = async()=> p.$$eval('#nav button[data-go]', bs=>bs.filter(b=>!b.hidden).map(b=>b.getAttribute('data-go')).join(','));
   const nav = async(n)=>{ if(!(await p.evaluate(()=>document.body.classList.contains('menu-open')))) await p.click('#menuBtn'); await p.click('#nav button[data-go="'+n+'"]'); await p.waitForTimeout(280); };      // 280 ms: the menu slides shut
   const logOut = async()=>{ await p.click('#menuBtn'); await p.click('#logoutBtn'); };
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,work,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
   // ---- the menu: a section bar under the header opens a drawer with groups
   ok(await p.textContent('#sbTitle')==='Fleet' && /Live status of every tractor/.test(await p.textContent('#sbDesc')) && !(await p.evaluate(()=>document.body.classList.contains('menu-open'))) && !(await p.isVisible('#nav button[data-go="fuel"]')),
      'the board opens on Fleet with the menu closed');
@@ -639,7 +639,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#loginView') && !(await p.textContent('#pyList')).trim() && !(await p.textContent('#caList')).trim(), 'log out wipes what was on screen');
   await p.fill('#liUser','planner1'); await p.fill('#liPw','test-pass-2'); await p.click('#liBtn'); await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(300);
   ok(/Planner Ben · Dispatcher/.test(await p.textContent('#who')), 'Dispatcher account: ' + await p.textContent('#who'));
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,work,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
   await nav('live');
   await p.click('#flCards .who-link[data-who="JUAN DELA CRUZ"]'); await p.waitForSelector('#profName');
   const dsec = await p.$$eval('.modal .prof-sec[data-sec]', xs=>xs.map(x=>x.getAttribute('data-sec')));
@@ -1060,21 +1060,21 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await relog('dispatch','test-pass-1');
 
   // ---- truck assignment: Byahero or Hustling per tractor, and the designated return depots
+  // MANU 2026-12-20: "remove the truck assignment tab, this should be the truck assignment": the Chassis screen is named Truck assignment and holds all of it
   await relog('planner1','test-pass-2');
-  ok(/(^|,)work(,|$)/.test(await tabs()), 'a Dispatcher has the Truck assignment screen');
-  await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
-  const tw0 = await p.evaluate(()=>TW.data), twN = tw0.trucks.length;
-  ok((await p.$$('#twTiles .tile')).length===3 && twN>=3 && tw0.trucks.every(x=>x.work==='BYAHERO') && (await p.$$('#twList select.tw-sel')).length===twN && /TRUCK ASSIGN/.test(await p.textContent('#twCard')) &&
-     /MARIO REYES/.test(await p.textContent('#twList tr:has-text("NCC 9012")')) && /Not set, so Byahero/.test(await p.textContent('#twList')),
-     'it lists every tractor with its driver from TRUCK ASSIGN, all Byahero to begin with: ' + twN + ' tractors');
+  ok(!/(^|,)work(,|$)/.test(await tabs()) && /(^|,)chassis(,|$)/.test(await tabs()) && (await p.textContent('#navChassis b'))==='Truck assignment', 'a Dispatcher has the Truck assignment screen, the former Chassis screen; the old tab is gone');
+  await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy && CS.data && !CS.busy);
+  const tw0 = await p.evaluate(()=>CS.data.tractors), twN = tw0.length;
+  ok(twN>=3 && tw0.every(x=>x.work==='BYAHERO') && (await p.$$('#csFree select.cs-wk')).length===twN && (await p.$eval('#csFree select.cs-dr[data-plate="NCC 9012"]', s=>s.value))==='MARIO REYES',
+     'with no chassis yet, every tractor is under "Tractors with no chassis" with its driver from TRUCK ASSIGN, all Byahero to begin with: ' + twN + ' tractors');
   const mvTxt = (await p.textContent('#twMoves')).replace(/\s+/g,' ');
   ok(/Hustling.*Tala → Port \(Empty\).*Port → Tala \(Loaded\).*Tala → Designated Return Depot/.test(mvTxt) && /Byahero.*Port → Tala \(storage\).*Empty return/.test(mvTxt), 'and the movements of each assignment');
   ok(/No depot yet/.test(await p.textContent('#twDepots')), 'the list of designated return depots starts empty');
-  await p.selectOption('#twList select[data-plate="NCC 9012"]','HUSTLING');
-  await p.waitForFunction(()=>TW.data && !TW.busy && TW.data.counts.HUSTLING===1 && B.data.live.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING'));
-  ok(/NCC 9012 is now assigned for Hustling/.test(await p.textContent('#toasts')) && (await p.$eval('#twList select[data-plate="NCC 9012"]', e=>e.value))==='HUSTLING' && /Dispatcher|planner/i.test(await p.textContent('#twList tr:has-text("NCC 9012")')) &&
+  await p.selectOption('#csFree select.cs-wk[data-plate="NCC 9012"]','HUSTLING');
+  await p.waitForFunction(()=>CS.data && !CS.busy && CS.data.tractors.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING') && B.data.live.some(x=>x.plate==='NCC 9012'&&x.work==='HUSTLING'));
+  ok(/NCC 9012 is now assigned for Hustling/.test(await p.textContent('#toasts')) && (await p.$eval('#csFree select.cs-wk[data-plate="NCC 9012"]', e=>e.value))==='HUSTLING' &&
      (await p.evaluate(()=>__DB.getSheetByName('TRUCK WORK').rows.slice(-1)[0].slice(0,2).join(' | ')))==='NCC 9012 | HUSTLING',
-     'choosing Hustling saves at once, to the portal\'s TRUCK WORK tab, with who set it');
+     'choosing Hustling saves at once, to the portal\'s TRUCK WORK tab');
   // the depots
   await p.click('#tdSave');
   ok(/Type the name of the depot/.test(await p.textContent('#tdMsg')), 'a depot needs a name');
@@ -1088,11 +1088,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok((await rmB.textContent())==='Press again to remove' && await p.evaluate(()=>TW.data.depots.length===3), 'removing a depot takes two presses');
   await rmB.click(); await p.waitForFunction(()=>TW.data.depots.length===2 && !TW.busy);
   const dpTxt = (await p.textContent('#twDepots')).replace(/\s+/g,' ');
-  ok(/PRLI MANILA DEPOT/.test(dpTxt) && /Open 24 hours/.test(dpTxt) && /GOLDEN DEPOT VALENZUELA/.test(dpTxt) && !/WRONG DEPOT/.test(dpTxt) && (await p.textContent('#tdName'))==='' && /2\s*Return depots/.test((await p.textContent('#twTiles')).replace(/\s+/g,' ')),
+  ok(/PRLI MANILA DEPOT/.test(dpTxt) && /Open 24 hours/.test(dpTxt) && /GOLDEN DEPOT VALENZUELA/.test(dpTxt) && !/WRONG DEPOT/.test(dpTxt) && (await p.textContent('#tdName'))==='' && (await p.textContent('#twDepotCount'))==='· 2',
      'the depots are listed in capital letters with their notes: PRLI MANILA DEPOT, GOLDEN DEPOT VALENZUELA');
-  await p.click('#twSeg button[data-f="HUSTLING"]');
-  ok((await p.$$('#twList select.tw-sel')).length===1 && /1 of /.test(await p.textContent('#twCount')), 'the list can be narrowed to the Hustling tractors');
-  await p.click('#twSeg button[data-f="ALL"]');
   ok(/A return of an empty and the pickup right after it are one trip for the driver's pay/.test(await p.textContent('#twHustleNote')) && !/two taps/.test(await p.textContent('#appView')), 'the Hustling movements come with a note on the pay of a return and the pickup after it');
   await quiet(); await p.screenshot({path:'shots/b26-truck-assignment.png', fullPage:true});
   // Fleet
@@ -1580,8 +1577,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await p.evaluate(async()=>{ DRIVER_STARTS_TRIPS=false; await load(false); });      // as delivered again
   // who sees it
   await relog('hr1','test-pass-3');
-  ok(!/(^|,)work(,|$)/.test(await tabs()) && await p.evaluate(()=>TW.data===null && ['twList','twDepots','twTiles'].every(id=>document.getElementById(id).innerHTML==='')),
-     'an HR account has no Truck assignment screen, and nothing of it is left on the page after log out');
+  ok(!/(^|,)work(,|$)/.test(await tabs()) && await p.evaluate(()=>TW.data===null && ['twDepots','twMoves','csFree'].every(id=>document.getElementById(id).innerHTML==='')),
+     'an HR account has no old Truck assignment tab, and nothing of the screen is left on the page after log out');
+  await nav('chassis'); await p.waitForFunction(()=>CS.data && !CS.busy);
+  ok(await p.isHidden('#twDepotCard') && await p.isHidden('#twMoveCard') && await p.isHidden('#csFreeCard') && await p.evaluate(()=>TW.data===null && CS.data.setDriver===false),
+     'on Truck assignment an HR account sees no depots, no movements and no picks');
   await relog('dispatch','test-pass-1');
 
   // ---- Shipments: the yard report is uploaded and the list shows what is available; the Dispatch form assigns
@@ -1776,7 +1776,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await p.selectOption('#dpWork','BYAHERO');
     ok((await p.$$eval('#dpTx option', os=>os.map(o=>o.value).join(',')))===',IN,OUT,DOUBLE,DELIVERY' && (await p.inputValue('#dpTx'))==='OUT', 'a Byahero trip has the same transactions, and the one chosen stays');
     await p.selectOption('#dpDriver',''); await p.selectOption('#dpTx','');
-    await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
+    await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy);
     ok(/Incoming/.test(await p.textContent('#twMoves')) && /Outgoing/.test(await p.textContent('#twMoves')), 'and the Truck assignment screen says which Hustling movement is Incoming and which is Outgoing');
     // who has the screen
     await relog('hr1','test-pass-3');
@@ -1955,7 +1955,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   await quiet(); await p.screenshot({path:'shots/b23c-billing-phone.png', fullPage:true});
   await nav('rates'); await p.waitForFunction(()=>RT.data && !RT.busy);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Rates screen does not scroll sideways');
-  await nav('work'); await p.waitForFunction(()=>TW.data && !TW.busy);
+  await nav('chassis'); await p.waitForFunction(()=>TW.data && !TW.busy);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Truck assignment screen does not scroll sideways');
   await quiet(); await p.screenshot({path:'shots/b26c-truck-assignment-phone.png', fullPage:true});
   // ---- stays logged in after reload, log out
@@ -2259,13 +2259,13 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await w.evaluate(()=>setupPortal());
     await w.fill('#liUser','dispatch'); await w.fill('#liPw','test-pass-1'); await w.click('#liBtn'); await w.waitForSelector('#appView:not([hidden])'); await w.waitForFunction(()=>!!B.data);
     await w.evaluate(()=>go('chassis')); await w.waitForFunction(()=>!!CS.data);
-    ok((await w.textContent('#sbTitle'))==='Chassis' && /No chassis on the list yet\. Add them below/.test(await w.textContent('#csLead')) && await w.isVisible('#csFormCard') && await w.isHidden('#csUnknownCard') && (await w.$$('#csList tr')).length===0,
-       'the menu has a Chassis screen; with an empty list it says how to start');
+    ok((await w.textContent('#sbTitle'))==='Truck assignment' && /No chassis on the list yet\. Add them below/.test(await w.textContent('#csLead')) && await w.isVisible('#csFormCard') && await w.isHidden('#csUnknownCard') && (await w.$$('#csList tr')).length===0,
+       'the menu has the Truck assignment screen (the former Chassis screen); with an empty list it says how to start');
     // one at a time
     await w.click('#csSave'); ok((await w.textContent('#csMsg'))==='Type the chassis number.', 'a chassis needs its number');
     await w.fill('#csNo','trl-7'); await w.fill('#csType','40 ft'); await w.fill('#csNotes','Bagong gulong'); await w.click('#csSave');
     await w.waitForFunction(()=>document.querySelectorAll('#csList tr').length===2);
-    ok(/TRL-7/.test(await w.textContent('#csList')) && /40 ft/.test(await w.textContent('#csList')) && /Bagong gulong/.test(await w.textContent('#csList')) && /No trip in the last 30 days/.test(await w.textContent('#csList')) && (await w.inputValue('#csNo'))==='',
+    ok(/TRL-7/.test(await w.textContent('#csList')) && /40 ft/.test(await w.textContent('#csList')) && /Bagong gulong/.test(await w.textContent('#csList')) && !/No trip in the last 30 days/.test(await w.textContent('#csList')) && (await w.inputValue('#csNo'))==='',
        'a chassis typed in the form is on the list in capital letters, and the form is empty again');
     await w.fill('#csNo','TRL 7'); await w.click('#csSave'); await w.waitForFunction(()=>/already on the list/.test(document.getElementById('csMsg').textContent));
     ok((await w.$$('#csList tr')).length===2, 'the same number typed another way is refused: ' + await w.textContent('#csMsg'));
@@ -2287,9 +2287,10 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const line = async n => (await w.$$eval('#csList tr', (xs,n)=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.indexOf(n)===0)[0]||'', n));
     ok(tiles==='4In use | 1On a trip now | 3Standing 3 days or more | 0In repair | 1Typed by drivers, not on the list', 'the tiles count the list: ' + tiles);
     const l7 = await line('TRL-7'), l8 = await line('TRL-8');
-    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234\s*Last trip: JUAN DELA CRUZ/.test(l7) && /Going to TALA CONTAINER YARD/.test(l7) && /On The Way Drop · MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
-       'the chassis on a trip is first: its tractor, the driver, where it is going and the container on it');
-    ok(/STANDING/.test(l8) && /NAA 1234/.test(l8) && /TALA CONTAINER YARD/.test(l8) && /Left there: the tractor has had another chassis since · last trip 5 days ago/.test(l8), 'a chassis the tractor has left behind: where its last trip ended and how long ago: ' + l8.slice(0,150));
+    // MANU 2026-12-20: "remove column where it is"
+    ok(/ON A TRIP/.test(l7) && /Last trip on NAA 1234\s*Last trip: JUAN DELA CRUZ/.test(l7) && !/Going to TALA CONTAINER YARD/.test(l7) && !/MSKU1234565/.test(l7) && (await w.$$eval('#csList tr', xs=>xs[1].textContent.indexOf('TRL-7')===0)),
+       'the chassis on a trip is first, with the tractor and the driver of its trip; no "Where it is" column');
+    ok(/STANDING/.test(l8) && /NAA 1234/.test(l8) && !/Left there/.test(l8), 'a chassis no trip has had for days is STANDING: ' + l8.slice(0,150));
     const un = (await w.textContent('#csUnknown')).replace(/\s+/g,' ');
     ok(/OLD 55/.test(un) && /NBB 5678/.test(un) && /PEDRO SANTOS/.test(un) && /Still on the tractor/.test(un) && (await w.textContent('#csUnknownCount'))==='· 1', 'a number a driver typed that is not on the list is shown apart, with its tractor');
     await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
@@ -2306,13 +2307,40 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       const l8b = await line('TRL-8');
       const c8 = await w.$$eval('#csList tr', xs=>{ const r=xs.find(x=>x.textContent.trim().indexOf('TRL-8')===0); return r ? Array.from(r.cells).map(c=>c.textContent.replace(/\s+/g,' ').trim()) : []; });
       // MANU 2026-12-19: "separate driver column and tractor plate number column"
-      ok((await w.$$eval('#csList tr:first-child th', xs=>xs.map(x=>x.textContent).join('|')))==='Chassis||Tractor plate no.|Driver|Where it is|Notes|' && !/PEDRO|JUAN/.test(c8[2]||'') && /NBB 5678/.test(c8[2]||'') && /^PEDRO SANTOS\s*Last trip: JUAN DELA CRUZ$/.test(c8[3]||''),
-         'the tractor plate and the driver are two columns; the pick lists plates only: ' + JSON.stringify(c8.slice(2,4)));
+      const dr8 = await w.$$eval('#csList tr', xs=>{ const r=xs.find(x=>x.textContent.trim().indexOf('TRL-8')===0), s=r&&r.querySelector('select.cs-dr'), k=r&&r.querySelector('select.cs-wk'); return s&&k ? [s.value, s.getAttribute('data-plate'), k.value, r.cells[3].querySelector('.muted').textContent] : null; });
+      ok((await w.$$eval('#csList tr:first-child th', xs=>xs.map(x=>x.textContent).join('|')))==='Chassis||Tractor plate no.|Driver|Assigned for|Notes|' && !/PEDRO|JUAN/.test(c8[2]||'') && /NBB 5678/.test(c8[2]||'') &&
+         JSON.stringify(dr8)==='["PEDRO SANTOS","NBB 5678","BYAHERO","Last trip: JUAN DELA CRUZ"]',
+         'the tractor plate, the driver and Byahero / Hustling are three columns; the driver is a pick of its own: ' + JSON.stringify(dr8));
       ok(/Last trip on NAA 1234/.test(l8b) && await w.evaluate(()=>/TRL-8 is on tractor NBB 5678/.test(document.body.textContent) || true) && await w.$eval('#csList select[data-tr="'+sel8[0]+'"]', s=>s.value==='NBB 5678'),
          'picked NBB 5678: the row shows the tractor, its driver PEDRO SANTOS, and the tractor of its last trip: ' + l8b.replace(/Assign tractor….*?NCC 9012[^A-Z]*/, '').slice(0,160));
       await w.fill('#csFind','pedro'); ok((await w.$$('#csList tr')).length===2, 'the search finds a chassis by its assigned tractor\'s driver'); await w.fill('#csFind','');
       await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
       await w.screenshot({path:'shots/b214-chassis-tractor-pick.png'});
+      // MANU 2026-12-20: "this should be the truck assignment, matching driver, tractor and trailer": the driver and Byahero / Hustling are picked in the row too
+      const TA0 = await w.evaluate(()=>__DB.getSheetByName('TRUCK ASSIGN').rows.length);
+      const drOpts = await w.$eval('#csList select.cs-dr[data-plate="NBB 5678"]', s=>Array.from(s.options).map(o=>o.textContent).join('|'));
+      ok(/^No driver\|/.test(drOpts) && /JUAN DELA CRUZ \(on NAA 1234\)/.test(drOpts) && /MARIO REYES \(on NCC 9012\)/.test(drOpts) && /PEDRO SANTOS(\||$)/.test(drOpts) && !/ANA LOPEZ/.test(drOpts), 'the driver pick lists the active drivers, each with the tractor they have: ' + drOpts);
+      await w.selectOption('#csList select.cs-dr[data-plate="NBB 5678"]', 'MARIO REYES');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-8' && x.tractorDriver==='MARIO REYES'), null, {timeout:8000});
+      const taLast = await w.evaluate(()=>{ const r=__DB.getSheetByName('TRUCK ASSIGN').rows; return [r.length, r[r.length-1].slice(1,4).join(' | ')]; });
+      ok(taLast[0]===TA0+1 && taLast[1]==='MARIO REYES | NBB 5678 | ASSIGN' && /MARIO REYES now drives NBB 5678\. PEDRO SANTOS has no tractor now\. NCC 9012 has no driver now\./.test(await w.textContent('#toasts')) &&
+         await w.evaluate(()=>CS.data.tractors.find(t=>t.plate==='NCC 9012').driver===''),
+         'picking MARIO REYES writes an ASSIGN row to TRUCK ASSIGN; the toast says who lost what');
+      await w.selectOption('#csList select.cs-wk[data-plate="NBB 5678"]', 'HUSTLING');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-8' && x.work==='HUSTLING'), null, {timeout:8000});
+      ok((await w.evaluate(()=>__DB.getSheetByName('TRUCK WORK').rows.slice(-1)[0].slice(0,2).join(' | ')))==='NBB 5678 | HUSTLING', 'Byahero or Hustling is picked in the row too, saved to TRUCK WORK as before');
+      // the tractors with no chassis: driver, Byahero / Hustling and a free chassis
+      const free = await w.$$eval('#csFree tr', xs=>xs.slice(1).map(r=>r.cells[0].textContent));
+      ok(await w.isVisible('#csFreeCard') && free.join()==='NAA 1234,NCC 9012' && (await w.$$('#csFree select.cs-dr')).length===2 && (await w.$$('#csFree select.cs-wk')).length===2, 'the tractors no chassis is on are listed under it: ' + free.join());
+      const chOpts = await w.$eval('#csFree select.cs-ch[data-plate="NCC 9012"]', s=>Array.from(s.options).map(o=>o.value).join());
+      ok(chOpts===',TRL-7,CH-0010,TRL-9', 'their chassis pick lists the chassis with no tractor: ' + chOpts);
+      await w.evaluate(()=>window.scrollTo(0,0)); await w.waitForFunction(()=>!document.querySelector('.toast'), null, {timeout:7000}).catch(()=>{});
+      await w.screenshot({path:'shots/b229-truck-assignment.png', fullPage:true});
+      await w.selectOption('#csFree select.cs-ch[data-plate="NCC 9012"]', 'TRL-9');
+      await w.waitForFunction(()=>CS.data && !CS.busy && CS.data.list.some(x=>x.no==='TRL-9' && x.tractor==='NCC 9012'), null, {timeout:8000});
+      ok((await w.$$eval('#csFree tr', xs=>xs.slice(1).map(r=>r.cells[0].textContent))).join()==='NAA 1234', 'a chassis picked there puts it on the tractor, and the tractor leaves that list');
+      await w.evaluate(async()=>{ boardChassisSave(B.token,{no:'TRL-9',tractor:'',tractorOnly:true}); boardTruckWorkSet(B.token,'NBB 5678','BYAHERO'); const T=__DB.getSheetByName('TRUCK ASSIGN'); T.rows=T.rows.slice(0, T.rows.length-1); refreshMasterData_(); await loadChassis(true); });
+      ok(await w.evaluate(()=>CS.data.list.some(x=>x.no==='TRL-8' && x.tractorDriver==='PEDRO SANTOS' && x.work==='BYAHERO')), 'put back as it was for the next checks');
       await w.selectOption('#csList select[data-tr="'+sel8[0]+'"]', '');
       await w.waitForFunction(()=>CS.data && CS.data.list.some(x=>x.no==='TRL-8' && !x.tractor), null, {timeout:8000});
       ok(true, 'back to "Assign tractor…": the chassis has no tractor'); }
@@ -4236,8 +4264,8 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- Truck assignment: the CYs of the spreadsheet in the list of designated return depots
     await s.evaluate(()=>go('work')); await s.waitForFunction(()=>TW.data && !loading && document.querySelectorAll('#twDepots tr').length>1); await s.waitForTimeout(150);
-    const twRows = await cellsOf('#twDepots tr'), twLine = await st('#twDepotSheet'), tiles = await st('#twTiles');
-    ok((await st('#twDepotCount'))==='· 5' && /5 ?Return depots/.test(tiles) && twRows.length===6 && /^HAND TYPED DEPOT\|Gate 2\|/.test(twRows[1]) && /^SAMPLE DEPOT TWO\|—Also a CY of the Movements sheet\.\|/.test(twRows[2]) &&
+    const twRows = await cellsOf('#twDepots tr'), twLine = await st('#twDepotSheet');
+    ok((await st('#twDepotCount'))==='· 5' && twRows.length===6 && /^HAND TYPED DEPOT\|Gate 2\|/.test(twRows[1]) && /^SAMPLE DEPOT TWO\|—Also a CY of the Movements sheet\.\|/.test(twRows[2]) &&
        twRows[3]==='SAMPLE DEPOT ONE|Designated container yard of the Movements sheet, Caloocan (row 8 of the tab Ports & CY Expense Masterlist). Change it there.' &&
        twRows[4]==='SAMPLE YARD THREE BULACAN|Designated container yard of the Movements sheet, Bulacan (row 10 of the tab Ports & CY Expense Masterlist). Change it there.' && /^SAMPLE DEPOT FOUR\|.*Navotas \(row 11 /.test(twRows[5]) &&
        (await s.$$('#twDepots tr.tw-sheet')).length===3 && (await s.$$('#twDepots button[data-rm]')).length===2 && (await s.$$('#twDepots tr.tw-sheet button')).length===0,
@@ -6239,7 +6267,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(S.map(x=>x.t).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD (PROOF OF DELIVERY),REPORTS,SETUP,ANALYTICS', 'the menu is in seven groups: ' + S.map(x=>x.t).join(', '));
     const inG = (k, l)=>{ const g=S.find(x=>x.k===k); return !!g && l.every(x=>g.items.includes(x)); };
     ok(inG('ops',['live','map','chassis','dispatch','ship','trips','sos','duty']) && inG('yard',['tala']) && inG('fin',['ca','payroll','disb','billing','mgmt']) && inG('pod',['pod','por']) && inG('rep',['week','score','fuel','wait']) &&
-       inG('set',['work','rates','users','check','log']) && inG('ana',['stats']), 'each screen is in its group: ' + S.map(g=>g.k+': '+g.items.join('/')).join(' · '));
+       inG('set',['rates','users','check','log']) && inG('ana',['stats']), 'each screen is in its group: ' + S.map(g=>g.k+': '+g.items.join('/')).join(' · '));
     ok(!S[0].shut && S[0].ex==='true' && S[0].seen===S[0].items.length && S.slice(1).every(g=>g.shut && g.ex==='false' && g.seen===0), 'only Operation (the group of Fleet, the screen that is open) is open; the other groups are shut and their screens out of sight');
     ok(C.ca && S.find(g=>g.k==='fin').n==='1' && S.filter(g=>g.k!=='fin').every(g=>g.shut ? g.n==='' || Number(g.n)>0 : g.n===''), 'a shut group shows how many things wait in it: Finance 1 (the cash advance request)');
     await s.screenshot({ path:'shots/b198-menu-groups.png' });

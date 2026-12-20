@@ -956,6 +956,10 @@ var CHASSIS_HEADERS = ["CHASSIS NO.", "TYPE", "STATUS", "NOTES", "ADDED AT", "AD
 // assigned to the tractor on the Chassis screen. The driver app shows it and cannot change it; the server takes it whatever a phone sends.
 // A tractor with no chassis assigned: the app asks the driver to tell dispatch (nothing is typed). false → the driver types it as before.
 var CHASSIS_FROM_TRACTOR = true;
+// MANU 2026-12-20: "remove the truck assignment tab, this should be the truck assignment, matching driver, tractor and trailer".
+// true → the Chassis screen (now named Truck assignment) also sets the driver of each tractor: the board adds an ASSIGN or REMOVE row
+// to the admin's TRUCK ASSIGN tab, in its own columns, the same kind of row the admin site adds. false → the driver stays read only (admin site).
+var TRUCK_ASSIGN_ON_BOARD = true;
 var CHASSIS_STATUS = { ACTIVE: "In use", REPAIR: "In repair", OUT: "Not in use" };
 // Pre-trip check: before the first trip of the day the driver looks at the tractor and the trailer and ticks each line. A fault becomes a repair request.
 var PRETRIP_ON = true;
@@ -7877,12 +7881,14 @@ function boardChassis(token) {
     return { plate: up_(t.plate), driver: t.driver, hooked: hooked, onTrip: moving, last: t.status, place: statusPlace_(t), at: when_(new Date(l.ms)), ms: l.ms,
       days: daysAgo_(l.ms, now), containerNo: moving ? t.containerNo : "", trips: Object.keys(tripsOf[k] || {}).length, typed: up_(l.v[SC["TRAILER / CHASSIS"]]) };
   };
-  var m = master_(), tractors = chassisTractors_(m);
+  var m = master_(), tractors = chassisTractors_(m), chassisOfT = {};
+  rows.forEach(function(r) { var k = normPlate_(r.tractor); if (k && r.status !== "OUT") chassisOfT[k] = r.no; });
+  tractors.forEach(function(t) { t.work = workOf_(t.plate); t.chassis = chassisOfT[normPlate_(t.plate)] || ""; });
   var list = rows.map(function(r) {
     known[r.key] = true;
     var a = r.tractor ? m.assign[normPlate_(r.tractor)] : null;
     var sn = seenOf(r.key), o = { row: r.row, no: r.no, type: r.type, status: r.status, statusLabel: CHASSIS_STATUS[r.status], notes: r.notes, by: r.upBy || r.by, at: r.upAt || r.at, seen: sn,
-      tractor: r.tractor, tractorDriver: a ? up_(a.driver) : "" };
+      tractor: r.tractor, tractorDriver: a ? up_(a.driver) : "", work: r.tractor ? workOf_(r.tractor) : "" };
     o.standing = r.status === "ACTIVE" && (!sn || (!sn.onTrip && sn.days >= CHASSIS_IDLE_DAYS));
     return o;
   });
@@ -7890,10 +7896,62 @@ function boardChassis(token) {
   var unknown = Object.keys(lastOf).filter(function(k) { return !known[k]; }).map(function(k) { var sn = seenOf(k); sn.no = sn.typed; return sn; });
   unknown.sort(function(a, b) { return b.ms - a.ms; });
   var use = list.filter(function(x) { return x.status === "ACTIVE"; });
-  return { on: true, canEdit: ctx.perms.indexOf("dispatch") > -1, days: CHASSIS_DAYS, idleDays: CHASSIS_IDLE_DAYS, statuses: CHASSIS_STATUS, list: list, unknown: unknown.slice(0, 60), tractors: tractors,
+  var canEdit = ctx.perms.indexOf("dispatch") > -1;
+  return { on: true, canEdit: canEdit, days: CHASSIS_DAYS, idleDays: CHASSIS_IDLE_DAYS, statuses: CHASSIS_STATUS, list: list, unknown: unknown.slice(0, 60), tractors: tractors,
+    // MANU 2026-12-20: this screen is the truck assignment: the driver and what the tractor is assigned for (Byahero or Hustling) are set here too
+    setDriver: canEdit && TRUCK_ASSIGN_ON_BOARD, drivers: canEdit && TRUCK_ASSIGN_ON_BOARD ? truckAssignDrivers_(m) : [],
+    works: (function() { var o = {}; Object.keys(TRUCK_WORK).forEach(function(k) { o[k] = TRUCK_WORK[k].label; }); return o; })(), defaultWork: TRUCK_WORK_DEFAULT,
     counts: { total: list.length, inUse: use.length, onTrip: use.filter(function(x) { return x.seen && x.seen.onTrip; }).length, standing: use.filter(function(x) { return x.standing; }).length,
               repair: list.filter(function(x) { return x.status === "REPAIR"; }).length, unknown: unknown.length, assigned: list.filter(function(x) { return !!x.tractor; }).length },
     checked: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// The active drivers of MANPOWER, each with the tractor TRUCK ASSIGN gives them now → [{ name, plate }]
+function truckAssignDrivers_(m) {
+  var out = [], seen = {};
+  loadManpower_(db_()).people.forEach(function(p) {
+    if (!DRIVER_POSITION_RE.test(p.position) || (p.status && !/^active$/i.test(p.status))) return;
+    var n = up_(p.name).replace(/\s+/g, " ");
+    if (!n || seen[n]) return;
+    seen[n] = 1;
+    out.push({ name: n, plate: up_(plateFor_(n, m)) });
+  });
+  out.sort(function(a, b) { return a.name < b.name ? -1 : 1; });
+  return out;
+}
+// MANU 2026-12-20: the driver of a tractor, set on the Truck assignment screen (the former Chassis screen). driver "" = the tractor has no driver.
+// Adds one row to the admin's TRUCK ASSIGN tab: ASSIGN (driver, plate) or REMOVE (the driver it had, plate). Replaying the log then gives:
+// the tractor's former driver has no tractor, and the new driver leaves the tractor they had before.
+function boardTruckDriverSave(token, plate, driver) {
+  var who = needOffice_(token, "dispatch");
+  if (!TRUCK_ASSIGN_ON_BOARD) throw new Error("The driver of a tractor is set on the admin site (TRUCK_ASSIGN_ON_BOARD is off).");
+  var m = master_(), k = normPlate_(plate), t = chassisTractors_(m).filter(function(x) { return normPlate_(x.plate) === k; })[0];
+  if (!k || !t) throw new Error("Tractor " + up_(plate).slice(0, 20) + " is not in the PLATE tab or in TRUCK ASSIGN.");
+  var want = up_(driver).replace(/\s+/g, " "), d = null;
+  if (want) {
+    d = truckAssignDrivers_(m).filter(function(x) { return x.name === want; })[0];
+    if (!d) throw new Error(want.slice(0, 60) + " is not an active driver in MANPOWER.");
+  }
+  var had = m.assign[k] ? up_(m.assign[k].driver) : "";
+  if (!want && !had) return { ok: true, same: true, message: t.plate + " already has no driver." };
+  if (want && had && sameName_(had, want)) return { ok: true, same: true, message: want + " already drives " + t.plate + "." };
+  withLock_(function() {
+    var sh = findSheet_(db_(), ["TRUCK ASSIGN", "Truck Assign", "TRUCK_ASSIGN"]);
+    if (!sh) throw new Error("There is no TRUCK ASSIGN tab in DATABASE 2C.");
+    var h = sh.getRange(1, 1, 1, Math.max(5, sh.getLastColumn())).getDisplayValues()[0];
+    var c = function(res, def) { var i = col_(h, res); return i > -1 ? i : def; };
+    var row = h.map(function() { return ""; });
+    row[c([/TIME|DATE/i], 0)] = new Date();
+    row[c([/DRIVER/i], 1)] = want || had;
+    row[c([/PLATE/i], 2)] = t.plate;
+    row[c([/ACTION/i], 3)] = want ? "ASSIGN" : "REMOVE";
+    row[c([/^USER/i, /^BY$/i, /USER/i], 4)] = who + " (2C board)";
+    sh.appendRow(row);
+  });
+  workClear_();
+  var lost = want && d.plate && normPlate_(d.plate) !== k ? d.plate : "";
+  logBoard_(who, "TRUCK DRIVER", t.plate + " · " + (want ? want : "no driver") + (had ? " (before: " + had + ")" : "") + (lost ? " · " + lost + " has no driver now" : ""));
+  return { ok: true, plate: t.plate, driver: want, before: had,
+    message: (want ? want + " now drives " + t.plate + "." : t.plate + " has no driver now.") + (want && had ? " " + had + " has no tractor now." : "") + (lost ? " " + lost + " has no driver now." : "") };
 }
 // Add a chassis, change one (same number), or add many at once: p.many holds one number on each line.
 // Update 79: p.tractor = the plate no. of the tractor it is assigned to ("" = none; left out = kept as it is). A tractor has one chassis:
@@ -10598,7 +10656,7 @@ var USCR_HEADERS = ["USERNAME", "SCREENS", "UPDATED AT", "UPDATED BY"];
 var USCR_CACHE = "2c_uscr_v1";
 // key (the data-go of the menu), name, group of the menu, what it needs ("a|b": the first the account has, else a)
 var BOARD_SCREENS = [
-  ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Chassis", "OPERATION", ""],
+  ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
   ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
   ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
@@ -10607,7 +10665,7 @@ var BOARD_SCREENS = [
   ["ca", "Cash advance", "FINANCE", "money"], ["payroll", "Payroll", "FINANCE", "money"], ["disb", "Disbursements", "FINANCE", "money"], ["billing", "Billing", "FINANCE", "money"],
   ["accts", "Portal accounts", "FINANCE", "money"], ["mgmt", "Management fee", "FINANCE", "money"],
   ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
-  ["work", "Truck assignment", "SETUP", "dispatch"], ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
+  ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
 var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters"];      // the rights that come from the screens when an account has a row
@@ -10623,7 +10681,7 @@ function uscrMap_() {
   if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function(v) {
     var u = String(v[0] || "").trim().toLowerCase();
     if (!u) return;
-    map[u] = String(v[1] || "").split(/[\s,]+/).map(function(k) { return k.trim().toLowerCase(); }).filter(function(k, i, a) { return keys.indexOf(k) > -1 && a.indexOf(k) === i; });
+    map[u] = String(v[1] || "").split(/[\s,]+/).map(function(k) { k = k.trim().toLowerCase(); return k === "work" ? "chassis" : k; }).filter(function(k, i, a) { return keys.indexOf(k) > -1 && a.indexOf(k) === i; });
   });
   try { if (cache) cache.put(USCR_CACHE, JSON.stringify(map), 300); } catch (e) {}
   return (uscrMemo_ = map);
@@ -12301,7 +12359,7 @@ function sheetCheck_() {
     }
     add("ok", "TRUCK ASSIGN", Object.keys(assign).length + " tractor(s) have a driver right now.");
     if (noTruck.length) add("warn", "TRUCK ASSIGN", noTruck.length + " active driver(s) have no tractor. They can log in but cannot start a trip: " + some(noTruck) + ".",
-      "Assign them on the admin site, or check the spelling of the name in TRUCK ASSIGN against MANPOWER.");
+      (TRUCK_ASSIGN_ON_BOARD ? "Assign them on the board (Truck assignment) or on the admin site" : "Assign them on the admin site") + ", or check the spelling of the name in TRUCK ASSIGN against MANPOWER.");
     if (stray.length) add("warn", "TRUCK ASSIGN", stray.length + " assignment(s) name someone who is not an active driver in MANPOWER: " + some(stray, 8) + ".",
       "Usually a spelling difference. The portal matches close spellings, but these are too far apart.");
     if (notInPlate.length) add("warn", "TRUCK ASSIGN", "Tractor(s) assigned but not in the PLATE tab: " + some(notInPlate) + ".");
@@ -15989,7 +16047,7 @@ function boardShipmentsRemove(token, ids, kind) {
 
 /* ---- the Truck assignment screen of the board ---- */
 function boardTruckWork(token) {
-  screenNeed_(token, "work");      // update 73: the screens an Admin chose
+  screenNeed_(token, "chassis");      // update 73: the screens an Admin chose (MANU 2026-12-20: the depots are on Truck assignment, the former Chassis screen)
   needOffice_(token, "dispatch");
   var ss = db_(), m = master_(), rows = {}, list = [], seen = {}, counts = {};
   workRows_().forEach(function(r) { rows[r.key] = r; });
