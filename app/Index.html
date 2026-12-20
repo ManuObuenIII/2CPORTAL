@@ -2728,12 +2728,27 @@ function droppedSheet() {
    differs. Everything else (a trip report sent, a cash advance asked, a trip finished) asks afresh, as before. Nothing of it is kept on the phone. */
 var KEEP = {};      // fn → { at, v }
 function keepSecs() { return Math.max(0, Number(app.init && app.init.keepSecs) || 0); }
+/* update 95 (KEEP_ON_PHONE): the kept lists stay on the phone too (localStorage 2c_keep), so they show at once even after the app was closed;
+   they carry the end of the log-in token and the page version, and Log out wipes them. The first opening asks the portal in the background as before. */
+var KEEP_LS = "2c_keep";
+function keepPhone() { return !!(app.init && app.init.keepPhone) && keepSecs() > 0; }
+function keepTail() { return String(app.token || "").slice(-12); }
+function keepLoad(fn) {
+  if (KEEP[fn] || !keepPhone()) return;
+  try { var o = JSON.parse(localStorage.getItem(KEEP_LS) || "null"); if (o && o.t === keepTail() && o.b === PAGE_BUILD && o.k && o.k[fn]) KEEP[fn] = { at: o.k[fn].at, v: o.k[fn].v }; } catch (e) {}
+}
+function keepStore() {
+  if (!keepPhone()) return;
+  var k = {}; Object.keys(KEEP).forEach(function(fn) { if (KEEP[fn]) k[fn] = { at: KEEP[fn].at, v: KEEP[fn].v }; });
+  try { localStorage.setItem(KEEP_LS, JSON.stringify({ t: keepTail(), b: PAGE_BUILD, k: k })); } catch (e) { try { localStorage.removeItem(KEEP_LS); } catch (x) {} }
+}
 function keepHas(fn) { return !!KEEP[fn] && keepSecs() > 0; }
 // The answer of fn(args …). kept = asked by a tab that was opened: the kept answer at once, and when it is older than keepSecs the portal is asked in the
 // background; then() runs when its answer differs from the kept one.
 function keepCall(fn, kept, then) {
+  if (kept) keepLoad(fn);      // update 95
   var args = Array.prototype.slice.call(arguments, 3), hit = KEEP[fn], secs = keepSecs();
-  var fresh = function() { return call.apply(null, [fn].concat(args)).then(function(v) { KEEP[fn] = { at: Date.now(), v: v }; return v; }); };
+  var fresh = function() { return call.apply(null, [fn].concat(args)).then(function(v) { KEEP[fn] = { at: Date.now(), v: v }; keepStore(); return v; }); };
   if (!kept || !secs || !hit) return fresh();
   if (Date.now() - hit.at >= secs * 1000 && navigator.onLine && !hit.asking) {
     hit.asking = true;
@@ -4460,7 +4475,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 94;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 95;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4647,7 +4662,7 @@ function passwordSheet(forced) {
 function logout() {
   if (outbox().length && !confirm("May " + outbox().length + " na hindi pa naipapadala. Mawawala ang mga ito kapag nag-log out. Ituloy?")) return;
   ["token", "outbox", "plate", "cache", "status"].forEach(function(k) { localStorage.removeItem(LS[k]); });
-  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs"].forEach(function(k) { localStorage.removeItem(k); });
+  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs", KEEP_LS].forEach(function(k) { localStorage.removeItem(k); });
   CHAT.rooms = null; CHAT.contacts = []; CHAT.me = null; CHAT.room = null; CHAT.msgs = []; CHAT.url = {}; CHAT.wait = {};
   location.reload();
 }

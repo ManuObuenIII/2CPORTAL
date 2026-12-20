@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 94;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 95;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 95, date: "Dec 19, 2026",
+    o: ["The board opens at once: it shows what it had the last time (with a small \"Updating…\" in the corner) and the new data comes in a moment later, like Facebook.",
+        "Shipments, Payroll, Trips, Analytics and the other screens open at once too, with the list they had the last time, and refresh by themselves while you look. After a save the screen waits for the new list, so it never shows the old one.",
+        "After a save (SOS, maintenance, cash advance, withdrawal, Planning, Fleet budget) the button is done as soon as the portal answers; the board refreshes in the background.",
+        "A refresh of the board while nothing changed gets its answer ready from the server in a second or two, without opening the spreadsheet. Any save, driver's tap or edit in the sheet makes the next refresh read the sheets again."],
+    d: ["Mas mabilis magbukas ang Aking Byahe at Sahod: lumalabas agad ang huling listahan kahit isinara mo ang app, at nag-a-update ito nang kusa."] },
+    d: [] },
   { v: 94, date: "Dec 19, 2026",
     o: ["The problem log on the Check screen shows at once: it is read on its own (only its newest lines) instead of waiting for the whole sheet check, and the board keeps the last list, so opening Check again shows it immediately while it is brought up to date.",
         "The problem log refreshes by itself while Check is open, and the sheet check reads only the newest rows of TALA 2C MOVEMENTS, so it finishes much sooner too."],
@@ -1224,6 +1231,12 @@ var FAST_SAVE = true;                     // a status tap, a chat message and a 
                                           // them in the background and shows the portal's answer when it comes. A refusal puts the screen back as it was and says why;
                                           // without signal the save waits in the line of the phone as before. false = the phone waits for the answer first (as before)
 var FAST_FORMS = true;                    // update 84: a form the driver sends (trip report, Proof of Return, EIR proof, repair, cash advance, profile) closes at once with "✓ Naipasa" and is sent in the background; false = waits for the answer, as before
+var KEEP_SCREENS = true;                  // update 95: the board opens at once with the copy of its data it kept on this computer, and each screen's list too; the sheet is read
+                                          // in the background and the fresh answer replaces it. false = every opening waits for the sheet, as before
+var BOARD_READY_SECS = 90;                // update 95: a board refresh while nothing changed (no save, no tap, no edit in the sheets) gets the answer kept from the last reading,
+                                          // at most this many seconds old, without opening the spreadsheet. 0 = every refresh reads the sheets, as before
+var BOARD_READY_PARTS = 40;               // the most pieces of 45,000 characters one kept answer may take in the script cache (a larger answer is not kept)
+var KEEP_ON_PHONE = true;                 // update 95: the driver app keeps the lists of Aking Byahe and Sahod on the phone, so they show at once even after the app was closed. false = only while it is open
 var KEEP_SECS = 60;                       // Aking Byahe and Sahod show at once the lists the app kept from the last time they were opened, and ask the portal again only
                                           // when those are older than this many seconds. What the driver sends there (a trip report, a cash advance) asks afresh.
                                           // 0 = asked every time a tab is opened (as before)
@@ -2707,6 +2720,7 @@ function initData_() {
     places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
+    keepPhone: !!KEEP_ON_PHONE,      // update 95
     fastForms: !!FAST_FORMS,      // update 84
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
@@ -10530,7 +10544,42 @@ function fleetTrips_(ss) {
 function adminSiteUrl_() { var u = prop_("ADMIN_SITE_URL"); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; }
 // Everything the board shows, in one call (it refreshes every minute)
 // update 84: the tabs read once in this request (readOnce_)
-function boardData() { var a = arguments; return readOnce_(function() { return boardDataRo_.apply(null, a); }); }
+function boardData() { var a = arguments; return boardReady_(a[0], function() { return readOnce_(function() { return boardDataRo_.apply(null, a); }); }); }
+/* update 95 (MANU: "i want the speed to 2 to 3 seconds"): the ready answer of the board.
+   Each office account's answer is kept in the script cache with the live marks it was read under. A refresh while no mark has changed
+   (nothing saved by anyone, no edit in the sheets) and within BOARD_READY_SECS gets that answer back at once: no spreadsheet is opened.
+   The log-in is still checked on every request. A save, a driver's tap or an edit in the sheet changes a mark, and the next refresh reads
+   the sheets again. BOARD_READY_SECS = 0: every refresh reads the sheets, as before. */
+function boardReady_(token, read) {
+  var secs = Math.max(0, Number(BOARD_READY_SECS) || 0);
+  if (!secs || !LIVE_ON) return read();
+  var ctx = officeCtx_(token), cache = null;      // an expired log-in is refused here, as before
+  try { cache = CacheService.getScriptCache(); } catch (e) { return read(); }
+  var key = "2c_bready_" + readyKey_(JSON.stringify([ctx.user, ctx.name, ctx.perms, ctx.screens || null, APP_BUILD])), marks = JSON.stringify(liveMarks_());
+  try {
+    var head = JSON.parse(cache.get(key) || "null");
+    if (head && head.m === marks && Date.now() - head.at < secs * 1000 && head.n > 0) {
+      var ks = []; for (var i = 0; i < head.n; i++) ks.push(key + "_" + i);
+      var got = cache.getAll(ks) || {}, txt = "";
+      for (i = 0; i < head.n; i++) { if (got[ks[i]] == null) { txt = null; break; } txt += got[ks[i]]; }
+      if (txt) { var v = JSON.parse(txt); v.ready = { at: head.at }; return v; }
+    }
+  } catch (e) {}
+  var out = read();
+  try {
+    var all = JSON.stringify(out), size = 45000, n = Math.ceil(all.length / size);
+    if (n > 0 && n <= BOARD_READY_PARTS) {
+      for (var j = 0; j < n; j++) cache.put(key + "_" + j, all.slice(j * size, (j + 1) * size), secs + 30);
+      cache.put(key, JSON.stringify({ m: marks, at: Date.now(), n: n }), secs + 30);
+    }
+  } catch (e) {}
+  return out;
+}
+function readyKey_(text) {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8), out = "";
+  for (var i = 0; i < 12; i++) out += ("0" + ((b[i] + 256) % 256).toString(16)).slice(-2);
+  return out;
+}
 function boardDataRo_(token) {
   var ctx = officeCtx_(token), who = ctx.name, marks = LIVE_ON ? liveMarks_() : null, ss = db_(), m = master_(), now = Date.now(), idleH = idleHours_();      // the marks before the data: the data is at least as new
   var can = function(p) { return ctx.perms.indexOf(p) > -1; };
@@ -10645,7 +10694,7 @@ function boardDataRo_(token) {
     chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
     chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
     chatMedia: { photos: CHAT_PHOTOS, voice: CHAT_VOICE, voiceMax: CHAT_VOICE_MAX_SECS },
-    options: { fastForms: !!FAST_FORMS, incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
+    options: { keepScreens: !!KEEP_SCREENS, fastForms: !!FAST_FORMS, incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
       tripDiesel: TRIP_DIESEL, fixedLocked: FIXED_FROM_MATRIX, hustlePay: hustlePay_(), driverStarts: DRIVER_STARTS_TRIPS, officeOnly: OFFICE_ONLY_TRIP_TYPES.filter(function(id) { return !!TRIP_TYPES[id]; }).map(function(id) { return TRIP_TYPES[id].label; }), tripTypes: Object.keys(TRIP_TYPES).map(function(id) { return { id: id, label: TRIP_TYPES[id].label, pickup: TRIP_TYPES[id].pickup, drop: TRIP_TYPES[id].drop, bare: !!TRIP_TYPES[id].bare }; }),
       work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
       ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,

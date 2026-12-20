@@ -359,6 +359,8 @@
     /* update 84: "✓ Submitted · saving in the background…" */
     #saveChip { position:fixed; left:50%; bottom:18px; margin-left:-150px; width:300px; text-align:center; box-sizing:border-box; z-index:9998; background:#1f2937; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,.22); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
     #saveChip.on { opacity:1; transform:none; } #saveChip.done { background:#15803d; }
+    #keptChip { position:fixed; right:14px; top:64px; z-index:9997; background:rgba(31,41,55,.86); color:#fff; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s; }
+    #keptChip.on { opacity:1; }
     #toasts { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; align-items:center; max-width:90vw; pointer-events:none; }
     .toast { background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; box-shadow:var(--shadow); }
     .toast.bad { background:var(--bad); }
@@ -1931,7 +1933,25 @@ function saveChip(d, ok) {
   SAVE_CHIP.t = setTimeout(function() { c.className = ""; }, 1400);
 }
 function call(fn) {
-  var args = Array.prototype.slice.call(arguments, 1), now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (typeof KEEP !== "undefined" && B.token) {
+    if (KEEP.reads[fn] && keepOn()) return keepCall2(fn, args);
+    if (!KEEP.pure.test(fn)) keepStale();
+  }
+  return callNet(fn, args);
+}
+// update 95: a screen's list: the kept answer at once (and the sheet read in the background), or the sheet's answer when there is no usable copy
+function keepCall2(fn, args) {
+  var k = keepKey(fn, args), e = keepRead(k), tab = KEEP.reads[fn];
+  if (e && e.ok && Date.now() - (e.w || 0) < KEEP.fresh) return Promise.resolve(e.v);      // read moments ago (the repaint after a background reading)
+  var t0 = Date.now(), net = callNet(fn, args).then(function(v) { if (B.token) keepWrite(k, v, t0); return v; });
+  if (!e || !e.ok) return net;
+  var old; try { old = JSON.stringify(e.v); } catch (x) { old = ""; }
+  net.then(function(v) { var now; try { now = JSON.stringify(v); } catch (x) { now = "?"; } if (now !== old) keepRepaint(tab); }, function(err) { if (/session expired/i.test(err && err.message || "")) fail(err); });
+  return Promise.resolve(e.v);
+}
+function callNet(fn, args) {
+  var now = Date.now(), shown = now - uiTouched < 1500 || now < uiBusyUntil, over = false;
   var end = function() { if (!shown || over) return; over = true; uiBusyUntil = Date.now() + 400; uiBusy(-1); };
   if (shown) { uiBusy(1); setTimeout(end, 30000); }
   var chip = false, chipT = shown && SAVE_FN.test(fn) ? setTimeout(function() { chip = true; saveChip(1); }, 300) : 0;
@@ -2209,7 +2229,7 @@ var store = { mem: {},
   set: function(k, v) { this.mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} },
   del: function(k) { delete this.mem[k]; try { localStorage.removeItem(k); } catch (e) {} } };
 function fail(e) {
-  if (/session expired/i.test(e.message)) { store.del("2c_office_token"); B.token = ""; show("loginView"); $("liMsg").textContent = e.message; }
+  if (/session expired/i.test(e.message)) { if (typeof keepWipe === "function") { keepWipe(); KEEP.kept = false; keptChip(false); } store.del("2c_office_token"); B.token = ""; show("loginView"); $("liMsg").textContent = e.message; }
   else toast(e.message, true);
 }
 function hours(v) { return v === "" || v == null ? "—" : v + " h"; }
@@ -2282,6 +2302,7 @@ $("logoutBtn").onclick = function() {
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
   YD.data = null; ["cyTiles", "cyDash", "cyArr", "cyIn", "cyRep", "cyOut", "cyBr", "cyRates"].forEach(function(id) { $(id).innerHTML = ""; });      // the container yard
+  keepWipe(); KEEP.kept = false; keptChip(false);      // update 95: the kept copies of this log-in go
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
@@ -2328,7 +2349,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 94;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 95;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2401,8 +2422,75 @@ function updDone() {
 $("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "work") loadTruckWork(); if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
 
 async function start() {
+  if (keptStart()) return;      // update 95: the board shows the copy it kept at once and reads the sheet in the background
   try { await load(false); show("appView"); if (!go(B.wantTab || B.tab)) go("live"); }
   catch (e) { show("loginView"); if (!/session expired/i.test(e.message)) $("liMsg").textContent = e.message; }
+}
+/* ---------- update 95 (MANU: "improve speed more like using facebook") ----------
+   Facebook shows what it already had the moment it opens and brings the new posts a moment later. The board does the same:
+   - KEEP_BOARD: the data of the board (boardData) is kept on this computer after each reading. The next opening paints that copy at once,
+     with a small "Updating…" chip, and the fresh data replaces it softly a moment later.
+   - KEEP_SCREENS: each screen's list (Shipments, Payroll, Trips, Analytics …) is kept too. A screen opened again shows its kept list at once
+     and is read in the background; when the answer differs, the screen is painted again with it. A save, or a change the live refresh sees,
+     makes the next reading wait for the sheet, as before, so a screen never shows a list from before a save.
+   The copies carry the end of the log-in token: another log-in never sees them, and Log out (or an expired session) wipes them.
+   The server switch KEEP_SCREENS (Code.gs) turns both off: false = every opening waits for the sheet, as before. */
+var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000, mem: {}, dirtyAt: 0, kept: false, days: 3,
+  reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "work",
+    boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
+    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts" },
+  // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
+  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel)$/ };
+function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
+function keepTok() { return String(B.token || "").slice(-12); }
+function keepKey(fn, args) { var a = args.slice(); if (a[0] === B.token) a.shift(); return KEEP.pre + fn + ":" + JSON.stringify(a); }
+function keepRead(k) {
+  var e = KEEP.mem[k];
+  if (!e) { try { e = JSON.parse(localStorage.getItem(k) || "null"); } catch (x) { e = null; } if (e) KEEP.mem[k] = e; }
+  if (!e || e.t !== keepTok() || e.b !== PAGE_BUILD || Date.now() - (e.at || 0) > KEEP.days * 86400000) return null;
+  e.ok = (e.at || 0) > KEEP.dirtyAt;      // read before the last save (or change): it waits for the sheet
+  return e;
+}
+function keepWrite(k, v, t0) {
+  var e = { t: keepTok(), b: PAGE_BUILD, at: t0 || Date.now(), w: Date.now(), v: v }, txt;      // at = when the reading started: one that started before a save stays "waits"
+  KEEP.mem[k] = e;
+  try { txt = JSON.stringify(e); } catch (x) { return; }
+  if (txt.length > KEEP.max) { try { localStorage.removeItem(k); } catch (x) {} return; }
+  try { localStorage.setItem(k, txt); }
+  catch (x) { keepWipe(k); try { localStorage.setItem(k, txt); } catch (y) {} }      // storage full: the other kept lists make room
+}
+// all kept copies go (but the one named in spare): Log out, an expired session, storage full
+function keepWipe(spare) {
+  var ks = [], i;
+  try { for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(KEEP.pre) === 0 && k !== spare) ks.push(k); } } catch (x) {}
+  ks.forEach(function(k) { try { localStorage.removeItem(k); } catch (x) {} });
+  Object.keys(KEEP.mem).forEach(function(k) { if (k !== spare) delete KEEP.mem[k]; });
+}
+// a save (or a change seen by the live refresh): every kept list waits for the sheet at its next reading
+function keepStale() { KEEP.dirtyAt = Date.now(); }
+function keptChip(on) {
+  var c = $("keptChip");
+  if (!c) { c = document.createElement("div"); c.id = "keptChip"; c.setAttribute("role", "status"); c.textContent = "Updating…"; document.body.appendChild(c); }
+  c.className = on ? "on" : "";
+}
+function keptStart() {
+  var e = keepRead(KEEP.board);
+  if (!e || !e.v || !e.v.options || !e.v.options.keepScreens) return false;
+  B.data = e.v; KEEP.kept = true;
+  try { show("appView"); fillForms(); render(); if (!go(B.wantTab || B.tab)) go("live"); keptChip(true); }
+  catch (x) { B.data = null; KEEP.kept = false; keptChip(false); show("loadingView"); return false; }
+  load(false, true).catch(function(x) { keptChip(false); });
+  return true;
+}
+// the fresh answer of a screen read in the background differs from the kept one: the screen that shows is painted again with it
+var KEEP_PAINT = { payroll: loadPayroll, fuel: loadFuel, wait: loadWait, stats: loadAnalytics, score: loadScore, chassis: function() { loadChassis(true); },
+  users: function() { loadUsers(true); }, por: function() { loadPor(true); }, bplan: function() { loadBplan(true); }, yard: loadCyard, accts: loadAccts };
+function keepRepaint(tab) {
+  if (B.tab !== tab) return;
+  var sec = document.querySelector('[data-tab="' + tab + '"]'), a = document.activeElement, m = $("modalRoot");
+  if ((m && m.firstChild) || (a && sec && sec.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return;      // a window is open or a field has the cursor: the next opening shows it
+  var fn = LIVE_SCREENS[tab] || KEEP_PAINT[tab];
+  if (fn) fn();
 }
 var loading = false, loadAgain = false, loadBg = true;
 // bg = true: a refresh in the background (the timer, the live refresh, coming back to the tab). It paints softly and keeps what is being typed.
@@ -2411,9 +2499,12 @@ async function load(manual, bg) {
   if (loading) { loadAgain = true; if (!bg) loadBg = false; return; }      // one is under way, and it may have read the sheet before the change that asks for this one: another follows it
   loading = true;
   try {
-    var first = !B.data;
+    var first = !B.data, fromKept = KEEP.kept, t0 = Date.now();
     B.data = await call("boardData", B.token);
     liveGot(B.data.pulse);
+    if (fromKept) { KEEP.kept = false; keptChip(false); setTimeout(updDone, 300); }
+    if (keepOn()) { var kd = B.data; setTimeout(function() { if (B.data === kd && B.token) keepWrite(KEEP.board, kd, t0); }, 0); }
+    else if (fromKept || KEEP.mem[KEEP.board]) keepWipe();
     if (first) setTimeout(updDone, 300);
     setTimeout(function() { if (B.data) verCheck(B.data.build); }, 0);      // update 74: a new version on the server
     softly(first ? 0 : bg ? 1 : 2, function() {
@@ -2421,7 +2512,7 @@ async function load(manual, bg) {
       render();
     });
     if (manual) toast("Updated.");
-  } catch (e) { if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
+  } catch (e) { if (KEEP.kept) keptChip(false); if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
   loading = false;
   if (loadAgain) { var again = loadBg; loadAgain = false; loadBg = true; await load(false, again); }
 }
@@ -2458,7 +2549,7 @@ function liveSeen(m) {
   if (!LV.marks) return;
   for (k in m) if (m[k] !== LV.marks[k]) changed += k;
   if (changed) {
-    LV.marks = m; LV.hits++; LV.want = true;
+    LV.marks = m; LV.hits++; LV.want = true; keepStale();
     load(false, true);
     if (B.chatOpen && B.chatT && changed.indexOf("c") > -1) openThread(B.chatT.driver, B.chatT.room);
   }
@@ -3744,7 +3835,7 @@ async function planAct(b) {
   try {
     var r = how === "cancel" ? await call("boardCancelDispatch", B.token, id) : how === "now" ? await call("boardPlanShow", B.token, id) : await call("boardPlanMove", B.token, id, how === "up" ? -1 : 1);
     toast(how === "cancel" ? (r.message || "Cancelled.") + (r.freed ? (r.freed === 1 ? " Its container is" : " Its " + r.freed + " containers are") + " on the Available list again." : "") : r.message);
-    await load(false);
+    load(false);
     if (how === "cancel") { if (!typing("dpFormCard")) dpShipOptions(); if (SP.data) loadShip(true); }
   } catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
 }
@@ -3789,7 +3880,7 @@ document.addEventListener("click", async function(e) {
       var rec = q("[data-frec]"), rev = q("[data-frev]");
       r = await call("boardBudgetSent", B.token, id, { amount: q("[data-fa]").value, method: q("[data-fm]").value, ref: q("[data-fr]").value, note: q("[data-fn]").value, record: !!(rec && rec.checked), reverse: !!(rev && rev.checked) });
     } else r = await call("boardContainerAnswer", B.token, id, b.getAttribute("data-fca"), q("[data-fn]").value);
-    toast(r.message); FP.open = ""; await load(false);
+    toast(r.message); FP.open = ""; load(false);
     if (B.tab === "disb" && typeof loadDisb === "function") loadDisb(true);
   } catch (err) { fail(err); b.disabled = false; }
 });
@@ -3977,7 +4068,7 @@ function renderSos() {
       (s.ack || !can("repairs") ? '' : '<button class="btn sm" style="margin-top:8px" data-row="' + s.row + '" data-ms="' + s.ms + '">Mark as seen</button>') + '</div>';
   }).join("") : '<div class="empty">No SOS.</div>';
   Array.prototype.forEach.call($("sosList").querySelectorAll("button"), function(b) {
-    b.onclick = async function() { b.disabled = true; try { await call("boardAckSos", B.token, +b.getAttribute("data-row"), +b.getAttribute("data-ms")); await load(false); } catch (e) { fail(e); b.disabled = false; } };
+    b.onclick = async function() { b.disabled = true; try { await call("boardAckSos", B.token, +b.getAttribute("data-row"), +b.getAttribute("data-ms")); load(false); } catch (e) { fail(e); b.disabled = false; } };
   });
   $("maintList").innerHTML = d.maint.length ? d.maint.map(function(m, i) {
     var cls = m.status === "DONE" ? "ok" : m.status === "IN PROGRESS" ? "warn" : "bad";
@@ -3999,7 +4090,7 @@ function renderSos() {
     b.onclick = async function() {
       var i = +b.getAttribute("data-save"), m = d.maint[i];
       b.disabled = true;
-      try { await call("boardSetMaintenance", B.token, m.id, $("maintList").querySelector('select[data-i="' + i + '"]').value, $("maintList").querySelector('input[data-n="' + i + '"]').value); toast("Saved."); await load(false); }
+      try { await call("boardSetMaintenance", B.token, m.id, $("maintList").querySelector('select[data-i="' + i + '"]').value, $("maintList").querySelector('input[data-n="' + i + '"]').value); toast("Saved."); load(false); }
       catch (e) { fail(e); b.disabled = false; }
     };
   });
@@ -4053,7 +4144,7 @@ function renderCa() {
     b.onclick = async function() {
       var i = +b.getAttribute("data-no"), c = list[i];
       b.disabled = true;
-      try { await call("boardDecideCA", B.token, c.id, false, "", q('input[data-n="' + i + '"]').value); toast("Denied. The driver is told."); await load(false); }
+      try { await call("boardDecideCA", B.token, c.id, false, "", q('input[data-n="' + i + '"]').value); toast("Denied. The driver is told."); load(false); }
       catch (e) { fail(e); b.disabled = false; }
     };
   });
@@ -4158,7 +4249,7 @@ async function sendCa(c, amount, note) {
       toast("Approved: " + peso(r.released) + (cash ? " in cash" : " by GCash") + ". " + (r.chat ? "The driver has it as a message in the chat" + (r.proof ? ", with the photo" : "") + ". " : "") + "It is deducted in their Sahod this week.");
       if (r.warn) toast(r.warn, true);
       if (r.chat === false) toast("The message to the driver could not be written in the chat. Tell the driver yourself.", true);
-      await load(false);
+      load(false);
     } catch (e) { if ($("caMsg")) $("caMsg").textContent = ""; fail(e); if ($("caSave")) $("caSave").disabled = false; }
   };
   $("caAmount").focus();
@@ -5330,7 +5421,7 @@ function renderWd() {
     try {
       var r = await call("boardDecideWithdrawal", B.token, x.id, send, ref, note);
       toast(send ? "Saved: " + peso(x.amount) + " sent to " + x.driver + "." + (r.closed && r.closed.length ? " The week " + r.closed.join(", ") + " is now paid in full." : "") : "Rejected. The driver is told why.");
-      WD.open = ""; await load(false); if (PY.data) loadPayroll();
+      WD.open = ""; load(false); if (PY.data) loadPayroll();
     } catch (e) { fail(e); b.disabled = false; }
   });
 }

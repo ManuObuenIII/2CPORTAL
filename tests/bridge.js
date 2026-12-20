@@ -105,3 +105,8 @@ if (!window.__step90) { INCOMING_WRITE = "ALL"; INCOMING_CLIENT = ""; INCOMING_T
 //   __step92     update step 92 (December 19): a client's tracking page lists a container at the port only once its gate pass is released (TRACK_GATEPASS_FIRST).
 //                Older checks see the containers at the port and those still with the broker on the client's page, as before.
 if (!window.__step92) { TRACK_GATEPASS_FIRST = false; }
+//   __step95     update step 95 (December 19): the board opens with the copy it kept and screens show their kept lists at once (KEEP_SCREENS); the driver
+//                app keeps Aking Byahe and Sahod on the phone (KEEP_ON_PHONE). Older checks count the readings and expect each opening to wait for the sheet.
+if (!window.__step95) { KEEP_SCREENS = false; KEEP_ON_PHONE = false; }
+// update 95: the ready answer of the board (BOARD_READY_SECS) is kept only on a page that sets __step95; older checks change the sheet behind the page and read again
+if (!window.__step95) { BOARD_READY_SECS = 0; }
