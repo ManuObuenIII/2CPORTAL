@@ -454,6 +454,21 @@
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
+    /* update 100: pre-advise on Booking, and the booker's lock */
+    .sp-pa { margin-top:4px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .sp-pa .btn { margin:0; }
+    #bkLock { position:fixed; inset:0; z-index:380; background:rgba(15,23,42,.72); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow-y:auto; }
+    #bkLock .bl-box { background:#fff; border-radius:16px; width:100%; max-width:720px; padding:20px 20px 16px; box-shadow:0 20px 50px rgba(0,0,0,.35); box-sizing:border-box; }
+    #bkLock h2 { margin:0 0 4px; font-size:20px; color:#991b1b; } #bkLock .bl-sub { color:#475569; font-size:14px; margin:0 0 12px; line-height:1.45; }
+    #bkLock .bl-n { display:inline-block; background:#dc2626; color:#fff; border-radius:999px; padding:1px 10px; font-weight:700; margin-left:6px; font-size:14px; vertical-align:2px; }
+    #bkLock .bl-item { border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; }
+    #bkLock .bl-item.saved { opacity:.55; }
+    #bkLock .bl-head { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; } #bkLock .bl-no { font-size:16px; font-weight:800; letter-spacing:.3px; }
+    #bkLock .bl-tags { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
+    #bkLock .bl-row { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; }
+    #bkLock .bl-row label { font-size:12px; color:#475569; display:block; margin-bottom:2px; } #bkLock .bl-row input { width:100%; box-sizing:border-box; }
+    #bkLock .bl-msg { font-size:12.5px; color:#b91c1c; min-height:1em; margin-top:4px; }
+    #bkLock .bl-foot { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; } #bkLock .bl-foot .grow { flex:1; color:#64748b; font-size:12.5px; }
+    @media (max-width:520px) { #bkLock .bl-row { grid-template-columns:1fr 1fr; } #bkLock .bl-row .bl-save { grid-column:1 / -1; } #bkLock { padding:10px 6px; } #bkLock .bl-box { padding:16px 12px; } }
     #dpPills { margin:4px 0 12px; }
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
@@ -2429,6 +2444,7 @@ $("liFp").onclick = function(e) {
 };
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
+  bookLockOff();      // update 100: the booker's window goes with the log-in
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
@@ -2480,7 +2496,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 97;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 100;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2608,7 +2624,7 @@ function keptStart() {
   var e = keepRead(KEEP.board);
   if (!e || !e.v || !e.v.options || !e.v.options.keepScreens) return false;
   B.data = e.v; KEEP.kept = true;
-  try { show("appView"); fillForms(); render(); if (!go(B.wantTab || B.tab)) go("live"); keptChip(true); }
+  try { show("appView"); fillForms(); render(); if (!go(B.wantTab || B.tab)) go("live"); keptChip(true); bookLockPaint(e.v.bookLock); }
   catch (x) { B.data = null; KEEP.kept = false; keptChip(false); show("loadingView"); return false; }
   load(false, true).catch(function(x) { keptChip(false); });
   return true;
@@ -2642,6 +2658,7 @@ async function load(manual, bg) {
       if (first) fillForms(); else if (!typing("dpFormCard")) { dpDriverOptions(); dpShipOptions(); if (B.dpPortPick) sizeChanged(); }
       render();
     });
+    bookLockPaint(B.data.bookLock);      // update 100: a booker with containers to book
     if (manual) toast("Updated.");
   } catch (e) { if (KEEP.kept) keptChip(false); if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
   loading = false;
@@ -2816,7 +2833,7 @@ function applyPerms() {
   $("navDuty").hidden = !(B.data && B.data.duty);            // DUTY_ON in Code.gs
   $("navMlist").hidden = !(B.data && B.data.mlist);        // update 83: MLIST_ON in Code.gs
   $("navBplan").hidden = !(B.data && B.data.bplan);          // update 76: BUDGET_PLAN_ON in Code.gs, for the budget planner and Finance
-  $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || (B.data.ship.budgetOn && can("budget"))));      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
+  $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || can("book") || (B.data.ship.budgetOn && can("budget"))));      // update 100: a booker too      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
   if (!(B.data && B.data.confirm)) $("navConfirm").hidden = true;                  // EIR_CONFIRM_ON in Code.gs
   if (!(B.data && B.data.money && B.data.money.disb)) $("navDisb").hidden = true;      // DISB_ON in Code.gs
   var bm = (B.data && B.data.money) || {};
@@ -8184,7 +8201,8 @@ function renderShip() {
   var bud = d.budget && d.budget.on ? d.budget : null, canBud = !!(bud && bud.can), canD = d.canDispatch !== false;      // the trip budget the encoder sets per container
   var pre = !!(bud && bud.prefill);      // update 70: the rate matrix gives it, no Set budget
   var budCol = !!bud && bud.column !== false;      // update 87: no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_COLUMN)
-  var bkEdit = d.bookingEdit === true;      // update 87: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
+  var bkEdit = d.bookingEdit === true;      // update 87
+  var paOn = !!(d.preadvise && d.preadvise.on), paCan = !!(d.preadvise && d.preadvise.can);      // update 100: PREADVISE_ON in Code.gs, and may this account mark it: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
   $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
@@ -8288,6 +8306,7 @@ function renderShip() {
     else if (incoming) mv = '<div>from <b>' + esc(x.pickup || "—") + '</b></div>' + about;
     else mv = '<div>' + esc(x.tripLabel) + '</div><div class="muted">to ' + esc(x.drop || "—") + '</div>';
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
+    if (paOn && !empty) mv += paLine(x, paCan);      // update 100: pre-advise
     if (bud && pre && !budCol && x.noRate) mv += '<div><span class="pill warn sp-norate" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span></div>';
     var tag = empty ? '<span class="pill EMPTY">Outgoing</span><div class="sp-way">Tala → Destination</div>'
       : incoming ? '<span class="pill LOADED">Incoming</span><div class="sp-way">Port → Tala</div>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
@@ -8316,6 +8335,14 @@ function renderShip() {
   var byId = function(id) { return d.available.concat(d.assigned).filter(function(x) { return x.id === id; })[0]; };
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-book]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-book")); if (x) shipBookForm(x); }; });
+  Array.prototype.forEach.call($("spList").querySelectorAll("[data-pa]"), function(b) {      // update 100: Pre-advised, or taking the mark off
+    b.onclick = async function() {
+      var off = b.getAttribute("data-paoff") === "1";
+      if (off && !pressTwice(b, "Press again to take it off")) return;
+      b.disabled = true;
+      try { var r = await call("boardShipPreadvise", B.token, { id: b.getAttribute("data-pa"), clear: off }); toast(r.message); await shipChanged(); } catch (e) { b.disabled = false; fail(e); }
+    };
+  });
   Array.prototype.forEach.call($("spList").querySelectorAll("input[data-pick]"), function(b) { b.onchange = function() { if (b.checked) SP.picked[b.getAttribute("data-pick")] = true; else delete SP.picked[b.getAttribute("data-pick")]; renderShip(); }; });
   if ($("spPickAll")) $("spPickAll").onchange = function() { var on = this.checked; shown.forEach(function(x) { if (on) SP.picked[x.id] = true; else delete SP.picked[x.id]; }); renderShip(); };
   $("spBudMany").onclick = function() { var l = d.available.filter(function(x) { return SP.picked[x.id]; }); if (l.length) shipBudget(l); };
@@ -8377,6 +8404,67 @@ function budCell(x, edit) {
   return budSet(x) ? '<span class="pill ok sp-bud">BUDGETED</span><div class="sp-bamt"><b>' + esc(peso(x.budget)) + '</b></div>' + (x.fixed > 0 ? '<div class="muted">fixed expenses ' + esc(peso(x.fixed)) + '</div>' : '') +
       (x.budgetBy ? '<div class="muted sp-bby">' + esc(x.budgetBy) + (x.budgetAt ? ' · ' + esc(x.budgetAt) : '') + '</div>' : '') + (edit ? '<button class="btn sm plain" data-bud="' + esc(x.id) + '">Change</button>' : '')
     : '<span class="pill warn sp-bud">NO BUDGET</span>' + (edit ? '<div><button class="btn sm" data-bud="' + esc(x.id) + '">Set budget</button></div>' : '');
+}
+// Update 100: the pre-advise of a waiting container: the pill with its day, and the button of who may mark it
+function paLine(x, edit) {
+  var has = !!x.preadvise;
+  if (!has && !edit) return '';
+  return '<div class="sp-pa">' + (has ? '<span class="pill ok sp-pad" title="Pre-advised' + (x.preadviseBy ? ' · ' + esc(x.preadviseBy) : '') + '">PRE-ADVISED ' + esc(x.preadvise) + '</span>' +
+      (edit && x.preadviseBy !== "Incoming sheet" ? '<button class="btn sm plain" data-pa="' + esc(x.id) + '" data-paoff="1">Undo</button>' : '')
+    : '<button class="btn sm plain" data-pa="' + esc(x.id) + '" title="Mark this container pre-advised">Pre-advised</button>') +
+    (has && x.gatepass && !x.booking ? '<span class="pill warn" title="Gate pass and pre-advise: the booker is asked for its booking date and time">BOOKING NEEDED</span>' : '') + '</div>';
+}
+/* Update 100 (MANU: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date and time"):
+   a Booker's board is covered by this window while any waiting container has its gate pass and its pre-advise and no booking date & time.
+   It has no Close. Each container is booked here (date and time); the board opens when none is left, and locks again when the server lists a new one. */
+var BKL = { ids: "" };
+function bookLockOff() { var w = $("bkLock"); if (w) w.remove(); BKL.ids = ""; if ($("appView")) $("appView").inert = false; document.documentElement.classList.remove("bk-locked"); }
+function bookLockPaint(lk) {
+  if (!lk || !lk.n || !B.token) { if ($("bkLock")) { bookLockOff(); toast("Every container with a gate pass and a pre-advise is booked. The board is open."); } return; }
+  var ids = lk.list.map(function(x) { return x.id; }).join("|"), w = $("bkLock");
+  if (w && ids === BKL.ids) return;      // the same list: what is being typed stays
+  var kept = {};
+  if (w) Array.prototype.forEach.call(w.querySelectorAll(".bl-item"), function(it) { kept[it.getAttribute("data-id")] = { d: it.querySelector(".bl-day").value, t: it.querySelector(".bl-time").value }; });
+  if (!w) { w = document.createElement("div"); w.id = "bkLock"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "blTitle"); document.body.appendChild(w); }
+  BKL.ids = ids; $("appView").inert = true; document.documentElement.classList.add("bk-locked");
+  w.innerHTML = '<div class="bl-box"><h2 id="blTitle">📅 Booking needed<span class="bl-n" id="blN">' + lk.n + '</span></h2>' +
+    '<p class="bl-sub">' + (lk.n === 1 ? 'This container has its gate pass and its pre-advise' : 'These containers have their gate pass and their pre-advise') + ' but no booking yet. Type the <b>booking date and time</b> of each one. The board opens when all of them are booked.</p>' +
+    lk.list.map(function(x) {
+      var k = kept[x.id] || { d: "", t: "" };
+      return '<div class="bl-item" data-id="' + esc(x.id) + '"><div class="bl-head"><span class="bl-no">' + esc(x.containerNo) + '</span><span class="muted">' +
+          esc([x.size ? x.size + "'" : "", x.line, x.port, x.client || x.broker, x.consignee].filter(Boolean).join(" · ")) + '</span></div>' +
+        '<div class="bl-tags"><span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>' + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
+        '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">Booking date</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
+        '<div><label for="blT_' + esc(x.id) + '">Booking time</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
+        '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
+    }).join("") +
+    '<div class="bl-foot"><span class="grow">Signed in as ' + esc((B.data && B.data.me) || "") + '</span><button class="btn sm plain" id="blRefresh">Refresh</button><button class="btn sm ghost" id="blOut">Log out</button></div></div>';
+  Array.prototype.forEach.call(w.querySelectorAll(".bl-item"), function(it) {
+    var id = it.getAttribute("data-id"), b = it.querySelector(".bl-save"), msg = it.querySelector(".bl-msg");
+    var go = async function() {
+      var day = it.querySelector(".bl-day").value, time = it.querySelector(".bl-time").value;
+      if (!day) { msg.textContent = "Choose the booking date."; it.querySelector(".bl-day").focus(); return; }
+      if (!time) { msg.textContent = "Type the booking time."; it.querySelector(".bl-time").focus(); return; }
+      b.disabled = true; msg.textContent = "Saving…";
+      try {
+        var r = await call("boardShipBooking", B.token, { id: id, day: day, time: time, needTime: true });
+        it.classList.add("saved"); msg.style.color = "#166534"; msg.textContent = r.message; keepStale();
+        var nx = await call("boardBookerLock", B.token);
+        if (B.data) B.data.bookLock = nx;
+        bookLockPaint(nx);
+        if (!nx || !nx.n) load(false, true);
+      } catch (e) { b.disabled = false; msg.style.color = ""; msg.textContent = String(e && e.message || e); }
+    };
+    b.onclick = go;
+    Array.prototype.forEach.call(it.querySelectorAll("input"), function(inp) { inp.onkeydown = function(e) { if (e.key === "Enter") go(); }; inp.oninput = function() { msg.textContent = ""; }; });
+  });
+  $("blRefresh").onclick = async function() {
+    this.disabled = true;
+    try { var nx = await call("boardBookerLock", B.token); if (B.data) B.data.bookLock = nx; BKL.ids = ""; bookLockPaint(nx); } catch (e) { fail(e); }
+    if ($("blRefresh")) $("blRefresh").disabled = false;
+  };
+  $("blOut").onclick = function() { $("logoutBtn").onclick(); };
+  var first = w.querySelector(".bl-item:not(.saved) .bl-day"); if (first && !w.contains(document.activeElement)) first.focus();
 }
 // Update 87: the booking date & time of a container, in a column of its own. The office types it (shipBookForm); while none is typed, the booking of
 // the Outgoing tab of the Movements sheet shows, and says so.

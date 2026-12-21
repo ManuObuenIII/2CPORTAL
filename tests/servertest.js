@@ -9928,7 +9928,7 @@ console.log('— December 19 (step 92): a container at the port shows on the cli
   const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
   const no=n=>'GPSU'+String(9200000+n), O=[0,1,2,3].map(no);
   TRACK_GATEPASS_FIRST=true;
-  ok(APP_BUILD>=92 && APP_CHANGES.some(c=>c.v===92) && __gf92===true && SHIP_HEADERS[SHIP_HEADERS.length-1]==='GATE PASS' && OCL_FIELDS.gatepass==='D' && OCL_GATE_HEADING==='Gatepass',
+  ok(APP_BUILD>=92 && APP_CHANGES.some(c=>c.v===92) && __gf92===true && SHIP_HEADERS.indexOf('GATE PASS')>39 && OCL_FIELDS.gatepass==='D' && OCL_GATE_HEADING==='Gatepass',
      'as delivered: version 92, clients see a container at the port from its gate pass on; SHIPMENTS gets the column GATE PASS; OCL\'s Gatepass day is copied');
   ok(INC_COLS.gatepass.test('GATEPASS') && !INC_COLS.gatepass.test('GATEPASSREMARKS') && INC_COLS.remarks.test('GATEPASSREMARKS'), 'the heading Gatepass is the gate pass; Gatepass Remarks stays the remarks');
   ok(shipGate_('OK')==='OK' && shipGate_('released')==='released' && shipGate_('N/A')==='' && shipGate_('-')==='' && shipGate_('pending')==='' && shipGate_('')==='' && shipGate_(undefined)==='' && shipGate_(day(-1)) instanceof Date,
@@ -10259,6 +10259,57 @@ console.log('— December 20: Truck assignment (the former Chassis screen) match
   ok(boardChassis(o.token).setDriver===false, 'and the screen shows the driver without a pick');
   TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
   ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
+}
+console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
+{ const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
+  ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
+     SHIP_HEADERS.slice(-2).join('|')==='PRE-ADVISE|PRE-ADVISE BY' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
+  ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
+  SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
+  UT.rows.push(['booker1','test-pass-9','BOOKER','','owner@example.com','Booker Eva','','']);
+  UT.rows.push(['booker2','test-pass-10','BOOKER','','owner@example.com','Booker Fe','','']);
+  UT.rows.push(['booker2','test-pass-10','OPERATION','','owner@example.com','Booker Fe','','']);
+  const adm=officeLogin('dispatch','test-pass-1'), bk=officeLogin('booker1','test-pass-9'), bk2=officeLogin('booker2','test-pass-10'), hr=officeLogin('hr1','test-pass-3');
+  ok(bk.perms.join()==='book' && bk2.perms.indexOf('dispatch')>-1, 'a BOOKER account gets the right "book"; one that also dispatches keeps its rights');
+  const ST=tab('SHIPMENTS'), keep={ rows:ST.rows, max:ST.maxCols }, N=['BKLU1000001','BKLU1000002','BKLU1000003','BKLU1000004','BKLU1000005'];
+  const sp=(id,no,gp)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='LOADED'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40';
+    v[SHC['STATUS']]='AVAILABLE'; v[SHC['PORT']]='MICT'; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; v[SHC['CLIENT']]='OCL'; v[SHC['GATE PASS']]=gp; return v; };
+  const old=new Date(Date.now()-3*86400000), newer=new Date(Date.now()-86400000);
+  ST.rows=[SHIP_HEADERS.slice(), sp('PB-1',N[0],newer), sp('PB-2',N[1],old), sp('PB-3',N[2],''), sp('PB-4',N[3],newer), sp('PB-5',N[4],'released')]; ST.maxCols=SHIP_HEADERS.length;
+  const dayIn=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd');
+  let bd=boardData(bk.token);
+  ok(bd.bookLock && bd.bookLock.n===0 && bd.perms.join()==='book', 'gate passes alone: nothing to book yet, the board is open');
+  ok(boardData(adm.token).bookLock===null && boardData(bk2.token).bookLock===null && boardData(hr.token).bookLock===null, 'an Admin, an account that dispatches and an HR account are never locked');
+  throws(()=>boardShipPreadvise(hr.token,{id:'PB-1'}), /cannot do this/, 'HR cannot mark a pre-advise');
+  throws(()=>boardShipPreadvise(adm.token,{id:'NOPE'}), /no longer on the list/, 'an unknown container is refused');
+  let r=boardShipPreadvise(adm.token,{id:'PB-1'});
+  const row=id=>ST.rows.find(v=>v[SHC['SHIPMENT ID']]===id);
+  ok(row('PB-1')[SHC['PRE-ADVISE']] instanceof Date && row('PB-1')[SHC['PRE-ADVISE BY']]==='Dispatcher Ana' && /booker is asked/.test(r.message) && rows('BOARD LOG').some(v=>v[2]==='PRE-ADVISED' && /BKLU1000001/.test(v[3])),
+     'Pre-advised writes the day and who to SHIPMENTS and the board log: '+r.message);
+  ok(/already pre-advised/.test(boardShipPreadvise(adm.token,{id:'PB-1'}).message), 'pressed twice: written once');
+  boardShipPreadvise(bk.token,{id:'PB-2'}); boardShipPreadvise(adm.token,{id:'PB-3'}); boardShipPreadvise(adm.token,{id:'PB-4'}); boardShipPreadvise(adm.token,{id:'PB-5'});
+  boardShipBooking(adm.token,{id:'PB-4',day:dayIn(2),time:'10:00'});
+  bd=boardData(bk.token);
+  ok(bd.bookLock.n===3 && bd.bookLock.list.map(x=>x.containerNo).join()===[N[1],N[0],N[4]].join() && bd.bookLock.list[0].gatepass && bd.bookLock.list[0].preadvise && bd.bookLock.list[0].port,
+     'the booker is locked by the three with a gate pass and a pre-advise and no booking (the oldest gate pass first); no gate pass or a booking already typed do not count: '+bd.bookLock.list.map(x=>x.containerNo+' '+x.gatepass).join(', '));
+  let sh=boardShipments(bk.token), a=sh.available.find(x=>x.containerNo===N[0]);
+  ok(sh.preadvise.on && sh.preadvise.can && a.preadvise && a.preadviseBy==='Dispatcher Ana' && sh.canDispatch===false, 'the booker opens Booking: the pre-advise shows, it may mark one, it does not dispatch');
+  throws(()=>boardShipBooking(bk.token,{id:'PB-2',day:dayIn(1),needTime:true}), /time too/, 'the window asks for the time too');
+  r=boardShipBooking(bk.token,{id:'PB-2',day:dayIn(1),time:'08:30',needTime:true});
+  ok(/Booking of BKLU1000002/.test(r.message) && row('PB-2')[SHC['BOOKING BY']]==='Booker Eva' && boardBookerLock(bk.token).n===2, 'the booker books one: two are left → '+r.message);
+  boardShipBooking(bk.token,{id:'PB-1',day:dayIn(1),time:'13:00',needTime:true}); boardShipBooking(bk.token,{id:'PB-5',day:dayIn(1),time:'15:00',needTime:true});
+  ok(boardBookerLock(bk.token).n===0 && boardData(bk.token).bookLock.n===0, 'all three booked: the board opens');
+  r=boardShipPreadvise(adm.token,{id:'PB-3',clear:true});
+  ok(row('PB-3')[SHC['PRE-ADVISE']]==='' && /taken off/.test(r.message), 'Undo takes the pre-advise off');
+  ST.rows.find(v=>v[SHC['SHIPMENT ID']]==='PB-3')[SHC['GATE PASS']]=new Date(); boardShipPreadvise(adm.token,{id:'PB-3'});
+  ok(boardData(bk.token).bookLock.n===1, 'a container that gets its gate pass and its pre-advise later locks the board again');
+  BOOKER_LOCK=false; ok(boardData(bk.token).bookLock===null, 'BOOKER_LOCK = false: no lock');
+  BOOKER_LOCK=true; PREADVISE_ON=false;
+  ok(boardData(bk.token).bookLock===null && boardShipments(adm.token).preadvise.on===false, 'PREADVISE_ON = false: no pre-advise and no lock');
+  throws(()=>boardShipPreadvise(adm.token,{id:'PB-1'}), /turned off/, 'and no Pre-advised button');
+  ST.rows=keep.rows; ST.maxCols=keep.max; UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
+  SHIP_BOOKING_EDIT=K.ed; SHIP_BUDGET_ON=K.bud; PREADVISE_ON=K.pa; BOOKER_LOCK=K.lk;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

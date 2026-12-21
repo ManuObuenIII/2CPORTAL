@@ -116,6 +116,7 @@ var BOARD_ROLES = {
   HR: ["money", "chat", "budget"],
   ENCODER: ["budget"],
   "BUDGET PLANNER": ["bplan"],      // update 76
+  BOOKER: ["book"],                 // update 100: types the booking date & time on Booking; locked until the containers with a gate pass and a pre-advise are booked (BOOKER_LOCK)
   FINANCE: ["money", "finance"],    // update 76: the money screens, and the approval of the budget requests
   MAINTENANCE: ["repairs", "chat"],
   SECURITY: ["chat"],      // the chat of the Security room (December 12)
@@ -246,7 +247,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 97;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 100;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +259,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 100, date: "Dec 21, 2026",
+    o: ["Booker accounts: a container whose gate pass is released and that is pre-advised needs its booking date and time. A Booker's board opens with a window that lists every such container, and the board stays locked until each one has its booking date and time. A container that gets both later locks it again.",
+        "Pre-advise: Booking has a Pre-advised button on each waiting container (dispatch, a booker or an encoder marks it), and a column \"Pre-advise\" of the Incoming sheet is read too. The pill PRE-ADVISED shows the day.",
+        "A Booker account (account type BOOKER) opens Booking and types the booking date & time there too."],
+    d: [] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -867,7 +873,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
-  "GATE PASS"];      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "PRE-ADVISE", "PRE-ADVISE BY"];      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -897,6 +904,18 @@ var SHIP_BUDGET_COLUMN = false;
 var SHIP_BOOKING_EDIT = true;
 var SHIP_BOOKING_BACK_DAYS = 60;          // a booking day further back than this, or further ahead than the next line, is taken for a typing mistake
 var SHIP_BOOKING_AHEAD_DAYS = 366;
+/* Update 100 (MANU, December 21: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date
+   and time. all containers with gatepass and pre-advise must be booked before the booker can access the system again").
+   PREADVISE_ON: a container of Booking may be marked pre-advised: the button "Pre-advised" on Booking (an account that dispatches, a booker or an
+   encoder), or a column "Pre-advise" (also "Preadvise", "Pre-advice", "Pre-advised") of the Incoming sheet with a day or a word in it. It is kept in
+   the tab SHIPMENTS (PRE-ADVISE, PRE-ADVISE BY). false = no pre-advise, and so no lock.
+   BOOKER_LOCK: a Booker (an account type with BOOKER in its name, or a username in the Script Property BOARD_BOOKER_USERS) opens the board to a
+   window over the whole board that lists every container that waits at the port (not yet with a driver) with its gate pass released and its
+   pre-advise, and no booking date & time. The window has no Close: the booker types the date and the time of each one, and the board opens once
+   none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
+   false = no window, as before. */
+var PREADVISE_ON = true;
+var BOOKER_LOCK = true;
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
 var TRACK_ON = true;
@@ -10652,11 +10671,13 @@ function permsFor_(accounts, username) {
     if (/ENCODER/.test(up_(a))) perms.budget = true;
     if (/PLANNER/.test(up_(a))) perms.bplan = true;                            // update 76: BUDGET PLANNER, Budget-Planner, PLANNER
     if (/FINANCE/.test(up_(a))) { perms.finance = true; perms.money = true; }      // FINANCE, FINANCE OFFICER
+    if (/BOOKER/.test(up_(a))) perms.book = true;                                  // update 100: BOOKER, PORT BOOKER
   });
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
+  if (username && prop_("BOARD_BOOKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.book = true;      // update 100
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
   if (MLIST_ON && perms.money) perms.masters = true;      // update 83: the Masterlist is changed by the accounts that handle money (ADMIN, HR, FINANCE)
   return Object.keys(perms);
@@ -10711,7 +10732,7 @@ var USCR_CACHE = "2c_uscr_v1";
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
-  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
+  ["ship", "Booking", "OPERATION", "dispatch|budget|book"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
   ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
@@ -11203,6 +11224,7 @@ function boardDataRo_(token) {
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
+    bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
     dispatch: dispatch, chats: chats, tala: tala, talaAuto: TALA_AUTO_MOVES,
     chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
     chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
@@ -14995,7 +15017,7 @@ function shipRows_(max) {
       outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
       bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
-      gatepass: shipGate_(v[SHC["GATE PASS"]]) });
+      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]) });
   });
   return out;
 }
@@ -15024,16 +15046,74 @@ function shipBooking_(s) {
 /* The office types the booking date & time of a container on Booking, changes it or takes it off.
    p = { id: shipment id, day: "2026-12-20", time: "14:30" ("" = the day only), clear: true = take the typed booking off }
    A container that waits, is sent or is on the way can be set; one that is done or off the list cannot. Who: dispatch, or the right "budget". */
-function boardShipBooking(token, p) {
-  screenNeed_(token, "ship");
+/* Update 100: pre-advise and the booker's lock (PREADVISE_ON, BOOKER_LOCK above) */
+// Is this office account a booker? (BOOKER in its account type, or its username in BOARD_BOOKER_USERS.) Admin and dispatch accounts never are.
+function bookerOf_(ctx) {
+  if (!ctx || !ctx.user) return false;
+  var acc = (ctx.accounts || []).map(up_);
+  if (acc.indexOf("ADMIN") > -1) return false;
+  var base = permsFor_(ctx.accounts, ctx.user);
+  return base.indexOf("book") > -1 && base.indexOf("dispatch") < 0;
+}
+// A container the booker must book: it waits (no driver yet), its gate pass is released, it is pre-advised, and it has no booking date & time
+// (typed on Booking, from the Incoming sheet, or on the Outgoing tab of the Movements sheet).
+function bookerDueOf_(s, dmap) {
+  if (!s.gatepass || !s.preadvise || shipState_(s, dmap) !== "AVAILABLE") return false;
+  if (s.bookingAt instanceof Date) return false;
+  var og = outOf_(s.containerNo);
+  return !(og && og.booking);
+}
+// → null (no lock for this account) or { n, list: [{ id, containerNo, size, line, port, gatepass, preadvise, client, consignee, broker, bl }] }, the oldest gate pass first
+function bookerLock_(ctx, rows) {
+  if (!BOOKER_LOCK || !PREADVISE_ON || !SHIPMENTS_ON || !bookerOf_(ctx)) return null;
+  try { if (!rows) incomingSync_("", false); } catch (e) {}      // the Incoming sheet, read at most every few minutes (the board of a dispatcher reads it too)
+  var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
+  var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
+  list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
+  return { n: list.length, list: list.map(function(s) {
+    return { id: s.id, containerNo: s.containerNo, size: s.size, line: s.line, port: portOf_(s.port) || s.port, gatepass: gateDay_(s.gatepass), preadvise: gateDay_(s.preadvise),
+      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl };
+  }) };
+}
+// The booker's window asks for this alone: the containers left, after a save
+function boardBookerLock(token) { var a = arguments; return readOnce_(function() { var ctx = officeCtx_(a[0]); return bookerLock_(ctx, null) || { n: 0, list: [] }; }); }
+// Pre-advised: { id } marks it today, { id, clear: true } takes the mark off. Dispatch, a booker or an encoder.
+function boardShipPreadvise(token, p) {
   var ctx = needOfficeCtx_(token);
-  if (ctx.perms.indexOf("dispatch") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!PREADVISE_ON) throw new Error("Pre-advise is turned off (PREADVISE_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  screenNeed_(token, "ship");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var id = clean_(p.id), clear = p.clear === true;
+  if (!id) throw new Error("Choose the container.");
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st === "DONE") throw new Error(x.containerNo + " is already done.");
+    if (clear && !x.preadvise) return { no: x.containerNo, none: true };
+    if (!clear && x.preadvise) return { no: x.containerNo, already: gateDay_(x.preadvise) };
+    var sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), now = new Date();      // a tab of the version before gets its two new columns here
+    shipSet_(sh, x.row, { "PRE-ADVISE": clear ? "" : now, "PRE-ADVISE BY": clear ? "" : ctx.name });
+    return { no: x.containerNo, was: gateDay_(x.preadvise), day: clear ? "" : gateDay_(now), gate: !!x.gatepass, booked: x.bookingAt instanceof Date };
+  });
+  if (res.none) return { ok: true, preadvise: "", message: res.no + " was not marked pre-advised." };
+  if (res.already) return { ok: true, preadvise: res.already, message: res.no + " is already pre-advised (" + res.already + ")." };
+  logBoard_(ctx.name, clear ? "PRE-ADVISE TAKEN OFF" : "PRE-ADVISED", res.no + (clear && res.was ? " · was " + res.was : ""));
+  return { ok: true, preadvise: res.day,
+    message: clear ? "The pre-advise of " + res.no + " was taken off." : res.no + " is pre-advised." + (BOOKER_LOCK && res.gate && !res.booked ? " Its gate pass is released: the booker is asked for its booking date and time." : "") };
+}
+function boardShipBooking(token, p) {
+  var ctx = needOfficeCtx_(token);
+  if (!bookerOf_(ctx)) screenNeed_(token, "ship");      // update 100: a locked booker types the booking in the window, whatever screens were chosen
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Booking (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
   p = p || {};
   var id = clean_(p.id), clear = p.clear === true, at = "";
   if (!id) throw new Error("Choose the container.");
   if (!clear) {
+    if (p.needTime && clean_(p.time) === "") throw new Error("Type the booking time too.");      // update 100: the booker's window asks for both
     var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(p.day)), tm = clean_(p.time) === "" ? ["", "0", "0"] : /^(\d{1,2}):(\d{2})$/.exec(clean_(p.time));
     if (!dm) throw new Error("Choose the booking date.");
     if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the booking time as hours and minutes, or leave it empty.");
@@ -15435,7 +15515,8 @@ function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE)$/.test(clean_(v[1])); }
 var INC_COLS = { no: /^CONTAINER(NO|NUMBER)?$/, out: /^(GATE)?OUT$/, storage: /^STORAGE(VALIDITY)?$/, demurrage: /^DEMURRAGE$/, remarks: /^(GATEPASS)?REMARKS$/, port: /^PORT$/, broker: /^(BROKER|CLIENT)$/,
   trucking: /^TRUCKING$/, consignee: /^CONSIGNEE$/, bookDate: /^BOOKINGDATE$/, bookTime: /^BOOKINGTIME$/, storageTime: /^STORAGETIME$/, driver: /^DRIVER(NAME)?$/,
   size: /^(CON|CONT|CONTAINER)?SIZE$/, item: /^(ITEM(DESCRIPTION)?|DESCRIPTION)$/, weight: /^(WT|WEIGHT)$/, line: /^(SHIPPING)?LINE$/, bl: /^(BL|BLNO|BLNUMBER|BILLOFLADING)$/, yard: /^YARD(DATE)?$/, over: /^OVERSTAY(ING)?(DATE)?$/,
-  gatepass: /^GATEPASS(DATE|RELEASED)?$/ };      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
+  gatepass: /^GATEPASS(DATE|RELEASED)?$/,
+  preadvise: /^PREADVI[CS]E(D|DATE)?$/ };      // update 100: "Pre-advise", "Preadvise", "Pre-advice", "Pre-advised"      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
 // → { head (its row), col, own, width, rows: [{ row, containerNo, out, hidden, off, yard, storage, demurrage, remarks, port, portText, broker, size, item, weight, line, bl, own }],
 //     skipped, hidden: [the rows that are hidden and would wait otherwise] }
 // off: why a row is not a container that waits at the port: OUT (it has its Out date) or HIDDEN (somebody hid the row); "" = it waits.
@@ -15484,7 +15565,7 @@ function incomingRead_(book, plain, opt) {
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
       trucking: txt_(up_(cell(i, col.trucking)), 30), consignee: txt_(cell(i, col.consignee), 120), booking: incomingBooking_(day(i, col.bookDate), cell(i, col.bookTime)),
-      gatepass: shipGate_(day(i, col.gatepass)) };
+      gatepass: shipGate_(day(i, col.gatepass)), preadvise: shipGate_(day(i, col.preadvise)) };
     g.other = col.trucking > -1 && trucks.length > 0 && trucks.indexOf(normKey_(g.trucking)) < 0;      // trucked by somebody else (or nobody yet)
     if (opt.keep) { g.vals = vals[i]; g.shown = shown[i]; }
     g.hidden = !g.out && !g.other && isHidden(rn);
@@ -15642,6 +15723,7 @@ function incomingSync_(who, force) {
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
+          if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
           if (Object.keys(f).length) { shipSet_(sh, s.row, f); chg++; }
           s.source = "INCOMING"; out.kept++;
@@ -15655,6 +15737,7 @@ function incomingSync_(who, force) {
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = up_(INCOMING_CLIENT);      // update 90: the OCL sheet's consignee, and OCL as the client
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
+        if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
         fresh.push(row);
       });
       if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
@@ -15822,7 +15905,8 @@ function boardShipments() { var a = arguments; return readOnce_(function() { ret
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
-  if (!canD && !canB) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
+  var canK = ctx0.perms.indexOf("book") > -1;      // update 100: a booker
+  if (!canD && !canB && !canK) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
@@ -15839,6 +15923,7 @@ function boardShipmentsRo_(token) {
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
       source: s.source, port: portOf_(s.port) || s.port, storage: day_(s.storage), storageMs: ms(s.storage), storageLate: dayPassed_(s.storage), demurrage: day_(s.demurrage), demurrageLate: dayPassed_(s.demurrage), storageDays: dueDays_(s.storage), demurrageDays: dueDays_(s.demurrage),
       remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt), gatepass: gateDay_(s.gatepass),
+      preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
@@ -15889,6 +15974,7 @@ function boardShipmentsRo_(token) {
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
+    preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
