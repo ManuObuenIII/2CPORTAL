@@ -1,0 +1,31 @@
+{
+  "id": "2c-rider",
+  "name": "2C Rider",
+  "short_name": "2C Rider",
+  "description": "The app of the rider of 2C Crystal Trucking: gate pass and budget to the driver before the port, and the gate-in.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "../icons/2c-rider-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/2c-rider-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 97;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 98;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 98, date: "Dec 21, 2026",
+    o: ["New app 2C Rider (…/rider/), for the rider who meets the tractor before the port: the trips going to a port (MICT, ATI, North Harbor), each with its driver, tractor, container, gate pass and trip budget.",
+        "On each trip the rider marks three steps: Gate pass handed over, Budget handed over (the amount given) and Gate in. Gate in opens once the gate pass and the budget are handed over. Each step is kept in the new tab RIDER HANDOVERS with the time and the rider.",
+        "The office sees the same list on the board (menu: Rider). Accounts with RIDER in their account type open 2C Rider; the Users screen emails them the 2C Rider link."],
+    d: [] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -1185,6 +1190,9 @@ function checkerIconUrl_() {
   if (/^https:\/\/\S+$/i.test(p)) return p;
   return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-checker-192.png" : "";
 }
+/* 2C Rider (update 98): …/exec?page=rider is the board page made for the rider (the Rider screen alone). RIDER_APP = false: no 2C Rider, no Rider screen. */
+var APP_NAME_RIDER = "2C Rider";
+var RIDER_APP = true;
 var APP_PAGES_BASE = "https://app.2ctechsystems.com/";
 function trackAs_(v) {
   v = String(v == null ? "" : v).trim().toUpperCase();
@@ -1932,14 +1940,15 @@ function doGet(e) {
     return tout;
   }
   var chk = !!(CHECKER_APP && e && e.parameter && /^(checker|cy|yard)$/i.test(String(e.parameter.page || "")));      // update 85: 2C Checker
-  var board = chk || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
-  var name = chk ? APP_NAME_CHECKER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
+  var rid = !chk && !!(RIDER_APP && e && e.parameter && /^(rider|riders)$/i.test(String(e.parameter.page || "")));      // update 98: 2C Rider
+  var board = chk || rid || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
+  var name = chk ? APP_NAME_CHECKER : rid ? APP_NAME_RIDER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
   var out = HtmlService.createHtmlOutputFromFile(board ? "Board" : "Index")
       .setTitle(name)
       .addMetaTag("viewport", board ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no")
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   try { out.addMetaTag("apple-mobile-web-app-title", name); } catch (e) {}      // the name under the icon on an iPhone's home screen
-  try { var icon = chk ? checkerIconUrl_() : appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
+  try { var icon = chk ? checkerIconUrl_() : rid ? riderIconUrl_() : appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
   return out;
 }
 
@@ -2598,29 +2607,31 @@ var UNIFIED_LOGIN = true;
 var GO_SECS = 120;                        // how long the one-time code of a log-in that opens another app is good (seconds)
 var APP_NAME_PORTAL = "2C Portal";        // the name of the page ?page=login
 
-function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) || (v === "checker" && CHECKER_APP) ? v : "login"; }
-function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "checker" ? APP_NAME_CHECKER : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
+function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) || (v === "checker" && CHECKER_APP) || (v === "rider" && RIDER_APP) ? v : "login"; }
+function portalOffice_(here) { return here === "board" || here === "checker" || here === "rider"; }      // the pages that take office accounts
+function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "checker" ? APP_NAME_CHECKER : app === "rider" ? APP_NAME_RIDER : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
 // The Apps Script address of an app ("" when the portal does not know its own link)
 function portalUrl_(app) {
   var u = appUrl_();
   if (!u) return "";
-  return u + ({ driver: "", board: "?page=board", checker: "?page=checker", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
+  return u + ({ driver: "", board: "?page=board", checker: "?page=checker", rider: "?page=rider", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
 }
 // Its page on GitHub (the installed app), or ""
 function portalPagesUrl_(app) {
   var base = /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") : "";
-  return base && /^(driver|board|checker|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
+  return base && /^(driver|board|checker|rider|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
 }
 // Does an account of app open on the page here? (the tracking page without as= takes brokers and shippers alike)
-function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker"); }
+function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker") || (app === "rider" && here === "board") || (app === "board" && here === "rider"); }
 // update 85: an office log-in that is a checker and nothing else opens 2C Checker (from 2C Portal and 2C Board; the board as before when CHECKER_APP is off)
 function portalBoardApp_(r) {
+  if (r && r.perms && ridOnlyPerms_(r.perms)) return "rider";      // update 98: a rider and nothing else opens 2C Rider
   if (!CHECKER_APP || !CY_ON || !r || !r.perms) return "board";
   return r.perms.indexOf("yard") > -1 && r.perms.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
 function portalMsg_(here, what) {
   var tl = here === "driver";
-  if (here === "checker") here = "board";
+  if (here === "checker" || here === "rider") here = "board";
   if (what === "empty") return tl ? "Ilagay ang ID number at password." : here === "board" ? "Enter your username and password." : here === "login" ? "Enter your ID number, username or email, and your password." : "Enter your email and password.";
   if (what === "wrong") return tl ? "Mali ang ID number o password." : here === "board" ? "Wrong username or password." : here === "login" ? "Wrong ID number, username, email or password." : "Wrong email or password.";
   if (what === "many") return tl ? "Sobrang daming maling subok. Maghintay ng 15 minuto." : "Too many wrong tries. Wait 15 minutes.";
@@ -2634,7 +2645,7 @@ function portalKinds_(id, here) {
     if (!drv && DRIVER_POSITION_RE.test(p.position) && p.idNo && ((key && normKey_(p.idNo) === key) || (email && clean_(p.email).toLowerCase() === email))) drv = p.idNo; }); } catch (e) {}
   try { officeUsers_().forEach(function(x) { if (!off && (x.user.toLowerCase() === low || (email && x.email && x.email.toLowerCase() === email))) off = x.user; }); } catch (e) {}
   var have = { driver: drv, board: off, track: email && TRACK_ON && (brokerLoginOn_() || CLIENT_LOGIN) ? email : "" };
-  var order = here === "board" || here === "checker" ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
+  var order = portalOffice_(here) ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
   return order.filter(function(k) { return !!have[k]; }).map(function(k) { return { kind: k, id: have[k] }; });
 }
 // The app of an account the tracking sign-in answered (a broker, a shipper, or a user one of them added)
@@ -2663,7 +2674,7 @@ function portalSignIn(id, password, here) {
   var as = here === "broker" ? "BROKER" : here === "shipper" ? "SHIPPER" : "";
   if (!UNIFIED_LOGIN) {      // as before: each app its own accounts
     if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-    if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
+    if (portalOffice_(here)) return { here: true, app: here, r: officeLogin(s, pw) };
     if (here === "login") throw new Error("The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.");
     return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   }
@@ -2674,7 +2685,7 @@ function portalSignIn(id, password, here) {
     var k = kinds[i];
     try {
       if (k.kind === "driver") return portalOut_("driver", loginUser(k.id, pw), here);
-      if (k.kind === "board") { var ob = officeLogin(k.id, pw); return portalOut_(here === "board" || here === "checker" ? here : portalBoardApp_(ob), ob, here); }
+      if (k.kind === "board") { var ob = officeLogin(k.id, pw); return portalOut_(portalOffice_(here) ? here : portalBoardApp_(ob), ob, here); }
       var tr = brokerSignIn(k.id, pw, ""), app = portalTrackApp_(tr, k.id);
       // a first password chosen on the other page: that page needs the email and the password typed, once, to ask for the new one
       return portalOut_(app, tr, here, tr && tr.change ? { ok: true, change: tr.change, email: k.id, p: pw } : null);
@@ -2683,7 +2694,7 @@ function portalSignIn(id, password, here) {
   if (first) { loginFails_(fk, 1); throw first; }
   // no account has this id: the app's own log-in answers, as before (its wrong-try count, the shared password of the board)
   if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-  if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
+  if (portalOffice_(here)) return { here: true, app: here, r: officeLogin(s, pw) };
   if (here === "login" && prop_("BOARD_PASSWORD") && !/@/.test(s)) return portalOut_("board", officeLogin(s, pw), here);
   if (here !== "login" && /@/.test(s)) return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   loginFails_(fk, 1);
@@ -2725,7 +2736,7 @@ function fpMask_(e) { var m = String(e || "").match(/^([^@]+)@(.+)$/); return m 
 // The account the typed id names, as portalSignIn would find it → { kind: driver | office | broker | client | team, id, email, name, login } or null
 function fpAccount_(id, here) {
   var kinds = UNIFIED_LOGIN ? portalKinds_(id, here) : portalKinds_(id, here).filter(function(k) {
-    var h = portalHere_(here); return h === "driver" ? k.kind === "driver" : h === "board" || h === "checker" ? k.kind === "board" : k.kind === "track"; });
+    var h = portalHere_(here); return h === "driver" ? k.kind === "driver" : portalOffice_(h) ? k.kind === "board" : k.kind === "track"; });
   for (var i = 0; i < kinds.length; i++) {
     var k = kinds[i];
     if (k.kind === "driver") {
@@ -4743,9 +4754,10 @@ function usersList_() {
 }
 // update 86 (MANU: "add the checker portal link on the user tab"): a checker and nothing else gets the 2C Checker link, every other office account the board's
 function userApp_(r) {
-  if (!CHECKER_APP || !CY_ON) return "board";
   var pm = [];
   try { pm = permsFor_(r.accounts || [], r.user || ""); } catch (e) { pm = []; }
+  if (ridOnlyPerms_(pm)) return "rider";      // update 98: 2C Rider
+  if (!CHECKER_APP || !CY_ON) return "board";
   return pm.indexOf("yard") > -1 && pm.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
 function mailQuota_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return -1; } }
@@ -4810,6 +4822,7 @@ function appLinks_() {
   var o = APP_LINKS_GITHUB && base ? { driver: base + "driver/", office: base + "board/", broker: base + "broker/", shipper: base + "shipper/", github: true }
     : { driver: url, office: url ? url + "?page=board" : "", broker: url ? url + "?page=track&as=broker" : "", shipper: url ? url + "?page=track&as=shipper" : "", github: false };
   if (CHECKER_APP) o.checker = o.github ? base + "checker/" : url ? url + "?page=checker" : "";      // update 86: 2C Checker
+  if (RIDER_APP) o.rider = o.github ? base + "rider/" : url ? url + "?page=rider" : "";      // update 98: 2C Rider
   return o;
 }
 function linkMail_(u, url) {
@@ -4829,6 +4842,12 @@ function linkMail_(u, url) {
     "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
     "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
     office + (phone ? " · " + phone : "") };
+  if (u.app === "rider") return { subject: "2C Rider: your link", body:      // update 98
+    "Hello " + u.name + ",\n\n" +
+    "This is the link of 2C Rider, the app of the rider who hands the gate pass and the budget to the driver before the port:\n" + url + "\n\n" +
+    "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
+    "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
+    office + (phone ? " · " + phone : "") };
   return { subject: "2C Office Board: your link", body:
     "Hello " + u.name + ",\n\n" +
     "This is the link of the 2C Office Board:\n" + url + "\n\n" +
@@ -4839,7 +4858,7 @@ function linkMail_(u, url) {
 function boardUserSendLink(token, p) {
   var ctx = needOfficeCtx_(token, "users");
   if (!USERS_ON) throw new Error("The Users screen is switched off (USERS_ON in Code.gs).");
-  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : links.office;
+  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : u.app === "rider" && links.rider ? links.rider : links.office;
   if (!to) throw new Error("There is no email address for " + u.name + ". Type one in the row first.");
   if (!isEmail_(to)) throw new Error("This does not look like an email address: " + to.slice(0, 60));
   if (!url) throw new Error("The link of the portal is known only after the web app is deployed.");
@@ -5883,6 +5902,150 @@ function boardYard(token, p) {
     res.rates = { "20": rates["20"], "40": rates["40"], set: rates.set, by: rates.by, at: rates.at, charges: CY_CHARGES.map(function(c) { return { key: c.key, label: c.label, words: c.words, perDay: c.when === "DAY" }; }) };
   }
   return res;
+}
+/* ---- Update 98: 2C Rider (MANU, December 21: "generate a new portal: the rider gives the driver the gatepass and budget before entering the port";
+   whiteboard box RIDER PORTAL: Assigned trips · Gate pass handover · Budget handover · Gate-in trigger) ----
+   The rider meets the tractor before it enters the port, hands the driver the gate pass and the trip budget, and marks the gate-in. 2C Rider is the
+   board page at …/exec?page=rider made for the rider: the Rider screen alone. The office sees the same screen on 2C Board (menu: Rider).
+   Trips listed: the dispatches of the last RIDER_DAYS days whose pick-up is a port (MICT, ATI, North Harbor, Port Area), not cancelled, before the
+   container is out of the port; and those the rider worked on. Each handover is one row of the tab RIDER HANDOVERS (made at the first one).
+   Nothing here changes a budget, a release of Disbursements or a status of the driver: the driver still confirms the budget in 2C Driver. */
+var RIDER_DAYS = 3;                        // the trips dispatched in the last N days
+var RIDER_GATEIN_NEEDS_BOTH = true;        // Gate in only after the gate pass and the budget are marked handed over
+var RIDER_UNDO_MINUTES = 60;               // the rider takes back a step within this many minutes; an Admin or dispatch always
+var RIDER_SHEET = "RIDER HANDOVERS";
+var RIDER_HEADERS = ["UPDATED AT", "DISPATCH ID", "TRIP ID", "PLATE", "DRIVER", "CONTAINER NO.", "CONTAINER NO. 2", "PORT", "CLIENT",
+  "GATE PASS AT", "GATE PASS BY", "BUDGET", "BUDGET AT", "BUDGET BY", "GATE IN AT", "GATE IN BY", "NOTE"];
+var RDC = {}; RIDER_HEADERS.forEach(function(h, i) { RDC[h] = i; });
+function ridOn_() { return !!RIDER_APP; }
+function ridPort_(v) { return String(portOf_(v) || "").replace(/\s*\(.*$/, ""); }      // "MICT", "ATI South Harbor", "North Harbor"
+function ridRider_(account) { return /RIDER/.test(up_(account)); }
+// Who sees the screen: the rider, dispatch and the accounts that handle money; who marks: the rider and dispatch
+function ridSeen_(ctx) { return !!(ridOn_() && ctx && ["rider", "dispatch", "money"].some(function(p) { return ctx.perms.indexOf(p) > -1; })); }
+function ridCanMark_(ctx) { return !!(ridOn_() && ctx && (ctx.perms.indexOf("rider") > -1 || ctx.perms.indexOf("dispatch") > -1)); }
+// A rider and nothing else: 2C Rider (and on 2C Board, the Rider screen alone)
+function ridOnly_(ctx) { return !!(ridOn_() && ctx && ctx.perms.indexOf("rider") > -1 && ctx.perms.every(function(p) { return p === "rider" || p === "chat"; })); }
+function ridOnlyPerms_(pm) { return !!(ridOn_() && pm && pm.indexOf("rider") > -1 && pm.every(function(p) { return p === "rider" || p === "chat"; })); }
+function riderIconUrl_() {
+  var p = "";
+  try { p = clean_(prop_("APP_ICON_RIDER_URL")); } catch (e) {}
+  if (/^https:\/\/\S+$/i.test(p)) return p;
+  return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-rider-192.png" : "";
+}
+function ridRows_() {
+  var sh = tab_(RIDER_SHEET), out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(RIDER_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    var id = clean_(v[RDC["DISPATCH ID"]]);
+    if (!id) return;
+    var d = function(x) { return x instanceof Date && !isNaN(x.getTime()) ? x : null; }, amt = v[RDC["BUDGET"]];
+    out[id] = { row: i + 2, id: id, updatedAt: d(v[RDC["UPDATED AT"]]), gpAt: d(v[RDC["GATE PASS AT"]]), gpBy: clean_(v[RDC["GATE PASS BY"]]),
+      budget: amt === "" || amt === null || amt === undefined || isNaN(Number(amt)) ? "" : r2_(amt), bAt: d(v[RDC["BUDGET AT"]]), bBy: clean_(v[RDC["BUDGET BY"]]),
+      inAt: d(v[RDC["GATE IN AT"]]), inBy: clean_(v[RDC["GATE IN BY"]]), note: clean_(v[RDC["NOTE"]]) };
+  });
+  return out;
+}
+// The trip budget of a dispatch: what the rate matrix (or Booking) plans, and what Disbursements released for it
+function ridBudget_(d, disb) {
+  var plan = 0, rel = 0, how = "";
+  try { plan = planBudget_(d, null) || 0; } catch (e) { plan = 0; }
+  (disb || []).forEach(function(x) {
+    if (x.voided || x.plan || x.purpose !== "TRIP BUDGET" || x.trip !== "DISPATCH:" + d.id) return;
+    rel += x.amount; how = x.method === "GCASH" ? "GCash" : x.method === "CASH" ? "Cash" : how;
+  });
+  rel = r2_(rel); plan = r2_(plan);
+  return { plan: plan, released: rel, how: how, expect: rel > 0 ? rel : plan };
+}
+function ridView_(d, h, ship, latest, disb, ctx, now) {
+  var nos = [d.containerNo, d.containerNo2].filter(Boolean), sq = null;
+  nos.forEach(function(no) { var s = ship[no]; if (s && (!sq || !sq.gatepass)) sq = s; });
+  var gp = sq && sq.gatepass ? sq.gatepass : "", lt = d.tripId ? latest[d.tripId] : null, w = lt ? trackWords_(lt) : null;
+  var port = portOf_(d.pickup), b = ridBudget_(d, disb), mine = function(at, by) { return !!at && (ctx.perms.indexOf("dispatch") > -1 || (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1 || (by === ctx.name && now - at.getTime() <= RIDER_UNDO_MINUTES * 60000)); };
+  var o = { id: d.id, trip: d.tripId, plate: d.plate, driver: d.driver, containers: nos, size: d.size, line: d.shippingLine, client: d.client, work: d.workLabel,
+    pickup: d.pickup, port: port ? ridPort_(port) : d.pickup, drop: short_(finalDrop_({ tripType: d.tripType, drop: d.drop, emptyReturnTo: d.emptyReturnTo }) || d.drop),
+    trip2: d.tripLabel, created: d.createdAt, booking: sq ? shipBooking_(sq) : "", gatepass: gp ? (gp instanceof Date ? "Released " + gateDay_(gp) : gp) : "",
+    status: w ? w.words : d.status === "ASSIGNED" ? "Not started: the driver has the trip" : "", stage: w ? w.stage : 0, budget: b,
+    gpAt: h && h.gpAt ? when_(h.gpAt) : "", gpBy: h ? h.gpBy : "", hBudget: h && h.budget !== "" ? h.budget : "", bAt: h && h.bAt ? when_(h.bAt) : "", bBy: h ? h.bBy : "",
+    inAt: h && h.inAt ? when_(h.inAt) : "", inBy: h ? h.inBy : "", note: h ? h.note : "" };
+  o.undo = h ? (h.inAt ? (mine(h.inAt, h.inBy) ? "gatein" : "") : h.bAt && (!h.gpAt || h.bAt >= h.gpAt) ? (mine(h.bAt, h.bBy) ? "budget" : "") : h.gpAt ? (mine(h.gpAt, h.gpBy) ? "gatepass" : "") : "") : "";
+  o.step = o.inAt ? 3 : (o.gpAt ? 1 : 0) + (o.bAt ? 1 : 0);
+  return o;
+}
+// The Rider screen: the trips to meet before the port, and those gated in
+function boardRider(token) {
+  screenNeed_(token, "rider");
+  var ctx = officeCtx_(token);
+  if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
+  if (!ridSeen_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  var now = Date.now(), since = now - RIDER_DAYS * 86400000, hand = ridRows_(), ship = {}, latest = {}, disb = [];
+  try { shipRows_(4000).forEach(function(q) { ship[q.containerNo] = q; }); } catch (e) {}
+  try { if (DISB_ON) disb = disbRows_(BUDGET_TAIL_ROWS); } catch (e) {}
+  try { statusSince_(since - 86400000).vals.forEach(function(v) {
+    var ts = v[0], id = clean_(v[SC["TRIP ID"]]);
+    if (id && ts instanceof Date && (!latest[id] || ts.getTime() >= latest[id].ms)) latest[id] = { ms: ts.getTime(), t: rowToTrip_(v, 0) };
+  }); } catch (e) {}
+  Object.keys(latest).forEach(function(k) { latest[k] = latest[k].t; });
+  var todo = [], done = [];
+  dispatchList_(3000).forEach(function(d) {
+    if (d.status === "CANCELLED" || !portOf_(d.pickup)) return;
+    var h = hand[d.id] || null;
+    if (!h && (d.createdMs < since || d.status === "DONE")) return;
+    if (h && h.inAt && h.inAt.getTime() < since) return;
+    var v = ridView_(d, h, ship, latest, disb, ctx, now);
+    if (!h && v.stage >= 2) return;      // the container is out of the port already, and nobody handed anything over
+    (v.inAt ? done : todo).push(v);
+  });
+  todo.sort(function(a, b) { return (a.step === 2 ? 0 : 1) - (b.step === 2 ? 0 : 1) || (b.stage - a.stage) || String(a.created).localeCompare(String(b.created)); });
+  done.reverse();
+  return { ok: true, at: when_(new Date(now)), days: RIDER_DAYS, canMark: ridCanMark_(ctx), needBoth: !!RIDER_GATEIN_NEEDS_BOTH, todo: todo, done: done.slice(0, 200),
+    counts: { todo: todo.length, ready: todo.filter(function(x) { return x.step === 2; }).length, done: done.length } };
+}
+// One step of the rider: what = "gatepass" | "budget" (amount) | "gatein" | "undo"
+function boardRiderMark(token, p) {
+  var ctx = officeCtx_(token);
+  if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
+  if (!ridCanMark_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var what = clean_(p.what).toLowerCase(), id = clean_(p.id), note = txt_(p.note, 200);
+  if (!/^(gatepass|budget|gatein|undo)$/.test(what)) throw new Error("Choose Gate pass, Budget or Gate in.");
+  return withLock_(function() {
+    var d = dispatchById_(id);
+    if (!d || d.status === "CANCELLED") throw new Error("This trip is not on the list any more. Refresh.");
+    if (!portOf_(d.pickup)) throw new Error("This trip does not start at a port.");
+    var sh = ownSheet_(RIDER_SHEET, RIDER_HEADERS, "#0f766e"), h = ridRows_()[d.id] || null, now = new Date(), row = h ? h.row : 0;
+    var cur = h ? sh.getRange(row, 1, 1, RIDER_HEADERS.length).getValues()[0] : RIDER_HEADERS.map(function() { return ""; });
+    var set = function(k, v) { cur[RDC[k]] = v; }, who = txt_(ctx.name, 60), nos = [d.containerNo, d.containerNo2].filter(Boolean).join(" + "), msg = "";
+    set("DISPATCH ID", d.id); set("TRIP ID", d.tripId || ""); set("PLATE", d.plate); set("DRIVER", txt_(d.driver, 80)); set("CONTAINER NO.", d.containerNo);
+    set("CONTAINER NO. 2", d.containerNo2 || ""); set("PORT", ridPort_(d.pickup)); set("CLIENT", txt_(d.client, 80));
+    if (what === "gatepass") {
+      if (h && h.gpAt) throw new Error("The gate pass is already marked handed over (" + when_(h.gpAt) + ").");
+      set("GATE PASS AT", now); set("GATE PASS BY", who);
+      msg = "Gate pass handed over to " + d.driver + ".";
+    } else if (what === "budget") {
+      if (h && h.bAt) throw new Error("The budget is already marked handed over (" + when_(h.bAt) + ").");
+      var amt = num_(p.amount);
+      if (amt === "" || !(amt >= 0) || amt > 1000000) throw new Error("Type the amount handed to the driver, like 1500.");
+      set("BUDGET", r2_(amt)); set("BUDGET AT", now); set("BUDGET BY", who);
+      msg = "Budget " + pesoText_(amt) + " handed over to " + d.driver + ".";
+    } else if (what === "gatein") {
+      if (h && h.inAt) throw new Error("The gate-in is already marked (" + when_(h.inAt) + ").");
+      if (RIDER_GATEIN_NEEDS_BOTH && !(h && h.gpAt && h.bAt)) throw new Error("Hand over the gate pass and the budget first.");
+      set("GATE IN AT", now); set("GATE IN BY", who);
+      msg = d.plate + " gated in at " + ridPort_(d.pickup) + ".";
+    } else {
+      if (!h) throw new Error("Nothing to take back.");
+      var v = ridView_(d, h, {}, {}, [], ctx, now.getTime());
+      if (!v.undo) throw new Error("Only the rider who marked it (within " + RIDER_UNDO_MINUTES + " minutes), dispatch or an Admin can take it back.");
+      if (v.undo === "gatein") { set("GATE IN AT", ""); set("GATE IN BY", ""); msg = "Gate-in taken back."; }
+      else if (v.undo === "budget") { set("BUDGET", ""); set("BUDGET AT", ""); set("BUDGET BY", ""); msg = "Budget handover taken back."; }
+      else { set("GATE PASS AT", ""); set("GATE PASS BY", ""); msg = "Gate pass handover taken back."; }
+    }
+    if (note) set("NOTE", note);
+    set("UPDATED AT", now);
+    if (row) sh.getRange(row, 1, 1, RIDER_HEADERS.length).setValues([cur]); else sh.appendRow(cur);
+    logBoard_(ctx.name, "RIDER", msg + " Trip " + d.id + (nos ? " · " + nos : "") + " · " + d.plate + (note ? " · " + note : ""));
+    return { ok: true, message: msg };
+  });
 }
 /* ---- Update 82: CY bookings of the clients (2C Shipper, tab CY bookings) ---- */
 function cyBookOn_() { return !!(CY_BOOK && CY_ON && CY_DASH && CLIENT_LOGIN && TRACK_ON); }
@@ -10656,6 +10819,8 @@ function permsFor_(accounts, username) {
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
+  if (RIDER_APP && (accounts || []).some(ridRider_)) perms.rider = true;      // update 98: an account type with RIDER in its name
+  if (RIDER_APP && username && prop_("BOARD_RIDER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.rider = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
   if (MLIST_ON && perms.money) perms.masters = true;      // update 83: the Masterlist is changed by the accounts that handle money (ADMIN, HR, FINANCE)
@@ -10711,7 +10876,7 @@ var USCR_CACHE = "2c_uscr_v1";
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
-  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
+  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"], ["rider", "Rider", "OPERATION", "rider|dispatch|money"],
   ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
@@ -10721,7 +10886,7 @@ var BOARD_SCREENS = [
   ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
-var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters"];      // the rights that come from the screens when an account has a row
+var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters", "rider"];      // the rights that come from the screens when an account has a row
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
 // username (lower case) → the keys of its screens, from USER SCREENS
@@ -10762,6 +10927,7 @@ function uscrPerms_(base, screens) {
 // The screens an account type gives (what the menu shows without a row)
 function uscrDefault_(perms) {
   if (CY_ON && perms.indexOf("yard") > -1 && perms.every(function(p) { return p === "yard" || p === "chat"; })) return ["yard"];      // a checker: the container yard only
+  if (ridOnlyPerms_(perms)) return ["rider"];      // update 98: a rider: the Rider screen only
   return BOARD_SCREENS.filter(function(s) {
     if (!s[3]) return true;
     if (s[0] === "dispatch") return true;      // the list of Dispatch is open to everyone; the form needs the dispatch rights
@@ -11199,7 +11365,7 @@ function boardDataRo_(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
