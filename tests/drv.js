@@ -616,8 +616,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
       geometry:{ type:'LineString', coordinates:[[120.97,14.59],[120.968,14.595],[120.963,14.598],[120.96,14.604],[120.958,14.6085]] },
       legs:[{ steps:[ { name:'Recto Avenue', maneuver:{ type:'depart', location:[120.97,14.59] } }, { name:'Mel Lopez Boulevard', maneuver:{ type:'turn', modifier:'left', location:[120.968,14.595] } },
                       { name:'Road 10', maneuver:{ type:'turn', modifier:'right', location:[120.96,14.604] } }, { name:'', maneuver:{ type:'arrive', location:[120.958,14.6085] } } ] }] }] }) }); });
-    await p.evaluate((n)=>{ const D=__DB.getSheetByName('DESTINATIONS'); D.rows=D.rows.filter(r=>r[0]!==n.toLowerCase()); D.rows.push([n,'https://www.google.com/maps/place/MICT/@14.6085,120.958,16z','Gate 1']); refreshMasterData(); }, pickup);
-    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); renderStatus(); });
+    await p.evaluate((n)=>{ const D=__DB.getSheetByName('DESTINATIONS'); D.rows=D.rows.filter(r=>r[0]!==n.toLowerCase()); D.rows.push([n,'https://www.google.com/maps/place/MICT/@14.6085,120.958,16z','Gate 1']); refreshMasterData(); CacheService.getScriptCache().remove(driverMapKey_(n)); DMAP={}; }, pickup);      // as clearDriverMapCache does
+    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); app.init.autoArrive.on=false; renderStatus(); });      // the arrival by itself is checked in its own page at the end
     ok(await p.evaluate(()=>app.init.driverMap===true), 'update 98: the app is told the map is on');
     await p.click('#curTrip .maplink');
     await p.waitForSelector('#dmFrame iframe', { timeout:5000 }); await p.waitForTimeout(500);
@@ -3347,6 +3347,44 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok((await g.inputValue('#mtTrailer'))==='CV-202', 'ticked, the request names CV-202');
     ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
     await c79.close(); }
+  // ---- Update 98: the arrival is saved by itself when the GPS is within the radius of the place's exact pin
+  { const c98 = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97, accuracy:20}, permissions:['geolocation'] });
+    await c98.addInitScript(()=>{ window.__driverStarts = true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+    const g = await c98.newPage(), gerrs=[];
+    g.on('pageerror', e=>gerrs.push('PAGEERR '+e.message));
+    await g.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await g.route(/googleapis|gstatic|openstreetmap|drive\.google\.com|maps\.google\.com|project-osrm/, r=>r.abort());
+    await g.goto('file://' + path.resolve('test.html'));
+    await g.waitForSelector('#loginView:not([hidden])');
+    await g.evaluate(()=>{ setupPortal(); const D=__DB.getSheetByName('DESTINATIONS'); D.rows.push(['MICT','https://www.google.com/maps/place/MICT/@14.6127,120.9478,16z','']); D.rows.push(['IAN TAN WAREHOUSE','https://www.google.com/maps/search/?api=1&query=Ian+Tan+Warehouse','']); refreshMasterData(); });
+    await g.fill('#liId','2c-0001'); await g.fill('#liPw','000000'); await g.click('#liBtn');
+    await g.waitForSelector('#appView:not([hidden])');
+    await g.waitForSelector('#pwNew'); await g.fill('#pwNew','secret98'); await g.fill('#pwNew2','secret98'); await g.click('#pwGo');
+    await g.waitForFunction(()=>app.st && !document.querySelector('#sheetRoot .sheet'));
+    ok(await g.evaluate(()=>app.init.autoArrive && app.init.autoArrive.on===true && app.init.autoArrive.meters===200), 'the app is told to save the arrival by itself within 200 m (AUTO_ARRIVE, AUTO_ARRIVE_METERS)');
+    ok(await g.evaluate(()=>!ARR.asked && Date.now()-ARR.boot<20000), 'in the first 20 seconds the pin is not asked (the start of the app stays one request)');
+    await g.evaluate(()=>{ ARR.boot=0; });      // as if the app was open a while
+    await g.click('#nextBtns button:has-text("Papunta sa pickup")'); await g.waitForSelector('#ntTypes button[data-t="PORT_TALA"]'); await g.click('#ntTypes button[data-t="PORT_TALA"]'); await g.waitForSelector('#ntGo');
+    await g.fill('#ntPickup','MICT'); await g.click('#ntGo');
+    await g.waitForFunction(()=>app.st && app.st.status==='On The Way Pickup' && !app.st.queued && !app.saving);
+    await c98.setGeolocation({ latitude:14.6200, longitude:120.9600, accuracy:20 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Pickup' && ARR.ll && ARR.ll[0]===14.6127), 'about 1.5 km away: nothing is saved (the pin of MICT is known)');
+    await c98.setGeolocation({ latitude:14.6136, longitude:120.9485, accuracy:400 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Pickup'), 'near, but a rough fix (400 m) does not count');
+    await c98.setGeolocation({ latitude:14.6136, longitude:120.9485, accuracy:15 });
+    await g.waitForFunction(()=>app.st && app.st.status==='At Pickup' && !app.st.queued && !app.saving, null, { timeout:8000 });
+    const last = await g.evaluate(()=>{ const r=__DB.getSheetByName('DRIVER STATUS').rows.slice(-1)[0]; return { s:r[SC['STATUS']], n:r[SC['NOTES']], lat:r[SC['LATITUDE']] }; });
+    ok(last.s==='At Pickup' && /^Auto: nakarating \(GPS, \d+ m mula sa pin ng MICT\)$/.test(last.n) && Math.abs(Number(last.lat)-14.6136)<0.001, 'within 200 m of the pin, At Pickup is saved by itself, with the place and the note "Auto": ' + last.n);
+    ok(await g.waitForFunction(()=>/awtomatikong na-update ang status sa At Pickup/.test([...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')), null, { timeout:6000 }).then(()=>true, ()=>false), 'the driver is told on the screen');
+    await g.screenshot({ path:'shots/d158-auto-arrive.png' });
+    await g.waitForTimeout(1500);
+    ok(await g.evaluate(()=>__DB.getSheetByName('DRIVER STATUS').rows.filter(r=>r[SC['STATUS']]==='At Pickup').length===1), 'once: more fixes at the place save nothing more');
+    // a place found only by its name (no exact pin) never saves by itself
+    await g.evaluate(()=>{ const d=app.st; app.st=Object.assign({}, d, { status:'On The Way Drop', drop:'IAN TAN WAREHOUSE', tripType:'PORT_WH' }); DMAP={}; ARR.key=''; renderStatus(); DMAP[placeKey('IAN TAN WAREHOUSE')]={ name:'IAN TAN WAREHOUSE', lat:14.6136, lon:120.9485, exact:false, found:true, _at:Date.now() }; app.saving=''; });
+    await c98.setGeolocation({ latitude:14.6137, longitude:120.9486, accuracy:15 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Drop' && !ARR.ll), 'a place without an exact pin (found by its name) is never saved by itself');
+    ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
+    await c98.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });

@@ -705,7 +705,7 @@
     .nav-dest { display:block; margin-top:6px; text-align:center; font-size:13px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .nav-arrive { position:absolute; z-index:600; left:16px; right:16px; top:calc(110px + env(safe-area-inset-top)); padding:16px; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; }
     .nav-arrive b { display:block; font-size:18px; margin-bottom:4px; } .nav-arrive span { display:block; color:#475569; margin-bottom:10px; }
-    .nav-truck { width:44px; height:44px; display:grid; place-items:center; }
+    .nav-truck { width:64px; height:64px; display:grid; place-items:center; }
     .nav-truck svg { display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition:transform .4s; }
     .nav-dot { width:22px; height:22px; border-radius:50%; background:#1a73e8; border:4px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
     .nav-pin { font-size:34px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
@@ -1563,6 +1563,7 @@ function gpsGot(p) {
     setTimeout(function() { if (app.token && app.plate && app.pos && navigator.onLine && !document.hidden) call("updateLiveLocation", app.token, app.plate, app.pos.lat, app.pos.lon).catch(function() {}); }, 45000);
   }
   gpsRedraw();
+  try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -4725,9 +4726,9 @@ var NAV_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
 var NAV_TRUCK_SLOWER = 1.25;      // a loaded tractor is slower than the car time of the router
 function dirUrlByName(name) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(String(name || "") + ", Philippines"); }
 function placeMapGet(name) {
-  var k = placeKey(name);
-  if (DMAP[k]) return Promise.resolve(DMAP[k]);
-  return call("driverPlaceMap", app.token, name).then(function(m) { if (m) DMAP[k] = m; return m; });
+  var k = placeKey(name), c = DMAP[k];
+  if (c && Date.now() - (c._at || 0) < 600000) return Promise.resolve(c);      // kept 10 minutes on the phone
+  return call("driverPlaceMap", app.token, name).then(function(m) { if (m) { m._at = Date.now(); DMAP[k] = m; } return m; });
 }
 function openPlaceMap(name) {
   if (!(app.init && app.init.driverMap)) { window.open(mapUrl(name), "_blank", "noopener"); return; }
@@ -4770,6 +4771,46 @@ function renderTripPlaces() {
   }).join("");
 }
 
+
+// Update 98 (MANU: "if arrival to destination's radius match the location, automatically update status"): a GPS fix within the radius
+// (init.autoArrive.meters) of the exact pin of the place the truck goes to saves At Pickup / At Drop / At Empty Return by itself, once per trip and step.
+var ARR = { key: "", ll: null, asked: false, done: {}, last: null, boot: Date.now() };      // boot: the pin is not asked in the first 20 s (the start stays one request)
+function arriveTarget(st) {
+  if (!st || !st.status) return null;
+  if (st.status === S.OTW_PICKUP) return { place: st.pickup, next: S.AT_PICKUP };
+  if (st.status === S.OTW_DROP && !bareRun(st)) return { place: st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop, next: S.AT_DROP };
+  if (st.status === S.OTW_EMPTY) return { place: st.emptyReturnTo, next: S.AT_EMPTY };
+  return null;
+}
+function arriveCheck() {
+  var aa = (app.init || {}).autoArrive, st = app.st;
+  if (!aa || !aa.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (ARR.done[key]) return;
+  if (ARR.key !== key) { ARR.key = key; ARR.ll = null; ARR.asked = false; }
+  if (!ARR.ll) {
+    if (ARR.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+    ARR.asked = true;
+    placeMapGet(t.place).then(function(m) { if (ARR.key === key && m && m.exact && m.lat != null) { ARR.ll = [m.lat, m.lon]; arriveCheck(); } }).catch(function() { if (ARR.key === key) ARR.asked = false; });
+    return;
+  }
+  var r = Number(aa.meters) || 200;
+  if ((app.pos.acc || 0) > Math.max(100, r)) return;      // a rough fix (wifi, cell towers) does not count
+  var d = navMeters([app.pos.lat, app.pos.lon], ARR.ll);
+  if (d > r) return;
+  var btn = $("nextBtns").querySelector('button[data-s="' + t.next + '"]');      // the step the driver could tap now (not on hold, not locked)
+  if (!btn || btn.disabled) return;
+  ARR.done[key] = 1;
+  ARR.last = { status: t.next, place: t.place, at: Date.now() };
+  closeSheet();
+  sendStatus(t.next, { notes: "Auto: nakarating (GPS, " + Math.round(d) + " m mula sa pin ng " + t.place + ")" });
+  var msg = "📍 Nakarating na kayo sa " + t.place + ": awtomatikong na-update ang status sa " + t.next + ".";
+  setTimeout(function() { toast(msg); }, 3200);      // after the "Na-save" line of the portal, not on top of it
+  try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {}
+  if (NAV) navArriveShow(NAV);
+}
 var NAV = null;
 function navMeters(a, b) {
   var R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
@@ -4853,6 +4894,12 @@ document.addEventListener("visibilitychange", function() {
   if (!NAV || document.hidden) return;
   try { if (navigator.wakeLock && (!NAV.lock || NAV.lock.released)) navigator.wakeLock.request("screen").then(function(l) { if (NAV) NAV.lock = l; }).catch(function() {}); } catch (e) {}
 });
+// "Nakarating na kayo!": says the status was saved by itself when it was (within the last 2 minutes), else asks the driver to update it
+function navArriveShow(N) {
+  var c = N.root.querySelector("#navArrive"), a = ARR.last && Date.now() - ARR.last.at < 120000 ? ARR.last : null;
+  c.querySelector("span").textContent = a ? "Awtomatikong na-update ang status: " + a.status + "." : "Huwag kalimutang i-update ang inyong status.";
+  c.hidden = false;
+}
 function navFit(N) {
   if (!N.map) return;
   var pts = N.route ? N.route.pts : [N.dest].concat(N.last ? [N.last] : []);
@@ -4869,7 +4916,9 @@ function navFix(N, f) {
   if (!(spd >= 0) || spd > 45) spd = 0;
   N.last = here; N.lastAt = f.at;
   $("navSpd").textContent = Math.round(spd * 3.6);
-  var icon = L.divIcon({ className: "", html: '<div class="nav-truck"><svg viewBox="0 0 24 24" width="40" height="40" style="transform:rotate(' + Math.round(N.hd) + 'deg)"><path d="M12 2.5 19.5 20.5 12 16.3 4.5 20.5z" fill="#1a73e8" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></div>', iconSize: [44, 44], iconAnchor: [22, 22] });
+  var icon = L.divIcon({ className: "", html: '<div class="nav-truck"><svg viewBox="0 0 28 72" width="24" height="62" style="transform:rotate(' + Math.round(N.hd) + 'deg)" aria-label="Truck">' +
+    '<rect x="5" y="2" width="18" height="15" rx="4" fill="#111827" stroke="#fff" stroke-width="1.5"/><rect x="7" y="4" width="14" height="5" rx="1.5" fill="#93c5fd"/>' +
+    '<rect x="2" y="19" width="24" height="51" rx="2.5" fill="#d71920" stroke="#fff" stroke-width="1.5"/><path d="M6 25h16M6 31h16M6 37h16M6 43h16M6 49h16M6 55h16M6 61h16" stroke="#fecaca" stroke-width="1.3"/></svg></div>', iconSize: [64, 64], iconAnchor: [32, 32] });
   if (!N.truck) N.truck = L.marker(here, { icon: icon, keyboard: false, zIndexOffset: 1000 }).addTo(N.map);
   else { N.truck.setLatLng(here); N.truck.setIcon(icon); }
   if (!N.zoomed) { N.zoomed = true; N.map.fitBounds(L.latLngBounds([here, N.dest]), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] }); setTimeout(function() { if (NAV === N && N.follow && N.last) N.map.setView(N.last, 16); }, 2500); }
@@ -4877,7 +4926,7 @@ function navFix(N, f) {
   var off = N.route ? navNearest(N.route, here) : null;
   if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
   navHud(N, here, off);
-  if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; N.root.querySelector("#navArrive").hidden = false; try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
+  if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; navArriveShow(N); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
 }
 // The point of the road nearest to the truck → { i, d (metres off the road), along (metres from the start) }
 function navNearest(r, here) {
