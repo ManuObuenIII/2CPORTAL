@@ -998,7 +998,8 @@
     .mlc-tag { font-size:11px; font-weight:800; border-radius:999px; padding:2px 8px; background:#e0f2fe; color:#075985; margin-left:6px; white-space:nowrap; }
     .mlc-tag.ship { background:#dcfce7; color:#166534; } .mlc-tag.wait { background:#fef3c7; color:#92400e; } .mlc-tag.none { background:#f1f5f9; color:var(--muted); }
     .mlc-addr { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px 12px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; }
-    .mlc-addr .wide { grid-column:1/-1; } .mlc-addr label { font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; display:block; margin-bottom:3px; }
+    .mlc-addr .wide { grid-column:1/-1; } .mlc-addr .mlc-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; border-top:1px solid var(--line); padding-top:8px; margin-top:2px; }
+    .mlc-addr .mlc-sub .btn { margin-left:auto; } .mlc-money { color:var(--ink); font-weight:700; } .mlc-addr label { font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; display:block; margin-bottom:3px; }
     .mlc-acts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
     .mlc-unit { position:relative; display:flex; align-items:center; } .mlc-unit i { position:absolute; font-style:normal; font-weight:700; color:var(--sub); pointer-events:none; }
     .mlc-unit.peso i { left:11px; } .mlc-unit.peso input { padding-left:26px; text-align:right; } .mlc-unit.km i { right:11px; } .mlc-unit.km input { padding-right:36px; text-align:right; }
@@ -5245,6 +5246,7 @@ function mlCvFormHtml(id, head, vals, can, opt) {
   opt = opt || {};
   return '<div class="mlc-form" id="' + id + '">' + head.map(function(lab, j) {
     var c = j + 1, v = String(vals[j] == null ? "" : vals[j]), kind = opt.typed ? mlKind(lab) : "", big = !kind && (c === opt.email || c === opt.addr || v.length > 60), ctl;
+    if (opt.skip && opt.skip.indexOf(c) > -1) return "";
     var base = ' data-c="' + c + '" data-old="' + esc(v) + '"' + (can ? '' : ' disabled');
     if (kind) {
       var shown = mlKindIn(kind, v);
@@ -5284,7 +5286,8 @@ function mlCvClientForm() {
   if (!c && cv.cols.status) vals[cv.cols.status - 1] = "Active";
   var h = '<div class="mlc-head"><h4>' + (c ? esc(c.name) : 'New client') + '</h4><span class="grow"></span>' + (can ? '<button type="button" class="btn sm" data-mlgo="saveclient">' + (c ? 'Save client' : 'Add client') + '</button>' +
     (c ? '<button type="button" class="btn sm plain" data-mlgo="delclient">Delete client</button>' : '') : '') + '</div>';
-  h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr, typed: true });
+  // December 21 (MANU: "no expenses and distance on client profile"): Delivery Address, WH Cash, the rates and POD are on each address instead
+  h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr, typed: true, skip: cv.money ? (cv.moneyCols || []) : null });
   box.innerHTML = h;
   if (!c) Array.prototype.forEach.call($("mlcCF").querySelectorAll("[data-c]"), function(x) { var v = vals[Number(x.getAttribute("data-c")) - 1]; if (v) { x.value = v; x.parentNode.classList.add("chg"); } });
   if (!c) return;
@@ -5301,9 +5304,9 @@ function mlCvClientForm() {
     (can && al.length < (cv.max || 50) ? '<button type="button" class="btn sm" data-mladdr="">+ Add address</button>' : '') + '</div><div id="mlcAddrNew"></div>';
   ad += al.length ? al.map(function(a) {
     return '<div class="mlc-card" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
-      '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') +
+      '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') + (cv.money ? mlCvAddrMoney(a) : '') +
       (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
-    : '<div class="muted">No address yet' + (cv.cols.addr ? ' (besides the Delivery Address above)' : '') + '.</div>';
+    : '<div class="muted">No address yet' + (cv.cols.addr && !cv.money ? ' (besides the Delivery Address above)' : '') + '.</div>';
   ad += '</div>';
   var pr = cv.proposals ? '<div class="mlc-sec" id="mlcProps"><div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator</span></div><div class="muted">Reading…</div></div>' : '';
   box.insertAdjacentHTML("beforeend", em + ad + pr);
@@ -5321,16 +5324,33 @@ async function mlCvProposals(c) {
       '<small>' + esc(p.date) + ' · ' + esc([p.from, p.to].filter(Boolean).join(" → ")) + '</small><small>₱' + esc(num(p.rate)) + (p.tax ? ' · ' + esc(p.tax) : '') + (p.valid ? ' · valid until ' + esc(p.valid) : '') + (p.broker ? ' · ' + esc(p.broker) : '') + '</small></div>' +
       (p.pdf ? '<a class="btn sm plain" href="' + esc(p.pdf) + '" target="_blank" rel="noopener">PDF</a>' : '') + '</div>'; }).join(""));
 }
+// December 21 (MANU: "additional addresses include all expenses and distance from port"): the distance and expenses of an address, on its card
+function mlCvAddrMoney(a) {
+  var p = function(v) { return v === "" || v == null ? "" : "₱" + num(v); }, bits = [];
+  if (a.pod !== "" && a.pod != null) bits.push(num(a.pod) + " km from the port");
+  if (a.rate !== "" && a.rate != null) bits.push("Rate " + p(a.rate));
+  if (a.driver !== "" && a.driver != null) bits.push("Driver " + p(a.driver));
+  if (a.whCash !== "" && a.whCash != null) bits.push("WH cash " + p(a.whCash));
+  var det = [a.basic !== "" && a.basic != null ? "base " + p(a.basic) : "", a.variable !== "" && a.variable != null ? p(a.variable) + "/km" : "", a.fuel !== "" && a.fuel != null ? "fuel surcharge " + p(a.fuel) : ""].filter(Boolean);
+  return '<small class="mlc-money">' + (bits.length ? esc(bits.join(" · ")) : 'No distance or expenses yet') + '</small>' + (det.length ? '<small>' + esc(det.join(" · ")) + '</small>' : '') + (a.rateNote ? '<small class="muted">' + esc(a.rateNote) + '</small>' : '');
+}
 function mlCvAddrForm(id) {
   var c = mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0]; if (!c) return;
   var a = id ? (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0] : null, v = a || {};
   var host = a ? document.querySelector('.mlc-card[data-aid="' + id.replace(/"/g, "") + '"]') : $("mlcAddrNew"); if (!host) return;
   var f = function(k, lab, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><label>' + lab + '</label><input data-ak="' + k + '" value="' + esc(val || "") + '"></div>'; };
   var html = '<div class="mlc-addr" data-open="1" data-for="' + esc(id || "") + '">' + f("name", "Name", v.name || (a ? "" : "Warehouse " + (mlCvAddrsOf(c).length + 1))) + f("address", "Address", v.address, true) + f("city", "City or municipality", v.city) +
-    f("contact", "Contact person", v.contact) + f("phone", "Contact number", v.phone) + f("notes", "Notes", v.notes, true) +
+    f("contact", "Contact person", v.contact) + f("phone", "Contact number", v.phone) + f("notes", "Notes", v.notes, true) + (ML.data.cv.money ? mlCvAddrMoneyForm(v) : '') +
     '<div class="wide mlc-acts"><button type="button" class="btn sm" data-mladdrsave="' + esc(id || "") + '">Save address</button><button type="button" class="btn sm plain" data-mladdrx="1">Cancel</button></div></div>';
   if (a) { host.outerHTML = html; } else host.innerHTML = html;
   var first = document.querySelector('.mlc-addr[data-open] input[data-ak="address"]'); if (first) first.focus();
+}
+function mlCvAddrMoneyForm(v) {
+  var g = function(k, lab, kind, val) { var shown = mlKindIn(kind, val); return '<div><label>' + lab + '</label><span class="mlc-unit ' + kind + '">' + (kind === "peso" ? '<i>₱</i>' : '') +
+    '<input data-ak="' + k + '" data-kind="' + kind + '" type="text" inputmode="decimal" placeholder="0" value="' + esc(shown) + '">' + (kind === "km" ? '<i>km</i>' : '') + '</span></div>'; };
+  return '<div class="wide mlc-sub"><b>Distance and expenses</b><span class="muted"> · only on the board, never shown to the client</span><button type="button" class="btn sm plain" data-mladdrrate="1">Work out from the 2C calculator</button></div>' +
+    g("pod", "POD, distance from the port (km)", "km", v.pod) + g("whCash", "WH cash (₱)", "peso", v.whCash) + g("driver", "Driver rate (₱)", "peso", v.driver) + g("basic", "Basic rate (₱)", "peso", v.basic) + g("variable", "Variable rate (₱ per km)", "peso", v.variable) +
+    '<div class="wide muted" id="mlcRateOut">' + (v.rate !== "" && v.rate != null ? 'Rate ₱' + esc(num(v.rate)) + (v.fuel !== "" && v.fuel != null ? ' (fuel surcharge ₱' + esc(num(v.fuel)) + ')' : '') + (v.rateNote ? ' · ' + esc(v.rateNote) : '') : 'Work out fills these from the calculator: the distance by Google Maps from Manila Port, its km bracket, the driver rate matrix, the broker\'s base rate and this week\'s diesel price. A distance typed first is kept.') + '</div>';
 }
 async function mlCvSave(fn, args, after) {
   if (ML.busy) return; ML.busy = true;
@@ -5385,10 +5405,24 @@ function mlCvClick(e) {
   if ((el = q("tr[data-mlb]"))) { ML.cv = { b: el.getAttribute("data-mlb"), r: 0, nb: false, nc: false }; $("mlFind").value = ML.find = ""; mlRender(); return; }
   if ((el = q("tr[data-mlcr]"))) { cv.r = Number(el.getAttribute("data-mlcr")); $("mlFind").value = ML.find = ""; mlRender(); return; }
   if (!can && !q("[data-mllogin]")) return;
+  if ((el = q("[data-mladdrrate]"))) {
+    var c3 = mlCvClients().filter(function(x) { return x.r === cv.r; })[0], bx = q(".mlc-addr"), ak = function(k) { var x = bx.querySelector('[data-ak="' + k + '"]'); return x ? x.value.trim() : ""; };
+    if (ML.busy) return; ML.busy = true; el.disabled = true; $("mlcRateOut").textContent = "Working out…";
+    call("boardMlAddrRate", B.token, { address: ak("address"), city: ak("city"), client: c3.name, broker: c3.broker, pod: ak("pod") }).then(function(r) {
+      [["pod", r.pod], ["driver", r.driver], ["basic", r.basic], ["variable", r.variable]].forEach(function(x) { var i = bx.querySelector('[data-ak="' + x[0] + '"]'); if (i && x[1] !== "" && x[1] != null) { i.value = String(x[1]); i.parentNode.parentNode.classList.add("chg"); } });
+      bx.setAttribute("data-rate", JSON.stringify({ fuel: r.fuel, rate: r.rate, note: r.note, pod: r.pod, basic: r.basic, variable: r.variable }));
+      $("mlcRateOut").innerHTML = '<b>Rate ₱' + esc(num(r.rate)) + '</b> = base ₱' + esc(num(r.basic)) + ' + ' + esc(num(Math.max(0, r.pod - r.covered))) + ' km × ₱' + esc(num(r.variable)) + ' + fuel surcharge ₱' + esc(num(r.fuel)) + '<br>' + esc(r.note) + '. Press Save address to keep it.';
+    }).catch(function(e) { $("mlcRateOut").textContent = "Not worked out: " + (e.message || e); }).then(function() { ML.busy = false; el.disabled = false; });
+    return;
+  }
   if ((el = q("[data-mladdrsave]"))) {
     var c2 = mlCvClients().filter(function(x) { return x.r === cv.r; })[0], box = q(".mlc-addr"), o = { id: el.getAttribute("data-mladdrsave"), client: c2.name, code: c2.code, broker: c2.broker };
     Array.prototype.forEach.call(box.querySelectorAll("[data-ak]"), function(x) { o[x.getAttribute("data-ak")] = x.value.trim(); });
     if (o.address.replace(/\s/g, "").length < 5) return toast("Type the address.", true);
+    var bad = []; ["pod", "whCash", "driver", "basic", "variable"].forEach(function(k) { if (o[k] != null && o[k] !== "" && !(mlNum(o[k]) != null && Number(mlNum(o[k])) >= 0)) bad.push(k); });
+    if (bad.length) return toast("Type the distance and the amounts as numbers (for example 1500).", true);
+    ["pod", "whCash", "driver", "basic", "variable"].forEach(function(k) { if (o[k] != null && o[k] !== "") o[k] = mlNum(o[k]); });
+    try { var wr = JSON.parse(box.getAttribute("data-rate") || "null"); if (wr && Number(o.pod) === Number(wr.pod) && Number(o.basic) === Number(wr.basic) && Number(o.variable) === Number(wr.variable)) o.rateNote = wr.note; } catch (e) {}
     return mlCvSave("boardMlAddrSave", [o]);
   }
   if (q("[data-mladdrx]")) { mlRender(); return; }

@@ -9580,6 +9580,48 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   v=boardMasterlist(adm.token,'client');
   ok(!v.cv.unlinked.length && v.cv.addrs.find(a=>a.id===zw).code==='TCB' && v.cv.addrs.find(a=>a.id===zw).client==='Test Client Beta', 'typing the email of that log-in on a client links the address to the client');
   ok(!v.tabs.some(t=>t.k==='broker') && v.tabs.some(t=>t.k==='client'), 'the Broker sub tab is not shown (brokers are on the Client tab)');
+  // ---- December 21: the expenses and the distance from the port are on each address, worked out as the 2C Truck Rate Calculator does (office only)
+  { const CB=__BOOKS[CID20];
+    CB.tabs.push(new __Sheet('Settings',[['Key','Value','Setting','Notes'],['standard_base_rate','18000','',''],['covered_km','15','',''],['fuel_benchmark','60','',''],['distance_multiplier','2','','']]));
+    CB.tabs.push(new __Sheet('Masterlist',[['Min Km','Max Km','Variable Rate','Km per Liter'],[1,15,0,2],[16,69,300,1.5],[70,'',250,1.4]]));
+    CB.tabs.push(new __Sheet('Driver Rate Matrix',[['Min Km','Max Km','Bracket','Driver Rate'],[1,30,'',2500],[31,69,'',3500]]));
+    CB.tabs.push(new __Sheet('Weekly Diesel Price',[['Effective Date','Diesel Price (PHP/L)'],[new Date(Date.now()-20*864e5),65],[new Date(Date.now()-2*864e5),70],[new Date(Date.now()+5*864e5),99]]));
+    mlCalcMemo_=null; __mapsKm=42;
+    let q=boardMlAddrRate(adm.token,{address:'12 Test St, Malolos',city:'Bulacan',client:'Test Client Alpha',broker:'TBR1'});
+    ok(q.pod===42 && q.basic===5000 && q.variable===300 && q.driver===3500 && q.fuel===360 && q.rate===13460 && /Google Maps from Manila Port/.test(q.note) && /Sample Broker M/.test(q.note) && /₱70/.test(q.note) && /Manila Port/.test(__mapsAsked.slice(-1)[0]) && /Philippines$/.test(__mapsAsked.slice(-1)[0]),
+       'Work out: 42 km by Google Maps from Manila Port; the broker\'s base rate (5,000), the 16-69 km bracket (₱300 per km past 15 km), the driver rate matrix, this week\'s diesel (₱70, not next week\'s): rate = 5,000 + 27 × 300 + fuel surcharge 360 = 13,460: ' + JSON.stringify(q));
+    q=boardMlAddrRate(adm.token,{address:'Far place',city:'Tarlac',client:'Nobody Inc',broker:'',pod:'80'});
+    ok(q.pod===80 && q.basic===18000 && q.variable===250 && q.driver==='' && /80 km typed/.test(q.note) && /no driver rate/.test(q.note), 'a distance typed by hand wins; the standard base rate when the broker is not in the calculator; a distance outside the driver rate matrix says so');
+    __mapsKm=0; throws(()=>boardMlAddrRate(adm.token,{address:'Nowhere road',city:'X',client:'Test Client Alpha'}), /no route/, 'no route on Google Maps: type the distance');
+    throws(()=>boardMlAddrRate(dp.token,{address:'12 Test St, Malolos',city:'Bulacan'}), /not change it/, 'a Dispatcher cannot work out rates');
+    v=boardMasterlist(adm.token,'client'); const alphaR=tab('ML - Client').rows.findIndex(r=>r[1]==='Test Client Alpha')+1;
+    let d=boardMlAddrSave(adm.token,{id:'',client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',pod:'42',whCash:'1,500',driver:'3500',basic:'5000',variable:'300',rateNote:'42 km by Google Maps from Manila Port'});
+    let ar=tab('ML - Client Addresses').rows.find(r=>r[0]===d.savedAddr);
+    ok(tab('ML - Client Addresses').rows[0].slice(14).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
+       'the address keeps its distance and expenses in ML - Client Addresses (POD KM … RATE); the rate is worked out again on save: ' + ar.slice(14).join('|'));
+    const pa=d.cv.addrs.find(a=>a.id===d.savedAddr); ok(pa.pod===42 && pa.rate===13460 && pa.whCash===1500, 'the board gets them with the address');
+    throws(()=>boardMlAddrSave(adm.token,{id:d.savedAddr,client:'Test Client Alpha',code:'TCA',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',whCash:'lots'}), /as numbers/, 'an amount that is not a number is refused');
+    ok(!/13460|RATE|whCash/i.test(JSON.stringify(shipperWarehouses ? whRows_().filter(w=>w.id===d.savedAddr).map(whPub_) : [])), 'the warehouse on 2C Shipper carries no rate or expenses');
+    // a client adds an address on 2C Shipper: its distance and rate are worked out by themselves
+    __mapsKm=55; SHIP_ADDR_PICKER=true;
+    const sw=shipperSaveWarehouse(ct,{name:'Balagtas WH',cityCode:'0301402000',barangay:'Borol 1st',line:'Lot 9'});
+    ar=tab('ML - Client Addresses').rows.find(r=>r[0]===sw.saved);
+    ok(ar[14]===55 && ar[17]===5000 && ar[18]===300 && ar[16]===3500 && ar[20]===17533.33 && !/17533|5000|RATE/.test(JSON.stringify(sw)), 'an address the client adds on 2C Shipper gets its distance and rate (5,000 + 40 × 300 + 533.33), and 2C Shipper is told none of it: ' + ar.slice(14,21).join('|'));
+    // the Client tab's Delivery Address, WH Cash, rates and POD: not on the profile any more; moved once onto the client's address
+    const T=tab('ML - Client'), w0=Math.max(...T.rows.map(r=>r.length)); T.rows.forEach(r=>{ while(r.length<w0) r.push(''); });
+    T.rows[0].push('Delivery Address','WH Cash','Basic Rate','POD'); T.rows.forEach((r,i)=>{ if(i) r.push('','','',''); });
+    const ra=T.rows.find(r=>r[1]==='Test Client Alpha'); ra[w0+1]='1200'; ra[w0+3]='30';
+    const rg=['TBR2','Test Client Gamma','TCG','Active']; while(rg.length<w0) rg.push(''); rg.push('Gamma St 1, Valenzuela','900','',''); T.rows.push(rg);
+    mlistChanged_(); const M=mlistMeta_(); delete M.addrMoved; mlistMetaSave_(M);
+    v=boardMasterlist(adm.token,'client');
+    ok(v.cv.money===true && v.cv.moneyCols.join()===[w0+1,w0+2,w0+3,w0+4].join(), 'the profile hides Delivery Address, WH Cash, the rates and POD (they are on each address): ' + v.cv.moneyCols.join());
+    const gA=v.cv.addrs.filter(a=>a.code==='TCG');
+    ok(gA.length===1 && /gamma st 1/i.test(gA[0].address) && gA[0].whCash===900 && gA[0].source==='Client tab', 'a client with a Delivery Address and no address: it becomes its address, with its WH Cash');
+    const aA=v.cv.addrs.filter(a=>a.code==='TCA'), first=tab('ML - Client Addresses').rows.find(r=>r[1]==='TCA' && r[10]==='ACTIVE');
+    ok(aA.length>=2 && first && (first[15]===1200 || first[15]===1500), 'a client that has addresses: its first address takes the values in the cells it has empty');
+    ok(/\(\d+\)$/.test(mlistMeta_().addrMoved||''), 'done once (MLIST_META addrMoved)');
+    MLADDR_MONEY_ON=false; ok(boardMasterlist(adm.token,'client').cv.money===false && boardMasterlist(adm.token,'client').cv.addrs[0].rate===undefined, 'MLADDR_MONEY_ON = false: as before'); MLADDR_MONEY_ON=true;
+    __mapsKm=0; mlCalcMemo_=null; }
   SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
   CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;

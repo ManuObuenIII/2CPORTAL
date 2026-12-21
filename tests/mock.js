@@ -1,6 +1,10 @@
 // Minimal Apps Script mocks (in-memory) for testing Code.gs in a browser
 (function(g){
   // update 84: a read answered from the rows kept in a request (rowsOf_) is compared with a fresh read; a difference is a stale read
+  // December 21: Google Maps directions (the distance of an address from the port); __mapsKm = the km of the route, 0 = no route
+  g.__mapsKm=0; g.__mapsAsked=[];
+  g.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' }, Avoid:{ TOLLS:'tolls' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f, addWaypoint:()=>f, setAlternatives:()=>f, setAvoid:()=>f,
+    getDirections:()=>{ g.__mapsAsked.push(q.o+' → '+q.d); return g.__mapsKm ? { routes:[{ legs:[{ distance:{ value: Math.round(g.__mapsKm*1000) } }] }] } : { routes:[] }; } }; return f; } };
   g.__memoBad=[]; g.__memoHits=0; g.__memoCheck=function(k,a,b){ g.__memoHits++; const f=x=>JSON.stringify(x,(kk,v)=>v instanceof Date?'D'+v.getTime():v); if(f(a)!==f(b)) g.__memoBad.push(k+' '+(new Error().stack||'').split('\n').slice(2,7).join(' | ')); };
   function fmtDisp(v){ if (v instanceof Date) return (v.getMonth()+1)+"/"+v.getDate()+"/"+v.getFullYear()+" "+v.getHours()+":"+String(v.getMinutes()).padStart(2,"0"); return v==null?"":String(v); }
   function Sheet(name, rows){ this.name=name; this.rows=rows||[]; this.maxCols=Math.max(26, ...(this.rows.map(r=>r.length)),1); }
