@@ -617,7 +617,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
       legs:[{ steps:[ { name:'Recto Avenue', maneuver:{ type:'depart', location:[120.97,14.59] } }, { name:'Mel Lopez Boulevard', maneuver:{ type:'turn', modifier:'left', location:[120.968,14.595] } },
                       { name:'Road 10', maneuver:{ type:'turn', modifier:'right', location:[120.96,14.604] } }, { name:'', maneuver:{ type:'arrive', location:[120.958,14.6085] } } ] }] }] }) }); });
     await p.evaluate((n)=>{ const D=__DB.getSheetByName('DESTINATIONS'); D.rows=D.rows.filter(r=>r[0]!==n.toLowerCase()); D.rows.push([n,'https://www.google.com/maps/place/MICT/@14.6085,120.958,16z','Gate 1']); refreshMasterData(); CacheService.getScriptCache().remove(driverMapKey_(n)); DMAP={}; }, pickup);      // as clearDriverMapCache does
-    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); app.init.autoArrive.on=false; renderStatus(); });      // the arrival by itself is checked in its own page at the end
+    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); app.init.autoArrive.on=false; app.init.autoNav.on=false; renderStatus(); });      // the arrival by itself is checked in its own page at the end
     ok(await p.evaluate(()=>app.init.driverMap===true), 'update 98: the app is told the map is on');
     await p.click('#curTrip .maplink');
     await p.waitForSelector('#dmFrame iframe', { timeout:5000 }); await p.waitForTimeout(500);
@@ -3363,7 +3363,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await g.waitForFunction(()=>app.st && !document.querySelector('#sheetRoot .sheet'));
     ok(await g.evaluate(()=>app.init.autoArrive && app.init.autoArrive.on===true && app.init.autoArrive.meters===200), 'the app is told to save the arrival by itself within 200 m (AUTO_ARRIVE, AUTO_ARRIVE_METERS)');
     ok(await g.evaluate(()=>!ARR.asked && Date.now()-ARR.boot<20000), 'in the first 20 seconds the pin is not asked (the start of the app stays one request)');
-    await g.evaluate(()=>{ ARR.boot=0; });      // as if the app was open a while
+    await g.evaluate(()=>{ ARR.boot=0; app.init.autoNav.on=false; });      // as if the app was open a while; the navigation by itself is checked below
     await g.click('#nextBtns button:has-text("Papunta sa pickup")'); await g.waitForSelector('#ntTypes button[data-t="PORT_TALA"]'); await g.click('#ntTypes button[data-t="PORT_TALA"]'); await g.waitForSelector('#ntGo');
     await g.fill('#ntPickup','MICT'); await g.click('#ntGo');
     await g.waitForFunction(()=>app.st && app.st.status==='On The Way Pickup' && !app.st.queued && !app.saving);
@@ -3383,6 +3383,24 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await g.evaluate(()=>{ const d=app.st; app.st=Object.assign({}, d, { status:'On The Way Drop', drop:'IAN TAN WAREHOUSE', tripType:'PORT_WH' }); DMAP={}; ARR.key=''; renderStatus(); DMAP[placeKey('IAN TAN WAREHOUSE')]={ name:'IAN TAN WAREHOUSE', lat:14.6136, lon:120.9485, exact:false, found:true, _at:Date.now() }; app.saving=''; });
     await c98.setGeolocation({ latitude:14.6137, longitude:120.9486, accuracy:15 }); await g.waitForTimeout(1200);
     ok(await g.evaluate(()=>app.st.status==='On The Way Drop' && !ARR.ll), 'a place without an exact pin (found by its name) is never saved by itself');
+    // the navigation opens by itself once the truck has left (300 m from where the step began)
+    await g.evaluate(()=>{ app.init.autoNav.on=true; DMAP[placeKey('IAN TAN WAREHOUSE')]={ name:'IAN TAN WAREHOUSE', lat:14.7000, lon:120.9830, exact:true, found:true, _at:Date.now(), navUrl:'https://www.google.com/maps/dir/?api=1&destination=14.7,120.983' }; ARR.key=''; });
+    ok(await g.evaluate(()=>app.init.autoNav.meters===300), 'the app is told to open the navigation 300 m after leaving (AUTO_NAV, AUTO_NAV_METERS)');
+    await c98.setGeolocation({ latitude:14.6140, longitude:120.9490, accuracy:15 }); await g.waitForTimeout(900);
+    await c98.setGeolocation({ latitude:14.6150, longitude:120.9500, accuracy:15 }); await g.waitForTimeout(900);
+    ok(!(await g.$('#navRoot')), 'still near where the step began (about 160 m): no navigation yet');
+    await g.evaluate(()=>{ openSheet('<h2>Form</h2><input id="zzForm">'); });
+    await c98.setGeolocation({ latitude:14.6180, longitude:120.9520, accuracy:15 }); await g.waitForTimeout(900);
+    ok(!(await g.$('#navRoot')), 'past 300 m while a form is open: the form is not covered');
+    await g.evaluate(()=>closeSheet());
+    await c98.setGeolocation({ latitude:14.6190, longitude:120.9525, accuracy:15 });
+    await g.waitForSelector('#navRoot', { timeout:6000 }).catch(()=>null);
+    ok(!!(await g.$('#navRoot')) && await g.evaluate(()=>NAV && NAV.m.name==='IAN TAN WAREHOUSE'), 'the form closed, the next fix opens the navigation to the drop by itself');
+    ok(await g.waitForFunction(()=>/Umalis na ang truck: binuksan ang navigation papunta sa IAN TAN WAREHOUSE/.test([...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')), null, { timeout:3000 }).then(()=>true, ()=>false), 'and says so');
+    await g.screenshot({ path:'shots/d159-auto-navigation.png' });
+    await g.click('#navX'); await g.waitForTimeout(300);
+    await c98.setGeolocation({ latitude:14.6250, longitude:120.9560, accuracy:15 }); await g.waitForTimeout(1200);
+    ok(!(await g.$('#navRoot')), 'closed with ✕, it stays closed for this step');
     ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
     await c98.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');

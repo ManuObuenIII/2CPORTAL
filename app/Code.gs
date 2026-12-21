@@ -261,8 +261,9 @@ var APP_CHANGES = [
   { v: 98, date: "Dec 21, 2026",
     o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night), and a button that opens the directions in Google Maps. No paid Google key is used.",
         "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact.",
+        "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
         "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
-    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko. Gumagana rin ang \"Pumunta gamit ang Google Maps\".", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
+    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko. Gumagana rin ang \"Pumunta gamit ang Google Maps\".", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -942,6 +943,11 @@ var DRIVER_MAP_CACHE_HOURS = 6;           // the point of a place is kept this l
 // found by its name; the note of the status says "Auto". Statuses that ask for a photo or a form (Container Out, Container Dropped…) stay a tap.
 var AUTO_ARRIVE = true;
 var AUTO_ARRIVE_METERS = 200;             // the radius around the pin
+// Update 98 (MANU 2026-12-21 "no need to click map to open navigation, if truck leaves the destination automatically open navigation"): on the way to a
+// place (On The Way Pickup / Drop / Empty Return), once the truck is AUTO_NAV_METERS from where the phone was when that step began, the navigation to
+// the place opens by itself, once per step (closed with ✕, it stays closed). Not over a form the driver is filling. false → only with a tap.
+var AUTO_NAV = true;
+var AUTO_NAV_METERS = 300;
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -3058,7 +3064,7 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95

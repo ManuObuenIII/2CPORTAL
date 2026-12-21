@@ -1564,6 +1564,7 @@ function gpsGot(p) {
   }
   gpsRedraw();
   try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
+  try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -4810,6 +4811,29 @@ function arriveCheck() {
   setTimeout(function() { toast(msg); }, 3200);      // after the "Na-save" line of the portal, not on top of it
   try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {}
   if (NAV) navArriveShow(NAV);
+}
+// Update 98 (MANU: "no need to click map to open navigation, if truck leaves the destination automatically open navigation"): on the way to a place,
+// once the truck is init.autoNav.meters from where the phone was when that step began, the navigation opens by itself, once per step.
+var AUTONAV = { key: "", from: null, done: {} };
+function autoNavCheck() {
+  var an = (app.init || {}).autoNav, st = app.st;
+  if (!an || !an.on || NAV || !st || st.queued || !app.pos || !app.token || document.hidden || !navigator.geolocation) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (AUTONAV.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (AUTONAV.key !== key) { AUTONAV.key = key; AUTONAV.from = here; return; }      // where the step began (the first good fix of it)
+  if (navMeters(AUTONAV.from, here) < (Number(an.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000 || !navigator.onLine) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg")) return;      // never over a form the driver is filling: the next fix tries again
+  AUTONAV.done[key] = 1;
+  placeMapGet(t.place).then(function(m) {
+    if (!m || m.lat == null || NAV || AUTONAV.key !== key || document.querySelector("#sheetRoot .sheet")) return;
+    navOpen(m);
+    toast("🧭 Umalis na ang truck: binuksan ang navigation papunta sa " + t.place + ".");
+  }).catch(function() { delete AUTONAV.done[key]; });
 }
 var NAV = null;
 function navMeters(a, b) {
