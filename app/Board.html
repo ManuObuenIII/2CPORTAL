@@ -905,7 +905,7 @@
     body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
-    /* update 98: 2C Rider and the Rider screen */
+    /* update 99: 2C Rider and the Rider screen */
     .rd-tabs { display:flex; gap:8px; margin:0 0 8px; flex-wrap:wrap; }
     .rd-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
     .rd-card { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:14px; border:1px solid #e5e7eb; }
@@ -2406,7 +2406,7 @@ function downloadCsv(name, rows) {
 /* update 85: 2C Checker. …/exec?page=checker opens this page as the checker's own app: the Container yard alone (the checker's dashboard),
    no menu, no driver link, the name 2C Checker. It takes the accounts that may lift (the yard right); any other office account is sent to 2C Board. */
 var CHK = { on: false, app: "board" };
-// update 98: app = "rider" for 2C Rider (…/exec?page=rider), the same way: the Rider screen alone
+// update 99: app = "rider" for 2C Rider (…/exec?page=rider), the same way: the Rider screen alone
 function chkMode(app) {
   var rid = app === "rider", name = rid ? "2C Rider" : "2C Checker";
   CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app");
@@ -2511,7 +2511,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 98;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 99;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2861,7 +2861,7 @@ function applyPerms() {
   $("lnkMm").hidden = !mm; if (mm) $("lnkMm").href = mm;
   if (yd && yd.only)      // a checker: the container yard only (data-ydh marks what this hid, shown again for the next log-in)
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
-  var rd = (B.data && B.data.rider) || null;                 // update 98: RIDER_APP in Code.gs: the Rider screen; a rider sees that screen only
+  var rd = (B.data && B.data.rider) || null;                 // update 99: RIDER_APP in Code.gs: the Rider screen; a rider sees that screen only
   $("navRider").hidden = !(rd && rd.on);
   if (rd && rd.only && !CHK.on)
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navRider" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
@@ -2880,7 +2880,7 @@ function applyPerms() {
   planLayout(planOn);
   $("dpWrap").className = can("dispatch") && !planOn ? "cols3" : "";
   if (B.tab === "plan" && $("navPlan").hidden) go("dispatch");
-  if (CHK.on && CHK.app === "rider") {      // update 98: 2C Rider, the Rider screen alone
+  if (CHK.on && CHK.app === "rider") {      // update 99: 2C Rider, the Rider screen alone
     if (!(rd && rd.on && rd.mark)) { B.lastAppUrl = (B.data && B.data.appUrl) || ""; setTimeout(chkRefuse, 0); return; }
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navRider" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
     $("chatFab").hidden = true; toggleChat(false);
@@ -2929,7 +2929,7 @@ function render() {
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
   badge("nShip", (d.ship && d.ship.available) || 0);
   badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
-  if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 98      // finished trips whose EIR dispatch has not confirmed yet
+  if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet
   if (B.tab === "confirm" && CE.data && !CE.busy && !document.querySelector('[data-tab="confirm"] [data-armed="1"]')) loadConfirm(true);
   // the minute refresh keeps the list up to date. It waits while a button says "Press again": drawing the list again would undo the first press
   if (B.tab === "ship" && SP.data && !SP.busy && !typing("spAvCard") && !document.querySelector('[data-tab="ship"] [data-armed="1"]')) loadShip(true);
@@ -9126,7 +9126,7 @@ $("rtClients").onclick = function(e) {
   var b = e.target.closest("button[data-cedit]"); if (b && RT.data) clientForm(RT.data.clients[Number(b.getAttribute("data-cedit"))]);
   var t = e.target.closest("button[data-ctrack]"); if (t && RT.data) trackLink(RT.data.clients[Number(t.getAttribute("data-ctrack"))]);
 };
-/* update 98: 2C Rider and the Rider screen. The rider meets the tractor before the port: hands the gate pass and the trip budget to the driver,
+/* update 99: 2C Rider and the Rider screen. The rider meets the tractor before the port: hands the gate pass and the trip budget to the driver,
    then marks the gate-in. Each step is a big button on the trip's card (made for a phone). */
 var RD = { data: null, busy: false, view: "todo" };
 async function loadRider(quiet) {
@@ -10094,7 +10094,7 @@ try {
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
     if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
     if (/^(checker|cy|yard)$/i.test(String(q.page || ""))) chkMode();      // update 85: 2C Checker
-    else if (/^(rider|riders)$/i.test(String(q.page || ""))) chkMode("rider");      // update 98: 2C Rider
+    else if (/^(rider|riders)$/i.test(String(q.page || ""))) chkMode("rider");      // update 99: 2C Rider
     if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });

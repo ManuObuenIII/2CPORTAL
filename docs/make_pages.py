@@ -4,7 +4,7 @@
 #   app.2ctechsystems.com/broker/  → 2C Broker (?page=track&as=broker), MANU December 14: "create also for broker's account"
 #   app.2ctechsystems.com/shipper/ → 2C Shipper, for the clients (?page=track&as=shipper), MANU December 14: "add also for client, name it shipper"
 #   app.2ctechsystems.com/checker/ → 2C Checker (?page=checker), update 85, MANU December 18: "add checker own portal"
-#   app.2ctechsystems.com/rider/   → 2C Rider (?page=rider), update 98, MANU December 21: "the rider gives the driver the gatepass and budget before entering the port"
+#   app.2ctechsystems.com/rider/   → 2C Rider (?page=rider), update 99, MANU December 21: "the rider gives the driver the gatepass and budget before entering the port"
 #   app.2ctechsystems.com/login/   → 2C Portal (?page=login), update 78, MANU December 15: "I want a unified log-in": one log-in for every account
 #   app.2ctechsystems.com/         → goes on to driver/ (the first link that was given out)
 # Each page is a web app (manifest + service worker) that a phone, a tablet or a computer can install, with its own name and icon.

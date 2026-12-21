@@ -1,6 +1,6 @@
-// Update 98 (December 21): 2C Rider. The rider meets the tractor before the port and hands the driver the gate pass and the trip budget,
+// Update 99 (December 21): 2C Rider. The rider meets the tractor before the port and hands the driver the gate pass and the trip budget,
 // then marks the gate-in (MANU's whiteboard box RIDER PORTAL: Assigned trips · Gate pass handover · Budget handover · Gate-in trigger).
-// Run: python3 build.py && node rider98.js   (pictures shots/b241 to b244)
+// Run: python3 build.py && node rider99.js   (pictures shots/b241 to b244)
 const { chromium } = require('playwright');
 const path = require('path');
 let fails = 0;
@@ -37,7 +37,7 @@ const PAGE = 'file://' + path.resolve('boardtest.html');
       ids:v.todo.map(x=>x.id), first:v.todo[0], canMark:v.canMark, hrSees:boardRider(hr.token).canMark, refused, hrMark,
       users:{ link:us.links.rider, app:(us.office.find(x=>x.user==='rider1')||{}).app } };
   });
-  ok(srv.build===98 && srv.ch===98, 'version 98, with its lines in What is new');
+  ok(srv.build===99 && srv.ch===99, 'version 99, with its lines in What is new');
   ok(srv.file==='Board' && srv.title==='2C Rider' && /2c-rider-192\.png$/.test(srv.fav), '…/exec?page=rider: the board page named 2C Rider, with its own icon');
   ok(srv.li.here===false && srv.li.app==='rider' && srv.li.name==='2C Rider' && /\/rider\/\?go=/.test(srv.li.pages), 'a Rider account on 2C Portal is sent to 2C Rider: ' + srv.li.pages);
   ok(srv.perms.join()==='rider', 'an account type Rider has the rider right only: ' + srv.perms.join());

@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 98;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 99;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,7 +258,7 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 98, date: "Dec 21, 2026",
+  { v: 99, date: "Dec 21, 2026",
     o: ["New app 2C Rider (…/rider/), for the rider who meets the tractor before the port: the trips going to a port (MICT, ATI, North Harbor), each with its driver, tractor, container, gate pass and trip budget.",
         "On each trip the rider marks three steps: Gate pass handed over, Budget handed over (the amount given) and Gate in. Gate in opens once the gate pass and the budget are handed over. Each step is kept in the new tab RIDER HANDOVERS with the time and the rider.",
         "The office sees the same list on the board (menu: Rider). Accounts with RIDER in their account type open 2C Rider; the Users screen emails them the 2C Rider link."],
@@ -1190,7 +1190,7 @@ function checkerIconUrl_() {
   if (/^https:\/\/\S+$/i.test(p)) return p;
   return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-checker-192.png" : "";
 }
-/* 2C Rider (update 98): …/exec?page=rider is the board page made for the rider (the Rider screen alone). RIDER_APP = false: no 2C Rider, no Rider screen. */
+/* 2C Rider (update 99): …/exec?page=rider is the board page made for the rider (the Rider screen alone). RIDER_APP = false: no 2C Rider, no Rider screen. */
 var APP_NAME_RIDER = "2C Rider";
 var RIDER_APP = true;
 var APP_PAGES_BASE = "https://app.2ctechsystems.com/";
@@ -1940,7 +1940,7 @@ function doGet(e) {
     return tout;
   }
   var chk = !!(CHECKER_APP && e && e.parameter && /^(checker|cy|yard)$/i.test(String(e.parameter.page || "")));      // update 85: 2C Checker
-  var rid = !chk && !!(RIDER_APP && e && e.parameter && /^(rider|riders)$/i.test(String(e.parameter.page || "")));      // update 98: 2C Rider
+  var rid = !chk && !!(RIDER_APP && e && e.parameter && /^(rider|riders)$/i.test(String(e.parameter.page || "")));      // update 99: 2C Rider
   var board = chk || rid || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
   var name = chk ? APP_NAME_CHECKER : rid ? APP_NAME_RIDER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
   var out = HtmlService.createHtmlOutputFromFile(board ? "Board" : "Index")
@@ -2625,7 +2625,7 @@ function portalPagesUrl_(app) {
 function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker") || (app === "rider" && here === "board") || (app === "board" && here === "rider"); }
 // update 85: an office log-in that is a checker and nothing else opens 2C Checker (from 2C Portal and 2C Board; the board as before when CHECKER_APP is off)
 function portalBoardApp_(r) {
-  if (r && r.perms && ridOnlyPerms_(r.perms)) return "rider";      // update 98: a rider and nothing else opens 2C Rider
+  if (r && r.perms && ridOnlyPerms_(r.perms)) return "rider";      // update 99: a rider and nothing else opens 2C Rider
   if (!CHECKER_APP || !CY_ON || !r || !r.perms) return "board";
   return r.perms.indexOf("yard") > -1 && r.perms.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
@@ -4756,7 +4756,7 @@ function usersList_() {
 function userApp_(r) {
   var pm = [];
   try { pm = permsFor_(r.accounts || [], r.user || ""); } catch (e) { pm = []; }
-  if (ridOnlyPerms_(pm)) return "rider";      // update 98: 2C Rider
+  if (ridOnlyPerms_(pm)) return "rider";      // update 99: 2C Rider
   if (!CHECKER_APP || !CY_ON) return "board";
   return pm.indexOf("yard") > -1 && pm.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
@@ -4822,7 +4822,7 @@ function appLinks_() {
   var o = APP_LINKS_GITHUB && base ? { driver: base + "driver/", office: base + "board/", broker: base + "broker/", shipper: base + "shipper/", github: true }
     : { driver: url, office: url ? url + "?page=board" : "", broker: url ? url + "?page=track&as=broker" : "", shipper: url ? url + "?page=track&as=shipper" : "", github: false };
   if (CHECKER_APP) o.checker = o.github ? base + "checker/" : url ? url + "?page=checker" : "";      // update 86: 2C Checker
-  if (RIDER_APP) o.rider = o.github ? base + "rider/" : url ? url + "?page=rider" : "";      // update 98: 2C Rider
+  if (RIDER_APP) o.rider = o.github ? base + "rider/" : url ? url + "?page=rider" : "";      // update 99: 2C Rider
   return o;
 }
 function linkMail_(u, url) {
@@ -4842,7 +4842,7 @@ function linkMail_(u, url) {
     "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
     "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
     office + (phone ? " · " + phone : "") };
-  if (u.app === "rider") return { subject: "2C Rider: your link", body:      // update 98
+  if (u.app === "rider") return { subject: "2C Rider: your link", body:      // update 99
     "Hello " + u.name + ",\n\n" +
     "This is the link of 2C Rider, the app of the rider who hands the gate pass and the budget to the driver before the port:\n" + url + "\n\n" +
     "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
@@ -5903,7 +5903,7 @@ function boardYard(token, p) {
   }
   return res;
 }
-/* ---- Update 98: 2C Rider (MANU, December 21: "generate a new portal: the rider gives the driver the gatepass and budget before entering the port";
+/* ---- Update 99: 2C Rider (MANU, December 21: "generate a new portal: the rider gives the driver the gatepass and budget before entering the port";
    whiteboard box RIDER PORTAL: Assigned trips · Gate pass handover · Budget handover · Gate-in trigger) ----
    The rider meets the tractor before it enters the port, hands the driver the gate pass and the trip budget, and marks the gate-in. 2C Rider is the
    board page at …/exec?page=rider made for the rider: the Rider screen alone. The office sees the same screen on 2C Board (menu: Rider).
@@ -10819,7 +10819,7 @@ function permsFor_(accounts, username) {
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
-  if (RIDER_APP && (accounts || []).some(ridRider_)) perms.rider = true;      // update 98: an account type with RIDER in its name
+  if (RIDER_APP && (accounts || []).some(ridRider_)) perms.rider = true;      // update 99: an account type with RIDER in its name
   if (RIDER_APP && username && prop_("BOARD_RIDER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.rider = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
@@ -10927,7 +10927,7 @@ function uscrPerms_(base, screens) {
 // The screens an account type gives (what the menu shows without a row)
 function uscrDefault_(perms) {
   if (CY_ON && perms.indexOf("yard") > -1 && perms.every(function(p) { return p === "yard" || p === "chat"; })) return ["yard"];      // a checker: the container yard only
-  if (ridOnlyPerms_(perms)) return ["rider"];      // update 98: a rider: the Rider screen only
+  if (ridOnlyPerms_(perms)) return ["rider"];      // update 99: a rider: the Rider screen only
   return BOARD_SCREENS.filter(function(s) {
     if (!s[3]) return true;
     if (s[0] === "dispatch") return true;      // the list of Dispatch is open to everyone; the form needs the dispatch rights

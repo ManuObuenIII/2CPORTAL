@@ -7,7 +7,7 @@ FONT = '/usr/share/fonts/opentype/inter/InterDisplay-Black.otf'
 RED, INK, BLUE, GREEN = (217, 49, 36), (17, 17, 17), (30, 64, 175), (4, 120, 87)      # BLUE: 2C Broker, GREEN: 2C Shipper (MANU, December 14)
 MAROON = (127, 29, 29)      # 2C Portal, the one log-in for every app (update 78)
 ORANGE = (194, 65, 12)      # 2C Checker, the CY checker's app (update 85)
-TEAL = (15, 118, 110)       # 2C Rider, the rider's app (update 98)
+TEAL = (15, 118, 110)       # 2C Rider, the rider's app (update 99)
 import sys
 ONLY = sys.argv[1:]          # names to make, e.g. 2c-rider; none = all
 logo = Image.open(LOGO).convert('RGBA').crop((0, 0, 1062, 506))
