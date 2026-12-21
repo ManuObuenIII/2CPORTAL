@@ -84,6 +84,15 @@ const PAGE = 'file://' + path.resolve('boardtest.html');
     RIDER_APP=false; const off={ title:doGet({parameter:{page:'rider'}}).title, app:portalSignIn('rider1','test-pass-7','login').app }; RIDER_APP=true; return { rider:d.rider, mark:r.canMark, off }; });
   ok(board.rider && board.rider.on && board.rider.mark && !board.rider.only && board.mark, 'on 2C Board an Admin/dispatch account has the Rider screen and can mark');
   ok(board.off.title!=='2C Rider' && board.off.app==='board', 'RIDER_APP = false: no 2C Rider page, a rider account opens the board as before');
+  // the Users screen of 2C Board: the 2C Rider link and the RIDER APP mark
+  { const u = await b.newContext({ viewport:{width:1366,height:860} }), q = await u.newPage();
+    await q.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort()); await q.goto(PAGE); await q.waitForSelector('#loginView:not([hidden])');
+    await q.evaluate(()=>{ setupPortal(); APP_LINKS_GITHUB=true; APP_PAGES_BASE='https://app.2ctechsystems.com/'; SpreadsheetApp.openById(DB_ID).getSheetByName('USERNAME').appendRow(['rider1','test-pass-7','Rider','','','Rider Rico','','']); CacheService.getScriptCache().remove(OFFICE_ROLES_KEY); });
+    await q.fill('#liUser','dispatch'); await q.fill('#liPw','test-pass-1'); await q.click('#liBtn'); await q.waitForSelector('#appView:not([hidden])');
+    await q.evaluate(()=>go('users')); await q.waitForSelector('#usList table');
+    const us = await q.evaluate(()=>({ row:[...document.querySelectorAll('#usList tr')].filter(r=>/Rider Rico/.test(r.textContent)).map(r=>r.textContent).join(''), links:$('usLinks').textContent }));
+    ok(/RIDER APP/.test(us.row) && /2C Rider, for the rider/.test(us.links) && /app\.2ctechsystems\.com\/rider\//.test(us.links), 'Users: the rider is marked RIDER APP, and the card of the links has 2C Rider');
+    await u.close(); }
   ok(errs.length===0, 'no page error: ' + errs.join(' | '));
   console.log(fails ? ('\n'+fails+' FAILED') : '\n2C RIDER: ALL PASSED');
   await b.close(); process.exit(fails ? 1 : 0);
