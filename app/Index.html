@@ -1565,6 +1565,7 @@ function gpsGot(p) {
   gpsRedraw();
   try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
   try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
+  try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -4834,6 +4835,72 @@ function autoNavCheck() {
     navOpen(m);
     toast("🧭 Umalis na ang truck: binuksan ang navigation papunta sa " + t.place + ".");
   }).catch(function() { delete AUTONAV.done[key]; });
+}
+// Update 98 (MANU: "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", "should be applicable
+// when it leaves TCSI, destination warehouse and designated return CY"): when the truck is init.askLeave.meters from where it was at the end of its
+// work at a place (Container Out at the port, TCSI or a CY; Unloading End at the warehouse; Container Dropped at TCSI or the return CY), the app
+// asks "Saan kayo papunta?". The answer goes to dispatch at once (a pop-up on the board), saves the On The Way step it means when there is one,
+// and opens the navigation to the place.
+var LEAVE = { key: "", from: null, done: {} };
+// Where the truck is about to leave, and the places it may go next: [{ to, status, extra }]
+function leaveSpot(st) {
+  var i = app.init || {}, drop = st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop;
+  if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
+  if (st.status === S.UNLOAD_END) {
+    if (twoPending(st)) return { at: st.drop, go: [{ to: st.drop2, status: S.OTW_DROP, why: "2nd drop ng trip" }] };
+    var er = st.emptyReturnTo || ((i.returnDepots || [])[0] || "");
+    return { at: drop, go: er ? [{ to: er, status: S.OTW_EMPTY, extra: { emptyReturnTo: er }, why: "Empty return ng trip" }] : [] };
+  }
+  if (st.status === S.DROPPED) {
+    var at = bareRun(st) ? st.drop : st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE" ? st.emptyReturnTo : st.drop, g = [];
+    var nx = $("adGo");      // the next trip the office gave is waiting on the Status tab
+    var nd = (app.dispatch || [])[0];
+    if (nx && nd && nd.pickup) g.push({ to: nd.pickup, start: true, why: "Susunod na byahe mula sa dispatch" });
+    g.push({ to: "Garahe", status: S.OTW_GARAGE, why: "Pauwi sa garahe" });
+    return { at: at, go: g };
+  }
+  return null;
+}
+function leaveCheck() {
+  var al = (app.init || {}).askLeave, st = app.st;
+  if (!al || !al.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var sp = leaveSpot(st);
+  if (!sp || !sp.at) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1);
+  if (LEAVE.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (LEAVE.key !== key) { LEAVE.key = key; LEAVE.from = here; return; }      // where the truck was when the work there ended (the first good fix)
+  if (navMeters(LEAVE.from, here) < (Number(al.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg") || NAV) return;      // never over a form or the map: the next fix asks
+  LEAVE.done[key] = 1;
+  leaveSheet(st, sp);
+}
+function leaveSheet(st, sp) {
+  var i = app.init || {}, seen = {};
+  sp.go.forEach(function(g) { seen[placeKey(g.to)] = 1; });
+  var others = [i.tala].concat(i.returnDepots || [], i.depots || [], i.ports || [], i.consignees || []).filter(function(v) { var k = placeKey(v); if (!v || seen[k]) return false; seen[k] = 1; return true; });
+  var el = openSheet('<h2>🚛 Umalis na kayo sa ' + esc(shortText(sp.at)) + '</h2><p class="sub">Saan kayo papunta? Malalaman agad ito ng dispatch.</p>' +
+    sp.go.map(function(g, n) { return '<button class="btn' + (n ? ' ghost' : '') + '" data-lv="' + n + '">📍 ' + esc(g.to) + '</button><p class="muted" style="margin:4px 0 12px">' + esc(g.why) + '</p>'; }).join("") +
+    '<label>Ibang lugar</label><input id="lvOther" list="lvList" placeholder="I-type o pumili ng lugar">' + datalist("lvList", others) +
+    '<button class="btn ghost" id="lvOtherGo">Papunta sa lugar na ito</button><button class="btn ghost" id="lvLater">Mamaya na</button>');
+  var go = function(g, other) {
+    var to = String(g.to || "").trim(); if (!to) { toast("I-type ang lugar.", true); return; }
+    closeSheet();
+    call("reportLeaving", app.token, { plate: app.plate, tripId: st.tripId || "", status: st.status, from: sp.at, to: to, expected: sp.go.map(function(x) { return x.to; }).join(" / "), other: !!other })
+      .then(function() { toast("✓ Naipaalam sa dispatch: papunta kayo sa " + to + "."); }).catch(function() { toast("Hindi naipaalam sa dispatch (walang signal?). Sabihan sila sa chat.", true); });
+    if (g.status) {
+      var k = (st.tripId || "") + "|" + g.status + "|" + (g.status === S.OTW_DROP && twoPending(st) ? 2 : st.dropNo || 1) + "|" + placeKey(to);
+      AUTONAV.done[k] = 1;      // the navigation is opened here, not again by itself
+      sendStatus(g.status, Object.assign({ notes: "Papunta sa: " + to + " (sagot sa tanong pag-alis sa " + sp.at + ")" }, g.extra || {}));
+    } else if (g.start && $("adGo")) $("adGo").click();
+    if (i.driverMap && !/^garahe$/i.test(to)) placeMapGet(to).then(function(m) { if (m && m.lat != null && !NAV && !document.querySelector("#sheetRoot .sheet")) navOpen(m); }).catch(function() {});
+  };
+  Array.prototype.forEach.call(el.querySelectorAll("[data-lv]"), function(b) { b.onclick = function() { go(sp.go[+b.getAttribute("data-lv")], false); }; });
+  el.querySelector("#lvOtherGo").onclick = function() { var v = el.querySelector("#lvOther").value; go({ to: v }, true); };
+  el.querySelector("#lvLater").onclick = closeSheet;
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
 }
 var NAV = null;
 function navMeters(a, b) {

@@ -261,9 +261,10 @@ var APP_CHANGES = [
   { v: 98, date: "Dec 21, 2026",
     o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night), and a button that opens the directions in Google Maps. No paid Google key is used.",
         "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact.",
+        "When a truck leaves a place (the port, TCSI or a CY after Container Out, the warehouse after Unloading End, TCSI or the return CY after Container Dropped), 300 m out the driver app asks where it is going: the next place of the trip, the garage, the next trip from dispatch, or another place. Dispatch gets a pop-up on the board at once, marked when it is not the next place of the trip; the app saves the On The Way step and opens the navigation (LEAVE_ASK, LEAVE_ASK_METERS).",
         "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
         "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
-    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko. Gumagana rin ang \"Pumunta gamit ang Google Maps\".", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
+    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko. Gumagana rin ang \"Pumunta gamit ang Google Maps\".", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pag-alis sa port, TCSI, warehouse o return CY, itatanong ng app kung saan kayo papunta. Pindutin ang lugar: malalaman agad ng dispatch, mase-save ang susunod na status, at bubukas ang navigation.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -857,6 +858,7 @@ var BELL_KINDS = {
   WALLET:   { group: "MONEY",    perm: "money", go: "payroll" },
   BUDGET:   { group: "MONEY",    perm: "money", go: "disb" },      // a driver confirmed how much of a trip budget was received
   CONTAINER: { group: "TRIPS",   perm: "dispatch", go: "plan" },   // update 74: a driver reports that a wrong container was loaded
+  LEAVE:    { group: "TRIPS",    perm: "dispatch", go: "live" },  // update 98: the truck left the port; where the driver says it goes (a pop-up on the board)
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
   ACCOUNT:  { group: "PROFILE",  perm: "",      go: "" },
@@ -948,6 +950,14 @@ var AUTO_ARRIVE_METERS = 200;             // the radius around the pin
 // the place opens by itself, once per step (closed with ✕, it stays closed). Not over a form the driver is filling. false → only with a tap.
 var AUTO_NAV = true;
 var AUTO_NAV_METERS = 300;
+// Update 98 (MANU 2026-12-21 "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", "should be
+// applicable when it leaves TCSI, destination warehouse and designated return CY"): once the truck is LEAVE_ASK_METERS from where it ended its work
+// at a place (Container Out at the port, TCSI or a CY; Unloading End at the warehouse; Container Dropped at TCSI or the return CY), the driver app
+// asks "Saan kayo papunta?" (the next place of the trip, or another place). The answer goes to reportLeaving: a bell line LEAVE that the office
+// board shows dispatch as a pop-up, marked when it is not the place of the trip; the app saves the On The Way step it means and opens the
+// navigation. false → no question; the driver taps the next step as before.
+var LEAVE_ASK = true;
+var LEAVE_ASK_METERS = 300;
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -1907,7 +1917,7 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "getAppChanges", "getAppLink",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
@@ -3064,7 +3074,7 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
@@ -18829,4 +18839,15 @@ function geocodePlace_(q) {
     if (l && isFinite(l.lat) && isFinite(l.lng) && l.lat > 4 && l.lat < 22 && l.lng > 116 && l.lng < 127) return { lat: Number(l.lat), lon: Number(l.lng) };
   } catch (e) {}
   return null;
+}
+
+// Update 98: the driver's answer to "Saan kayo papunta?" when the truck left a place → a pop-up for dispatch on the office board (bell line LEAVE)
+function reportLeaving(token, p) {
+  var by = needUser_(token); p = p || {};
+  if (!LEAVE_ASK) return { ok: false, off: true };
+  var to = clean_(p.to).slice(0, 120), from = clean_(p.from).slice(0, 120), exp = clean_(p.expected).slice(0, 200);
+  if (!to) throw new Error("Saan kayo papunta?");
+  var plate = up_(p.plate).replace(/\s+/g, " ").slice(0, 20), other = !!p.other && !!exp;
+  logDriver_(by, plate, "LEAVE", "Left " + (from || "a place") + ": going to " + to + (other ? " · NOT the next place of the trip (" + exp + ")" : ""), clean_(p.tripId).slice(0, 60));
+  return { ok: true };
 }

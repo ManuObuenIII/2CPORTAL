@@ -3401,6 +3401,34 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await g.click('#navX'); await g.waitForTimeout(300);
     await c98.setGeolocation({ latitude:14.6250, longitude:120.9560, accuracy:15 }); await g.waitForTimeout(1200);
     ok(!(await g.$('#navRoot')), 'closed with ✕, it stays closed for this step');
+    // leaving a place: "Saan kayo papunta?" (the port after Container Out, the warehouse after Unloading End)
+    await g.evaluate(()=>{ app.init.autoNav.on=false; app.init.autoArrive.on=false; window.__sent=[]; window.sendStatus=function(s,e){ __sent.push([s,e]); return Promise.resolve(); };
+      app.st=Object.assign({}, app.st, { status:'Container Out', pickup:'MICT', drop:'IAN TAN WAREHOUSE', drop2:'', dropNo:1, tripType:'PORT_WH', emptyReturnTo:'TALA CONTAINER YARD', queued:false, saving:false }); app.saving=''; renderStatus(); });
+    ok(await g.evaluate(()=>app.init.askLeave && app.init.askLeave.on===true && app.init.askLeave.meters===300), 'the app is told to ask where the truck goes 300 m after it leaves (LEAVE_ASK)');
+    await c98.setGeolocation({ latitude:14.6300, longitude:120.9600, accuracy:15 }); await g.waitForTimeout(800);
+    await c98.setGeolocation({ latitude:14.6310, longitude:120.9610, accuracy:15 }); await g.waitForTimeout(800);
+    ok(!(await g.$('#lvOther')), 'still near where the container came out: no question');
+    await c98.setGeolocation({ latitude:14.6340, longitude:120.9640, accuracy:15 });
+    await g.waitForSelector('#lvOther', { timeout:6000 }).catch(()=>null);
+    const lq = await g.evaluate(()=>({ h:(document.querySelector('#sheetRoot h2')||{}).textContent, b:[...document.querySelectorAll('#sheetRoot [data-lv]')].map(x=>x.textContent) }));
+    ok(lq.h==='🚛 Umalis na kayo sa MICT' && lq.b.join()==='📍 IAN TAN WAREHOUSE', 'past 300 m the app asks "Saan kayo papunta?", with the drop of the trip first: ' + lq.h + ' / ' + lq.b.join());
+    await g.screenshot({ path:'shots/d160-leave-question.png' });
+    await g.click('#sheetRoot [data-lv="0"]'); await g.waitForTimeout(800);
+    const lv1 = await g.evaluate(()=>({ sent:__sent.slice(-1)[0], act:__DB.getSheetByName('DRIVER ACTIVITY').rows.slice(-1)[0], nav: !!NAV && NAV.m.name }));
+    ok(lv1.sent[0]==='On The Way Drop' && /^Papunta sa: IAN TAN WAREHOUSE \(sagot sa tanong pag-alis sa MICT\)$/.test(lv1.sent[1].notes) && lv1.act[3]==='LEAVE' && lv1.act[4]==='Left MICT: going to IAN TAN WAREHOUSE' && lv1.nav==='IAN TAN WAREHOUSE',
+       'the drop: On The Way Drop is saved, dispatch is told (bell line LEAVE: ' + lv1.act[4] + '), and the navigation opens to it');
+    await g.evaluate(()=>navClose());
+    // the warehouse after Unloading End: the empty return of the trip, or another place
+    await g.evaluate(()=>{ app.st=Object.assign({}, app.st, { status:'Unloading End' }); renderStatus(); });
+    await c98.setGeolocation({ latitude:14.6400, longitude:120.9700, accuracy:15 }); await g.waitForTimeout(800);
+    await c98.setGeolocation({ latitude:14.6440, longitude:120.9730, accuracy:15 });
+    await g.waitForSelector('#lvOther', { timeout:6000 }).catch(()=>null);
+    ok(/Umalis na kayo sa IAN TAN WAREHOUSE/.test(await g.textContent('#sheetRoot h2')) && /TALA CONTAINER YARD/.test(await g.textContent('#sheetRoot [data-lv="0"]')), 'leaving the warehouse after Unloading End: the empty return of the trip is offered');
+    const n0 = await g.evaluate(()=>__sent.length);
+    await g.fill('#lvOther','ABC DEPOT'); await g.click('#lvOtherGo'); await g.waitForTimeout(800);
+    const lv2 = await g.evaluate(()=>__DB.getSheetByName('DRIVER ACTIVITY').rows.slice(-1)[0][4]);
+    ok(await g.evaluate(n=>__sent.length===n, n0) && /^Left IAN TAN WAREHOUSE: going to ABC DEPOT · NOT the next place of the trip \(TALA CONTAINER YARD\)$/.test(lv2), 'another place: dispatch is told it is not the place of the trip, and no status is saved: ' + lv2);
+    await g.evaluate(()=>{ if (NAV) navClose(); });
     ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
     await c98.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');

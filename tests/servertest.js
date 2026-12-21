@@ -10292,6 +10292,21 @@ console.log('— December 21 (step 98): map of a place in the driver app');
   ok(mapLinkLL_('14.5, 121.01').lat===14.5 && mapLinkLL_('https://maps.google.com/?q=14.1,120.2').lon===120.2 && mapLinkLL_('https://example.com')===null, 'a typed "lat, lon" and q= links give their point');
   D.rows=keepD; Object.keys(__cache).forEach(k=>{ if(/^2c_dmap_/.test(k)) delete __cache[k]; }); refreshMasterData();
 }
+{ console.log('— December 21 (step 98): where the truck goes when it leaves a place');
+  let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  throws(()=>reportLeaving('', { to:'X' }), /Nag-expire|Session expired/, 'reportLeaving needs a driver log-in');
+  throws(()=>reportLeaving(tok, { plate:'NBB 5678', from:'MICT', to:'' }), /Saan kayo papunta/, 'and a place');
+  ok(getInitialAppData(tok).askLeave.on===true && getInitialAppData(tok).askLeave.meters===300, 'the app is told to ask 300 m out (LEAVE_ASK, LEAVE_ASK_METERS)');
+  reportLeaving(tok, { plate:'nbb 5678', tripId:'TX', from:'MICT', to:'IAN TAN WAREHOUSE', expected:'IAN TAN WAREHOUSE' });
+  let r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(r[3]==='LEAVE' && r[2]==='NBB 5678' && r[4]==='Left MICT: going to IAN TAN WAREHOUSE' && r[5]==='TX', 'the answer is a bell line LEAVE: ' + r[4]);
+  reportLeaving(tok, { plate:'NBB 5678', from:'TCSI', to:'ABC DEPOT', expected:'Garahe / MICT', other:true });
+  r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(/^Left TCSI: going to ABC DEPOT · NOT the next place of the trip \(Garahe \/ MICT\)$/.test(r[4]), 'another place is marked: ' + r[4]);
+  const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
+  ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
+  LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);
