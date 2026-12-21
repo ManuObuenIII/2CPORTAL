@@ -609,6 +609,55 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok((await p.$eval('#curTrip .maplink', x=>x.href))==='https://maps.app.goo.gl/abc123', 'a place listed in the DESTINATIONS tab opens the office\'s own map link');
   await p.screenshot({path:'shots/d18-map-link.png'});
 
+  // ---- Update 98: the map of a place inside the app, as in DSBER (Google embed, live navigation, Google Maps directions)
+  { let embedAsked='', routeAsked='';
+    await p.route(/maps\.google\.com\/maps\?/, r => { embedAsked=r.request().url(); return r.fulfill({ contentType:'text/html', body:'<html><body style="margin:0;font:15px sans-serif;background:#e8f0e3;display:grid;place-items:center;height:100vh">Google map (stand-in for the embed)</body></html>' }); });
+    await p.route(/router\.project-osrm\.org/, r => { routeAsked=r.request().url(); return r.fulfill({ contentType:'application/json', body: JSON.stringify({ code:'Ok', routes:[{ distance:2600, duration:420,
+      geometry:{ type:'LineString', coordinates:[[120.97,14.59],[120.968,14.595],[120.963,14.598],[120.96,14.604],[120.958,14.6085]] },
+      legs:[{ steps:[ { name:'Recto Avenue', maneuver:{ type:'depart', location:[120.97,14.59] } }, { name:'Mel Lopez Boulevard', maneuver:{ type:'turn', modifier:'left', location:[120.968,14.595] } },
+                      { name:'Road 10', maneuver:{ type:'turn', modifier:'right', location:[120.96,14.604] } }, { name:'', maneuver:{ type:'arrive', location:[120.958,14.6085] } } ] }] }] }) }); });
+    await p.evaluate((n)=>{ const D=__DB.getSheetByName('DESTINATIONS'); D.rows=D.rows.filter(r=>r[0]!==n.toLowerCase()); D.rows.push([n,'https://www.google.com/maps/place/MICT/@14.6085,120.958,16z','Gate 1']); refreshMasterData(); }, pickup);
+    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); renderStatus(); });
+    ok(await p.evaluate(()=>app.init.driverMap===true), 'update 98: the app is told the map is on');
+    await p.click('#curTrip .maplink');
+    await p.waitForSelector('#dmFrame iframe', { timeout:5000 }); await p.waitForTimeout(500);
+    ok(/maps\.google\.com\/maps\?q=14\.6085%2C120\.958&z=16&hl=fil&output=embed/.test(embedAsked), 'a tap on "🗺 Mapa" opens the place on Google\'s map inside the app (the free embed, no key): ' + embedAsked.slice(0,80));
+    ok((await p.textContent('.dmap-dest b'))===pickup && (await p.textContent('#dmNote'))==='Gate 1' && /destination=14\.6085%2C120\.958&travelmode=driving/.test(await p.getAttribute('#dmGo','href')) && !(await p.isDisabled('#dmNav')),
+       'the sheet names the place with the office note, "Pumunta gamit ang Google Maps" has the directions, and "Simulan ang navigation" can be pressed');
+    await p.screenshot({path:'shots/d153-place-map.png'});
+    await p.click('#dmNav');
+    await p.waitForSelector('#navRoot'); await p.waitForFunction(()=>NAV && NAV.route && /min/.test(document.getElementById('navLeft').textContent), null, { timeout:8000 });
+    await p.waitForTimeout(600);
+    const hud = await p.evaluate(()=>({ left: $('navLeft').textContent, eta: $('navEta').textContent, turn: $('ntRoad').textContent, dist: $('ntDist').textContent, spd: $('navSpd').textContent, lines: document.querySelectorAll('#navMap path.leaflet-interactive').length, truck: !!document.querySelector('#navMap .nav-truck'), gm: $('navGm').href }));
+    ok(/^120\.97,14\.59;120\.958,14\.6085\?overview=full&geometries=geojson&steps=true$/.test(routeAsked.split('/driving/')[1] || ''), 'the road comes from the free OSRM router, from the truck\'s GPS to the place');
+    ok(/min$/.test(hud.left) && /km · darating mga /.test(hud.eta) && hud.turn==='Kumaliwa sa Mel Lopez Boulevard' && /m$/.test(hud.dist) && hud.spd==='0' && hud.lines>=2 && hud.truck && /travelmode=driving/.test(hud.gm),
+       'full-screen navigation: time left, distance and arrival time, the next turn in Tagalog, the speed, the road and the truck on the map: ' + [hud.left, hud.eta, hud.dist + ' ' + hud.turn].join(' | '));
+    await p.screenshot({path:'shots/d154-navigation.png'});
+    await p.evaluate(()=>{ document.body.classList.add('nav-night'); }); await p.waitForTimeout(200);
+    await p.screenshot({path:'shots/d155-navigation-night.png'});
+    await p.evaluate(()=>{ document.body.classList.toggle('nav-night', navNight()); });
+    // the truck moves close to the place: the arrival card
+    await p.context().setGeolocation({ latitude:14.6080, longitude:120.9582 }); await p.waitForTimeout(300);
+    await p.evaluate(()=>navFix(NAV, { lat:14.6080, lon:120.9582, acc:8, spd:4, hd:300, at:Date.now() }));
+    ok(await p.isVisible('#navArrive') && (await p.textContent('#navSpd'))==='14', 'near the place the card "Nakarating na kayo!" shows (and the speed reads 14 km/h)');
+    await p.screenshot({path:'shots/d156-navigation-arrived.png'});
+    await p.click('#navArriveOk'); await p.waitForTimeout(300);
+    ok(!(await p.$('#navRoot')) && await p.evaluate(()=>!NAV && !document.body.classList.contains('nav-on')), 'closing it brings the app back');
+    await p.context().setGeolocation({ latitude:14.59, longitude:120.97 });
+    // the Mapa tab lists the places of the trip
+    await p.click('.tabs button[data-go="map"]'); await p.waitForTimeout(600);
+    ok(await p.isVisible('#dmapTripCard') && (await p.$$('#dmapTrip button')).length>=2, 'the Mapa tab lists the places of the trip under "Pupuntahan"');
+    await p.screenshot({path:'shots/d157-map-tab-places.png'});
+    await p.click('.tabs button[data-go="status"]');
+    // switched off: the link opens the Google Maps search as before
+    await p.evaluate(()=>{ app.init.driverMap=false; renderStatus(); });
+    const popup = p.context().waitForEvent('page', { timeout:3000 }).catch(()=>null);
+    await p.click('#curTrip .maplink');
+    const pg = await popup; ok(!!pg && !(await p.$('#dmFrame')), 'DRIVER_MAP = false: the link opens the map link in a new tab, no sheet'); if (pg) await pg.close();
+    await p.evaluate(()=>{ app.init.driverMap=true; });
+    await p.unroute(/maps\.google\.com\/maps\?/); await p.unroute(/router\.project-osrm\.org/);
+  }
+
   // ---- Log out, log in with the new password; old one refused
   console.log('ERRORS', errs);
   ok(!errs.length, 'no page errors');

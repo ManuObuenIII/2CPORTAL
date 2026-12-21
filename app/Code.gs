@@ -246,7 +246,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 97;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 98;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +258,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 98, date: "Dec 21, 2026",
+    o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night), and a button that opens the directions in Google Maps. No paid Google key is used.",
+        "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact."],
+    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko. Gumagana rin ang \"Pumunta gamit ang Google Maps\"."] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -923,6 +927,14 @@ var REVIEW_DAYS = 14;
 var REVIEW_SHEET = "REVIEWS";
 var REVIEW_HEADERS = ["REVIEW ID", "AT", "TRIP ID", "CONTAINER NO.", "CLIENT", "DRIVER", "PLATE", "DRIVER STARS", "COMPANY STARS", "COMMENT", "BY", "FROM"];
 var RVC = {}; REVIEW_HEADERS.forEach(function(h, i) { RVC[h] = i; });      // the tab is listed in TABS next to CLIENT LOG-INS
+// Update 98 (MANU 2026-12-21 "does my driver portal have its own google map", "not the api, just like what dsber driver portal have", "add this"):
+// the driver app's own map of where the driver goes, as in the DSBER driver app. A tap on "🗺 Mapa" beside a place opens, inside the app, the
+// place on a Google map (Google's free embed, no API key), "Simulan ang navigation": a full-screen map that follows the truck by GPS with the road,
+// distance left, ETA and speed (OpenStreetMap + the free OSRM router, dark at night), and "Google Maps": directions in the Google Maps app.
+// The point of a place is the map link of the DESTINATIONS tab (short maps.app.goo.gl links are followed), else Google is asked for the client's
+// address or the name (the Maps service of Apps Script, no key). false → the "🗺 Mapa" links open a Google Maps search as before.
+var DRIVER_MAP = true;
+var DRIVER_MAP_CACHE_HOURS = 6;           // the point of a place is kept this long (editing DESTINATIONS shows after this, or run clearDriverMapCache)
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -1882,7 +1894,7 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "getAppChanges", "getAppLink",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
@@ -3039,7 +3051,7 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
@@ -18726,3 +18738,82 @@ function shipperPlaces(token) {
   try { var L = placesList_(); return { ok: true, provinces: L.provinces, groups: L.groups, cities: L.cities }; } catch (e) { return { ok: true, off: true, err: String(e && e.message || e) }; }
 }
 function shipperBarangays(token, cityCode) { shipperSes_(token); return placesBarangays_(cityCode); }
+
+
+/* =================================================================== */
+/* Update 98: the driver app's map of a place (as in DSBER)            */
+/* =================================================================== */
+// Called by the driver app when "🗺 Mapa" is tapped → { name, lat, lon, exact, found, note, embedUrl, navUrl } (lat/lon null when no point is known)
+function driverPlaceMap(token, name) {
+  needUser_(token);
+  var n = clean_(name).slice(0, 160);
+  if (!DRIVER_MAP || !n) return null;
+  return driverPlaceMap_(n);
+}
+function driverMapKey_(name) {
+  return "2c_dmap_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normKey_(name), Utilities.Charset.UTF_8));
+}
+// Run from the editor after editing map links in DESTINATIONS, so that drivers see them at once
+function clearDriverMapCache() {
+  editorOnly_();
+  var keys = Object.keys(loadPlaces_()).map(driverMapKey_);
+  if (keys.length) CacheService.getScriptCache().removeAll(keys);
+  return keys.length;
+}
+function driverPlaceMap_(name) {
+  var ck = driverMapKey_(name), cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
+  var places = {};
+  try { places = loadPlaces_(); } catch (e) {}
+  var p = places[normKey_(name)] || places[normKey_(short_(name))] || null, link = p ? mapLinkFull_(p.url) : "";
+  var ll = mapLinkLL_(link), exact = !!ll, q = "";
+  if (!ll) {
+    var pq = (link.match(/\/place\/([^\/@?]+)/) || link.match(/[?&](?:q|query|destination|daddr)=([^&]+)/i) || [])[1];
+    if (pq) { try { q = decodeURIComponent(pq.replace(/\+/g, " ")); } catch (e) { q = pq.replace(/\+/g, " "); } }
+    if (!q) q = trackPlaceQ_(name);
+    ll = geocodePlace_(q);
+  }
+  var at = ll ? ll.lat + "," + ll.lon : q;
+  var out = {
+    name: name, lat: ll ? ll.lat : null, lon: ll ? ll.lon : null, exact: exact, found: !!p, note: p ? p.note : "",
+    embedUrl: "https://maps.google.com/maps?q=" + encodeURIComponent(at) + "&z=" + (ll ? 16 : 14) + "&hl=fil&output=embed",
+    navUrl: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(at) + "&travelmode=driving"
+  };
+  try { if (cache) cache.put(ck, JSON.stringify(out), DRIVER_MAP_CACHE_HOURS * 3600); } catch (e) {}
+  return out;
+}
+// A short Google Maps link (maps.app.goo.gl, goo.gl/maps) followed to the full one; any other link as it is
+function mapLinkFull_(url) {
+  var cur = clean_(url);
+  if (!/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(cur)) return cur;
+  try {
+    for (var i = 0; i < 5; i++) {
+      var r = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true }), h = r.getAllHeaders(), loc = h.Location || h.location;
+      if (!loc) break;
+      cur = Array.isArray(loc) ? loc[0] : String(loc);
+      var c = cur.match(/consent\.google\.[^?]+\?.*?continue=([^&]+)/);
+      if (c) cur = decodeURIComponent(c[1]);
+      if (!/goo\.gl|g\.co\//i.test(cur)) break;
+    }
+  } catch (e) {}
+  return cur;
+}
+// The point in a Google Maps link: the pin of a place first, then q=/destination=, then the centre (@lat,lon); "lat, lon" typed alone works too
+function mapLinkLL_(url) {
+  var u = clean_(url), m;
+  try { u = decodeURIComponent(u); } catch (e) {}
+  m = u.match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/) || u.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) ||
+      u.match(/[?&](?:q|query|ll|destination|daddr|center)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/i) || u.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  var lat = Number(m[1]), lon = Number(m[2]);
+  return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat: lat, lon: lon } : null;
+}
+// Google is asked where a place is (the Maps service of Apps Script, no key), in the Philippines → { lat, lon } or null
+function geocodePlace_(q) {
+  if (!q || typeof Maps === "undefined") return null;
+  try {
+    var r = Maps.newGeocoder().setRegion("ph").setLanguage("en").geocode(q), g = r && r.results && r.results[0], l = g && g.geometry && g.geometry.location;
+    if (l && isFinite(l.lat) && isFinite(l.lng) && l.lat > 4 && l.lat < 22 && l.lng > 116 && l.lng < 127) return { lat: Number(l.lat), lon: Number(l.lng) };
+  } catch (e) {}
+  return null;
+}
