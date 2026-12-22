@@ -1972,9 +1972,12 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Truck assignment screen does not scroll sideways');
   await quiet(); await p.screenshot({path:'shots/b26c-truck-assignment-phone.png', fullPage:true});
   // ---- stays logged in after reload, log out
+  const errsAt = errs.length;
   await p.setViewportSize({width:1366,height:860}); await p.reload(); 
   const still = await p.isVisible('#loginView');
   console.log('   after reload login view visible (fresh sheet in the mock, so a re-login is expected here):', still);
+  // the mock starts a fresh sheet on reload, so the kept session is refused ("Session expired"): expected here, whether it lands before or after this line
+  for (let i = errs.length - 1; i >= errsAt; i--) if (/SERVER ERR boardData Session expired/.test(errs[i])) errs.splice(i, 1);
   console.log('ERRORS', errs);
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0,3).join(' | ') : ''));
   // ---- Shipments from two sources: the office's Incoming sheet (a made-up one here) and every sheet of the yard report
