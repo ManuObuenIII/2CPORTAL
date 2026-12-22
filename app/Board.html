@@ -2344,7 +2344,7 @@ function pbFail(fn, err, ms) {
 function pbSlow(fn, ms, v) {
   if (ms < PB.slow || fn === "logProblem") return;
   var det = "", s = v && v.srv;
-  try { if (s) det = "server " + (s.ms / 1000).toFixed(1) + " s" + (s.ready ? " (kept answer)" : "") + Object.keys(s.parts || {}).map(function(k) { return " · " + k + " " + (s.parts[k] / 1000).toFixed(1); }).join(""); } catch (e) {}
+  try { if (s) det = "server " + (s.ms / 1000).toFixed(1) + " s" + (s.ready ? " (kept answer)" : s.go ? " (one go)" : "") + Object.keys(s.parts || {}).map(function(k) { return " · " + k + " " + (s.parts[k] / 1000).toFixed(1); }).join(""); } catch (e) {}
   pbAdd("SLOW", fn, "took " + Math.round(ms / 1000) + " s", det, ms);
 }
 window.addEventListener("error", function(ev) {
@@ -2610,7 +2610,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 106;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 108;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2701,7 +2701,7 @@ var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000,
     boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
     boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts", boardPreadvice: "preadv", boardHours: "hours", boardUpkeep: "upkeep" },
   // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
-  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMlProposals|boardMlAddrRate|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel|boardHours|boardUpkeep)$/ };
+  pure: /^(boardData|boardChats|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMlProposals|boardMlAddrRate|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel|boardHours|boardUpkeep)$/ };
 function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
 function keepTok() { return String(B.token || "").slice(-12); }
 function keepKey(fn, args) { var a = args.slice(); if (a[0] === B.token) a.shift(); return KEEP.pre + fn + ":" + JSON.stringify(a); }
@@ -2825,6 +2825,18 @@ function liveTick() {
     if (/session expired/i.test(String(e && e.message || e))) LV.off = true;      // the next real request shows the log-in
   }).pulse(B.token);
 }
+// update 108: only a chat message: the conversations and the bell are read, not the whole board. If it fails, the whole board.
+var CHATS_BUSY = false;
+async function chatsFresh() {
+  if (CHATS_BUSY) return load(false, true);
+  CHATS_BUSY = true;
+  try {
+    var r = await call("boardChats", B.token), d = B.data;
+    if (!d || !r) return;
+    if (!loading) { d.chats = r.chats; d.bell = r.bell; softly(1, render); }
+  } catch (e) { load(false, true); }
+  finally { CHATS_BUSY = false; }
+}
 function liveSeen(m) {
   var changed = "", k;
   if (!LV.marks) return;
@@ -2832,7 +2844,7 @@ function liveSeen(m) {
   if (changed) {
     LV.marks = m; LV.hits++; keepStale();
     if (B.tab !== "mlist" || /[osx]/.test(changed)) LV.want = true;      // update 105: a driver's tap or a chat message changes nothing on the Masterlist
-    load(false, true);
+    if (changed === "c" && !loading && !KEEP.kept) chatsFresh(); else load(false, true);
     if (B.chatOpen && B.chatT && changed.indexOf("c") > -1) openThread(B.chatT.driver, B.chatT.room);
   }
   if (LV.want) liveScreen();

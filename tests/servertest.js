@@ -4473,9 +4473,9 @@ console.log('— live refresh: a mark for every save, pulse, getFresh, the On ch
 
   // ---- every save leaves its mark
   sendChat({token:d1.token,qid:qid(),text:'nasa pier na po',plate:P,room:'DEPT:DISPATCH'}); let m1=marks();
-  ok(moved(m0,m1)==='dc', 'a message of a driver: the mark of the drivers and the mark of the chat');
+  ok(moved(m0,m1)==='c', 'a message of a driver: the mark of the chat only (update 108)');
   boardSendChat(adm.token,'JUAN DELA CRUZ','sige, salamat','DEPT:DISPATCH'); let m2=marks();
-  ok(moved(m1,m2)==='oc', 'an answer of the office: the mark of the office and the mark of the chat');
+  ok(moved(m1,m2)==='c', 'an answer of the office: the mark of the chat only');
   requestCashAdvance({token:d2.token,qid:qid(),amount:500,reason:'pang-kain sa byahe'}); let m3=marks();
   ok(moved(m2,m3)==='d', 'a cash advance request of a driver: the mark of the drivers only');
   boardOpsSchedule(adm.token,'daily',true); let m4=marks();

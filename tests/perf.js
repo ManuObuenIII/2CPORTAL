@@ -41,7 +41,7 @@ wrap(RP, 'setValues', function(old, a) { if (!quiet) { C.writes++; C.wcells += a
 wrap(RP, 'setValue', function(old, a) { C.writes++; C.wcells++; quiet++; try { return old.apply(this, a); } finally { quiet--; } });
 ['getSheetByName', 'getSheets'].forEach(n => wrap(BP, n, function(old, a) { C.tab++; return old.apply(this, a); }));
 wrap(SpreadsheetApp, 'openById', function(old, a) { C.open++; return old.apply(this, a); });
-wrap(CacheService, 'getScriptCache', function(old, a) { const c = old.apply(this, a); return { get: k => { C.cache++; return c.get(k); }, put: (k, v, t) => { C.cache++; return c.put(k, v, t); }, remove: k => { C.cache++; return c.remove(k); } }; });
+wrap(CacheService, 'getScriptCache', function(old, a) { const c = old.apply(this, a); return { get: k => { C.cache++; return c.get(k); }, getAll: ks => { C.cache++; return c.getAll(ks); }, put: (k, v, t) => { C.cache++; return c.put(k, v, t); }, remove: k => { C.cache++; return c.remove(k); } }; });
 wrap(PropertiesService, 'getScriptProperties', function(old, a) { const p = old.apply(this, a), o = {}; Object.keys(p).forEach(k => { o[k] = function() { C.props++; return p[k].apply(p, arguments); }; }); return o; });
 wrap(LockService, 'getScriptLock', function(old, a) { C.locks++; return old.apply(this, a); });
 
