@@ -2197,7 +2197,7 @@ function callNet(fn, args) {
   var chipEnd = function(ok) { clearTimeout(chipT); if (chip) { chip = false; saveChip(-1, ok); } };
   return new Promise(function(resolve, reject) {
     var t0 = Date.now();
-    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0); resolve(v); })
+    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0, v); resolve(v); })
       .withFailureHandler(function(e) { end(); chipEnd(false); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
     r[fn].apply(r, args);
   });
@@ -2340,7 +2340,13 @@ function pbFail(fn, err, ms) {
     err.__pb = true; pbAdd("ERROR", fn, m, "", ms);
   } catch (e) {}
 }
-function pbSlow(fn, ms) { if (ms >= PB.slow && fn !== "logProblem") pbAdd("SLOW", fn, "took " + Math.round(ms / 1000) + " s", "", ms); }
+// v: the answer. boardData says how long the server worked and on what (update 106); the rest of the wait was before or after it
+function pbSlow(fn, ms, v) {
+  if (ms < PB.slow || fn === "logProblem") return;
+  var det = "", s = v && v.srv;
+  try { if (s) det = "server " + (s.ms / 1000).toFixed(1) + " s" + (s.ready ? " (kept answer)" : "") + Object.keys(s.parts || {}).map(function(k) { return " · " + k + " " + (s.parts[k] / 1000).toFixed(1); }).join(""); } catch (e) {}
+  pbAdd("SLOW", fn, "took " + Math.round(ms / 1000) + " s", det, ms);
+}
 window.addEventListener("error", function(ev) {
   pbAdd("PAGE", "", ev.message || "Script error", (ev.filename ? String(ev.filename).split("/").pop().slice(0, 60) + ":" : "") + (ev.lineno || 0) + ":" + (ev.colno || 0) + (ev.error && ev.error.stack ? " " + ev.error.stack : ""));
 });
@@ -2604,7 +2610,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 105;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 106;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2767,13 +2773,32 @@ async function load(manual, bg) {
       render();
     });
     bookLockPaint(B.data.bookLock);      // update 100: a booker with containers to book
+    LV.readAt = Date.now(); incomingTick(B.data.incomingDue);
     if (manual) toast("Updated.");
   } catch (e) { if (KEEP.kept) keptChip(false); if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
   loading = false;
   if (loadAgain) { var again = loadBg; loadAgain = false; loadBg = true; await load(false, again); }
 }
-setInterval(function() { if (B.token && B.data && !document.hidden) load(false, true); }, 60000);
-document.addEventListener("visibilitychange", function() { if (!document.hidden && B.token && B.data) { load(false, true); liveTick(); } });
+/* update 106: the refresh of every minute. A reading that took longer than a minute was followed at once by a second one, because the minute came
+   round while it was under way: a reading under way is enough. And while the live refresh works (it asks every few seconds whether anything changed),
+   the safety net comes every LIVE_NET_MS, not every minute. */
+var LIVE_NET_MS = 180000;
+setInterval(function() {
+  if (!B.token || !B.data || document.hidden || loading) return;
+  if (LV.marks && !LV.off && Date.now() - (LV.readAt || 0) < LIVE_NET_MS - 5000) return;
+  load(false, true);
+}, 60000);
+document.addEventListener("visibilitychange", function() { if (!document.hidden && B.token && B.data) { if (!loading) load(false, true); liveTick(); } });
+// The Incoming sheet is due for a reading: asked on the side, nothing waits for it. What it changed comes with the live refresh.
+var INC_BUSY = 0;
+function incomingTick(due) {
+  if (!due || !B.token || Date.now() - INC_BUSY < 240000) return;
+  INC_BUSY = Date.now();
+  google.script.run.withSuccessHandler(function(r) {
+    INC_BUSY = 0;
+    if (r && r.changed && (!LV.marks || LV.off) && B.token) load(false, true);
+  }).withFailureHandler(function() { INC_BUSY = Date.now() - 180000; }).boardIncomingTick(B.token);      // after a failure: a minute later at the earliest
+}
 
 /* ---------- live refresh ----------
    The server keeps a mark of the last change (who made it, when). The board asks for the marks every few seconds: a question that reads
@@ -8672,7 +8697,7 @@ async function loadShip(quietly) {
   if (!B.token) return;
   if (SP.busy) { SP.again = true; return; }      // one is under way, and it may have read the list before the change that asks for this one: another follows it
   SP.busy = true;
-  try { SP.data = await call("boardShipments", B.token); softly(quietly === "live" ? 1 : 2, renderShip); loadYard(); }
+  try { SP.data = await call("boardShipments", B.token); softly(quietly === "live" ? 1 : 2, renderShip); loadYard(); incomingTick(SP.data && SP.data.incomingDue); }
   catch (e) { if (!quietly) fail(e); }
   SP.busy = false;
   if (SP.again) { SP.again = false; await loadShip(true); }

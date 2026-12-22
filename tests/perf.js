@@ -19,6 +19,7 @@ vm.runInThisContext(fs.readFileSync('seed.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs', 'utf8'));
 
 // ---- counters
+globalThis.__memoCheck = undefined;      // the comparison of the test copy reads every kept row again: it is not what Google is asked
 let C;
 const reset = () => { C = { open: 0, tab: 0, size: 0, reads: 0, cells: 0, writes: 0, wcells: 0, cache: 0, props: 0, locks: 0, by: {}, who: {} }; };
 reset();

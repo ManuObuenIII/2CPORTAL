@@ -70,7 +70,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const sv = await p.evaluate(() => {
     const tok = B.token, o = {}; LIVE_ON = true;      // the ready answer goes with the live marks (bridge.js turns them off for the older checks)
     __opened.length = 0; dbMemo_ = null; const a = boardData(tok); o.firstOpened = __opened.length;
-    __opened.length = 0; dbMemo_ = null; const b2 = boardData(tok); o.secondOpened = __opened.length; o.ready = !!b2.ready; o.same = JSON.stringify(Object.assign({}, b2, { ready: undefined })) === JSON.stringify(Object.assign({}, a, { ready: undefined }));
+    __opened.length = 0; dbMemo_ = null; const b2 = boardData(tok); o.secondOpened = __opened.length; o.ready = !!b2.ready; o.same = JSON.stringify(Object.assign({}, b2, { ready: undefined, srv: undefined })) === JSON.stringify(Object.assign({}, a, { ready: undefined, srv: undefined }));
     liveBump_('d'); __opened.length = 0; dbMemo_ = null; const c = boardData(tok); o.afterBump = __opened.length; o.cReady = !!c.ready;
     try { boardData(tok.slice(0, -3) + 'xyz'); o.badOk = true; } catch (e) { o.badRefused = /expired/i.test(e.message); }
     BOARD_READY_SECS = 0; __opened.length = 0; dbMemo_ = null; const d0 = boardData(tok); o.offOpened = __opened.length; o.offReady = !!d0.ready; BOARD_READY_SECS = 90;

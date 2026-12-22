@@ -17,3 +17,4 @@ node preadv101.js | tail -1
 node rider99.js | tail -1
 node ideas102.js | tail -1
 node ml105.js | tail -1
+node fast106.js | tail -1
