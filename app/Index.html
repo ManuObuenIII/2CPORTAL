@@ -5481,7 +5481,7 @@ function fbGo(k) {
 
 /* ---- update 102: the driver's own reviews and driving hours (Menu) ---- */
 function radioSetup() {
-  RAD.setup({ cfg: app.init && app.token ? app.init.radio : null, lang: "tl", office: false, token: function() { return app.token; }, esc: esc });
+  RAD.setup({ cfg: app.init && app.token ? app.init.radio : null, lang: "tl", office: false, token: function() { return app.token; }, esc: esc, pwa: function() { return IN_PWA; } });
 }
 function hoursTx(m) { return Math.floor(m / 60) + "h " + ("0" + m % 60).slice(-2) + "m"; }
 // A sheet that asks the server for one list and draws it
@@ -5516,6 +5516,55 @@ function hoursSheet() {
   });
 }
 
+/* update 107: one recording of the microphone. The same text runs in the driver app, on the board and in their pages on app.2ctechsystems.com
+   (docs/make_pages.py takes it from Index.html): keep the copies equal. cb.rec() = sound is being taken, cb.data({ data, type, secs }), cb.fail(name, detail).
+   A browser can say that it records a kind of sound and then stop with an error (AAC under 96 kbit/s on Windows): the next kind is tried at once. */
+function micRec(max, cb) {
+  var s = null, mr = null, chunks = [], t0 = 0, tm = 0, over = false, ending = false, told = false, kind = "", BAD = window.__micBad = window.__micBad || {};
+  var free = function() { clearTimeout(tm); if (s) s.getTracks().forEach(function(x) { x.stop(); }); s = null; };
+  var fail = function(n, m) { if (over) return; over = true; free(); cb.fail(n, m || ""); };
+  var kinds = [["audio/mp4;codecs=mp4a.40.2", /Windows/i.test(navigator.userAgent) ? 96000 : 32000], ["audio/mp4", 0], ["audio/webm;codecs=opus", 24000], ["audio/webm", 24000], ["audio/ogg;codecs=opus", 24000]].filter(function(k) {
+    try { return !BAD[k[0]] && MediaRecorder.isTypeSupported(k[0]); } catch (e) { return false; }
+  }).concat([["", 0]]);
+  var end = function() {
+    if (over) return;
+    var secs = (Date.now() - t0) / 1000;
+    if (secs < 0.5) { fail("Short"); return; }
+    if (!chunks.length) { BAD[kind] = 1; fail("Empty", kind); return; }
+    var type = String(mr.mimeType || chunks[0].type || kind || "audio/webm").split(";")[0], fr = new FileReader();
+    fr.onload = function() { if (over) return; over = true; free(); cb.data({ data: String(fr.result).split(",")[1] || "", type: type, secs: secs }); };
+    fr.onerror = function() { fail("Empty", "read"); };
+    fr.readAsDataURL(new Blob(chunks, { type: type }));
+  };
+  var stop = function() {
+    if (over || ending) return;
+    if (!s) { over = true; return; }
+    ending = true; clearTimeout(tm); tm = setTimeout(end, 4000);      // a recorder that never says it has stopped
+    if (mr && mr.state !== "inactive") { try { mr.stop(); return; } catch (e) {} }
+    end();
+  };
+  var begin = function() {
+    if (over || !s) return;
+    var k = kinds.shift(), op = {}, r;
+    if (!k) { fail("NoRecorder"); return; }
+    kind = k[0]; if (kind) op.mimeType = kind; if (k[1]) op.audioBitsPerSecond = k[1];
+    try { r = mr = new MediaRecorder(s, op); } catch (e) { BAD[kind] = 1; begin(); return; }
+    chunks = [];
+    r.ondataavailable = function(e) { if (r === mr && e.data && e.data.size) chunks.push(e.data); };
+    r.onerror = function() { if (r !== mr || over) return; BAD[kind] = 1; if (ending) end(); else begin(); };
+    r.onstop = function() { if (r === mr) end(); };
+    try { r.start(250); } catch (e) { BAD[kind] = 1; begin(); return; }
+    t0 = Date.now(); clearTimeout(tm); tm = setTimeout(stop, max);
+    if (!told) { told = true; cb.rec(); }
+  };
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { setTimeout(function() { fail("NoRecorder"); }, 0); }
+  else navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(x) {
+    s = x; if (over) { free(); return; }
+    begin();
+  }, function(e) { fail(e && e.name || "Error", e && e.message || ""); });
+  return { stop: stop, cancel: function() { over = true; try { if (mr && mr.state !== "inactive") mr.stop(); } catch (e) {} free(); } };
+}
+
 /* =================================================================== */
 /* Update 102: the radio (hold to talk). MANU: like a walkie-talkie,    */
 /* "Don't record it". This module is the same in the driver app and on  */
@@ -5528,30 +5577,35 @@ function hoursSheet() {
 /* =================================================================== */
 var RAD = (function() {
   var TX = {
-    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", hold: "PINDUTIN<br>AT MAGSALITA", wait: "Sandali…", talk: "MAGSALITA<br>NA", send: "Ipinapadala…", sent: "Naipadala",
+    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", hold: "PINDUTIN<br>AT MAGSALITA", again: "PINDUTIN ULIT<br>PARA IPADALA", wait: "Sandali…", talk: "MAGSALITA<br>NA", send: "Ipinapadala…", sent: "Naipadala",
       all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Hindi nire-record. Nawawala ang boses pagkalipas ng 2 minuto.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
-      short: "Pindutin nang matagal habang nagsasalita.", nomic: "Hindi magamit ang mikropono dito. Maririnig ninyo pa rin ang iba. Payagan ang mikropono sa settings ng browser.", fail: "Hindi naipadala. Subukan ulit.", net: "Mahina ang signal. Sinusubukan ulit…", to: "Kausapin", dispatch: "Dispatch" },
-    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK<br>NOW", send: "Sending…", sent: "Sent",
+      how: "Pindutin nang matagal habang nagsasalita. O pindutin nang isang beses, magsalita, at pindutin ulit para ipadala.", short: "Masyadong maikli. Magsalita bago pindutin ulit.", ready: "Handa na ang mikropono. Pindutin ulit at magsalita.",
+      blocked: "Nakaharang ang mikropono. Payagan ang mikropono sa settings ng browser, tapos subukan ulit.", nodev: "Walang makitang mikropono sa device na ito.", busy: "Ginagamit ng ibang app ang mikropono. Isara iyon at subukan ulit.",
+      notop: "Hindi magamit ang mikropono sa page na ito. Buksan ang 2C Driver sa link sa ibaba. Kung doon na kayo, isara at buksan ulit ang app.", norec: "Walang narinig ang mikropono. Subukan ulit.", app: "Buksan ang 2C Driver", fail: "Hindi naipadala. Subukan ulit.", net: "Mahina ang signal. Sinusubukan ulit…", to: "Kausapin", dispatch: "Dispatch" },
+    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", hold: "PRESS<br>TO TALK", again: "TALK NOW<br>CLICK TO SEND", wait: "One moment…", talk: "TALK<br>NOW", send: "Sending…", sent: "Sent",
       all: "Everyone", office: "Dispatch", one: "One driver…", none: "Nothing is recorded. A message is gone after two minutes.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
-      short: "Keep the button pressed while you talk.", nomic: "This page may not use the microphone. You can still hear the others. Allow the microphone in the browser's settings.", fail: "Not sent. Try again.", net: "Weak connection. Trying again…", to: "Talk to", dispatch: "Dispatch" }
+      how: "Hold the button while you talk. Or click once, talk, and click again to send.", short: "Too short. Talk before you click again.", ready: "The microphone is ready. Press again and talk.",
+      blocked: "The browser blocks the microphone. Press the icon left of the web address, allow the microphone, and try again.", nodev: "No microphone was found on this device. Plug one in or switch it on, and try again.", busy: "Another program is using the microphone. Close it and try again.",
+      notop: "The microphone does not work on this page. Open 2C Board with the link below. If you are there already, close it and open it again.", norec: "The microphone did not record anything. Try again.", app: "Open 2C Board", fail: "Not sent. Try again.", net: "Weak connection. Trying again…", to: "Talk to", dispatch: "Dispatch" }
   };
   var LSK = "2c_radio", SILENT = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
-  var o = null, t = TX.tl, on = false, open = false, gen = 0, cursor = 0, tm = 0, asking = false, errs = 0, active = 0, people = [], to = "ALL", queue = [], playing = null, url = "", au = null, waitTap = false, freed = false, last = "", note = "", noteT = 0;
-  var talk = null;      // { st: "wait" | "rec" | "send", up, stream, mr, chunks, t0, timer }
+  var o = null, t = TX.tl, on = false, open = false, gen = 0, cursor = 0, tm = 0, asking = false, errs = 0, active = 0, people = [], to = "ALL", queue = [], playing = null, url = "", au = null, waitTap = false, freed = false, last = "", note = "", noteT = 0, noteBad = false;
+  var DEV = "d" + Math.random().toString(36).slice(2, 12);      // this page: two devices on the same account hear each other (update 107)
+  var talk = null;      // { st: "wait" | "rec" | "send", held, latched (a click started it), d0, rec }
   var el = function(id) { return document.getElementById(id); };
   function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
   function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
   function run(fn, args) {      // not through call(): a question every few seconds is no work of the user (no loading bar, no kept list to refresh)
     return new Promise(function(ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e) { no(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r, [o.token()].concat(args)); });
   }
-  function say(x, ms) { note = x || ""; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; paint(); }, ms); paint(); }
+  function say(x, ms, bad) { note = x || ""; noteBad = !!bad; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; noteBad = false; paint(); }, ms); paint(); }
 
   /* ---- hearing ---- */
   function tick() {
     clearTimeout(tm);
     if (!on || asking || !o.token()) return;
     var g = gen; asking = true;
-    run("radioPoll", [cursor]).then(function(r) {
+    run("radioPoll", [cursor, DEV]).then(function(r) {
       if (g !== gen) return;
       asking = false; errs = 0;
       if (!r || r.off) { turn(false); return; }
@@ -5565,7 +5619,8 @@ var RAD = (function() {
       asking = false; errs++;
       if (/session expired|nag-expire/i.test(e.message)) { halt(); return; }      // the next request of the page itself shows the log-in
       if (/does not use the radio/i.test(e.message)) { turn(false); return; }
-      if (errs > 1) note = t.net;
+      if (errs > 1) { note = t.net; noteBad = false; }
+      if (errs === 3) try { if (!pbNet(e)) pbAdd("ERROR", "radioPoll", e.message, ""); } catch (x) {}
       paint(); next(o.cfg.slow * 1000 * Math.min(5, errs));
     });
   }
@@ -5573,7 +5628,8 @@ var RAD = (function() {
   function player() {
     if (au) return au;
     au = new Audio(); au.preload = "auto";
-    au.onended = au.onerror = function() { if (playing) done(); };
+    au.onended = function() { if (playing) done(); };
+    au.onerror = function() { if (!playing) return; try { pbAdd("ERROR", "radio: play", "code " + (au.error && au.error.code), playing.type + " " + (au.error && au.error.message || "")); } catch (e) {} done(); };
     return au;
   }
   // Inside a tap: from here on this player may sound without one
@@ -5604,57 +5660,84 @@ var RAD = (function() {
   function blobOf(data, mime) { var b = atob(data), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: mime }); }
 
   /* ---- talking ---- */
-  function free(k) { if (k.timer) clearTimeout(k.timer); if (k.stream) k.stream.getTracks().forEach(function(x) { x.stop(); }); k.stream = null; }
+  // Google does not let a page of Apps Script use the microphone (seen on the board in Chrome, December 23). The page around it on
+  // app.2ctechsystems.com may, so it records there and hands the sound over ("2c-mic", docs/make_pages.py). what: "start" or "ask" (only the permission).
+  function topRec(what, max, cb) {
+    var id = "m" + Math.random().toString(36).slice(2), seen = false, over = false, w = 0;
+    var off = function() { over = true; clearTimeout(w); window.removeEventListener("message", hear); };
+    var fail = function(n, m) { if (over) return; off(); cb.fail(n, m || ""); };
+    var post = function(x) { try { window.top.postMessage({ type: "2c-mic", what: x, id: id, max: max }, "*"); } catch (e) {} };
+    var hear = function(e) {
+      var d = e.data;
+      if (over || e.source !== window.top || !d || d.type !== "2c-mic" || d.id !== id) return;
+      if (d.st === "here") { seen = true; clearTimeout(w); }
+      else if (d.st === "rec") { if (what === "ask") off(); cb.rec(); }
+      else if (d.st === "data") { off(); cb.data({ data: String(d.data || ""), type: String(d.kind || ""), secs: Number(d.secs) || 0 }); }
+      else if (d.st === "fail") fail(String(d.name || "Error"), String(d.msg || ""));
+    };
+    window.addEventListener("message", hear);
+    post(what); w = setTimeout(function() { if (!seen) fail("NoTop"); }, 2500);
+    return { stop: function() { post("stop"); if (!over) { clearTimeout(w); w = setTimeout(function() { fail("Empty", "page"); }, 8000); } }, cancel: function() { post("cancel"); off(); } };
+  }
+  function framed() { return window.top !== window && !!(o.pwa && o.pwa()); }
+  // The microphone of this page, or of the page around it
+  function record(max, cb) {
+    var r = null, gone = false;
+    var top = function() { r = framed() ? topRec("start", max, cb) : null; if (!r) setTimeout(function() { if (!gone) cb.fail("NoTop", ""); }, 0); };
+    if (!micAllowed()) top();
+    else r = micRec(max, { rec: cb.rec, data: cb.data, fail: function(n, m) { if (!gone && /NotAllowed|Security/.test(n) && framed()) top(); else cb.fail(n, m); } });
+    return { stop: function() { if (r) r.stop(); }, cancel: function() { gone = true; if (r) r.cancel(); } };
+  }
+  function micSay(n, m) {
+    if (n === "Short") { say(t.short, 5000); return; }
+    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : /NoTop|NoRecorder/.test(n) ? t.notop : t.norec, 60000, true);
+    try { pbAdd("ERROR", "radio: microphone", n + (m ? ": " + m : ""), (window.top === window ? "own page" : framed() ? "in the app page" : "in another page") + " · allowed here: " + micAllowed()); } catch (e) {}
+  }
+  // Held: it records until the button is let go. A click (let go within half a second): it records until the next click.
   function down() {
-    if (!on || talk) return;
+    if (!on) return;
+    if (talk) { if (talk.latched) finish(); return; }
     unlock();
-    if (!micAllowed()) { say(t.nomic, 9000); return; }
-    var k = talk = { st: "wait", up: false, chunks: [] };
+    var k = talk = { st: "wait", held: true, latched: false, d0: Date.now() };
     if (playing && !waitTap) { try { au.pause(); } catch (e) {} done(); }      // whoever talks does not hear the others meanwhile
-    note = ""; paint();
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
-      k.stream = s;
-      if (talk !== k || k.up) { free(k); if (talk === k) { talk = null; say(t.short, 4000); play(); } return; }
-      var mime = recMime(), op = { audioBitsPerSecond: 24000 }; if (mime) op.mimeType = mime;
-      k.mr = new MediaRecorder(s, op); k.mr.ondataavailable = function(e) { if (e.data && e.data.size) k.chunks.push(e.data); };
-      k.mr.onstop = function() { free(k); send(k); };
-      k.mr.start(); k.t0 = Date.now(); k.st = "rec"; k.timer = setTimeout(up, o.cfg.max * 1000);
-      if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
-      paint();
-    }).catch(function() { free(k); if (talk === k) { talk = null; say(t.nomic, 9000); play(); } });
+    say("");
+    k.rec = record(o.cfg.max * 1000, {
+      rec: function() { if (talk !== k) return; k.st = "rec"; if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} paint(); },
+      data: function(d) { if (talk !== k) return; k.st = "send"; paint(); send(k, d); },
+      fail: function(n, m) { if (talk !== k) return; talk = null; micSay(n, m); play(); }
+    });
   }
   function up() {
-    var k = talk; if (!k || k.up) return;
-    k.up = true;
-    if (k.st !== "rec") return;
-    k.secs = (Date.now() - k.t0) / 1000; k.st = "send"; paint();
-    try { k.mr.stop(); } catch (e) { free(k); talk = null; paint(); }
+    var k = talk; if (!k || !k.held) return;
+    k.held = false;
+    if (Date.now() - k.d0 < 500) { k.latched = true; paint(); return; }
+    finish();
   }
-  function send(k) {
-    if (talk !== k) return;
-    if (!(k.secs >= 0.5) || !k.chunks.length) { talk = null; say(t.short, 4000); play(); return; }
-    var type = String(k.mr.mimeType || k.chunks[0].type || "audio/webm").split(";")[0], fr = new FileReader(), id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g = gen, dest = to;
-    fr.onload = function() {
-      var data = String(fr.result).split(",")[1] || "", n = 0;
-      k.chunks = [];
-      var go = function() {
-        run("radioSend", [{ to: dest, data: data, type: type, secs: Math.round(k.secs), qid: id }]).then(function() { end(t.sent, 2500); }, function(e) {
-          if (++n < 3 && /network|failed to fetch|timed? ?out|connection|offline|XMLHttpRequest/i.test(e.message)) { setTimeout(go, 2000); return; }
-          end(e.message && !/network|fetch|connection|XMLHttp/i.test(e.message) ? e.message : t.fail, 6000);
-        });
-      };
-      var end = function(x, ms) { data = ""; if (talk === k) talk = null; if (g !== gen) return; active = Date.now(); say(x, ms); play(); next(); };
-      go();
+  function finish() {
+    var k = talk; if (!k || k.st === "send") return;
+    if (k.st === "wait") { k.rec.cancel(); talk = null; say(t.ready, 6000); play(); return; }
+    k.st = "send"; paint(); k.rec.stop();
+  }
+  function send(k, d) {
+    if (!d.data) { talk = null; micSay("Empty", d.type); play(); return; }
+    var id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g = gen, dest = to, n = 0;
+    var end = function(x, ms, bad) { d = null; if (talk === k) talk = null; if (g !== gen) return; active = Date.now(); say(x, ms, bad); play(); next(); };
+    var go = function() {
+      run("radioSend", [{ to: dest, data: d.data, type: d.type, secs: Math.round(d.secs), qid: id, dev: DEV }]).then(function() { end(t.sent, 2500); }, function(e) {
+        var net = /network|failed to fetch|timed? ?out|connection|offline|XMLHttpRequest/i.test(e.message);
+        if (net && ++n < 3) { setTimeout(go, 2000); return; }
+        if (!net) try { pbAdd("ERROR", "radioSend", e.message, d.type + " · " + d.data.length); } catch (x) {}
+        end(e.message && !net ? e.message : t.fail, 15000, true);
+      });
     };
-    fr.onerror = function() { talk = null; say(t.fail, 6000); };
-    fr.readAsDataURL(new Blob(k.chunks, { type: type }));
+    go();
   }
 
   /* ---- on and off ---- */
   // Everything stops: the radio was turned off, or nobody is logged in any more
   function halt() {
     gen++; on = asking = false; clearTimeout(tm); queue = []; cursor = 0; errs = 0; waitTap = false; note = ""; last = ""; people = []; to = "ALL";
-    if (talk) { var k = talk; talk = null; if (k.mr) { k.mr.onstop = null; try { k.mr.stop(); } catch (e) {} } free(k); }
+    if (talk) { var k = talk; talk = null; k.rec.cancel(); }
     if (au) try { au.pause(); } catch (e) {}
     if (url) URL.revokeObjectURL(url);
     url = ""; playing = null; paint();
@@ -5665,10 +5748,11 @@ var RAD = (function() {
     if (on) return;
     on = true; active = Date.now(); unlock(); tick(); paint();
     // the question for the microphone comes now, not at the first message
-    if (micAllowed()) navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }).catch(function() { if (on) say(t.nomic, 9000); });
-    else say(t.nomic, 9000);
+    var no = function(n, m) { if (on) micSay(n, m); }, ask = function() { if (framed()) topRec("ask", 0, { rec: function() {}, data: function() {}, fail: no }); else no("NoTop", ""); };
+    if (!micAllowed()) ask();
+    else navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }, function(e) { var n = e && e.name || "Error"; if (/NotAllowed|Security/.test(n) && framed()) ask(); else no(n, e && e.message); });
   }
-  function show(v) { open = v; if (v && on) { active = Date.now(); if (!asking) tick(); } paint(); }
+  function show(v) { open = v; if (!v && talk) finish(); if (v && on) { active = Date.now(); if (!asking) tick(); } paint(); }
 
   /* ---- what is on the screen ---- */
   function css() {
@@ -5683,8 +5767,9 @@ var RAD = (function() {
       "#radPanel .rb{border:1px solid #e2e8f0;background:#fff;color:#0f172a;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}#radPanel .rb.main{background:#d71920;border-color:#d71920;color:#fff;width:100%;min-height:52px;font-size:16px}" +
       "#radPanel .rs{margin:10px 0 12px;color:#475569;font-size:14px;min-height:20px}#radPanel .rs.live{color:#047857;font-weight:800;font-size:16px}" +
       "#radPanel .rc{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:14px}#radPanel .rc .rb.on{background:#0f172a;border-color:#0f172a;color:#fff}#radPanel .rc select{font:inherit;font-weight:700;font-size:16px;min-height:42px;max-width:190px;border:1px solid #e2e8f0;border-radius:12px;padding:0 10px;background:#fff;color:#0f172a}#radPanel .rc select.on{background:#0f172a;border-color:#0f172a;color:#fff}" +
-      "#radTalk{width:196px;height:196px;border-radius:50%;border:0;margin:18px auto 26px;display:grid;place-items:center;background:#d71920;color:#fff;font:inherit;font-weight:800;font-size:18px;line-height:1.25;cursor:pointer;box-shadow:0 0 0 10px rgba(215,25,32,.14),0 14px 30px rgba(15,23,42,.22);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
+      "#radTalk{width:196px;height:196px;border-radius:50%;border:0;margin:28px auto 30px;display:grid;place-items:center;background:#d71920;color:#fff;font:inherit;font-weight:800;font-size:18px;line-height:1.25;cursor:pointer;box-shadow:0 0 0 10px rgba(215,25,32,.14),0 14px 30px rgba(15,23,42,.22);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
       "#radTalk[data-st=rec]{background:#059669;box-shadow:0 0 0 18px rgba(5,150,105,.2),0 14px 30px rgba(15,23,42,.22)}#radTalk[data-st=wait],#radTalk[data-st=send]{background:#64748b}#radTalk span{pointer-events:none}" +
+      "#radPanel .rs.bad{color:#991b1b;background:#fee2e2;border-radius:12px;padding:10px 12px;font-weight:700;text-align:left}#radApp{display:block;margin:0 0 12px;text-decoration:none;box-sizing:border-box;line-height:36px;color:#fff}#radApp[hidden]{display:none}#radPanel .rn+.rn{margin-top:6px}" +
       "#radPanel .rn{color:#64748b;font-size:13px;margin:0}@media print{#radFab,#radPanel{display:none}}";
     document.head.appendChild(s);
   }
@@ -5701,10 +5786,10 @@ var RAD = (function() {
     if (!open) { if (p) p.remove(); return; }
     if (!p) {
       p = document.createElement("div"); p.id = "radPanel"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", t.title);
-      p.innerHTML = '<div class="rd"><div class="rh"><b>📻 ' + t.title + '</b><button type="button" class="rb" id="radOff">' + t.stop + '</button><button type="button" class="rb" id="radX">' + t.close + '</button></div><div class="rs" id="radSay" aria-live="polite"></div>' +
+      p.innerHTML = '<div class="rd"><div class="rh"><b>📻 ' + t.title + '</b><button type="button" class="rb" id="radOff">' + t.stop + '</button><button type="button" class="rb" id="radX">' + t.close + '</button></div><div class="rs" id="radSay" aria-live="polite"></div><a class="rb main" id="radApp" target="_blank" rel="noopener" hidden>' + t.app + '</a>' +
         '<button type="button" class="rb main" id="radOn">' + t.turn + '</button>' +
         '<div id="radBody"><div class="rc" id="radTo"><button type="button" class="rb" data-to="ALL">' + t.all + '</button>' + (o.office ? '' : '<button type="button" class="rb" data-to="OFFICE">' + t.office + '</button>') + '<select id="radOne" aria-label="' + t.one + '"></select></div>' +
-        '<button type="button" id="radTalk"><span></span></button></div><p class="rn">' + t.none + '</p></div>';
+        '<button type="button" id="radTalk"><span></span></button></div><p class="rn" id="radHow">' + t.how + '</p><p class="rn">' + t.none + '</p></div>';
       document.body.appendChild(p);
       p.onclick = function(e) { if (e.target === p) show(false); };
       el("radX").onclick = function() { show(false); }; el("radOff").onclick = function() { turn(false); }; el("radOn").onclick = function() { turn(true); };
@@ -5717,9 +5802,10 @@ var RAD = (function() {
       b.addEventListener("keydown", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(); } });
       b.addEventListener("keyup", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(); } });
     }
-    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = !on;
+    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = el("radHow").hidden = !on;
     var s = el("radSay"), k = talk && talk.st;
-    s.className = "rs" + (live ? " live" : "");
+    s.className = "rs" + (live ? " live" : note && noteBad && !waitTap ? " bad" : "");
+    var ap = el("radApp"); ap.hidden = !(note === t.notop && o.cfg.app); if (!ap.hidden) ap.href = o.cfg.app;
     s.textContent = !on ? note || t.off : waitTap ? t.tap : live ? "🔊 " + t.says + ": " + who(playing) : note || (last ? t.last + ": " + last : t.on);
     if (!on) return;
     var one = el("radOne"), sig = people.map(function(x) { return x.id; }).join();
@@ -5727,12 +5813,12 @@ var RAD = (function() {
     if (one.getAttribute("data-sig") !== sig) { one.setAttribute("data-sig", sig); one.innerHTML = '<option value="">' + t.one + '</option>' + people.map(function(x) { return '<option value="' + o.esc(x.id) + '">' + o.esc(x.name) + (x.plate ? " · " + o.esc(x.plate) : "") + '</option>'; }).join(""); }
     one.value = to.indexOf("D:") === 0 ? to : ""; one.className = one.value ? "on" : "";
     Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(x) { x.classList.toggle("on", x.getAttribute("data-to") === to); });
-    var bt = el("radTalk"); bt.setAttribute("data-st", k || ""); bt.firstChild.innerHTML = k === "rec" ? t.talk : k === "wait" ? t.wait : k === "send" ? t.send : t.hold;
+    var bt = el("radTalk"); bt.setAttribute("data-st", k || ""); bt.firstChild.innerHTML = k === "rec" ? (talk.latched ? t.again : t.talk) : k === "wait" ? t.wait : k === "send" ? t.send : t.hold;
   }
   document.addEventListener("pointerdown", function() { if (on && (waitTap || !freed)) unlock(); }, true);
-  document.addEventListener("visibilitychange", function() { if (document.hidden) up(); else if (on && !asking) tick(); });
+  document.addEventListener("visibilitychange", function() { if (document.hidden) finish(); else if (on && !asking) tick(); });
   return {
-    // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState }. Called with every start or refresh of the page.
+    // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState, pwa: function (inside the page of the app on app.2ctechsystems.com?) }. Called with every start or refresh of the page.
     setup: function(c) {
       if (!c.cfg || !c.cfg.on) { if (o) { open = false; halt(); o = null; } return; }
       o = c; t = TX[c.lang] || TX.en;
@@ -5741,7 +5827,7 @@ var RAD = (function() {
     },
     open: function() { if (o) show(true); },
     logout: function() { lsSet(false); open = false; if (o) halt(); o = null; },
-    state: function() { return { on: on, open: open, playing: !!playing, waitTap: waitTap, queue: queue.length, cursor: cursor, talk: talk && talk.st, last: last, note: note }; }
+    state: function() { return { on: on, open: open, playing: !!playing, waitTap: waitTap, queue: queue.length, cursor: cursor, talk: talk && talk.st, latched: !!(talk && talk.latched), last: last, note: note }; }
   };
 })();
 

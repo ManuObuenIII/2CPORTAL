@@ -18,7 +18,7 @@
 # calls the portal by doPost (OFFLINE_JS, a stand-in for google.script.run). A server that is older, has OFFLINE_APP = false, or refuses doPost:
 # the page opens the app from Apps Script as before.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
-import hashlib, json, os, shutil
+import hashlib, json, os, re, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
 # The deployment MANU named as the current Apps Script link (December 13, 17:45 UTC).
@@ -111,6 +111,7 @@ PAGE = '''<!DOCTYPE html>
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
   var loaded = false;
+/*MIC*/
 /*OFFLINE*/
   $("app").addEventListener("load", function () {{ loaded = true; $("splash").style.opacity = "0"; setTimeout(function () {{ $("splash").hidden = true; }}, 320); }});
   setTimeout(function () {{ if (!loaded) {{ $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; }} }}, 15000);
@@ -124,6 +125,7 @@ PAGE = '''<!DOCTYPE html>
       if (to.indexOf(base) === 0 && /^[a-z]+\\/\\?go=[A-Za-z0-9]{{24,64}}$/.test(to.slice(base.length))) location.href = to;
       return;
     }}
+    if (d.type === "2c-mic") {{ if (window.__mic) window.__mic(e, d); return; }}      // update 107: the radio
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "{url}";
@@ -205,12 +207,43 @@ for f in os.listdir(os.path.join(ROOT, 'icons')):
         shutil.copyfile(os.path.join(ROOT, 'icons', f), os.path.join(DOCS, 'icons', f))
 OFF = '  // ---- update 84: the driver app kept on this device, so that it opens and works without signal ----\n  (function () {\n    var API = "__API__", LEGACY = "__URL__", CN = "2c-app", KEY = "./app-v1", MARK = "<!--2C-RAW ";\n    var bad = 0, kept = "", newer = "", gone = false;\n    try { bad = Number(localStorage.getItem("2c_api_bad") || 0); } catch (e) {}\n    var legacy = function () { if (gone) return; gone = true; window.__offApp = null; loaded = false; $("app").removeAttribute("srcdoc"); $("app").src = LEGACY + (go ? "&go=" + go : ""); };\n    if (!window.fetch || !window.Proxy || Date.now() - bad < 6 * 3600000) { legacy(); return; }      // an old browser, or the server refused a moment ago\n    var qs = "?pwa=1&offapp=1" + (go ? "&go=" + go : "");\n    // the stand-in for google.script.run inside the app: each call is a POST of {fn, args} to the web app (doPost in Code.gs)\n    var shim = function (API, QS) {\n      window.__2C_OFFLINE_APP = true;\n      var rpc = function (fn, args) {\n        return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: fn, args: args }), credentials: "omit", redirect: "follow" })\n          .then(function (r) { if (!r.ok) throw new Error("NetworkError: HTTP " + r.status); return r.text(); }, function (e) { throw new Error("NetworkError: " + (e && e.message || e)); })\n          .then(function (t) { var j; try { j = JSON.parse(t); } catch (x) { throw new Error("NetworkError: the portal did not answer"); } if (j && j.ok) return j.v; throw new Error(j && j.error || "Server error"); });\n      };\n      var mk = function (ok, fail, uo) { return new Proxy({}, { get: function (_, k) {\n        if (k === "withSuccessHandler") return function (f) { return mk(f, fail, uo); };\n        if (k === "withFailureHandler") return function (f) { return mk(ok, f, uo); };\n        if (k === "withUserObject") return function (o) { return mk(ok, fail, o); };\n        return function () { var a = Array.prototype.slice.call(arguments).map(function (x) { return x === undefined ? null : x; });\n          rpc(String(k), a).then(function (v) { if (ok) ok(v, uo); }, function (e) { if (fail) fail(e, uo); }); };\n      } }); };\n      var q = {};\n      QS.replace(/^\\?/, "").split("&").forEach(function (kv) { if (!kv) return; var i = kv.indexOf("="); q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = decodeURIComponent(i < 0 ? "" : kv.slice(i + 1)); });\n      window.google = { script: { run: mk(null, null, undefined), url: { getLocation: function (cb) { setTimeout(function () { cb({ parameter: q, parameters: {}, hash: "" }); }, 0); } },\n        host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } } } };\n    };\n    var SHIM = "<script>(" + shim.toString() + ")(" + JSON.stringify(API) + "," + JSON.stringify(qs) + ");<\\/script>";\n    var getKept = function () {\n      var ls = function () { try { return localStorage.getItem("2c_app_html") || ""; } catch (e) { return ""; } };\n      if (!window.caches) return Promise.resolve(ls());\n      return caches.open(CN).then(function (c) { return c.match(KEY); }).then(function (r) { return r ? r.text() : ""; }).catch(function () { return ""; }).then(function (t) { return t || ls(); });\n    };\n    var keep = function (t) {\n      var ls = function () { try { localStorage.setItem("2c_app_html", t); } catch (e) {} };\n      if (!window.caches) return ls();\n      caches.open(CN).then(function (c) { return c.put(KEY, new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })); }).then(function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} }, ls);\n    };\n    var drop = function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} if (window.caches) caches.delete(CN).catch(function () {}); };\n    var mount = function (t) {\n      var h = t.slice(t.indexOf("-->") + 3), m = /<head[^>]*>/i.exec(h);\n      h = m ? h.slice(0, m.index + m[0].length) + SHIM + h.slice(m.index + m[0].length) : SHIM + h;\n      loaded = false; kept = t; $("app").removeAttribute("src"); $("app").srcdoc = h;\n    };\n    var fetchRaw = function () { return fetch(API + "?page=app&raw=1&t=" + Date.now(), { cache: "no-store", credentials: "omit" }).then(function (r) { return r.ok ? r.text() : ""; }); };\n    var ping = function () { return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: "apiPing", args: [] }), credentials: "omit" })\n      .then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (x) { return { ok: false }; } }); };\n    window.__offApp = { reload: function () {      // the app saw a newer version on the server: open the newest copy\n      if (gone) return false;\n      $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;\n      if (newer) { mount(newer); newer = ""; return true; }\n      fetchRaw().then(function (t) { if (t.indexOf(MARK) === 0) { keep(t); mount(t); } else legacy(); }, function () { if (kept) mount(kept); });\n      return true;\n    } };\n    getKept().then(function (have) {\n      if (have && have.indexOf(MARK) === 0) mount(have); else have = "";\n      Promise.all([fetchRaw().then(null, function () { return null; }), ping().then(null, function () { return null; })]).then(function (r) {\n        var t = r[0], p = r[1], rawOk = typeof t === "string" && t.indexOf(MARK) === 0, apiOk = !!(p && p.ok && p.v && p.v.offline);\n        if (rawOk && apiOk) { if (t !== have) { keep(t); if (have) newer = t; else mount(t); } return; }\n        if (t === null && !p) { if (!have) { $("msg").textContent = T.offline; $("direct").hidden = false; } return; }      // no signal: the kept app, or nothing yet\n        // the server answered, but not as an offline app (older version, OFFLINE_APP = false, doPost refused): the app from Apps Script, as before\n        if (!rawOk || p) { try { localStorage.setItem("2c_api_bad", String(Date.now())); } catch (e) {} drop(); legacy(); }\n      });\n    });\n  })();\n'
 OFF_JS = OFF
+# Update 107: Google does not let a page of Apps Script use the microphone, but this page may. The radio inside asks for a recording ("2c-mic": ask, start, stop,
+# cancel) and gets the sound back. Only the app in this page's own frame is answered, and one recording is never longer than 20 seconds. Nothing is kept.
+MIC = re.search(r'^function micRec\(.*?^}$', open(os.path.join(ROOT, 'app', 'Index.html'), encoding='utf-8').read(), re.M | re.S).group(0)
+MIC_JS = '''  // ---- update 107: the microphone for the radio of the app inside ----
+  ''' + MIC.replace('\n', '\n  ') + '''
+  (function () {
+    var cur = null, curId = "";
+    var inside = function (w) { for (var i = 0; w && i < 8; i++) { if (w === $("app").contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
+    window.__mic = function (e, d) {
+      var from = e.source, at = e.origin, id = String(d.id || "").slice(0, 40);
+      if (!id || !inside(from)) return;
+      var say = function (x) { x.type = "2c-mic"; x.id = id; try { from.postMessage(x, at); } catch (err) {} };
+      if (d.what === "stop") { if (cur && id === curId) cur.stop(); return; }
+      if (d.what === "cancel") { if (cur && id === curId) { cur.cancel(); cur = null; } return; }
+      if (d.what !== "start" && d.what !== "ask") return;
+      say({ st: "here" });
+      if (d.what === "ask") {
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { say({ st: "fail", name: "NoRecorder" }); return; }
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (x) { x.stop(); }); say({ st: "rec" }); }, function (x) { say({ st: "fail", name: x && x.name || "Error", msg: x && x.message || "" }); });
+        return;
+      }
+      if (cur) cur.cancel();
+      curId = id;
+      cur = micRec(Math.min(20000, Math.max(1000, Number(d.max) || 15000)), {
+        rec: function () { say({ st: "rec" }); },
+        data: function (r) { cur = null; say({ st: "data", data: r.data, kind: r.type, secs: r.secs }); },
+        fail: function (n, m) { cur = null; say({ st: "fail", name: n, msg: m }); }
+      });
+    };
+  })();
+'''
 pages = {}
 for a in APPS:
     off = a.get('offline', False)
     pg = PAGE.format(texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
                      src='about:blank' if off else a['url'], **{k: v for k, v in a.items() if k not in ('t', 'offline')})
-    pages[a['dir']] = pg.replace('/*OFFLINE*/\n', OFF_JS.replace('__API__', APP_URL).replace('__URL__', a['url']) if off else '')
+    pages[a['dir']] = pg.replace('/*MIC*/\n', MIC_JS if a['dir'] in ('driver', 'board') else '').replace('/*OFFLINE*/\n', OFF_JS.replace('__API__', APP_URL).replace('__URL__', a['url']) if off else '')
 ver = hashlib.md5(''.join(pages[k] for k in sorted(pages)).encode('utf-8') + HOME.encode('utf-8')).hexdigest()[:10]
 for OUT in (DOCS, ROOT):      # Settings → Pages: folder /docs or / (root), both work
     for a in APPS:
