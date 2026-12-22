@@ -6911,6 +6911,15 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.evaluate(()=>/first sign-in they choose their own|works once/i.test(document.querySelector('.modal').textContent)), 'Give a 2C Shipper log-in: a temporary password, and they choose their own at the first sign-in');
     await s.click('.modal .btn'); await s.waitForFunction(()=>!ML.busy && /FIRST SIGN-IN NOT YET/.test(document.querySelector('.mlc').textContent));
     ok(true, 'the email then shows its log-in, waiting for the first sign-in');
+    // December 22: an email that is already a 2C Broker user cannot get a 2C Shipper log-in: the board says so, with no button
+    await s.evaluate(()=>{ PORTAL_TEAM=true; ownSheet_(TEAM_SHEET, TEAM_HEADERS).appendRow(['team22@example.com','BROKER','BR-22','ONE TEST LOGISTICS','Emil','h','s','N','ACTIVE',new Date(),'test','']); mlDrop_(); });
+    { const ec2 = await s.evaluate(()=>ML.data.cv.cols.email); await s.fill('#mlcCF [data-c="'+ec2+'"]', 'alpha@example.com\nops@example.com\nteam22@example.com'); }
+    await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && /team22@example.com/.test((document.querySelector('.mlc-sec')||{}).textContent||''));
+    ok(await s.evaluate(()=>{ const c=[...document.querySelectorAll('.mlc-card')].find(x=>/team22@example.com/.test(x.textContent)); return !!c && /2C BROKER LOG-IN · ONE TEST LOGISTICS/.test(c.textContent) && /cannot also get a 2C Shipper log-in/.test(c.textContent) && !c.querySelector('[data-mllogin]'); }),
+       'December 22: an email that already has a 2C Broker log-in says so, without the Give a 2C Shipper log-in button');
+    await s.evaluate(()=>{ const c=[...document.querySelectorAll('.mlc-card')].find(x=>/team22@example.com/.test(x.textContent)); c.scrollIntoView({block:'center'}); });
+    await s.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{});
+    await s.screenshot({path:'shots/b242-shipper-login-broker-email.png'});
     await s.click('.mlc-crumb [data-mlgo="top"]'); await s.click('[data-mlgo="newbroker"]');
     await s.fill('#mlcBF [data-c="2"]','tbr5'); await s.fill('#mlcBF [data-c="3"]','Test Broker Five');
     await s.click('[data-mlgo="savebroker"]'); await s.waitForFunction(()=>!ML.busy && ML.cv.b==='TBR5' && !!document.getElementById('mlcClients'));

@@ -9624,6 +9624,22 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
     ok(/\(\d+\)$/.test(mlistMeta_().addrMoved||''), 'done once (MLIST_META addrMoved)');
     MLADDR_MONEY_ON=false; ok(boardMasterlist(adm.token,'client').cv.money===false && boardMasterlist(adm.token,'client').cv.addrs[0].rate===undefined, 'MLADDR_MONEY_ON = false: as before'); MLADDR_MONEY_ON=true;
     __mapsKm=0; mlCalcMemo_=null; }
+  // ---- December 22 (MANU: "when i clicked give a 2c shipper log-in, email is not sent"): the two emails were already a 2C Broker user and a 2C Broker
+  // account, so the log-in was refused (one email, one account). The board now says so on the email, and the refusal says no email was sent.
+  { const pt=PORTAL_TEAM, bo=BROKER_OWN_PASSWORD, am=ACCT_MAIL_TEMP; PORTAL_TEAM=true; BROKER_OWN_PASSWORD=true; ACCT_MAIL_TEMP=true;
+    ownSheet_(TEAM_SHEET, TEAM_HEADERS).appendRow(['team22@example.com','BROKER','BR-22','ONE TEST LOGISTICS','Emil','h','s','N','ACTIVE',new Date(),'test','']);
+    ownSheet_(BPW_SHEET, BPW_HEADERS).appendRow(['bpw22@example.com','BR-22','ONE TEST LOGISTICS','h','s',new Date(),'','N','ACTIVE','test','']);
+    mlLoginMemo_=null; mlDrop_();
+    const lg=boardMasterlist(adm.token,'client').cv.logins;
+    ok(lg['team22@example.com'] && lg['team22@example.com'].other==='2C Broker' && lg['team22@example.com'].client==='ONE TEST LOGISTICS' && lg['bpw22@example.com'] && lg['bpw22@example.com'].other==='2C Broker',
+       'an email that is already a 2C Broker user or account is marked so on the client details (no Give a 2C Shipper log-in button)');
+    const sent=__mail.length;
+    throws(()=>boardClientLogin(adm.token,{action:'ADD',email:'team22@example.com',client:'Test Client Alpha'}), /2C Broker user of ONE TEST LOGISTICS, so it cannot also get a 2C Shipper log-in. No email was sent/, 'Give a 2C Shipper log-in to a 2C Broker user: refused, saying why and that no email was sent');
+    throws(()=>boardClientLogin(adm.token,{action:'ADD',email:'bpw22@example.com',client:'Test Client Alpha'}), /2C Broker account of ONE TEST LOGISTICS/, 'and to a broker\'s own 2C Broker account');
+    ok(__mail.length===sent, 'no email sent');
+    const ok22=boardClientLogin(adm.token,{action:'ADD',email:'fresh22@example.com',client:'Test Client Alpha'});
+    ok(ok22.emailed===true && /temporary password was sent to fresh22@example.com/.test(ok22.message) && boardMasterlist(adm.token,'client').cv.logins['fresh22@example.com'].first===true, 'another email gets its log-in, emailed, and shows at once');
+    PORTAL_TEAM=pt; BROKER_OWN_PASSWORD=bo; ACCT_MAIL_TEMP=am; }
   SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
   CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
