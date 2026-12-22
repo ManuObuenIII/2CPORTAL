@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 108;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 109;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 109, date: "Dec 23, 2026",
+    o: ["Every container of the Incoming sheet now has the broker ONE CRYSTAL LOGISTICS OPC. The sheet's column M (OCL's client code, such as KMC) names the client: its name in the Masterlist, else the code. Column O stays the consignee.",
+        "OCL, One Crystal Logistics and One Crystal Logistics OPC count as one broker everywhere: the 2C Broker page, rates, billing and the e-wallet. The trip is still billed to the broker."],
+    d: [] },
   { v: 108, date: "Dec 23, 2026",
     o: ["The board, Booking and the driver app read all their tabs in one go. This needs the service Google Sheets API in the script editor; Check says whether it is there.",
         "After a chat message only the conversations are read again, not the whole board."],
@@ -1179,7 +1183,15 @@ var INCOMING_MAX_ROWS = 1500;             // update 90: the LAST this many rows 
 // Update 90: the OCL sheet lists every container of OCL, whoever trucks it. Only a row whose Trucking is one of these is 2C's to bring in; the
 // other rows are read (for the check) but never wait for a 2C tractor. [] → every row counts. A sheet without a Trucking column: every row counts.
 var INCOMING_TRUCKING = [];               // update 91: [] (the office's sheet has no Trucking column; OCL_TRUCKING picks the rows copied from OCL)
-var INCOMING_CLIENT = "OCL";              // the client of the containers of the sheet (CLIENT on Booking); "" → none
+// Update 109 (MANU, December 23: "the incoming sheet broker is one crystal logistics OPC or OCL"): every container of the Incoming sheet has this
+// broker (BROKER on Booking, the broker billed for the trip, the 2C Broker page of the broker). The sheet's own Broker/Client column (KMC, SN, CQ…,
+// the codes of OCL's clients) then names the CLIENT: the client of the Masterlist with that Client Code, else the code itself.
+// "" → as before update 109: the sheet's Broker/Client column is the broker, and INCOMING_CLIENT the client.
+var INCOMING_BROKER = "ONE CRYSTAL LOGISTICS OPC";
+var INCOMING_CLIENT = "";                 // the client of a container whose row names no client (CLIENT on Booking); "" → none. Update 90 had "OCL" here.
+// Update 109: names that are one and the same broker (or client). The first is the name the portal writes; the others are found as that one
+// everywhere names are compared (2C Broker page, rates of the movements, billing, e-wallet, Masterlist). Upper or lower case, dots and spaces do not count.
+var BROKER_SAME = [["ONE CRYSTAL LOGISTICS OPC", "ONE CRYSTAL LOGISTICS", "ONE CRYSTAL LOGISTICS OPC INC", "ONE CRYSTAL", "OCL"]];
 var INCOMING_HEAD_ROWS = 10;              // the heading row ("Container No.") is looked for in this many first rows
 // Update 91: the rows of OCL's Google Sheet ("2c Copy Dispatch", One Crystal Logistics OPC) are copied into the Incoming sheet above, each time
 // the portal reads it. A row of OCL's sheet is copied when it waits at the port for 2C: a container number, Trucking one of OCL_TRUCKING, no
@@ -12193,7 +12205,7 @@ function dispatchCreate_(who, d, o) {
   var inc0 = s0 && s0.source === "INCOMING" ? incomingNote_(s0) : "";      // what the Incoming sheet says about it: the driver reads it with the trip
   if (inc0 && notes0.indexOf(inc0) < 0) notes0 = inc0 + (notes0 ? " · " + notes0 : "");
   // SHIP_DETAILS_LOCKED: what the list says of a chosen container stands, whatever the form sent
-  var listLine = s0 ? up_(s0.line) : "", listClient = s0 ? up_(s0.client) || (moveSheetOn_() ? up_(s0.broker) : "") : "", lockS = SHIP_DETAILS_LOCKED && !!s0 && !!clean_(d.shipId);
+  var listLine = s0 ? up_(s0.line) : "", listClient = s0 ? shipPayer_(s0) : "", lockS = SHIP_DETAILS_LOCKED && !!s0 && !!clean_(d.shipId);
   var line0 = (lockS && listLine) || up_(d.shippingLine) || listLine, client0 = txt_((lockS && listClient) || up_(d.client) || listClient || up_(d.clientElse), 80);
   var row = { tripType: d.tripType, work: work, pickup: up_(d.pickup), drop: type.drop === "TALA" ? TALA_YARD_NAME : up_(d.drop), drop2: type.drop === "WAREHOUSE" ? up_(d.drop2) : "",
     containerNo: normKey_(d.containerNo), containerNo2: two20 ? normKey_(d.containerNo2) : "", size: two20 ? "20" : (clean_(d.size).replace(/\D/g, "") || (s0 ? s0.size : "")), notes: notes0.slice(0, 300),
@@ -14863,7 +14875,7 @@ function budgetContext_(name, pick) {
         var st = shipTrip_(x, mm);
         ships.push({ kind: "SHIP", trip: "CONT:" + x.containerNo, nos: [x.containerNo], cont: x.containerNo, sortMs: msOf(x.lct) || msOf(x.storage) || 9e15,
           set: shipBudgetOn_() && x.budget !== "" ? Number(x.budget) : null, setFixed: x.budget === "" ? "" : (Number(x.fixed) || 0), setNext: null,
-          size: x.size, dest: up_(st.drop), pickup: up_(st.pickup), client: up_(x.client) || (moveSheetOn_() ? up_(x.broker) : ""), work: st.work || "", two20: false,
+          size: x.size, dest: up_(st.drop), pickup: up_(st.pickup), client: shipPayer_(x), work: st.work || "", two20: false,
           isReturn: st.work === "HUSTLING" && hustleReturnType_(st.tripType, st.pickup), ret: null, next: null, after20: false,
           label: "Not sent yet: " + x.containerNo + (x.size ? " · " + x.size + "'" : "") + (st.label ? " · " + st.label : "") + (st.drop ? " · " + up_(st.drop) : "") });
       });
@@ -15287,7 +15299,7 @@ function bpPlannable_(taken) {
     else { var p = shipBudgetPlan_(s, t, memo); if (p && p.budget > 0) b = { budget: p.budget, fixed: p.fixed || 0, from: "MATRIX" }; }
     if (!b) return;
     out.push({ id: s.id, containerNo: s.containerNo, size: s.size, kind: s.kind, trip: t.label || "", route: t.pickup && t.drop ? short_(t.pickup) + " → " + short_(t.drop) : "",
-      client: up_(s.client) || up_(s.broker), line: s.line, state: st, driver: d ? d.driver : "", plate: d ? d.plate : "", dispatchId: s.dispatchId || "",
+      client: shipPayer_(s) || up_(s.client) || up_(s.broker), line: s.line, state: st, driver: d ? d.driver : "", plate: d ? d.plate : "", dispatchId: s.dispatchId || "",
       budget: r2_(b.budget), fixed: r2_(b.fixed), from: b.from, lct: when_(s.lct), lctMs: s.lct instanceof Date ? s.lct.getTime() : 0, req: taken[s.id] || "" });
   });
   out.sort(function(a, b) { return (a.req ? 1 : 0) - (b.req ? 1 : 0) || (a.lctMs || 9e15) - (b.lctMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
@@ -16765,7 +16777,7 @@ function shipBudgetPlan_(x, t, memo) {
   try {
     if (!t || !t.pickup || !t.drop || t.needPort || t.ask || t.problem) return null;
     if (!memo.rates) { memo.rates = billRates_(); memo.exp = memo.rates.filter(function(r) { return !r.combo && r.expenses !== "" && r.expenses !== undefined; }); }
-    var cl = up_(x.client) || (moveSheetOn_() ? up_(x.broker) : ""), work = TRUCK_WORK[t.work] ? t.work : "HUSTLING";
+    var cl = shipPayer_(x), work = TRUCK_WORK[t.work] ? t.work : "HUSTLING";
     var b = moveValue_(memo.rates, cl, t.pickup, t.drop, "budget", false, work, x.size, false), f = memo.exp.length ? moveValue_(memo.exp, cl, t.pickup, t.drop, "expenses", false, work, x.size, false) : null;
     b = Number(b) > 0 ? r2_(b) : 0; f = Number(f) > 0 ? r2_(f) : 0;
     return b || f ? { budget: b, fixed: f } : null;
@@ -16918,7 +16930,7 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
   (rows || shipRows_()).forEach(function(x) {
     if (shipState_(x, dmap) !== "AVAILABLE") return;
     var t = shipTrip_(x, m);
-    out.push({ id: x.id, kind: x.kind, containerNo: x.containerNo, size: x.size, line: x.line, client: x.client, consignee: x.consignee, dest: x.dest,
+    out.push({ id: x.id, kind: x.kind, containerNo: x.containerNo, size: x.size, line: x.line, client: x.client, bill: shipPayer_(x), consignee: x.consignee, dest: x.dest,
       tripType: t.tripType, work: t.work, flow: t.flow, tripLabel: t.label, pickup: t.pickup, drop: t.drop, newDepot: !!t.newDepot,
       lct: when_(x.lct), lctMs: ms(x.lct), late: ms(x.lct) > 0 && ms(x.lct) < now,
       source: x.source, storage: day_(x.storage), storageMs: ms(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage), storageDays: dueDays_(x.storage), demurrageDays: dueDays_(x.demurrage),
@@ -17265,7 +17277,7 @@ function incomingInfo_(st) {
   return { on: true, url: "https://docs.google.com/spreadsheets/d/" + incomingId_() + "/edit", write: INCOMING_WRITE, name: st.name || "", at: st.at || "", ok: st.ok !== false, error: st.error || "",
     rows: st.rows || 0, waiting: st.waiting || 0, added: st.added || 0, gone: st.gone || 0, skipped: st.skipped || [], wrote: st.wrote || 0, writeError: st.writeError || "", every: INCOMING_EVERY_MIN,
     hidden: st.hidden || 0, hiddenRows: st.hiddenRows || [], gid: st.gid || 0,
-    client: clean_(INCOMING_CLIENT), trucking: (INCOMING_TRUCKING || []).filter(function(x) { return !!clean_(x); }), tail: INCOMING_MAX_ROWS,      // update 90: the OCL sheet
+    client: clean_(INCOMING_BROKER) ? brokerSameName_(INCOMING_BROKER) : clean_(INCOMING_CLIENT), trucking: (INCOMING_TRUCKING || []).filter(function(x) { return !!clean_(x); }), tail: INCOMING_MAX_ROWS,      // update 90: the OCL sheet
     ocl: oclOn_() ? { url: "https://docs.google.com/spreadsheets/d/" + oclId_() + "/edit", last: st.ocl || null, trucking: OCL_TRUCKING } : null,      // update 91: OCL's sheet copied in
     when: eirOn_() && up_(INCOMING_WRITE_WHEN) !== "TAP" ? "CONFIRMED" : "TAP" };     // when the Out date and the YARD DATE are written
 }
@@ -17329,6 +17341,7 @@ function incomingSync_(who, force) {
                  (s.outAt instanceof Date && eirWriteWaits_(s, eirOfShip_(s, dmap))))) past[key(s.containerNo, s.bl)] = s;      // its Out date waits for the confirmation by dispatch
       });
       var stamp = "SH-" + fmt_(now, "yyMMdd-HHmmss") + "-", nextId = function() { var id; do { id = stamp + ("00" + (++seq)).slice(-3); } while (ids[id]); ids[id] = true; return id; };
+      var cmemo = {};
       data.rows.forEach(function(g) {
         if (g.off) return;                                                // it has its Out date: it left the port. Or its row is hidden in the sheet.
         var s = open[g.containerNo];
@@ -17337,12 +17350,14 @@ function incomingSync_(who, force) {
         if (!s && past[key(g.containerNo, g.bl)]) { out.moved++; return; }      // the portal already brought it in; the sheet has no Out date for it yet
         waiting[g.containerNo] = true; out.waiting++; out.where[g.containerNo] = g.row;
         var port = g.port || g.portText;
+        // update 109: with INCOMING_BROKER the broker is always that one, and the sheet's column names the client
+        var gBroker = clean_(INCOMING_BROKER) ? brokerSameName_(INCOMING_BROKER) : g.broker, gClient = (clean_(INCOMING_BROKER) ? incomingClientOf_(g.broker, cmemo) : "") || up_(INCOMING_CLIENT);
         if (s) {                                                          // still waiting: the sheet may say something new about it
           var f = {}, set = function(k, cur, v) { if (!same(cur, v)) f[k] = v; };
           if (s.source !== "INCOMING") { f["SOURCE"] = "INCOMING"; f["FILE"] = "Incoming sheet"; }
           set("SIZE", s.size, g.size); set("SHIPPING LINE", up_(s.line), g.line); set("PORT", s.port, port); set("STORAGE VALIDITY", s.storage, g.storage); set("DEMURRAGE", s.demurrage, g.demurrage);
-          set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, g.broker);
-          set("CONSIGNEE", s.consignee, g.consignee); if (clean_(INCOMING_CLIENT)) set("CLIENT", s.client, up_(INCOMING_CLIENT));      // update 90
+          set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) set("CLIENT", s.client, gClient);      // update 109
+          set("CONSIGNEE", s.consignee, g.consignee);
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
@@ -17356,8 +17371,8 @@ function incomingSync_(who, force) {
         row[SHC["ADDED AT"]] = now; row[SHC["SHIPMENT ID"]] = nextId(); row[SHC["KIND"]] = "LOADED"; row[SHC["CONTAINER NO."]] = g.containerNo; row[SHC["SIZE"]] = g.size;
         row[SHC["SHIPPING LINE"]] = g.line; row[SHC["STATUS"]] = "AVAILABLE"; row[SHC["ADDED BY"]] = clean_(who) || "Incoming sheet"; row[SHC["FILE"]] = "Incoming sheet"; row[SHC["UPDATED AT"]] = now;
         row[SHC["SOURCE"]] = "INCOMING"; row[SHC["PORT"]] = port; row[SHC["STORAGE VALIDITY"]] = g.storage; row[SHC["DEMURRAGE"]] = g.demurrage; row[SHC["REMARKS"]] = g.remarks;
-        row[SHC["BROKER"]] = g.broker; row[SHC["ITEM"]] = g.item; row[SHC["WEIGHT"]] = g.weight; row[SHC["BL NO."]] = g.bl; row[SHC["OVERSTAYING"]] = g.over;
-        row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = up_(INCOMING_CLIENT);      // update 90: the OCL sheet's consignee, and OCL as the client
+        row[SHC["BROKER"]] = gBroker; row[SHC["ITEM"]] = g.item; row[SHC["WEIGHT"]] = g.weight; row[SHC["BL NO."]] = g.bl; row[SHC["OVERSTAYING"]] = g.over;
+        row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = gClient;      // update 90: the OCL sheet's consignee; update 109: the client of the code
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
         if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
@@ -17546,7 +17561,7 @@ function boardShipmentsRo_(token) {
     if (state === "OFF") return;
     if (atPort_(s) && !s.outAt && state !== "DONE") storageDue_(s).forEach(function(q) {
       due.push({ id: s.id, containerNo: s.containerNo, what: q.what, label: q.label, day: day_(q.date), days: q.days, word: dueWord_(q.days), state: state, plate: s.plate }); });
-    var base = { id: s.id, kind: s.kind, containerNo: s.containerNo, size: s.size, line: s.line, dest: s.dest, consignee: s.consignee, client: s.client,
+    var base = { id: s.id, kind: s.kind, containerNo: s.containerNo, size: s.size, line: s.line, dest: s.dest, consignee: s.consignee, client: s.client, bill: shipPayer_(s),
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
       source: s.source, port: portOf_(s.port) || s.port, storage: day_(s.storage), storageMs: ms(s.storage), storageLate: dayPassed_(s.storage), demurrage: day_(s.demurrage), demurrageLate: dayPassed_(s.demurrage), storageDays: dueDays_(s.storage), demurrageDays: dueDays_(s.demurrage),
       remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt), gatepass: gateDay_(s.gatepass),
@@ -17913,7 +17928,38 @@ function needBilling_(token) {
   if (!BILLING_ON) throw new Error("Billing is turned off (BILLING_ON in Code.gs).");
   return ctx.name;
 }
-function clientKey_(v) { return up_(v).replace(/[^A-Z0-9]/g, ""); }
+function clientKey_(v) { var k = up_(v).replace(/[^A-Z0-9]/g, ""), m = sameKeys_(); return m.hasOwnProperty(k) ? m[k] : k; }
+// Update 109: BROKER_SAME → { key of each other name: key of the first name }
+var sameKeys__ = null;
+function sameKeys_() {
+  if (sameKeys__) return sameKeys__;
+  var m = {}, k = function(v) { return up_(v).replace(/[^A-Z0-9]/g, ""); };
+  (BROKER_SAME || []).forEach(function(g) { var main = k(g && g[0]); if (main) (g || []).forEach(function(n) { var x = k(n); if (x && x !== main) m[x] = main; }); });
+  return (sameKeys__ = m);
+}
+function brokerSameName_(v) { var k = clientKey_(v), hit = ""; (BROKER_SAME || []).forEach(function(g) { if (!hit && g && g[0] && clientKey_(g[0]) === k) hit = up_(g[0]); }); return hit || up_(v); }
+// Update 109: who a container of Booking is billed to (the client of the trip on Dispatch, its rates and budget). A container of the Incoming sheet with
+// INCOMING_BROKER: its broker. The others as before: the client, else (with the movement sheet) the broker.
+function shipPayer_(x) {
+  if (!x) return "";
+  if (x.source === "INCOMING" && clean_(INCOMING_BROKER) && clean_(x.broker)) return up_(x.broker);
+  return up_(x.client) || (moveSheetOn_() ? up_(x.broker) : "");
+}
+// Update 109: the client of a row of the Incoming sheet, from its Broker/Client column (OCL's client codes) → the Masterlist client with that
+// Client Code (and the broker INCOMING_BROKER, when the Masterlist names one), else the code itself
+function incomingClientOf_(code, memo) {
+  code = up_(code); if (!code) return "";
+  memo = memo || {};
+  if (!memo.ml) {
+    memo.ml = {};
+    try { mlRead_("Client").forEach(function(o) {
+      var name = up_(mlGet_(o, [/^CLIENT NAME$/, /^NAME$/])), br = mlGet_(o, [/^BROKER CODE$/, /^BROKER$/]);
+      if (!name || (clean_(br) && clean_(INCOMING_BROKER) && clientKey_(br) !== clientKey_(INCOMING_BROKER))) return;
+      up_(mlGet_(o, [/^CLIENT CODE$/, /^CODE$/])).split(/\s*\/\s*/).forEach(function(c) { var k = clientKey_(c); if (k && !memo.ml[k]) memo.ml[k] = name; });
+    }); } catch (e) {}
+  }
+  return memo.ml[clientKey_(code)] || code;
+}
 function anyKey_(k) { return !k || k === "ALL" || k === "ANY"; }
 function akaList_(v) { return clean_(v).split(/[;,\n]+/).map(function(a) { return up_(a); }).filter(Boolean); }
 // Every row of CLIENTS
