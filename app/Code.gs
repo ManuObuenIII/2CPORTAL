@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 102;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 103;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 103, date: "Dec 22, 2026",
+    o: ["Pre-adviser: automatic emails. A shipping line that is asked by email gets the request by itself, with the photos, then a follow-up each day on the same email thread. The LCT of its answer is saved on the container. An answer that is not clear shows as To check. An Admin turns it on: Off, Test or On.",
+        "Pre-adviser: the photos of the empty are kept on the container (button Photos).",
+        "Pre-adviser: the list Websites has only the containers to request or follow up on the website of a line. Cowork can work this list. Mark a problem with To check."],
+    d: [] },
   { v: 102, date: "Dec 22, 2026",
     o: ["Radio (📻 beside the bell): turn it on, hold the big button and talk. The voice plays out loud by itself for all drivers, for one driver, or for dispatch. Nothing is recorded: a message is gone after two minutes. For the accounts that answer the Dispatch chat.",
         "New screen Driving hours (Reports): how long each driver drove and worked at stops, per day and per week, from the trip statuses. No limit is set.",
@@ -962,12 +967,24 @@ var PREADV_LCT_LOCK = true;
 var PREADV_LOCK_YARD = false;
 var PREADV_DAYS = 45;                     // containers that came out of the port, or became empty, in the last days
 var PREADV_FOLLOW_DAYS = 3;               // a request without an answer for this many days shows in red
+/* Update 103 (MANU, December 22: "Regarding the pre-advisor, I thought we discussed earlier that this will be automatically emailed", "pre-advice of the
+   shipping lines with the using the portal will be also be done by co-work").
+   PREADV_MAIL: a line asked by EMAIL gets the request by itself once its rule is met (with the photos, when it needs them), a follow-up each day on the
+   same email thread, and the LCT of its answer is saved here. An answer that is not clear waits for a person (CHECK). It still has to be turned on, on
+   the tab, by an Admin: Off, Test (all emails go to one address of 2C) or On. false = no such card, nothing is sent or read.
+   The lines with a website are worked by Cowork from the list "Websites" of the tab. */
+var PREADV_MAIL = true;
+var PREADV_MAIL_NAME = "2C Crystal Trucking";      // the sender's name, and the last line of the email
+var PREADV_MAIL_HOUR = 8;                 // the follow-ups of the day go out from this hour on
+var PREADV_MAIL_MAX = 14;                 // after this many follow-ups without an answer they stop, and a person is asked to call
+var PREADV_PHOTOS_MAX = 12;
 var PADV_LINE_SHEET = "PREADVICE LINES";
 var PADV_LINE_HEADERS = ["LINE", "OTHER NAMES", "GATE OUT", "PICTURE", "HOW", "SEND TO", "NOTE", "ACTIVE", "UPDATED AT", "UPDATED BY"];
 var PADV_HOWS = ["PORTAL", "EMAIL", "MESSAGE", "CRO"];
 var PADV_SHEET = "PRE-ADVICE";
 var PADV_HEADERS = ["PA ID", "ADDED AT", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "CLIENT", "CONSIGNEE", "BROKER", "BL NO.", "PHOTOS AT", "PHOTOS BY", "REQUESTED AT", "REQUESTED BY",
-  "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "NOTE", "CLOSED AT", "CLOSED BY"];
+  "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "NOTE", "CLOSED AT", "CLOSED BY",
+  "PHOTO LINKS", "CHECK", "CHECK AT", "MAIL THREAD", "MAIL SEEN", "MAIL STATE", "REPLY"];      // update 103
 var PAC = {}; PADV_HEADERS.forEach(function(h, i) { PAC[h] = i; });
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
@@ -11186,6 +11203,7 @@ function portalTick(e) {
   try { var lw = checkLct_(); if (lw) c += " " + lw; } catch (e) { c += " LCT check failed: " + e.message; jobProblem_("checkLct_", e); }      // update 102
   try { var uw = checkUpkeep_(); if (uw) c += " " + uw; } catch (e) { c += " Fleet upkeep check failed: " + e.message; jobProblem_("checkUpkeep_", e); }
   try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
+  try { var pm = padvMailRun_("TIMER"); if (pm) c += " " + pm; } catch (e) { c += " Pre-advice emails failed: " + e.message; jobProblem_("padvMailRun_", e); }      // update 103
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
   return a + " " + b + " " + c + " " + d + (n ? " " + n : "");
@@ -15803,7 +15821,8 @@ function padvRecs_() {
     out.push({ row: start + i, id: t("PA ID"), addedAt: d("ADDED AT"), containerNo: no, size: t("SIZE").replace(/\D/g, ""), line: up_(t("SHIPPING LINE")), client: t("CLIENT"), consignee: t("CONSIGNEE"), broker: t("BROKER"), bl: t("BL NO."),
       photosAt: d("PHOTOS AT"), photosBy: t("PHOTOS BY"), reqAt: d("REQUESTED AT"), reqBy: t("REQUESTED BY"), ref: t("REFERENCE"), follow: t("FOLLOW-UPS") ? String(v[PAC["FOLLOW-UPS"]]).split("\n").filter(clean_) : [],
       lct: d("LCT"), returnTo: t("RETURN TO"), noBook: padvYes_(v[PAC["NO BOOKING"]]), lctAt: d("LCT SAVED AT"), lctBy: t("LCT SAVED BY"),
-      bookAt: d("BOOKING AT"), bookBy: t("BOOKING BY"), bookSetAt: d("BOOKING SET AT"), note: t("NOTE"), closedAt: d("CLOSED AT"), closedBy: t("CLOSED BY") });
+      bookAt: d("BOOKING AT"), bookBy: t("BOOKING BY"), bookSetAt: d("BOOKING SET AT"), note: t("NOTE"), closedAt: d("CLOSED AT"), closedBy: t("CLOSED BY"),
+      photos: links_(v[PAC["PHOTO LINKS"]]), check: t("CHECK"), checkAt: d("CHECK AT"), thread: t("MAIL THREAD"), seen: t("MAIL SEEN").split(/\s+/).filter(Boolean), mail: t("MAIL STATE"), reply: t("REPLY") });
   });
   return out;
 }
@@ -15902,13 +15921,13 @@ function padvState_(x, now) {
 function padvLockList_() {
   if (!PREADV_ON || !PREADV_LCT_LOCK) return [];
   var now = Date.now();
-  if (!PREADV_LOCK_YARD && !padvRecs_().some(function(r) { return !r.closedAt && r.lct && r.lct.getTime() > now && !r.noBook && !r.bookAt; })) return [];      // nothing to book: the trips are not read
-  return padvItems_().filter(function(x) { return x.state === "LCT" && x.lct && (x.lctFrom === "TAB" || PREADV_LOCK_YARD) && !(x.rec && x.rec.noBook); })
+  if (!PREADV_LOCK_YARD && !padvRecs_().some(function(r) { return !r.closedAt && r.lct && r.lct.getTime() > now && !r.noBook && !r.bookAt && r.mail !== "TEST"; })) return [];      // nothing to book: the trips are not read
+  return padvItems_().filter(function(x) { return x.state === "LCT" && x.lct && (x.lctFrom === "TAB" || PREADV_LOCK_YARD) && !(x.rec && (x.rec.noBook || x.rec.mail === "TEST")); })      // update 103: the answer to a test email locks nobody
     .sort(function(a, b) { return a.lct.getTime() - b.lct.getTime(); })
     .map(function(x) { return { id: "PA-" + x.containerNo, ret: true, containerNo: x.containerNo, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl,
       lct: when_(x.lct), returnTo: x.returnTo, ref: (x.rec && x.rec.ref) || "" }; });
 }
-function padvOut_(x) {
+function padvOut_(x, m) {
   var r = x.rec || {}, c = x.cyc, now = Date.now(), last = r.reqAt ? r.follow.length ? shipDate_(r.follow[r.follow.length - 1]) : r.reqAt : null, day = function(d) { return fmt_(d, "yyyy-MM-dd"); };
   if (last && !(last instanceof Date)) last = r.reqAt;
   return { containerNo: x.containerNo, state: x.state, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl, rule: x.rule ? x.rule.line : "",
@@ -15918,6 +15937,8 @@ function padvOut_(x) {
     waitDays: r.reqAt ? daysAgo_(r.reqAt.getTime(), now) : 0,
     lct: x.lct ? when_(x.lct) : "", lctMs: x.lct ? x.lct.getTime() : 0, lctDay: x.lct ? day(x.lct) : "", lctTime: x.lct ? fmt_(x.lct, "HH:mm") : "", lctFrom: x.lctFrom, lctBy: r.lctBy || "", returnTo: x.returnTo, noBook: !!r.noBook,
     booking: x.bookText, bookDay: x.book ? day(x.book) : "", bookTime: x.book ? fmt_(x.book, "HH:mm") : "", bookBy: r.bookAt ? r.bookBy : "", note: r.note || "", rec: !!x.rec, closedBy: r.closedBy || "",
+    photos: r.photos || [], check: r.mail === "SENDING" && now - ms_(r.reqAt) > 600000 ? "The sending stopped halfway. Look in the Sent folder: if the email is there, follow up by hand; if not, press Undo and send it again." : r.check || "", checkAt: r.checkAt ? when_(r.checkAt) : "", reply: r.reply || "",
+    mail: r.mail || "", wait: m && m.mode !== "OFF" && x.state === "READY" && x.rule && x.rule.how === "EMAIL" ? padvMailWait_(x, m, false) || "NEXT" : "",
     undo: r.bookAt ? "the booking" : r.lctAt ? "the LCT" : r.follow && r.follow.length ? "the last follow-up" : r.reqAt ? "the request" : r.photosAt ? "Photos complete" : "" };
 }
 function padvCan_(ctx, what) { return ctx.perms.indexOf("preadv") > -1 || (what !== "line" && ctx.perms.indexOf("dispatch") > -1) || (what === "book" && ctx.perms.indexOf("book") > -1); }
@@ -15930,9 +15951,10 @@ function padvNeed_(token, what, locked) {
 }
 // The Pre-adviser screen: the containers and the settings of the lines
 function boardPreadvice(token) { var a = arguments; return readOnce_(function() {
-  var ctx = padvNeed_(a[0], "book"), l = padvLines_();
+  var ctx = padvNeed_(a[0], "book"), l = padvLines_(), mail = padvMail_(), act = padvCan_(ctx, "act");
   try { incomingSync_("", false); } catch (e) {}
-  return { items: padvItems_().map(padvOut_).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
+  return { items: padvItems_().map(function(x) { return padvOut_(x, mail); }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
+    photosMax: PREADV_PHOTOS_MAX, mail: PREADV_MAIL && act ? { mode: mail.mode, test: mail.test, cc: mail.cc, by: mail.by, at: mail.at ? when_(new Date(mail.at)) : "", ran: mail.ran ? when_(new Date(mail.ran)) : "", said: mail.said, box: padvMailbox_(), can: ctx.perms.indexOf("users") > -1 } : null,
     can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
     lines: l.list.map(function(r) { return { line: r.line, other: r.other, gate: r.gate, photo: r.photo, how: r.how, to: r.to, note: r.note, on: r.on, by: r.by, at: r.at ? when_(r.at) : "" }; }) };
 }); }
@@ -15964,6 +15986,7 @@ function padvFind_(no) {
 }
 /* One step of a container. p = { no, act, … }
    add { no, size, line, client }: a container typed by hand · photos · request { ref, note } · follow · lct { day, time, returnTo, ref, noBook }
+   check { note }: a person has to look at it · checked: done
    line { line }: the shipping line of a container that has none, or a wrong one · undo: the last step back · off: taken off the list · on: put back */
 function boardPreadvAct(token, p) {
   p = p || {};
@@ -15998,12 +16021,12 @@ function boardPreadvAct(token, p) {
       if (x.state === "NOTEMPTY") throw new Error(no + " is not empty yet. " + x.rule.line + " takes the request once it is.");
       if (x.state === "CRO") throw new Error(x.rule.line + " is not asked: follow the CRO and type the return place.");
       if (x.state !== "READY" && x.state !== "EXPIRED") throw new Error(no + " was already requested.");
-      f = { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": txt_(p.ref, 60), "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "" };      // asked again after an LCT that passed
+      f = { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": txt_(p.ref, 60), "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "", "CHECK": "", "CHECK AT": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": "", "REPLY": "" };      // asked again after an LCT that passed
       if (p.note !== undefined) f["NOTE"] = txt_(p.note, 200);
       log = "PRE-ADVICE REQUESTED"; msg = no + " is marked requested.";
     } else if (act === "follow") {
       if (x.state !== "REQUESTED") throw new Error(no + " has no request that waits for an answer.");
-      f = { "FOLLOW-UPS": r.follow.concat([fmt_(now, "yyyy-MM-dd HH:mm") + " · " + who]).join("\n") }; log = "PRE-ADVICE FOLLOWED UP"; msg = "Follow-up " + (r.follow.length + 1) + " of " + no + " is noted.";
+      f = { "FOLLOW-UPS": r.follow.concat([fmt_(now, "yyyy-MM-dd HH:mm") + " · " + who]).join("\n"), "CHECK": "", "CHECK AT": "" }; log = "PRE-ADVICE FOLLOWED UP"; msg = "Follow-up " + (r.follow.length + 1) + " of " + no + " is noted.";
     } else if (act === "lct") {
       var cro = !!(x.rule && x.rule.how === "CRO"), to = txt_(up_(p.returnTo), 80), lct = "";
       if (!cro || clean_(p.day) || clean_(p.time)) {
@@ -16011,7 +16034,7 @@ function boardPreadvAct(token, p) {
         if (lct.getTime() < now.getTime()) throw new Error("That LCT has already passed. Check the date and the time.");
       } else if (!to) throw new Error("Type the return place that the CRO gives.");
       var bookOff = r.bookAt && lct && r.bookAt.getTime() >= lct.getTime();
-      f = { "LCT": lct, "RETURN TO": to, "NO BOOKING": p.noBook === true ? "Yes" : "", "LCT SAVED AT": now, "LCT SAVED BY": who };
+      f = { "LCT": lct, "RETURN TO": to, "NO BOOKING": p.noBook === true ? "Yes" : "", "LCT SAVED AT": now, "LCT SAVED BY": who, "CHECK": "", "CHECK AT": "" };
       if (p.ref !== undefined) f["REFERENCE"] = txt_(p.ref, 60);
       if (bookOff) { f["BOOKING AT"] = f["BOOKING BY"] = f["BOOKING SET AT"] = ""; padvShipBook_(x, "", ""); }
       log = "LCT SAVED"; msg = lct ? "LCT of " + no + ": " + when_(lct) + (to ? " at " + to : "") + "." + (bookOff ? " Its booking was not before the new LCT, so it was taken off." : "") : no + " returns to " + to + ", as the CRO says.";
@@ -16024,15 +16047,20 @@ function boardPreadvAct(token, p) {
       if (r.bookAt) { f = { "BOOKING AT": "", "BOOKING BY": "", "BOOKING SET AT": "" }; msg = "The booking of " + no + " was taken off."; padvShipBook_(x, "", ""); }
       else if (r.lctAt) { f = { "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "" }; msg = "The LCT of " + no + " was taken off."; }
       else if (r.follow.length) { f = { "FOLLOW-UPS": r.follow.slice(0, -1).join("\n") }; msg = "The last follow-up of " + no + " was taken off."; }
-      else if (r.reqAt) { f = { "REQUESTED AT": "", "REQUESTED BY": "", "REFERENCE": "" }; msg = "The request of " + no + " was taken off."; }
+      else if (r.reqAt) { f = { "REQUESTED AT": "", "REQUESTED BY": "", "REFERENCE": "", "CHECK": "", "CHECK AT": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": r.mail ? "HOLD" : "", "REPLY": "" }; msg = "The request of " + no + " was taken off." + (r.mail ? " An email that was already sent cannot be called back." : ""); }
       else if (r.photosAt) { f = { "PHOTOS AT": "", "PHOTOS BY": "" }; msg = "The photos of " + no + " are not complete."; }
       else throw new Error("There is no step of " + no + " to undo.");
       log = "PRE-ADVICE UNDO";
+    } else if (act === "check") {      // Cowork, or a person: something on the website or in an email needs a person
+      if (!clean_(p.note)) throw new Error("Type what the problem is.");
+      f = { "CHECK": txt_(p.note, 200), "CHECK AT": now }; log = "PRE-ADVICE TO CHECK"; msg = no + " is marked for a person to check.";
+    } else if (act === "checked") {
+      f = { "CHECK": "", "CHECK AT": "" }; log = "PRE-ADVICE CHECKED"; msg = no + " is checked.";
     } else if (act === "off") { f = { "CLOSED AT": now, "CLOSED BY": who }; log = "PRE-ADVICE TAKEN OFF"; msg = no + " was taken off the list."; }
     else throw new Error("Unknown step.");
     padvSet_(sh, padvRow_(sh, x), f);
   });
-  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" ? " · " + msg : ""));
+  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" || act === "check" ? " · " + (act === "check" ? txt_(p.note, 200) : msg) : ""));
   return { ok: true, message: msg };
 }
 // The return booking also goes on the row of the empty in SHIPMENTS, so that Booking, Planner and the Dispatch form show it
@@ -16086,6 +16114,348 @@ function boardPreadvLine(token, p) {
   });
   logBoard_(ctx.name, was ? "PRE-ADVICE LINE CHANGED" : "PRE-ADVICE LINE ADDED", line + " · " + how + (p.photo ? " · photos" : "") + (p.gate ? " · at gate out" : "") + (p.on === false ? " · not used" : ""));
   return { ok: true, message: "The settings of " + line + " are saved." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 103: the pre-advice sent by itself (PREADV_MAIL)             */
+/* Lines asked by EMAIL: the portal sends the request once the rule of */
+/* the line is met, follows up each day on the same email thread and   */
+/* reads the LCT from the answer. Lines with a website: Cowork works   */
+/* the list "Websites" of the tab. Emails leave from, and answers are  */
+/* read in, the Gmail of the account that runs this script. The switch */
+/* is on the tab (Admin): OFF until it is turned on; TEST sends all to  */
+/* one address of 2C.                                                  */
+/* ------------------------------------------------------------------ */
+var PADV_MAIL_PROP = "PREADV_MAIL_SET";
+function padvMail_() {
+  var o = {};
+  try { o = JSON.parse(propGet_(PADV_MAIL_PROP) || "{}") || {}; } catch (e) {}
+  return { mode: PREADV_ON && PREADV_MAIL && (o.mode === "ON" || o.mode === "TEST") ? o.mode : "OFF", test: clean_(o.test), cc: clean_(o.cc), since: Number(o.since) || 0, by: clean_(o.by), at: Number(o.at) || 0,
+    ran: Number(propGet_("PREADV_MAIL_RAN")) || 0, said: propGet_("PREADV_MAIL_SAID") || "" };
+}
+// The Gmail that sends and reads: the account the web app and the timer run as
+function padvMailbox_() { try { return String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { return ""; } }
+function padvEmails_(v) {
+  var seen = {};
+  return (String(v || "").toLowerCase().match(/[a-z0-9][a-z0-9._%+\-]*@[a-z0-9.\-]+\.[a-z]{2,}/g) || []).filter(function(e) { if (seen[e]) return false; seen[e] = 1; return true; });
+}
+// Run once from the editor before the new version is deployed: Google asks for the permission to send and read email
+function allowPreadviceEmail(e) {
+  editorOnly_(e);
+  GmailApp.getAliases();
+  var said = "The portal can send and read the pre-advice emails with the Gmail of " + padvMailbox_() + ". Nothing was sent.";
+  Logger.log(said);
+  return said;
+}
+// Why the request of a container does not leave by itself, or "" when it may. x = an item of padvItems_; hand = a person pressed "Email the request"
+function padvMailWait_(x, m, hand) {
+  var r = x.rec || {}, rule = x.rule;
+  if (m.mode === "OFF") return "The automatic emails are off.";
+  if (!rule || rule.how !== "EMAIL") return "This line is not asked by email.";
+  if (x.state !== "READY" && !(hand && x.state === "EXPIRED")) return "It is not at the step of the request.";
+  if (!padvEmails_(rule.to).length) return "The email address of " + rule.line + " is missing in its settings.";
+  if (rule.photo && !(r.photos || []).length) return "The photos are not on the portal yet. Add them so that they go with the email.";
+  if (hand) return "";
+  if (r.check) return "A person has to look at it first.";
+  if (r.mail === "HOLD") return "Its request was taken back. Press Email the request to send it again.";
+  var met = Math.max(rule.photo ? ms_(r.photosAt) : 0, rule.gate ? 0 : x.cyc.empty || 0) || x.cyc.out || x.cyc.empty || ms_(r.addedAt);
+  if (met < m.since) return "It was ready before the automatic emails were turned on. Press Email the request if it was not asked yet.";
+  return "";
+}
+function padvMailText_(x, follow) {
+  var r = x.rec || {}, l = ["Good day,", "", follow ? "May we follow up our pre-advice request for this empty container, sent on " + when_(r.reqAt) + ":" : "May we request the pre-advice of this empty container for return:", "", "Container no.: " + x.containerNo];
+  if (x.size) l.push("Size: " + x.size + " ft");
+  l.push("Shipping line: " + (x.rule ? x.rule.line : x.line));
+  if (x.bl) l.push("BL no.: " + x.bl);
+  if (x.consignee) l.push("Consignee: " + x.consignee);
+  if (x.cyc.out) l.push("Gate out: " + fmt_(new Date(x.cyc.out), "MMMM d, yyyy"));
+  if (!follow && (r.photos || []).length) l.push("Photos: " + r.photos.length + " attached");
+  l.push("", "Please reply to this email with the LCT (date and time) and the return place.", "", "Thank you.", "", PREADV_MAIL_NAME);
+  return l.join("\n");
+}
+// Writes on the row of one return, if it is still that return and test(row as padvRecs_ gives it) agrees. → true when it was written
+function padvMailSet_(id, f, test) {
+  return withLock_(function() {
+    var r = padvRecs_().filter(function(q) { return q.id === id; })[0];
+    if (!r || r.closedAt || (test && !test(r))) return false;
+    padvSet_(ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), r.row, typeof f === "function" ? f(r) : f);
+    return true;
+  }, true);
+}
+// The photos as attachments: at most 20 MB, the limit of Gmail is 25
+function padvMailPhotos_(links) {
+  var sum = 0;
+  return links.map(function(u, i) {
+    var file = DriveApp.getFileById(fileId_(u)), b;
+    sum += file.getSize();
+    if (sum > 20 * 1024 * 1024) throw new Error("The photos are more than 20 MB together.");
+    b = file.getBlob();
+    return b;
+  });
+}
+/* Sends the request of one container. The row is marked first (SENDING) and gets its email thread after: a run that stops between the two never sends
+   it twice, it shows on the tab as one to look at. → the words of what happened */
+function padvMailRequest_(x, m, who) {
+  var to = m.mode === "TEST" ? [m.test] : padvEmails_(x.rule.to), now = new Date(), id = "";
+  if (mailQuota_() >= 0 && mailQuota_() < to.length + padvEmails_(m.cc).length) throw new Error("The email limit of Google for today is reached. It goes out tomorrow.");
+  withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), r = padvRecs_().filter(function(q) { return x.rec ? q.id === x.rec.id : q.containerNo === x.containerNo && !q.closedAt && ms_(q.addedAt) >= (x.cyc.start || 0); }).pop();
+    if (r && (r.closedAt || (r.reqAt && ms_(r.reqAt) !== ms_(x.rec && x.rec.reqAt)))) return;      // someone was faster
+    var row = r ? r.row : padvRow_(sh, x);
+    padvSet_(sh, row, { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": "", "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "", "BOOKING AT": "", "BOOKING BY": "", "BOOKING SET AT": "",
+      "CHECK": "", "CHECK AT": "", "REPLY": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": "SENDING" });
+    id = clean_(sh.getRange(row, PAC["PA ID"] + 1).getValue());
+  }, true);
+  if (!id) return "";
+  try {
+    var photos = padvMailPhotos_((x.rec && x.rec.photos) || []);
+    var msg = GmailApp.createDraft(to.join(","), (m.mode === "TEST" ? "[TEST] " : "") + "Pre-advice request · " + x.containerNo + (x.size ? " · " + x.size + " ft" : "") + (x.bl ? " · BL " + x.bl : ""), padvMailText_(x, false),
+      { name: PREADV_MAIL_NAME, cc: padvEmails_(m.cc).join(","), attachments: photos }).send();
+  } catch (e) {      // nothing left: back to the step of the request, with the reason
+    padvMailSet_(id, { "REQUESTED AT": "", "REQUESTED BY": "", "MAIL STATE": "", "CHECK": "The email was not sent: " + txt_(e && e.message || e, 160), "CHECK AT": new Date() });
+    throw e;
+  }
+  padvMailSet_(id, { "MAIL THREAD": msg.getThread().getId(), "MAIL STATE": m.mode === "TEST" ? "TEST" : "SENT" });
+  logBoard_(who, "PRE-ADVICE EMAILED", x.containerNo + " · " + to.join(", "));
+  return x.containerNo + ": the request was emailed to " + to.join(", ") + ".";
+}
+// The daily follow-up, on the same thread: replyAll of our own last message, so that it goes to the addresses it was sent to, and never only to a robot that answered
+function padvMailFollow_(x) {
+  var r = x.rec, day = fmt_(new Date(), "yyyy-MM-dd"), line = fmt_(new Date(), "yyyy-MM-dd HH:mm") + " · Email";
+  var mine = padvMailSet_(r.id, function(q) { return { "FOLLOW-UPS": q.follow.concat([line]).join("\n") }; }, function(q) { return q.reqAt && !q.lctAt && !q.check && q.thread === r.thread && padvLast_(q) < day; });
+  if (!mine) return false;
+  try {
+    var th = GmailApp.getThreadById(r.thread), ms = th ? th.getMessages().filter(function(g) { return !g.isDraft(); }) : [];
+    if (!ms.length) throw new Error("the email thread is no longer in the mailbox");
+    var me = padvMailbox_(), own = ms.filter(function(g) { return padvEmails_(g.getFrom())[0] === me; });
+    (own.length ? own : ms).pop().replyAll(padvMailText_(x, true), { name: PREADV_MAIL_NAME });
+  } catch (e) {
+    padvMailSet_(r.id, function(q) { return { "FOLLOW-UPS": q.follow.filter(function(l) { return l !== line; }).join("\n"), "CHECK": "The follow-up was not sent: " + txt_(e && e.message || e, 160), "CHECK AT": new Date() }; });
+    throw e;
+  }
+  return true;
+}
+// The day of the request or of its last follow-up, "yyyy-MM-dd"
+function padvLast_(r) { return r.follow.length ? r.follow[r.follow.length - 1].slice(0, 10) : r.reqAt ? fmt_(r.reqAt, "yyyy-MM-dd") : ""; }
+
+/* ---- reading an answer ---- */
+// What the person wrote, without the message it answers
+function padvUnquote_(body) {
+  var out = [], l = String(body || "").replace(/\r/g, "").replace(/\u00a0/g, " ").split("\n");
+  for (var i = 0; i < l.length; i++) {
+    var t = l[i].trim(), next = l.slice(i, i + 3).join(" ").trim();
+    if (/^>/.test(t)) continue;
+    if (/^On\s.{6,200}wrote:/.test(next) && /^On\s/.test(t)) break;
+    if (/^-{2,}\s*Original Message/i.test(t) || /^_{10,}$/.test(t)) break;
+    if (/^\*?From:\*?\s/i.test(t) && /\n\s*\*?(Sent|Date|To|Subject):/i.test(l.slice(i, i + 5).join("\n"))) break;
+    out.push(l[i]);
+  }
+  return out.join("\n").trim();
+}
+var PADV_LCT_WORDS = /\bL\.?C\.?T\b|\b(LATEST|LAST)\s+(CONTAINER|CARGO|RETURN|DAY|DATE)|\bRETURN\S*\s+(ON\s+OR\s+)?(BEFORE|BY|UNTIL)|\bVALID(ITY)?\b|\bDEADLINE|\bCUT\s*-?\s*OFF|\bEXPIR|\bNOT\s+LATER\s+THAN|\bON\s+OR\s+BEFORE|\bUNTIL\b/;
+var PADV_NO_WORDS = /REJECT|DISAPPROV|DECLIN|DENIED|CANCEL|ON\s+HOLD|\bNOT\s+(YET\s+)?(BEEN\s+)?(APPROVED|ACCEPT|AVAILABLE|ALLOWED|VALID)|\bNO\s+(MORE\s+)?(QUOTA|SLOT|SPACE|ALLOCATION|LCT)|FULLY\s+(BOOKED|UTILI)|RE-?SUBMIT|RE-?SEND|INCOMPLETE|BLUR|LACKING|TENTATIVE|SUBJECT\s+TO\s+(CHANGE|APPROVAL|CONFIRM)|UNABLE|CANNOT|CAN\s*'?T\b|PENDING|DIVERT/;
+var PADV_MON = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+/* Every date with its time in a text (capital letters, one line). now = ms. → [{ at (where it stands), end, ms (0 = not usable), why }]
+   A day such as 12/08 counts only when one way of reading it falls in the next 60 days; a time such as 5:00 with no AM or PM is not guessed. */
+function padvDates_(T, now) {
+  var hits = [], add = function(m, y, mo, d) { hits.push({ at: m.index, end: m.index + m[0].length, y: y, mo: mo, d: d }); }, m;
+  var YR = "(?:[\\s\\-\\/.,]*(20\\d{2}|\\d{2})(?!\\d|\\s*[:.]\\s*\\d|\\s*H|\\s*[AP]\\.?M))?", MN = "(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*";
+  var free = function(m) { return !hits.some(function(h) { return m.index < h.end && m.index + m[0].length > h.at; }); };
+  var each = function(re, fn) { while ((m = re.exec(T))) if (free(m)) fn(m); };
+  each(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/g, function(m) { add(m, +m[1], [+m[2]], [+m[3]]); });
+  each(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d{2}|\d{2})(?!\d)/g, function(m) { add(m, +m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1] === +m[2] ? [+m[1]] : [+m[1], +m[2]], +m[1] === +m[2] ? [+m[2]] : [+m[2], +m[1]]); });
+  each(new RegExp("\\b(\\d{1,2})(?:ST|ND|RD|TH)?[\\s\\-\\/.]*" + MN + "\\b" + YR, "g"), function(m) { add(m, m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0, [PADV_MON.indexOf(m[2]) + 1], [+m[1]]); });
+  each(new RegExp("\\b" + MN + "\\.?[\\s\\-\\/]*(\\d{1,2})(?!\\d|\\s*:)(?:ST|ND|RD|TH)?" + YR, "g"), function(m) { add(m, m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0, [PADV_MON.indexOf(m[1]) + 1], [+m[2]]); });
+  hits.sort(function(a, b) { return a.at - b.at; });
+  var times = function(s) {
+    var out = [], put = function(h, mi) { var k = h * 60 + mi; if (out.indexOf(k) < 0) out.push(k); }, bad = false;
+    s.replace(/\b12\s*MN\b|MIDNIGHT|\b24[:.]?00/g, function() { bad = true; return " "; })
+      .replace(/\b12(?:[:.]00)?\s*(?:NN|NOON)\b|\bNOON\b/g, function() { put(12, 0); return " "; })
+      .replace(/\b(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*([AP])\.?\s?M\b\.?/g, function(z, h, mi, ap) { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) bad = true; else put(h % 12 + (ap === "P" ? 12 : 0), mi); return " "; })
+      .replace(/\b(\d{2})[:.]?(\d{2})\s*H(?:RS?|OURS?)?\b/g, function(z, h, mi) { if (+h > 23 || +mi > 59) bad = true; else put(+h, +mi); return " "; })
+      .replace(/\b(\d{1,2}):(\d{2})(:\d{2})?\b/g, function(z, h, mi, sec) { if (+h > 23 || +mi > 59 || (+h >= 1 && +h <= 12 && h.charAt(0) !== "0" && !sec)) bad = true; else put(+h, +mi); return " "; });
+    return { list: out, bad: bad };
+  };
+  return hits.map(function(h, i) {
+    var o = { at: h.at, end: h.end, ms: 0, why: "" }, days = [];
+    h.mo.forEach(function(mo, k) {
+      (h.y ? [h.y] : [new Date(now).getFullYear(), new Date(now).getFullYear() + 1]).forEach(function(y) {
+        var d = new Date(y, mo - 1, h.d[k]);
+        if (mo < 1 || mo > 12 || d.getMonth() !== mo - 1 || d.getDate() !== h.d[k]) return;
+        if (d.getTime() > now - 86400000 && d.getTime() < now + 60 * 86400000) days.push(d);
+      });
+    });
+    if (days.length !== 1) { o.why = days.length ? "the day can be read in two ways" : "the day is not in the next 60 days"; return o; }
+    var after = T.slice(h.end, Math.min(h.end + 40, i + 1 < hits.length ? hits[i + 1].at : T.length)), t = times(after);
+    if (!t.list.length && !t.bad) t = times(T.slice(Math.max(i ? hits[i - 1].end : 0, h.at - 16), h.at));
+    if (t.bad || t.list.length !== 1) { o.why = !t.list.length && !t.bad ? "it has no time" : "the time is not clear"; o.day = days[0].getTime(); return o; }
+    o.ms = days[0].getTime() + t.list[0] * 60000;
+    if (o.ms <= now) { o.ms = 0; o.why = "the LCT has already passed"; }
+    return o;
+  });
+}
+/* The LCT in the answer of a line. → { ok, lct (Date), returnTo, ref } or { ok: false, why }. Only one clear answer counts: anything else is for a person. */
+function padvReadLct_(text, no, now) {
+  var raw = padvUnquote_(text), T = up_(raw.replace(/\s*\n\s*/g, " | ")).replace(/\s+/g, " "), out = { ok: false, why: "", lct: null, returnTo: "", ref: "", lctWord: PADV_LCT_WORDS.test(T) };
+  if (!T) { out.why = "The answer has no text."; return out; }
+  var w = T.match(PADV_NO_WORDS);
+  if (w) { out.why = "The answer may not be an approval (\"" + w[0].toLowerCase() + "\")."; return out; }
+  var others = (T.match(/\b[A-Z]{4}\s?\d{6}[\s\-]?\d\b/g) || []).map(normKey_).filter(function(k) { return k !== no; }), S = T;
+  if (others.length) S = up_(raw.split("\n").filter(function(l) { return normKey_(l).indexOf(no) > -1; }).join(" | ")).replace(/\s+/g, " ");      // more than one container: only the line of ours
+  var ds = padvDates_(S, now), last = 0;
+  ds.forEach(function(d) { d.key = PADV_LCT_WORDS.test(S.slice(Math.max(last, d.at - 60), d.at)); last = d.end; });
+  var use = ds.filter(function(d) { return d.key; });
+  if (!use.length && out.lctWord) use = ds;
+  if (!use.length) { out.why = ds.length ? "The answer has a date, but does not say that it is the LCT." : others.length ? "The answer is about more than one container." : "No LCT in the answer."; return out; }
+  var bad = use.filter(function(d) { return !d.ms; })[0], vals = use.map(function(d) { return d.ms; }).filter(function(v, i, a) { return v && a.indexOf(v) === i; });
+  if (bad) { out.why = "The LCT is not clear: " + bad.why + "."; return out; }
+  if (ds.some(function(d) { return d.ms && d.ms !== vals[0]; })) vals.push(0);      // another day and time beside it
+  if (vals.length !== 1) { out.why = "The answer gives more than one LCT."; return out; }
+  out.ok = true; out.lct = new Date(vals[0]);
+  raw.split("\n").some(function(l) {
+    var p = l.match(/(?:RETURN(?:ED)?\s*(?:TO|AT|DEPOT|PLACE|LOCATION|YARD|CY|TERMINAL)|(?:EMPTY\s+|ASSIGNED\s+)?DEPOT|PLACE\s+OF\s+RETURN|DROP\s*-?\s*OFF(?:\s+(?:AT|POINT|LOCATION))?|TERMINAL|\bCY)\s*[:\-=]\s*(\S.*)$/i) || l.match(/\bRETURN(?:ED)?(?:\s+(?:IT|THE\s+(?:UNIT|CONTAINER|EMPTY)|EMPTY))?\s+(?:TO|AT)\s+(\S.*)$/i);
+    if (p) out.returnTo = up_(p[1]).split(/[;,|]|\.(?:\s|$)|\s+(?:ON|BEFORE|BY|UNTIL|NOT LATER|WITH|LCT)\b/)[0].trim().slice(0, 60);
+    return !!out.returnTo;
+  });
+  var rf = T.match(/\b(?:REF(?:ERENCE)?|PRE\s?-?ADVI[CS]E|APPROVAL|CONTROL|TICKET|CONFIRMATION)\s*(?:NO|NUMBER|#)?\s*\.?\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{3,29})\b/);
+  if (rf && /\d/.test(rf[1]) && normKey_(rf[1]) !== no) out.ref = rf[1];
+  return out;
+}
+// Is it an email of the line? The same address, or the same company behind the @ (not for free mail such as yahoo.com)
+function padvFromLine_(from, to) {
+  var f = padvEmails_(from)[0] || "", dom = f.split("@")[1] || "";
+  return !!f && to.some(function(t) { return t === f || (t.split("@")[1] === dom && !/^(gmail|yahoo|hotmail|outlook|live|icloud|ymail)\./.test(dom)); });
+}
+// The new emails about one container: what they say goes on its row. msgs = GmailMessage[] in order. → "LCT", "CHECK" or ""
+function padvMailTake_(x, msgs, m) {
+  var r = x.rec, me = padvMailbox_(), cc = padvEmails_(m.cc), to = r.mail === "TEST" ? [m.test] : padvEmails_(x.rule ? x.rule.to : ""), did = "";
+  msgs.forEach(function(g) {
+    var gid = g.getId();
+    if (r.seen.indexOf(gid) > -1 || g.isDraft()) return;
+    r.seen.push(gid);
+    var from = g.getFrom(), adr = padvEmails_(from)[0] || "", f = { "MAIL SEEN": r.seen.slice(-40).join("\n") }, now = Date.now();
+    if (adr === me || cc.indexOf(adr) > -1) { padvMailSet_(r.id, f); return; }
+    var body = g.getPlainBody(), a = padvReadLct_(body, x.containerNo, now), words = txt_(padvUnquote_(body), 400), auto = "", att = 0;
+    try { auto = clean_(g.getHeader("Auto-Submitted")); } catch (e) {}
+    try { att = g.getAttachments({ includeInlineImages: false }).length; } catch (e) {}
+    if (!a.lctWord && !padvDates_(up_(words), now).length && ((auto && !/^no$/i.test(auto)) || /AUTOMATIC REPLY|AUTO-?REPLY|OUT OF (THE )?OFFICE/.test(up_(g.getSubject() + " " + words)))) { padvMailSet_(r.id, f); return; }      // "we received your email": not an answer
+    var sure = a.ok && padvFromLine_(from, to), why = "";
+    if (r.lctAt) {      // it has its LCT already
+      if (a.ok && r.lct && a.lct.getTime() === r.lct.getTime()) { padvMailSet_(r.id, f); return; }
+      why = a.ok ? "A later email gives another LCT: " + when_(a.lct) + "." : "The line wrote again after the LCT.";
+    } else if (sure) {
+      Object.assign(f, { "LCT": a.lct, "RETURN TO": txt_(a.returnTo, 80), "NO BOOKING": "", "LCT SAVED AT": new Date(), "LCT SAVED BY": "Email of the line", "CHECK": a.returnTo ? "" : "The LCT was read, but the email does not say the return place.", "CHECK AT": a.returnTo ? "" : new Date(), "REPLY": words });
+      if (a.ref) f["REFERENCE"] = txt_(a.ref, 60);
+      if (padvMailSet_(r.id, f, function(q) { return q.reqAt && !q.lctAt; })) { r.lct = a.lct; r.lctAt = f["LCT SAVED AT"]; did = "LCT"; logBoard_("Email", "LCT SAVED", x.containerNo + " · " + when_(a.lct) + (a.returnTo ? " at " + a.returnTo : "") + " · read from the email of " + adr); return; }
+      why = "An email gives an LCT: " + when_(a.lct) + ".";
+    } else why = a.ok ? "The LCT comes from an address that is not in the settings of the line (" + adr + ")." : a.why + (att ? " The email has an attachment." : "");
+    Object.assign(f, { "CHECK": txt_(why, 200), "CHECK AT": new Date(), "REPLY": txt_(adr + ": " + words, 460) });
+    padvMailSet_(r.id, f); r.check = why; did = did || "CHECK";
+  });
+  return did;
+}
+/* One round, by the timer (every 30 minutes) or the button Check now: the answers first, then the requests, then the follow-ups of the day. */
+function padvMailRun_(source) {
+  var m = padvMail_(), t0 = Date.now(), n = { lct: 0, check: 0, sent: 0, follow: 0, err: 0 }, late = function() { return Date.now() - t0 > 150000; };
+  if (m.mode === "OFF") return "";
+  if (!padvMailbox_()) throw new Error("The mailbox is not known. Run allowPreadviceEmail in the editor.");
+  var now = Date.now(), my = m.mode === "TEST" ? "TEST" : "SENT", items = readOnce_(padvItems_), err = function(e, x) { n.err++; jobProblem_("padvMailRun_", new Error(x.containerNo + ": " + (e && e.message || e))); };
+  var open = items.filter(function(x) { return x.rec && x.rec.mail === my && x.rec.thread && (x.state === "REQUESTED" || x.state === "LCT" || x.state === "BOOKED"); });
+  // answers that came as a new email instead of a reply: from the addresses of the lines, with the container number in it
+  var loose = {}, from = {};
+  open.forEach(function(x) { if (x.state === "REQUESTED") (my === "TEST" ? [m.test] : padvEmails_(x.rule ? x.rule.to : "")).forEach(function(a) { from[a] = 1; }); });
+  if (Object.keys(from).length) try {
+    var known = {}; open.forEach(function(x) { known[x.rec.thread] = 1; });
+    GmailApp.search("in:anywhere newer_than:4d from:(" + Object.keys(from).join(" OR ") + ")", 0, 40).forEach(function(th) {
+      if (known[th.getId()] || late()) return;
+      th.getMessages().forEach(function(g) {
+        var k = normKey_(g.getSubject() + " " + padvUnquote_(g.getPlainBody()));
+        open.forEach(function(x) { if (x.state === "REQUESTED" && k.indexOf(x.containerNo) > -1 && g.getDate().getTime() > ms_(x.rec.reqAt)) (loose[x.containerNo] = loose[x.containerNo] || []).push(g); });
+      });
+    });
+  } catch (e) { n.err++; jobProblem_("padvMailRun_", e); }
+  open.forEach(function(x) {
+    if (late()) return;
+    try {
+      var th = GmailApp.getThreadById(x.rec.thread), did = padvMailTake_(x, (th ? th.getMessages() : []).concat(loose[x.containerNo] || []), m);
+      if (did === "LCT") n.lct++; else if (did) n.check++;
+    } catch (e) { err(e, x); }
+  });
+  items.forEach(function(x) {
+    if (late() || n.sent >= 20 || mailQuota_() === 0 || x.state !== "READY" || padvMailWait_(x, m, false)) return;
+    try { if (padvMailRequest_(x, m, "Email")) n.sent++; } catch (e) { err(e, x); }
+  });
+  if (Number(fmt_(new Date(now), "HH")) >= PREADV_MAIL_HOUR) open.forEach(function(x) {
+    var r = x.rec;
+    if (late() || mailQuota_() === 0 || x.state !== "REQUESTED" || r.lctAt || r.check || padvLast_(r) >= fmt_(new Date(now), "yyyy-MM-dd")) return;
+    if (r.follow.length >= PREADV_MAIL_MAX) { padvMailSet_(r.id, { "CHECK": "No answer after " + r.follow.length + " follow-ups. Call the line.", "CHECK AT": new Date() }); n.check++; return; }
+    try { if (padvMailFollow_(x)) n.follow++; } catch (e) { err(e, x); }
+  });
+  var said = [[n.sent, "requested"], [n.follow, "followed up"], [n.lct, "LCT read"], [n.check, "to check"], [n.err, "failed"]].filter(function(p) { return p[0]; }).map(function(p) { return p[0] + " " + p[1]; }).join(", ") || "nothing new";
+  propSet_("PREADV_MAIL_RAN", String(Date.now())); propSet_("PREADV_MAIL_SAID", said);
+  if (said !== "nothing new") liveBump_("o");
+  return "Pre-advice emails: " + said + ".";
+}
+// The test requests are forgotten when the test ends: no line was asked
+function padvMailEndTest_(from) {
+  return withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), n = 0;
+    padvRecs_().forEach(function(r) {
+      if (r.mail !== "TEST" && !(r.mail === "SENDING" && ms_(r.reqAt) >= from)) return;
+      var f = {};
+      ["REQUESTED AT", "REQUESTED BY", "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "CHECK", "CHECK AT", "REPLY", "MAIL THREAD", "MAIL SEEN", "MAIL STATE"].forEach(function(h) { f[h] = ""; });
+      padvSet_(sh, r.row, f); n++;
+    });
+    return n;
+  });
+}
+/* p.do: "set" { mode, test, cc } (Admin) · "run" (Check now) · "send" { no } (Email the request, by hand) */
+function boardPreadvMail(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), m = padvMail_(), what = clean_(p.do);
+  if (!PREADV_MAIL) throw new Error("The automatic emails are turned off (PREADV_MAIL in Code.gs).");
+  if (what === "set") {
+    if (ctx.perms.indexOf("users") < 0) throw new Error("Only an Admin turns the automatic emails on or off.");
+    var mode = ["OFF", "TEST", "ON"].indexOf(p.mode) > -1 ? p.mode : "", test = padvEmails_(p.test)[0] || "", cc = padvEmails_(p.cc), me = padvMailbox_(), n = 0;
+    if (!mode) throw new Error("Choose Off, Test or On.");
+    if (mode === "TEST" && !test) throw new Error("Type the email address that gets the test emails.");
+    if (test && test === me) throw new Error("Use another address for the test: " + me + " is the one that sends.");
+    if (mode !== "OFF") try { GmailApp.getAliases(); } catch (e) { throw new Error("The portal has no permission for Gmail yet. Run allowPreadviceEmail in the Apps Script editor and allow it, then try again."); }
+    if (m.mode === "TEST" && mode !== "TEST") n = padvMailEndTest_(m.at);
+    propSet_(PADV_MAIL_PROP, JSON.stringify({ mode: mode, test: test, cc: cc.join(", "), since: m.mode === "OFF" || !m.since ? Date.now() : m.since, by: ctx.name, at: Date.now() }));
+    logBoard_(ctx.name, "PRE-ADVICE EMAILS " + mode, (mode === "TEST" ? "to " + test : "") + (cc.length ? " copy to " + cc.join(", ") : "")); liveBump_("o");
+    return { ok: true, message: (mode === "OFF" ? "The automatic emails are off." : mode === "TEST" ? "Test: every email goes to " + test + ", none to a shipping line." : "The automatic emails are on.") + (n ? " " + n + " test request" + (n === 1 ? " was" : "s were") + " taken off." : "") };
+  }
+  if (m.mode === "OFF") throw new Error("The automatic emails are off.");
+  if (what === "run") return { ok: true, message: padvMailRun_("NOW") };
+  if (what === "send") {
+    var x = readOnce_(function() { return padvFind_(p.no); }), why = padvMailWait_(x, m, true);
+    if (why) throw new Error(why);
+    var said = padvMailRequest_(x, m, ctx.name); liveBump_("o");
+    return { ok: true, message: said || x.containerNo + " was already requested." };
+  }
+  throw new Error("Unknown step.");
+}
+/* The photos of an empty, kept on its row: they go with the email, and Cowork takes them for the website of the line.
+   p = { no, photo: dataURL } adds one, { no, del: link } takes one off. */
+function boardPreadvPhoto(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), no = normKey_(p.no), x = readOnce_(function() { return padvFind_(no); }), url = "", list = [];
+  if (x.state === "OFF" || x.state === "RETURNED") throw new Error(no + " is finished.");
+  if (!p.del) {
+    if (!/^data:image\/(jpeg|png);base64,/.test(String(p.photo || ""))) throw new Error("Choose a photo.");
+    if (((x.rec && x.rec.photos) || []).length >= PREADV_PHOTOS_MAX) throw new Error("Up to " + PREADV_PHOTOS_MAX + " photos.");
+    url = saveImage_({ data: p.photo }, "PREADVICE_" + no + "_" + (((x.rec && x.rec.photos) || []).length + 1), true);
+  }
+  withLock_(function() {
+    x = padvFind_(no);
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12");
+    list = ((x.rec && x.rec.photos) || []).filter(function(u) { return u !== p.del; });
+    if (url) list.push(url);
+    padvSet_(sh, padvRow_(sh, x), { "PHOTO LINKS": list.join("\n") });
+  });
+  logBoard_(ctx.name, url ? "PRE-ADVICE PHOTO ADDED" : "PRE-ADVICE PHOTO REMOVED", no + " · " + list.length);
+  return { ok: true, photos: list, message: list.length + " photo" + (list.length === 1 ? "" : "s") + " of " + no };
 }
 
 // A cell that holds a set amount → the amount; an empty cell, or one from a tab of the version before → "" (not set)
