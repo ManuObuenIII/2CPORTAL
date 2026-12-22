@@ -702,6 +702,10 @@
     .nav-main b { display:block; font-size:22px; color:#0f7b3e; }
     .nav-main span { display:block; font-size:14px; color:#475569; }
     .nav-dest { display:block; margin-top:6px; text-align:center; font-size:13px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* update 103: which route the map follows (the 2C truck route, or a car route with a warning) */
+    .nav-kind { display:block; margin-top:4px; text-align:center; font-size:12px; font-weight:800; color:#15803d; }
+    .nav-kind.car { color:#b45309; }
+    .nav-warn.bad { background:#fef2f2; color:#b91c1c; }
     .nav-arrive { position:absolute; z-index:600; left:16px; right:16px; top:calc(110px + env(safe-area-inset-top)); padding:16px; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; }
     .nav-arrive b { display:block; font-size:18px; margin-bottom:4px; } .nav-arrive span { display:block; color:#475569; margin-bottom:10px; }
     .nav-truck { width:64px; height:64px; display:grid; place-items:center; }
@@ -4737,6 +4741,11 @@ $("userChip").onclick = function(e) { if (e.target && e.target.id === "userIdBtn
 // map that follows the truck by GPS: the road from the free OSRM router, distance left, ETA, speed, the next turn, dark at night). MANU 2026-12-22:
 // "remove option to use Google Maps": no button opens the Google Maps app any more. The point of the place comes from driverPlaceMap (DESTINATIONS map link, else Google's search of the address).
 var DMAP = {};
+// Update 103: the trailer route the 2C Truck Rate Calculator saved with the client's proposal (driverTruckRoute), kept 10 minutes on the phone
+var TRL = {};
+var NAV_TRUCK_KPH = 35;          // the time of a truck route: a loaded tractor in traffic, on average
+var NAV_OFF_M = 150;             // this far from the truck route, the map says to go back to it (it never plans a car road instead)
+var NAV_TRUCK_FAR_M = 6000;      // a truck this far from the whole route when the map opens starts somewhere else (Tala, the garage): car route then
 var NAV_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
 var NAV_TRUCK_SLOWER = 1.25;      // a loaded tractor is slower than the car time of the router
 function dirUrlByName(name) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(String(name || "") + ", Philippines"); }
@@ -4952,11 +4961,12 @@ async function navOpen(m) {
     '<div class="nav-arrive" id="navArrive" hidden><b>🏁 Nakarating na kayo!</b><span>Huwag kalimutang i-update ang inyong status.</span><button type="button" class="btn" id="navArriveOk">OK, isara ang mapa</button></div>' +
     '<div class="nav-hud"><div class="nav-float"><div class="nav-speed"><b id="navSpd">0</b><small>km/h</small></div><button type="button" class="nav-recenter" id="navFollow" hidden>➤ Re-center</button></div>' +
     '<div class="nav-row"><button type="button" class="nav-x" id="navX" aria-label="Isara ang mapa">✕</button><div class="nav-main"><b id="navLeft">—</b><span id="navEta">Hinahanap ang GPS…</span></div></div>' +
-    '<span class="nav-dest">📍 ' + esc(m.name) + '</span></div>';
+    '<span class="nav-dest">📍 ' + esc(m.name) + '</span><span class="nav-kind" id="navKind">' + (app.init && app.init.truckRoute ? 'Hinahanap ang truck route ng 2C…' : '') + '</span></div>';
   document.body.appendChild(root);
   document.body.classList.add("nav-on");
   document.body.classList.toggle("nav-night", navNight());
-  var N = NAV = { m: m, root: root, dest: [m.lat, m.lon], follow: true, route: null, routeAt: 0, routeBusy: false, last: null, hd: 0, arrived: false, watch: null, lock: null, zoomed: false };
+  var N = NAV = { m: m, root: root, dest: [m.lat, m.lon], follow: true, route: null, routeAt: 0, routeBusy: false, last: null, hd: 0, arrived: false, watch: null, lock: null, zoomed: false,
+    waitTruck: !!(app.init && app.init.truckRoute), fixed: false, car: false, prog: null, offN: 0 };      // update 103: the truck route is asked first
   root.querySelector("#navX").onclick = navClose;
   root.querySelector("#navArriveOk").onclick = navClose;
   root.querySelector("#navFollow").onclick = function() { N.follow = true; this.hidden = true; if (N.last) N.map.setView(N.last, Math.max(N.map.getZoom(), 16)); };
@@ -4970,6 +4980,7 @@ async function navOpen(m) {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(N.map);
   N.destMk = L.marker(N.dest, { icon: L.divIcon({ className: "", html: '<div class="nav-pin">📍</div>', iconSize: [34, 34], iconAnchor: [17, 32] }), keyboard: false }).addTo(N.map);
   N.map.on("dragstart", function() { N.follow = false; root.querySelector("#navFollow").hidden = false; });
+  navTruckLine(N, m);      // update 103
   if (gpsFresh(120000)) navFix(N, { lat: app.pos.lat, lon: app.pos.lon, acc: app.pos.acc, spd: null, hd: null, at: app.pos.at });
   N.watch = navigator.geolocation.watchPosition(function(p) {
     gpsGot(p);
@@ -5023,8 +5034,16 @@ function navFix(N, f) {
   else { N.truck.setLatLng(here); N.truck.setIcon(icon); }
   if (!N.zoomed) { N.zoomed = true; N.map.fitBounds(L.latLngBounds([here, N.dest]), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] }); setTimeout(function() { if (NAV === N && N.follow && N.last) N.map.setView(N.last, 16); }, 2500); }
   else if (N.follow) N.map.setView(here, Math.max(N.map.getZoom(), 15), { animate: true });
-  var off = N.route ? navNearest(N.route, here) : null;
-  if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
+  var off;
+  if (N.fixed && !N.startOk) {      // update 103: the saved route starts at Manila Port; a truck far from all of it (Tala, the garage) gets the car route
+    var o0 = navProject(N, here);
+    if (o0.d > NAV_TRUCK_FAR_M) navDropTruckLine(N); else N.startOk = true;
+  }
+  if (N.fixed) { off = navProject(N, here); navOffCheck(N, here, off); }      // update 103: the truck route is followed as it is, never planned again
+  else {
+    off = N.route ? navNearest(N.route, here) : null;
+    if (!N.waitTruck && (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000)) navRoute(N, here);
+  }
   navHud(N, here, off);
   if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; navArriveShow(N); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
 }
@@ -5052,7 +5071,9 @@ function navRoute(N, from) {
     if (N.line) { N.map.removeLayer(N.line); N.map.removeLayer(N.lineCase); }
     N.lineCase = L.polyline(pts, { color: "#0b57d0", weight: 10, opacity: .9 }).addTo(N.map);
     N.line = L.polyline(pts, { color: "#4c8df6", weight: 6, opacity: 1 }).addTo(N.map);
-    $("navWarn").hidden = true;
+    var hits = navBanHits(steps);      // update 103: a car route over EDSA, the Skyway, NAIAX or a road banned now is said plainly
+    if (hits.length) navWarnShow(N, "⛔ Car route ito at dumadaan sa " + hits.join(", ") + ": bawal sa trailer. Huwag sundin ang bahaging iyon; tanungin ang dispatcher.", 0, true);
+    else if (!N.carWarnUntil || Date.now() > N.carWarnUntil) $("navWarn").hidden = true;
     if (N.last) navHud(N, N.last, navNearest(N.route, N.last));
   }).catch(function() {
     if (NAV === N && !N.route) navStraight(N, from);
@@ -5068,7 +5089,7 @@ function navHud(N, here, off) {
   var left, secs;
   if (N.route && off) {
     left = Math.max(0, N.route.len - off.along) + off.d;
-    secs = N.route.secs * (N.route.len ? left / N.route.len : 1) * NAV_TRUCK_SLOWER;
+    secs = N.route.secs * (N.route.len ? left / N.route.len : 1) * (N.route.truck ? 1 : NAV_TRUCK_SLOWER);
     var next = null;
     for (var i = 0; i < N.route.steps.length; i++) { var s = N.route.steps[i]; if (s.at > off.along + 15 && (s.maneuver.type !== "depart")) { next = s; break; } }
     if (next) { var t = navTurn(next); $("ntIc").textContent = t.ic; $("ntDist").textContent = navKm(next.at - off.along); $("ntRoad").textContent = t.t; }
@@ -5080,6 +5101,135 @@ function navHud(N, here, off) {
   var eta = new Date(Date.now() + secs * 1000).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
   $("navLeft").textContent = navMins(secs);
   $("navEta").textContent = navKm(left) + " · darating mga " + eta;
+}
+
+/* ---- Update 103 (MANU: "their Google Maps or Waze don't have the routes for trucks … I want it to be truck friendly", "Still don't include EDSA,
+   since our trucks are trailer trucks"): the navigation follows the trailer route of the 2C Truck Rate Calculator, the one it checked and saved
+   with the client's proposal (truck roads of its route sheets, never EDSA, the Skyway or NAIAX). The line is drawn as it is and never planned again:
+   off it, the map says to go back to it. A place without a saved route uses the car router as before, and the map says it is a car route. ---- */
+function navTruckLine(N, m) {
+  if (!N.waitTruck) return;
+  if (!navigator.onLine) { navNoTruckLine(N, null); return; }
+  var k = placeKey(m.name), c = TRL[k];
+  var got = c && Date.now() - (c._at || 0) < 600000 ? Promise.resolve(c)
+    : call("driverTruckRoute", app.token, { name: m.name, lat: m.lat, lon: m.lon }).then(function(r) { if (r) { r._at = Date.now(); TRL[k] = r; } return r; });
+  got.then(function(r) {
+    if (NAV !== N) return;
+    if (r && r.ok && r.pts && r.pts.length > 1) navUseTruckLine(N, r); else navNoTruckLine(N, r);
+  }).catch(function() { if (NAV === N) navNoTruckLine(N, null); });
+}
+// The roads that are banned right now (the TRUCK BAN tab), as short names: "EDSA (buong EDSA)" → "EDSA (buong EDSA)"
+function navBansNow() {
+  return ((app.bans && app.bans.bans) || []).filter(function(b) { return banActive(b); }).map(function(b) { return b.road; });
+}
+// Text on the orange (or red) bar under the turn; ms = 0 keeps it until the next message
+function navWarnShow(N, text, ms, bad) {
+  var w = N.root.querySelector("#navWarn"); if (!w) return;
+  w.textContent = text; w.hidden = false; w.classList.toggle("bad", !!bad);
+  clearTimeout(N.warnT);
+  if (ms) N.warnT = setTimeout(function() { if (NAV === N && !N.offShown) w.hidden = true; }, ms);
+}
+function navUseTruckLine(N, r) {
+  N.waitTruck = false; N.fixed = true;
+  var pts = r.pts.map(function(q) { return [Number(q[0]), Number(q[1])]; }), cum = [0];
+  for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + navMeters(pts[i - 1], pts[i]));
+  var lineLen = cum[cum.length - 1], gap = navMeters(pts[pts.length - 1], N.dest), len = lineLen + (gap > 30 ? gap : 0);
+  N.route = { pts: pts, cum: cum, len: len, lineLen: lineLen, secs: len / (NAV_TRUCK_KPH / 3.6), steps: navTurnsOf(pts, cum, len), truck: true };
+  if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); }
+  N.lineCase = L.polyline(pts, { color: "#14532d", weight: 10, opacity: .9 }).addTo(N.map);
+  N.line = L.polyline(pts, { color: "#22c55e", weight: 6, opacity: 1 }).addTo(N.map);
+  if (gap > 30) N.endLine = L.polyline([pts[pts.length - 1], N.dest], { color: "#22c55e", weight: 5, dashArray: "6 9" }).addTo(N.map);      // the last metres to the pin
+  var kind = N.root.querySelector("#navKind");
+  if (kind) { kind.className = "nav-kind"; kind.textContent = "🚛 Truck route ng 2C" + (r.via ? " · " + r.via : ""); }
+  var bans = navBansNow();
+  navWarnShow(N, "🚛 Sundin ang berdeng linya: truck route ng 2C, walang EDSA." + (bans.length ? " ⛔ Bawal ngayon: " + bans.join(" · ") + "." : ""), 15000, false);
+  if (N.last) navFix(N, { lat: N.last[0], lon: N.last[1], acc: 0, spd: null, hd: null, at: N.lastAt || Date.now() });
+}
+// The truck is far from the whole saved route (it starts at Manila Port): the car route, and the map says why
+function navDropTruckLine(N) {
+  N.fixed = false; N.startOk = false; N.route = null; N.prog = null;
+  ["line", "lineCase", "endLine", "backLine"].forEach(function(k) { if (N[k]) { try { N.map.removeLayer(N[k]); } catch (e) {} N[k] = null; } });
+  N.car = true; N.carWarnUntil = Date.now() + 15000;
+  var kind = N.root.querySelector("#navKind");
+  if (kind) { kind.className = "nav-kind car"; kind.textContent = "⚠ Car route lang: sundin ang truck ban, walang EDSA"; }
+  navWarnShow(N, "⚠ Ang truck route ng 2C ay mula sa Manila Port, at malayo pa kayo roon. Car route muna: huwag dumaan sa EDSA, Skyway at NAIAX.", 15000, false);
+}
+function navNoTruckLine(N, r) {
+  N.waitTruck = false; N.car = true;
+  var why = !r ? "Hindi makuha ang truck route ngayon (walang signal?)." : r.why === "client" ? "Hindi kliyente ng 2C Calculator ang lugar na ito."
+    : r.why === "proposal" ? "Walang naka-save na proposal ng " + r.client + " sa 2C Calculator." : r.why === "far" ? "Walang naka-save na truck route ng " + r.client + " papunta sa pin na ito." : "";
+  var kind = N.root.querySelector("#navKind");
+  if (kind) { kind.className = "nav-kind car"; kind.textContent = r && r.why === "off" ? "" : "⚠ Car route lang: sundin ang truck ban, walang EDSA"; }
+  if (!r || r.why !== "off") { N.carWarnUntil = Date.now() + 15000; navWarnShow(N, "⚠ " + why + " Car route lang ang nasa mapa: huwag dumaan sa EDSA, Skyway at NAIAX, at sundin ang truck ban.", 15000, false); }
+  if (N.last && !N.route) navRoute(N, N.last);
+}
+// The point of the truck route nearest to the truck (on its segments, not only its points) → { i, d (metres off), along (metres from the start) }.
+// It is looked for from a little behind where the truck was on the route, so that a road the route passes twice is not mistaken; far off, everywhere.
+function navProject(N, here) {
+  var r = N.route, pts = r.pts, cum = r.cum, from = 0;
+  if (N.prog != null) { while (from < pts.length - 2 && cum[from + 1] < N.prog - 600) from++; }
+  var best = navProjectFrom(pts, cum, here, from);
+  if (from > 0 && best.d > 250) { var all = navProjectFrom(pts, cum, here, 0); if (all.d < best.d) best = all; }
+  if (best.d < NAV_OFF_M) N.prog = best.along;
+  return best;
+}
+function navProjectFrom(pts, cum, here, from) {
+  var kx = 111320 * Math.cos(here[0] * Math.PI / 180), ky = 110574, best = { i: from, d: Infinity, along: cum[from] || 0 };
+  for (var i = from; i < pts.length - 1; i++) {
+    var ax = (pts[i][1] - here[1]) * kx, ay = (pts[i][0] - here[0]) * ky, bx = (pts[i + 1][1] - here[1]) * kx, by = (pts[i + 1][0] - here[0]) * ky;
+    var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+    var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+    if (d < best.d) best = { i: i, d: d, along: cum[i] + t * (cum[i + 1] - cum[i]), t: t };
+  }
+  return best;
+}
+// The point of the route at a distance along it
+function navAlongPt(pts, cum, d) {
+  if (d <= 0) return pts[0];
+  for (var i = 1; i < pts.length; i++) if (cum[i] >= d) { var f = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1])]; }
+  return pts[pts.length - 1];
+}
+// Off the truck route: a dashed line back to it and, past NAV_OFF_M (two fixes in a row), "go back to the green line"
+function navOffCheck(N, here, off) {
+  if (!off || !isFinite(off.d)) return;
+  var back = navAlongPt(N.route.pts, N.route.cum, off.along);
+  if (off.d > 40) {
+    if (N.backLine) N.backLine.setLatLngs([here, back]);
+    else N.backLine = L.polyline([here, back], { color: "#16a34a", weight: 4, dashArray: "4 8", opacity: .9 }).addTo(N.map);
+  } else if (N.backLine) { N.map.removeLayer(N.backLine); N.backLine = null; }
+  N.offN = off.d > NAV_OFF_M ? (N.offN || 0) + 1 : 0;
+  if (N.offN >= 2 && !N.offShown) { N.offShown = true; navWarnShow(N, "↩ Wala kayo sa truck route (" + navKm(off.d) + " ang layo). Bumalik sa berdeng linya: sundan ang putol-putol na guhit.", 0, true); }
+  else if (!N.offN && N.offShown) { N.offShown = false; N.root.querySelector("#navWarn").hidden = true; }
+}
+// The turns of a truck route, worked out from its shape (the calculator keeps the line, not the words of each turn): where the road bends 35° or more
+// within 25 m before and after a point. Steps as the car router gives them (maneuver.type / modifier), so the turn box reads them the same way.
+function navTurnsOf(pts, cum, len) {
+  var out = [], total = cum[cum.length - 1];
+  for (var i = 1; i < pts.length - 1; i++) {
+    if (cum[i] < 20 || total - cum[i] < 20) continue;
+    var a = navAlongPt(pts, cum, cum[i] - 25), b = navAlongPt(pts, cum, cum[i] + 25);
+    var d = ((navBearing(pts[i], b) - navBearing(a, pts[i])) + 540) % 360 - 180, ad = Math.abs(d);
+    if (ad < 35) continue;
+    var mod = ad >= 160 ? "uturn" : (ad >= 120 ? "sharp " : ad >= 55 ? "" : "slight ") + (d > 0 ? "right" : "left");
+    var st = { at: cum[i], ad: ad, maneuver: { type: "turn", modifier: mod }, name: "" }, prev = out[out.length - 1];
+    if (prev && cum[i] - prev.at < 40) { if (ad > prev.ad) out[out.length - 1] = st; continue; }
+    out.push(st);
+  }
+  out.push({ at: len, maneuver: { type: "arrive" }, name: "" });
+  return out;
+}
+// The banned roads a car route goes over: always EDSA, the Skyway, NAIAX and Kennon Road for a trailer, and the roads of the TRUCK BAN tab banned now
+function navBanHits(steps) {
+  var rules = [[/\bEDSA\b|Epifanio de los Santos/i, "EDSA"], [/Skyway/i, "Skyway"], [/NAIA Expressway|NAIAX/i, "NAIAX"], [/Kennon/i, "Kennon Road"]];
+  ((app.bans && app.bans.bans) || []).forEach(function(b) {
+    if (!banActive(b)) return;
+    String(b.road || "").split(/[\/,(]/).map(function(x) { return x.replace(/\)/g, "").trim(); }).filter(function(x) { return x.length >= 4 && !/^buong /i.test(x); }).forEach(function(x) {
+      rules.push([new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), "i"), x]);
+    });
+  });
+  var hit = {};
+  (steps || []).forEach(function(s) { var t = [s.name, s.ref].filter(Boolean).join(" "); rules.forEach(function(r) { if (t && r[0].test(t)) hit[r[1]] = 1; }); });
+  return Object.keys(hit);
 }
 
 /* =================================================================== */

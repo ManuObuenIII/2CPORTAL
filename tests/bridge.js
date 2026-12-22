@@ -125,3 +125,6 @@ if (!window.__step101) { PREADV_ON = false; }
 //   __step102    update step 102 (December 22): Musika, the driver's reviews, driving hours, the radio, Fleet upkeep, LCT warnings. Older checks count the
 //                tiles of the Menu and the screens of the board without them.
 if (!window.__step102) { MUSIC_ON = false; DRIVER_REVIEWS = false; HOURS_ON = false; RADIO_ON = false; UPKEEP_ON = false; LCT_WARN_ON = false; }
+//   __step103    update step 103 (December 22): the driver's navigation follows the truck route the 2C calculator saved (TRUCK_ROUTE_NAV). Older checks
+//                see the car router of update 98.
+if (!window.__step103) { TRUCK_ROUTE_NAV = false; }

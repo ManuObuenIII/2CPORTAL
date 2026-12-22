@@ -261,6 +261,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 103, date: "Dec 22, 2026",
+    o: ["One version with everything: version 98 (the driver app's map and navigation), 100 and 101 (pre-advise on Booking, the Pre-adviser tab) and 102 (radio, music, reviews, driving hours, Fleet upkeep, LCT warnings) were made apart; all of them are in this one.",
+        "The navigation of the driver app follows the trailer route of the 2C Truck Rate Calculator, drawn in green: the route the calculator checked and saved with the client's newest proposal to that address (truck roads of its route sheets, never EDSA, the Skyway or NAIAX). It is never planned again by a car router: off it, a dashed line shows the way back and the map says to go back to it. The turns are worked out from the shape of the route.",
+        "A place with no saved route (not a client of the calculator, no proposal, or a proposal to another address), or a truck that starts far from Manila Port, gets the car route as before, marked \"Car route lang\", with a red warning when it goes over EDSA, the Skyway, NAIAX or a road of the TRUCK BAN tab banned now. TRUCK_ROUTE_NAV = false → the car route always.",
+        "A proposal saved before the calculator's route fixes keeps its old line: revise it in the calculator to give the drivers the new one."],
+    d: ["🚛 Ang navigation ay sumusunod na sa truck route ng 2C (berdeng linya): walang EDSA, Skyway o NAIAX. Kapag lumihis kayo, may putol-putol na guhit pabalik.",
+        "⚠ Kapag \"Car route lang\" ang nakasulat, walang truck route ng 2C para sa lugar: huwag dumaan sa EDSA, Skyway at NAIAX, at sundin ang truck ban."] },
   { v: 102, date: "Dec 22, 2026",
     o: ["Radio (📻 beside the bell): turn it on, hold the big button and talk. The voice plays out loud by itself for all drivers, for one driver, or for dispatch. Nothing is recorded: a message is gone after two minutes. For the accounts that answer the Dispatch chat.",
         "New screen Driving hours (Reports): how long each driver drove and worked at stops, per day and per week, from the trip statuses. No limit is set.",
@@ -998,6 +1005,15 @@ var RVC = {}; REVIEW_HEADERS.forEach(function(h, i) { RVC[h] = i; });      // th
 // address or the name (the Maps service of Apps Script, no key). false → the "🗺 Mapa" links open a Google Maps search as before.
 var DRIVER_MAP = true;
 var DRIVER_MAP_CACHE_HOURS = 6;           // the point of a place is kept this long (editing DESTINATIONS shows after this, or run clearDriverMapCache)
+// Update 103 (MANU 2026-12-22: "their Google Maps or Waze don't have the routes for trucks, they don't know the truck ban hours … I want it to be
+// truck friendly", "Still don't include EDSA, since our trucks are trailer trucks"): the navigation follows the trailer route the 2C Truck Rate
+// Calculator checked and saved with the client's proposal (its route sheets: truck roads, never EDSA, the Skyway or NAIAX), not a car route.
+// A place with no saved route (not a client of the calculator, no proposal, or a proposal to another address) uses the public car router as before,
+// with a warning on the map. false → the car router always (update 98).
+var TRUCK_ROUTE_NAV = true;
+var TRUCK_ROUTE_MATCH_M = 1500;           // a saved route counts when it ends this close to the pin of the place (metres)
+var TRUCK_ROUTE_CACHE_MIN = 30;           // a client's saved routes are kept this long (a new proposal shows after this)
+var TRUCK_ROUTE_MAX_PTS = 3000;           // the points of a route sent to the phone (a longer one is drawn with fewer points)
 // Update 98 (MANU 2026-12-21 "if arrival to destination's radius match the location, automatically update status"): while the driver app is open,
 // a GPS fix within AUTO_ARRIVE_METERS of the exact pin of the place the truck is going to saves the arrival by itself: On The Way Pickup → At Pickup,
 // On The Way Drop → At Drop, On The Way Empty Return → At Empty Return. Only a place with an exact pin (the DESTINATIONS map link) counts, never one
@@ -1997,7 +2013,7 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "getAppChanges", "getAppLink",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "driverTruckRoute", "reportLeaving", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyHours", "getMyMaintenance",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyReviews", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "radioPoll", "radioSend", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
@@ -3154,7 +3170,7 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, truckRoute: DRIVER_MAP && TRUCK_ROUTE_NAV, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
@@ -19678,6 +19694,128 @@ function geocodePlace_(q) {
     if (l && isFinite(l.lat) && isFinite(l.lng) && l.lat > 4 && l.lat < 22 && l.lng > 116 && l.lng < 127) return { lat: Number(l.lat), lon: Number(l.lng) };
   } catch (e) {}
   return null;
+}
+
+/* =================================================================== */
+/* Update 103: the trailer route of the 2C Truck Rate Calculator on    */
+/* the driver's navigation                                             */
+/* =================================================================== */
+// Called by the driver app when the navigation opens. p = { name, lat, lon } of the place (as driverPlaceMap gave it) →
+// { ok: true, pts: [[lat, lon]…], via, proposal, date, dest, km, client, endGap } or { ok: false, why: "client" | "proposal" | "far" | "off" }.
+// The place is a client of the calculator (its name or client code, as the tracking page finds it); its newest proposal whose saved route ends
+// within TRUCK_ROUTE_MATCH_M of the place's pin gives the line (the newest of each delivery address counts; a revised proposal counts, not the one
+// it replaced). With no pin, a client with a single delivery address takes its newest proposal. Only read: the calculator is never written.
+function driverTruckRoute(token, p) {
+  needUser_(token); p = p || {};
+  if (!DRIVER_MAP || !TRUCK_ROUTE_NAV) return { ok: false, why: "off" };
+  var name = clean_(p.name).slice(0, 160);
+  if (!name) return { ok: false, why: "client" };
+  var lat = Number(p.lat), lon = Number(p.lon);
+  var ll = p.lat != null && p.lon != null && p.lat !== "" && p.lon !== "" && isFinite(lat) && isFinite(lon) ? [lat, lon] : null;
+  var c = null;
+  try { c = calcClient_(name); } catch (e) {}
+  if (!c) return { ok: false, why: "client" };
+  var list = truckRoutesOf_(c);
+  if (!list.length) return { ok: false, why: "proposal", client: c.name };
+  var best = null;
+  if (ll) list.forEach(function(r) {
+    var d = r.end ? truckGeoM_(ll, r.end) : Infinity;
+    if (d <= TRUCK_ROUTE_MATCH_M && (!best || d < best.d)) best = { r: r, d: d };      // equal: the newer one (the list is newest first)
+  });
+  else if (!list.some(function(r) { return r.addr !== list[0].addr; })) best = { r: list[0], d: null };
+  if (!best) return { ok: false, why: "far", client: c.name };
+  var r = best.r;
+  return { ok: true, client: c.name, proposal: r.id, date: r.date, dest: r.dest, via: r.via, km: r.km, pts: r.pts,
+           endGap: best.d == null ? null : Math.round(best.d) };
+}
+// The saved routes of a client, newest first, one per delivery address → [{ id, date, addr, dest, via, km, end: [lat, lon], pts }]
+function truckRoutesOf_(c) {
+  var id = propSheetId_();
+  if (!id || !c) return [];
+  var ck = "2c_troute_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, (c.id || "") + "|" + clientKey_(c.name), Utilities.Charset.UTF_8));
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
+  var sh;
+  try { var book = SpreadsheetApp.openById(id); sh = book.getSheetByName("Proposals") || book.getSheets()[0]; } catch (e) { return []; }
+  var n = sh ? sh.getLastRow() : 0, w = sh ? sh.getLastColumn() : 0;
+  if (n < 1 || w < 44) return [];
+  // AJ (36) proposal ID · AO (41) client · AQ (43) client ID · AR (44) address ID · AZ (52) superseded by. AK (37), the whole proposal, is read
+  // only for the rows that are used.
+  var ids = sh.getRange(1, 36, n, 1).getValues(), who = sh.getRange(1, 41, n, 4).getValues();
+  var newer = w >= 52 ? sh.getRange(1, 52, n, 1).getValues() : null;
+  var key = clientKey_(c.name), seen = {}, rows = [];
+  for (var i = n - 1; i >= 0 && rows.length < 12; i--) {
+    var pid = clean_(ids[i][0]);
+    if (!pid || (newer && clean_(newer[i][0]))) continue;
+    if (!((c.id && clean_(who[i][2]) === c.id) || (key && clientKey_(who[i][0]) === key))) continue;
+    var addr = clean_(who[i][3]) || "?";
+    if (seen[addr]) continue;
+    seen[addr] = 1;
+    rows.push({ row: i + 1, id: pid, addr: addr });
+  }
+  var out = [];
+  rows.forEach(function(x) {
+    var rec = null;
+    try { rec = JSON.parse(String(sh.getRange(x.row, 37).getValue() || "")); } catch (e) { return; }
+    var rm = rec && rec.routeMap, pts = rm ? truckLinePts_(rm) : [];
+    if (pts.length < 2) return;
+    var end = rm.end && isFinite(rm.end.lat) && isFinite(rm.end.lng) ? [Number(rm.end.lat), Number(rm.end.lng)] : pts[pts.length - 1];
+    out.push({ id: x.id, date: clean_(rec.proposalDate || "").slice(0, 10), addr: x.addr, dest: txt_(rec.destination || "", 200),
+               via: txt_(rec.routeVia || "", 160), km: num_(rec.distance) || null, end: end, pts: pts });
+  });
+  try { var js = JSON.stringify(out); if (cache && js.length < 95000) cache.put(ck, js, TRUCK_ROUTE_CACHE_MIN * 60); } catch (e) {}
+  return out;
+}
+// The line of a saved route: the steps of the Google route (routeMap.detail) when the proposal kept them, else its overview line; joined, with the
+// points on a straight stretch dropped (within 4 m of the line) and rounded to about a metre, at most TRUCK_ROUTE_MAX_PTS points.
+function truckLinePts_(rm) {
+  var pts = [];
+  var add = function(list) { list.forEach(function(q) { var l = pts[pts.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) pts.push(q); }); };
+  if (rm.detail && rm.detail.length) rm.detail.forEach(function(enc) { add(truckDecode_(enc)); });
+  if (pts.length < 2 && rm.polyline) { pts = []; add(truckDecode_(rm.polyline)); }
+  if (pts.length < 2) return [];
+  var tol = 4, s = truckSimplify_(pts, tol);
+  while (s.length > TRUCK_ROUTE_MAX_PTS && tol < 200) { tol *= 2; s = truckSimplify_(pts, tol); }
+  return s.map(function(q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; });
+}
+// Google's encoded polyline → [[lat, lon]…]
+function truckDecode_(enc) {
+  var s = String(enc || ""), out = [], i = 0, lat = 0, lon = 0;
+  while (i < s.length) {
+    var v = [0, 0];
+    for (var k = 0; k < 2; k++) {
+      var shift = 0, res = 0, b;
+      do { b = s.charCodeAt(i++) - 63; res |= (b & 31) << shift; shift += 5; } while (b >= 32);      // past the end: NaN stops it
+      v[k] = res & 1 ? ~(res >> 1) : res >> 1;
+    }
+    lat += v[0]; lon += v[1];
+    out.push([lat / 1e5, lon / 1e5]);
+  }
+  return out;
+}
+// Douglas–Peucker: the points that keep the line within tol metres
+function truckSimplify_(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  var keep = new Array(pts.length), stack = [[0, pts.length - 1]];
+  keep[0] = keep[pts.length - 1] = true;
+  var kx = 111320 * Math.cos(pts[0][0] * Math.PI / 180), ky = 110574;
+  while (stack.length) {
+    var seg = stack.pop(), a = seg[0], b = seg[1], far = -1, fd = 0;
+    var ax = pts[a][1] * kx, ay = pts[a][0] * ky, bx = pts[b][1] * kx, by = pts[b][0] * ky, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    for (var i = a + 1; i < b; i++) {
+      var px = pts[i][1] * kx, py = pts[i][0] * ky, t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      var ex = ax + t * dx - px, ey = ay + t * dy - py, d = Math.sqrt(ex * ex + ey * ey);
+      if (d > fd) { fd = d; far = i; }
+    }
+    if (far > -1 && fd > tol) { keep[far] = true; stack.push([a, far], [far, b]); }
+  }
+  return pts.filter(function(q, i) { return keep[i]; });
+}
+function truckGeoM_(a, b) {
+  var r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 // Update 98: the driver's answer to "Saan kayo papunta?" when the truck left a place → a pop-up for dispatch on the office board (bell line LEAVE)

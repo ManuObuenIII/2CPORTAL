@@ -8533,10 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===33 && sc0.list.find(x=>x.k==='preadv').group==='OPERATION' && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 33 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
-  ok(sc0 && sc0.can===true && sc0.list.length===34 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 34 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===35 && sc0.list.find(x=>x.k==='preadv').group==='OPERATION' && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 35 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -10308,6 +10306,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
   const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
   ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
   LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
+}
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
@@ -10460,6 +10459,7 @@ console.log('— December 22 (step 101): the Pre-adviser tab, the settings of ea
   PREADV_ON=false; ok(boardData(pre.token).padv===null && boardBookerLock(bk.token).n===0, 'PREADV_ON = false: no tab, no lock'); throws(()=>boardPreadvice(pre.token), /turned off/, 'and the screen says so');
   Object.keys(keep).forEach(n=>{ tab(n).rows=keep[n].rows; tab(n).maxCols=keep[n].max; }); PT.rows.splice(1); tab('PREADVICE LINES').rows.splice(1); UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
   SHIP_BOOKING_EDIT=K.ed; PREADV_ON=K.on; PREADV_LCT_LOCK=K.lk; PREADV_LOCK_YARD=K.yd; BOOKER_LOCK=K.bl; PREADVISE_ON=K.pa;
+}
 console.log('— December 22 (step 102): driving hours, the driver\'s reviews, the radio, Fleet upkeep, the LCT');
 { const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), H=3600000, d1={ token:makeToken_(mp.rows[1][mp.rows[0].indexOf('NAME')]) };
   const d2=makeToken_(mp.rows[2][mp.rows[0].indexOf('NAME')]||'PEDRO SANTOS');
@@ -10547,6 +10547,56 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
   ok(/^0 new/.test(checkLct_()) && /LCT warning/.test(portalTick()), 'not twice, and the half-hour job runs it');
   SH.rows=sk; if(kt) __props.VIBER_AUTH_TOKEN=kt; else delete __props.VIBER_AUTH_TOKEN; if(kf) __props.VIBER_SENDER_ID=kf; else delete __props.VIBER_SENDER_ID; propsStale_();
   const dt2=dailyOps_('').lines.join('\n'); ok(/DRIVING HOURS: \d+ driver/.test(dt2), 'the daily summary has the driving hours');
+}
+// ---- update 103: the driver's navigation follows the trailer route the 2C Truck Rate Calculator saved with the client's proposal
+console.log('— December 22 (step 103): the truck route of the calculator on the driver\'s navigation');
+{ let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  const enc=pts=>{ let o='', pl=0, pg=0; const one=v=>{ v=v<0?~(v<<1):(v<<1); let t=''; while(v>=0x20){ t+=String.fromCharCode((0x20|(v&0x1f))+63); v>>=5; } return t+String.fromCharCode(v+63); };
+    pts.forEach(p=>{ const la=Math.round(p[0]*1e5), lo=Math.round(p[1]*1e5); o+=one(la-pl)+one(lo-pg); pl=la; pg=lo; }); return o; };
+  // a straight stretch with many points, then a right turn (north, then east): the line keeps the corner and the ends only
+  const north=[]; for(let i=0;i<=20;i++) north.push([14.60+i*0.0005,120.97]);
+  const east=[]; for(let i=1;i<=20;i++) east.push([14.61,120.97+i*0.0005]);
+  const lineA=north.concat(east), endA={lat:14.61,lng:120.98};
+  const lineB=[[14.60,120.97],[14.65,120.97],[14.70,121.00]], endB={lat:14.70,lng:121.00};
+  const rec=(id,client,cid,aid,line,end,detail,via)=>JSON.stringify({ proposalId:id, proposalDate:'2026-12-2'+id.slice(-1), clientName:client, clientId:cid, addressId:aid, destination:'Warehouse '+aid,
+    routeVia:via||'Harbor Link, NLEX, exit Tabang (N02-TABANG)', distance:12.3, routeMap:{ polyline:enc(line), detail:detail||undefined, start:{lat:line[0][0],lng:line[0][1]}, end:end } });
+  const row=(id,client,cid,aid,line,end,newer,detail,via)=>{ const r=new Array(53).fill(''); r[1]='2026-12-20'; r[35]=id; r[36]=rec(id,client,cid,aid,line,end,detail,via); r[40]=client; r[42]=cid; r[43]=aid; r[48]='Sent'; r[51]=newer||''; return r; };
+  const CALC='CALCTEST103', PROP='PROPTEST103';
+  __BOOKS[CALC]=new __SS([new __Sheet('Brokers',[['Broker ID','Brokerage'],['BRK-T','Truck Route Broker']]),
+    new __Sheet('Clients',[['Client ID','Broker ID','Client','Contact Number','Type','Condition','Movement','Route','Client Code'],['CL-RTA','BRK-T','Route Client Alpha','','','','','','RCA'],
+      ['CL-RTB','BRK-T','Route Client Beta','','','','','','RCB'],['CL-RTC','BRK-T','Route Client Gamma','','','','','','RCG']]),
+    new __Sheet('Client Addresses',[['Address ID','Client ID','Province','City/Municipality','Barangay','Lot # / Street / Landmark','Full Address','City PSGC Code']])]);
+  __BOOKS[PROP]=new __SS([new __Sheet('Rate',[
+    row('2C-1','Route Client Alpha','CL-RTA','AD-A',lineB,endA,'2C-2'),                       // replaced by 2C-2: never used
+    row('2C-2','Route Client Alpha','CL-RTA','AD-A',lineA,endA,'',[enc(north),enc([north[20]].concat(east))]),      // address A, with the steps of the route
+    row('2C-3','ROUTE CLIENT ALPHA','','AD-B',lineB,endB,'',null,'SCTEX exit Tarlac (N03-TARLAC)'),     // address B, found by the client's name
+    row('2C-4','Someone Else','CL-ZZZ','AD-Z',lineA,endA),
+    row('2C-5','Route Client Gamma','CL-RTC','AD-G',lineB,endB)])]);
+  const keepCalc={on:CALC_ON,id:__props.CALC_SHEET_ID,pr:__props.PROPOSALS_SHEET_ID};
+  const fresh=()=>{ Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^2c_troute_/.test(k)) delete __cache[k]; }); calcMemo_=null; };
+  CALC_ON=true; __props.CALC_SHEET_ID=CALC; __props.PROPOSALS_SHEET_ID=PROP; propsStale_(); fresh();
+  throws(()=>driverTruckRoute('', {name:'Route Client Alpha'}), /Nag-expire|Session expired/, 'driverTruckRoute needs a driver log-in');
+  ok(getInitialAppData(tok).truckRoute===true && DRIVER_API.indexOf('driverTruckRoute')>-1, 'the app is told the truck route is on (TRUCK_ROUTE_NAV) and may ask for it');
+  let r=driverTruckRoute(tok,{name:'ROUTE CLIENT ALPHA',lat:14.6101,lon:120.9802});
+  ok(r.ok && r.proposal==='2C-2' && r.client==='ROUTE CLIENT ALPHA' && r.via==='Harbor Link, NLEX, exit Tabang (N02-TABANG)' && r.km===12.3 && r.dest==='Warehouse AD-A' && r.endGap<30,
+     'the place is a client of the calculator: the newest proposal whose route ends at the pin (not the one it replaced): '+JSON.stringify({p:r.proposal,gap:r.endGap}));
+  ok(r.pts.length===3 && r.pts[0][0]===14.6 && r.pts[0][1]===120.97 && r.pts[1][0]===14.61 && r.pts[1][1]===120.97 && r.pts[2][1]===120.98,
+     'the line is the steps of the saved route joined, with the points of a straight stretch dropped (the corner and the ends stay): '+JSON.stringify(r.pts));
+  r=driverTruckRoute(tok,{name:'RCA',lat:14.7002,lon:121.0001});
+  ok(r.ok && r.proposal==='2C-3' && /N03-TARLAC/.test(r.via) && r.pts.length===3, 'by its client code too; a pin at the other address takes the proposal to that address');
+  const opens=__opened.filter(x=>x===PROP).length; driverTruckRoute(tok,{name:'Route Client Alpha',lat:14.61,lon:120.98});
+  ok(__opened.filter(x=>x===PROP).length===opens, 'the routes of a client are kept (TRUCK_ROUTE_CACHE_MIN): the proposals are not opened again');
+  ok(driverTruckRoute(tok,{name:'Route Client Alpha',lat:14.50,lon:121.05}).why==='far', 'a pin far from every saved route of the client: none (the car route, with a warning)');
+  ok(driverTruckRoute(tok,{name:'Route Client Alpha'}).why==='far', 'no pin and two delivery addresses: none (which one is not known)');
+  r=driverTruckRoute(tok,{name:'Route Client Gamma'}); ok(r.ok && r.proposal==='2C-5', 'no pin and one delivery address: its newest proposal');
+  ok(driverTruckRoute(tok,{name:'Route Client Beta',lat:14.61,lon:120.98}).why==='proposal', 'a client with no saved proposal: none');
+  ok(driverTruckRoute(tok,{name:'Mars Trading',lat:14.61,lon:120.98}).why==='client', 'a place that is not a client of the calculator: none');
+  TRUCK_ROUTE_NAV=false; ok(driverTruckRoute(tok,{name:'Route Client Alpha'}).why==='off' && getInitialAppData(tok).truckRoute===false, 'TRUCK_ROUTE_NAV = false: the car router as before');
+  TRUCK_ROUTE_NAV=true;
+  __props.PROPOSALS_SHEET_ID='OFF'; propsStale_(); fresh(); ok(driverTruckRoute(tok,{name:'Route Client Alpha',lat:14.61,lon:120.98}).why==='proposal', 'PROPOSALS_SHEET_ID OFF: no saved routes');
+  ok(/navTruckLine/.test(require('fs').readFileSync(__dirname+'/../app/Index.html','utf8')), 'the driver app asks for it when the navigation opens');
+  CALC_ON=keepCalc.on; if(keepCalc.id) __props.CALC_SHEET_ID=keepCalc.id; else delete __props.CALC_SHEET_ID; if(keepCalc.pr) __props.PROPOSALS_SHEET_ID=keepCalc.pr; else delete __props.PROPOSALS_SHEET_ID;
+  propsStale_(); fresh(); delete __BOOKS[CALC]; delete __BOOKS[PROP];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
