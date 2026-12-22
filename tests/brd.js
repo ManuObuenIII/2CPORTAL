@@ -4612,11 +4612,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /Manage deployments/.test(bar) && /Choose the deployment whose web app URL is the drivers' link, and click the pencil/.test(bar) && /New version, then Deploy\. The link stays the same\./.test(bar),
        'a status that arrives without the version mark puts a bar on every screen: what it means and the three steps that move the drivers\' link to the new version');
     await s.evaluate(()=>go('live')); await sq(); await s.waitForTimeout(200); await s.screenshot({path:'shots/b138-bar-older-driver-app.png'});
-    await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'); sh.rows.splice(window.__old-1,1); __props.APP_BUILD_SEEN='99|'+Date.now(); propsStale_(); return load(true); });
+    await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'); sh.rows.splice(window.__old-1,1); __props.APP_BUILD_SEEN=(APP_BUILD+2)+'|'+Date.now(); propsStale_(); return load(true); });
     await s.waitForFunction(()=>/This link serves an older version of the portal/.test(document.getElementById('oldAppBar').textContent));
     const bar2 = await st('#oldAppBar');
     await s.evaluate(()=>{ delete __props.APP_BUILD_SEEN; propsStale_(); buildSeen_(); return load(true); }); await s.waitForSelector('#oldAppBar', { state:'hidden' });
-    ok(new RegExp('It is version '+VB+', and version 99 has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
+    ok(new RegExp('It is version '+VB+', and version '+(VB+2)+' has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
 
     // ---- Proof of return: what each trip still owes, and the proofs of a hand-over
     await s.evaluate(()=>go('por')); await s.waitForFunction(()=>PR.data && !PR.busy && !!document.querySelector('#prWait table'));

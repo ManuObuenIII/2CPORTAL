@@ -106,16 +106,19 @@ var FREE_HOURS_CONSIGNEE = 4;
 //   budget = set the trip budget of a container on Booking (the encoder). An account type with ENCODER in its name has it too.
 //   bplan = Budget planning: ask Finance for the trip budgets of containers, give them to dispatch, make the liquidation (the budget planner)
 //   finance = Budget planning: approve the budget requests and mark them transferred (Finance)
+//   preadv = the Pre-adviser tab: photos, requests, follow-ups, LCT, and the settings of the shipping lines (update 101)
 //   An account type with PLANNER in its name has bplan; one with FINANCE in its name has finance and money (update 76).
 // The Script Property BOARD_MONEY_USERS (usernames, comma separated) gives "money" to more people without changing their account type,
 // and BOARD_BUDGET_USERS gives "budget" the same way.
 var BOARD_ROLES = {
-  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget", "bplan", "finance"],
+  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget", "bplan", "finance", "preadv"],
   OPERATION: ["dispatch", "repairs", "chat"],
   DISPATCHER: ["dispatch", "repairs", "chat"],
   HR: ["money", "chat", "budget"],
   ENCODER: ["budget"],
   "BUDGET PLANNER": ["bplan"],      // update 76
+  BOOKER: ["book"],                 // update 100: types the booking date & time on Booking; locked until the containers with a gate pass and a pre-advise are booked (BOOKER_LOCK)
+  "PRE-ADVISER": ["preadv"],        // update 101: the Pre-adviser tab
   FINANCE: ["money", "finance"],    // update 76: the money screens, and the approval of the budget requests
   MAINTENANCE: ["repairs", "chat"],
   SECURITY: ["chat"],      // the chat of the Security room (December 12)
@@ -246,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 98;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 103;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -265,6 +268,17 @@ var APP_CHANGES = [
         "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
         "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
     d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko.", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pag-alis sa port, TCSI, warehouse o return CY, itatanong ng app kung saan kayo papunta. Pindutin ang lugar: malalaman agad ng dispatch, mase-save ang susunod na status, at bubukas ang navigation.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
+  { v: 101, date: "Dec 22, 2026",
+    o: ["New screen in the menu, Pre-adviser: every container that came out of a port and is not returned yet, with the next step its shipping line needs: wait for the photos of the empty, request the pre-advice, follow up, type the LCT, book the return. A request without an answer asks for a follow-up each day and turns red after 3 days.",
+        "Shipping lines, on the same screen: for each line, whether it takes the request at gate out, whether it needs the photos, and whether the request goes through its website, by email, by message, or the CRO is followed. The pre-adviser or an Admin changes them. The portal does not send the request itself.",
+        "Booker accounts: a container with an LCT typed on Pre-adviser and no return booking locks the Booker's board too, until the booking date and time, before the LCT, are typed.",
+        "A new account type, PRE-ADVISER, opens the screen. Dispatch and Admin have it too, and a Booker sees it and books returns there."],
+    d: [] },
+  { v: 100, date: "Dec 21, 2026",
+    o: ["Booker accounts: a container whose gate pass is released and that is pre-advised needs its booking date and time. A Booker's board opens with a window that lists every such container, and the board stays locked until each one has its booking date and time. A container that gets both later locks it again.",
+        "Pre-advise: Booking has a Pre-advised button on each waiting container (dispatch, a booker or an encoder marks it), and a column \"Pre-advise\" of the Incoming sheet is read too. The pill PRE-ADVISED shows the day.",
+        "A Booker account (account type BOOKER) opens Booking and types the booking date & time there too."],
+    d: [] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -875,7 +889,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
-  "GATE PASS"];      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "PRE-ADVISE", "PRE-ADVISE BY"];      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -905,6 +920,39 @@ var SHIP_BUDGET_COLUMN = false;
 var SHIP_BOOKING_EDIT = true;
 var SHIP_BOOKING_BACK_DAYS = 60;          // a booking day further back than this, or further ahead than the next line, is taken for a typing mistake
 var SHIP_BOOKING_AHEAD_DAYS = 366;
+/* Update 100 (MANU, December 21: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date
+   and time. all containers with gatepass and pre-advise must be booked before the booker can access the system again").
+   PREADVISE_ON: a container of Booking may be marked pre-advised: the button "Pre-advised" on Booking (an account that dispatches, a booker or an
+   encoder), or a column "Pre-advise" (also "Preadvise", "Pre-advice", "Pre-advised") of the Incoming sheet with a day or a word in it. It is kept in
+   the tab SHIPMENTS (PRE-ADVISE, PRE-ADVISE BY). false = no pre-advise, and so no lock.
+   BOOKER_LOCK: a Booker (an account type with BOOKER in its name, or a username in the Script Property BOARD_BOOKER_USERS) opens the board to a
+   window over the whole board that lists every container that waits at the port (not yet with a driver) with its gate pass released and its
+   pre-advise, and no booking date & time. The window has no Close: the booker types the date and the time of each one, and the board opens once
+   none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
+   false = no window, as before. */
+var PREADVISE_ON = true;
+var BOOKER_LOCK = true;
+/* Update 101 (MANU, December 22: "We need to add a new tab. This is for the pre-advisor", "there are different portals, so we'll have to set up different
+   kinds of conditions for each shipping line", "when a container already has an LCT, then it should lock the screen of the booker as well").
+   PREADV_ON: the screen Pre-adviser: every container out of a port that is not returned yet, what its shipping line needs (photos of the empty, the
+   line's portal, an email, a message, or only the CRO), the request, the daily follow-ups, the LCT, the return booking. It is not the pre-advise of
+   update 100, which is about a container that waits at the port. The request itself is made by the person: the portal sends nothing to a line.
+   Who: an account type PRE-ADVISER, a username in the Script Property BOARD_PREADVISER_USERS, dispatch and Admin; a Booker sees it and books there.
+   PREADV_LCT_LOCK: a container with an LCT typed there, and no return booking, locks the Booker's board as in update 100, until the booking date and
+   time, before the LCT, are typed. "Return place needs no booking", ticked with the LCT, leaves it out. BOOKER_LOCK = false turns off both locks.
+   PREADV_LOCK_YARD: true = an LCT that only the yard report gives locks the booker too; false = it shows on the tab and locks nobody. */
+var PREADV_ON = true;
+var PREADV_LCT_LOCK = true;
+var PREADV_LOCK_YARD = false;
+var PREADV_DAYS = 45;                     // containers that came out of the port, or became empty, in the last days
+var PREADV_FOLLOW_DAYS = 3;               // a request without an answer for this many days shows in red
+var PADV_LINE_SHEET = "PREADVICE LINES";
+var PADV_LINE_HEADERS = ["LINE", "OTHER NAMES", "GATE OUT", "PICTURE", "HOW", "SEND TO", "NOTE", "ACTIVE", "UPDATED AT", "UPDATED BY"];
+var PADV_HOWS = ["PORTAL", "EMAIL", "MESSAGE", "CRO"];
+var PADV_SHEET = "PRE-ADVICE";
+var PADV_HEADERS = ["PA ID", "ADDED AT", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "CLIENT", "CONSIGNEE", "BROKER", "BL NO.", "PHOTOS AT", "PHOTOS BY", "REQUESTED AT", "REQUESTED BY",
+  "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "NOTE", "CLOSED AT", "CLOSED BY"];
+var PAC = {}; PADV_HEADERS.forEach(function(h, i) { PAC[h] = i; });
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
 var TRACK_ON = true;
@@ -1106,7 +1154,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -10687,11 +10735,15 @@ function permsFor_(accounts, username) {
     if (/ENCODER/.test(up_(a))) perms.budget = true;
     if (/PLANNER/.test(up_(a))) perms.bplan = true;                            // update 76: BUDGET PLANNER, Budget-Planner, PLANNER
     if (/FINANCE/.test(up_(a))) { perms.finance = true; perms.money = true; }      // FINANCE, FINANCE OFFICER
+    if (/BOOKER/.test(up_(a))) perms.book = true;                                  // update 100: BOOKER, PORT BOOKER
+    if (/PRE[\s-]*ADVIS[EO]R/.test(up_(a))) perms.preadv = true;                  // update 101: PRE-ADVISER, PREADVISOR
   });
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
+  if (username && prop_("BOARD_BOOKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.book = true;      // update 100
+  if (username && prop_("BOARD_PREADVISER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.preadv = true;      // update 101
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
   if (MLIST_ON && perms.money) perms.masters = true;      // update 83: the Masterlist is changed by the accounts that handle money (ADMIN, HR, FINANCE)
   return Object.keys(perms);
@@ -10746,7 +10798,7 @@ var USCR_CACHE = "2c_uscr_v1";
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
-  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
+  ["ship", "Booking", "OPERATION", "dispatch|budget|book"], ["preadv", "Pre-adviser", "OPERATION", "preadv|dispatch|book"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
   ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
@@ -10756,7 +10808,7 @@ var BOARD_SCREENS = [
   ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
-var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters"];      // the rights that come from the screens when an account has a row
+var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters", "preadv"];      // the rights that come from the screens when an account has a row
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
 // username (lower case) → the keys of its screens, from USER SCREENS
@@ -11238,6 +11290,8 @@ function boardDataRo_(token) {
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
+    bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
+    padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
     dispatch: dispatch, chats: chats, tala: tala, talaAuto: TALA_AUTO_MOVES,
     chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
     chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
@@ -15027,10 +15081,10 @@ function shipRows_(max) {
       addedBy: clean_(v[SHC["ADDED BY"]]), file: clean_(v[SHC["FILE"]]), trip: clean_(v[SHC["TRIP"]]),
       source: /^(INCOMING|BROKER)$/.test(up_(v[SHC["SOURCE"]])) ? up_(v[SHC["SOURCE"]]) : "", port: clean_(v[SHC["PORT"]]), storage: v[SHC["STORAGE VALIDITY"]] || "", demurrage: v[SHC["DEMURRAGE"]] || "",
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
-      outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
+      updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
       bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
-      gatepass: shipGate_(v[SHC["GATE PASS"]]) });
+      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]) });
   });
   return out;
 }
@@ -15059,16 +15113,77 @@ function shipBooking_(s) {
 /* The office types the booking date & time of a container on Booking, changes it or takes it off.
    p = { id: shipment id, day: "2026-12-20", time: "14:30" ("" = the day only), clear: true = take the typed booking off }
    A container that waits, is sent or is on the way can be set; one that is done or off the list cannot. Who: dispatch, or the right "budget". */
-function boardShipBooking(token, p) {
-  screenNeed_(token, "ship");
+/* Update 100: pre-advise and the booker's lock (PREADVISE_ON, BOOKER_LOCK above) */
+// Is this office account a booker? (BOOKER in its account type, or its username in BOARD_BOOKER_USERS.) Admin and dispatch accounts never are.
+function bookerOf_(ctx) {
+  if (!ctx || !ctx.user) return false;
+  var acc = (ctx.accounts || []).map(up_);
+  if (acc.indexOf("ADMIN") > -1) return false;
+  var base = permsFor_(ctx.accounts, ctx.user);
+  return base.indexOf("book") > -1 && base.indexOf("dispatch") < 0;
+}
+// A container the booker must book: it waits (no driver yet), its gate pass is released, it is pre-advised, and it has no booking date & time
+// (typed on Booking, from the Incoming sheet, or on the Outgoing tab of the Movements sheet).
+function bookerDueOf_(s, dmap) {
+  if (!s.gatepass || !s.preadvise || shipState_(s, dmap) !== "AVAILABLE") return false;
+  if (s.bookingAt instanceof Date) return false;
+  var og = outOf_(s.containerNo);
+  return !(og && og.booking);
+}
+// → null (no lock for this account) or { n, list: [{ id, containerNo, size, line, port, gatepass, preadvise, client, consignee, broker, bl }] }, the oldest gate pass first
+function bookerLock_(ctx, rows) {
+  if (!BOOKER_LOCK || !bookerOf_(ctx)) return null;
+  var port = PREADVISE_ON && SHIPMENTS_ON, back = [];
+  try { back = readOnce_(padvLockList_); } catch (e) { jobProblem_("bookerLock_", e); }      // update 101: the returns with an LCT
+  if (!port) return back.length ? { n: back.length, list: back } : null;
+  try { if (!rows) incomingSync_("", false); } catch (e) {}      // the Incoming sheet, read at most every few minutes (the board of a dispatcher reads it too)
+  var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
+  var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
+  list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
+  return { n: list.length + back.length, list: list.map(function(s) {
+    return { id: s.id, containerNo: s.containerNo, size: s.size, line: s.line, port: portOf_(s.port) || s.port, gatepass: gateDay_(s.gatepass), preadvise: gateDay_(s.preadvise),
+      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl };
+  }).concat(back) };
+}
+// The booker's window asks for this alone: the containers left, after a save
+function boardBookerLock(token) { var a = arguments; return readOnce_(function() { var ctx = officeCtx_(a[0]); return bookerLock_(ctx, null) || { n: 0, list: [] }; }); }
+// Pre-advised: { id } marks it today, { id, clear: true } takes the mark off. Dispatch, a booker or an encoder.
+function boardShipPreadvise(token, p) {
   var ctx = needOfficeCtx_(token);
-  if (ctx.perms.indexOf("dispatch") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!PREADVISE_ON) throw new Error("Pre-advise is turned off (PREADVISE_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  screenNeed_(token, "ship");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var id = clean_(p.id), clear = p.clear === true;
+  if (!id) throw new Error("Choose the container.");
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st === "DONE") throw new Error(x.containerNo + " is already done.");
+    if (clear && !x.preadvise) return { no: x.containerNo, none: true };
+    if (!clear && x.preadvise) return { no: x.containerNo, already: gateDay_(x.preadvise) };
+    var sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), now = new Date();      // a tab of the version before gets its two new columns here
+    shipSet_(sh, x.row, { "PRE-ADVISE": clear ? "" : now, "PRE-ADVISE BY": clear ? "" : ctx.name });
+    return { no: x.containerNo, was: gateDay_(x.preadvise), day: clear ? "" : gateDay_(now), gate: !!x.gatepass, booked: x.bookingAt instanceof Date };
+  });
+  if (res.none) return { ok: true, preadvise: "", message: res.no + " was not marked pre-advised." };
+  if (res.already) return { ok: true, preadvise: res.already, message: res.no + " is already pre-advised (" + res.already + ")." };
+  logBoard_(ctx.name, clear ? "PRE-ADVISE TAKEN OFF" : "PRE-ADVISED", res.no + (clear && res.was ? " · was " + res.was : ""));
+  return { ok: true, preadvise: res.day,
+    message: clear ? "The pre-advise of " + res.no + " was taken off." : res.no + " is pre-advised." + (BOOKER_LOCK && res.gate && !res.booked ? " Its gate pass is released: the booker is asked for its booking date and time." : "") };
+}
+function boardShipBooking(token, p) {
+  var ctx = needOfficeCtx_(token);
+  if (!bookerOf_(ctx)) screenNeed_(token, "ship");      // update 100: a locked booker types the booking in the window, whatever screens were chosen
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Booking (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
   p = p || {};
   var id = clean_(p.id), clear = p.clear === true, at = "";
   if (!id) throw new Error("Choose the container.");
   if (!clear) {
+    if (p.needTime && clean_(p.time) === "") throw new Error("Type the booking time too.");      // update 100: the booker's window asks for both
     var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(p.day)), tm = clean_(p.time) === "" ? ["", "0", "0"] : /^(\d{1,2}):(\d{2})$/.exec(clean_(p.time));
     if (!dm) throw new Error("Choose the booking date.");
     if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the booking time as hours and minutes, or leave it empty.");
@@ -15094,6 +15209,362 @@ function boardShipBooking(token, p) {
     message: clear ? "The typed booking of " + res.no + " was taken off." + (res.tab ? " It shows the booking of the Outgoing tab again: " + res.tab + "." : "")
       : "Booking of " + res.no + ": " + res.now + "." };
 }
+/* ------------------------------------------------------------------ */
+/* The Pre-adviser tab (update 101, PREADV_ON)                         */
+/* PREADVICE LINES: how each shipping line is pre-advised (the seed    */
+/* below until the office saves one). PRE-ADVICE: one row per return   */
+/* of a container, made at the first step a person takes on it. What   */
+/* waits is worked out from the trips, the Incoming sheet and the yard */
+/* report. Nothing is sent to a line from here: the person sends it.   */
+/* ------------------------------------------------------------------ */
+// The lines of MANU's sheet "Preadvise procedure" (December 22): [line, other names, gate out, picture, how, website, note]. The email addresses are
+// not in the code: the office types them on the tab (Shipping lines → Edit).
+var PADV_SEED = [
+  ["SINOTRANS", "", "Yes", "No", "MESSAGE", "", "Viber message"],
+  ["SITC", "", "Yes", "No", "PORTAL", "https://ebusiness.sitcline.com/#/home", ""],
+  ["HAPAG LLOYD", "HAPAG", "Yes", "No", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["HYUNDAI", "HMM", "Yes", "No", "PORTAL", "", "No website in the list yet"],
+  ["CMA", "CMA CGM", "Yes", "Yes", "EMAIL", "", ""],
+  ["COSCO", "", "Yes", "Yes", "EMAIL", "", ""],
+  ["MACROCEAN", "MACROOCEAN", "Yes", "Yes", "MESSAGE", "", ""],
+  ["WANHAI", "WAN HAI", "Yes", "Yes", "PORTAL", "https://wanhai.smartarksys.com/", ""],
+  ["RCL", "", "Yes", "Yes", "PORTAL", "https://brightpointtechsolutions.com/csp/smartlink-kmtc/web/login.csp", "Check the website: the list gives the one of KMTC. Photos: CRO, CSC plate, outside door, front wall, left side, right side, floor, and the reefer safety pin (reefers only)"],
+  ["EVERGREEN", "", "Yes", "Yes", "PORTAL", "https://brightpointtechnologies.com.ph/csp/smartlink/web/login.csp", ""],
+  ["YANGMING", "YANG MING, YML", "Yes", "Yes", "PORTAL", "https://yml.brightpointtechsolutions.com/csp/smartlink-yml/web/login.csp", ""],
+  ["BENLINE", "BENLINE / CUL", "Yes", "Yes", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["SIMBA", "SIMBA LOGISTICS", "Yes", "Yes", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["KMTC", "", "Yes", "Yes", "PORTAL", "https://brightpointtechsolutions.com/csp/smartlink-kmtc/web/login.csp", ""],
+  ["MAERSK", "", "No", "No", "CRO", "", "Follow the CRO. Email the line or divert when the assigned depot has no more quota"],
+  ["OOCL", "", "No", "No", "CRO", "", ""],
+  ["ONE", "OCEAN NETWORK EXPRESS", "No", "No", "CRO", "", ""],
+  ["INTERASIA", "IAL", "No", "Yes", "EMAIL", "", ""],
+  ["TS LINE", "TS LINES", "No", "Yes", "PORTAL", "https://www.smartarksys.com/", ""],
+  ["ASL", "SINOCARGO, ASL / ZIM", "No", "Yes", "PORTAL", "https://www.sinocargoworks.com.ph/PreAdvise", ""]
+];
+function padvYes_(v) { return /^(Y|YES|TRUE|1)$/i.test(clean_(v)); }
+// The settings of the lines: the tab PREADVICE LINES once the office saved one, else the seed. saved: the rows are in the tab (row = its row there)
+function padvLines_() {
+  var sh = tab_(PADV_LINE_SHEET), out = [], rows = sh && sh.getLastRow() > 1 ? tailOf_(sh, PADV_LINE_SHEET, 2, Math.min(PADV_LINE_HEADERS.length, sh.getMaxColumns())) : [];
+  rows.forEach(function(v, i) {
+    if (!clean_(v[0])) return;
+    var how = up_(v[4]);
+    out.push({ row: i + 2, line: up_(v[0]), other: up_(v[1]), gate: padvYes_(v[2]), photo: padvYes_(v[3]), how: PADV_HOWS.indexOf(how) > -1 ? how : "PORTAL", to: clean_(v[5]), note: clean_(v[6]),
+      on: !/^(N|NO|FALSE|0)$/i.test(clean_(v[7])), at: v[8] || "", by: clean_(v[9]) });
+  });
+  if (out.length) return { saved: true, list: out };
+  return { saved: false, list: PADV_SEED.map(function(s) { return { row: 0, line: s[0], other: s[1], gate: s[2] === "Yes", photo: s[3] === "Yes", how: s[4], to: s[5], note: s[6], on: true, at: "", by: "" }; }) };
+}
+// The settings of the line a container has, or null. The whole name (or another name) decides; the start of it only for names of 4 letters and more,
+// the longest first, so that ONE or ASL never takes a line that only begins with the same letters.
+function padvRule_(line, list) {
+  var k = normKey_(line), hit = null, len = 0;
+  if (!k) return null;
+  list.forEach(function(r) {
+    if (!r.on) return;
+    [r.line].concat(r.other.split(",")).forEach(function(n) {
+      n = normKey_(n);
+      if (!n) return;
+      if (n === k) { hit = r; len = 999; }
+      else if (n.length >= 4 && k.indexOf(n) === 0 && n.length > len) { hit = r; len = n.length; }
+    });
+  });
+  return hit;
+}
+function padvRecs_() {
+  var sh = tab_(PADV_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  var start = Math.max(2, sh.getLastRow() - 2999);
+  tailOf_(sh, PADV_SHEET, start, Math.min(PADV_HEADERS.length, sh.getMaxColumns())).forEach(function(v, i) {
+    var no = normKey_(v[PAC["CONTAINER NO."]]), d = function(h) { return v[PAC[h]] instanceof Date ? v[PAC[h]] : ""; }, t = function(h) { return clean_(v[PAC[h]]); };
+    if (!no || !t("PA ID")) return;
+    out.push({ row: start + i, id: t("PA ID"), addedAt: d("ADDED AT"), containerNo: no, size: t("SIZE").replace(/\D/g, ""), line: up_(t("SHIPPING LINE")), client: t("CLIENT"), consignee: t("CONSIGNEE"), broker: t("BROKER"), bl: t("BL NO."),
+      photosAt: d("PHOTOS AT"), photosBy: t("PHOTOS BY"), reqAt: d("REQUESTED AT"), reqBy: t("REQUESTED BY"), ref: t("REFERENCE"), follow: t("FOLLOW-UPS") ? String(v[PAC["FOLLOW-UPS"]]).split("\n").filter(clean_) : [],
+      lct: d("LCT"), returnTo: t("RETURN TO"), noBook: padvYes_(v[PAC["NO BOOKING"]]), lctAt: d("LCT SAVED AT"), lctBy: t("LCT SAVED BY"),
+      bookAt: d("BOOKING AT"), bookBy: t("BOOKING BY"), bookSetAt: d("BOOKING SET AT"), note: t("NOTE"), closedAt: d("CLOSED AT"), closedBy: t("CLOSED BY") });
+  });
+  return out;
+}
+/* What happened to each container in the last PREADV_DAYS days, cut into cycles: out of the port → empty → returned. A container that comes out of a port
+   again after its return starts a new one. → { container no: [ { start, out, empty, back, at (where the empty is), size, line, client, consignee, broker, bl, ship } ] }
+   ship: the row of SHIPMENTS where it waits as an empty (its LCT of the yard report, its booking). */
+function padvCycles_() {
+  var since = Date.now() - PREADV_DAYS * 86400000, ev = {}, dmap = shipDispatches_();
+  var add = function(no, ms, k, o) { no = normKey_(no); if (no && ms >= since) (ev[no] = ev[no] || []).push(Object.assign({ ms: ms, k: k }, o)); };
+  shipRows_().forEach(function(s) {
+    var o = { size: s.size, line: s.line, client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl }, st = shipState_(s, dmap);
+    if (s.kind === "LOADED") {
+      if (s.outAt instanceof Date) add(s.containerNo, s.outAt.getTime(), "OUT", o);
+      else if (!atPort_(s)) add(s.containerNo, ms_(s.addedAt), "OUT", Object.assign({ soft: true }, o));      // the yard report: it is out of the port already
+      return;
+    }
+    add(s.containerNo, ms_(s.addedAt), "EMPTY", Object.assign({ report: true, at: TALA_YARD_NAME, ship: st === "OFF" || st === "DONE" ? null : s }, o));
+    if (st === "DONE") add(s.containerNo, Math.max(ms_(s.updatedAt), ms_(s.assignedAt)), "BACK", o);
+    else if (s.status === "GONE") add(s.containerNo, ms_(s.updatedAt), "BACK", Object.assign({ soft: true }, o));      // no longer on the yard report: returned without the portal
+  });
+  statusSince_(since).vals.forEach(function(v) {
+    var ts = v[0], st = clean_(v[SC["STATUS"]]);
+    if (!(ts instanceof Date) || [S.CONTAINER_OUT, S.UNLOAD_END, S.DROPPED].indexOf(st) < 0) return;
+    var t = rowToTrip_(v, 0), type = TRIP_TYPES[t.tripType];
+    if (!type || !t.containerNo) return;
+    var o = { size: /^(20|40|45)$/.test(t.size) ? t.size : "", line: t.shippingLine, at: "" }, k = "";
+    if (st === S.CONTAINER_OUT) { if (type.cargo === "EMPTY") k = "EMPTY"; else { k = "OUT"; if (type.pickup !== "PORT") o.soft = true; } }
+    else if (st === S.UNLOAD_END) { if (type.drop === "WAREHOUSE" && !twoDropPending_(t)) { k = "EMPTY"; o.at = t.drop2 || t.drop; o.consignee = t.drop; } }
+    else if (type.cargo === "EMPTY" || type.drop === "WAREHOUSE") {
+      var to = finalDrop_(t);
+      if (to) { k = isTala_(to) ? "EMPTY" : "BACK"; o.at = to; }
+    }
+    if (k) [t.containerNo, t.containerNo2].forEach(function(no) { if (no) add(no, ts.getTime(), k, o); });
+  });
+  var out = {};
+  Object.keys(ev).forEach(function(no) {
+    var list = [], c = null;
+    ev[no].sort(function(a, b) { return a.ms - b.ms; }).forEach(function(e) {
+      if (c && c.back && e.k === "EMPTY" && c.softBack && e.ms - c.back < 3 * 86400000) c.back = 0;      // back on the next yard report: it had not left
+      if (c && c.back && !c.softBack && e.report && e.ms - c.back < 3 * 86400000) return;      // a yard report of before the trip that returned it
+      if (e.k === "BACK") { if (c && !c.back) { c.back = e.ms; c.softBack = !!e.soft; c.at = e.at || c.at; } return; }      // a return with nothing before it is not a container to pre-advise
+      if (!c || c.back || (e.k === "OUT" && !e.soft && c.empty && e.ms - c.empty > 2 * 86400000)) { c = { start: e.ms, out: 0, empty: 0, back: 0, at: "", ship: null }; list.push(c); }
+      if (e.k === "OUT") { if (!c.out) c.out = e.ms; }
+      else { if (!c.empty) c.empty = e.ms; if (e.at) c.at = e.at; if (e.ship) c.ship = e.ship; }
+      ["size", "line", "client", "consignee", "broker", "bl"].forEach(function(f) { if (!c[f] && clean_(e[f])) c[f] = clean_(e[f]); });
+    });
+    if (list.length) out[no] = list;
+  });
+  return out;
+}
+// Every container of the tab: the latest cycle of each one with its row of PRE-ADVICE, and the rows typed by hand. raw values; padvOut_ makes the words.
+function padvItems_() {
+  var cyc = padvCycles_(), recs = {}, lines = padvLines_().list, out = [], now = Date.now(), old = now - PREADV_DAYS * 86400000;
+  padvRecs_().forEach(function(r) {      // the cycle a row belongs to: the last one that began before it (a container typed by hand before it came out: the first one)
+    var l = cyc[r.containerNo] || [], c = null, at = ms_(r.addedAt);
+    l.forEach(function(x) { if (!c || x.start <= at) c = x; });
+    if (c && c !== l[l.length - 1]) return;      // a return of before
+    if (!c && at < old) return;
+    var had = recs[r.containerNo];
+    if (!had || !r.closedAt || had.closedAt) recs[r.containerNo] = r;
+  });
+  Object.keys(cyc).forEach(function(no) { if (!recs[no]) recs[no] = null; });
+  Object.keys(recs).forEach(function(no) {
+    var r = recs[no], l = cyc[no], c = l ? l[l.length - 1] : {}, x = { containerNo: no, rec: r, cyc: c, ship: c.ship || null };
+    ["size", "line", "client", "consignee", "broker", "bl"].forEach(function(f) { x[f] = (r && r[f]) || c[f] || ""; });
+    x.line = up_(x.line);
+    var rule = padvRule_(x.line, lines), rep = x.ship && x.ship.lct instanceof Date ? x.ship.lct : null;
+    x.rule = rule;
+    x.lct = r && r.lct ? r.lct : rep && (rep.getTime() > now || !(r && r.reqAt)) ? rep : null;
+    x.lctFrom = !x.lct ? "" : r && r.lct ? "TAB" : "REPORT";
+    x.returnTo = (r && r.returnTo) || (x.lctFrom === "REPORT" ? clean_(x.ship.dest) : "");
+    var og = x.ship ? outOf_(no) : null;
+    x.book = (r && r.bookAt) || (x.ship && x.ship.bookingAt instanceof Date ? x.ship.bookingAt : null);
+    x.bookText = x.book ? shipBooking2_(x.book) : og && og.booking ? og.booking : "";
+    x.state = padvState_(x, now);
+    if (x.state === "RETURNED" && (!r || now - c.back > 7 * 86400000)) return;      // the last returns stay a week, those that were pre-advised here
+    if (x.state === "OFF" && now - ms_(r.closedAt) > 7 * 86400000) return;
+    out.push(x);
+  });
+  return out;
+}
+function shipBooking2_(d) { return fmt_(d, "HH:mm") === "00:00" ? fmt_(d, "MMM d") : fmt_(d, "MMM d, h:mm a"); }
+// Where a container stands on its way to an LCT
+function padvState_(x, now) {
+  var r = x.rec || {}, rule = x.rule, done = x.lct || (r.returnTo && r.lctAt);
+  if (r.closedAt) return "OFF";
+  if (x.cyc.back) return "RETURNED";
+  if (done) return x.bookText ? "BOOKED" : x.lct && x.lct.getTime() < now ? "EXPIRED" : "LCT";
+  if (r.reqAt) return "REQUESTED";
+  if (!rule) return "NORULE";
+  if (rule.photo && !r.photosAt) return "PHOTOS";      // MANU: "They should wait for the photo", also a line that takes the request at gate out
+  if (!rule.gate && !x.cyc.empty && !r.photosAt && rule.how !== "CRO") return "NOTEMPTY";      // not at gate out, and it is not empty yet
+  return rule.how === "CRO" ? "CRO" : "READY";
+}
+// The booker's part: containers with an LCT typed on the Pre-adviser tab (with PREADV_LOCK_YARD also those of the yard report), not booked, that need a booking
+function padvLockList_() {
+  if (!PREADV_ON || !PREADV_LCT_LOCK) return [];
+  var now = Date.now();
+  if (!PREADV_LOCK_YARD && !padvRecs_().some(function(r) { return !r.closedAt && r.lct && r.lct.getTime() > now && !r.noBook && !r.bookAt; })) return [];      // nothing to book: the trips are not read
+  return padvItems_().filter(function(x) { return x.state === "LCT" && x.lct && (x.lctFrom === "TAB" || PREADV_LOCK_YARD) && !(x.rec && x.rec.noBook); })
+    .sort(function(a, b) { return a.lct.getTime() - b.lct.getTime(); })
+    .map(function(x) { return { id: "PA-" + x.containerNo, ret: true, containerNo: x.containerNo, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl,
+      lct: when_(x.lct), returnTo: x.returnTo, ref: (x.rec && x.rec.ref) || "" }; });
+}
+function padvOut_(x) {
+  var r = x.rec || {}, c = x.cyc, now = Date.now(), last = r.reqAt ? r.follow.length ? shipDate_(r.follow[r.follow.length - 1]) : r.reqAt : null, day = function(d) { return fmt_(d, "yyyy-MM-dd"); };
+  if (last && !(last instanceof Date)) last = r.reqAt;
+  return { containerNo: x.containerNo, state: x.state, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl, rule: x.rule ? x.rule.line : "",
+    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
+    photosAt: r.photosAt ? when_(r.photosAt) : "", photosBy: r.photosBy || "", reqAt: r.reqAt ? when_(r.reqAt) : "", reqBy: r.reqBy || "", ref: r.ref || "", follows: r.follow ? r.follow.length : 0,
+    lastAt: last ? when_(last) : "", due: x.state === "REQUESTED" && day(last) < day(new Date(now)), late: x.state === "REQUESTED" && now - r.reqAt.getTime() >= PREADV_FOLLOW_DAYS * 86400000,
+    waitDays: r.reqAt ? daysAgo_(r.reqAt.getTime(), now) : 0,
+    lct: x.lct ? when_(x.lct) : "", lctMs: x.lct ? x.lct.getTime() : 0, lctDay: x.lct ? day(x.lct) : "", lctTime: x.lct ? fmt_(x.lct, "HH:mm") : "", lctFrom: x.lctFrom, lctBy: r.lctBy || "", returnTo: x.returnTo, noBook: !!r.noBook,
+    booking: x.bookText, bookDay: x.book ? day(x.book) : "", bookTime: x.book ? fmt_(x.book, "HH:mm") : "", bookBy: r.bookAt ? r.bookBy : "", note: r.note || "", rec: !!x.rec, closedBy: r.closedBy || "",
+    undo: r.bookAt ? "the booking" : r.lctAt ? "the LCT" : r.follow && r.follow.length ? "the last follow-up" : r.reqAt ? "the request" : r.photosAt ? "Photos complete" : "" };
+}
+function padvCan_(ctx, what) { return ctx.perms.indexOf("preadv") > -1 || (what !== "line" && ctx.perms.indexOf("dispatch") > -1) || (what === "book" && ctx.perms.indexOf("book") > -1); }
+function padvNeed_(token, what, locked) {
+  var ctx = needOfficeCtx_(token);
+  if (!PREADV_ON) throw new Error("The Pre-adviser tab is turned off (PREADV_ON in Code.gs).");
+  if (!(locked && bookerOf_(ctx))) screenNeed_(token, "preadv");      // a locked booker books in the window, whatever screens were chosen
+  if (!padvCan_(ctx, what)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  return ctx;
+}
+// The Pre-adviser screen: the containers and the settings of the lines
+function boardPreadvice(token) { var a = arguments; return readOnce_(function() {
+  var ctx = padvNeed_(a[0], "book"), l = padvLines_();
+  try { incomingSync_("", false); } catch (e) {}
+  return { items: padvItems_().map(padvOut_).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
+    can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
+    lines: l.list.map(function(r) { return { line: r.line, other: r.other, gate: r.gate, photo: r.photo, how: r.how, to: r.to, note: r.note, on: r.on, by: r.by, at: r.at ? when_(r.at) : "" }; }) };
+}); }
+// "2026-12-24" and "17:00" → a date, or an error that names what is wrong
+function padvDate_(day, time, what) {
+  var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(day)), tm = /^(\d{1,2}):(\d{2})$/.exec(clean_(time));
+  if (!dm) throw new Error("Choose the date of the " + what + ".");
+  if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the time of the " + what + " too.");
+  var d = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+  if (d.getMonth() !== +dm[2] - 1 || d.getDate() !== +dm[3]) throw new Error("That date does not exist. Check the day.");
+  if (d.getTime() - Date.now() > 90 * 86400000) throw new Error("That date is more than 90 days from now. Check the month and the year.");
+  return d;
+}
+function padvSet_(sh, row, f) { for (var k in f) sh.getRange(row, PAC[k] + 1).setValue(f[k]); }
+// The row of PRE-ADVICE of an item, made when it has none yet
+function padvRow_(sh, x) {
+  if (x.rec) return x.rec.row;
+  var now = new Date(), v = PADV_HEADERS.map(function() { return ""; });
+  v[PAC["PA ID"]] = "PA-" + fmt_(now, "yyMMdd-HHmmss") + "-" + x.containerNo.slice(-4); v[PAC["ADDED AT"]] = now; v[PAC["CONTAINER NO."]] = x.containerNo; v[PAC["SIZE"]] = x.size; v[PAC["SHIPPING LINE"]] = txt_(x.line, 60);
+  v[PAC["CLIENT"]] = txt_(x.client, 60); v[PAC["CONSIGNEE"]] = txt_(x.consignee, 80); v[PAC["BROKER"]] = txt_(x.broker, 60); v[PAC["BL NO."]] = txt_(x.bl, 40);
+  sh.appendRow(v);
+  return sh.getLastRow();
+}
+function padvFind_(no) {
+  no = normKey_(no);
+  var x = padvItems_().filter(function(q) { return q.containerNo === no; })[0];
+  if (!x) throw new Error((no || "The container") + " is no longer on the list. Refresh the screen.");
+  return x;
+}
+/* One step of a container. p = { no, act, … }
+   add { no, size, line, client }: a container typed by hand · photos · request { ref, note } · follow · lct { day, time, returnTo, ref, noBook }
+   line { line }: the shipping line of a container that has none, or a wrong one · undo: the last step back · off: taken off the list · on: put back */
+function boardPreadvAct(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), act = clean_(p.act), no = normKey_(p.no), who = ctx.name, log = "", msg = "";
+  if (!/^[A-Z]{4}\d{6,7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits.");
+  withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), now = new Date(), x, r, f = {};
+    if (act === "add") {
+      x = padvItems_().filter(function(q) { return q.containerNo === no; })[0];
+      if (x && x.state === "OFF") throw new Error(no + " was taken off the list. Open Finished and press Put back.");
+      if (x && x.state !== "RETURNED") throw new Error(no + " is already on the list.");
+      var size = (clean_(p.size).match(/20|40|45/) || [""])[0], line = txt_(up_(p.line), 60);
+      if (!size) throw new Error("Choose the size.");
+      if (!line) throw new Error("Choose the shipping line.");
+      padvRow_(sh, { containerNo: no, size: size, line: line, client: up_(p.client), consignee: "", broker: "", bl: "" });
+      log = "PRE-ADVICE ADDED"; msg = no + " is on the list.";
+      return;
+    }
+    x = padvFind_(no); r = x.rec || { follow: [] };
+    if (act === "on") {
+      if (x.state !== "OFF") throw new Error(no + " is already on the list.");
+      padvSet_(sh, r.row, { "CLOSED AT": "", "CLOSED BY": "" }); log = "PRE-ADVICE PUT BACK"; msg = no + " is back on the list."; return;
+    }
+    if (x.state === "OFF" || x.state === "RETURNED") throw new Error(no + (x.state === "OFF" ? " was taken off the list." : " was already returned."));
+    if (act === "photos") {
+      if (r.photosAt) { msg = "The photos of " + no + " were already marked."; return; }
+      f = { "PHOTOS AT": now, "PHOTOS BY": who }; log = "PRE-ADVICE PHOTOS"; msg = "The photos of " + no + " are complete.";
+    } else if (act === "request") {
+      if (x.state === "EXPIRED") x.state = x.rule ? x.rule.photo && !r.photosAt ? "PHOTOS" : "EXPIRED" : "NORULE";
+      if (x.state === "PHOTOS") throw new Error(x.rule.line + " needs the photos of the empty container first. Press Photos complete when you have them.");
+      if (x.state === "NORULE") throw new Error("Set how " + (x.line || "this shipping line") + " is pre-advised first.");
+      if (x.state === "NOTEMPTY") throw new Error(no + " is not empty yet. " + x.rule.line + " takes the request once it is.");
+      if (x.state === "CRO") throw new Error(x.rule.line + " is not asked: follow the CRO and type the return place.");
+      if (x.state !== "READY" && x.state !== "EXPIRED") throw new Error(no + " was already requested.");
+      f = { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": txt_(p.ref, 60), "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "" };      // asked again after an LCT that passed
+      if (p.note !== undefined) f["NOTE"] = txt_(p.note, 200);
+      log = "PRE-ADVICE REQUESTED"; msg = no + " is marked requested.";
+    } else if (act === "follow") {
+      if (x.state !== "REQUESTED") throw new Error(no + " has no request that waits for an answer.");
+      f = { "FOLLOW-UPS": r.follow.concat([fmt_(now, "yyyy-MM-dd HH:mm") + " · " + who]).join("\n") }; log = "PRE-ADVICE FOLLOWED UP"; msg = "Follow-up " + (r.follow.length + 1) + " of " + no + " is noted.";
+    } else if (act === "lct") {
+      var cro = !!(x.rule && x.rule.how === "CRO"), to = txt_(up_(p.returnTo), 80), lct = "";
+      if (!cro || clean_(p.day) || clean_(p.time)) {
+        lct = padvDate_(p.day, p.time, "LCT");
+        if (lct.getTime() < now.getTime()) throw new Error("That LCT has already passed. Check the date and the time.");
+      } else if (!to) throw new Error("Type the return place that the CRO gives.");
+      var bookOff = r.bookAt && lct && r.bookAt.getTime() >= lct.getTime();
+      f = { "LCT": lct, "RETURN TO": to, "NO BOOKING": p.noBook === true ? "Yes" : "", "LCT SAVED AT": now, "LCT SAVED BY": who };
+      if (p.ref !== undefined) f["REFERENCE"] = txt_(p.ref, 60);
+      if (bookOff) { f["BOOKING AT"] = f["BOOKING BY"] = f["BOOKING SET AT"] = ""; padvShipBook_(x, "", ""); }
+      log = "LCT SAVED"; msg = lct ? "LCT of " + no + ": " + when_(lct) + (to ? " at " + to : "") + "." + (bookOff ? " Its booking was not before the new LCT, so it was taken off." : "") : no + " returns to " + to + ", as the CRO says.";
+      if (lct && !p.noBook && (!r.bookAt || bookOff) && !x.bookText && BOOKER_LOCK && PREADV_LCT_LOCK) msg += " The booker is asked for its return booking.";
+    } else if (act === "line") {
+      var ln = txt_(up_(p.line), 60);
+      if (!ln) throw new Error("Choose the shipping line.");
+      f = { "SHIPPING LINE": ln }; log = "PRE-ADVICE LINE"; msg = no + " is a container of " + ln + ".";
+    } else if (act === "undo") {
+      if (r.bookAt) { f = { "BOOKING AT": "", "BOOKING BY": "", "BOOKING SET AT": "" }; msg = "The booking of " + no + " was taken off."; padvShipBook_(x, "", ""); }
+      else if (r.lctAt) { f = { "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "" }; msg = "The LCT of " + no + " was taken off."; }
+      else if (r.follow.length) { f = { "FOLLOW-UPS": r.follow.slice(0, -1).join("\n") }; msg = "The last follow-up of " + no + " was taken off."; }
+      else if (r.reqAt) { f = { "REQUESTED AT": "", "REQUESTED BY": "", "REFERENCE": "" }; msg = "The request of " + no + " was taken off."; }
+      else if (r.photosAt) { f = { "PHOTOS AT": "", "PHOTOS BY": "" }; msg = "The photos of " + no + " are not complete."; }
+      else throw new Error("There is no step of " + no + " to undo.");
+      log = "PRE-ADVICE UNDO";
+    } else if (act === "off") { f = { "CLOSED AT": now, "CLOSED BY": who }; log = "PRE-ADVICE TAKEN OFF"; msg = no + " was taken off the list."; }
+    else throw new Error("Unknown step.");
+    padvSet_(sh, padvRow_(sh, x), f);
+  });
+  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" ? " · " + msg : ""));
+  return { ok: true, message: msg };
+}
+// The return booking also goes on the row of the empty in SHIPMENTS, so that Booking, Planner and the Dispatch form show it
+function padvShipBook_(x, at, by) {
+  if (!x.ship || !SHIP_BOOKING_EDIT) return;
+  shipSet_(ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), x.ship.row, { "BOOKING AT": at, "BOOKING BY": by, "BOOKING SET AT": at ? new Date() : "" });
+}
+// The return booking of a container with an LCT. p = { no, day, time } or { no, clear: true }. The booker, dispatch or the pre-adviser.
+function boardPreadvBook(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "book", true), no = normKey_(p.no), clear = p.clear === true, msg = "";
+  withLock_(function() {
+    var x = padvFind_(no), r = x.rec || {}, sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), at = "";
+    if (clear) { if (!r.bookAt) throw new Error(no + " has no booking typed here."); }
+    else {
+      if (["LCT", "BOOKED"].indexOf(x.state) < 0) throw new Error(x.state === "EXPIRED" ? "The LCT of " + no + " has passed. The pre-adviser asks for a new one." : no + " has no LCT yet.");
+      at = padvDate_(p.day, p.time, "booking");
+      if (x.lct && at.getTime() >= x.lct.getTime()) throw new Error("The return booking must be before the LCT (" + when_(x.lct) + ").");
+      if (fmt_(at, "yyyy-MM-dd") < fmt_(new Date(), "yyyy-MM-dd")) throw new Error("That booking date has passed. Check the date.");
+    }
+    padvSet_(sh, padvRow_(sh, x), { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() });
+    padvShipBook_(x, at, clear ? "" : ctx.name);
+    msg = clear ? "The return booking of " + no + " was taken off." : "Return booking of " + no + ": " + when_(at) + ".";
+  });
+  logBoard_(ctx.name, clear ? "RETURN BOOKING TAKEN OFF" : "RETURN BOOKING SET", msg);
+  return { ok: true, message: msg };
+}
+// The settings of one shipping line. p = { was (its name before; "" = a new line), line, other, gate, photo, how, to, note, on }
+function boardPreadvLine(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "line"), was = up_(p.was), line = txt_(up_(p.line), 40), how = up_(p.how), to = txt_(p.to, 600), note = txt_(p.note, 300);
+  if (!normKey_(line)) throw new Error("Type the name of the shipping line.");
+  if (PADV_HOWS.indexOf(how) < 0) throw new Error("Choose how the request is made.");
+  if (how === "PORTAL" && to && !/^https?:\/\/[^\s"'<>]+$/i.test(to)) throw new Error("Type the website as a link that starts with https://");
+  if (how === "EMAIL" && to && to.split(/[\s,;]+/).some(function(e) { return e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) throw new Error("One of the email addresses is not complete.");
+  if (/pass\s*(word|code)?\s*[:=]/i.test(to + " " + note)) throw new Error("Do not keep a password here: every account that opens this tab can read it.");
+  var names = [line].concat(clean_(p.other).split(",")).map(normKey_).filter(Boolean);
+  withLock_(function() {
+    var l = padvLines_(), sh = ownSheet_(PADV_LINE_SHEET, PADV_LINE_HEADERS, "#7c2d12"), now = new Date(), cur = was ? l.list.filter(function(r) { return r.line === was; })[0] : null;
+    if (was && !cur) throw new Error(was + " is no longer on the list. Refresh the screen.");
+    l.list.forEach(function(r) {
+      if (r === cur) return;
+      var hit = [r.line].concat(r.other.split(",")).map(normKey_).filter(function(n) { return n && names.indexOf(n) > -1; })[0];
+      if (hit) throw new Error("The name " + hit + " is already used by " + r.line + ".");
+    });
+    if (!l.saved) {      // the first save writes the whole list
+      sh.getRange(2, 1, l.list.length, PADV_LINE_HEADERS.length).setValues(l.list.map(function(r) { return [r.line, r.other, r.gate ? "Yes" : "No", r.photo ? "Yes" : "No", r.how, r.to, r.note, "Yes", "", ""]; }));
+      l.list.forEach(function(r, i) { r.row = i + 2; });
+    }
+    sh.getRange(cur ? cur.row : sh.getLastRow() + 1, 1, 1, PADV_LINE_HEADERS.length).setValues([[line, txt_(up_(p.other), 200), p.gate ? "Yes" : "No", p.photo ? "Yes" : "No", how, to, note, p.on === false ? "No" : "Yes", now, ctx.name]]);
+  });
+  logBoard_(ctx.name, was ? "PRE-ADVICE LINE CHANGED" : "PRE-ADVICE LINE ADDED", line + " · " + how + (p.photo ? " · photos" : "") + (p.gate ? " · at gate out" : "") + (p.on === false ? " · not used" : ""));
+  return { ok: true, message: "The settings of " + line + " are saved." };
+}
+
 // A cell that holds a set amount → the amount; an empty cell, or one from a tab of the version before → "" (not set)
 function setMoney_(v) { if (v === "" || v === null || v === undefined) return ""; var n = num_(v); return n === "" || !(n >= 0) ? "" : r2_(n); }
 function shipBudgetOn_() { return SHIP_BUDGET_ON && SHIPMENTS_ON; }
@@ -15470,7 +15941,8 @@ function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE)$/.test(clean_(v[1])); }
 var INC_COLS = { no: /^CONTAINER(NO|NUMBER)?$/, out: /^(GATE)?OUT$/, storage: /^STORAGE(VALIDITY)?$/, demurrage: /^DEMURRAGE$/, remarks: /^(GATEPASS)?REMARKS$/, port: /^PORT$/, broker: /^(BROKER|CLIENT)$/,
   trucking: /^TRUCKING$/, consignee: /^CONSIGNEE$/, bookDate: /^BOOKINGDATE$/, bookTime: /^BOOKINGTIME$/, storageTime: /^STORAGETIME$/, driver: /^DRIVER(NAME)?$/,
   size: /^(CON|CONT|CONTAINER)?SIZE$/, item: /^(ITEM(DESCRIPTION)?|DESCRIPTION)$/, weight: /^(WT|WEIGHT)$/, line: /^(SHIPPING)?LINE$/, bl: /^(BL|BLNO|BLNUMBER|BILLOFLADING)$/, yard: /^YARD(DATE)?$/, over: /^OVERSTAY(ING)?(DATE)?$/,
-  gatepass: /^GATEPASS(DATE|RELEASED)?$/ };      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
+  gatepass: /^GATEPASS(DATE|RELEASED)?$/,
+  preadvise: /^PREADVI[CS]E(D|DATE)?$/ };      // update 100: "Pre-advise", "Preadvise", "Pre-advice", "Pre-advised"      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
 // → { head (its row), col, own, width, rows: [{ row, containerNo, out, hidden, off, yard, storage, demurrage, remarks, port, portText, broker, size, item, weight, line, bl, own }],
 //     skipped, hidden: [the rows that are hidden and would wait otherwise] }
 // off: why a row is not a container that waits at the port: OUT (it has its Out date) or HIDDEN (somebody hid the row); "" = it waits.
@@ -15519,7 +15991,7 @@ function incomingRead_(book, plain, opt) {
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
       trucking: txt_(up_(cell(i, col.trucking)), 30), consignee: txt_(cell(i, col.consignee), 120), booking: incomingBooking_(day(i, col.bookDate), cell(i, col.bookTime)),
-      gatepass: shipGate_(day(i, col.gatepass)) };
+      gatepass: shipGate_(day(i, col.gatepass)), preadvise: shipGate_(day(i, col.preadvise)) };
     g.other = col.trucking > -1 && trucks.length > 0 && trucks.indexOf(normKey_(g.trucking)) < 0;      // trucked by somebody else (or nobody yet)
     if (opt.keep) { g.vals = vals[i]; g.shown = shown[i]; }
     g.hidden = !g.out && !g.other && isHidden(rn);
@@ -15677,6 +16149,7 @@ function incomingSync_(who, force) {
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
+          if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
           if (Object.keys(f).length) { shipSet_(sh, s.row, f); chg++; }
           s.source = "INCOMING"; out.kept++;
@@ -15690,12 +16163,17 @@ function incomingSync_(who, force) {
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = up_(INCOMING_CLIENT);      // update 90: the OCL sheet's consignee, and OCL as the client
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
+        if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
         fresh.push(row);
       });
       if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
       out.added = fresh.length;
       // a container that waited and is no longer in the sheet, has its Out date now, or whose row was hidden there, moved without the portal
-      all.forEach(function(s) { if (s.source === "INCOMING" && s.state === "AVAILABLE" && !waiting[s.containerNo]) { shipSet_(sh, s.row, { "STATUS": "GONE" }); out.gone++; } });
+      all.forEach(function(s) { if (s.source === "INCOMING" && s.state === "AVAILABLE" && !waiting[s.containerNo]) {
+        var gf = { "STATUS": "GONE" }, gr = data.rows.filter(function(g) { return g.containerNo === s.containerNo && g.out instanceof Date; }).pop();
+        if (PREADV_ON && gr && !s.outAt) gf["OUT AT"] = gr.out;      // update 101: its gate out, for the Pre-adviser tab
+        shipSet_(sh, s.row, gf); out.gone++;
+      } });
     }, true);
     if (out.added || out.gone || chg) liveBump_("o");      // only a reading that changed the list makes the open boards read it again
     try { out.wrote = incomingPush_(book, data); } catch (e) { out.writeError = String(e && e.message || e).slice(0, 200); }
@@ -15857,7 +16335,8 @@ function boardShipments() { var a = arguments; return readOnce_(function() { ret
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
-  if (!canD && !canB) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
+  var canK = ctx0.perms.indexOf("book") > -1;      // update 100: a booker
+  if (!canD && !canB && !canK) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
@@ -15874,6 +16353,7 @@ function boardShipmentsRo_(token) {
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
       source: s.source, port: portOf_(s.port) || s.port, storage: day_(s.storage), storageMs: ms(s.storage), storageLate: dayPassed_(s.storage), demurrage: day_(s.demurrage), demurrageLate: dayPassed_(s.demurrage), storageDays: dueDays_(s.storage), demurrageDays: dueDays_(s.demurrage),
       remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt), gatepass: gateDay_(s.gatepass),
+      preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
@@ -15924,6 +16404,7 @@ function boardShipmentsRo_(token) {
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
+    preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
@@ -15955,6 +16436,8 @@ function boardShipmentsUpload(token, p) {
     all.forEach(function(s) { var st = shipState_(s, dmap); s.state = st; if (st === "AVAILABLE" || st === "ASSIGNED" || st === "RUNNING") open[s.containerNo] = s; });
     var stamp = "SH-" + fmt_(now, "yyMMdd-HHmmss") + "-", fresh = [], ids = {}, seq = 0;
     all.forEach(function(s) { ids[s.id] = true; });
+    var retBook = {};      // update 101: a return booked on the Pre-adviser tab before this report came
+    if (PREADV_ON && SHIP_BOOKING_EDIT) padvRecs_().forEach(function(r) { if (!r.closedAt && r.bookAt && r.bookAt.getTime() > now.getTime() - 86400000) retBook[r.containerNo] = r; });
     var nextId = function() { var id; do { id = stamp + ("00" + (++seq)).slice(-3); } while (ids[id]); ids[id] = true; return id; };      // two uploads in the same second never share an id
     good.forEach(function(g) {
       var s = open[g.containerNo];
@@ -15978,6 +16461,7 @@ function boardShipmentsUpload(token, p) {
       row[SHC["ADDED AT"]] = now; row[SHC["SHIPMENT ID"]] = nextId(); row[SHC["KIND"]] = g.kind; row[SHC["CONTAINER NO."]] = g.containerNo;
       row[SHC["SIZE"]] = g.size; row[SHC["SHIPPING LINE"]] = g.line; row[SHC["DESTINATION"]] = g.dest; row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = g.client;
       row[SHC["LCT"]] = g.lct; row[SHC["REPORT OF"]] = reportOf; row[SHC["STATUS"]] = "AVAILABLE"; row[SHC["ADDED BY"]] = who; row[SHC["FILE"]] = file; row[SHC["UPDATED AT"]] = now;
+      if (g.kind === "EMPTY" && retBook[g.containerNo]) { row[SHC["BOOKING AT"]] = retBook[g.containerNo].bookAt; row[SHC["BOOKING BY"]] = retBook[g.containerNo].bookBy; row[SHC["BOOKING SET AT"]] = retBook[g.containerNo].bookSetAt; }
       fresh.push(row);
     });
     if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
