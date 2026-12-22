@@ -73,6 +73,16 @@
   g.__propReads=0;      // how many times Script Properties were asked (read or written): Google counts each
   g.PropertiesService={ getScriptProperties(){ return { getProperty:k=>{ g.__propReads++; return props[k]||null; }, setProperty:(k,v)=>{ g.__propReads++; props[k]=v; }, deleteProperty:(k)=>{ g.__propReads++; delete props[k]; }, getProperties:()=>{ g.__propReads++; return Object.assign({},props); } }; } };
   g.__props=props;
+  // update 108: the service "Google Sheets API" of the script editor. Not there by default (as before a person adds it); a test turns it on: Sheets = __sheetsApi().
+  // As on Google: empty cells at the end of a row and empty rows at the end are left out, a date is a number (days since Dec 30, 1899, Manila) or its text, a tab or a row past the grid is an error.
+  g.__sheetsApi=function(){ const api={ asked:0, cells:0, fails:"" };
+    const ser=v=>v instanceof Date?(v.getTime()+8*3600000)/86400000+25569:v;
+    const one=(r,o)=>{ const m=/^'((?:[^']|'')+)'!A(\d+):ZZ(\d*)$/.exec(r); if(!m) throw new Error("Unable to parse range: "+r); const t=g.__DB.tabs.find(x=>x.name===m[1].replace(/''/g,"'")), grid=t&&(t.grid||Math.max(1000,t.rows.length)); if(!t) throw new Error("Unable to parse range: "+r);
+      if(+m[2]>grid) throw new Error("Range ("+r+") exceeds grid limits. Max rows: "+grid); const rows=t.rows.slice(+m[2]-1, m[3]?+m[3]:undefined).map(x=>{ const y=Array.from(x,v=>v==null?"":v); while(y.length&&y[y.length-1]==="") y.pop();
+        api.cells+=y.length; return y.map(v=>o.valueRenderOption==="FORMATTED_VALUE"||(v instanceof Date&&o.dateTimeRenderOption==="FORMATTED_STRING")?fmtDisp(v):ser(v)); });
+      while(rows.length&&!rows[rows.length-1].length) rows.pop(); return rows.length?{ range:r, values:rows }:{ range:r }; };
+    api.Spreadsheets={ get(){ api.asked++; if(api.fails) throw new Error(api.fails); return { properties:{ timeZone:"Asia/Manila" }, sheets:g.__DB.tabs.map(t=>({ properties:{ title:t.name, gridProperties:{ rowCount:t.grid||Math.max(1000,t.rows.length) } } })) }; },
+      Values:{ batchGet(id,o){ api.asked++; if(api.fails) throw new Error(api.fails); return JSON.parse(JSON.stringify({ valueRanges:o.ranges.map(r=>one(r,o)) })); } } }; return api; };
   g.LockService={ getScriptLock(){ return { tryLock(){return true;}, releaseLock(){} }; } };
   // Who runs the script. In the editor and in a test that calls a function directly: the owner. Through google.script.run (bridge.js sets
   // __webCall for the length of the call): the script still runs as the owner, and Google does not say who is looking at the page.

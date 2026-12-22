@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 106;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 108;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,15 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 108, date: "Dec 23, 2026",
+    o: ["The board, Booking and the driver app read all their tabs in one go. This needs the service Google Sheets API in the script editor; Check says whether it is there.",
+        "After a chat message only the conversations are read again, not the whole board."],
+    d: [] },
+  { v: 107, date: "Dec 23, 2026",
+    o: ["The radio works on a laptop: 2C Board now takes the sound outside Google's page, which blocks the microphone.",
+        "Click once, talk, and click again to send. Holding the button works as before. When the microphone fails, the radio says why.",
+        "Two devices on the same account hear each other."],
+    d: ["Radyo: pindutin nang isang beses, magsalita, at pindutin ulit para ipadala. Puwede pa rin ang pindutin nang matagal.", "Kapag ayaw ng mikropono, sinasabi na ng radyo kung bakit."] },
   { v: 106, date: "Dec 23, 2026",
     o: ["The board no longer waits for the Incoming sheet. That sheet and OCL's are read behind the screen, and a new container shows by itself.",
         "The board asks for its data less often, and never twice in a row for nothing."],
@@ -2146,7 +2155,8 @@ function safeName_(v) { return clean_(v).replace(/[\\\/:*?"<>|#%]+/g, "-").repla
 
 // Opened once per request and kept: a request asks for it many times (17 times in one refresh of the board).
 var dbMemo_ = null;
-function db_() { return dbMemo_ || (dbMemo_ = SpreadsheetApp.openById(DB_ID)); }
+function db_() { return batch_ && !lockDepth_ ? batch_.book : dbReal_(); }      // batch_: a request that read its tabs in one go (oneGo_)
+function dbReal_() { return dbMemo_ || (dbMemo_ = SpreadsheetApp.openById(DB_ID)); }
 
 /* ------------------------------------------------------------------ */
 /* Update 84: each tab read once per request.                          */
@@ -2208,11 +2218,163 @@ function rowsOf_(sh, key, start, end, width) {
 // The rows from start to the last row of a tab of DATABASE 2C (the tab of tab_(name)), as getRange(start, 1, last - start + 1, width).getValues()
 function tailOf_(sh, name, start, width) { var last = tabLast_(sh, name); return start > last ? [] : rowsOf_(sh, name, start, last, width); }
 
+var FIND_KEEP_SECONDS = 600;
 function findSheet_(ss, names) {
   for (var i = 0; i < names.length; i++) { var sh = ss.getSheetByName(names[i]); if (sh) return sh; }
-  var want = names.map(normKey_), all = ss.getSheets();
-  for (var j = 0; j < all.length; j++) if (want.indexOf(normKey_(all[j].getName())) > -1) return all[j];
-  return null;
+  // update 108: no tab has one of these names as written. Every tab of the spreadsheet (75 of them) was asked its name, one question each, twice in each
+  // reading of the lists (there is no tab "DEPOTS"). What was found, or that nothing was, is remembered for ten minutes.
+  var want = names.map(normKey_), cache = null, key = "", mine = false;
+  try { mine = ss.getId() === DB_ID; if (mine) { cache = CacheService.getScriptCache(); key = "2c_find_" + want.join("_").slice(0, 200); var hit = cache.get(key); if (hit === "-") return null; if (hit && (sh = ss.getSheetByName(hit))) return sh; } } catch (e) {}
+  var all = ss.getSheets(), got = null;
+  for (var j = 0; j < all.length && !got; j++) if (want.indexOf(normKey_(all[j].getName())) > -1) got = all[j];
+  if (cache) { try { cache.put(key, got ? got.getName() : "-", FIND_KEEP_SECONDS); } catch (e) {} }
+  return got;
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 108: the tabs of a screen read in one go.                    */
+/* The first timings of version 1.0.6 on the real portal: a refresh of */
+/* the board took 24 seconds, 20 of them on the server, for small      */
+/* tabs. It asked Google some 65 questions one after the other (where  */
+/* is this tab, what is its last row, give me these rows).             */
+/* oneGo_(name, fn) asks the Google Sheets API for all the tabs of     */
+/* ONE_GO_TABS[name] in two or three questions, then runs fn. While fn */
+/* runs, db_() answers with a stand-in of DATABASE 2C: its tabs answer */
+/* getLastRow, getRange(…).getValues() … from those rows. Whatever the */
+/* stand-in does not hold goes to the real sheet, and a save           */
+/* (withLock_, or any call that is not a reading) ends it.             */
+/* It needs the service "Google Sheets API" in the script editor       */
+/* (Services, +). Without it, or when Google refuses (too many         */
+/* questions in a minute, a tab renamed), the sheets are read one by   */
+/* one as before, and the one-go reading is tried again a minute later.*/
+/* ONE_GO = false switches it off.                                     */
+/* ------------------------------------------------------------------ */
+var ONE_GO = true;
+// per screen: tab → [how many of its last rows are used (0 = all), "v" values, "d" the text as shown, "vd" both]
+var ONE_GO_TABS = {
+  board: { "MANPOWER": [0, "d"], "DRIVER STATUS": [3001, "v"], "TRIP REPORTS": [0, "vd"], "DRIVER LIVE": [500, "v"], "DISPATCH": [2001, "v"], "DELIVERY PROOF": [150, "v"], "SOS": [30, "v"],
+    "MAINTENANCE REQUESTS": [300, "v"], "CA REQUESTS": [60, "v"], "WITHDRAWALS": [0, "v"], "ALERTS": [200, "v"], "DRIVER CHAT": [2001, "v"], "TALA 2C MOVEMENTS": [2000, "v"], "DRIVER ACTIVITY": [400, "v"],
+    "SHIPMENTS": [4000, "v"], "TRIP CONFIRM": [0, "v"], "DISBURSEMENTS": [0, "v"], "CLIENTS": [0, "v"], "BILLING RATES": [0, "v"], "PRETRIP CHECKS": [200, "v"], "BUDGET REQUESTS": [0, "v"], "PORTAL PAYMENTS": [0, "v"],
+    "DRIVER FLAGS": [0, "v"], "CLIENT WAREHOUSES": [0, "v"], "SALARY MATRIX": [0, "v"], "BROKER SHIPMENTS": [0, "v"], "CONTAINER YARD": [0, "v"] },
+  ship: { "DISPATCH": [0, "v"], "SHIPMENTS": [4000, "v"], "DRIVER LIVE": [500, "v"], "TRIP CONFIRM": [0, "v"], "CLIENT WAREHOUSES": [0, "v"], "BROKER SHIPMENTS": [0, "v"], "YARD REPORT": [1, "v"], "BILLING RATES": [0, "v"], "SALARY MATRIX": [0, "v"], "DELIVERY PROOF": [0, "v"] },
+  driver: { "MANPOWER": [0, "vd"], "DRIVER STATUS": [6001, "v"], "DISPATCH": [0, "v"], "TRIP REPORTS": [0, "vd"], "DRIVER CHAT": [2001, "v"], "STATUS": [0, "vd"], "MAINTENANCE REQUESTS": [300, "v"], "CA REQUESTS": [0, "v"], "WITHDRAWALS": [0, "v"],
+    "PAYROLL": [0, "v"], "PROOF OF RETURN": [0, "v"], "PRETRIP CHECKS": [400, "v"], "TRIP CONFIRM": [0, "v"], "DISBURSEMENTS": [0, "v"], "DRIVER FLAGS": [0, "v"], "DRIVER LIVE": [500, "v"], "DOCUMENTS": [0, "vd"], "TRUCK ASSIGN": [0, "vd"], "PLATE": [0, "vd"], "EmployeeLog": [0, "vd"], "SOS": [100, "v"], "TRUCK BAN": [0, "d"], "BUDGET REQUESTS": [0, "v"], "RIDER HANDOVERS": [0, "v"] },
+  chat: { "MANPOWER": [0, "d"], "DRIVER CHAT": [2001, "v"], "DRIVER ACTIVITY": [400, "v"] }
+};
+// the tabs master_ reads when its lists are due
+var ONE_GO_LISTS = { "PLATE": [0, "d"], "TRUCK ASSIGN": [0, "d"], "TALA 2C MOVEMENTS": [2000, "vd"], "TRIP REPORTS": [0, "vd"], "TALA CONTAINERS": [0, "d"], "DESTINATIONS": [0, "vd"], "TRUCK WORK": [0, "vd"], "RETURN DEPOTS": [0, "vd"], "CHASSIS": [0, "vd"] };
+var ONE_GO_KEY = "2c_onego_v1", ONE_GO_OFF = "2c_onego_off", ONE_GO_META_SECS = 600;
+var batch_ = null;
+function oneGo_(name, fn) {
+  return readOnce_(function() {
+    if (!ONE_GO || !READ_ONCE || batch_ || lockDepth_ || typeof Sheets === "undefined" || !ONE_GO_TABS[name]) return fn();
+    var cache = CacheService.getScriptCache(), odd = null;
+    if (cache.get(ONE_GO_OFF)) return fn();
+    try { batch_ = batchRead_(name, cache); } catch (e) { odd = e; }
+    if (!odd && batch_) {
+      try { return fn(); }
+      catch (e2) {
+        // an answer of the portal itself ("Session expired") is passed on; a script error may come from the stand-in: once more with the real sheets
+        if (!(e2 instanceof TypeError || e2 instanceof RangeError || e2 instanceof ReferenceError || (e2 && e2.name === "Exception"))) throw e2;
+        odd = e2;
+      } finally { batch_ = null; readMemo_ = {}; }
+    }
+    if (odd) {
+      try { cache.put(ONE_GO_OFF, "1", 60); cache.remove(ONE_GO_KEY); } catch (e3) {}
+      if (!/quota|rate limit|too many/i.test(String(odd.message || odd))) jobProblem_("oneGo_ " + name, odd);
+    }
+    return fn();
+  });
+}
+function batchEnd_() { if (batch_) { batch_ = null; readMemo_ = {}; } }
+function batchRead_(name, cache) {
+  var kept = null, now = Date.now(), plan = {}, k;
+  try { kept = JSON.parse(cache.get(ONE_GO_KEY) || "null"); } catch (e) {}
+  if (!kept || now - kept.at > ONE_GO_META_SECS * 1000) {      // which tabs there are, how many rows their grids have, and the time zone
+    var got = Sheets.Spreadsheets.get(DB_ID, { fields: "properties.timeZone,sheets.properties(title,gridProperties.rowCount)" }), rows = {};
+    (got.sheets || []).forEach(function(x) { rows[x.properties.title] = (x.properties.gridProperties || {}).rowCount || 0; });
+    kept = { at: now, tz: (got.properties || {}).timeZone || tz_(), rows: rows, last: (kept && kept.last) || {} };
+  }
+  var map = tabMap_(), add = function(list) { for (var t in list) { var real = map[t] || t, w = list[t], p = plan[real]; if (kept.rows[real] === undefined) continue;
+    plan[real] = p ? { n: p.n && w[0] ? Math.max(p.n, w[0]) : 0, v: p.v || w[1].indexOf("v") > -1, d: p.d || w[1].indexOf("d") > -1 } : { n: w[0], v: w[1].indexOf("v") > -1, d: w[1].indexOf("d") > -1 }; } };
+  add(ONE_GO_TABS[name]);
+  if (!masterKept_()) add(ONE_GO_LISTS);
+  var tabs = {}, ask = { v: [], d: [] }, whose = { v: [], d: [] };
+  for (k in plan) {
+    var last = kept.last[k] || 0, s = plan[k].n && last ? Math.max(1, last - plan[k].n - 20) : 1, q = "'" + k.replace(/'/g, "''") + "'!";      // 20 more: rows may have been taken off since
+    if (s > kept.rows[k]) s = 1;
+    tabs[k] = { name: k, start: s, last: 0, v: null, d: null, hv: null, hd: null };
+    ["v", "d"].forEach(function(m) { if (!plan[k][m]) return;
+      ask[m].push(q + "A" + s + ":ZZ"); whose[m].push([k, m]);
+      if (s > 1) { ask[m].push(q + "A1:ZZ1"); whose[m].push([k, "h" + m]); } });
+  }
+  var get = function(ranges, how, dates) { if (!ranges.length) return []; var o = { ranges: ranges, valueRenderOption: how }; if (dates) o.dateTimeRenderOption = dates;
+    var a = Sheets.Spreadsheets.Values.batchGet(DB_ID, o).valueRanges || []; if (a.length !== ranges.length) throw new Error("The one-go reading came back incomplete."); return a.map(function(x) { return x.values || []; }); };
+  // a date comes as a number in the first answer and as text in the second: that is how it is told from a number
+  var num = get(ask.v, "UNFORMATTED_VALUE", "SERIAL_NUMBER"), txt = get(ask.v, "UNFORMATTED_VALUE", "FORMATTED_STRING"), shown = get(ask.d, "FORMATTED_VALUE");
+  num.forEach(function(rows, i) { tabs[whose.v[i][0]][whose.v[i][1]] = batchDates_(rows, txt[i], kept.tz); });
+  shown.forEach(function(rows, i) { tabs[whose.d[i][0]][whose.d[i][1]] = rows; });
+  for (k in tabs) {
+    var t = tabs[k];
+    t.last = Math.max(t.v ? t.v.length : 0, t.d ? t.d.length : 0); t.last = t.last ? t.start + t.last - 1 : 0;
+    if (t.start > 1 && !t.last) { delete tabs[k]; delete kept.last[k]; continue; }      // it is shorter now than its first row asked: the real sheet answers
+    kept.last[k] = t.last;
+    t.wide = 0; [t.v, t.d, t.hv, t.hd].forEach(function(b) { (b || []).forEach(function(x) { if (x.length > t.wide) t.wide = x.length; }); });
+    t.sheet = batchSheet_(t);
+  }
+  try { cache.put(ONE_GO_KEY, JSON.stringify(kept), 21600); } catch (e) {}
+  return { name: name, tabs: tabs, book: standIn_({
+    getSheetByName: function(n) { if (batch_ && batch_.tabs[n]) return batch_.tabs[n].sheet; return batch_ && kept.rows[n] === undefined ? null : dbReal_().getSheetByName(n); },      // a tab that did not exist up to ten minutes ago: null, without a question
+    getSheets: function() { return Object.keys(kept.rows).map(function(n) { return standIn_({ getName: function() { return n; } }, function() { return dbReal_().getSheetByName(n); }); }); }, getId: function() { return DB_ID; }, getSpreadsheetTimeZone: function() { return kept.tz; } }, dbReal_) };
+}
+// The numbers that are dates become the dates getValues() gives
+function batchDates_(num, txt, tz) {
+  return num.map(function(row, i) { var other = txt[i] || []; return row.map(function(v, j) { return typeof v === "number" && typeof other[j] === "string" ? serialDate_(v, tz) : v === null ? "" : v; }); });
+}
+function serialDate_(n, tz) {
+  var wall = Math.round((n - 25569) * 86400000), off = 8 * 3600000;
+  if (tz !== "Asia/Manila" || n < 28856) {      // Manila: 8 hours ahead all year, since 1979
+    var at = function(ms) { var m = /^([+-])(\d\d):?(\d\d)$/.exec(Utilities.formatDate(new Date(ms), tz, "Z")); return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60000 : 0; };
+    off = at(wall - at(wall));
+  }
+  return new Date(wall - off);
+}
+// own: the methods answered from memory. Any other call goes to the real object, and a call that is not a reading ends the one-go reading first.
+function standIn_(own, real) {
+  return new Proxy(own, { get: function(t, k) {
+    if (k in t || typeof k !== "string") return t[k];
+    if (k === "toJSON") return undefined;
+    return function() { if (!/^(get|is)/.test(k)) batchEnd_(); var o = real(); return o[k].apply(o, arguments); };
+  } });
+}
+function batchSheet_(t) {
+  var real = function() { return dbReal_().getSheetByName(t.name); }, live = function() { return batch_ && !lockDepth_ && batch_.tabs[t.name] === t; };
+  // the cells of a range from memory, or null when they were not read
+  var cells = function(m, r, c, nr, nc) {
+    if (!live() || !t[m]) return null;
+    var rows = t[m], from = t.start;
+    if (r < t.start) { if (r !== 1 || nr !== 1 || !t["h" + m]) return null; rows = t["h" + m]; from = 1; }
+    var out = [];
+    for (var i = 0; i < nr; i++) { var src = rows[r - from + i] || [], line = []; for (var j = 0; j < nc; j++) { var v = src[c - 1 + j]; line.push(v === undefined || v === null ? "" : v); } out.push(line); }
+    return out;
+  };
+  var range = function(r, c, nr, nc) {
+    if (typeof r !== "number") return real().getRange(r);
+    nr = nr === undefined ? 1 : nr; nc = nc === undefined ? 1 : nc;
+    if (!(r >= 1 && c >= 1 && nr >= 1 && nc >= 1)) throw new Error("The coordinates or dimensions of the range are invalid.");
+    var rr = function() { return real().getRange(r, c, nr, nc); };
+    return standIn_({
+      getValues: function() { return cells("v", r, c, nr, nc) || rr().getValues(); }, getDisplayValues: function() { return cells("d", r, c, nr, nc) || rr().getDisplayValues(); },
+      getValue: function() { var x = cells("v", r, c, 1, 1); return x ? x[0][0] : rr().getValue(); }, getDisplayValue: function() { var x = cells("d", r, c, 1, 1); return x ? x[0][0] : rr().getDisplayValue(); },
+      getRow: function() { return r; }, getColumn: function() { return c; }, getNumRows: function() { return nr; }, getNumColumns: function() { return nc; } }, rr);
+  };
+  return standIn_({
+    getName: function() { return t.name; },
+    getLastRow: function() { return live() ? t.last : real().getLastRow(); },
+    getLastColumn: function() { return live() ? t.wide : real().getLastColumn(); },
+    getMaxColumns: function() { return live() ? 702 : real().getMaxColumns(); },      // only asked to not read past the grid: from memory, missing columns are empty
+    getRange: range,
+    getDataRange: function() { return live() && t.start === 1 ? range(1, 1, Math.max(1, t.last), Math.max(1, t.wide)) : real().getDataRange(); } }, real);
 }
 
 // Gets (or creates) one of this app's own tabs, with its header row
@@ -2251,8 +2413,10 @@ function tabFind_(name) {
   return sh;
 }
 function ownSheet_(name, headers, color) {
+  batchEnd_();      // a tab about to be written: the real one
   var ss = db_(), sh = tab_(name);
   if (!sh) {
+    try { CacheService.getScriptCache().remove(ONE_GO_KEY); } catch (e) {}
     sh = ss.insertSheet(ss.getSheetByName(name) ? name + TAB_ALT : name);     // the plain name belongs to another system
     if (sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());      // a new tab has 26 columns
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold")
@@ -2272,7 +2436,7 @@ function ownSheet_(name, headers, color) {
 function withLock_(fn, quiet) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error("Abala ang server sa ibang update. Subukan ulit.");
-  readMemo_ = {}; lockDepth_++;      // update 84: what is saved now is read fresh afterwards
+  batchEnd_(); readMemo_ = {}; lockDepth_++;      // update 84: what is saved now is read fresh afterwards
   try { return fn(); } finally { lockDepth_--; readMemo_ = {}; lock.releaseLock(); if (!quiet) liveBump_(liveActor_ || "o"); }
 }
 
@@ -2342,7 +2506,7 @@ function pulse(token) {
 }
 // What the driver app shows, read again in one request after a mark changed. A part that could not be read is left out.
 // update 84: the tabs read once in this request (readOnce_)
-function getFresh() { var a = arguments; return readOnce_(function() { return getFreshRo_.apply(null, a); }); }
+function getFresh() { var a = arguments; return oneGo_("driver", function() { return getFreshRo_.apply(null, a); }); }
 function getFreshRo_(token, plate) {
   needUser_(token);
   var pl = clean_(plate), out = { marks: liveMarks_(), at: Date.now() };       // the marks first: what is read after them is at least as new
@@ -2610,9 +2774,40 @@ function loadSuggestions_(ss) {
   return { consignees: Object.keys(consignees).sort(), shippingLines: Object.keys(lines).sort() };
 }
 
+/* update 108: these lists took 9.6 of the 20 seconds of a refresh of the board, every 5 minutes. They are kept in pieces (one piece of the script cache
+   holds 100,000 characters, and the names of the Masterlist made them longer), and a screen that only shows data takes them up to MASTER_SHOW_SECONDS
+   old: the open board reads them again behind the screen (boardIncomingTick). Whatever saves something, and the first screen after a change made on
+   the board, still reads them fresh after MASTER_CACHE_SECONDS. */
+var MASTER_SHOW_SECONDS = 900;
+function masterHead_() { try { var h = JSON.parse(CacheService.getScriptCache().get(MASTER_CACHE_KEY) || "null"); return h && h.n && h.at ? h : null; } catch (e) { return null; } }
+function masterKept_() { var h = masterHead_(), age = h ? Date.now() - h.at : 0; return h && age < 1000 * (readScope_ && !lockDepth_ ? Math.max(MASTER_CACHE_SECONDS, MASTER_SHOW_SECONDS) : MASTER_CACHE_SECONDS) ? h : null; }
+function masterDue_() { var h = masterHead_(); return MASTER_SHOW_SECONDS > MASTER_CACHE_SECONDS && !!h && Date.now() - h.at >= MASTER_CACHE_SECONDS * 1000; }
+function masterText_(h) {
+  var ks = [], out = "", i; for (i = 0; i < h.n; i++) ks.push(MASTER_CACHE_KEY + "_" + h.at + "_" + i);
+  var got = CacheService.getScriptCache().getAll(ks) || {};
+  for (i = 0; i < h.n; i++) { if (got[ks[i]] == null) return ""; out += got[ks[i]]; }
+  return out;
+}
+function masterPut_(m) {
+  try {
+    var cache = CacheService.getScriptCache(), txt = JSON.stringify(m), at = Date.now(), size = 30000, n = Math.ceil(txt.length / size), keep = Math.max(MASTER_CACHE_SECONDS, MASTER_SHOW_SECONDS);
+    if (n > 40) return;
+    for (var i = 0; i < n; i++) cache.put(MASTER_CACHE_KEY + "_" + at + "_" + i, txt.slice(i * size, (i + 1) * size), keep + 60);
+    cache.put(MASTER_CACHE_KEY, JSON.stringify({ at: at, n: n }), keep);
+  } catch (e) {}
+}
+// The open board's background reading → true when the lists are not what they were
+function masterRefresh_() {
+  var h = masterHead_(), was = h ? masterText_(h) : "", m;
+  workMemo_ = null; depotMemo_ = null; m = masterRead_(); masterPut_(m);
+  return !!was && was !== JSON.stringify(m);
+}
 function master_() {
-  var cache = CacheService.getScriptCache(), hit = cache.get(MASTER_CACHE_KEY);
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  var h = masterKept_();
+  if (h) { try { var t = masterText_(h); if (t) return JSON.parse(t); } catch (e) {} }
+  var m = masterRead_(); masterPut_(m); return m;
+}
+function masterRead_() {
   var ss = db_();
   var m = { plates: loadPlates_(ss), assign: loadAssignments_(ss), depots: loadDepots_(ss), suggest: loadSuggestions_(ss), places: loadPlaces_(),
             work: loadWork_(), returnDepots: loadReturnDepots_(ss), chassis: loadChassis_(), chassisOf: loadChassisOf_(), ml: mlMaster_() };
@@ -2621,7 +2816,6 @@ function master_() {
     m.ml.parties.clients.concat(m.ml.parties.consignees).forEach(function(v) { if (m.suggest.consignees.indexOf(v) < 0) m.suggest.consignees.push(v); });
     m.suggest.shippingLines.sort(); m.suggest.consignees.sort();
   }
-  try { cache.put(MASTER_CACHE_KEY, JSON.stringify(m), MASTER_CACHE_SECONDS); } catch (e) {}
   return m;
 }
 function refreshMasterData(e) { editorOnly_(e); return refreshMasterData_(); }
@@ -3233,7 +3427,7 @@ function initData_() {
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
     fastForms: !!FAST_FORMS,      // update 84
-    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(),      // update 102
+    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(false),      // update 102
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -6799,7 +6993,11 @@ function boardClientLogin(token, p) {
       var client = txt_(up_(p.client), 120);
       if (!clientKey_(client)) throw new Error("Choose the client.");
       if (cur) throw new Error(email + " already has a log-in, for " + cur.client + ".");
-      if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) throw new Error(email + " already has an account. Use another email.");
+      if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) {      // December 22: say which account, and that no email was sent
+        var tm = teamOf_(email), bw = tm ? null : bpwOf_(email);
+        throw new Error(email + " is already " + (tm ? "a " + (tm.kind === "CLIENT" ? "2C Shipper" : "2C Broker") + " user of " + tm.account : "the 2C Broker account of " + ((bw && bw.broker) || "a broker")) +
+          ", so it cannot also get a 2C Shipper log-in. No email was sent. Use another email of the client.");
+      }
       temp = tempPw_();
       var ty = CLIENT_TYPES ? (clean_(p.type) ? up_(p.type) : clientType_(client)) : "";      // update 89: a new log-in of a client takes its type unless one is chosen
       if (CLIENT_TYPES && !/^(TRUCKING|CY|BOTH)$/.test(ty)) throw new Error("Choose the type: Trucking, CY or both.");
@@ -8325,14 +8523,16 @@ function radioWho_(token) {
   return { id: "D:" + chatId_(name), name: name, office: false };
 }
 function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
-function radioCfg_() { return RADIO_ON ? { on: true, max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
+// app: the page of the app that may use the microphone (Google does not allow it inside an Apps Script page), for who opened the other link
+function radioCfg_(office) { return RADIO_ON ? { on: true, app: /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") + (office ? "board/" : "driver/") : "", max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
 function radioList_(cache) {
   var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
   var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
   return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
 }
-function radioFor_(x, me) { return x.by !== me.id && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
-// p = { to, data (base64 or data URL), type, secs, qid } → { ok }
+// Not to whoever spoke. dev = the page that asks (update 107): another device on the same account does hear it.
+function radioFor_(x, me, dev) { return (x.dev && dev ? x.dev !== dev : x.by !== me.id) && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
+// p = { to, data (base64 or data URL), type, secs, qid, dev } → { ok }
 function radioSend(token, p) {
   var me = radioWho_(token);
   if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
@@ -8353,15 +8553,16 @@ function radioSend(token, p) {
   try { got = lock.tryLock(3000); } catch (e) {}
   try {
     var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
-    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid });
+    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid, dev: clean_(p.dev).slice(0, 20) });
     cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
   } finally { if (got) lock.releaseLock(); }
   return { ok: true };
 }
 // after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
 // → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
-function radioPoll(token, after) {
+function radioPoll(token, after, dev) {
   var me = radioWho_(token);
+  dev = clean_(dev).slice(0, 20);
   if (!RADIO_ON) return { off: true };
   after = Number(after) || 0;
   if (!(after > 0)) {
@@ -8372,7 +8573,7 @@ function radioPoll(token, after) {
   var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
   for (var i = 0; i < l.length; i++) {
     var x = l[i];
-    if (radioFor_(x, me)) {
+    if (radioFor_(x, me, dev)) {
       if (list.length >= 2) { more = true; break; }
       var data = "", ok = true;
       for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
@@ -10282,7 +10483,7 @@ function inboxRunning_(name, plate, list) {
 /* (it stays on the list until it is done); false = news.              */
 /* ------------------------------------------------------------------ */
 // update 84: the tabs read once in this request (readOnce_)
-function getMyNotifications() { var a = arguments; return readOnce_(function() { return getMyNotificationsRo_.apply(null, a); }); }
+function getMyNotifications() { var a = arguments; return oneGo_("driver", function() { return getMyNotificationsRo_.apply(null, a); }); }
 function getMyNotificationsRo_(token, plate) {
   needUser_(token);
   if (!NOTIF_ON) return { on: false, items: [], todo: 0, nowMs: Date.now() };
@@ -10392,7 +10593,7 @@ function notifications_(token, plate) {
 /* ------------------------------------------------------------------ */
 // have (update 77): the mark of the lists the phone kept. When they are still the same, the answer has initSame (the mark) instead of init.
 // update 84: the tabs read once in this request (readOnce_)
-function getStart() { var a = arguments; return readOnce_(function() { return getStartRo_.apply(null, a); }); }
+function getStart() { var a = arguments; return oneGo_("driver", function() { return getStartRo_.apply(null, a); }); }
 function getStartRo_(token, plate, have) {
   var s = getSession(token);
   if (!s) return null;
@@ -10723,7 +10924,7 @@ function sendChat(p) {
     if (r.kind !== "dm") logDriver_(name, p.plate, "CHAT", "Message " + (r.kind === "dept" ? "to " + CHAT_DEPTS[r.room.slice(5)].label : "in the drivers' group") + ": " + text.slice(0, 90), "", r.kind === "dept" ? r.room.slice(5) : "");
     markSent_(p.qid, res);
     return res;
-  });
+  }, true);      // update 108: chatAdd_ leaves the mark of the chat, and that is all that changed
 }
 // One conversation (last 80). Opening it marks what the other side wrote as read.
 function getChat(token, room) {
@@ -11722,7 +11923,7 @@ function fleetTrips_(ss) {
 function adminSiteUrl_() { var u = prop_("ADMIN_SITE_URL"); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; }
 // Everything the board shows, in one call (it refreshes every minute)
 // update 84: the tabs read once in this request (readOnce_)
-function boardData() { var a = arguments; return boardReady_(a[0], function() { return readOnce_(function() { return boardDataRo_.apply(null, a); }); }); }
+function boardData() { var a = arguments; return boardReady_(a[0], function() { return oneGo_("board", function() { return boardDataRo_.apply(null, a); }); }); }
 /* update 95 (MANU: "i want the speed to 2 to 3 seconds"): the ready answer of the board.
    Each office account's answer is kept in the script cache with the live marks it was read under. A refresh while no mark has changed
    (nothing saved by anyone, no edit in the sheets) and within BOARD_READY_SECS gets that answer back at once: no spreadsheet is opened.
@@ -11835,6 +12036,42 @@ function boardDataRo_(token) {
   });
   if (plan) delete plan.byId;
   lap("dispatch");
+  var myDepts = chatDeptsOf_(ctx), chats = boardThreads_(ctx, knownName, now);
+  // The last rows only: the portal writes its rows at the end, and the tab holds every move the yard ever reported.
+  var tala = [], ts = findSheet_(ss, ["TALA 2C MOVEMENTS"]), tLast = ts ? ts.getLastRow() : 0;
+  if (tLast >= 2) {
+    var tw = ts.getLastColumn(), tStart = Math.max(2, tLast - TALA_BOARD_ROWS + 1);
+    var tv = ts.getRange(tStart, 1, tLast - tStart + 1, tw).getValues(), c = talaCols_(ts.getRange(1, 1, 1, tw).getValues()[0].map(clean_)), tdf = c.dt > -1 ? dayFirst_(tv.map(function(x) { return x[c.dt]; })) : null;
+    for (var i = tv.length - 1; i >= 0 && tala.length < 25 && c.file > -1; i--) if (clean_(tv[i][c.file]) === TALA_PORTAL_FILE)
+      tala.push({ move: clean_(tv[i][c.move]), at: when_(parseSheetDate_(tv[i][c.dt], tdf) || tv[i][c.dt]), containerNo: clean_(tv[i][c.cont]),
+        size: c.size > -1 ? clean_(tv[i][c.size]) : "", condition: c.cond > -1 ? clean_(tv[i][c.cond]) : "", consignee: c.cons > -1 ? clean_(tv[i][c.cons]) : "",
+        driver: c.driver > -1 ? clean_(tv[i][c.driver]) : "", plate: c.plate > -1 ? clean_(tv[i][c.plate]) : "" });
+  }
+  lap("chat");
+  var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
+    idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
+    ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
+      budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
+    bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
+    padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
+    dispatch: dispatch, chats: chats, tala: tala, talaAuto: TALA_AUTO_MOVES,
+    chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
+    chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
+    chatMedia: { photos: CHAT_PHOTOS, voice: CHAT_VOICE, voiceMax: CHAT_VOICE_MAX_SECS },
+    options: { keepScreens: !!KEEP_SCREENS, fastForms: !!FAST_FORMS, incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
+      tripDiesel: TRIP_DIESEL, fixedLocked: FIXED_FROM_MATRIX, hustlePay: hustlePay_(), driverStarts: DRIVER_STARTS_TRIPS, officeOnly: OFFICE_ONLY_TRIP_TYPES.filter(function(id) { return !!TRIP_TYPES[id]; }).map(function(id) { return TRIP_TYPES[id].label; }), tripTypes: Object.keys(TRIP_TYPES).map(function(id) { return { id: id, label: TRIP_TYPES[id].label, pickup: TRIP_TYPES[id].pickup, drop: TRIP_TYPES[id].drop, bare: !!TRIP_TYPES[id].bare }; }),
+      work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
+      ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
+      outgoing: SHIPMENTS_ON && can("dispatch") ? outInfo_() : null } };
+  out.incomingDue = ((can("dispatch") || can("book")) && incomingDue_(incState)) || masterDue_();
+  lap("rest"); srv.ms = Date.now() - t0; srv.go = !!batch_; out.srv = srv;
+  return out;
+}
+// The conversations of the chat, newest first. knownName: { NAME: true } of the people in MANPOWER
+function boardThreads_(ctx, knownName, now) {
+  var who = ctx.name, can = function(p) { return ctx.perms.indexOf(p) > -1; };
   var threads = {}, myDepts = chatDeptsOf_(ctx), seenO = can("chat") ? chatSeen_(officeSeenKey_(ctx)) : {}, dayAgo = now - 86400000;
   if (can("chat")) {
     if (CHAT_GROUP_NAME) threads[CHAT_GROUP] = { key: CHAT_GROUP, room: CHAT_GROUP, kind: "group", driver: "", dept: "", deptLabel: "", unread: 0,
@@ -11856,38 +12093,15 @@ function boardDataRo_(token) {
       t.last = clean_(v[4]); t.lastFrom = clean_(v[2]); t.lastBy = clean_(v[3]); t.lastMs = ms_(v[0]); t.lastAt = when_(v[0]);
     });
   }
-  var chats = Object.keys(threads).map(function(k2) { return threads[k2]; }).sort(function(a, b) { return b.lastMs - a.lastMs; });
-  // The last rows only: the portal writes its rows at the end, and the tab holds every move the yard ever reported.
-  var tala = [], ts = findSheet_(ss, ["TALA 2C MOVEMENTS"]), tLast = ts ? ts.getLastRow() : 0;
-  if (tLast >= 2) {
-    var tw = ts.getLastColumn(), tStart = Math.max(2, tLast - TALA_BOARD_ROWS + 1);
-    var tv = ts.getRange(tStart, 1, tLast - tStart + 1, tw).getValues(), c = talaCols_(ts.getRange(1, 1, 1, tw).getValues()[0].map(clean_)), tdf = c.dt > -1 ? dayFirst_(tv.map(function(x) { return x[c.dt]; })) : null;
-    for (var i = tv.length - 1; i >= 0 && tala.length < 25 && c.file > -1; i--) if (clean_(tv[i][c.file]) === TALA_PORTAL_FILE)
-      tala.push({ move: clean_(tv[i][c.move]), at: when_(parseSheetDate_(tv[i][c.dt], tdf) || tv[i][c.dt]), containerNo: clean_(tv[i][c.cont]),
-        size: c.size > -1 ? clean_(tv[i][c.size]) : "", condition: c.cond > -1 ? clean_(tv[i][c.cond]) : "", consignee: c.cons > -1 ? clean_(tv[i][c.cons]) : "",
-        driver: c.driver > -1 ? clean_(tv[i][c.driver]) : "", plate: c.plate > -1 ? clean_(tv[i][c.plate]) : "" });
-  }
-  lap("chat");
-  var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
-    idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_() : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
-    mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
-    ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
-      budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
-    bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
-    padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
-    dispatch: dispatch, chats: chats, tala: tala, talaAuto: TALA_AUTO_MOVES,
-    chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
-    chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
-    chatMedia: { photos: CHAT_PHOTOS, voice: CHAT_VOICE, voiceMax: CHAT_VOICE_MAX_SECS },
-    options: { keepScreens: !!KEEP_SCREENS, fastForms: !!FAST_FORMS, incoming20: INCOMING_2X20, shipLock: SHIP_DETAILS_LOCKED, stateWords: TRIP_STATE_WORDS, onTop: NEW_BUDGET_ON_TOP, followsHours: BUDGET_FOLLOWS_HOURS, look: uiLook_(),
-      tripDiesel: TRIP_DIESEL, fixedLocked: FIXED_FROM_MATRIX, hustlePay: hustlePay_(), driverStarts: DRIVER_STARTS_TRIPS, officeOnly: OFFICE_ONLY_TRIP_TYPES.filter(function(id) { return !!TRIP_TYPES[id]; }).map(function(id) { return TRIP_TYPES[id].label; }), tripTypes: Object.keys(TRIP_TYPES).map(function(id) { return { id: id, label: TRIP_TYPES[id].label, pickup: TRIP_TYPES[id].pickup, drop: TRIP_TYPES[id].drop, bare: !!TRIP_TYPES[id].bare }; }),
-      work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
-      ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
-      outgoing: SHIPMENTS_ON && can("dispatch") ? outInfo_() : null } };
-  out.incomingDue = can("dispatch") || can("book") ? incomingDue_(incState) : false;
-  lap("rest"); srv.ms = Date.now() - t0; out.srv = srv;
-  return out;
+  return Object.keys(threads).map(function(k2) { return threads[k2]; }).sort(function(a, b) { return b.lastMs - a.lastMs; });
+}
+// update 108: a chat message was the only change: the open board asks for the conversations and the bell, not for everything
+function boardChats(token) {
+  var marks = LIVE_ON ? liveMarks_() : null, ctx = officeCtx_(token);
+  return oneGo_("chat", function() {
+    var known = {}; loadManpower_(db_()).people.forEach(function(p) { known[p.name] = true; });
+    return { chats: boardThreads_(ctx, known, Date.now()), bell: bell_(ctx), pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null };
+  });
 }
 // d = { driver, plate, work (BYAHERO or HUSTLING; left out: what the tractor is assigned for), tripType, pickup, drop, drop2, containerNo, size, shippingLine, emptyReturnTo, notes,
 //       containerNo2 = the second 20-footer of a 2 × 20 return (size "2x20", or simply a second number),
@@ -12329,10 +12543,10 @@ function boardSendChat(token, driver, text, room, media) {
   if (!msg) msg = chatMediaText_(md, false);
   if (r.kind === "group") return withLock_(function() {
     return { ok: true, room: r.room, id: chatAdd_({ thread: CHAT_GROUP_THREAD, from: "OFFICE", sender: who, text: msg, at: new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
-  });
+  }, true);
   var res = withLock_(function() {
     return { ok: true, room: r.room, id: chatAdd_({ thread: name, from: "OFFICE", sender: who, text: msg, at: new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
-  });
+  }, true);
   // at most one email per driver every 10 minutes, so a long chat does not flood the inbox
   res.alert = notifyDriver_(name, "2C: May mensahe mula sa opisina", who + " (" + CHAT_DEPTS[r.dept].label + "): " + msg, "chat_" + name);
   return res;
@@ -13038,6 +13252,11 @@ function sheetCheck_() {
   catch (e) {
     add("bad", "Spreadsheet", "Cannot open the spreadsheet: " + e.message, "Check DB_ID at the top of Code.gs, and that the Google account that owns this script can open DATABASE 2C.");
     return out;
+  }
+  if (ONE_GO) {      // update 108
+    if (typeof Sheets === "undefined") add("warn", "Speed", "The service Google Sheets API is not added yet: the tabs are read one by one, which is slower.", "Apps Script → Services (+) → Google Sheets API → Add. Then deploy a new version.");
+    else { try { Sheets.Spreadsheets.get(DB_ID, { fields: "properties.timeZone" }); add("ok", "Speed", "The tabs are read in one go (Google Sheets API)."); }
+      catch (e) { add("warn", "Speed", "Google refused the one-go reading: " + (e.message || e), "The portal reads the tabs one by one until it works again. If this stays, remove and add the service again: Apps Script → Services → Google Sheets API."); } }
   }
   var tz = tz_();
   if (tz !== "Asia/Manila") add("warn", "Spreadsheet", "The script time zone is " + tz + ", not Asia/Manila. Times and the pay week would be off.",
@@ -17068,11 +17287,15 @@ var INCOMING_BUSY_KEY = "2c_incoming_busy_v1";
 // of the office, and every open board shows it.
 function boardIncomingTick(token) {
   var ctx = needOfficeCtx_(token);
-  if (!["dispatch", "book", "budget", "preadv"].some(function(p) { return ctx.perms.indexOf(p) > -1; }) || !incomingDue_()) return { ran: false };
-  var cache = CacheService.getScriptCache();
+  var cache = CacheService.getScriptCache(), lists = false;
+  if (masterDue_() && !cache.get(INCOMING_BUSY_KEY + "_m")) {      // update 108: the lists of master_
+    cache.put(INCOMING_BUSY_KEY + "_m", "1", 120);
+    try { lists = masterRefresh_(); if (lists) liveBump_("o"); } finally { try { cache.remove(INCOMING_BUSY_KEY + "_m"); } catch (e) {} }
+  }
+  if (!["dispatch", "book", "budget", "preadv"].some(function(p) { return ctx.perms.indexOf(p) > -1; }) || !incomingDue_()) return { ran: false, changed: lists };
   if (cache.get(INCOMING_BUSY_KEY)) return { ran: false };
   cache.put(INCOMING_BUSY_KEY, "1", 180);
-  try { var st = incomingSync_("", false); return { ran: true, ok: !!(st && st.ok), changed: !!(st && (st.added || st.gone)) }; }
+  try { var st = incomingSync_("", false); return { ran: true, ok: !!(st && st.ok), changed: lists || !!(st && (st.added || st.gone)) }; }
   finally { try { cache.remove(INCOMING_BUSY_KEY); } catch (e) {} }
 }
 // Read the sheet into the SHIPMENTS tab, then write the portal's news back. Without force the sheet is read at most every INCOMING_EVERY_MIN minutes.
@@ -17305,7 +17528,7 @@ function boardYardReport(token) {
 
 /* ---- the Booking screen of the board ---- */
 // update 84: the tabs read once in this request (readOnce_)
-function boardShipments() { var a = arguments; return readOnce_(function() { return boardShipmentsRo_.apply(null, a); }); }
+function boardShipments() { var a = arguments; return oneGo_("ship", function() { return boardShipmentsRo_.apply(null, a); }); }
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
@@ -19704,6 +19927,10 @@ function mlLogins_() {
     if (h && h.g === stamp) return (mlLoginMemo_ = h.l);
   } catch (e) {}
   try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") out[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (e) { return out; }
+  // December 22 (MANU: "when i clicked give a 2c shipper log-in, email is not sent"): an email that is already a 2C Broker account or a user of an
+  // account cannot also get a 2C Shipper log-in (one email, one account), so the board says so instead of offering the button
+  try { if (PORTAL_TEAM) teamRows_().forEach(function(u) { if (u.status === "ACTIVE" && !out[u.email]) out[u.email] = { other: u.kind === "CLIENT" ? "2C Shipper" : "2C Broker", client: u.account }; }); } catch (e) {}
+  try { if (BROKER_OWN_PASSWORD) bpwRows_().forEach(function(b) { if (b.status === "ACTIVE" && !out[b.email]) out[b.email] = { other: "2C Broker", client: b.broker }; }); } catch (e) {}
   if (on) { mlLoginMemo_ = out; try { var t = JSON.stringify({ g: stamp, l: out }); if (t.length < 90000) cache.put(key, t, 300); } catch (e) {} }
   return out;
 }

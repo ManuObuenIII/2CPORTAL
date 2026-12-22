@@ -4473,9 +4473,9 @@ console.log('— live refresh: a mark for every save, pulse, getFresh, the On ch
 
   // ---- every save leaves its mark
   sendChat({token:d1.token,qid:qid(),text:'nasa pier na po',plate:P,room:'DEPT:DISPATCH'}); let m1=marks();
-  ok(moved(m0,m1)==='dc', 'a message of a driver: the mark of the drivers and the mark of the chat');
+  ok(moved(m0,m1)==='c', 'a message of a driver: the mark of the chat only (update 108)');
   boardSendChat(adm.token,'JUAN DELA CRUZ','sige, salamat','DEPT:DISPATCH'); let m2=marks();
-  ok(moved(m1,m2)==='oc', 'an answer of the office: the mark of the office and the mark of the chat');
+  ok(moved(m1,m2)==='c', 'an answer of the office: the mark of the chat only');
   requestCashAdvance({token:d2.token,qid:qid(),amount:500,reason:'pang-kain sa byahe'}); let m3=marks();
   ok(moved(m2,m3)==='d', 'a cash advance request of a driver: the mark of the drivers only');
   boardOpsSchedule(adm.token,'daily',true); let m4=marks();
@@ -9624,6 +9624,22 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
     ok(/\(\d+\)$/.test(mlistMeta_().addrMoved||''), 'done once (MLIST_META addrMoved)');
     MLADDR_MONEY_ON=false; ok(boardMasterlist(adm.token,'client').cv.money===false && boardMasterlist(adm.token,'client').cv.addrs[0].rate===undefined, 'MLADDR_MONEY_ON = false: as before'); MLADDR_MONEY_ON=true;
     __mapsKm=0; mlCalcMemo_=null; }
+  // ---- December 22 (MANU: "when i clicked give a 2c shipper log-in, email is not sent"): the two emails were already a 2C Broker user and a 2C Broker
+  // account, so the log-in was refused (one email, one account). The board now says so on the email, and the refusal says no email was sent.
+  { const pt=PORTAL_TEAM, bo=BROKER_OWN_PASSWORD, am=ACCT_MAIL_TEMP; PORTAL_TEAM=true; BROKER_OWN_PASSWORD=true; ACCT_MAIL_TEMP=true;
+    ownSheet_(TEAM_SHEET, TEAM_HEADERS).appendRow(['team22@example.com','BROKER','BR-22','ONE TEST LOGISTICS','Emil','h','s','N','ACTIVE',new Date(),'test','']);
+    ownSheet_(BPW_SHEET, BPW_HEADERS).appendRow(['bpw22@example.com','BR-22','ONE TEST LOGISTICS','h','s',new Date(),'','N','ACTIVE','test','']);
+    mlLoginMemo_=null; mlDrop_();
+    const lg=boardMasterlist(adm.token,'client').cv.logins;
+    ok(lg['team22@example.com'] && lg['team22@example.com'].other==='2C Broker' && lg['team22@example.com'].client==='ONE TEST LOGISTICS' && lg['bpw22@example.com'] && lg['bpw22@example.com'].other==='2C Broker',
+       'an email that is already a 2C Broker user or account is marked so on the client details (no Give a 2C Shipper log-in button)');
+    const sent=__mail.length;
+    throws(()=>boardClientLogin(adm.token,{action:'ADD',email:'team22@example.com',client:'Test Client Alpha'}), /2C Broker user of ONE TEST LOGISTICS, so it cannot also get a 2C Shipper log-in. No email was sent/, 'Give a 2C Shipper log-in to a 2C Broker user: refused, saying why and that no email was sent');
+    throws(()=>boardClientLogin(adm.token,{action:'ADD',email:'bpw22@example.com',client:'Test Client Alpha'}), /2C Broker account of ONE TEST LOGISTICS/, 'and to a broker\'s own 2C Broker account');
+    ok(__mail.length===sent, 'no email sent');
+    const ok22=boardClientLogin(adm.token,{action:'ADD',email:'fresh22@example.com',client:'Test Client Alpha'});
+    ok(ok22.emailed===true && /temporary password was sent to fresh22@example.com/.test(ok22.message) && boardMasterlist(adm.token,'client').cv.logins['fresh22@example.com'].first===true, 'another email gets its log-in, emailed, and shows at once');
+    PORTAL_TEAM=pt; BROKER_OWN_PASSWORD=bo; ACCT_MAIL_TEMP=am; }
   SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
   CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
@@ -10359,6 +10375,10 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
   ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
   throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'text/html'}),/Hindi audio/,'only sound'); throws(()=>radioSend(d1.token,{to:'D:nobody',data:'QUJD',type:'audio/webm'}),/Pumili/,'only to a real driver');
   throws(()=>radioSend(d1.token,{to:'ALL',data:'A'.repeat(720004),type:'audio/webm'}),/Masyadong mahaba/,'not longer than the limit'); throws(()=>radioSend(d1.token,{to:'ALL',data:'',type:'audio/webm'}),/Walang boses/,'not empty');
+  // update 107: the same account on two devices
+  { const c1=radioPoll(d1.token,0,'devA').cursor, c2=radioPoll(d1.token,0,'devB').cursor; radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'dv1',dev:'devA'});
+    ok(radioPoll(d1.token,c1,'devA').list.length===0 && radioPoll(d1.token,c2,'devB').list.length===1 && radioPoll(d1.token,c2).list.length===0, 'update 107: another device on the same account hears it, the one that spoke does not');
+    ok(initData_().radio.app===APP_PAGES_BASE+'driver/' && boardData(o.token).radio.app===APP_PAGES_BASE+'board/', 'and the radio knows the page that may use the microphone'); }
   RADIO_ON=false; ok(radioPoll(d1.token,0).off===true && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm'}),/Naka-off/,'and nothing is sent'); RADIO_ON=true; clean();
   // ---- the music link
   ok(initData_().musicUrl==='https://open.spotify.com/', 'Musika opens Spotify');

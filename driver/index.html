@@ -47,6 +47,77 @@
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
   var loaded = false;
+  // ---- update 107: the microphone for the radio of the app inside ----
+  function micRec(max, cb) {
+    var s = null, mr = null, chunks = [], t0 = 0, tm = 0, over = false, ending = false, told = false, kind = "", BAD = window.__micBad = window.__micBad || {};
+    var free = function() { clearTimeout(tm); if (s) s.getTracks().forEach(function(x) { x.stop(); }); s = null; };
+    var fail = function(n, m) { if (over) return; over = true; free(); cb.fail(n, m || ""); };
+    var kinds = [["audio/mp4;codecs=mp4a.40.2", /Windows/i.test(navigator.userAgent) ? 96000 : 32000], ["audio/mp4", 0], ["audio/webm;codecs=opus", 24000], ["audio/webm", 24000], ["audio/ogg;codecs=opus", 24000]].filter(function(k) {
+      try { return !BAD[k[0]] && MediaRecorder.isTypeSupported(k[0]); } catch (e) { return false; }
+    }).concat([["", 0]]);
+    var end = function() {
+      if (over) return;
+      var secs = (Date.now() - t0) / 1000;
+      if (secs < 0.5) { fail("Short"); return; }
+      if (!chunks.length) { BAD[kind] = 1; fail("Empty", kind); return; }
+      var type = String(mr.mimeType || chunks[0].type || kind || "audio/webm").split(";")[0], fr = new FileReader();
+      fr.onload = function() { if (over) return; over = true; free(); cb.data({ data: String(fr.result).split(",")[1] || "", type: type, secs: secs }); };
+      fr.onerror = function() { fail("Empty", "read"); };
+      fr.readAsDataURL(new Blob(chunks, { type: type }));
+    };
+    var stop = function() {
+      if (over || ending) return;
+      if (!s) { over = true; return; }
+      ending = true; clearTimeout(tm); tm = setTimeout(end, 4000);      // a recorder that never says it has stopped
+      if (mr && mr.state !== "inactive") { try { mr.stop(); return; } catch (e) {} }
+      end();
+    };
+    var begin = function() {
+      if (over || !s) return;
+      var k = kinds.shift(), op = {}, r;
+      if (!k) { fail("NoRecorder"); return; }
+      kind = k[0]; if (kind) op.mimeType = kind; if (k[1]) op.audioBitsPerSecond = k[1];
+      try { r = mr = new MediaRecorder(s, op); } catch (e) { BAD[kind] = 1; begin(); return; }
+      chunks = [];
+      r.ondataavailable = function(e) { if (r === mr && e.data && e.data.size) chunks.push(e.data); };
+      r.onerror = function() { if (r !== mr || over) return; BAD[kind] = 1; if (ending) end(); else begin(); };
+      r.onstop = function() { if (r === mr) end(); };
+      try { r.start(250); } catch (e) { BAD[kind] = 1; begin(); return; }
+      t0 = Date.now(); clearTimeout(tm); tm = setTimeout(stop, max);
+      if (!told) { told = true; cb.rec(); }
+    };
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { setTimeout(function() { fail("NoRecorder"); }, 0); }
+    else navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(x) {
+      s = x; if (over) { free(); return; }
+      begin();
+    }, function(e) { fail(e && e.name || "Error", e && e.message || ""); });
+    return { stop: stop, cancel: function() { over = true; try { if (mr && mr.state !== "inactive") mr.stop(); } catch (e) {} free(); } };
+  }
+  (function () {
+    var cur = null, curId = "";
+    var inside = function (w) { for (var i = 0; w && i < 8; i++) { if (w === $("app").contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
+    window.__mic = function (e, d) {
+      var from = e.source, at = e.origin, id = String(d.id || "").slice(0, 40);
+      if (!id || !inside(from)) return;
+      var say = function (x) { x.type = "2c-mic"; x.id = id; try { from.postMessage(x, at); } catch (err) {} };
+      if (d.what === "stop") { if (cur && id === curId) cur.stop(); return; }
+      if (d.what === "cancel") { if (cur && id === curId) { cur.cancel(); cur = null; } return; }
+      if (d.what !== "start" && d.what !== "ask") return;
+      say({ st: "here" });
+      if (d.what === "ask") {
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { say({ st: "fail", name: "NoRecorder" }); return; }
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (x) { x.stop(); }); say({ st: "rec" }); }, function (x) { say({ st: "fail", name: x && x.name || "Error", msg: x && x.message || "" }); });
+        return;
+      }
+      if (cur) cur.cancel();
+      curId = id;
+      cur = micRec(Math.min(20000, Math.max(1000, Number(d.max) || 15000)), {
+        rec: function () { say({ st: "rec" }); },
+        data: function (r) { cur = null; say({ st: "data", data: r.data, kind: r.type, secs: r.secs }); },
+        fail: function (n, m) { cur = null; say({ st: "fail", name: n, msg: m }); }
+      });
+    };
+  })();
   // ---- update 84: the driver app kept on this device, so that it opens and works without signal ----
   (function () {
     var API = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", LEGACY = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1", CN = "2c-app", KEY = "./app-v1", MARK = "<!--2C-RAW ";
@@ -125,6 +196,7 @@
       if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
       return;
     }
+    if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1";
