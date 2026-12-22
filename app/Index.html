@@ -713,6 +713,15 @@
     body.nav-night .nav-main span, body.nav-night .nav-dest, body.nav-night .nav-speed small, body.nav-night .nav-arrive span { color:#bdc1c6; }
     body.nav-night .nav-main b { color:#81c995; }
     @media (min-width:900px) { .nav-turn, .nav-warn { right:auto; width:400px; } .nav-hud { left:10px; right:auto; bottom:10px; width:400px; border-radius:18px; } }
+    /* update 102: the driver's reviews and driving hours */
+    .rv-st { color:#f59e0b; font-size:18px; letter-spacing:1px; white-space:nowrap; } .rv-st i { color:#e2e8f0; font-style:normal; }
+    .rv-top { display:flex; align-items:center; gap:14px; margin:12px 0; } .rv-top > b { font-size:42px; line-height:1; } .rv-top small { display:block; color:var(--sub); font-size:13.5px; margin-top:2px; }
+    .rv-bars > div { display:grid; grid-template-columns:34px 1fr 28px; gap:8px; align-items:center; font-size:13px; color:var(--sub); margin:4px 0; } .rv-bars span:last-child { text-align:right; }
+    .rv-bars i, .hr-day i { display:block; height:8px; border-radius:8px; background:#eef2f7; overflow:hidden; } .rv-bars u, .hr-day u { display:block; height:100%; border-radius:8px; background:#f59e0b; }
+    .rv-one { border-top:1px solid var(--line); padding:12px 0 2px; margin-top:10px; } .rv-one p { margin:4px 0 0; overflow-wrap:anywhere; }
+    .hr-wk { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; } .hr-wk small { display:block; font-weight:500; color:var(--sub); font-size:13px; } .hr-sum { font-size:22px; white-space:nowrap; }
+    .hr-day { display:grid; grid-template-columns:96px 1fr 68px; gap:10px; align-items:center; font-size:14px; margin:8px 0; } .hr-day b { text-align:right; font-variant-numeric:tabular-nums; } .hr-day u { background:var(--brand2); } .hr-day.on span { font-weight:800; }
+    a.fb-tile { text-decoration:none; }
   </style>
 </head>
 <body>
@@ -1296,7 +1305,10 @@ function toast(msg, bad) {
   setTimeout(function() { t.remove(); }, bad ? 5000 : 2800);
   return t;
 }
-function show(view) { ["loginView", "appView", "loadingView"].forEach(function(v) { $(v).hidden = v !== view; }); }
+function show(view) {
+  ["loginView", "appView", "loadingView"].forEach(function(v) { $(v).hidden = v !== view; });
+  if (view === "loginView" && RAD) RAD.setup({});      // update 102: no radio while nobody is logged in
+}
 
 /* =================================================================== */
 /* Status rules (mirror of the server; used when offline)               */
@@ -1860,6 +1872,7 @@ function renderHeader() {
   var vb = $("verBtn"), bn = app.init && app.init.build;      // the version at the top (December 12): a tap shows what each version added
   if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
   shortSetup(app.init && app.init.short);
+  radioSetup();      // update 102
   banners();
   $("noPlateCard").hidden = !!app.plate;
   $("statusCard").hidden = $("nextCard").hidden = $("repairCard").hidden = !app.plate;
@@ -3986,6 +3999,7 @@ function renderRooms() {
 function openChat(room) {
   var el = openSheet('<div class="gc-root">' +
     '<div id="gcList"><div class="gc-head"><div class="gc-head-txt"><b>💬 Chat</b><small>Opisina, kapwa driver, at grupo</small></div>' +
+      (app.init && app.init.radio ? '<button type="button" class="gc-ibtn" id="chatRadio" aria-label="Radyo" title="Radyo">📻</button>' : '') +
       '<button type="button" class="gc-ibtn" id="chatClose" aria-label="Isara">✕</button></div>' +
       '<div class="gc-search"><input id="gcSearch" placeholder="Hanapin ang driver o plate…" autocomplete="off"></div>' +
       '<div class="gc-convs" id="gcConvs"></div></div>' +
@@ -4002,6 +4016,7 @@ function openChat(room) {
     '</div>');
   app.chatOpen = true; CHAT.room = null; CHAT.q = "";
   el.querySelector("#chatClose").onclick = closeSheet;
+  var rb = el.querySelector("#chatRadio"); if (rb) rb.onclick = function() { closeSheet(); RAD.open(); };
   el.querySelector("#chatClose2").onclick = closeSheet;
   el.querySelector("#gcBack").onclick = function() { chatStopMedia(); CHAT.room = null; $("gcConv").hidden = true; $("gcList").hidden = false; renderRooms(); loadRooms(); };
   var pb = el.querySelector("#chatPhotoBtn"); if (pb) pb.onclick = chatPhoto;
@@ -5177,7 +5192,7 @@ function passwordSheet(forced) {
 function logout() {
   if (outbox().length && !confirm("May " + outbox().length + " na hindi pa naipapadala. Mawawala ang mga ito kapag nag-log out. Ituloy?")) return;
   ["token", "outbox", "plate", "cache", "status"].forEach(function(k) { localStorage.removeItem(LS[k]); });
-  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs", KEEP_LS].forEach(function(k) { localStorage.removeItem(k); });
+  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs", "2c_radio", KEEP_LS].forEach(function(k) { localStorage.removeItem(k); });
   CHAT.rooms = null; CHAT.contacts = []; CHAT.me = null; CHAT.room = null; CHAT.msgs = []; CHAT.url = {}; CHAT.wait = {};
   location.reload();
 }
@@ -5286,16 +5301,20 @@ function fbApply() {
 // The Menu tab: the driver (opens the profile), shortcuts to every screen, then Gabay, the password and Log out
 function fbMenu() {
   var box = $("fbMenu"); if (!box) return;
-  var u = app.user || {}, av = $("hAvatar"), g = app.init && app.init.guideUrl;
+  var u = app.user || {}, av = $("hAvatar"), g = app.init && app.init.guideUrl, ini = app.init || {};
   var tiles = [["trips", "🧾", "Aking Byahe", "Trip report at Proof of Return"], ["pay", "💰", "Sahod", "Payslip at wallet"], ["ca", "💵", "Cash advance", "Humingi ng cash advance"],
     ["chat", "💬", "Chat", "Dispatch, HR at kapwa driver"], ["bell", "🔔", "Mga abiso", "Ang kailangang gawin at balita"], ["repair", "🔧", "Request repair", "May sira? Ipaalam sa motorpool"],
-    ["map", "🗺️", "Mapa", "Nasaan ako at truck ban"], ["id", "🪪", "Digital ID", "Ipakita ang aking ID"]].filter(function(t) {
-      return !(t[0] === "id" && $("userIdBtn").hidden) && !(t[0] === "bell" && $("bellBtn").hidden) && !(t[0] === "repair" && !app.plate);
+    ["map", "🗺️", "Mapa", "Nasaan ako at truck ban"], ["radio", "📻", "Radyo", "Pindutin at magsalita"], ["music", "🎵", "Musika", "Buksan ang Spotify"],
+    ["reviews", "⭐", "Mga review ko", "Bituin at komento ng kliyente"], ["hours", "⏱️", "Oras ng maneho", "Bawat araw at bawat linggo"], ["id", "🪪", "Digital ID", "Ipakita ang aking ID"]].filter(function(t) {
+      return !(t[0] === "id" && $("userIdBtn").hidden) && !(t[0] === "bell" && $("bellBtn").hidden) && !(t[0] === "repair" && !app.plate) &&
+        !(t[0] === "radio" && !ini.radio) && !(t[0] === "music" && !ini.musicUrl) && !(t[0] === "reviews" && !ini.reviews) && !(t[0] === "hours" && !ini.hours);      // update 102
     });
   var row = function(k, ic, tx) { return '<button type="button" class="fb-row" data-fb="' + k + '"><span class="fb-ri">' + ic + '</span><span class="grow">' + tx + '</span><span class="hu-arrow">›</span></button>'; };
   box.innerHTML = '<h2 class="fb-mh">Menu</h2>' +
     '<button type="button" class="card fb-prof" data-fb="profile" id="fbProf"><span class="avatar" id="fbAv"></span><span class="grow"><b>' + esc(u.name || "") + '</b><small>Tingnan ang aking profile</small></span><span class="hu-arrow">›</span></button>' +
     '<div class="fb-sec">Mga shortcut</div><div class="fb-grid">' + tiles.map(function(t) {
+      // Musika is a link: the phone opens it in the Spotify app, and the portal stays open behind it
+      if (t[0] === "music") return '<a class="fb-tile" data-fb="music" target="_blank" rel="noopener" href="' + esc(ini.musicUrl) + '"><span class="fb-ti">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></a>';
       return '<button type="button" class="fb-tile" data-fb="' + t[0] + '"><span class="fb-ti">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></button>';
     }).join("") + '</div>' +
     '<div class="card fb-list">' + (g ? '<a class="fb-row" data-fb="guide" target="_blank" rel="noopener" href="' + esc(g) + '"><span class="fb-ri">📖</span><span class="grow">Gabay</span><span class="hu-arrow">›</span></a>' : '') +
@@ -5312,9 +5331,278 @@ function fbGo(k) {
   else if (k === "bell") notifSheet();
   else if (k === "repair") $("repairBtn").click();
   else if (k === "id") idSheet();
+  else if (k === "radio") RAD.open();
+  else if (k === "reviews") reviewsSheet();
+  else if (k === "hours") hoursSheet();
   else if (k === "pw") passwordSheet(false);
   else if (k === "out") logout();
 }
+
+/* ---- update 102: the driver's own reviews and driving hours (Menu) ---- */
+function radioSetup() {
+  RAD.setup({ cfg: app.init && app.token ? app.init.radio : null, lang: "tl", office: false, token: function() { return app.token; }, esc: esc });
+}
+function hoursTx(m) { return Math.floor(m / 60) + "h " + ("0" + m % 60).slice(-2) + "m"; }
+// A sheet that asks the server for one list and draws it
+async function askSheet(title, fn, draw) {
+  var el = openSheet('<div class="row"><h2 class="grow">' + title + '</h2><button class="btn small ghost" id="askClose">Isara</button></div><div id="askBody"><p class="muted">Sandali lang…</p></div>'), box = el.querySelector("#askBody");
+  el.querySelector("#askClose").onclick = closeSheet;
+  try { var r = await call(fn, app.token); if (box.isConnected) box.innerHTML = draw(r); }
+  catch (e) { if (box.isConnected) box.innerHTML = '<p class="muted">' + esc(isNetErr(e) ? "Walang signal. Subukan ulit mamaya." : e.message) + '</p>'; }
+}
+function starsTx(n) { return '<span class="rv-st" role="img" aria-label="' + n + ' sa 5 bituin">' + "★★★★★".slice(0, n) + '<i>' + "★★★★★".slice(n) + '</i></span>'; }
+function reviewsSheet() {
+  askSheet("⭐ Mga review ko", "getMyReviews", function(r) {
+    if (!r.on) return '<p class="muted">Naka-off ito ngayon.</p>';
+    if (!r.n) return '<p class="muted">Wala pang review. Lalabas dito ang bituin at komento ng mga kliyente pagkatapos ng inyong delivery.</p>';
+    return '<div class="rv-top"><b>' + r.avg.toFixed(1) + '</b><div>' + starsTx(Math.round(r.avg)) + '<small>' + r.n + ' review mula sa mga kliyente</small></div></div>' +
+      '<div class="rv-bars">' + [5, 4, 3, 2, 1].map(function(k) { return '<div><span>' + k + ' ★</span><i><u style="width:' + Math.round(r.per[k] / r.n * 100) + '%"></u></i><span>' + r.per[k] + '</span></div>'; }).join("") + '</div>' +
+      r.list.map(function(x) { return '<div class="rv-one"><div class="row"><span class="grow">' + starsTx(x.d) + '</span><small class="muted">' + esc(x.at) + '</small></div><p>' + (x.text ? esc(x.text) : '<span class="muted">Walang komento</span>') + '</p></div>'; }).join("") +
+      (r.n > r.list.length ? '<p class="muted">Ang pinakabagong ' + r.list.length + ' lang ang nakalista.</p>' : '');
+  });
+}
+function hoursSheet() {
+  askSheet("⏱ Oras ng maneho", "getMyHours", function(r) {
+    if (!r.on) return '<p class="muted">Naka-off ito ngayon.</p>';
+    return r.weeks.map(function(w, i) {
+      var top = Math.max.apply(null, w.days.map(function(d) { return d.drive; })) || 1;
+      return '<div class="hr-wk"><div class="row"><b class="grow">' + (i ? "Noong nakaraang linggo" : "Ngayong linggo") + '<small>' + esc(w.label) + '</small></b><b class="hr-sum">' + hoursTx(w.drive) + '</b></div>' +
+        w.days.filter(function(d) { return !d.later; }).map(function(d) {
+          return '<div class="hr-day' + (d.today ? ' on' : '') + '"><span>' + (d.today ? "Ngayon" : esc(d.label)) + '</span><i><u style="width:' + Math.round(d.drive / top * 100) + '%"></u></i><b>' + (d.drive ? hoursTx(d.drive) : "–") + '</b></div>';
+        }).join("") +
+        '<p class="muted">Sa port, warehouse at yard: ' + hoursTx(w.work) + ' · ' + w.trips + ' byahe' + (w.capped ? ' · may status na nakalimutan, binilang na ' + r.legMax + ' oras lang' : '') + '</p></div>';
+    }).join("") + '<p class="muted">Kinukuha ito sa inyong mga status: maneho ang oras mula "On The Way" hanggang sa susunod na status. Kaya pindutin ang status pagdating.</p>';
+  });
+}
+
+/* =================================================================== */
+/* Update 102: the radio (hold to talk). MANU: like a walkie-talkie,    */
+/* "Don't record it". This module is the same in the driver app and on  */
+/* the board. While it is on, the page asks the server every few        */
+/* seconds (radioPoll) and plays what is new, one after the other. A     */
+/* message is dropped as soon as it was played: there is no list.       */
+/* Browsers let a page make sound only after a tap, so when the page    */
+/* was opened again with the radio on, the first tap anywhere lets the  */
+/* messages that wait be heard.                                         */
+/* =================================================================== */
+var RAD = (function() {
+  var TX = {
+    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", hold: "PINDUTIN<br>AT MAGSALITA", wait: "Sandali…", talk: "MAGSALITA<br>NA", send: "Ipinapadala…", sent: "Naipadala",
+      all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Hindi nire-record. Nawawala ang boses pagkalipas ng 2 minuto.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
+      short: "Pindutin nang matagal habang nagsasalita.", nomic: "Hindi magamit ang mikropono dito. Maririnig ninyo pa rin ang iba. Payagan ang mikropono sa settings ng browser.", fail: "Hindi naipadala. Subukan ulit.", net: "Mahina ang signal. Sinusubukan ulit…", to: "Kausapin", dispatch: "Dispatch" },
+    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK<br>NOW", send: "Sending…", sent: "Sent",
+      all: "Everyone", office: "Dispatch", one: "One driver…", none: "Nothing is recorded. A message is gone after two minutes.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
+      short: "Keep the button pressed while you talk.", nomic: "This page may not use the microphone. You can still hear the others. Allow the microphone in the browser's settings.", fail: "Not sent. Try again.", net: "Weak connection. Trying again…", to: "Talk to", dispatch: "Dispatch" }
+  };
+  var LSK = "2c_radio", SILENT = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+  var o = null, t = TX.tl, on = false, open = false, gen = 0, cursor = 0, tm = 0, asking = false, errs = 0, active = 0, people = [], to = "ALL", queue = [], playing = null, url = "", au = null, waitTap = false, freed = false, last = "", note = "", noteT = 0;
+  var talk = null;      // { st: "wait" | "rec" | "send", up, stream, mr, chunks, t0, timer }
+  var el = function(id) { return document.getElementById(id); };
+  function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
+  function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
+  function run(fn, args) {      // not through call(): a question every few seconds is no work of the user (no loading bar, no kept list to refresh)
+    return new Promise(function(ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e) { no(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r, [o.token()].concat(args)); });
+  }
+  function say(x, ms) { note = x || ""; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; paint(); }, ms); paint(); }
+
+  /* ---- hearing ---- */
+  function tick() {
+    clearTimeout(tm);
+    if (!on || asking || !o.token()) return;
+    var g = gen; asking = true;
+    run("radioPoll", [cursor]).then(function(r) {
+      if (g !== gen) return;
+      asking = false; errs = 0;
+      if (!r || r.off) { turn(false); return; }
+      if (note === t.net) note = "";
+      if (r.people) people = r.people;
+      cursor = r.cursor || cursor;
+      if ((r.list || []).length) { active = Date.now(); r.list.forEach(function(m) { queue.push(m); }); play(); }
+      paint(); next(r.more ? 50 : 0);
+    }, function(e) {
+      if (g !== gen) return;
+      asking = false; errs++;
+      if (/session expired|nag-expire/i.test(e.message)) { halt(); return; }      // the next request of the page itself shows the log-in
+      if (/does not use the radio/i.test(e.message)) { turn(false); return; }
+      if (errs > 1) note = t.net;
+      paint(); next(o.cfg.slow * 1000 * Math.min(5, errs));
+    });
+  }
+  function next(ms) { clearTimeout(tm); if (on) tm = setTimeout(tick, ms || (open || Date.now() - active < 60000 ? o.cfg.fast : o.cfg.slow) * 1000); }
+  function player() {
+    if (au) return au;
+    au = new Audio(); au.preload = "auto";
+    au.onended = au.onerror = function() { if (playing) done(); };
+    return au;
+  }
+  // Inside a tap: from here on this player may sound without one
+  function unlock() {
+    freed = true;
+    if (playing && !waitTap) return;
+    if (playing) { waitTap = false; start(); return; }
+    var a = player(); a.src = SILENT; var p = a.play(); if (p && p.catch) p.catch(function() {});
+  }
+  function play() {
+    if (playing || talk || !queue.length || !on) return;
+    playing = queue.shift();
+    try { url = URL.createObjectURL(blobOf(playing.data, playing.type)); } catch (e) { playing = null; play(); return; }
+    playing.data = ""; start();
+  }
+  function start() {
+    var a = player(), m = playing; a.src = url;
+    var p = a.play();
+    if (p && p.catch) p.catch(function(e) { if (playing !== m) return; if (e && e.name === "NotAllowedError") { waitTap = true; paint(); } else if (!e || e.name !== "AbortError") done(); });
+    paint();
+  }
+  function done() {
+    last = playing ? who(playing) : last;
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; waitTap = false; paint(); play();
+  }
+  function who(m) { return m.name + (m.office ? " (" + t.dispatch + ")" : ""); }
+  function blobOf(data, mime) { var b = atob(data), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: mime }); }
+
+  /* ---- talking ---- */
+  function free(k) { if (k.timer) clearTimeout(k.timer); if (k.stream) k.stream.getTracks().forEach(function(x) { x.stop(); }); k.stream = null; }
+  function down() {
+    if (!on || talk) return;
+    unlock();
+    if (!micAllowed()) { say(t.nomic, 9000); return; }
+    var k = talk = { st: "wait", up: false, chunks: [] };
+    if (playing && !waitTap) { try { au.pause(); } catch (e) {} done(); }      // whoever talks does not hear the others meanwhile
+    note = ""; paint();
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      k.stream = s;
+      if (talk !== k || k.up) { free(k); if (talk === k) { talk = null; say(t.short, 4000); play(); } return; }
+      var mime = recMime(), op = { audioBitsPerSecond: 24000 }; if (mime) op.mimeType = mime;
+      k.mr = new MediaRecorder(s, op); k.mr.ondataavailable = function(e) { if (e.data && e.data.size) k.chunks.push(e.data); };
+      k.mr.onstop = function() { free(k); send(k); };
+      k.mr.start(); k.t0 = Date.now(); k.st = "rec"; k.timer = setTimeout(up, o.cfg.max * 1000);
+      if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+      paint();
+    }).catch(function() { free(k); if (talk === k) { talk = null; say(t.nomic, 9000); play(); } });
+  }
+  function up() {
+    var k = talk; if (!k || k.up) return;
+    k.up = true;
+    if (k.st !== "rec") return;
+    k.secs = (Date.now() - k.t0) / 1000; k.st = "send"; paint();
+    try { k.mr.stop(); } catch (e) { free(k); talk = null; paint(); }
+  }
+  function send(k) {
+    if (talk !== k) return;
+    if (!(k.secs >= 0.5) || !k.chunks.length) { talk = null; say(t.short, 4000); play(); return; }
+    var type = String(k.mr.mimeType || k.chunks[0].type || "audio/webm").split(";")[0], fr = new FileReader(), id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g = gen, dest = to;
+    fr.onload = function() {
+      var data = String(fr.result).split(",")[1] || "", n = 0;
+      k.chunks = [];
+      var go = function() {
+        run("radioSend", [{ to: dest, data: data, type: type, secs: Math.round(k.secs), qid: id }]).then(function() { end(t.sent, 2500); }, function(e) {
+          if (++n < 3 && /network|failed to fetch|timed? ?out|connection|offline|XMLHttpRequest/i.test(e.message)) { setTimeout(go, 2000); return; }
+          end(e.message && !/network|fetch|connection|XMLHttp/i.test(e.message) ? e.message : t.fail, 6000);
+        });
+      };
+      var end = function(x, ms) { data = ""; if (talk === k) talk = null; if (g !== gen) return; active = Date.now(); say(x, ms); play(); next(); };
+      go();
+    };
+    fr.onerror = function() { talk = null; say(t.fail, 6000); };
+    fr.readAsDataURL(new Blob(k.chunks, { type: type }));
+  }
+
+  /* ---- on and off ---- */
+  // Everything stops: the radio was turned off, or nobody is logged in any more
+  function halt() {
+    gen++; on = asking = false; clearTimeout(tm); queue = []; cursor = 0; errs = 0; waitTap = false; note = ""; last = ""; people = []; to = "ALL";
+    if (talk) { var k = talk; talk = null; if (k.mr) { k.mr.onstop = null; try { k.mr.stop(); } catch (e) {} } free(k); }
+    if (au) try { au.pause(); } catch (e) {}
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; paint();
+  }
+  function turn(v) {
+    lsSet(v);
+    if (!v) { halt(); return; }
+    if (on) return;
+    on = true; active = Date.now(); unlock(); tick(); paint();
+    // the question for the microphone comes now, not at the first message
+    if (micAllowed()) navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }).catch(function() { if (on) say(t.nomic, 9000); });
+    else say(t.nomic, 9000);
+  }
+  function show(v) { open = v; if (v && on) { active = Date.now(); if (!asking) tick(); } paint(); }
+
+  /* ---- what is on the screen ---- */
+  function css() {
+    if (el("radCss")) return;
+    var s = document.createElement("style"); s.id = "radCss";
+    s.textContent = "#radFab{position:fixed;left:14px;bottom:calc(var(--rad-b,18px) + env(safe-area-inset-bottom));z-index:9998;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 100px);border:0;border-radius:999px;padding:11px 15px;background:#111827;color:#fff;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 10px 26px rgba(15,23,42,.32);cursor:pointer}" +
+      "#radFab span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#radFab.live{background:#059669}#radFab.tap{background:#d97706}" +
+      "#radPanel{position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.62);display:flex;align-items:flex-end;justify-content:center}" +
+      "#radPanel .rd{background:#fff;color:#0f172a;width:100%;max-width:440px;max-height:96vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom));text-align:center}" +
+      "@media(min-width:700px){#radPanel{align-items:center}#radPanel .rd{border-radius:22px}}" +
+      "#radPanel .rh{display:flex;align-items:center;gap:8px;text-align:left}#radPanel .rh b{flex:1;font-size:19px}" +
+      "#radPanel .rb{border:1px solid #e2e8f0;background:#fff;color:#0f172a;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}#radPanel .rb.main{background:#d71920;border-color:#d71920;color:#fff;width:100%;min-height:52px;font-size:16px}" +
+      "#radPanel .rs{margin:10px 0 12px;color:#475569;font-size:14px;min-height:20px}#radPanel .rs.live{color:#047857;font-weight:800;font-size:16px}" +
+      "#radPanel .rc{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:14px}#radPanel .rc .rb.on{background:#0f172a;border-color:#0f172a;color:#fff}#radPanel .rc select{font:inherit;font-weight:700;font-size:16px;min-height:42px;max-width:190px;border:1px solid #e2e8f0;border-radius:12px;padding:0 10px;background:#fff;color:#0f172a}#radPanel .rc select.on{background:#0f172a;border-color:#0f172a;color:#fff}" +
+      "#radTalk{width:196px;height:196px;border-radius:50%;border:0;margin:18px auto 26px;display:grid;place-items:center;background:#d71920;color:#fff;font:inherit;font-weight:800;font-size:18px;line-height:1.25;cursor:pointer;box-shadow:0 0 0 10px rgba(215,25,32,.14),0 14px 30px rgba(15,23,42,.22);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
+      "#radTalk[data-st=rec]{background:#059669;box-shadow:0 0 0 18px rgba(5,150,105,.2),0 14px 30px rgba(15,23,42,.22)}#radTalk[data-st=wait],#radTalk[data-st=send]{background:#64748b}#radTalk span{pointer-events:none}" +
+      "#radPanel .rn{color:#64748b;font-size:13px;margin:0}@media print{#radFab,#radPanel{display:none}}";
+    document.head.appendChild(s);
+  }
+  function paint() {
+    if (!o) return;
+    css();
+    var f = el("radFab"), p = el("radPanel"), live = playing && !waitTap;
+    if (!on || open) { if (f) f.remove(); }
+    else {
+      if (!f) { f = document.createElement("button"); f.type = "button"; f.id = "radFab"; f.innerHTML = "<span aria-hidden=\"true\">📻</span><span></span>"; f.onclick = function() { unlock(); show(true); }; document.body.appendChild(f); }
+      f.className = waitTap ? "tap" : live ? "live" : ""; f.lastChild.textContent = waitTap ? t.tap : live ? who(playing) : t.title; f.setAttribute("aria-label", t.title);
+    }
+    if (o.onState) o.onState(on);
+    if (!open) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement("div"); p.id = "radPanel"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", t.title);
+      p.innerHTML = '<div class="rd"><div class="rh"><b>📻 ' + t.title + '</b><button type="button" class="rb" id="radOff">' + t.stop + '</button><button type="button" class="rb" id="radX">' + t.close + '</button></div><div class="rs" id="radSay" aria-live="polite"></div>' +
+        '<button type="button" class="rb main" id="radOn">' + t.turn + '</button>' +
+        '<div id="radBody"><div class="rc" id="radTo"><button type="button" class="rb" data-to="ALL">' + t.all + '</button>' + (o.office ? '' : '<button type="button" class="rb" data-to="OFFICE">' + t.office + '</button>') + '<select id="radOne" aria-label="' + t.one + '"></select></div>' +
+        '<button type="button" id="radTalk"><span></span></button></div><p class="rn">' + t.none + '</p></div>';
+      document.body.appendChild(p);
+      p.onclick = function(e) { if (e.target === p) show(false); };
+      el("radX").onclick = function() { show(false); }; el("radOff").onclick = function() { turn(false); }; el("radOn").onclick = function() { turn(true); };
+      Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(b) { b.onclick = function() { to = b.getAttribute("data-to"); paint(); }; });
+      el("radOne").onchange = function() { to = this.value || "ALL"; paint(); };
+      var b = el("radTalk");
+      b.addEventListener("pointerdown", function(e) { if (e.button) return; e.preventDefault(); b.focus(); try { b.setPointerCapture(e.pointerId); } catch (x) {} down(); });
+      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(function(n) { b.addEventListener(n, up); });
+      b.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+      b.addEventListener("keydown", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(); } });
+      b.addEventListener("keyup", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(); } });
+    }
+    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = !on;
+    var s = el("radSay"), k = talk && talk.st;
+    s.className = "rs" + (live ? " live" : "");
+    s.textContent = !on ? note || t.off : waitTap ? t.tap : live ? "🔊 " + t.says + ": " + who(playing) : note || (last ? t.last + ": " + last : t.on);
+    if (!on) return;
+    var one = el("radOne"), sig = people.map(function(x) { return x.id; }).join();
+    one.hidden = !people.length;
+    if (one.getAttribute("data-sig") !== sig) { one.setAttribute("data-sig", sig); one.innerHTML = '<option value="">' + t.one + '</option>' + people.map(function(x) { return '<option value="' + o.esc(x.id) + '">' + o.esc(x.name) + (x.plate ? " · " + o.esc(x.plate) : "") + '</option>'; }).join(""); }
+    one.value = to.indexOf("D:") === 0 ? to : ""; one.className = one.value ? "on" : "";
+    Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(x) { x.classList.toggle("on", x.getAttribute("data-to") === to); });
+    var bt = el("radTalk"); bt.setAttribute("data-st", k || ""); bt.firstChild.innerHTML = k === "rec" ? t.talk : k === "wait" ? t.wait : k === "send" ? t.send : t.hold;
+  }
+  document.addEventListener("pointerdown", function() { if (on && (waitTap || !freed)) unlock(); }, true);
+  document.addEventListener("visibilitychange", function() { if (document.hidden) up(); else if (on && !asking) tick(); });
+  return {
+    // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState }. Called with every start or refresh of the page.
+    setup: function(c) {
+      if (!c.cfg || !c.cfg.on) { if (o) { open = false; halt(); o = null; } return; }
+      o = c; t = TX[c.lang] || TX.en;
+      if (!on && lsGet() && o.token()) { on = true; active = Date.now(); tick(); }
+      paint();
+    },
+    open: function() { if (o) show(true); },
+    logout: function() { lsSet(false); open = false; if (o) halt(); o = null; },
+    state: function() { return { on: on, open: open, playing: !!playing, waitTap: waitTap, queue: queue.length, cursor: cursor, talk: talk && talk.st, last: last, note: note }; }
+  };
+})();
 
 /* =================================================================== */
 /* Tabs                                                                 */

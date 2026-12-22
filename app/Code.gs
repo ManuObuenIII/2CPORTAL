@@ -261,13 +261,16 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 98, date: "Dec 21, 2026",
-    o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night). No paid Google key is used. There is no button to leave for the Google Maps app (MANU, Dec 22).",
-        "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact.",
-        "When a truck leaves a place (the port, TCSI or a CY after Container Out, the warehouse after Unloading End, TCSI or the return CY after Container Dropped), 300 m out the driver app asks where it is going: the next place of the trip, the garage, the next trip from dispatch, or another place. Dispatch gets a pop-up on the board at once, marked when it is not the next place of the trip; the app saves the On The Way step and opens the navigation (LEAVE_ASK, LEAVE_ASK_METERS).",
-        "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
-        "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
-    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko.", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pag-alis sa port, TCSI, warehouse o return CY, itatanong ng app kung saan kayo papunta. Pindutin ang lugar: malalaman agad ng dispatch, mase-save ang susunod na status, at bubukas ang navigation.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
+  { v: 102, date: "Dec 22, 2026",
+    o: ["Radio (📻 beside the bell): turn it on, hold the big button and talk. The voice plays out loud by itself for all drivers, for one driver, or for dispatch. Nothing is recorded: a message is gone after two minutes. For the accounts that answer the Dispatch chat.",
+        "New screen Driving hours (Reports): how long each driver drove and worked at stops, per day and per week, from the trip statuses. No limit is set.",
+        "New screen Fleet upkeep (Operation): licenses, registrations and other papers of drivers and tractors that run out, and the PMS that is overdue. A reminder comes to the bell and Viber 30 days before, 7 days before and when a paper has expired.",
+        "Containers in the yard whose LCT is near are now warned about two days before, on the day and once it has passed, like storage and demurrage.",
+        "The daily summary also has the driving hours and the papers to renew."],
+    d: ["📻 Radyo: i-on ito, pindutin nang matagal ang malaking button at magsalita. Kusang tutunog sa ibang driver o sa dispatch. Hindi ito nire-record.",
+        "🎵 Musika: binubuksan ang Spotify habang tuloy ang portal.",
+        "⭐ Mga review ko: ang bituin at komento ng mga kliyente sa inyong mga delivery.",
+        "⏱ Oras ng maneho: ilang oras kayong nagmaneho bawat araw at bawat linggo."] },
   { v: 101, date: "Dec 22, 2026",
     o: ["New screen in the menu, Pre-adviser: every container that came out of a port and is not returned yet, with the next step its shipping line needs: wait for the photos of the empty, request the pre-advice, follow up, type the LCT, book the return. A request without an answer asks for a follow-up each day and turns red after 3 days.",
         "Shipping lines, on the same screen: for each line, whether it takes the request at gate out, whether it needs the photos, and whether the request goes through its website, by email, by message, or the CRO is followed. The pre-adviser or an Admin changes them. The portal does not send the request itself.",
@@ -279,6 +282,13 @@ var APP_CHANGES = [
         "Pre-advise: Booking has a Pre-advised button on each waiting container (dispatch, a booker or an encoder marks it), and a column \"Pre-advise\" of the Incoming sheet is read too. The pill PRE-ADVISED shows the day.",
         "A Booker account (account type BOOKER) opens Booking and types the booking date & time there too."],
     d: [] },
+  { v: 98, date: "Dec 21, 2026",
+    o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night). No paid Google key is used. There is no button to leave for the Google Maps app (MANU, Dec 22).",
+        "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact.",
+        "When a truck leaves a place (the port, TCSI or a CY after Container Out, the warehouse after Unloading End, TCSI or the return CY after Container Dropped), 300 m out the driver app asks where it is going: the next place of the trip, the garage, the next trip from dispatch, or another place. Dispatch gets a pop-up on the board at once, marked when it is not the next place of the trip; the app saves the On The Way step and opens the navigation (LEAVE_ASK, LEAVE_ASK_METERS).",
+        "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
+        "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
+    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko.", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pag-alis sa port, TCSI, warehouse o return CY, itatanong ng app kung saan kayo papunta. Pindutin ang lugar: malalaman agad ng dispatch, mase-save ang susunod na status, at bubukas ang navigation.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -876,7 +886,8 @@ var BELL_KINDS = {
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
   ACCOUNT:  { group: "PROFILE",  perm: "",      go: "" },
-  DUE:      { group: "DUE",      perm: "dispatch", go: "ship" }      // a storage or demurrage day that is near (written by the portal, not by a driver)
+  DUE:      { group: "DUE",      perm: "dispatch", go: "ship" },     // a storage or demurrage day, or an LCT, that is near (written by the portal, not by a driver)
+  UPKEEP:   { group: "UPKEEP",   perm: "",      go: "upkeep" }       // update 102: a paper that runs out, or PMS that is due (written by the portal)
 };
 var SHIPMENTS_ON = true;
 var SHIP_LOADED = "PORT_TALA";
@@ -1025,6 +1036,27 @@ var SCORE_LOOKBACK_DAYS = 7;              // a trip that ended in the month may 
 // false = a fixed number of last rows, as in the versions before: a period long ago is then incomplete once the tab is longer than that.
 var PERIOD_READS = true;
 var TRIP_LOOKBACK_DAYS = 7;               // a trip that ended in a period may have started this many days before it
+/* Update 102 (MANU, December 22, by voice: "Okay, build everything."): the ideas for the driver app and for operations. Each has its switch. */
+var MUSIC_ON = true;                      // the driver app's Menu has "Musika": it opens the Spotify app, and the music keeps playing beside the portal
+var MUSIC_URL = "https://open.spotify.com/";      // what it opens. The Script Property MUSIC_URL comes first (a playlist of 2C, for example)
+var DRIVER_REVIEWS = true;                // the driver sees the average and the comments of the clients' star reviews (REVIEW_ON)
+var DRIVER_REVIEWS_MAX = 30;              // the latest ones listed
+var HOURS_ON = true;                      // driving hours per day and week: a screen of the board, and "Oras ng maneho" in the driver app. No limit is set
+var HOURS_LEG_MAX = 8;                    // one On The Way status counts at most this many hours (longer = the next status was forgotten)
+var HOURS_WAIT_MAX = 24;                  // and one status at a port, a warehouse or a yard at most this many hours of work
+var HOURS_WEEKS = 12;                     // how many past weeks can be opened
+var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, plays out loud by itself. Nothing is recorded: see radioSend
+var RADIO_MAX_SECS = 15;                  // the longest message
+var RADIO_KEEP_SECONDS = 120;             // a message can be heard for this long, then it is gone
+var RADIO_FAST_SECONDS = 4;               // a phone or board asks this often while the radio is open or somebody spoke in the last minute
+var RADIO_SLOW_SECONDS = 12;              // and this often otherwise, while its radio is on
+var UPKEEP_ON = true;                     // the screen Fleet upkeep (papers that run out, PMS) and its daily reminder
+var UPKEEP_WARN_DAYS = 30;                // reminded this many days before a paper runs out,
+var UPKEEP_URGENT_DAYS = 7;               // again this many days before, and once it has run out
+var UPKEEP_HOUR = 7;                      // from this hour on, once a day
+var LCT_WARN_ON = true;                   // warn before the LCT of a container that is still in the yard (detention), as for storage and demurrage
+var LCT_OLD_DAYS = 7;                     // an LCT that passed longer ago than this is not warned about any more
+var WARN_LIST_MAX = 25;                   // the longest list in one reminder. The rest is counted
 // Trailer and chassis list: the office keeps the list on the Chassis screen of the board. The driver app suggests its numbers, and the
 // screen shows for each chassis the tractor it is on and where it stands, from the trips of the last CHASSIS_DAYS days.
 var CHASSIS_ON = true;
@@ -1966,9 +1998,9 @@ function appIconUrl_(board) {
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
 var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "getAppChanges", "getAppLink",
-  "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
-  "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
-  "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
+  "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyHours", "getMyMaintenance",
+  "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyReviews", "getMyTrips", "getStart",
+  "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "radioPoll", "radioSend", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
   "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
@@ -3127,6 +3159,7 @@ function initData_() {
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
     fastForms: !!FAST_FORMS,      // update 84
+    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(),      // update 102
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -7932,6 +7965,316 @@ function boardScorecard(token, monthsAgo) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Update 102: what MANU asked for on December 22.                     */
+/*  · driving hours per driver, per day and per week                   */
+/*  · the driver sees the star reviews of the clients                  */
+/*  · the radio: hold to talk, nothing is kept                         */
+/*  · fleet upkeep: papers that run out, PMS that is due               */
+/*  · the LCT of the containers in the yard (detention)                */
+/* ------------------------------------------------------------------ */
+
+/* ---- Driving hours. Read from DRIVER STATUS, nothing is typed or saved. An "On The Way" status counts as driving until the driver's next
+   status; At Pickup, Container Out, At Drop, Unloading and At Empty Return count as work (waiting, loading). Standby, Container Dropped and
+   Undermaintenance count as neither. A leg longer than HOURS_LEG_MAX hours is most likely a status that was forgotten: it counts as
+   HOURS_LEG_MAX hours and is marked. Hours past midnight fall on the day they were driven. ---- */
+function hoursKind_(st) {
+  if (st === S.OTW_PICKUP || st === S.OTW_DROP || st === S.OTW_EMPTY || st === S.OTW_GARAGE) return "drive";
+  if (st === S.AT_PICKUP || st === S.CONTAINER_OUT || st === S.AT_DROP || st === S.UNLOAD_START || st === S.UNLOAD_END || st === S.AT_EMPTY) return "work";
+  return "";
+}
+// vals: rows of DRIVER STATUS · edges: the starts of the days and the end of the last one, in ms · only: one driver's name, or empty for all
+// → { normkey: { name, plate, drive: [ms per day], work: [ms per day], trips, capped } }
+function driveHours_(vals, edges, only) {
+  var by = {}, out = {}, now = Date.now(), from = edges[0], end = edges[edges.length - 1], want = only ? normKey_(only) : "";
+  vals.forEach(function(v) {
+    var k = normKey_(v[SC["DRIVER"]]);
+    if (!k || (want && k !== want) || !(v[0] instanceof Date)) return;
+    (by[k] = by[k] || []).push(v);
+  });
+  Object.keys(by).forEach(function(k) {
+    var rows = by[k].map(function(v, i) { return { v: v, ms: v[0].getTime(), i: i }; }).sort(function(a, b) { return a.ms - b.ms || a.i - b.i; });
+    var o = { name: clean_(rows[rows.length - 1].v[SC["DRIVER"]]), plate: "", drive: [], work: [], trips: 0, capped: 0 }, ids = {}, used = false;
+    for (var d = 0; d < edges.length - 1; d++) { o.drive.push(0); o.work.push(0); }
+    rows.forEach(function(r, n) {
+      var kind = hoursKind_(clean_(r.v[SC["STATUS"]])), next = n + 1 < rows.length ? rows[n + 1].ms : now, cap = (kind === "drive" ? HOURS_LEG_MAX : HOURS_WAIT_MAX) * 3600000;
+      if (r.ms >= from && r.ms < end) {
+        used = true;
+        var id = clean_(r.v[SC["TRIP ID"]]);
+        if (id && clean_(r.v[SC["STATUS"]]) === S.DROPPED && !ids[id]) { ids[id] = 1; o.trips++; }
+        o.plate = up_(r.v[SC["PLATE"]]) || o.plate;
+      }
+      if (!kind) return;
+      var till = Math.min(next, r.ms + cap);
+      if (till <= from || r.ms >= end) return;
+      if (next - r.ms > cap && kind === "drive") o.capped++;
+      used = true;
+      for (var e = 0; e < edges.length - 1; e++) {
+        var part = Math.min(till, edges[e + 1]) - Math.max(r.ms, edges[e]);
+        if (part > 0) o[kind][e] += part;
+      }
+    });
+    if (used) out[k] = o;
+  });
+  return out;
+}
+// The seven days of a week (Sunday to Saturday, the pay week) → { p, days: ["yyyy-MM-dd"], edges: [8 times] }
+function hoursWeek_(weeksAgo) {
+  var n = Math.floor(Number(weeksAgo)); if (!(n >= 0) || n > HOURS_WEEKS) n = 0;
+  var p = weekPeriod_(n), from = fmt_(p.from, "yyyy-MM-dd"), days = [], edges = [];
+  for (var i = 0; i < 7; i++) { days.push(addDays_(from, i)); edges.push(dayStart_(days[i]).getTime()); }
+  edges.push(dayStart_(addDays_(from, 7)).getTime());
+  return { n: n, label: p.label, days: days, edges: edges };
+}
+function hoursRows_(w) { return rowsBetween_(STATUS_SHEET, STATUS_HEADERS.length, w.edges[0] - 2 * 86400000, w.edges[7] + 2 * 86400000).vals; }      // two days more on each side: a leg over the edge of the week
+function hoursMin_(ms) { return Math.round(ms / 60000); }
+function hoursSum_(a) { return a.reduce(function(t, x) { return t + x; }, 0); }
+function hoursText_(ms) { var m = hoursMin_(ms); return Math.floor(m / 60) + "h " + (m % 60 < 10 ? "0" : "") + (m % 60) + "m"; }
+// The board's Driving hours: every active driver, minutes per day
+function boardHours(token, weeksAgo) {
+  screenNeed_(token, "hours");
+  needOffice_(token);
+  if (!HOURS_ON) return { on: false };
+  var w = hoursWeek_(weeksAgo), got = driveHours_(hoursRows_(w), w.edges), today = fmt_(new Date(), "yyyy-MM-dd"), m = master_(), list = [];
+  loadManpower_(db_()).people.forEach(function(p) {
+    var k = normKey_(p.name);
+    if (!got[k] && DRIVER_POSITION_RE.test(p.position) && !(p.status && !/^active$/i.test(p.status))) got[k] = { name: p.name, plate: "", drive: [0, 0, 0, 0, 0, 0, 0], work: [0, 0, 0, 0, 0, 0, 0], trips: 0, capped: 0 };
+  });
+  Object.keys(got).forEach(function(k) {
+    var o = got[k];
+    list.push({ name: o.name, plate: o.plate || up_(plateFor_(o.name, m)), drive: o.drive.map(hoursMin_), work: o.work.map(hoursMin_), driveTotal: hoursMin_(hoursSum_(o.drive)), workTotal: hoursMin_(hoursSum_(o.work)),
+      longest: hoursMin_(Math.max.apply(null, o.drive)), trips: o.trips, capped: o.capped });
+  });
+  list.sort(function(a, b) { return b.driveTotal - a.driveTotal || b.workTotal - a.workTotal || (a.name < b.name ? -1 : 1); });
+  var weeks = [];
+  for (var i = 0; i <= HOURS_WEEKS; i++) weeks.push({ n: i, label: i === 0 ? "This week" : i === 1 ? "Last week" : weekPeriod_(i).label });
+  return { on: true, n: w.n, label: w.label, weeks: weeks, days: w.days.map(function(d) { return { day: d, label: fmt_(dayStart_(d), "EEE d"), today: d === today }; }), drivers: list, legMax: HOURS_LEG_MAX, built: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// The driver's own hours, this week and last week
+function getMyHours(token) {
+  var name = needUser_(token);
+  if (!HOURS_ON) return { on: false };
+  var today = fmt_(new Date(), "yyyy-MM-dd");
+  var weeks = [0, 1].map(function(n) {
+    var w = hoursWeek_(n), o = driveHours_(hoursRows_(w), w.edges, name)[normKey_(name)] || { drive: [0, 0, 0, 0, 0, 0, 0], work: [0, 0, 0, 0, 0, 0, 0], trips: 0, capped: 0 };
+    return { label: w.label, drive: hoursMin_(hoursSum_(o.drive)), work: hoursMin_(hoursSum_(o.work)), trips: o.trips, capped: o.capped,
+      days: w.days.map(function(d, i) { return { day: d, label: fmt_(dayStart_(d), "EEE, MMM d"), today: d === today, later: d > today, drive: hoursMin_(o.drive[i]), work: hoursMin_(o.work[i]) }; }) };
+  });
+  return { on: true, weeks: weeks, legMax: HOURS_LEG_MAX };
+}
+
+// What the driver app's Musika opens: the Script Property MUSIC_URL, else the switch. "" = no Musika
+function musicUrl_() {
+  if (!MUSIC_ON) return "";
+  var u = prop_("MUSIC_URL");
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : MUSIC_URL;
+}
+
+/* ---- The driver's own star reviews (the tab REVIEWS, filled by the clients on Track and trace since update 93). The driver sees the stars, the
+   comment and the day. The client's name, the container and the stars given to 2C are not sent to the phone. ---- */
+function getMyReviews(token) {
+  var name = needUser_(token), k = normKey_(name);
+  if (!REVIEW_ON || !DRIVER_REVIEWS) return { on: false };
+  var mine = reviewRows_().filter(function(r) { return r.d && normKey_(r.driver) === k; }).sort(function(a, b) { return ms_(b.at) - ms_(a.at); }), sum = 0, per = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  mine.forEach(function(r) { sum += r.d; per[r.d]++; });
+  return { on: true, n: mine.length, avg: mine.length ? Math.round(sum / mine.length * 10) / 10 : 0, per: per,
+    list: mine.slice(0, DRIVER_REVIEWS_MAX).map(function(r) { return { d: r.d, text: r.text, at: r.at ? fmt_(r.at, "MMM d, yyyy") : "" }; }) };
+}
+
+/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."). A voice message lives only in the script's cache,
+   for RADIO_KEEP_SECONDS, and is gone: it is never written to Drive or to a sheet, and there is no list of who spoke. A phone or a board with
+   the radio on asks every few seconds (radioPoll) and plays what is new by itself. to: ALL = everyone, OFFICE = dispatch only, D:<id> = one
+   driver. The cache takes 100 KB per entry, so the sound is cut into pieces. ---- */
+var RADIO_IX = "2c_radio_ix", RADIO_PIECE = 90000, RADIO_MAX_CHARS = 720000;
+// Who is asking: a driver, or an office account that answers Dispatch
+function radioWho_(token) {
+  var n = verifyToken_(token);
+  if (n && n.indexOf(OFFICE_PREFIX) === 0) {
+    var ctx = officeCtx_(token);
+    if (!radioOffice_(ctx)) throw new Error("Your account (" + ctx.account + ") does not use the radio. Ask an Admin.");
+    return { id: "O:" + normKey_(ctx.user || ctx.name), name: ctx.name, office: true };
+  }
+  var name = needUser_(token);
+  return { id: "D:" + chatId_(name), name: name, office: false };
+}
+function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
+function radioCfg_() { return RADIO_ON ? { on: true, max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
+function radioList_(cache) {
+  var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
+  var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
+  return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
+}
+function radioFor_(x, me) { return x.by !== me.id && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
+// p = { to, data (base64 or data URL), type, secs, qid } → { ok }
+function radioSend(token, p) {
+  var me = radioWho_(token);
+  if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
+  p = p || {};
+  var say = function(tl, en) { return new Error(me.office ? en : tl); };
+  var to = clean_(p.to) || "ALL", data = String(p.data || "").replace(/^data:[^,]*,/, ""), type = String(p.type || "").split(";")[0].toLowerCase(), qid = clean_(p.qid).slice(0, 60);
+  if (!data) throw say("Walang boses na nakuha.", "No sound was recorded.");
+  if (!/^audio\/[-\w.+]+$/.test(type) || !/^[A-Za-z0-9+\/=\s]+$/.test(data)) throw say("Hindi audio ang file.", "That is not a sound.");
+  if (data.length > RADIO_MAX_CHARS) throw say("Masyadong mahaba ang mensahe.", "The message is too long.");
+  if (to === "OFFICE" ? me.office : to !== "ALL") {
+    if (to.indexOf("D:") !== 0 || to === me.id || (!me.office && !CHAT_DRIVER_TO_DRIVER) || !chatDir_().list.some(function(d) { return "D:" + d.id === to; })) throw say("Pumili kung sino ang kakausapin.", "Choose who to talk to.");
+  }
+  var cache = CacheService.getScriptCache(), id = Utilities.getUuid().replace(/-/g, "").slice(0, 16), n = Math.ceil(data.length / RADIO_PIECE);
+  if (qid && radioList_(cache).some(function(x) { return x.q === qid; })) return { ok: true };
+  for (var i = 0; i < n; i++) cache.put("2c_radio_" + id + "_" + i, data.substr(i * RADIO_PIECE, RADIO_PIECE), RADIO_KEEP_SECONDS);
+  // two people who let go at the same moment: the list is written one after the other. A lock that is busy with a save is not waited for longer than 3 seconds.
+  var lock = LockService.getScriptLock(), got = false;
+  try { got = lock.tryLock(3000); } catch (e) {}
+  try {
+    var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
+    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid });
+    cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
+  } finally { if (got) lock.releaseLock(); }
+  return { ok: true };
+}
+// after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
+// → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
+function radioPoll(token, after) {
+  var me = radioWho_(token);
+  if (!RADIO_ON) return { off: true };
+  after = Number(after) || 0;
+  if (!(after > 0)) {
+    var l0 = radioList_(CacheService.getScriptCache());
+    return { cursor: Math.max(Date.now() - 1, l0.length ? l0[l0.length - 1].at : 0), more: false, list: [],
+      people: me.office || CHAT_DRIVER_TO_DRIVER ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [] };
+  }
+  var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
+  for (var i = 0; i < l.length; i++) {
+    var x = l[i];
+    if (radioFor_(x, me)) {
+      if (list.length >= 2) { more = true; break; }
+      var data = "", ok = true;
+      for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
+      if (ok) list.push({ id: x.id, name: x.name, office: !!x.office, all: x.to === "ALL", secs: x.secs, type: x.type, data: data });
+    }
+    cursor = x.at;
+  }
+  return { cursor: cursor, more: more, list: list };
+}
+
+/* ---- Fleet upkeep: the papers of the drivers and tractors that run out (the DOCUMENTS tab, and LICENSE EXPIRY in MANPOWER) and the PMS of
+   MyMekaniko, on one screen, with a warning UPKEEP_WARN_DAYS before. When a paper stands more than once (it was renewed), the latest
+   expiry counts. The papers of a driver who is not active are left out. ---- */
+function upkeep_() {
+  var ss = db_(), items = [], notes = [], best = {}, off = {}, today = dayStart_(fmt_(new Date(), "yyyy-MM-dd")).getTime(), pkey = function(n) { return nameTokens_(n).join(" "); };
+  var add = function(kind, who, doc, no, iso, file) {
+    var lic = kind === "DRIVER" && /LICEN[SC]E/.test(doc), k = kind + "|" + (kind === "TRUCK" ? normPlate_(who) : pkey(who)) + "|" + (lic ? "LICENSE" : normKey_(doc));
+    if (!iso || (best[k] && best[k].date >= iso)) return;
+    best[k] = { kind: kind, key: k, who: up_(who), what: lic ? "DRIVER'S LICENSE" : doc, no: no, date: iso, file: file };
+  };
+  try {
+    var mp = loadManpower_(ss), ec = col_(mp.header, PROFILE_NEW_COLS.licenseExpiry), n = mp.sheet ? mp.sheet.getLastRow() : 0, ev = ec > -1 && n > 1 ? mp.sheet.getRange(2, ec + 1, n - 1, 1).getValues() : [];
+    mp.people.forEach(function(p) {
+      if (p.status && !/^active$/i.test(p.status)) { off[pkey(p.name)] = 1; return; }
+      if (DRIVER_POSITION_RE.test(p.position)) add("DRIVER", p.name, "DRIVER'S LICENSE", "", isoDay_((ev[p.row - 2] || [])[0]), "");
+    });
+  } catch (e) { notes.push("MANPOWER could not be read: " + clean_(e.message).slice(0, 120)); }
+  try {
+    var t = adminTail_(ss, ["DOCUMENTS"], 3000), h = t.head, c = { kind: col_(h, [/^KIND$/i]), owner: col_(h, [/^OWNER$/i]), doc: col_(h, [/^DOCUMENT$/i]), no: col_(h, [/^NUMBER$/i]), exp: col_(h, [/^EXPIRY/i]), file: col_(h, [/^FILE$/i]) };
+    if (c.owner < 0 || c.doc < 0 || c.exp < 0) notes.push("The DOCUMENTS tab of DATABASE 2C was not found, or has no OWNER, DOCUMENT and EXPIRY columns.");
+    else t.rows.forEach(function(r) {
+      var kd = c.kind > -1 ? up_(r[c.kind]) : "", kind = !kd || kd === "DRIVER" ? "DRIVER" : kd === "TRUCK" ? "TRUCK" : "OTHER", own = clean_(r[c.owner]), file = c.file > -1 ? clean_(r[c.file]) : "";
+      if (!own || !clean_(r[c.doc]) || (kind === "DRIVER" && off[pkey(own)])) return;
+      add(kind, own, up_(r[c.doc]).slice(0, 60), c.no > -1 ? clean_(r[c.no]).slice(0, 60) : "", isoDay_(r[c.exp]), /^https:\/\/[^\s"'<>]+$/i.test(file) ? file : "");
+    });
+  } catch (e) { notes.push("DOCUMENTS could not be read: " + clean_(e.message).slice(0, 120)); }
+  Object.keys(best).forEach(function(k) {
+    var x = best[k]; x.days = Math.round((dayStart_(x.date).getTime() - today) / 86400000);
+    x.stage = x.days < 0 ? "EXPIRED" : x.days <= UPKEEP_URGENT_DAYS ? "URGENT" : x.days <= UPKEEP_WARN_DAYS ? "SOON" : "OK";
+    x.dateText = fmt_(dayStart_(x.date), "MMM d, yyyy"); x.word = dueWord_(x.days);
+    items.push(x);
+  });
+  var pms = [], mm = mekanikoOn_();
+  if (mm) {
+    try {
+      var feed = mekanikoFeed_(false), plates = {};
+      fleetList_(ss).forEach(function(f) { plates[f.key] = f.plate; });
+      Object.keys(feed).forEach(function(k) {
+        var u = feed[k];
+        if (u.pmsOverdue > 0 || u.docAlert || u.nextPms) pms.push({ plate: plates[k] || k, next: u.nextPms, overdue: u.pmsOverdue, docAlert: u.docAlert, key: k });
+      });
+    } catch (e) { notes.push("MyMekaniko did not answer: " + clean_(e.message).slice(0, 120)); }
+  } else notes.push("PMS is not shown: MyMekaniko is not connected (MYMEKANIKO_KEY in Script Properties).");
+  items.sort(function(a, b) { return a.days - b.days || (a.who < b.who ? -1 : 1); });
+  pms.sort(function(a, b) { return b.overdue - a.overdue || (a.plate < b.plate ? -1 : 1); });
+  return { items: items, pms: pms, notes: notes, mekaniko: mm };
+}
+function boardUpkeep(token) {
+  screenNeed_(token, "upkeep");
+  needOffice_(token);
+  if (!UPKEEP_ON) return { on: false };
+  var u = upkeep_(), cnt = function(s) { return u.items.filter(function(x) { return x.stage === s; }).length; };
+  return { on: true, items: u.items.map(function(x) { return { kind: x.kind, who: x.who, what: x.what, no: x.no, date: x.dateText, days: x.days, word: x.word, stage: x.stage, file: x.file }; }), pms: u.pms.map(function(x) { return { plate: x.plate, next: x.next, overdue: x.overdue, docAlert: x.docAlert }; }), notes: u.notes, warnDays: UPKEEP_WARN_DAYS,
+    counts: { expired: cnt("EXPIRED"), urgent: cnt("URGENT"), soon: cnt("SOON"), ok: cnt("OK"), pms: u.pms.filter(function(x) { return x.overdue > 0; }).length }, built: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// Warnings that were not given before: each has a key kept in ALERTS. all: [{ key, type, plate, driver, word, since, days, cont, place, line, bell: { who, plate, kind, text, ref } }]
+// head(n) = the first lines of the Viber message. → how many were new
+function warnOnce_(all, head) {
+  if (!all.length) return 0;
+  return withLock_(function() {
+    var sh = ownSheet_(ALERT_SHEET, ALERT_HEADERS, "#b45309"), n = sh.getLastRow(), seen = {}, fresh = [];
+    if (n >= 2) { var st = Math.max(2, n - 3000); sh.getRange(st, 12, n - st + 1, 1).getDisplayValues().forEach(function(r) { seen[r[0]] = true; }); }
+    all.forEach(function(a) { if (!seen[a.key]) { seen[a.key] = true; fresh.push(a); } });
+    if (!fresh.length) return 0;
+    var lines = head(fresh.length), err = "";
+    fresh.slice(0, WARN_LIST_MAX).forEach(function(a) { lines.push("• " + a.line); });
+    if (fresh.length > WARN_LIST_MAX) lines.push("… and " + (fresh.length - WARN_LIST_MAX) + " more on the office board");
+    viberParts_(lines).forEach(function(t) { var e = postViber_(t); if (e) err = e; });
+    var now = new Date();
+    sh.getRange(sh.getLastRow() + 1, 1, fresh.length, ALERT_HEADERS.length).setValues(fresh.map(function(a) {
+      return [now, a.type, a.plate || "", a.driver || "", up_(a.word), a.since || "", a.days == null ? "" : a.days, a.cont || "", a.place || "", "", err ? "BOARD ONLY" : "VIBER", a.key];
+    }));
+    // the bell holds the latest 80 lines: a long first list is one line there, so that it does not push the drivers' changes out
+    if (fresh.length <= 5) fresh.forEach(function(a) { logDriver_(a.bell.who, a.bell.plate, a.bell.kind, a.bell.text, a.bell.ref); });
+    else logDriver_(fresh.length + (fresh[0].bell.kind === "DUE" ? " containers" : " reminders"), "", fresh[0].bell.kind, fresh.slice(0, 3).map(function(a) { return a.line; }).join(" · ") + " …", "");
+    return fresh.length;
+  });
+}
+// Once a day, from UPKEEP_HOUR on (portalTick): what became due since the last look
+function checkUpkeep_() {
+  if (!UPKEEP_ON) return "";
+  var now = new Date(), day = fmt_(now, "yyyy-MM-dd");
+  if (Number(fmt_(now, "HH")) < UPKEEP_HOUR || propGet_("UPKEEP_LAST") === day) return "";
+  var u = upkeep_(), all = [];
+  u.items.forEach(function(x) {
+    if (x.stage === "OK") return;
+    var line = x.what + " " + (x.days < 0 ? x.word : x.dateText + ", " + x.word);
+    all.push({ key: "UPK|" + x.key + "|" + x.date + "|" + x.stage, type: "PAPERS", plate: x.kind === "TRUCK" ? x.who : "", driver: x.kind === "TRUCK" ? "" : x.who, word: x.word, since: dayStart_(x.date), days: x.days, line: x.who + " · " + line,
+      bell: { who: x.who, plate: "", kind: "UPKEEP", text: line, ref: "" } });
+  });
+  u.pms.forEach(function(x) {
+    if (!(x.overdue > 0)) return;
+    var line = "PMS overdue" + (x.next ? ": " + x.next : "");
+    all.push({ key: "UPK|PMS|" + x.key + "|" + normKey_(x.next).slice(0, 60) + "|" + x.overdue, type: "PMS", plate: x.plate, word: "PMS OVERDUE", line: x.plate + " · " + line, bell: { who: x.plate, plate: "", kind: "UPKEEP", text: line, ref: "" } });
+  });
+  var n = warnOnce_(all, function(k) { return ["🛠 2C: FLEET UPKEEP", k + (k === 1 ? " paper or PMS needs" : " papers or PMS need") + " attention:"]; });
+  propSet_("UPKEEP_LAST", day);
+  return "Fleet upkeep: " + n + " new reminder(s).";
+}
+
+/* ---- Detention: the LCT of the containers of the yard report that are not on their way yet. Warned STORAGE_WARN_DAYS before, on the day, and
+   once when it has passed (not when it passed more than LCT_OLD_DAYS ago: an old row of the list). ---- */
+function checkLct_() {
+  if (!LCT_WARN_ON || !SHIPMENTS_ON) return "";
+  var dmap = shipDispatches_(), all = [];
+  shipRows_().forEach(function(x) {
+    var d = daysLeft_(x.lct);
+    if (d === null || d > STORAGE_WARN_DAYS || d < -LCT_OLD_DAYS) return;
+    var state = shipState_(x, dmap);
+    if (state !== "AVAILABLE" && state !== "ASSIGNED") return;
+    var stage = d < 0 ? "PASSED" : d === 0 ? "TODAY" : "SOON", line = "LCT " + when_(x.lct) + ": " + dueWord_(d);
+    all.push({ key: "DUE|" + x.containerNo + "|LCT|" + fmt_(x.lct, "yyyy-MM-dd") + "|" + stage, type: "LCT", plate: x.plate, driver: x.driver, word: dueWord_(d), since: x.lct, days: d, cont: x.containerNo, place: x.dest || x.consignee,
+      line: x.containerNo + (x.size ? " · " + x.size + "'" : "") + (x.dest ? " · to " + x.dest : "") + " · " + line + (x.plate ? " · " + x.plate : " · no tractor yet"), bell: { who: x.containerNo, plate: x.plate, kind: "DUE", text: line + (x.dest ? " · to " + x.dest : ""), ref: x.id } });
+  });
+  all.sort(function(a, b) { return a.days - b.days || (a.cont < b.cont ? -1 : 1); });
+  var n = warnOnce_(all, function(k) { return ["⏳ 2C: LCT (DETENTION)", k + (k === 1 ? " container is" : " containers are") + " still in the yard:"]; });
+  return n + " new LCT warning(s).";
+}
+
+/* ------------------------------------------------------------------ */
 /* Trailer and chassis list (CHASSIS tab). The office types the list   */
 /* on the Chassis screen. What a driver types as "Trailer / chassis    */
 /* no." of a trip is kept in DRIVER STATUS as before; the screen reads */
@@ -10675,6 +11018,8 @@ function portalTick(e) {
   try { c = alertTypedDispatches_(); } catch (e) { c = "Dispatch alerts failed: " + e.message; jobProblem_("alertTypedDispatches_", e); }
   try { var ist = incomingSync_("TIMER", true); if (ist) c += ist.ok ? " Incoming sheet: " + ist.waiting + " waiting." : " Incoming sheet failed: " + ist.error; } catch (e) { jobProblem_("incomingSync_", e); }
   try { c += " " + checkStorageDates_(); } catch (e) { c += " Storage check failed: " + e.message; jobProblem_("checkStorageDates", e); }
+  try { var lw = checkLct_(); if (lw) c += " " + lw; } catch (e) { c += " LCT check failed: " + e.message; jobProblem_("checkLct_", e); }      // update 102
+  try { var uw = checkUpkeep_(); if (uw) c += " " + uw; } catch (e) { c += " Fleet upkeep check failed: " + e.message; jobProblem_("checkUpkeep_", e); }
   try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
@@ -10799,12 +11144,12 @@ var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
   ["ship", "Booking", "OPERATION", "dispatch|budget|book"], ["preadv", "Pre-adviser", "OPERATION", "preadv|dispatch|book"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
-  ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
+  ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"], ["upkeep", "Fleet upkeep", "OPERATION", ""],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
   ["ca", "Cash advance", "FINANCE", "money"], ["payroll", "Payroll", "FINANCE", "money"], ["disb", "Disbursements", "FINANCE", "money"], ["billing", "Billing", "FINANCE", "money"],
   ["accts", "Portal accounts", "FINANCE", "money"], ["mgmt", "Management fee", "FINANCE", "money"],
-  ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
+  ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["hours", "Driving hours", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
   ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
@@ -11286,7 +11631,7 @@ function boardDataRo_(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_() : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13480,6 +13825,16 @@ function dailyOps_(dayIso) {
   var caN = tail_(ss, CA_REQ_SHEET, CA_REQ_HEADERS.length, 300).map(caOut_).filter(function(x) { return x.status === "PENDING"; }).length,
       wdN = WITHDRAWALS ? wdRows_().filter(function(x) { return x.status === "PENDING"; }).length : 0;
   if (caN || wdN) L.push("💵 WAITING AT THE OFFICE: " + caN + " cash advance request(s)" + (WITHDRAWALS ? " · " + wdN + " withdrawal(s)" : ""));
+  if (HOURS_ON) {      // update 102
+    var dh = driveHours_(sv, [f0, t1]), dl = Object.keys(dh).map(function(k) { return dh[k]; }).filter(function(o) { return o.drive[0] > 0; }).sort(function(a, b) { return b.drive[0] - a.drive[0]; });
+    L.push(""); L.push("⏱ DRIVING HOURS: " + dl.length + " driver(s)");
+    dl.slice(0, max).forEach(function(o) { L.push("• " + o.name + ": " + hoursText_(o.drive[0]) + " driving, " + hoursText_(o.work[0]) + " at stops"); });
+    more(dl);
+  }
+  if (UPKEEP_ON) {
+    var uk = upkeep_(), un = function(s) { return uk.items.filter(function(x) { return x.stage === s; }).length; }, ue = un("EXPIRED"), uw = un("URGENT") + un("SOON"), up = uk.pms.filter(function(x) { return x.overdue > 0; }).length;
+    if (ue || uw || up) L.push("🛠 FLEET UPKEEP: " + ue + " paper(s) expired · " + uw + " to renew within " + UPKEEP_WARN_DAYS + " days" + (up ? " · " + up + " tractor(s) with overdue PMS" : ""));
+  }
   return { kind: "daily", day: day, label: fmt_(new Date(f0), "MMM d, yyyy"), lines: L,
     counts: { moves: cur.moves, onTrip: act.length, idle: idle.length, pending: pendN, alerts: alerts, sos: sosDay, repairs: repDay, papers: papersN } };
 }
@@ -15933,8 +16288,8 @@ function checkStorageDates_() {
   });
   return fresh.length + " new warning(s), " + due.length + " storage or demurrage day(s) near.";
 }
-// A row of ALERTS that is a no-update alert (the tab also keeps the storage and demurrage warnings)
-function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE)$/.test(clean_(v[1])); }
+// A row of ALERTS that is a no-update alert (the tab also keeps the storage, demurrage and LCT warnings and the reminders of Fleet upkeep)
+function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE|LCT|PAPERS|PMS)$/.test(clean_(v[1])); }
 // The headings of the sheet, read without their spaces, dots and line breaks: "Con. Size" → CONSIZE
 // Update 90, the OCL sheet: Gateout is its Out, Client its Broker. Its headings stand over several rows (merged cells): a column whose cell in the
 // heading row is empty takes the nearest words above it ("Booking Date", "Gateout", "Trucking", "Consignee").

@@ -122,3 +122,6 @@ if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
 if (!window.__step100) { PREADVISE_ON = false; BOOKER_LOCK = false; }
 //   __step101    update step 101 (December 22): the Pre-adviser screen, and the Booker's board locked until the empties with an LCT have a return booking.
 if (!window.__step101) { PREADV_ON = false; }
+//   __step102    update step 102 (December 22): Musika, the driver's reviews, driving hours, the radio, Fleet upkeep, LCT warnings. Older checks count the
+//                tiles of the Menu and the screens of the board without them.
+if (!window.__step102) { MUSIC_ON = false; DRIVER_REVIEWS = false; HOURS_ON = false; RADIO_ON = false; UPKEEP_ON = false; LCT_WARN_ON = false; }

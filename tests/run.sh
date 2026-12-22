@@ -14,3 +14,4 @@ node keep95.js | tail -1
 node plan96.js | tail -1
 node book100.js | tail -1
 node preadv101.js | tail -1
+node ideas102.js | tail -1
