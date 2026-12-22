@@ -29,6 +29,7 @@ Since version 74 an app that is open while a new version is deployed updates its
 | 2C Broker | https://app.2ctechsystems.com/broker/ (the brokers: sign-in with the 2C calculator account) |
 | 2C Shipper | https://app.2ctechsystems.com/shipper/ (the shippers, the clients: sign-in with the account 2C gave them) |
 | 2C Checker | https://app.2ctechsystems.com/checker/ (the CY checker: the Container yard dashboard alone; `…/exec?page=checker`) |
+| 2C Rider | https://app.2ctechsystems.com/rider/ (the rider: gate pass and budget to the driver before the port, gate in; `…/exec?page=rider`) |
 | 2C Portal | https://app.2ctechsystems.com/login/ (one log-in for everyone: it opens the app of the account; `…/exec?page=login`) |
 
 Since version 78 the log-in of every app takes any 2C account and opens the app of that account (a driver's ID number, an office username, a broker's or shipper's email).

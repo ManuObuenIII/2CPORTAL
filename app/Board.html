@@ -931,6 +931,23 @@
     body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
+    /* update 99: 2C Rider and the Rider screen */
+    .rd-tabs { display:flex; gap:8px; margin:0 0 8px; flex-wrap:wrap; }
+    .rd-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+    .rd-card { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:14px; border:1px solid #e5e7eb; }
+    .rd-card.ready { border-color:#10b981; box-shadow:0 0 0 2px rgba(16,185,129,.18), var(--shadow); }
+    .rd-head { display:flex; gap:10px; align-items:flex-start; } .rd-plate { font-size:16px; }
+    .rd-cont { margin-top:8px; overflow-wrap:anywhere; } .rd-route { font-weight:600; margin-top:2px; }
+    .rd-facts { margin-top:8px; display:grid; gap:4px; font-size:13.5px; } .rd-facts .pill { white-space:normal; }
+    .rd-steps { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+    .rd-step { display:flex; flex-direction:column; align-items:center; gap:2px; border:1.5px solid #d4d4d8; border-radius:14px; padding:10px 6px; background:#fff; cursor:pointer; font:inherit; min-height:84px; text-align:center; }
+    .rd-step b { font-size:14px; } .rd-step small { font-size:11px; color:#52525b; line-height:1.25; } .rd-ic { font-size:20px; }
+    .rd-step:not([disabled]):hover, .rd-step:not([disabled]):focus-visible { border-color:#0f766e; background:#f0fdfa; }
+    .rd-step.done { background:#d1fae5; border-color:#6ee7b7; color:#065f46; cursor:default; } .rd-step.done small { color:#065f46; }
+    .rd-step[disabled]:not(.done) { opacity:.5; cursor:default; }
+    .rd-lbl { display:block; font-weight:700; font-size:13px; margin:8px 0; } .rd-lbl input { display:block; width:100%; margin-top:4px; box-sizing:border-box; }
+    .rd-undo { margin-top:8px; text-align:right; } .rd-note { margin-top:6px; } .rd-none { padding:24px; text-align:center; }
+    @media (max-width:520px) { .rd-list { grid-template-columns:1fr; } }
     .chk-sub { display:block; font-size:12px; font-weight:600; color:var(--muted); letter-spacing:0; }
     /* update 74: the pop-up of what drivers report (budget not received, wrong container), Planning tabs */
     .fp-bg { position:fixed; inset:0; z-index:400; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -1075,6 +1092,7 @@
       <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
       <button data-go="preadv" id="navPreadv" hidden><span class="ic">📨</span><span class="tx"><b>Pre-adviser</b><small>Empties to pre-advise: photos, request, follow-up, LCT, return booking</small></span><i class="n" id="nPreadv" hidden></i></button>
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
+      <button data-go="rider" id="navRider" hidden><span class="ic">🏍️</span><span class="tx"><b>Rider</b><small>Gate pass and budget to the driver before the port · gate in</small></span><i class="n" id="nRider" hidden></i></button>
       <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
       <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
       <button data-go="duty" id="navDuty" hidden><span class="ic">🕘</span><span class="tx"><b>Duty &amp; tasks</b><small>Office attendance and tasks</small></span><i class="n" id="nDuty" hidden></i></button>
@@ -1918,6 +1936,17 @@
       <div class="card"><h3>Checked, last <span id="paDays">90</span> days</h3><div class="scroll" id="paDone"></div></div>
     </div>
 
+    <div data-tab="rider" hidden>
+      <div class="bar">
+        <input id="rdFind" placeholder="Search a driver, tractor or container" style="max-width:340px" autocomplete="off">
+        <div class="grow sub" id="rdLabel"></div>
+        <button class="btn sm plain" id="rdRefresh">Refresh</button>
+      </div>
+      <div class="tiles" id="rdTiles"></div>
+      <div class="rd-tabs" id="rdTabs"><button class="cy-dt on" type="button" data-rdt="todo">To hand over <b id="rdNtodo">0</b></button><button class="cy-dt" type="button" data-rdt="done">Gated in <b id="rdNdone">0</b></button></div>
+      <p class="sub" id="rdSub"></p>
+      <div class="rd-list" id="rdList"></div>
+    </div>
     <div data-tab="yard" hidden>
       <div class="bar">
         <input id="cyFind" placeholder="Search a container, client, broker or tractor" style="max-width:340px">
@@ -2425,17 +2454,19 @@ function downloadCsv(name, rows) {
 
 /* update 85: 2C Checker. …/exec?page=checker opens this page as the checker's own app: the Container yard alone (the checker's dashboard),
    no menu, no driver link, the name 2C Checker. It takes the accounts that may lift (the yard right); any other office account is sent to 2C Board. */
-var CHK = { on: false };
-function chkMode() {
-  CHK.on = true; document.body.classList.add("chk-app");
-  $("liTitle").textContent = "2C Checker"; $("liSub").textContent = "The app of the CY checker. Log in with your checker username.";
-  $("liAll").hidden = true; $("appTitle").textContent = "2C Checker"; document.title = "2C Checker";
+var CHK = { on: false, app: "board" };
+// update 99: app = "rider" for 2C Rider (…/exec?page=rider), the same way: the Rider screen alone
+function chkMode(app) {
+  var rid = app === "rider", name = rid ? "2C Rider" : "2C Checker";
+  CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app");
+  $("liTitle").textContent = name; $("liSub").textContent = rid ? "The app of the rider: gate pass and budget to the driver before the port. Log in with your username." : "The app of the CY checker. Log in with your checker username.";
+  $("liAll").hidden = true; $("appTitle").textContent = name; document.title = name;
   if (B.data) applyPerms();
 }
 // The checker's app with an account that cannot lift: back to the log-in, with a word on where that account works
 function chkRefuse() {
   $("logoutBtn").onclick();
-  $("liMsg").textContent = "2C Checker is for the CY checker. This account works on 2C Board.";
+  $("liMsg").textContent = CHK.app === "rider" ? "2C Rider is for the rider. This account works on 2C Board." : "2C Checker is for the CY checker. This account works on 2C Board.";
   var u = B.lastAppUrl || "", a = $("liOpen");
   a.hidden = !u; if (u) { a.href = u + (u.indexOf("?") < 0 ? "?" : "&") + "page=board"; a.textContent = "Open 2C Board"; }
 }
@@ -2449,7 +2480,7 @@ $("liBtn").onclick = async function() {
   this.disabled = true; $("liMsg").textContent = "One moment…";
   // update 78: one log-in for every account of 2C. An office account opens here as before; a driver, broker or shipper account opens its own app.
   try {
-    var g = await call("portalSignIn", u, p, CHK.on ? "checker" : "board");
+    var g = await call("portalSignIn", u, p, CHK.on ? CHK.app : "board");
     if (g && g.here === false) { liOpened(g); return; }
     var r = g && g.here ? g.r : g;
     B.token = r.token; store.set("2c_office_token", r.token); $("liPw").value = ""; $("liMsg").textContent = ""; await start();
@@ -2466,14 +2497,14 @@ function liOpened(r) {
 }
 // …/exec?page=board&go=<code>: an office account that logged in on another app (2C Portal, 2C Driver …). The code works once.
 async function liGo(code) {
-  try { var r = await call("portalGo", code, CHK.on ? "checker" : "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
+  try { var r = await call("portalGo", code, CHK.on ? CHK.app : "board"); B.token = r.token; store.set("2c_office_token", r.token); $("liMsg").textContent = ""; await start(); }
   catch (e) { if (!B.data) { show("loginView"); $("liMsg").textContent = e.message; } }
 }
 $("liPw").addEventListener("keydown", function(e) { if (e.key === "Enter") $("liBtn").click(); });
 // update 97: "Forgot password?": a 6-digit code by email, then a new password, then the log-in (drivers, brokers and shippers; an office password stays on the admin site)
 $("liFp").onclick = function(e) {
   e.preventDefault();
-  fpOpen({ here: CHK.on ? "checker" : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
+  fpOpen({ here: CHK.on ? CHK.app : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
     done: function(id, pw) { $("liUser").value = id; $("liPw").value = pw; $("liBtn").click(); } });
 };
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
@@ -2534,7 +2565,7 @@ var PAGE_BUILD = 101;          // the version of this page (APP_BUILD in Code.gs
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=" + (CHK.on ? "checker" : "board") + (UPD.pwa ? "&pwa=1" : "") : ""; }
+function updUrl() { var u = (B.data && B.data.appUrl) || ""; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "page=" + (CHK.on ? CHK.app : "board") + (UPD.pwa ? "&pwa=1" : "") : ""; }
 function updBusy() { return !!document.querySelector("#modalRoot .modal-bg, #fpBg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); }
 // sb: the version the server answered with (boardData)
 function verCheck(sb) {
@@ -2600,7 +2631,7 @@ function updDone() {
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
 }
-$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "chassis") { loadChassis(); loadTruckWork(); } if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "accts") loadAccts(); };
+$("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.data) loadTripList(); if (B.tab === "stats") loadAnalytics(); if (B.tab === "disb") loadDisb(); if (B.tab === "billing") loadBilling(); if (B.tab === "mgmt") loadMgmt(); if (B.tab === "rates") loadRates(); if (B.tab === "chassis") { loadChassis(); loadTruckWork(); } if (B.tab === "ship") loadShip(); if (B.tab === "yard") loadCyard(); if (B.tab === "rider") loadRider(); if (B.tab === "accts") loadAccts(); };
 
 async function start() {
   if (keptStart()) return;      // update 95: the board shows the copy it kept at once and reads the sheet in the background
@@ -2786,6 +2817,7 @@ function go(tab) {
   if (B.tab === "por") loadPor();
   if (B.tab === "track") loadTrack();
   if (B.tab === "yard") loadCyard();
+  if (B.tab === "rider") loadRider();
   if (B.tab === "accts") loadAccts();
   if (B.tab === "trips") loadTripList();
   if (B.tab === "duty") loadDuty(); else dutyReset();
@@ -2882,7 +2914,11 @@ function applyPerms() {
   $("lnkMm").hidden = !mm; if (mm) $("lnkMm").href = mm;
   if (yd && yd.only)      // a checker: the container yard only (data-ydh marks what this hid, shown again for the next log-in)
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
-  $("linkBtn").hidden = !!(yd && yd.only);
+  var rd = (B.data && B.data.rider) || null;                 // update 99: RIDER_APP in Code.gs: the Rider screen; a rider sees that screen only
+  $("navRider").hidden = !(rd && rd.on);
+  if (rd && rd.only && !CHK.on)
+    Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navRider" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
+  $("linkBtn").hidden = !!(yd && yd.only) || !!(rd && rd.only);
   var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
   if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(b.getAttribute("data-go")) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
   // a group with nothing under it is hidden
@@ -2897,6 +2933,13 @@ function applyPerms() {
   planLayout(planOn);
   $("dpWrap").className = can("dispatch") && !planOn ? "cols3" : "";
   if (B.tab === "plan" && $("navPlan").hidden) go("dispatch");
+  if (CHK.on && CHK.app === "rider") {      // update 99: 2C Rider, the Rider screen alone
+    if (!(rd && rd.on && rd.mark)) { B.lastAppUrl = (B.data && B.data.appUrl) || ""; setTimeout(chkRefuse, 0); return; }
+    Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navRider" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
+    $("chatFab").hidden = true; toggleChat(false);
+    if (B.tab !== "rider") go("rider");
+    return;
+  }
   if (CHK.on) {      // update 85: 2C Checker, the Container yard alone
     if (!(yd && yd.on && yd.lift)) { B.lastAppUrl = (B.data && B.data.appUrl) || ""; setTimeout(chkRefuse, 0); return; }
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navYard" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
@@ -2905,7 +2948,7 @@ function applyPerms() {
     return;
   }
   var cur = document.querySelector('#nav button[data-go="' + B.tab + '"]');
-  if (cur && cur.hidden && !go(yd && yd.only ? "yard" : "live")) { var fv = document.querySelector("#nav button[data-go]:not([hidden])"); if (fv) go(fv.getAttribute("data-go")); }
+  if (cur && cur.hidden && !go(rd && rd.only ? "rider" : yd && yd.only ? "yard" : "live")) { var fv = document.querySelector("#nav button[data-go]:not([hidden])"); if (fv) go(fv.getAttribute("data-go")); }
 }
 function typing(id) { var a = document.activeElement; return !!a && $(id).contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
 function badge(id, n) { $(id).hidden = !n; $(id).textContent = n; }
@@ -2938,7 +2981,8 @@ function render() {
   badge("nPlan", planned);
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
   badge("nShip", (d.ship && d.ship.available) || 0);
-  badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);      // finished trips whose EIR dispatch has not confirmed yet
+  badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
+  if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet
   if (B.tab === "confirm" && CE.data && !CE.busy && !document.querySelector('[data-tab="confirm"] [data-armed="1"]')) loadConfirm(true);
   // the minute refresh keeps the list up to date. It waits while a button says "Press again": drawing the list again would undo the first press
   if (B.tab === "ship" && SP.data && !SP.busy && !typing("spAvCard") && !document.querySelector('[data-tab="ship"] [data-armed="1"]')) loadShip(true);
@@ -7699,7 +7743,7 @@ function renderUsers() {
     var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account) + (d.screens ? ' · <span class="us-scr-tag">' + (u.screens ? '<b>' + u.screens.length + ' screen' + (u.screens.length === 1 ? '' : 's') + ' chosen</b>' : 'screens of its account type') + '</span>' : '')
       : esc(u.idNo || "No id-number") + ' · ' + esc(u.plate || "no tractor") + ' · ' + (u.lastLogin ? 'last log-in ' + esc(u.lastLogin) : 'has not logged in yet');
     return '<tr data-k="' + esc(k) + '"><td><b>' + (u.kind === "driver" ? who(u.name) : esc(u.name)) + '</b><span class="muted">' + under + '</span></td>' +
-      '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : u.app === "checker" && d.links.checker ? '<span class="pill warn">CHECKER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
+      '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : u.app === "checker" && d.links.checker ? '<span class="pill warn">CHECKER APP</span>' : u.app === "rider" && d.links.rider ? '<span class="pill ok">RIDER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
       '<td><input class="us-mail" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@example.com" aria-label="Email address of ' + esc(u.name) + '" value="' + esc(v) + '">' +
       '<span class="muted us-from">' + (u.email ? esc(US_FROM[u.from] || "") : "No email address yet") + '</span></td>' +
       '<td class="nw"><button class="btn sm plain us-save"' + (t && t !== u.email ? '' : ' hidden') + '>Save</button> <button class="btn sm us-send"' + (US.run ? ' disabled' : '') + '>Email link</button>' +
@@ -7711,15 +7755,15 @@ function renderUsers() {
     var i = tr.querySelector(".us-mail"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {}
   });
   $("usLinksCard").hidden = false;
-  var US_APPS = { driver: "2C Driver, for drivers", office: "2C Board, for the office", broker: "2C Broker, for brokers", shipper: "2C Shipper, for clients", checker: "2C Checker, for the CY checker" };      // update 73; 86: 2C Checker: their GitHub pages
-  $("usLinksSub").textContent = "A driver is sent the first one, everyone in the office the second one" + (d.links.checker ? ", a checker 2C Checker" : "") + ". Brokers and clients sign in on their own apps." + (d.links.github ? " Each link opens the app on its GitHub page, where it can be installed." : "") + " You can also copy a link and send it yourself, for example in Viber.";
-  $("usLinks").innerHTML = d.links.driver ? ["driver", "office", "checker", "broker", "shipper"].filter(function(t) { return !!d.links[t]; }).map(function(t) {
+  var US_APPS = { driver: "2C Driver, for drivers", office: "2C Board, for the office", broker: "2C Broker, for brokers", shipper: "2C Shipper, for clients", checker: "2C Checker, for the CY checker", rider: "2C Rider, for the rider" };      // update 73; 86: 2C Checker: their GitHub pages
+  $("usLinksSub").textContent = "A driver is sent the first one, everyone in the office the second one" + (d.links.checker ? ", a checker 2C Checker" : "") + (d.links.rider ? ", a rider 2C Rider" : "") + ". Brokers and clients sign in on their own apps." + (d.links.github ? " Each link opens the app on its GitHub page, where it can be installed." : "") + " You can also copy a link and send it yourself, for example in Viber.";
+  $("usLinks").innerHTML = d.links.driver ? ["driver", "office", "checker", "rider", "broker", "shipper"].filter(function(t) { return !!d.links[t]; }).map(function(t) {
     return '<div class="us-link"><div class="grow"><b>' + US_APPS[t] + '</b><span class="muted">' + esc(d.links[t]) + '</span></div>' +
       '<button class="btn sm plain" data-copy="' + t + '">Copy</button></div>';
   }).join("") : '<div class="empty">The links are known once the web app is deployed.</div>';
   Array.prototype.forEach.call($("usLinks").querySelectorAll("[data-copy]"), function(b) {
     b.onclick = async function() {
-      var t = b.getAttribute("data-copy"), url = d.links[t], name = { driver: "2C Driver", office: "2C Board", broker: "2C Broker", shipper: "2C Shipper", checker: "2C Checker" }[t] || "App";
+      var t = b.getAttribute("data-copy"), url = d.links[t], name = { driver: "2C Driver", office: "2C Board", broker: "2C Broker", shipper: "2C Shipper", checker: "2C Checker", rider: "2C Rider" }[t] || "App";
       try { await navigator.clipboard.writeText(url); toast(name + " link copied."); } catch (e) { prompt("Copy the " + name.toLowerCase() + " link:", url); }
     };
   });
@@ -9452,6 +9496,88 @@ $("rtClients").onclick = function(e) {
   var b = e.target.closest("button[data-cedit]"); if (b && RT.data) clientForm(RT.data.clients[Number(b.getAttribute("data-cedit"))]);
   var t = e.target.closest("button[data-ctrack]"); if (t && RT.data) trackLink(RT.data.clients[Number(t.getAttribute("data-ctrack"))]);
 };
+/* update 99: 2C Rider and the Rider screen. The rider meets the tractor before the port: hands the gate pass and the trip budget to the driver,
+   then marks the gate-in. Each step is a big button on the trip's card (made for a phone). */
+var RD = { data: null, busy: false, view: "todo" };
+async function loadRider(quiet) {
+  if (RD.busy) return;
+  RD.busy = true;
+  if (!quiet && !RD.data) $("rdLabel").textContent = "Loading…";
+  try { RD.data = await call("boardRider", B.token); renderRider(); } catch (e) { if (!quiet) fail(e); } finally { RD.busy = false; }
+}
+function rdStep(x, what, label, done, sub, can) {
+  return '<button type="button" class="rd-step' + (done ? ' done' : '') + '" data-rd="' + what + '" data-id="' + esc(x.id) + '"' + (done || !can ? ' disabled' : '') + '>' +
+    '<span class="rd-ic">' + (done ? '✓' : what === "gatepass" ? '📄' : what === "budget" ? '💵' : '🚧') + '</span><b>' + label + '</b><small>' + esc(sub) + '</small></button>';
+}
+function rdCard(x) {
+  var d = RD.data, b = x.budget || {}, can = d.canMark, inOk = !d.needBoth || (x.gpAt && x.bAt);
+  var bLine = b.released > 0 ? peso(b.released) + ' released' + (b.how ? ' by ' + b.how : '') + (b.plan > 0 && b.plan !== b.released ? ' · plan ' + peso(b.plan) : '') : b.plan > 0 ? peso(b.plan) + ' (rate matrix, not released yet)' : 'No budget found';
+  return '<div class="rd-card' + (x.step === 2 && !x.inAt ? ' ready' : '') + '">' +
+    '<div class="rd-head"><div class="grow"><b class="rd-plate">🚛 ' + esc(x.plate || "No tractor") + '</b><div>' + who(x.driver) + '</div></div>' +
+    '<span class="pill ' + (x.inAt ? 'ok' : x.step === 2 ? 'ok' : x.step ? 'warn' : '') + '">' + (x.inAt ? 'GATED IN' : x.step === 2 ? 'READY FOR GATE IN' : x.step ? x.step + ' OF 2 HANDED' : 'TO MEET') + '</span></div>' +
+    '<div class="rd-cont">' + x.containers.map(function(n) { return '<b class="cy-no">' + esc(n) + '</b>'; }).join(' + ') +
+      '<span class="muted"> ' + esc([x.size ? x.size + ' ft' : '', x.line].filter(Boolean).join(' · ')) + '</span></div>' +
+    '<div class="rd-route">' + esc(x.port) + ' → ' + esc(x.drop || '—') + (x.client ? ' · ' + esc(x.client) : '') + '</div>' +
+    '<div class="rd-facts">' +
+      '<div><span class="muted">Gate pass</span> ' + (x.gatepass ? '<span class="pill ok">' + esc(x.gatepass) + '</span>' : '<span class="pill warn">Not in the system yet</span>') + '</div>' +
+      '<div><span class="muted">Budget</span> ' + esc(bLine) + '</div>' +
+      (x.booking ? '<div><span class="muted">Booking</span> ' + esc(x.booking) + '</div>' : '') +
+      (x.status ? '<div><span class="muted">Now</span> ' + esc(x.status) + '</div>' : '') + '</div>' +
+    '<div class="rd-steps">' +
+      rdStep(x, "gatepass", "Gate pass", !!x.gpAt, x.gpAt ? x.gpAt + ' · ' + x.gpBy : 'Hand it to the driver', can) +
+      rdStep(x, "budget", "Budget", !!x.bAt, x.bAt ? peso(x.hBudget) + ' · ' + x.bAt : 'Hand it to the driver', can) +
+      rdStep(x, "gatein", "Gate in", !!x.inAt, x.inAt ? x.inAt + ' · ' + x.inBy : inOk ? 'The truck enters the port' : 'After the two handovers', can && inOk) + '</div>' +
+    (x.note ? '<div class="muted rd-note">Note: ' + esc(x.note) + '</div>' : '') +
+    (x.undo && can ? '<div class="rd-undo"><button type="button" class="btn sm plain" data-rd="undo" data-id="' + esc(x.id) + '">Take back ' + (x.undo === "gatein" ? "the gate-in" : x.undo === "budget" ? "the budget" : "the gate pass") + '</button></div>' : '') +
+    '</div>';
+}
+function renderRider() {
+  var d = RD.data; if (!d) return;
+  var q = $("rdFind").value.trim().toUpperCase(), list = RD.view === "done" ? d.done : d.todo;
+  var shown = list.filter(function(x) { return !q || [x.plate, x.driver, x.containers.join(" "), x.port, x.client, x.id].join(" ").toUpperCase().indexOf(q) > -1; });
+  $("rdLabel").textContent = "Trips to a port, last " + d.days + " days · updated " + d.at;
+  $("rdTiles").innerHTML =
+    '<div class="tile"><b>' + d.counts.todo + '</b><span class="sub">Trucks to meet before the port</span></div>' +
+    '<div class="tile"><b>' + d.counts.ready + '</b><span class="sub">Gate pass and budget handed, waiting for gate in</span></div>' +
+    '<div class="tile"><b>' + d.counts.done + '</b><span class="sub">Gated in</span></div>';
+  $("rdNtodo").textContent = d.counts.todo; $("rdNdone").textContent = d.counts.done;
+  Array.prototype.forEach.call(document.querySelectorAll("#rdTabs [data-rdt]"), function(t) { t.classList.toggle("on", t.getAttribute("data-rdt") === RD.view); });
+  $("rdSub").textContent = RD.view === "done" ? "Trucks that entered the port, the newest first." :
+    "Meet the truck before the port. Press Gate pass and Budget when you hand them to the driver, then Gate in when the truck enters." + (d.canMark ? "" : " (Your account can only look.)");
+  $("rdList").innerHTML = shown.length ? shown.map(rdCard).join("") : '<div class="muted rd-none">' + (q ? "Nothing matches the search." : RD.view === "done" ? "No truck gated in yet." : "No truck to meet right now.") + '</div>';
+}
+function rdOpen(what, x) {
+  var title = what === "gatepass" ? "📄 Gate pass handed over" : what === "budget" ? "💵 Budget handed over" : what === "gatein" ? "🚧 Gate in" : "Take back";
+  var b = x.budget || {}, words = what === "gatepass" ? "You gave the gate pass of " + x.containers.join(" + ") + " to " + x.driver + "." :
+    what === "budget" ? "The trip budget you gave to " + x.driver + ":" : what === "gatein" ? x.plate + " is entering " + x.port + " now." :
+    "Take back the last step on this trip (" + (x.undo === "gatein" ? "the gate-in" : x.undo === "budget" ? "the budget" : "the gate pass") + ").";
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>' + title + '</b><div class="muted">' + esc(x.plate) + ' · ' + esc(x.driver) + '</div></div><button class="btn sm plain" id="rdX">Close</button></div>' +
+    '<p>' + esc(words) + '</p>' +
+    (what === "budget" ? '<label class="rd-lbl">Amount (₱)<input id="rdAmt" inputmode="decimal" autocomplete="off" value="' + (b.expect > 0 ? esc(String(b.expect)) : '') + '"></label>' +
+      '<div class="muted" style="margin:-4px 0 8px">' + (b.released > 0 ? 'Released by Disbursements: ' + peso(b.released) : b.plan > 0 ? 'Budget of the rate matrix: ' + peso(b.plan) : 'No budget found for this trip: type what you gave.') + '</div>' : '') +
+    (what !== "undo" ? '<label class="rd-lbl">Note (optional)<input id="rdNote" maxlength="200" autocomplete="off" placeholder="' + (what === "gatepass" ? "Like: original copy given" : "") + '"></label>' : '') +
+    '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="rdGo">' + (what === "undo" ? "Take back" : "Save") + '</button></div>');
+  $("rdX").onclick = closeModal;
+  if ($("rdAmt")) setTimeout(function() { $("rdAmt").focus(); $("rdAmt").select(); }, 30);
+  $("rdGo").onclick = async function() {
+    var p = { id: x.id, what: what, note: $("rdNote") ? $("rdNote").value : "" };
+    if (what === "budget") p.amount = $("rdAmt").value;
+    this.disabled = true;
+    try { var r = await call("boardRiderMark", B.token, p); closeModal(); toast(r.message || "Saved."); await loadRider(true); }
+    catch (e) { this.disabled = false; fail(e); }
+  };
+  return el;
+}
+$("rdRefresh").onclick = function() { loadRider(); };
+$("rdFind").addEventListener("input", function() { renderRider(); });
+document.querySelector('[data-tab="rider"]').addEventListener("click", function(e) {
+  var t = e.target.closest ? e.target.closest("[data-rdt]") : null;
+  if (t) { RD.view = t.getAttribute("data-rdt"); renderRider(); return; }
+  var b = e.target.closest ? e.target.closest("button[data-rd]") : null;
+  if (!b || b.disabled || !RD.data) return;
+  var id = b.getAttribute("data-id"), x = RD.data.todo.concat(RD.data.done).filter(function(y) { return y.id === id; })[0];
+  if (x) rdOpen(b.getAttribute("data-rd"), x);
+});
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
 var YD = { data: null, busy: false, view: "in", photos: [] };
@@ -10338,6 +10464,7 @@ try {
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
     if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
     if (/^(checker|cy|yard)$/i.test(String(q.page || ""))) chkMode();      // update 85: 2C Checker
+    else if (/^(rider|riders)$/i.test(String(q.page || ""))) chkMode("rider");      // update 99: 2C Rider
     if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
     if (q.tab) { B.wantTab = String(q.tab).toLowerCase(); if (B.data) go(B.wantTab); }
   });
