@@ -5616,7 +5616,10 @@ function mlCvClientForm() {
   // the emails, each with its 2C Shipper log-in
   var em = '<div class="mlc-sec"><div class="mlc-head"><h4>2C Shipper log-ins</h4><span class="muted">of the email addresses above</span></div>';
   em += c.emails.length ? c.emails.map(function(e) {
-    var lg = (cv.logins || {})[e], tag = lg ? (lg.first ? '<span class="mlc-tag wait">2C SHIPPER · FIRST SIGN-IN NOT YET</span>' : '<span class="mlc-tag ship">2C SHIPPER LOG-IN</span>') : '<span class="mlc-tag none">NO LOG-IN</span>';
+    var lg = (cv.logins || {})[e];
+    if (lg && lg.other) return '<div class="mlc-card"><div class="grow"><b>' + esc(e) + '</b><span class="mlc-tag none">' + esc((lg.other + " LOG-IN" + (lg.client ? " · " + lg.client : "")).toUpperCase()) + '</span>' +
+      '<small>This email already has a ' + esc(lg.other) + ' log-in' + (lg.client ? ' (' + esc(lg.client) + ')' : '') + ', so it cannot also get a 2C Shipper log-in for this client. Type another email of the client above.</small></div></div>';
+    var tag = lg ? (lg.first ? '<span class="mlc-tag wait">2C SHIPPER · FIRST SIGN-IN NOT YET</span>' : '<span class="mlc-tag ship">2C SHIPPER LOG-IN</span>') : '<span class="mlc-tag none">NO LOG-IN</span>';
     return '<div class="mlc-card"><div class="grow"><b>' + esc(e) + '</b>' + tag + (lg && lg.client && lg.client.toUpperCase() !== c.name.toUpperCase() ? '<small>Its log-in is for ' + esc(lg.client) + '</small>' : '') +
       (lg && lg.last ? '<small>Last sign-in ' + esc(lg.last) + '</small>' : '') + '</div>' + (!lg && cv.canLogin ? '<button type="button" class="btn sm plain" data-mllogin="' + esc(e) + '">Give a 2C Shipper log-in</button>' : '') + '</div>'; }).join("")
     : '<div class="muted" style="margin:0 0 6px">No email yet.</div>';

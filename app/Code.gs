@@ -6799,7 +6799,11 @@ function boardClientLogin(token, p) {
       var client = txt_(up_(p.client), 120);
       if (!clientKey_(client)) throw new Error("Choose the client.");
       if (cur) throw new Error(email + " already has a log-in, for " + cur.client + ".");
-      if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) throw new Error(email + " already has an account. Use another email.");
+      if (teamOf_(email) || (BROKER_OWN_PASSWORD && (bpwOf_(email) || {}).status === "ACTIVE")) {      // December 22: say which account, and that no email was sent
+        var tm = teamOf_(email), bw = tm ? null : bpwOf_(email);
+        throw new Error(email + " is already " + (tm ? "a " + (tm.kind === "CLIENT" ? "2C Shipper" : "2C Broker") + " user of " + tm.account : "the 2C Broker account of " + ((bw && bw.broker) || "a broker")) +
+          ", so it cannot also get a 2C Shipper log-in. No email was sent. Use another email of the client.");
+      }
       temp = tempPw_();
       var ty = CLIENT_TYPES ? (clean_(p.type) ? up_(p.type) : clientType_(client)) : "";      // update 89: a new log-in of a client takes its type unless one is chosen
       if (CLIENT_TYPES && !/^(TRUCKING|CY|BOTH)$/.test(ty)) throw new Error("Choose the type: Trucking, CY or both.");
@@ -19704,6 +19708,10 @@ function mlLogins_() {
     if (h && h.g === stamp) return (mlLoginMemo_ = h.l);
   } catch (e) {}
   try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") out[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (e) { return out; }
+  // December 22 (MANU: "when i clicked give a 2c shipper log-in, email is not sent"): an email that is already a 2C Broker account or a user of an
+  // account cannot also get a 2C Shipper log-in (one email, one account), so the board says so instead of offering the button
+  try { if (PORTAL_TEAM) teamRows_().forEach(function(u) { if (u.status === "ACTIVE" && !out[u.email]) out[u.email] = { other: u.kind === "CLIENT" ? "2C Shipper" : "2C Broker", client: u.account }; }); } catch (e) {}
+  try { if (BROKER_OWN_PASSWORD) bpwRows_().forEach(function(b) { if (b.status === "ACTIVE" && !out[b.email]) out[b.email] = { other: "2C Broker", client: b.broker }; }); } catch (e) {}
   if (on) { mlLoginMemo_ = out; try { var t = JSON.stringify({ g: stamp, l: out }); if (t.length < 90000) cache.put(key, t, 300); } catch (e) {} }
   return out;
 }
