@@ -5791,6 +5791,14 @@ function brokerSignIn(email, password, as) {
   if (fails >= 6) throw new Error("Too many wrong tries. Try again in 15 minutes, or ask 2C Crystal Trucking.");
   var u = null, readErr = false;
   if (brokerLoginOn_() && as !== "SHIPPER") { try { u = brokerUserOf_(email); } catch (e) { readErr = true; } }
+  // December 23 (MANU: "cannot log-in" on 2C Shipper with the temporary password of a client log-in): the same email was also a broker (the
+  // calculator's Portal Users, or a 2C Broker account removed on the board), and the broker came first, so the client's password was called wrong.
+  // A password that does not open the broker (or opens a removed one) now goes on to the client log-in and the users of an account.
+  if (u) {
+    u.email = email;
+    var pre = brokerPwState_(u, password);
+    if ((!pre || pre === "OFF") && ((CLIENT_LOGIN && clientUserRows_().some(function(x) { return x.status === "ACTIVE" && x.email === email; })) || (PORTAL_TEAM && teamOf_(email)))) u = null;
+  }
   // December 12 (update 66): a client with a log-in the office gave (CLIENT LOG-INS); the calculator's broker comes first
   if (!u && CLIENT_LOGIN) {
     var c = clientUserRows_().filter(function(x) { return x.status === "ACTIVE" && x.email === email; })[0];
