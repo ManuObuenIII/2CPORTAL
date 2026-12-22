@@ -14,6 +14,7 @@ vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };

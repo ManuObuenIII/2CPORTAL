@@ -127,5 +127,7 @@ if (!window.__step102) { MUSIC_ON = false; DRIVER_REVIEWS = false; HOURS_ON = fa
 if (!window.__step100) { PREADVISE_ON = false; BOOKER_LOCK = false; }
 //   __step101    update step 101 (December 22): the Pre-adviser screen, and the Booker's board locked until the empties with an LCT have a return booking.
 if (!window.__step101) { PREADV_ON = false; }
+//   __step105    update step 105 (December 22): the tabs of the Masterlist kept ready in the script cache (MLIST_READY_SECS). Older checks change the sheet behind the page.
+if (!window.__step105) { MLIST_READY_SECS = 0; }
 //   __step103    update step 103 (December 22): the automatic emails of the Pre-adviser screen
 if (!window.__step103) { PREADV_MAIL = false; }

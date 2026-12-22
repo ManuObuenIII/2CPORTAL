@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 104;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 105;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 105, date: "Dec 22, 2026",
+    o: ["The Masterlist opens at once with the lists it kept, and each sub tab opens at the first tap. The sheets are read in the background.",
+        "A Save on the Masterlist (a cell, a client, a broker, an address) shows at once and is saved in the background. If it is refused, the board says why and gives back what was typed."],
+    d: [] },
   { v: 104, date: "Dec 22, 2026",
     o: ["The driver's navigation now follows the truck routes of the 2C calculator (Destination Index, Northbound / Southbound / Non-Expressway Routes, Prohibited Roads), not the car route.",
         "When a truck is more than 300 m off its truck route for 2 minutes, dispatch gets a pop-up on the board (yellow), and a red one when the truck is on a road trucks may not use (Skyway, NAIAX, EDSA from Magallanes to North Ave…). A green one says when it is back."],
@@ -6790,6 +6794,7 @@ function boardClientLogin(token, p) {
     if (act === "REMOVE") { sh.getRange(cur.row, 9).setValue("REMOVED"); return { temp: "", client: cur.client, what: "removed" }; }
     throw new Error("Choose what to do.");
   });
+  mlLoginMemo_ = null; mlDrop_("logins");      // update 105: the Masterlist's client details show it at once
   logBoard_(ctx.name, "CLIENT LOG-IN " + res.what.toUpperCase(), res.client + " · " + email);
   var mailed = res.temp ? acctMail_(email, "SHIPPER", res.client, res.temp, res.what === "reset") : false;      // update 73
   if (res.type && res.what !== "added") return { ok: true, temp: "", client: res.client, email: email, kind: "CLIENT", type: res.type,
@@ -19566,7 +19571,82 @@ function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF
 function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
 function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
-function mlistChanged_() { mlReadMemo_ = {}; try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
+// name = the one tab of DATABASE 2C that was written; none = every tab of the Masterlist
+function mlistChanged_(name) { mlReadMemo_ = {}; mlDrop_(name); try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
+
+/* ---- update 105 (MANU: "masterlists respond so long"): the tabs of the Masterlist kept ready ----
+   One opening of the Masterlist read the Client, Broker and address tabs several times over, and every tap of a driver made an open Masterlist read
+   them all again. Now a tab is read once and kept in the script cache for MLIST_READY_SECS. It is read again after anything the portal writes in it
+   (mlistChanged_), after an edit typed in DATABASE 2C (the live mark "s"), and when Refresh is pressed. What is saved never relies on the kept copy:
+   inside a save (withLock_) the sheet itself is read. MLIST_READY_SECS = 0: every question reads the sheets, as before. */
+var MLIST_READY_SECS = 1800;
+var ML_GRID_KEY = "2c_mlg1:", ML_GRID_PIECE = 30000, ML_GRID_PIECES = 20;
+var mlGridMemo_ = {}, mlLoginMemo_ = null;
+// The tab changed (name; none = all of them): the kept copies are not used any more. What was written is sent to the sheet first, so that nobody reads
+// the rows from before the save and keeps those.
+function mlDrop_(name) {
+  if (name) delete mlGridMemo_[name]; else { mlGridMemo_ = {}; mlLoginMemo_ = null; }
+  if (!(MLIST_READY_SECS > 0)) return;
+  try { SpreadsheetApp.flush(); } catch (e) {}
+  try { CacheService.getScriptCache().put(ML_GRID_KEY + (name || "*") + ":g", Utilities.getUuid().slice(0, 13), 21600); } catch (e) {}
+}
+// The stamp a kept copy must carry to be used: all tabs + this tab + the last edit typed in DATABASE 2C
+function mlStamp_(got, name) { return [got[ML_GRID_KEY + "*:g"] || "", got[ML_GRID_KEY + name + ":g"] || "", got[LIVE_KEYS.s] || ""].join("/"); }
+function mlStampKeys_(name) { return [ML_GRID_KEY + "*:g", ML_GRID_KEY + name + ":g", LIVE_KEYS.s]; }
+// One tab: { v: the shown text of every cell, f: { "r:c": formula }, top: title rows, last, nc }, or null when the tab is not there
+function mlGrid_(name) {
+  var on = MLIST_READY_SECS > 0 && !lockDepth_, cache = null, stamp = "", key = ML_GRID_KEY + name;
+  if (on && mlGridMemo_[name]) return mlGridMemo_[name];
+  if (on) {
+    try {
+      cache = CacheService.getScriptCache();
+      var got = cache.getAll(mlStampKeys_(name).concat([key])) || {}, hit = got[key];
+      stamp = mlStamp_(got, name);
+      if (hit) {
+        var cut = hit.indexOf("\n"), head = JSON.parse(hit.slice(0, cut)), txt = hit.slice(cut + 1);
+        if (head.g === stamp) {
+          if (head.n > 1) {
+            var ks = []; for (var i = 1; i < head.n; i++) ks.push(key + ":" + head.id + ":" + i);
+            var more = cache.getAll(ks) || {};
+            for (i = 0; i < ks.length; i++) { if (more[ks[i]] == null) { txt = null; break; } txt += more[ks[i]]; }
+          }
+          if (txt != null) return (mlGridMemo_[name] = JSON.parse(txt));
+        }
+      }
+    } catch (e) {}
+  }
+  var sh = db_().getSheetByName(name);
+  if (!sh) return null;
+  var last = sh.getLastRow(), nc = sh.getLastColumn(), r = sh.getRange(1, 1, Math.max(1, last), Math.max(1, nc)), forms = r.getFormulas ? r.getFormulas() : null, f = {};
+  if (forms) forms.forEach(function(row, i) { row.forEach(function(x, j) { if (x) f[(i + 1) + ":" + (j + 1)] = x; }); });
+  var out = { v: r.getDisplayValues(), f: f, top: sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0, last: last, nc: nc };
+  if (on) {
+    mlGridMemo_[name] = out;
+    try {
+      var all = JSON.stringify(out), n = Math.max(1, Math.ceil(all.length / ML_GRID_PIECE)), id = Utilities.getUuid().slice(0, 8);
+      if (n <= ML_GRID_PIECES) {
+        for (var j = 1; j < n; j++) cache.put(key + ":" + id + ":" + j, all.slice(j * ML_GRID_PIECE, (j + 1) * ML_GRID_PIECE), MLIST_READY_SECS + 60);
+        cache.put(key, JSON.stringify({ g: stamp, n: n, id: id }) + "\n" + all.slice(0, ML_GRID_PIECE), MLIST_READY_SECS);
+      }
+    } catch (e) {}
+  }
+  return out;
+}
+// The 2C Shipper log-ins that the client details show: { email: { client, first, last } }, kept for 5 minutes (a log-in given or removed on the board counts at once)
+function mlLogins_() {
+  var on = MLIST_READY_SECS > 0, key = ML_GRID_KEY + "logins", cache = null, stamp = "", out = {};
+  if (!CLIENT_LOGIN || !TRACK_ON) return out;
+  if (on && mlLoginMemo_) return mlLoginMemo_;
+  if (on) try {
+    cache = CacheService.getScriptCache();
+    var got = cache.getAll(mlStampKeys_("logins").concat([key])) || {}, h = JSON.parse(got[key] || "null");
+    stamp = mlStamp_(got, "logins");
+    if (h && h.g === stamp) return (mlLoginMemo_ = h.l);
+  } catch (e) {}
+  try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") out[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (e) { return out; }
+  if (on) { mlLoginMemo_ = out; try { var t = JSON.stringify({ g: stamp, l: out }); if (t.length < 90000) cache.put(key, t, 300); } catch (e) {} }
+  return out;
+}
 function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
 // The warning on an "ML - " tab of DATABASE 2C when somebody types in it in the spreadsheet (once per tab; a warning, so the portal can still write)
 function mlistWarnTab_(sh) {
@@ -19656,19 +19736,18 @@ function mlistEntry_(k) {
 }
 // One tab as the board shows it: the shown text of each cell, the formulas, the title rows
 function mlistTab_(k) {
-  var e = mlistEntry_(k), sh = e.sh, nr = Math.max(1, sh.getLastRow()), nc = Math.max(1, sh.getLastColumn()), cut = false;
-  if (nr * nc > MLIST_MAX_CELLS) { nr = Math.max(1, Math.floor(MLIST_MAX_CELLS / nc)); cut = true; }
-  var r = sh.getRange(1, 1, nr, nc), shown = r.getDisplayValues(), forms = r.getFormulas ? r.getFormulas() : null, f = {};
-  if (forms) forms.forEach(function(row, i) { row.forEach(function(x, j) { if (x) f[(i + 1) + ":" + (j + 1)] = x; }); });
-  var top = sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0;
-  return { k: k, name: e.t.name, sheet: e.t.sheet, rows: shown, f: f, top: Math.min(top || 1, nr), cut: cut, lastRow: sh.getLastRow(), lastCol: sh.getLastColumn() };
+  var t = mlistMeta_().tabs.filter(function(x) { return x.k === k; })[0], g = t ? mlGrid_(t.sheet) : null;
+  if (!g) { mlistEntry_(k); throw new Error("This Masterlist tab could not be read. Refresh."); }      // mlistEntry_ says which is missing
+  var nr = Math.max(1, g.last), nc = Math.max(1, g.nc), cut = false, rows = g.v, f = g.f;
+  if (nr * nc > MLIST_MAX_CELLS) { nr = Math.max(1, Math.floor(MLIST_MAX_CELLS / nc)); cut = true; rows = rows.slice(0, nr); f = {}; Object.keys(g.f).forEach(function(x) { if (Number(x.split(":")[0]) <= nr) f[x] = g.f[x]; }); }
+  return { k: k, name: t.name, sheet: t.sheet, rows: rows, f: f, top: Math.min(g.top || 1, nr), cut: cut, lastRow: g.last, lastCol: g.nc };
 }
 function mlistData_(c, k, message) {
   var m = mlistMeta_();
   if (!m.tabs.length) return { ok: true, empty: true, can: c.ml, tabs: [], message: message || "" };
   var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
   var id = m.src || mlistSrcId_();
-  var bkHide = mlCvOn_() ? (m.tabs.filter(function(t) { return clean_(t.src).toLowerCase() === "broker" || clean_(t.name).toLowerCase() === "broker"; })[0] || {}).k : "";      // December 20 (MANU: "remove broker tab"): brokers are on the Client tab
+  var bkHide = mlCvOn_() ? mlBrokerK_() : "";      // December 20 (MANU: "remove broker tab"): brokers are on the Client tab
   var d = { ok: true, can: c.ml, tabs: m.tabs.filter(function(t) { return !bkHide || t.k !== bkHide || t.k === tab; }).map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
     srcUrl: id && !MLIST_EDIT_ON_BOARD ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", onBoard: !!MLIST_EDIT_ON_BOARD, tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "",
     cv: mlCvOn_() && tab === mlCvClientK_() ? mlClientView_(c) : null };
@@ -19676,14 +19755,24 @@ function mlistData_(c, k, message) {
   return d;
 }
 // The Masterlist screen: the sub tabs and one tab (k; none = the first). The first opening makes the copy.
-function boardMasterlist(token, k) {
-  var c = mlistCtx_(token), message = "";
+// o.fresh = the sheets are read again (Refresh); o.rest = the other sub tabs too, in one answer { rest: { k: answer } }: the board asks for them in the
+// background, so a tap on a sub tab does not wait. It stops after MLIST_REST_MS; a sub tab left out is read when it is opened.
+var MLIST_REST_MS = 20000;
+function boardMasterlist(token, k, o) {
+  var c = mlistCtx_(token), message = "", t0 = Date.now();
+  o = o || {};
+  if (o.fresh) mlDrop_();
   if (!mlistMeta_().tabs.length && MLIST_AUTO_IMPORT && mlistSrcId_()) {
     var r = mlistImport_(c.name, null);
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
   try { mlistWarnAll_(); } catch (e) {}
-  if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrSheet_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
+  if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrReady_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
+  if (o.rest) {
+    var rest = {}, m = mlistMeta_(), bk = mlCvOn_() ? mlBrokerK_() : "";
+    m.tabs.forEach(function(t) { if (t.k === clean_(k) || t.k === bk || Date.now() - t0 > MLIST_REST_MS) return; try { rest[t.k] = mlistData_(c, t.k, ""); } catch (e) {} });
+    return { ok: true, rest: rest };
+  }
   return mlistData_(c, clean_(k), message);
 }
 // What a person types into a cell: a text that starts like a formula is kept as text
@@ -19717,9 +19806,9 @@ function boardMasterlistSave(token, p) {
       sh.getRange(x.r, x.c).setValue(mlistVal_(x.v));
       saved.push(mlistA1_(x.r, x.c));
     });
-    return { saved: saved, clash: clash, skip: skip, name: e.t.name };
+    return { saved: saved, clash: clash, skip: skip, name: e.t.name, sheet: e.t.sheet };
   });
-  if (res.saved.length) mlistChanged_();
+  mlistChanged_(res.sheet);
   if (res.saved.length) logBoard_(c.name, "MASTERLIST EDIT", res.name + ": " + res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " (" + res.saved.slice(0, 12).join(", ") + (res.saved.length > 12 ? " …" : "") + ")");
   var msg = res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " saved.";
   if (res.clash.length) msg += " " + res.clash.length + " not saved: somebody changed " + res.clash.slice(0, 8).map(function(x) { return x.a1; }).join(", ") + " first. Their value is shown.";
@@ -19757,9 +19846,9 @@ function boardMasterlistRows(token, p) {
       msg = rows.length + " row" + (rows.length === 1 ? "" : "s") + " deleted.";
       logBoard_(c.name, "MASTERLIST ROW", e.t.name + ": deleted row" + (rows.length === 1 ? " " : "s ") + rows.map(function(x) { return x.r; }).join(", "));
     } else throw new Error("Unknown action.");
-    return e.t.name;
+    return e.t.sheet;
   });
-  mlistChanged_();
+  mlistChanged_(name);
   return mlistData_(c, k, msg);
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
@@ -19798,9 +19887,9 @@ function mlRead_(src) {
   var out = [];
   try {
     var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === want || clean_(x.name).toLowerCase() === want; })[0];
-    var sh = t ? db_().getSheetByName(t.sheet) : null;
-    if (sh && sh.getLastRow() > 0) {
-      var all = sh.getRange(1, 1, sh.getLastRow(), Math.max(1, sh.getLastColumn())).getDisplayValues(), top = Math.min(all.length, Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1));
+    var g = t ? mlGrid_(t.sheet) : null;
+    if (g && g.last > 0) {
+      var all = g.v, top = Math.min(all.length, Math.max(1, g.top || 1));
       var head = all[top - 1].map(function(h, j) { for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) return up_(all[r][j]); return ""; });
       all.slice(top).forEach(function(v) {
         if (!v.some(function(x) { return clean_(x); })) return;
@@ -19864,6 +19953,15 @@ var MLADDR_MAX = 50;                        // addresses of one client
 
 function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
 function mlCvClientK_() { var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "client" || clean_(x.name).toLowerCase() === "client"; })[0]; return t ? t.k : ""; }
+function mlBrokerK_() { return (mlistMeta_().tabs.filter(function(t) { return clean_(t.src).toLowerCase() === "broker" || clean_(t.name).toLowerCase() === "broker"; })[0] || {}).k || ""; }
+function mlAddrName_() { return (MLIST_PREFIX + MLADDR_NAME).slice(0, 99); }
+// Opening the screen looks after the address tab only until it is complete (its number of columns is remembered in MLIST_META)
+function mlAddrReady_() {
+  var m = mlistMeta_();
+  if (MLIST_READY_SECS > 0 && m.addrCols === MLADDR_HEADERS.length && m.tabs.some(function(t) { return t.k === MLADDR_K; })) return;
+  mlAddrSheet_();
+  m = mlistMeta_(); if (m.addrCols !== MLADDR_HEADERS.length) { m.addrCols = MLADDR_HEADERS.length; mlistMetaSave_(m); }
+}
 // The tab "ML - Client Addresses" (made the first time, with the warehouses clients already have on 2C Shipper), and its place among the sub tabs
 function mlAddrSheet_() {
   var ss = db_(), name = (MLIST_PREFIX + MLADDR_NAME).slice(0, 99), sh = ss.getSheetByName(name), made = false;
@@ -19891,11 +19989,11 @@ function mlAddrSheet_() {
   return sh;
 }
 function mlAddrRows_() {
-  var sh = db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)), out = [];
-  if (!sh || sh.getLastRow() < 2) return out;
-  var nc = Math.min(MLADDR_HEADERS.length, Math.max(MLADDR_BASE.length, sh.getLastColumn()));
-  sh.getRange(2, 1, sh.getLastRow() - 1, nc).getDisplayValues().forEach(function(v, i) {
+  var g = mlGrid_(mlAddrName_()), out = [];
+  if (!g || g.last < 2) return out;
+  g.v.slice(1).forEach(function(v, i) {
     var id = clean_(v[0]); if (!id) return;
+    v = v.slice();
     while (v.length < MLADDR_HEADERS.length) v.push("");
     var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
@@ -19904,12 +20002,17 @@ function mlAddrRows_() {
   });
   return out;
 }
+function mlClientGrid_(k) {
+  var t = mlistMeta_().tabs.filter(function(x) { return x.k === k; })[0], g = t ? mlGrid_(t.sheet) : null;
+  if (!g) { mlistEntry_(k); throw new Error("The Client tab could not be read. Refresh."); }
+  return g;
+}
 // The rows of the Client tab: [{ r, broker, name, code, status }] (r = the row in "ML - Client")
 function mlClientRows_() {
   var k = mlCvClientK_(); if (!k) return [];
-  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), out = [];
-  if (last <= top) return out;
-  var nc = Math.max(1, sh.getLastColumn()), all = sh.getRange(1, 1, last, nc).getDisplayValues(), col = mlClientCols_(all, top);
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), out = [];
+  if (g.last <= top) return out;
+  var all = g.v, col = mlClientCols_(all, top);
   all.slice(top).forEach(function(v, i) {
     var name = col.name ? clean_(v[col.name - 1]) : "";
     if (!name) return;
@@ -19942,9 +20045,9 @@ function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key
 // separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
 function mlClientEmailCol_() {
   var k = mlCvClientK_(); if (!k) return 0;
-  var sh = mlistEntry_(k).sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
-  var col = mlClientCols_(sh.getRange(1, 1, top, nc).getDisplayValues(), top);
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), col = mlClientCols_(g.v, top);
   if (col.email) return col.email;
+  var sh = mlistEntry_(k).sh, nc = Math.max(1, sh.getLastColumn());
   if (sh.getMaxColumns() < nc + 1) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
   sh.getRange(1, nc + 1).setValue("Email Addresses");
   mlistChanged_();
@@ -19954,11 +20057,10 @@ function mlClientEmailCol_() {
 function mlEmails_(v) { var out = []; String(v || "").split(/[\s,;]+/).forEach(function(x) { x = x.trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
 // The Broker tab, for its form: { k, top, head: [labels], rows: [{ r, v: [shown] }], cols }
 function mlBrokerTab_() {
-  var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "broker" || clean_(x.name).toLowerCase() === "broker"; })[0];
+  var bk = mlBrokerK_(), t = mlistMeta_().tabs.filter(function(x) { return bk && x.k === bk; })[0];
   if (!t) return null;
-  var sh = db_().getSheetByName(t.sheet); if (!sh) return null;
-  var top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
-  var all = sh.getRange(1, 1, Math.max(last, top), nc).getDisplayValues();
+  var g = mlGrid_(t.sheet); if (!g) return null;
+  var top = Math.min(g.v.length, Math.max(1, g.top || 1)), last = g.last, all = g.v;
   var head = all[top - 1].map(function(h, j) { var parts = []; for (var r = 0; r < top; r++) if (clean_(all[r][j])) parts.push(clean_(all[r][j])); return parts.join(" "); });
   var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(up_(head[j]))) return j + 1; return 0; };
   var rows = []; all.slice(top).forEach(function(v, i) { if (v.some(function(x) { return clean_(x); })) rows.push({ r: top + i + 1, v: v }); });
@@ -19967,28 +20069,33 @@ function mlBrokerTab_() {
 // What the board needs for the view by broker: the brokers, which column is which, the addresses (the clients are the rows of the tab itself)
 function mlClientView_(c) {
   var k = mlCvClientK_(); if (!k) return null;
-  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
-  var all = sh.getRange(1, 1, Math.max(top, 1), nc).getDisplayValues(), col = mlClientCols_(all, top), brokers = [];
+  var brokers = [], addrs = [], unlinked = [];
+  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), all = g.v, col = mlClientCols_(all, top);
   mlRead_("Broker").forEach(function(o) {
     var code = up_(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])), name = mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]);
     if (!code || !name || brokers.some(function(b) { return b.code === code; })) return;
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
-  var addrs = [], unlinked = [];
-  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
   try {
-    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, ash = null;
+    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, link = [];
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
       if (a.code) return;
       cl = cl || mlClientRows_();
       var m = mlClientFor_(cl, a.client);
-      if (m && (m.code || clientKey_(m.name) !== a.key)) { ash = ash || db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)); ash.getRange(a.row, 2, 1, 3).setValues([[m.code, m.name, m.broker]]); a.code = m.code; a.client = m.name; a.key = clientKey_(m.name); a.broker = m.broker; }
+      if (m && (m.code || clientKey_(m.name) !== a.key)) { link.push({ id: a.id, v: [m.code, m.name, m.broker] }); a.code = m.code; a.client = m.name; a.key = clientKey_(m.name); a.broker = m.broker; }
       else if (!m) unlinked.push(mlAddrPub_(a));
     });
     addrs = act.map(mlAddrPub_);
+    if (link.length) {      // written by the address's own id: the rows are read again inside the lock
+      withLock_(function() {
+        var ash = db_().getSheetByName(mlAddrName_()), at = {}; mlAddrRows_().forEach(function(a) { at[a.id] = a.row; });
+        link.forEach(function(x) { if (at[x.id]) ash.getRange(at[x.id], 2, 1, 3).setValues([x.v]); });
+      }, true);
+      mlistChanged_(mlAddrName_());
+    }
   } catch (x) {}
-  var logins = {};
-  try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
+  var logins = mlLogins_();
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
   return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
     proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
@@ -20018,7 +20125,7 @@ function boardMlAddrSave(token, a) {
     mlAddrToShipper_(id, client, o, false, c.name);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
   });
-  mlistChanged_();
+  mlistChanged_(mlAddrName_());
   logBoard_(c.name, "MASTERLIST ADDRESS", msg + " " + o.address);
   var d = mlistData_(c, mlCvClientK_(), msg); d.savedAddr = id; return d;
 }
@@ -20032,7 +20139,7 @@ function boardMlAddrRemove(token, id) {
     mlAddrToShipper_(id, hit.client, null, true, c.name);
     return hit.name + " of " + hit.client + " is removed.";
   });
-  mlistChanged_();
+  mlistChanged_(mlAddrName_());
   logBoard_(c.name, "MASTERLIST ADDRESS", msg);
   return mlistData_(c, mlCvClientK_(), msg + " Containers already set to it keep its address.");
 }
@@ -20066,7 +20173,7 @@ function mlAddrFromShipper_(who, w, removed, email) {
       if (hit) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]); }
       else sh.appendRow(row.concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
-    mlistChanged_();
+    mlistChanged_(mlAddrName_());
   } catch (e) {}
 }
 
