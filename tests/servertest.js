@@ -8533,8 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===32 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 32 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===34 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 34 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -10259,6 +10259,94 @@ console.log('— December 20: Truck assignment (the former Chassis screen) match
   ok(boardChassis(o.token).setDriver===false, 'and the screen shows the driver without a pick');
   TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
   ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
+}
+console.log('— December 22 (step 102): driving hours, the driver\'s reviews, the radio, Fleet upkeep, the LCT');
+{ const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), H=3600000, d1={ token:makeToken_(mp.rows[1][mp.rows[0].indexOf('NAME')]) };
+  const d2=makeToken_(mp.rows[2][mp.rows[0].indexOf('NAME')]||'PEDRO SANTOS');
+  const n1=needUser_(d1.token), n2=needUser_(d2);
+  ok(MUSIC_ON===true && DRIVER_REVIEWS===true && HOURS_ON===true && HOURS_LEG_MAX===8 && RADIO_ON===true && RADIO_MAX_SECS===15 && RADIO_KEEP_SECONDS===120 && UPKEEP_ON===true && UPKEEP_WARN_DAYS===30 && UPKEEP_URGENT_DAYS===7 && LCT_WARN_ON===true,
+     'as delivered (December 22, step 102)');
+  // ---- hours
+  const e0=dayStart_('2026-11-02').getTime(), e1=dayStart_('2026-11-03').getTime(), e2=dayStart_('2026-11-04').getTime();
+  const row=(t,who,st,id)=>{ const v=new Array(STATUS_HEADERS.length).fill(''); v[0]=new Date(t); v[SC['DRIVER']]=who; v[SC['PLATE']]='NAA 1234'; v[SC['STATUS']]=st; v[SC['TRIP ID']]=id||'T1'; return v; };
+  let g=driveHours_([row(e0+8*H,'A ONE',S.OTW_PICKUP),row(e0+9.5*H,'A ONE',S.AT_PICKUP),row(e0+11*H,'A ONE',S.CONTAINER_OUT),row(e0+12*H,'A ONE',S.OTW_DROP),row(e0+15*H,'A ONE',S.DROPPED),row(e0+20*H,'A ONE',S.OTW_GARAGE),row(e0+21*H,'A ONE',S.STANDBY),
+    row(e0+23*H,'B TWO',S.OTW_DROP,'T2'),row(e1+2*H,'B TWO',S.AT_DROP,'T2'),row(e1+3*H,'B TWO',S.DROPPED,'T2'),row(e1+4*H,'B TWO',S.OTW_GARAGE,''),row(e1+20*H,'B TWO',S.STANDBY,'')],[e0,e1,e2]);
+  const A=g[normKey_('A ONE')], B2=g[normKey_('B TWO')];
+  ok(A.drive[0]===5.5*H && A.work[0]===2.5*H && A.drive[1]===0 && A.trips===1 && A.capped===0, 'On The Way legs are driving, the port is work, after Container Dropped nothing counts: '+hoursText_(A.drive[0])+' and '+hoursText_(A.work[0]));
+  ok(B2.drive[0]===1*H && B2.drive[1]===10*H && B2.work[1]===1*H && B2.capped===1 && B2.trips===1, 'a leg over midnight is split between the two days; a leg of 16 hours counts as 8 and is marked');
+  ok(Object.keys(driveHours_([row(e0+8*H,'A ONE',S.OTW_PICKUP),row(e0+8*H,'B TWO',S.OTW_PICKUP)],[e0,e1],'b two')).join()===normKey_('B TWO'), 'one driver only, when asked');
+  const bh=boardHours(o.token,0), m0=bh.drivers.filter(x=>normKey_(x.name)===normKey_(n1))[0];
+  ok(bh.on && bh.days.length===7 && bh.days.filter(x=>x.today).length===1 && /^Sun/.test(bh.days[0].label) && bh.weeks.length===HOURS_WEEKS+1 && bh.drivers.length>=3 && m0 && m0.drive.length===7 && m0.driveTotal>=Math.max(...m0.drive) && !bh.drivers.some(x=>x.name==='ANA LOPEZ'),
+     'the board gets the seven days of the pay week and every active driver ('+bh.drivers.length+'), not the planner');
+  ok(boardHours(o.token,99).n===0 && boardHours(o.token,1).n===1, 'a week that is not offered opens this week');
+  const mh2=getMyHours(d1.token);
+  ok(mh2.on && mh2.weeks.length===2 && mh2.weeks[0].days.length===7 && Math.abs(mh2.weeks[0].drive-m0.driveTotal)<=2 && JSON.stringify(mh2).indexOf('PEDRO')<0, 'a driver gets only the own hours, the same as on the board');
+  // ---- reviews
+  const RV=ownSheet_(REVIEW_SHEET,REVIEW_HEADERS), rk=RV.rows.slice(), rb=getMyReviews(d1.token).n;
+  RV.appendRow(['RV102A',new Date(),'T-A','MSKU1234565','SECRET CLIENT',n1,'NAA 1234',5,1,'Mabait at mabilis','x','WEB']); RV.appendRow(['RV102B',new Date(Date.now()-H),'T-B','MSKU1234565','SECRET CLIENT',n1,'NAA 1234',4,2,'','x','WEB']);
+  RV.appendRow(['RV102C',new Date(),'T-C','MSKU1234565','SECRET CLIENT',n2,'NBB 5678',1,1,'para sa iba','x','WEB']);
+  const mr=getMyReviews(d1.token);
+  ok(mr.n===rb+2 && mr.list[0].d===5 && mr.list[0].text==='Mabait at mabilis' && mr.avg>0 && mr.per[5]>=1 && !/SECRET|MSKU|para sa iba/.test(JSON.stringify(mr)), 'a driver sees the own stars and comments, without the client, the container and the reviews of others');
+  DRIVER_REVIEWS=false; ok(getMyReviews(d1.token).on===false,'DRIVER_REVIEWS = false: off'); DRIVER_REVIEWS=true; RV.rows=rk;
+  // ---- the radio
+  const wave='data:audio/webm;codecs=opus;base64,'+Buffer.alloc(150000,7).toString('base64'), raw=wave.split(',')[1], clean=()=>Object.keys(__cache).filter(k=>/^2c_radio/.test(k)).forEach(k=>delete __cache[k]);
+  clean();
+  const db=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows])), files=()=>JSON.stringify(Object.keys(global.__files||{})), snap0=db(), f0=files();
+  const st=radioPoll(d2,0), so=radioPoll(o.token,0);
+  ok(st.cursor>0 && st.list.length===0 && st.people.length>=1 && !st.people.some(p=>normKey_(p.name)===normKey_(n2)) && so.people.length===st.people.length+1, 'turned on: a start mark, and the drivers to choose from (not oneself)');
+  ok(radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm;codecs=opus',secs:4,qid:'r1'}).ok && radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm',secs:4,qid:'r1'}).ok, 'a driver talks to everyone (sent twice by a bad line)');
+  let p2=radioPoll(d2,st.cursor), po=radioPoll(o.token,so.cursor), p1=radioPoll(d1.token,st.cursor);
+  ok(p2.list.length===1 && p2.list[0].data===raw && p2.list[0].type==='audio/webm' && p2.list[0].secs===4 && normKey_(p2.list[0].name)===normKey_(n1) && p2.list[0].all && po.list.length===1 && p1.list.length===0, 'the other driver and dispatch hear it once, whole ('+raw.length+' letters in pieces); the one who spoke does not');
+  ok(radioPoll(d2,p2.cursor).list.length===0, 'and not again');
+  radioSend(d1.token,{to:'OFFICE',data:wave,type:'audio/mp4',secs:99,qid:'r2'});
+  p2=radioPoll(d2,p2.cursor); po=radioPoll(o.token,po.cursor);
+  ok(p2.list.length===0 && po.list.length===1 && po.list[0].secs===RADIO_MAX_SECS && !po.list[0].all, 'to dispatch: only the office hears it');
+  const id2=so.people.filter(p=>normKey_(p.name)===normKey_(n2))[0].id;
+  radioSend(o.token,{to:id2,data:wave,type:'audio/webm',secs:2,qid:'r3'});
+  p2=radioPoll(d2,p2.cursor); p1=radioPoll(d1.token,p1.cursor);
+  ok(p2.list.length===1 && p2.list[0].office && p1.list.length===0, 'dispatch to one driver: only that driver hears it');
+  for(let i=0;i<5;i++) radioSend(o.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'m'+i});
+  let cur=p2.cursor, n=0, rounds=0, a; do { a=radioPoll(d2,cur); n+=a.list.length; cur=a.cursor; rounds++; } while(a.more&&rounds<9);
+  ok(n===5 && rounds===3, 'five in a row come two at a time, none lost ('+rounds+' rounds)');
+  ok(db()===snap0 && files()===f0, 'nothing of it is written to a sheet or to Drive');
+  const kIx=JSON.parse(__cache['2c_radio_ix']); kIx.forEach(x=>x.at-=RADIO_KEEP_SECONDS*1000); __cache['2c_radio_ix']=JSON.stringify(kIx);
+  ok(radioPoll(d2,1).list.length===0, 'a message older than '+RADIO_KEEP_SECONDS+' seconds is not played');
+  throws(()=>radioPoll(hr.token,0),/does not use the radio/,'an account that does not answer Dispatch has no radio');
+  ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
+  throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'text/html'}),/Hindi audio/,'only sound'); throws(()=>radioSend(d1.token,{to:'D:nobody',data:'QUJD',type:'audio/webm'}),/Pumili/,'only to a real driver');
+  throws(()=>radioSend(d1.token,{to:'ALL',data:'A'.repeat(720004),type:'audio/webm'}),/Masyadong mahaba/,'not longer than the limit'); throws(()=>radioSend(d1.token,{to:'ALL',data:'',type:'audio/webm'}),/Walang boses/,'not empty');
+  RADIO_ON=false; ok(radioPoll(d1.token,0).off===true && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm'}),/Naka-off/,'and nothing is sent'); RADIO_ON=true; clean();
+  // ---- the music link
+  ok(initData_().musicUrl==='https://open.spotify.com/', 'Musika opens Spotify');
+  __props.MUSIC_URL='https://open.spotify.com/playlist/abc'; propsStale_(); ok(initData_().musicUrl==='https://open.spotify.com/playlist/abc','or the playlist in the Script Property MUSIC_URL');
+  __props.MUSIC_URL='javascript:alert(1)'; propsStale_(); ok(initData_().musicUrl===MUSIC_URL,'never anything but an https link'); delete __props.MUSIC_URL; propsStale_();
+  // ---- fleet upkeep
+  const D=tab('DOCUMENTS'), dk=D.rows.slice(), day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; };
+  const doc=(kind,own,what,n)=>['X',kind,own,what,'NO-1',day(n),'',new Date(),'x',''];
+  D.rows=[dk[0],doc('TRUCK','NAA 1234','LTO REGISTRATION (OR/CR)',-3),doc('TRUCK','NBB 5678','LTO REGISTRATION (OR/CR)',-40),doc('TRUCK','NBB 5678','LTO REGISTRATION (OR/CR)',300),doc('TRUCK','NCC 9012','INSURANCE',5),doc('DRIVER',n1,"DRIVER'S LICENSE",20),doc('TRUCK','NCC 9012','LTFRB FRANCHISE',90),doc('DRIVER','NOT A DATE','MEDICAL',''),doc('TRUCK','NAA 1234','INSURANCE',20)];
+  D.rows[7][5]='';
+  const up=boardUpkeep(o.token), f=(w,x)=>up.items.filter(i=>i.who===w&&i.what.indexOf(x)>-1);
+  ok(up.on && up.counts.expired===1 && up.counts.urgent===1 && up.counts.soon===1 && f(up_(n1),'LICENSE')[0].stage==='OK' && f('NAA 1234','LTO')[0].stage==='EXPIRED' && /3 days ago/.test(f('NAA 1234','LTO')[0].word) && f('NBB 5678','LTO').length===1 && f('NBB 5678','LTO')[0].stage==='OK' && f('NCC 9012','INSURANCE')[0].stage==='URGENT' && f('NCC 9012','LTFRB')[0].stage==='OK' && !up.items.some(i=>i.who==='NOT A DATE') && up.items[0].stage==='EXPIRED',
+     'papers: the latest one counts when it was renewed, the most urgent first, a paper without a date is left out; the license in MANPOWER that is newer than the one of DOCUMENTS counts');
+  const h0=UPKEEP_HOUR, kt=__props.VIBER_AUTH_TOKEN, kf=__props.VIBER_SENDER_ID; UPKEEP_HOUR=0; __props.VIBER_AUTH_TOKEN='test-viber-token'; __props.VIBER_SENDER_ID='test-sender'; delete __props.UPKEEP_LAST; propsStale_();
+  let nv=__viber.length, idle0=boardData(o.token).alerts.length, al0=rows('ALERTS').length, c1=checkUpkeep_(), added=rows('ALERTS').length-al0, tx=JSON.parse(__viber[__viber.length-1]).text;
+  ok(/[1-9]\d* new reminder/.test(c1) && added===up.counts.expired+up.counts.urgent+up.counts.soon+up.counts.pms && __viber.length>nv && /FLEET UPKEEP/.test(tx) && /NAA 1234 · LTO REGISTRATION/.test(tx) && !/LTFRB/.test(tx), 'the reminder goes to Viber and ALERTS once: '+c1);
+  ok(boardData(o.token).alerts.length===idle0 && boardData(o.token).bell.items.some(x=>x.kind==='UPKEEP'&&x.go==='upkeep'), 'the bell has it, the list of no-update alerts stays as it was');
+  ok(checkUpkeep_()==='' , 'not twice on one day'); __props.UPKEEP_LAST='2026-01-01'; propsStale_(); ok(/ 0 new/.test(checkUpkeep_()), 'and the next day nothing again about the same paper');
+  D.rows[3][5]=day(-1); __props.UPKEEP_LAST='2026-01-01'; propsStale_();
+  ok(/ 1 new/.test(checkUpkeep_()), 'but once more when it has run out');
+  UPKEEP_HOUR=h0; D.rows=dk;
+  // ---- LCT
+  const SH=ownSheet_(SHIP_SHEET,SHIP_HEADERS), sk=SH.rows.slice(), ix=h=>SHIP_HEADERS.indexOf(h);
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; } let s=0; for(let i=0;i<10;i++) s+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(s%11%10); };
+  const L1=cno('LCTU',100001),L2=cno('LCTU',100002),L3=cno('LCTU',100003),L4=cno('LCTU',100004);
+  const sr=(c,n)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[ix('ADDED AT')]=new Date(); v[ix('SHIPMENT ID')]='S102-'+c; v[ix('KIND')]='OUTGOING'; v[ix('CONTAINER NO.')]=c; v[ix('SIZE')]='40'; v[ix('SHIPPING LINE')]='ONE'; v[ix('DESTINATION')]='MNHPI'; v[ix('LCT')]=day(n); v[ix('STATUS')]='AVAILABLE'; return v; };
+  [[L1,1],[L2,-2],[L3,10],[L4,-30]].forEach(x=>SH.appendRow(sr(x[0],x[1])));
+  nv=__viber.length; const lc=checkLct_(), la=rows('ALERTS').filter(r=>r[1]==='LCT'), lt=__viber.length>nv?JSON.parse(__viber[__viber.length-1]).text:'';
+  ok(la.some(r=>r[7]===L1&&r[4]==='1 DAY LEFT') && la.some(r=>r[7]===L2&&/EXPIRED 2 DAYS AGO/.test(r[4])) && !la.some(r=>r[7]===L3||r[7]===L4) && /LCT \(DETENTION\)/.test(lt) && lt.indexOf(L1)>-1, 'the LCT: one day left and passed are warned about, ten days away and a month ago are not: '+lc);
+  ok(/^0 new/.test(checkLct_()) && /LCT warning/.test(portalTick()), 'not twice, and the half-hour job runs it');
+  SH.rows=sk; if(kt) __props.VIBER_AUTH_TOKEN=kt; else delete __props.VIBER_AUTH_TOKEN; if(kf) __props.VIBER_SENDER_ID=kf; else delete __props.VIBER_SENDER_ID; propsStale_();
+  const dt2=dailyOps_('').lines.join('\n'); ok(/DRIVING HOURS: \d+ driver/.test(dt2), 'the daily summary has the driving hours');
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

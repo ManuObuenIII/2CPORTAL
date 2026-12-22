@@ -432,7 +432,7 @@
     .tk-row .acts input { width:220px; padding:6px 9px; }
     #dbTiles .tile b, #lqTiles .tile b, #blTiles .tile b, #mgTiles .tile b, #anMoneyTiles .tile b { font-size:20px; line-height:1.3; }
     td.nw { white-space:nowrap; }
-    .cs-top { flex-wrap:wrap; gap:10px; } #csFind, #scFind { width:240px; max-width:100%; } #scMonth { width:230px; max-width:100%; }
+    .cs-top { flex-wrap:wrap; gap:10px; } #csFind, #scFind, #hrFind, #ukFind { width:240px; max-width:100%; } #scMonth, #hrWeek { width:230px; max-width:100%; }
     #scList th[data-k] { cursor:pointer; user-select:none; white-space:nowrap; } #scList th.on { color:var(--brand2); } #scList tr[data-n] { cursor:pointer; } #scList tr[data-n]:hover td { background:#fff7f7; }
     .sc-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:12px 0; }
     .sc-box { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; } .sc-box b { display:block; font-size:22px; font-weight:800; line-height:1.2; }
@@ -489,6 +489,8 @@
     .bell-btn.ring svg { animation:bellRing .9s ease 2; }
     @keyframes bellRing { 0%,100% { transform:rotate(0); } 20% { transform:rotate(15deg); } 40% { transform:rotate(-12deg); } 60% { transform:rotate(8deg); } 80% { transform:rotate(-5deg); } }
     @media (prefers-reduced-motion: reduce) { .bell-btn.ring svg { animation:none; } }
+    .rad-ic { font-size:17px; line-height:1; } #radBtn.on { background:#059669; }      /* update 102 */
+    #hrList td .muted { font-size:12px; } #hrList th.on { color:var(--brand2); }
     body.embed .bell-btn { background:#fdecec; color:var(--brand2); } body.embed .bell-btn .n { background:var(--brand2); color:#fff; box-shadow:0 0 0 2px #fff; }
     .bell-bg { position:fixed; inset:0; z-index:64; }
     .bell-panel { position:fixed; top:60px; right:12px; z-index:65; width:min(430px, calc(100vw - 24px)); max-height:min(74vh, 660px); display:flex; flex-direction:column; background:#fff; color:var(--ink);
@@ -1041,6 +1043,7 @@
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
       <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
       <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
+      <button data-go="upkeep" id="navUpkeep" hidden><span class="ic">🛡️</span><span class="tx"><b>Fleet upkeep</b><small>Papers that run out and PMS that is due</small></span></button>
       <button data-go="duty" id="navDuty" hidden><span class="ic">🕘</span><span class="tx"><b>Duty &amp; tasks</b><small>Office attendance and tasks</small></span><i class="n" id="nDuty" hidden></i></button>
     </div></div>
     <div class="dr-sec" data-sec="yard"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-yard"><span class="dr-gl">CONTAINER YARD</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-yard">
@@ -1063,6 +1066,7 @@
     <div class="dr-sec" data-sec="rep"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-rep"><span class="dr-gl">REPORTS</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-rep">
       <button data-go="week"><span class="ic">📊</span><span class="tx"><b>Weekly summary</b><small>Moves, turnaround, budget per driver</small></span></button>
       <button data-go="score" id="navScore"><span class="ic">🏅</span><span class="tx"><b>Driver scorecard</b><small>One page per driver for the month</small></span></button>
+      <button data-go="hours" id="navHours" hidden><span class="ic">🕒</span><span class="tx"><b>Driving hours</b><small>Hours driven per driver, per day and week</small></span></button>
       <button data-go="fuel"><span class="ic">⛽</span><span class="tx"><b>Fuel</b><small>Liters, km per liter, cost per tractor</small></span></button>
       <button data-go="wait"><span class="ic">⏱️</span><span class="tx"><b>Waiting time</b><small>Hours at consignees and pickups</small></span></button>
     </div></div>
@@ -1092,6 +1096,7 @@
       <div class="logo2c brand-logo" role="img" aria-label="2C Trucking"></div>
       <div class="grow"><div class="title"><span id="appTitle">Office Board</span><button type="button" class="ver-chip" id="verBtn" title="This version, and what each version added" hidden></button></div><div class="who" id="who"></div></div>
       <button class="bell-btn gear-btn" id="setBtn" type="button" aria-label="Settings" title="Settings: font size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.48.48 0 0 0 .12-.61l-1.92-3.32a.48.48 0 0 0-.59-.21l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.86a.48.48 0 0 0-.48.41l-.36 2.54a7.03 7.03 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.21L2.71 8.46a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.48.48 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.21l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.41.48.41h3.86c.24 0 .44-.17.48-.41l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96c.22.09.47 0 .59-.21l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
+      <button class="bell-btn" id="radBtn" type="button" aria-label="Radio" title="Radio: hold to talk" hidden><span class="rad-ic" aria-hidden="true">📻</span></button>
       <button class="bell-btn" id="bellBtn" aria-label="Changes by drivers" title="Changes by drivers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><i class="n" id="nBell" hidden></i></button>
       <button class="btn sm" id="linkBtn" title="Copy the driver app link to send to drivers">Driver link</button>
       <button class="btn sm" id="refreshBtn">Refresh</button>
@@ -1809,6 +1814,30 @@
         <div class="scroll" id="scList"></div></div>
       <p class="muted" id="scNote">Moves = trips that reached Container Dropped in the month. Days worked = days with at least one update from the driver. Turnaround = On The Way Pickup to Container Dropped. Wait at pickup = At Pickup to Container Out. Km per liter is of the tractor the driver drove most, from the Fuel screen. The fleet average is over the drivers who had a move in the month.</p>
     </div>
+    <div data-tab="hours" hidden>
+      <div class="row cs-top" style="margin-bottom:12px">
+        <select id="hrWeek" aria-label="Week of the driving hours"></select>
+        <input id="hrFind" type="search" placeholder="Search driver or tractor" aria-label="Search the driving hours">
+        <div class="grow sub" id="hrLabel"></div>
+        <button class="btn sm plain" id="hrCsv">Download CSV</button>
+      </div>
+      <div class="tiles" id="hrTiles"></div>
+      <div class="card"><h3>Per driver <span class="muted" id="hrCount"></span></h3><div class="scroll" id="hrList"></div></div>
+      <p class="muted" id="hrNote"></p>
+    </div>
+    <div data-tab="upkeep" hidden>
+      <div class="row cs-top" style="margin-bottom:12px">
+        <div class="seg" id="ukKind"><button data-k="" class="on">All</button><button data-k="DRIVER">Drivers</button><button data-k="TRUCK">Tractors</button></div>
+        <input id="ukFind" type="search" placeholder="Search name, plate or paper" aria-label="Search the papers">
+        <div class="grow sub" id="ukLabel"></div>
+        <button class="btn sm plain" id="ukCsv">Download CSV</button>
+      </div>
+      <div class="tiles" id="ukTiles"></div>
+      <div class="card"><h3>Papers with an expiry date <span class="muted" id="ukCount"></span></h3><div class="scroll" id="ukList"></div></div>
+      <div class="card"><h3>PMS (MyMekaniko)</h3><div class="scroll" id="ukPms"></div></div>
+      <div id="ukNotes"></div>
+      <p class="muted">The papers come from the DOCUMENTS tab of DATABASE 2C and LICENSE EXPIRY in MANPOWER. When a paper was renewed, the latest expiry counts.</p>
+    </div>
     <div data-tab="payroll" hidden>
       <div class="bar">
         <button class="btn sm plain" id="pyPrev">◀ Earlier week</button><button class="btn sm plain" id="pyNext">Later week ▶</button>
@@ -2347,7 +2376,10 @@ function ago(ms, now) {
   return Math.floor(m / 1440) + "d " + Math.floor(m % 1440 / 60) + "h ago";
 }
 function links(list, label) { return (list || []).map(function(u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + label + ' ' + (i + 1) + '</a>'; }).join(" · "); }
-function show(v) { ["loginView", "appView", "loadingView"].forEach(function(x) { $(x).hidden = x !== v; }); }
+function show(v) {
+  ["loginView", "appView", "loadingView"].forEach(function(x) { $(x).hidden = x !== v; });
+  if (v === "loginView" && RAD) RAD.setup({});      // update 102: no radio while nobody is logged in
+}
 // The browser may refuse storage when the board sits inside another page; then the log-in simply lasts until the page is closed.
 var store = { mem: {},
   get: function(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return this.mem[k] || ""; } },
@@ -2429,6 +2461,7 @@ $("liFp").onclick = function(e) {
 };
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
+  RAD.logout();      // update 102
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
@@ -2480,7 +2513,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 97;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 102;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2569,9 +2602,9 @@ async function start() {
 var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000, mem: {}, dirtyAt: 0, kept: false, days: 3,
   reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "chassis",
     boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
-    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts" },
+    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts", boardHours: "hours", boardUpkeep: "upkeep" },
   // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
-  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel)$/ };
+  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel|boardHours|boardUpkeep)$/ };
 function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
 function keepTok() { return String(B.token || "").slice(-12); }
 function keepKey(fn, args) { var a = args.slice(); if (a[0] === B.token) a.shift(); return KEEP.pre + fn + ":" + JSON.stringify(a); }
@@ -2614,7 +2647,7 @@ function keptStart() {
   return true;
 }
 // the fresh answer of a screen read in the background differs from the kept one: the screen that shows is painted again with it
-var KEEP_PAINT = { payroll: loadPayroll, fuel: loadFuel, wait: loadWait, stats: loadAnalytics, score: loadScore, chassis: function() { loadChassis(true); },
+var KEEP_PAINT = { payroll: loadPayroll, fuel: loadFuel, wait: loadWait, stats: loadAnalytics, score: loadScore, hours: loadHours, upkeep: loadUpkeep, chassis: function() { loadChassis(true); },
   users: function() { loadUsers(true); }, por: function() { loadPor(true); }, bplan: function() { loadBplan(true); }, yard: loadCyard, accts: loadAccts };
 function keepRepaint(tab) {
   if (B.tab !== tab) return;
@@ -2747,6 +2780,8 @@ function go(tab) {
   if (B.tab === "chassis") { loadChassis(); loadTruckWork(); }
   if (B.tab === "users") loadUsers();
   if (B.tab === "score") loadScore();
+  if (B.tab === "hours") loadHours();
+  if (B.tab === "upkeep") loadUpkeep();
   if (B.tab === "ship") loadShip();
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
@@ -2806,6 +2841,8 @@ function applyPerms() {
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ush]"), function(b) { b.hidden = false; b.removeAttribute("data-ush"); });      // hidden by the chosen screens before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-perm]"), function(b) { b.hidden = !can(b.getAttribute("data-perm")); });
   $("navPor").hidden = !(B.data && B.data.porOn);            // POR_ON in Code.gs
+  $("navHours").hidden = !(B.data && B.data.hoursOn); $("navUpkeep").hidden = !(B.data && B.data.upkeepOn);      // HOURS_ON, UPKEEP_ON in Code.gs
+  radioSetup();                                              // RADIO_ON in Code.gs
   $("navTrack").hidden = !(B.data && B.data.trackScreen);    // TRACK_SCREEN in Code.gs
   var yd = (B.data && B.data.yard) || null;                  // CY_ON in Code.gs: the container yard; a checker sees that screen only
   $("navYard").hidden = !(yd && yd.on);
@@ -7100,7 +7137,7 @@ function billClear() {
   ["blTiles", "blUnList", "blRdList", "blStList", "blNbList", "blClients", "blFClient"].forEach(function(id) { $(id).innerHTML = ""; });
   ["blUnCount", "blUnNote", "blSel", "blRdCount", "blStCount", "blNbCount"].forEach(function(id) { $(id).textContent = ""; });
   $("blSkipRow").hidden = true; $("blSkipNote").value = ""; $("blNbCard").hidden = true; $("blAll").checked = false;
-  mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); bellClear(); chassisClear(); scoreClear(); usersClear(); confirmClear();
+  mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); bellClear(); chassisClear(); scoreClear(); hoursClear(); upkeepClear(); usersClear(); confirmClear();
 }
 async function loadBilling(quietly) {
   if (BL.busy || !B.token) return;
@@ -7461,6 +7498,324 @@ $("tdSave").onclick = async function() {
 };
 $("tdName").addEventListener("keydown", function(e) { if (e.key === "Enter") $("tdSave").click(); });
 $("tdNotes").addEventListener("keydown", function(e) { if (e.key === "Enter") $("tdSave").click(); });
+
+/* ---------- update 102: Driving hours ---------- */
+var HRS = { data: null, week: 0, find: "", busy: false, again: false };
+function hrTx(m) { return Math.floor(m / 60) + ":" + ("0" + m % 60).slice(-2); }
+function hoursClear() {
+  HRS.data = null; HRS.week = 0; HRS.find = ""; $("hrFind").value = "";
+  ["hrTiles", "hrList", "hrWeek"].forEach(function(id) { $(id).innerHTML = ""; }); ["hrLabel", "hrCount"].forEach(function(id) { $(id).textContent = ""; });
+}
+async function loadHours() {
+  if (!B.token) return;
+  if (HRS.busy) { HRS.again = true; return; }
+  HRS.busy = true; $("hrLabel").textContent = "Reading the week…";
+  var week = HRS.week;
+  try { var d = await call("boardHours", B.token, week); if (week === HRS.week && B.token) { HRS.data = d; renderHours(); } }
+  catch (e) { $("hrLabel").textContent = ""; fail(e); }
+  HRS.busy = false;
+  if (HRS.again) { HRS.again = false; loadHours(); }
+}
+function hoursShown() { var q = HRS.find.trim().toUpperCase(); return HRS.data.drivers.filter(function(x) { return !q || (x.name + " " + x.plate).toUpperCase().indexOf(q) > -1; }); }
+function renderHours() {
+  var d = HRS.data; if (!d) return;
+  if (!d.on) { $("hrLabel").textContent = "Driving hours are switched off (HOURS_ON in Code.gs)."; $("hrTiles").innerHTML = $("hrList").innerHTML = ""; return; }
+  if (!$("hrWeek").options.length) $("hrWeek").innerHTML = d.weeks.map(function(w) { return '<option value="' + w.n + '">' + esc(w.label) + '</option>'; }).join("");
+  $("hrWeek").value = String(d.n); $("hrLabel").textContent = d.label + " · read " + d.built;
+  var act = d.drivers.filter(function(x) { return x.driveTotal > 0; }), sum = act.reduce(function(t, x) { return t + x.driveTotal; }, 0), top = d.drivers.slice().sort(function(a, b) { return b.longest - a.longest; })[0];
+  $("hrTiles").innerHTML = '<div class="tile"><b>' + hrTx(sum) + '</b>Hours driven</div><div class="tile"><b>' + act.length + ' of ' + d.drivers.length + '</b>Drivers who drove</div>' +
+    '<div class="tile"><b>' + (act.length ? hrTx(Math.round(sum / act.length)) : "—") + '</b>Average per driver</div><div class="tile"><b>' + (top && top.longest ? hrTx(top.longest) : "—") + '</b>Longest day' + (top && top.longest ? ' · ' + esc(top.name) : '') + '</div>';
+  var rows = hoursShown();
+  $("hrCount").textContent = "· " + (rows.length === d.drivers.length ? rows.length : rows.length + " of " + d.drivers.length);
+  $("hrList").innerHTML = rows.length ? '<table><tr><th>Driver</th><th>Tractor</th>' + d.days.map(function(x) { return '<th class="num' + (x.today ? ' on' : '') + '">' + esc(x.label) + '</th>'; }).join("") + '<th class="num">Driving, week</th><th class="num">At stops, week</th><th class="num">Trips</th></tr>' +
+    rows.map(function(x) {
+      return '<tr data-h="' + esc(x.name) + '"><td class="nw"><b>' + esc(x.name) + '</b></td><td class="nw">' + (x.plate ? esc(x.plate) : '<span class="muted">—</span>') + '</td>' + x.drive.map(function(m, i) {
+        return '<td class="num">' + (m ? '<b>' + hrTx(m) + '</b>' : '<span class="muted">–</span>') + (x.work[i] ? '<div class="muted">' + hrTx(x.work[i]) + '</div>' : '') + '</td>'; }).join("") +
+        '<td class="num"><b>' + hrTx(x.driveTotal) + '</b>' + (x.capped ? '<div><span class="pill warn" title="A status was forgotten: the leg counts as ' + d.legMax + ' hours">' + x.capped + ' forgotten</span></div>' : '') + '</td><td class="num">' + hrTx(x.workTotal) + '</td><td class="num">' + x.trips + '</td></tr>';
+    }).join("") + '</table>' : '<div class="empty">' + (d.drivers.length ? "No driver matches." : "No active driver in MANPOWER.") + '</div>';
+  $("hrNote").textContent = "Hours and minutes. In bold: driving, from an On The Way status to the driver's next status. Below it: at a port, warehouse or yard. A leg longer than " + d.legMax + " hours counts as " + d.legMax + " (a status was forgotten). The week is Sunday to Saturday, and no limit is set.";
+}
+$("hrWeek").onchange = function() { HRS.week = +this.value || 0; loadHours(); };
+$("hrFind").addEventListener("input", function() { HRS.find = this.value; if (HRS.data && HRS.data.on) renderHours(); });
+$("hrCsv").onclick = function() {
+  var d = HRS.data; if (!d || !d.on) return;
+  var h = function(m) { return Math.round(m / 6) / 10; };
+  downloadCsv("driving-hours-" + d.days[0].day + ".csv", [["Driver", "Tractor"].concat(d.days.map(function(x) { return x.day + " driving"; }), d.days.map(function(x) { return x.day + " at stops"; }), ["Driving, week", "At stops, week", "Trips", "Forgotten statuses"])]
+    .concat(hoursShown().map(function(x) { return [x.name, x.plate].concat(x.drive.map(h), x.work.map(h), [h(x.driveTotal), h(x.workTotal), x.trips, x.capped]); })));
+};
+
+/* ---------- update 102: Fleet upkeep ---------- */
+var UPK = { data: null, kind: "", find: "", busy: false };
+function upkeepClear() {
+  UPK.data = null; UPK.kind = ""; UPK.find = ""; $("ukFind").value = "";
+  ["ukTiles", "ukList", "ukPms", "ukNotes"].forEach(function(id) { $(id).innerHTML = ""; }); ["ukLabel", "ukCount"].forEach(function(id) { $(id).textContent = ""; });
+}
+async function loadUpkeep() {
+  if (UPK.busy || !B.token) return;
+  UPK.busy = true; $("ukLabel").textContent = "Reading the papers…";
+  try { var d = await call("boardUpkeep", B.token); if (B.token) { UPK.data = d; renderUpkeep(); } }
+  catch (e) { $("ukLabel").textContent = ""; fail(e); }
+  UPK.busy = false;
+}
+function upkeepShown() { var q = UPK.find.trim().toUpperCase(); return UPK.data.items.filter(function(x) { return (!UPK.kind || x.kind === UPK.kind) && (!q || (x.who + " " + x.what + " " + x.no).toUpperCase().indexOf(q) > -1); }); }
+function renderUpkeep() {
+  var d = UPK.data; if (!d) return;
+  if (!d.on) { $("ukLabel").textContent = "Fleet upkeep is switched off (UPKEEP_ON in Code.gs)."; ["ukTiles", "ukList", "ukPms", "ukNotes"].forEach(function(id) { $(id).innerHTML = ""; }); return; }
+  var c = d.counts, rows = upkeepShown(), pill = { EXPIRED: "bad", URGENT: "warn", SOON: "warn", OK: "ok" };
+  $("ukLabel").textContent = "Read " + d.built;
+  $("ukTiles").innerHTML = '<div class="tile"><b>' + c.expired + '</b>Expired</div><div class="tile"><b>' + (c.urgent + c.soon) + '</b>To renew within ' + d.warnDays + ' days</div><div class="tile"><b>' + c.ok + '</b>In order</div><div class="tile"><b>' + c.pms + '</b>Tractors with overdue PMS</div>';
+  Array.prototype.forEach.call(document.querySelectorAll("#ukKind button"), function(b) { b.classList.toggle("on", b.getAttribute("data-k") === UPK.kind); });
+  $("ukCount").textContent = "· " + (rows.length === d.items.length ? rows.length : rows.length + " of " + d.items.length);
+  $("ukList").innerHTML = rows.length ? '<table><tr><th>Driver or tractor</th><th>Paper</th><th>Number</th><th>Expires</th><th>Status</th></tr>' + rows.map(function(x) {
+    return '<tr><td class="nw"><b>' + esc(x.who) + '</b></td><td>' + esc(x.what) + (x.file ? ' · <a target="_blank" rel="noopener" href="' + esc(x.file) + '">Open</a>' : '') + '</td><td>' + (x.no ? esc(x.no) : '<span class="muted">—</span>') + '</td><td class="nw">' + esc(x.date) + '</td><td class="nw"><span class="pill ' + pill[x.stage] + '">' + esc(x.word) + '</span></td></tr>';
+  }).join("") + '</table>' : '<div class="empty">' + (d.items.length ? "Nothing matches." : "No paper with an expiry date. Fill in the DOCUMENTS tab of DATABASE 2C, or LICENSE EXPIRY in MANPOWER.") + '</div>';
+  $("ukPms").innerHTML = d.pms.length ? '<table><tr><th>Tractor</th><th>PMS</th><th>Next</th><th>Documents</th></tr>' + d.pms.map(function(x) {
+    return '<tr><td class="nw"><b>' + esc(x.plate) + '</b></td><td class="nw">' + (x.overdue > 0 ? '<span class="pill bad">' + x.overdue + ' overdue</span>' : '<span class="pill ok">In order</span>') + '</td><td>' + (x.next ? esc(x.next) : '<span class="muted">—</span>') + '</td><td>' + (x.docAlert ? esc(x.docAlert) : '<span class="muted">—</span>') + '</td></tr>';
+  }).join("") + '</table>' : '<div class="empty">No PMS to show.</div>';
+  $("ukNotes").innerHTML = d.notes.map(function(n) { return '<p class="muted">' + esc(n) + '</p>'; }).join("");
+}
+Array.prototype.forEach.call(document.querySelectorAll("#ukKind button"), function(b) { b.onclick = function() { UPK.kind = b.getAttribute("data-k"); renderUpkeep(); }; });
+$("ukFind").addEventListener("input", function() { UPK.find = this.value; if (UPK.data && UPK.data.on) renderUpkeep(); });
+$("ukCsv").onclick = function() {
+  if (!UPK.data || !UPK.data.on) return;
+  downloadCsv("fleet-upkeep.csv", [["Kind", "Driver or tractor", "Paper", "Number", "Expires", "Days left"]].concat(upkeepShown().map(function(x) { return [x.kind === "TRUCK" ? "Tractor" : x.kind === "DRIVER" ? "Driver" : "Other", x.who, x.what, x.no, x.date, x.days]; })));
+};
+
+/* ---------- update 102: the radio on the board, for the accounts that answer Dispatch ---------- */
+function radioSetup() {
+  var c = B.token && B.data ? B.data.radio : null;
+  $("radBtn").hidden = !c;
+  RAD.setup({ cfg: c, lang: "en", office: true, token: function() { return B.token; }, esc: esc, onState: function(on) { $("radBtn").classList.toggle("on", on); $("radBtn").title = on ? "The radio is on" : "Radio: hold to talk"; } });
+}
+$("radBtn").onclick = function() { RAD.open(); };
+/* =================================================================== */
+/* Update 102: the radio (hold to talk). MANU: like a walkie-talkie,    */
+/* "Don't record it". This module is the same in the driver app and on  */
+/* the board. While it is on, the page asks the server every few        */
+/* seconds (radioPoll) and plays what is new, one after the other. A     */
+/* message is dropped as soon as it was played: there is no list.       */
+/* Browsers let a page make sound only after a tap, so when the page    */
+/* was opened again with the radio on, the first tap anywhere lets the  */
+/* messages that wait be heard.                                         */
+/* =================================================================== */
+var RAD = (function() {
+  var TX = {
+    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", hold: "PINDUTIN<br>AT MAGSALITA", wait: "Sandali…", talk: "MAGSALITA<br>NA", send: "Ipinapadala…", sent: "Naipadala",
+      all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Hindi nire-record. Nawawala ang boses pagkalipas ng 2 minuto.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
+      short: "Pindutin nang matagal habang nagsasalita.", nomic: "Hindi magamit ang mikropono dito. Maririnig ninyo pa rin ang iba. Payagan ang mikropono sa settings ng browser.", fail: "Hindi naipadala. Subukan ulit.", net: "Mahina ang signal. Sinusubukan ulit…", to: "Kausapin", dispatch: "Dispatch" },
+    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK<br>NOW", send: "Sending…", sent: "Sent",
+      all: "Everyone", office: "Dispatch", one: "One driver…", none: "Nothing is recorded. A message is gone after two minutes.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
+      short: "Keep the button pressed while you talk.", nomic: "This page may not use the microphone. You can still hear the others. Allow the microphone in the browser's settings.", fail: "Not sent. Try again.", net: "Weak connection. Trying again…", to: "Talk to", dispatch: "Dispatch" }
+  };
+  var LSK = "2c_radio", SILENT = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+  var o = null, t = TX.tl, on = false, open = false, gen = 0, cursor = 0, tm = 0, asking = false, errs = 0, active = 0, people = [], to = "ALL", queue = [], playing = null, url = "", au = null, waitTap = false, freed = false, last = "", note = "", noteT = 0;
+  var talk = null;      // { st: "wait" | "rec" | "send", up, stream, mr, chunks, t0, timer }
+  var el = function(id) { return document.getElementById(id); };
+  function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
+  function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
+  function run(fn, args) {      // not through call(): a question every few seconds is no work of the user (no loading bar, no kept list to refresh)
+    return new Promise(function(ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e) { no(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r, [o.token()].concat(args)); });
+  }
+  function say(x, ms) { note = x || ""; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; paint(); }, ms); paint(); }
+
+  /* ---- hearing ---- */
+  function tick() {
+    clearTimeout(tm);
+    if (!on || asking || !o.token()) return;
+    var g = gen; asking = true;
+    run("radioPoll", [cursor]).then(function(r) {
+      if (g !== gen) return;
+      asking = false; errs = 0;
+      if (!r || r.off) { turn(false); return; }
+      if (note === t.net) note = "";
+      if (r.people) people = r.people;
+      cursor = r.cursor || cursor;
+      if ((r.list || []).length) { active = Date.now(); r.list.forEach(function(m) { queue.push(m); }); play(); }
+      paint(); next(r.more ? 50 : 0);
+    }, function(e) {
+      if (g !== gen) return;
+      asking = false; errs++;
+      if (/session expired|nag-expire/i.test(e.message)) { halt(); return; }      // the next request of the page itself shows the log-in
+      if (/does not use the radio/i.test(e.message)) { turn(false); return; }
+      if (errs > 1) note = t.net;
+      paint(); next(o.cfg.slow * 1000 * Math.min(5, errs));
+    });
+  }
+  function next(ms) { clearTimeout(tm); if (on) tm = setTimeout(tick, ms || (open || Date.now() - active < 60000 ? o.cfg.fast : o.cfg.slow) * 1000); }
+  function player() {
+    if (au) return au;
+    au = new Audio(); au.preload = "auto";
+    au.onended = au.onerror = function() { if (playing) done(); };
+    return au;
+  }
+  // Inside a tap: from here on this player may sound without one
+  function unlock() {
+    freed = true;
+    if (playing && !waitTap) return;
+    if (playing) { waitTap = false; start(); return; }
+    var a = player(); a.src = SILENT; var p = a.play(); if (p && p.catch) p.catch(function() {});
+  }
+  function play() {
+    if (playing || talk || !queue.length || !on) return;
+    playing = queue.shift();
+    try { url = URL.createObjectURL(blobOf(playing.data, playing.type)); } catch (e) { playing = null; play(); return; }
+    playing.data = ""; start();
+  }
+  function start() {
+    var a = player(), m = playing; a.src = url;
+    var p = a.play();
+    if (p && p.catch) p.catch(function(e) { if (playing !== m) return; if (e && e.name === "NotAllowedError") { waitTap = true; paint(); } else if (!e || e.name !== "AbortError") done(); });
+    paint();
+  }
+  function done() {
+    last = playing ? who(playing) : last;
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; waitTap = false; paint(); play();
+  }
+  function who(m) { return m.name + (m.office ? " (" + t.dispatch + ")" : ""); }
+  function blobOf(data, mime) { var b = atob(data), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: mime }); }
+
+  /* ---- talking ---- */
+  function free(k) { if (k.timer) clearTimeout(k.timer); if (k.stream) k.stream.getTracks().forEach(function(x) { x.stop(); }); k.stream = null; }
+  function down() {
+    if (!on || talk) return;
+    unlock();
+    if (!micAllowed()) { say(t.nomic, 9000); return; }
+    var k = talk = { st: "wait", up: false, chunks: [] };
+    if (playing && !waitTap) { try { au.pause(); } catch (e) {} done(); }      // whoever talks does not hear the others meanwhile
+    note = ""; paint();
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      k.stream = s;
+      if (talk !== k || k.up) { free(k); if (talk === k) { talk = null; say(t.short, 4000); play(); } return; }
+      var mime = recMime(), op = { audioBitsPerSecond: 24000 }; if (mime) op.mimeType = mime;
+      k.mr = new MediaRecorder(s, op); k.mr.ondataavailable = function(e) { if (e.data && e.data.size) k.chunks.push(e.data); };
+      k.mr.onstop = function() { free(k); send(k); };
+      k.mr.start(); k.t0 = Date.now(); k.st = "rec"; k.timer = setTimeout(up, o.cfg.max * 1000);
+      if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+      paint();
+    }).catch(function() { free(k); if (talk === k) { talk = null; say(t.nomic, 9000); play(); } });
+  }
+  function up() {
+    var k = talk; if (!k || k.up) return;
+    k.up = true;
+    if (k.st !== "rec") return;
+    k.secs = (Date.now() - k.t0) / 1000; k.st = "send"; paint();
+    try { k.mr.stop(); } catch (e) { free(k); talk = null; paint(); }
+  }
+  function send(k) {
+    if (talk !== k) return;
+    if (!(k.secs >= 0.5) || !k.chunks.length) { talk = null; say(t.short, 4000); play(); return; }
+    var type = String(k.mr.mimeType || k.chunks[0].type || "audio/webm").split(";")[0], fr = new FileReader(), id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g = gen, dest = to;
+    fr.onload = function() {
+      var data = String(fr.result).split(",")[1] || "", n = 0;
+      k.chunks = [];
+      var go = function() {
+        run("radioSend", [{ to: dest, data: data, type: type, secs: Math.round(k.secs), qid: id }]).then(function() { end(t.sent, 2500); }, function(e) {
+          if (++n < 3 && /network|failed to fetch|timed? ?out|connection|offline|XMLHttpRequest/i.test(e.message)) { setTimeout(go, 2000); return; }
+          end(e.message && !/network|fetch|connection|XMLHttp/i.test(e.message) ? e.message : t.fail, 6000);
+        });
+      };
+      var end = function(x, ms) { data = ""; if (talk === k) talk = null; if (g !== gen) return; active = Date.now(); say(x, ms); play(); next(); };
+      go();
+    };
+    fr.onerror = function() { talk = null; say(t.fail, 6000); };
+    fr.readAsDataURL(new Blob(k.chunks, { type: type }));
+  }
+
+  /* ---- on and off ---- */
+  // Everything stops: the radio was turned off, or nobody is logged in any more
+  function halt() {
+    gen++; on = asking = false; clearTimeout(tm); queue = []; cursor = 0; errs = 0; waitTap = false; note = ""; last = ""; people = []; to = "ALL";
+    if (talk) { var k = talk; talk = null; if (k.mr) { k.mr.onstop = null; try { k.mr.stop(); } catch (e) {} } free(k); }
+    if (au) try { au.pause(); } catch (e) {}
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; paint();
+  }
+  function turn(v) {
+    lsSet(v);
+    if (!v) { halt(); return; }
+    if (on) return;
+    on = true; active = Date.now(); unlock(); tick(); paint();
+    // the question for the microphone comes now, not at the first message
+    if (micAllowed()) navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }).catch(function() { if (on) say(t.nomic, 9000); });
+    else say(t.nomic, 9000);
+  }
+  function show(v) { open = v; if (v && on) { active = Date.now(); if (!asking) tick(); } paint(); }
+
+  /* ---- what is on the screen ---- */
+  function css() {
+    if (el("radCss")) return;
+    var s = document.createElement("style"); s.id = "radCss";
+    s.textContent = "#radFab{position:fixed;left:14px;bottom:calc(var(--rad-b,18px) + env(safe-area-inset-bottom));z-index:9998;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 100px);border:0;border-radius:999px;padding:11px 15px;background:#111827;color:#fff;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 10px 26px rgba(15,23,42,.32);cursor:pointer}" +
+      "#radFab span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#radFab.live{background:#059669}#radFab.tap{background:#d97706}" +
+      "#radPanel{position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.62);display:flex;align-items:flex-end;justify-content:center}" +
+      "#radPanel .rd{background:#fff;color:#0f172a;width:100%;max-width:440px;max-height:96vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom));text-align:center}" +
+      "@media(min-width:700px){#radPanel{align-items:center}#radPanel .rd{border-radius:22px}}" +
+      "#radPanel .rh{display:flex;align-items:center;gap:8px;text-align:left}#radPanel .rh b{flex:1;font-size:19px}" +
+      "#radPanel .rb{border:1px solid #e2e8f0;background:#fff;color:#0f172a;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}#radPanel .rb.main{background:#d71920;border-color:#d71920;color:#fff;width:100%;min-height:52px;font-size:16px}" +
+      "#radPanel .rs{margin:10px 0 12px;color:#475569;font-size:14px;min-height:20px}#radPanel .rs.live{color:#047857;font-weight:800;font-size:16px}" +
+      "#radPanel .rc{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:14px}#radPanel .rc .rb.on{background:#0f172a;border-color:#0f172a;color:#fff}#radPanel .rc select{font:inherit;font-weight:700;font-size:16px;min-height:42px;max-width:190px;border:1px solid #e2e8f0;border-radius:12px;padding:0 10px;background:#fff;color:#0f172a}#radPanel .rc select.on{background:#0f172a;border-color:#0f172a;color:#fff}" +
+      "#radTalk{width:196px;height:196px;border-radius:50%;border:0;margin:18px auto 26px;display:grid;place-items:center;background:#d71920;color:#fff;font:inherit;font-weight:800;font-size:18px;line-height:1.25;cursor:pointer;box-shadow:0 0 0 10px rgba(215,25,32,.14),0 14px 30px rgba(15,23,42,.22);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
+      "#radTalk[data-st=rec]{background:#059669;box-shadow:0 0 0 18px rgba(5,150,105,.2),0 14px 30px rgba(15,23,42,.22)}#radTalk[data-st=wait],#radTalk[data-st=send]{background:#64748b}#radTalk span{pointer-events:none}" +
+      "#radPanel .rn{color:#64748b;font-size:13px;margin:0}@media print{#radFab,#radPanel{display:none}}";
+    document.head.appendChild(s);
+  }
+  function paint() {
+    if (!o) return;
+    css();
+    var f = el("radFab"), p = el("radPanel"), live = playing && !waitTap;
+    if (!on || open) { if (f) f.remove(); }
+    else {
+      if (!f) { f = document.createElement("button"); f.type = "button"; f.id = "radFab"; f.innerHTML = "<span aria-hidden=\"true\">📻</span><span></span>"; f.onclick = function() { unlock(); show(true); }; document.body.appendChild(f); }
+      f.className = waitTap ? "tap" : live ? "live" : ""; f.lastChild.textContent = waitTap ? t.tap : live ? who(playing) : t.title; f.setAttribute("aria-label", t.title);
+    }
+    if (o.onState) o.onState(on);
+    if (!open) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement("div"); p.id = "radPanel"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", t.title);
+      p.innerHTML = '<div class="rd"><div class="rh"><b>📻 ' + t.title + '</b><button type="button" class="rb" id="radOff">' + t.stop + '</button><button type="button" class="rb" id="radX">' + t.close + '</button></div><div class="rs" id="radSay" aria-live="polite"></div>' +
+        '<button type="button" class="rb main" id="radOn">' + t.turn + '</button>' +
+        '<div id="radBody"><div class="rc" id="radTo"><button type="button" class="rb" data-to="ALL">' + t.all + '</button>' + (o.office ? '' : '<button type="button" class="rb" data-to="OFFICE">' + t.office + '</button>') + '<select id="radOne" aria-label="' + t.one + '"></select></div>' +
+        '<button type="button" id="radTalk"><span></span></button></div><p class="rn">' + t.none + '</p></div>';
+      document.body.appendChild(p);
+      p.onclick = function(e) { if (e.target === p) show(false); };
+      el("radX").onclick = function() { show(false); }; el("radOff").onclick = function() { turn(false); }; el("radOn").onclick = function() { turn(true); };
+      Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(b) { b.onclick = function() { to = b.getAttribute("data-to"); paint(); }; });
+      el("radOne").onchange = function() { to = this.value || "ALL"; paint(); };
+      var b = el("radTalk");
+      b.addEventListener("pointerdown", function(e) { if (e.button) return; e.preventDefault(); b.focus(); try { b.setPointerCapture(e.pointerId); } catch (x) {} down(); });
+      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(function(n) { b.addEventListener(n, up); });
+      b.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+      b.addEventListener("keydown", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(); } });
+      b.addEventListener("keyup", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(); } });
+    }
+    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = !on;
+    var s = el("radSay"), k = talk && talk.st;
+    s.className = "rs" + (live ? " live" : "");
+    s.textContent = !on ? note || t.off : waitTap ? t.tap : live ? "🔊 " + t.says + ": " + who(playing) : note || (last ? t.last + ": " + last : t.on);
+    if (!on) return;
+    var one = el("radOne"), sig = people.map(function(x) { return x.id; }).join();
+    one.hidden = !people.length;
+    if (one.getAttribute("data-sig") !== sig) { one.setAttribute("data-sig", sig); one.innerHTML = '<option value="">' + t.one + '</option>' + people.map(function(x) { return '<option value="' + o.esc(x.id) + '">' + o.esc(x.name) + (x.plate ? " · " + o.esc(x.plate) : "") + '</option>'; }).join(""); }
+    one.value = to.indexOf("D:") === 0 ? to : ""; one.className = one.value ? "on" : "";
+    Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(x) { x.classList.toggle("on", x.getAttribute("data-to") === to); });
+    var bt = el("radTalk"); bt.setAttribute("data-st", k || ""); bt.firstChild.innerHTML = k === "rec" ? t.talk : k === "wait" ? t.wait : k === "send" ? t.send : t.hold;
+  }
+  document.addEventListener("pointerdown", function() { if (on && (waitTap || !freed)) unlock(); }, true);
+  document.addEventListener("visibilitychange", function() { if (document.hidden) up(); else if (on && !asking) tick(); });
+  return {
+    // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState }. Called with every start or refresh of the page.
+    setup: function(c) {
+      if (!c.cfg || !c.cfg.on) { if (o) { open = false; halt(); o = null; } return; }
+      o = c; t = TX[c.lang] || TX.en;
+      if (!on && lsGet() && o.token()) { on = true; active = Date.now(); tick(); }
+      paint();
+    },
+    open: function() { if (o) show(true); },
+    logout: function() { lsSet(false); open = false; if (o) halt(); o = null; },
+    state: function() { return { on: on, open: open, playing: !!playing, waitTap: waitTap, queue: queue.length, cursor: cursor, talk: talk && talk.st, last: last, note: note }; }
+  };
+})();
 
 /* ---------- driver scorecard: one page per driver for a month ---------- */
 var SCD = { data: null, busy: false, month: 0, find: "", sort: "moves", up: false };
@@ -8499,8 +8854,8 @@ $("spClear").onclick = async function() {
 /* ---------- the bell: what the drivers changed in the app ---------- */
 // The list comes with every refresh of the board (B.data.bell). What counts as new is kept in this browser, per account.
 var NB = { open: false, group: "", mark: 0, shown: 0, first: true, ac: null };
-var BELL_GROUPS = [["", "All"], ["DUE", "Storage days"], ["TRIPS", "Trips"], ["REPORTS", "Reports"], ["REQUESTS", "SOS & repairs"], ["MONEY", "Money"], ["CHAT", "Chat"], ["PROFILE", "Profile"]];
-var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳" };
+var BELL_GROUPS = [["", "All"], ["DUE", "Storage days"], ["UPKEEP", "Fleet upkeep"], ["TRIPS", "Trips"], ["REPORTS", "Reports"], ["REQUESTS", "SOS & repairs"], ["MONEY", "Money"], ["CHAT", "Chat"], ["PROFILE", "Profile"]];
+var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳", UPKEEP: "🛡️" };
 function bellKey() { return "2c_bell_seen_" + String((B.data && B.data.me) || "").toLowerCase().replace(/[^a-z0-9]+/g, "_"); }
 function bellSeen() { var v = Number(store.get(bellKey())); return v > 0 ? v : 0; }
 function bellItems() { return (B.data && B.data.bell && B.data.bell.items) || []; }
@@ -8518,8 +8873,8 @@ function renderBell() {
   // what arrived while this page was open: a line on the screen and a short ring
   var add = NB.first ? [] : bl.items.filter(function(x) { return x.ms > NB.shown; });
   if (add.length) {
-    var dueN = add.filter(function(x) { return x.kind === "DUE"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
-    if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + " storage or demurrage days are near" : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
+    var dueN = add.filter(function(x) { return x.kind === "DUE" || x.kind === "UPKEEP"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
+    if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + (add.some(function(x) { return x.kind === "UPKEEP"; }) ? " new reminders from the portal" : " storage or demurrage days are near") : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
   NB.first = false; NB.shown = Math.max(NB.shown, bl.latest || 0);
   if (NB.open) { if (bl.latest) store.set(bellKey(), String(Math.max(bl.latest, bellSeen()))); drawBell(); }
 }
