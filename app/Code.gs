@@ -2012,6 +2012,8 @@ var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancel
   "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
+// The number of a version as people read it: 102 is 1.0.2 (the same as verNo on the pages)
+function verNo_(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
 function apiPing() { return { ok: true, build: APP_BUILD, offline: !!OFFLINE_APP }; }
 function appRaw_() {
   if (!OFFLINE_APP) return ContentService.createTextOutput("OFF").setMimeType(ContentService.MimeType.TEXT);
@@ -13174,12 +13176,12 @@ function sheetCheck_() {
   }
   // ---- do the phones run this version? (the drivers' link can be another deployment than the link of the board)
   var oa = oldApp_();
-  if (oa && oa.newer) add("bad", "Version", "This link serves version " + APP_BUILD + " of the portal, and a newer one (" + oa.newer + ") has already run on another link. A trip sent or done here can go wrong.",
+  if (oa && oa.newer) add("bad", "Version", "This link serves version " + verNo_(APP_BUILD) + " of the portal, and a newer one (" + verNo_(oa.newer) + ") has already run on another link. A trip sent or done here can go wrong.",
     "In the Apps Script editor: Deploy → Manage deployments → choose the deployment of THIS link → pencil → Version: New version → Deploy. The link stays the same.");
-  else if (oa) add("bad", "Version", oa.n + " status(es) came from a phone through an older version of the driver app since this version (" + APP_BUILD + ") first ran, the latest on " + oa.last + ". The drivers' link is another deployment that was not moved to the new version: " +
+  else if (oa) add("bad", "Version", oa.n + " status(es) came from a phone through an older version of the driver app since this version (" + verNo_(APP_BUILD) + ") first ran, the latest on " + oa.last + ". The drivers' link is another deployment that was not moved to the new version: " +
     "there a trip of a newer kind shows wrong (a return from the yard became a trip from the yard to the yard), and the newer screens are missing.",
     "In the Apps Script editor: Deploy → Manage deployments → choose the deployment whose web app URL is the drivers' link → pencil → Version: New version → Deploy. The link stays the same. Do this for every deployment after each update.");
-  else add("ok", "Version", "Version " + APP_BUILD + ". Every status of a phone since it first ran came through this version.");
+  else add("ok", "Version", "Version " + verNo_(APP_BUILD) + ". Every status of a phone since it first ran came through this version.");
   // ---- the nightly backup
   if (!BACKUP_ON) add("warn", "Backup", "The nightly backup is switched off (BACKUP_ON in Code.gs).");
   else {

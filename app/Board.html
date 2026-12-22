@@ -2571,10 +2571,10 @@ $("logoutBtn").onclick = function() {
 var VN = null;
 async function openVersionNotes() {
   var bn = PAGE_BUILD, sb = Number(B.data && B.data.build) || 0;      // update 74: this page, and the server
-  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: page and server are both version ' + PAGE_BUILD + '.</div>'
-    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ A new version is out: ' + sb + ' (this page is ' + PAGE_BUILD + ').' + (B.data.updPop === false ? '' : '<button class="btn sm" id="vnUpd" type="button">🔄 Update now</button>') + '</div>'
-    : '<div class="upd-old" id="vnState">⚠ The server (version ' + sb + ') is older than this page (version ' + PAGE_BUILD + ').</div>';
-  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 What changed · Version ' + esc(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: page and server are both version ' + verNo(PAGE_BUILD) + '.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ A new version is out: ' + verNo(sb) + ' (this page is ' + verNo(PAGE_BUILD) + ').' + (B.data.updPop === false ? '' : '<button class="btn sm" id="vnUpd" type="button">🔄 Update now</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ The server (version ' + verNo(sb) + ') is older than this page (version ' + verNo(PAGE_BUILD) + ').</div>';
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 What changed · Version ' + verNo(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
     line + '<div id="vnList" style="margin-top:10px"><p class="muted">Loading…</p></div>');
   el.querySelector("#vnClose").onclick = closeModal;
   if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeModal(); updRun(sb); };
@@ -2583,7 +2583,7 @@ async function openVersionNotes() {
     VN = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Nothing is written down yet.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">This version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + verNo(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">This version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -2594,6 +2594,9 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
+// How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
+// page and the server compare, and what the sheet keeps in APP VERSION.
+function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
 var PAGE_BUILD = 102;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
@@ -2619,13 +2622,13 @@ async function updRun(sb) {
   } catch (e) {}
   var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Updating the system…</h2>' +
-    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    '<div class="upd-sub">Version ' + verNo(PAGE_BUILD) + ' → ' + verNo(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
     UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
     '<p class="upd-note" id="updNote">Please wait, this takes a few seconds.</p><div id="updAct"></div></div>';
   document.body.appendChild(bg);
   var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
   var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
-  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(0, "run"); await nap(700); step(0, "ok", "version " + verNo(sb));
   step(1, "run"); await nap(600); step(1, "ok", "everything is saved in the spreadsheet");
   step(2, "run");
   try { if (window.caches && caches.keys) { var ks = await caches.keys(); await Promise.all(ks.map(function(k) { return caches.delete(k); })); } } catch (e) {}
@@ -2651,8 +2654,8 @@ function updDone() {
   localStorage.removeItem("2c_bupd"); localStorage.removeItem("2c_bupd_try");
   var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>The system is updated</h2>' +
-    '<p class="upd-sub" id="updOn">You are now on version ' + PAGE_BUILD + '</p></div>' +
-    '<div class="upd-new"><b>New in version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Loading…</li></ul></div>' +
+    '<p class="upd-sub" id="updOn">You are now on version ' + verNo(PAGE_BUILD) + '</p></div>' +
+    '<div class="upd-new"><b>New in version ' + verNo(PAGE_BUILD) + '</b><ul id="updNew"><li class="muted">Loading…</li></ul></div>' +
     '<button class="upd-use" id="updUse" type="button">✅ Use the system</button></div>';
   document.body.appendChild(bg);
   $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
@@ -2660,7 +2663,7 @@ function updDone() {
     VN = r;
     var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
     if (!box) return;
-    if (c && c.date && $("updOn")) $("updOn").textContent = "You are now on version " + PAGE_BUILD + " (" + c.date + ")";
+    if (c && c.date && $("updOn")) $("updOn").textContent = "You are now on version " + verNo(PAGE_BUILD) + " (" + c.date + ")";
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
 }
@@ -2995,7 +2998,7 @@ function render() {
   fbLook();
   shortSetup(d.short); renderOldApp();
   var vb = $("verBtn");      // the version beside the title (December 12): a click shows what each version added
-  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
+  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + verNo(PAGE_BUILD); }      // update 74: the version of this page
   $("who").textContent = d.me + " · " + d.account + " · updated " + new Date(d.nowMs).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) +
     (d.duty && d.duty.onDuty ? " · on duty since " + d.duty.since : "");
   $("drWho").textContent = d.me + " · " + d.account;
@@ -3044,8 +3047,8 @@ function renderOldApp() {
     '<li>Under Version choose <b>New version</b>, then <b>Deploy</b>. The link stays the same.</li></ol>';
   bar.hidden = false;
   bar.innerHTML = oa.newer
-    ? '<b>⚠ This link serves an older version of the portal.</b> It is version ' + esc(oa.build) + ', and version ' + esc(oa.newer) + ' has already run on another link. A trip sent from here can go wrong.' + steps
-    : '<b>⚠ A phone still runs an older driver app.</b> <span id="oldAppN">' + esc(oa.n) + '</span> status update' + (oa.n === 1 ? '' : 's') + ' since version ' + esc(oa.build) + ' first ran came through an older version' +
+    ? '<b>⚠ This link serves an older version of the portal.</b> It is version ' + verNo(oa.build) + ', and version ' + verNo(oa.newer) + ' has already run on another link. A trip sent from here can go wrong.' + steps
+    : '<b>⚠ A phone still runs an older driver app.</b> <span id="oldAppN">' + esc(oa.n) + '</span> status update' + (oa.n === 1 ? '' : 's') + ' since version ' + verNo(oa.build) + ' first ran came through an older version' +
       (oa.last ? ', the latest on ' + esc(oa.last) : '') + '. The drivers\' link is another deployment that was not moved to the new version, so the newest rules do not reach the drivers and a trip can be saved wrong.' + steps;
 }
 

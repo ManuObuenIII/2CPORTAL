@@ -4607,7 +4607,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.isHidden('#oldAppBar'), 'while every status comes through this version the board shows no bar');
     await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'), h=sh.rows[0], row=sh.rows[sh.rows.length-1].slice(); row[1]='ZZZ 0001'; row[h.indexOf('APP VERSION')]=''; row[h.indexOf('SAVED AT')]=new Date(); row[h.indexOf('PHONE TIME')]=''; sh.rows.push(row); window.__old=sh.rows.length; return load(true); });
     await s.waitForSelector('#oldAppBar:not([hidden])');
-    const bar = await st('#oldAppBar'), VB = await s.evaluate(()=>APP_BUILD);
+    const bar = await st('#oldAppBar'), VB = await s.evaluate(()=>verNo_(APP_BUILD)), VB2 = await s.evaluate(()=>verNo_(APP_BUILD+2));
     ok(/A phone still runs an older driver app\./.test(bar) && new RegExp('1 status update since version '+VB+' first ran came through an older version').test(bar) && /The drivers' link is another deployment that was not moved to the new version/.test(bar) &&
        /Manage deployments/.test(bar) && /Choose the deployment whose web app URL is the drivers' link, and click the pencil/.test(bar) && /New version, then Deploy\. The link stays the same\./.test(bar),
        'a status that arrives without the version mark puts a bar on every screen: what it means and the three steps that move the drivers\' link to the new version');
@@ -4616,7 +4616,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.waitForFunction(()=>/This link serves an older version of the portal/.test(document.getElementById('oldAppBar').textContent));
     const bar2 = await st('#oldAppBar');
     await s.evaluate(()=>{ delete __props.APP_BUILD_SEEN; propsStale_(); buildSeen_(); return load(true); }); await s.waitForSelector('#oldAppBar', { state:'hidden' });
-    ok(new RegExp('It is version '+VB+', and version '+(VB+2)+' has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
+    ok(new RegExp('It is version '+VB+', and version '+VB2+' has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
 
     // ---- Proof of return: what each trip still owes, and the proofs of a hand-over
     await s.evaluate(()=>go('por')); await s.waitForFunction(()=>PR.data && !PR.busy && !!document.querySelector('#prWait table'));
@@ -5587,13 +5587,13 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await t.evaluate(()=>!localStorage.getItem('2c_btok')) && (await t.$$('#list .c')).length===0, 'Sign out forgets the sign-in on the phone');
     // the version beside "Office Board", and what each version added (MANU 07:55Z, 07:56Z)
     await s.bringToFront();
-    const BN = await s.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
-    ok(await s.isVisible('#verBtn') && (await s.textContent('#verBtn')).trim()==='v'+BN, 'the board shows its version beside the title: ' + (await s.textContent('#verBtn')).trim());
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, BN = await s.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
+    ok(await s.isVisible('#verBtn') && (await s.textContent('#verBtn')).trim()==='v'+V(BN), 'the board shows its version beside the title: ' + (await s.textContent('#verBtn')).trim());
     await s.click('#verBtn'); await s.waitForSelector('#vnList .vn-ver');
     const vh = await s.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const vall = (await s.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
-       'a click opens what each version added, newest first, from '+BN+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
+    ok(new RegExp('^Version '+V(BN)+' ?This version · ').test(vh[0]) && vh.indexOf('Version 0.6.3 · Dec 12, 2026')>0 && /^Version 0\.5\.0 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
+       'a click opens what each version added, newest first, from '+V(BN)+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
     ok(/2C calculator/.test(vall) && /Track and trace/.test(vall) && /reference no\. used before is blocked/.test(vall) && /CY Fixed Expenses/.test(vall), 'the lines of the office, in English');
     await s.screenshot({path:'shots/b169-version-notes.png'});
     await s.click('#vnClose'); await s.waitForTimeout(150);
@@ -6204,24 +6204,24 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const prT = (await s.textContent('#prList')).replace(/\s+/g,' ');
     ok(/Proof of Pick-up EIR/.test(prT) && /PLANNER BEN/.test(prT) && /DISPATCHER ANA/.test(prT), 'Proof of return screen: the Pick-up is named, with its receiver and the position from the system');
     // ---- a new version on the server while the board is open: "Updating the system…", then "The system is updated" (as in JMTI ERP)
-    const PB = await s.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, PB = await s.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
     await s.evaluate((n)=>{ if (document.activeElement) document.activeElement.blur(); VERSION_NOTES=true; APP_BUILD=n; return load(false); }, PN); await s.waitForSelector('#updBg');
-    ok(/Updating the system/.test(await s.textContent('#updBg')) && (await s.textContent('#updBg')).includes('Version '+PB+' → '+PN) && (await s.$$('#updSteps li')).length===5, 'the server answers with version '+PN+': the board says it is updating, with its five steps');
+    ok(/Updating the system/.test(await s.textContent('#updBg')) && (await s.textContent('#updBg')).includes('Version '+V(PB)+' → '+V(PN)) && (await s.$$('#updSteps li')).length===5, 'the server answers with version '+V(PN)+': the board says it is updating, with its five steps');
     await s.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await s.screenshot({ path:'shots/b195-updating-the-system.png' });
     await s.waitForSelector('#updGo', {timeout:15000});
     const US = await s.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
-    ok(US[0]==='ok: Checking for the newest version · version '+PN && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
+    ok(US[0]==='ok: Checking for the newest version · version '+V(PN) && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
        (await s.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec?page=board' && (await s.getAttribute('#updGo','target'))==='_top', 'each step is ticked; "Restart the app" opens the board link: ' + US.join(' | '));
     await s.evaluate((pb)=>{ APP_BUILD=pb; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_bupd', JSON.stringify({ from:pb-1, to:pb, at:Date.now() })); updDone(); }, PB);
     await s.waitForSelector('#updNew li:not(.muted)');
     const CV = await s.evaluate((pb)=>{ const c = APP_CHANGES.find(x=>x.v===pb) || {}; return { date:c.date||'', n:(c.o||[]).length, first:((c.o||[])[0]||'').slice(0,30) }; }, PB);
     const UD = (await s.textContent('#updBg')).replace(/\s+/g,' '), nNew = (await s.$$('#updNew li')).length;
-    ok(/The system is updated/.test(UD) && UD.includes('You are now on version '+PB+' ('+CV.date+')') && UD.includes('New in version '+PB) && CV.n > 0 && nNew===CV.n && UD.includes(CV.first) && /Use the system/.test(UD),
+    ok(/The system is updated/.test(UD) && UD.includes('You are now on version '+V(PB)+' ('+CV.date+')') && UD.includes('New in version '+V(PB)) && CV.n > 0 && nNew===CV.n && UD.includes(CV.first) && /Use the system/.test(UD),
        'the new version opens with "The system is updated", the version and its date, and what is new (' + nNew + ' lines)');
     await s.screenshot({ path:'shots/b196-system-updated.png' });
     await s.click('#updUse'); ok(!(await s.$('#updBg')) && await s.evaluate(()=>!localStorage.getItem('2c_bupd')), '"Use the system" closes it; it is shown once');
     await s.evaluate(async()=>{ await load(false); openVersionNotes(); }); await s.waitForSelector('#vnList .vn-ver');
-    ok((await s.textContent('#vnState')).includes('Up to date: page and server are both version '+PB) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version '+PB+'", the card of this version tagged');
+    ok((await s.textContent('#vnState')).includes('Up to date: page and server are both version '+V(PB)) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version '+V(PB)+'", the card of this version tagged');
     await s.screenshot({ path:'shots/b197-what-changed.png' });
     await s.evaluate(()=>closeModal());
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));

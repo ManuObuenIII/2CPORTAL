@@ -6250,7 +6250,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     ok(oldApp_()===null, '(the made-up status is gone again)');
     const was=__props.APP_BUILD_SEEN; __props.APP_BUILD_SEEN=(APP_BUILD+1)+'|'+Date.now(); propsStale_();
     const it=getInitialAppData(d1.token), l2=sheetCheck_().filter(x=>x.area==='Version')[0];
-    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
+    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+verNo_(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
     __props.APP_BUILD_SEEN=was; propsStale_();
     ok(getInitialAppData(d1.token).stale===false, '(and not when it is the newest)'); }
 
@@ -10590,6 +10590,7 @@ console.log('— December 22 (step 101): the Pre-adviser tab, the settings of ea
   Object.keys(keep).forEach(n=>{ tab(n).rows=keep[n].rows; tab(n).maxCols=keep[n].max; }); PT.rows.splice(1); tab('PREADVICE LINES').rows.splice(1); UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
   SHIP_BOOKING_EDIT=K.ed; PREADV_ON=K.on; PREADV_LCT_LOCK=K.lk; PREADV_LOCK_YARD=K.yd; BOOKER_LOCK=K.bl; PREADVISE_ON=K.pa;
 }
+ok(verNo_(102)==='1.0.2' && verNo_(97)==='0.9.7' && verNo_(100)==='1.0.0', 'a version is shown as 1.0.2, the number in the sheet stays 102');
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);
