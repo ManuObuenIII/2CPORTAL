@@ -9639,6 +9639,17 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
     ok(__mail.length===sent, 'no email sent');
     const ok22=boardClientLogin(adm.token,{action:'ADD',email:'fresh22@example.com',client:'Test Client Alpha'});
     ok(ok22.emailed===true && /temporary password was sent to fresh22@example.com/.test(ok22.message) && boardMasterlist(adm.token,'client').cv.logins['fresh22@example.com'].first===true, 'another email gets its log-in, emailed, and shows at once');
+    // December 23 (MANU: "cannot log-in"): an email that is a broker in the calculator AND got a client log-in: the client's temporary password
+    // was called wrong because the broker came first. Now a password that does not open the broker goes on to the client log-in.
+    __BOOKS[CID20].tabs.find(t=>t.name==='Portal Users').rows.push(['both23@example.com','BRK-M',calcHash_('Both#2023',salt20),salt20,'','2026-12-01 10:00','','']);
+    const LB=boardClientLogin(adm.token,{action:'ADD',email:'both23@example.com',client:'Test Client Alpha'});
+    const r23=brokerSignIn('both23@example.com',LB.temp,'');
+    ok(r23.change==='CLIENT', 'the broker\'s email with the temporary password of its client log-in: the page asks for the client\'s own password (it was "Wrong email or password"): ' + JSON.stringify(r23));
+    ok(brokerSignIn('both23@example.com',LB.temp,'SHIPPER').change==='CLIENT', 'the same on 2C Shipper');
+    const UL=UNIFIED_LOGIN; UNIFIED_LOGIN=true; const pu=portalSignIn('both23@example.com',LB.temp,'shipper'); UNIFIED_LOGIN=UL;
+    ok(pu.here===true && pu.app==='shipper' && pu.r.change==='CLIENT', 'the one log-in of 2C Shipper opens it there: ' + JSON.stringify(pu).slice(0,160));
+    ok(!!brokerSignIn('both23@example.com','Both#2023','BROKER').change || !!brokerSignIn('both23@example.com','Both#2023','BROKER').token, 'its broker password still opens 2C Broker');
+    throws(()=>brokerSignIn('both23@example.com','Nope#1234',''), /Wrong email or password/, 'a password of neither is wrong');
     PORTAL_TEAM=pt; BROKER_OWN_PASSWORD=bo; ACCT_MAIL_TEMP=am; }
   SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
