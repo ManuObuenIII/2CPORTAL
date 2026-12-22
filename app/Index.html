@@ -701,7 +701,6 @@
     .nav-main { flex:1; min-width:0; text-align:center; }
     .nav-main b { display:block; font-size:22px; color:#0f7b3e; }
     .nav-main span { display:block; font-size:14px; color:#475569; }
-    .nav-row .nav-gm { flex:none; width:46px; height:46px; border-radius:50%; background:#f1f5f9; display:grid; place-items:center; font-size:20px; text-decoration:none; }
     .nav-dest { display:block; margin-top:6px; text-align:center; font-size:13px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .nav-arrive { position:absolute; z-index:600; left:16px; right:16px; top:calc(110px + env(safe-area-inset-top)); padding:16px; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; }
     .nav-arrive b { display:block; font-size:18px; margin-bottom:4px; } .nav-arrive span { display:block; color:#475569; margin-bottom:10px; }
@@ -711,7 +710,6 @@
     .nav-pin { font-size:34px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
     body.nav-night .nav-root .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
     body.nav-night .nav-hud, body.nav-night .nav-btns button, body.nav-night .nav-btns a, body.nav-night .nav-speed, body.nav-night .nav-recenter, body.nav-night .nav-arrive { background:#202124; color:#e8eaed; }
-    body.nav-night .nav-row .nav-x, body.nav-night .nav-row .nav-gm { background:#3c4043; color:#e8eaed; }
     body.nav-night .nav-main span, body.nav-night .nav-dest, body.nav-night .nav-speed small, body.nav-night .nav-arrive span { color:#bdc1c6; }
     body.nav-night .nav-main b { color:#81c995; }
     @media (min-width:900px) { .nav-turn, .nav-warn { right:auto; width:400px; } .nav-hud { left:10px; right:auto; bottom:10px; width:400px; border-radius:18px; } }
@@ -4721,8 +4719,8 @@ $("userChip").onclick = function(e) { if (e.target && e.target.id === "userIdBtn
 /* =================================================================== */
 // MANU 2026-12-21: "does my driver portal have its own google map", "not the api, just like what dsber driver portal have", "add this".
 // "🗺 Mapa" beside a place opens, inside the app: the place on a Google map (Google's free embed, no API key), "Simulan ang navigation" (a full-screen
-// map that follows the truck by GPS: the road from the free OSRM router, distance left, ETA, speed, the next turn, dark at night) and "Google Maps"
-// (directions in the Google Maps app). The point of the place comes from driverPlaceMap (DESTINATIONS map link, else Google's search of the address).
+// map that follows the truck by GPS: the road from the free OSRM router, distance left, ETA, speed, the next turn, dark at night). MANU 2026-12-22:
+// "remove option to use Google Maps": no button opens the Google Maps app any more. The point of the place comes from driverPlaceMap (DESTINATIONS map link, else Google's search of the address).
 var DMAP = {};
 var NAV_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
 var NAV_TRUCK_SLOWER = 1.25;      // a loaded tractor is slower than the car time of the router
@@ -4736,9 +4734,8 @@ function openPlaceMap(name) {
   if (!(app.init && app.init.driverMap)) { window.open(mapUrl(name), "_blank", "noopener"); return; }
   var el = openSheet('<h2>🗺️ Mapa ng pupuntahan</h2>' +
     '<div class="dmap-dest"><span class="dmap-pin">📍</span><div><small>Papunta sa</small><b>' + esc(name) + '</b><span class="muted" id="dmNote"></span></div></div>' +
-    '<div class="dmap-frame" id="dmFrame"><div class="dmap-msg">' + (navigator.onLine ? 'Kinukuha ang mapa…' : 'Walang signal. Subukan ulit mamaya, o pindutin ang Google Maps.') + '</div></div>' +
+    '<div class="dmap-frame" id="dmFrame"><div class="dmap-msg">' + (navigator.onLine ? 'Kinukuha ang mapa…' : 'Walang signal. Subukan ulit mamaya.') + '</div></div>' +
     '<div class="dmap-act"><button type="button" class="btn" id="dmNav" disabled>▶ Simulan ang navigation</button>' +
-    '<a class="btn ghost" id="dmGo" target="_blank" rel="noopener" href="' + esc(dirUrlByName(name)) + '">🧭 Pumunta gamit ang Google Maps</a>' +
     '<button type="button" class="btn ghost" id="dmClose">Isara</button></div>');
   el.querySelector("#dmClose").onclick = closeSheet;
   if (!navigator.onLine) return;
@@ -4746,7 +4743,6 @@ function openPlaceMap(name) {
     if (!el.isConnected) return;
     if (!m) { el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Walang mapa para sa lugar na ito.</div>'; return; }
     var has = m.lat != null && m.lon != null;
-    el.querySelector("#dmGo").href = m.navUrl;
     el.querySelector("#dmNote").textContent = m.exact ? (m.note || "") : has ? "Tantiya lang ang lugar: walang naka-save na eksaktong pin, hinanap ito ayon sa " + (m.found ? "link" : "pangalan o address") + "." : "Walang naka-save na pin: hinanap ito ayon sa pangalan.";
     var fr = document.createElement("iframe");
     fr.title = "Mapa ng " + name; fr.loading = "lazy"; fr.referrerPolicy = "no-referrer-when-downgrade"; fr.allowFullscreen = true; fr.src = m.embedUrl;
@@ -4755,7 +4751,7 @@ function openPlaceMap(name) {
     if (has && navigator.geolocation) { nb.disabled = false; nb.onclick = function() { navOpen(m); }; }
     else nb.textContent = has ? "▶ Navigation: walang GPS ang phone" : "▶ Navigation: walang pin ang lugar";
   }).catch(function(e) {
-    if (el.isConnected) el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Hindi makuha ang mapa ngayon. Pindutin ang Google Maps sa ibaba.</div>';
+    if (el.isConnected) el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Hindi makuha ang mapa ngayon. Subukan ulit mamaya.</div>';
   });
 }
 document.addEventListener("click", function(e) {
@@ -4940,13 +4936,11 @@ async function navOpen(m) {
     '<div class="nav-btns"><button type="button" id="navFit" title="Ipakita ang buong ruta" aria-label="Ipakita ang buong ruta">🗺️</button></div>' +
     '<div class="nav-arrive" id="navArrive" hidden><b>🏁 Nakarating na kayo!</b><span>Huwag kalimutang i-update ang inyong status.</span><button type="button" class="btn" id="navArriveOk">OK, isara ang mapa</button></div>' +
     '<div class="nav-hud"><div class="nav-float"><div class="nav-speed"><b id="navSpd">0</b><small>km/h</small></div><button type="button" class="nav-recenter" id="navFollow" hidden>➤ Re-center</button></div>' +
-    '<div class="nav-row"><button type="button" class="nav-x" id="navX" aria-label="Isara ang mapa">✕</button><div class="nav-main"><b id="navLeft">—</b><span id="navEta">Hinahanap ang GPS…</span></div>' +
-    '<a class="nav-gm" id="navGm" target="_blank" rel="noopener" title="Google Maps" aria-label="Buksan sa Google Maps">🧭</a></div>' +
+    '<div class="nav-row"><button type="button" class="nav-x" id="navX" aria-label="Isara ang mapa">✕</button><div class="nav-main"><b id="navLeft">—</b><span id="navEta">Hinahanap ang GPS…</span></div></div>' +
     '<span class="nav-dest">📍 ' + esc(m.name) + '</span></div>';
   document.body.appendChild(root);
   document.body.classList.add("nav-on");
   document.body.classList.toggle("nav-night", navNight());
-  root.querySelector("#navGm").href = m.navUrl;
   var N = NAV = { m: m, root: root, dest: [m.lat, m.lon], follow: true, route: null, routeAt: 0, routeBusy: false, last: null, hd: 0, arrived: false, watch: null, lock: null, zoomed: false };
   root.querySelector("#navX").onclick = navClose;
   root.querySelector("#navArriveOk").onclick = navClose;
@@ -4956,7 +4950,7 @@ async function navOpen(m) {
   try { if (navigator.wakeLock) N.lock = await navigator.wakeLock.request("screen"); } catch (e) {}      // the screen stays on while driving
   if (!window.L && navigator.onLine) await loadLeaflet();
   if (NAV !== N) return;
-  if (!window.L) { toast("Hindi ma-load ang mapa. Bubuksan ang Google Maps.", true); navClose(); window.open(m.navUrl, "_blank", "noopener"); return; }
+  if (!window.L) { toast("Hindi ma-load ang mapa. Subukan ulit mamaya.", true); navClose(); return; }
   N.map = L.map("navMap", { zoomControl: false }).setView(N.dest, 15);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(N.map);
   N.destMk = L.marker(N.dest, { icon: L.divIcon({ className: "", html: '<div class="nav-pin">📍</div>', iconSize: [34, 34], iconAnchor: [17, 32] }), keyboard: false }).addTo(N.map);

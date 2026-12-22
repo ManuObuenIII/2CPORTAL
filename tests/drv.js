@@ -622,15 +622,15 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await p.click('#curTrip .maplink');
     await p.waitForSelector('#dmFrame iframe', { timeout:5000 }); await p.waitForTimeout(500);
     ok(/maps\.google\.com\/maps\?q=14\.6085%2C120\.958&z=16&hl=fil&output=embed/.test(embedAsked), 'a tap on "🗺 Mapa" opens the place on Google\'s map inside the app (the free embed, no key): ' + embedAsked.slice(0,80));
-    ok((await p.textContent('.dmap-dest b'))===pickup && (await p.textContent('#dmNote'))==='Gate 1' && /destination=14\.6085%2C120\.958&travelmode=driving/.test(await p.getAttribute('#dmGo','href')) && !(await p.isDisabled('#dmNav')),
-       'the sheet names the place with the office note, "Pumunta gamit ang Google Maps" has the directions, and "Simulan ang navigation" can be pressed');
+    ok((await p.textContent('.dmap-dest b'))===pickup && (await p.textContent('#dmNote'))==='Gate 1' && !(await p.$('#dmGo')) && !(await p.isDisabled('#dmNav')),
+       'the sheet names the place with the office note, there is no Google Maps button, and "Simulan ang navigation" can be pressed');
     await p.screenshot({path:'shots/d153-place-map.png'});
     await p.click('#dmNav');
     await p.waitForSelector('#navRoot'); await p.waitForFunction(()=>NAV && NAV.route && /min/.test(document.getElementById('navLeft').textContent), null, { timeout:8000 });
     await p.waitForTimeout(600);
-    const hud = await p.evaluate(()=>({ left: $('navLeft').textContent, eta: $('navEta').textContent, turn: $('ntRoad').textContent, dist: $('ntDist').textContent, spd: $('navSpd').textContent, lines: document.querySelectorAll('#navMap path.leaflet-interactive').length, truck: !!document.querySelector('#navMap .nav-truck'), gm: $('navGm').href }));
+    const hud = await p.evaluate(()=>({ left: $('navLeft').textContent, eta: $('navEta').textContent, turn: $('ntRoad').textContent, dist: $('ntDist').textContent, spd: $('navSpd').textContent, lines: document.querySelectorAll('#navMap path.leaflet-interactive').length, truck: !!document.querySelector('#navMap .nav-truck'), gm: !!document.getElementById('navGm') }));
     ok(/^120\.97,14\.59;120\.958,14\.6085\?overview=full&geometries=geojson&steps=true$/.test(routeAsked.split('/driving/')[1] || ''), 'the road comes from the free OSRM router, from the truck\'s GPS to the place');
-    ok(/min$/.test(hud.left) && /km · darating mga /.test(hud.eta) && hud.turn==='Kumaliwa sa Mel Lopez Boulevard' && /m$/.test(hud.dist) && hud.spd==='0' && hud.lines>=2 && hud.truck && /travelmode=driving/.test(hud.gm),
+    ok(/min$/.test(hud.left) && /km · darating mga /.test(hud.eta) && hud.turn==='Kumaliwa sa Mel Lopez Boulevard' && /m$/.test(hud.dist) && hud.spd==='0' && hud.lines>=2 && hud.truck && !hud.gm,
        'full-screen navigation: time left, distance and arrival time, the next turn in Tagalog, the speed, the road and the truck on the map: ' + [hud.left, hud.eta, hud.dist + ' ' + hud.turn].join(' | '));
     await p.screenshot({path:'shots/d154-navigation.png'});
     await p.evaluate(()=>{ document.body.classList.add('nav-night'); }); await p.waitForTimeout(200);
