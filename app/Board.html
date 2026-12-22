@@ -1030,7 +1030,15 @@
     .mlc-unit { position:relative; display:flex; align-items:center; } .mlc-unit i { position:absolute; font-style:normal; font-weight:700; color:var(--sub); pointer-events:none; }
     .mlc-unit.peso i { left:11px; } .mlc-unit.peso input { padding-left:26px; text-align:right; } .mlc-unit.km i { right:11px; } .mlc-unit.km input { padding-right:36px; text-align:right; }
     .mlc-was { display:block; color:#92400e; font-size:11.5px; margin-top:3px; }
-  </style>
+      /* update 98: the truck left the port (pop-up for dispatch) */
+    #leavePops { position:fixed; z-index:9000; top:14px; left:50%; transform:translateX(-50%); width:min(560px, calc(100vw - 24px)); display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+    .leave-pop { pointer-events:auto; display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:16px; padding:14px 16px; box-shadow:0 14px 40px rgba(15,23,42,.28); border-left:6px solid #16a34a; animation:lpIn .3s ease-out; }
+    .leave-pop.warn { border-left-color:#d97706; background:#fffbeb; }
+    .leave-pop .lp-ic { font-size:26px; line-height:1; }
+    .leave-pop b { display:block; font-size:15px; } .leave-pop span { display:block; margin-top:2px; font-size:14px; overflow-wrap:anywhere; } .leave-pop small { display:block; margin-top:4px; color:#64748b; font-size:12px; }
+    .leave-pop .lp-btns { display:flex; flex-direction:column; gap:6px; flex:none; }
+    @keyframes lpIn { from { transform:translateY(-12px); opacity:0; } to { transform:none; opacity:1; } }
+</style>
 </head>
 <body>
 
@@ -8860,11 +8868,30 @@ function renderBell() {
   $("bellBtn").title = n ? n + " change" + (n === 1 ? "" : "s") + " by drivers since you last looked" : "Changes by drivers";
   // what arrived while this page was open: a line on the screen and a short ring
   var add = NB.first ? [] : bl.items.filter(function(x) { return x.ms > NB.shown; });
+  add.filter(function(x) { return x.kind === "LEAVE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port: a pop-up for dispatch
   if (add.length) {
     var dueN = add.filter(function(x) { return x.kind === "DUE"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
     if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + " storage or demurrage days are near" : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
   NB.first = false; NB.shown = Math.max(NB.shown, bl.latest || 0);
   if (NB.open) { if (bl.latest) store.set(bellKey(), String(Math.max(bl.latest, bellSeen()))); drawBell(); }
+}
+// Update 98 (MANU: "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", also TCSI, warehouse, return CY): one card per answer,
+// stacked at the top of the screen until OK is pressed; it does not close a window that is open. "Live map" shows the tractor.
+function leavePop(x) {
+  var box = $("leavePops");
+  if (!box) { box = document.createElement("div"); box.id = "leavePops"; document.body.appendChild(box); }
+  if (box.querySelector('[data-id="' + x.id + '"]')) return;
+  var not = /NOT the next place of the trip/.test(x.text), c = document.createElement("div");
+  c.className = "leave-pop" + (not ? " warn" : ""); c.setAttribute("data-id", x.id); c.setAttribute("role", "alertdialog");
+  c.innerHTML = '<div class="lp-ic">' + (not ? "⚠️" : "🚛") + '</div><div class="grow"><b>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</b><span>' + esc(x.text) + '</span><small>' + esc(x.at) + '</small></div>' +
+    '<div class="lp-btns"><button class="btn sm" data-lp="ok">OK</button>' + (x.plate ? '<button class="btn sm plain" data-lp="map">Live map</button>' : '') + '</div>';
+  c.onclick = function(e) {
+    var b = e.target.closest("[data-lp]"); if (!b) return;
+    if (b.getAttribute("data-lp") === "map") showOnMap(x.plate);      // the Live map, on this tractor
+    c.remove();
+  };
+  box.insertBefore(c, box.firstChild);
+  bellRing();
 }
 function bellOpen() {
   if (!B.data || !B.data.bell) return;

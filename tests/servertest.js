@@ -3898,7 +3898,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','importMasterlist','installTriggers',
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','importMasterlist','installTriggers',
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
@@ -10301,6 +10301,53 @@ console.log('— December 20: Truck assignment (the former Chassis screen) match
   ok(boardChassis(o.token).setDriver===false, 'and the screen shows the driver without a pick');
   TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
   ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
+}
+// ---- update 98: the driver app's map of a place, as in DSBER (Google embed, live navigation, Google Maps directions)
+console.log('— December 21 (step 98): map of a place in the driver app');
+{ let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'), keepD=D.rows.map(r=>r.slice());
+  D.rows.push(['PIN WAREHOUSE','https://www.google.com/maps/place/Pin+Warehouse/@14.60,120.90,17z/data=!3m1!4b1!4d120.9!3d14.6!3d14.6123!4d120.9456','Gate 3']);
+  D.rows.push(['SHORT LINK YARD','https://maps.app.goo.gl/shortABC','']);
+  D.rows.push(['NAMED ONLY','https://www.google.com/maps/search/?api=1&query=Named+Only+Valenzuela','']);
+  Object.keys(__cache).forEach(k=>{ if(/^2c_dmap_|places/i.test(k)) delete __cache[k]; });
+  refreshMasterData();
+  throws(()=>driverPlaceMap('', 'PIN WAREHOUSE'), /Nag-expire|Session expired/, 'driverPlaceMap needs a driver log-in');
+  ok(getInitialAppData(tok).driverMap===true, 'the app is told the map is on (DRIVER_MAP)');
+  let m=driverPlaceMap(tok,'Pin Warehouse');
+  ok(m && m.exact && m.lat===14.6123 && m.lon===120.9456 && m.found && m.note==='Gate 3', 'the exact pin of the DESTINATIONS link (!3d…!4d…) is the point: '+JSON.stringify([m&&m.lat,m&&m.lon]));
+  ok(/^https:\/\/maps\.google\.com\/maps\?q=14\.6123%2C120\.9456&z=16&hl=fil&output=embed$/.test(m.embedUrl) && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=14\.6123%2C120\.9456&travelmode=driving$/.test(m.navUrl),
+     'Google\'s free embed (no key) and the directions link go to that point: '+m.embedUrl);
+  const keepU=UrlFetchApp; let fetched=[];
+  global.UrlFetchApp={ fetch:(u,o)=>{ fetched.push([u,o&&o.followRedirects]); return { getAllHeaders:()=>(/shortABC/.test(u)?{ Location:'https://www.google.com/maps/place/Yard/@14.70,120.95,16z' }:{}), getResponseCode:()=>200, getContentText:()=>'' }; } };
+  m=driverPlaceMap(tok,'SHORT LINK YARD');
+  ok(m.exact && m.lat===14.7 && m.lon===120.95 && fetched.length===1 && fetched[0][1]===false, 'a short maps.app.goo.gl link is followed (no redirect following, one ask) to its point: '+JSON.stringify([m.lat,m.lon]));
+  global.UrlFetchApp=keepU;
+  let asked=[]; global.Maps={ newGeocoder:()=>{ const g={ setRegion:()=>g, setLanguage:()=>g, geocode:q=>{ asked.push(q); return /Valenzuela/.test(q)?{ results:[{ geometry:{ location:{ lat:14.7, lng:120.98 } } }] }:/Mars/.test(q)?{ results:[{ geometry:{ location:{ lat:40, lng:-3 } } }] }:{ results:[] }; } }; return g; } };
+  m=driverPlaceMap(tok,'NAMED ONLY');
+  ok(!m.exact && m.found && m.lat===14.7 && m.lon===120.98 && asked[0]==='Named Only Valenzuela', 'a link without a point: Google is asked for the words of the link, and the point is marked not exact: '+asked[0]);
+  m=driverPlaceMap(tok,'Mars Trading');
+  ok(!m.found && m.lat===null && /q=Mars%20Trading%2C%20Philippines/.test(m.embedUrl) && /destination=Mars%20Trading%2C%20Philippines/.test(m.navUrl), 'a point outside the Philippines is not used: the map and the directions search the name');
+  const n=asked.length; driverPlaceMap(tok,'NAMED ONLY');
+  ok(asked.length===n, 'the answer is kept (DRIVER_MAP_CACHE_HOURS): Google is not asked again');
+  delete global.Maps;
+  DRIVER_MAP=false; ok(driverPlaceMap(tok,'Pin Warehouse')===null && getInitialAppData(tok).driverMap===false, 'DRIVER_MAP = false: no map (the app opens a Google Maps search as before)'); DRIVER_MAP=true;
+  ok(mapLinkLL_('14.5, 121.01').lat===14.5 && mapLinkLL_('https://maps.google.com/?q=14.1,120.2').lon===120.2 && mapLinkLL_('https://example.com')===null, 'a typed "lat, lon" and q= links give their point');
+  D.rows=keepD; Object.keys(__cache).forEach(k=>{ if(/^2c_dmap_/.test(k)) delete __cache[k]; }); refreshMasterData();
+}
+{ console.log('— December 21 (step 98): where the truck goes when it leaves a place');
+  let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  throws(()=>reportLeaving('', { to:'X' }), /Nag-expire|Session expired/, 'reportLeaving needs a driver log-in');
+  throws(()=>reportLeaving(tok, { plate:'NBB 5678', from:'MICT', to:'' }), /Saan kayo papunta/, 'and a place');
+  ok(getInitialAppData(tok).askLeave.on===true && getInitialAppData(tok).askLeave.meters===300, 'the app is told to ask 300 m out (LEAVE_ASK, LEAVE_ASK_METERS)');
+  reportLeaving(tok, { plate:'nbb 5678', tripId:'TX', from:'MICT', to:'IAN TAN WAREHOUSE', expected:'IAN TAN WAREHOUSE' });
+  let r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(r[3]==='LEAVE' && r[2]==='NBB 5678' && r[4]==='Left MICT: going to IAN TAN WAREHOUSE' && r[5]==='TX', 'the answer is a bell line LEAVE: ' + r[4]);
+  reportLeaving(tok, { plate:'NBB 5678', from:'TCSI', to:'ABC DEPOT', expected:'Garahe / MICT', other:true });
+  r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(/^Left TCSI: going to ABC DEPOT · NOT the next place of the trip \(Garahe \/ MICT\)$/.test(r[4]), 'another place is marked: ' + r[4]);
+  const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
+  ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
+  LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
 }
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();

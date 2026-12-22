@@ -665,6 +665,57 @@
     }
     @media print { body.fb .tabs, body.fb .top { position:static; } }
     /* FB-END */
+    /* Update 98: the map of a place and the live navigation, as in the DSBER driver app */
+    .maplink { border:0; background:none; padding:0; cursor:pointer; font-family:inherit; }
+    .dmap-dest { display:flex; gap:10px; align-items:center; margin:6px 0 10px; }
+    .dmap-dest .dmap-pin { flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; background:#fdecec; }
+    .dmap-dest small { display:block; color:#64748b; font-size:12px; }
+    .dmap-dest b { display:block; font-size:16px; overflow-wrap:anywhere; }
+    .dmap-dest .muted { display:block; font-size:12px; }
+    .dmap-frame { position:relative; width:100%; aspect-ratio:4/3; max-height:52vh; border-radius:16px; overflow:hidden; background:#e5e7eb; }
+    .dmap-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .dmap-frame .dmap-msg { position:absolute; inset:0; display:grid; place-items:center; padding:18px; text-align:center; color:#475569; font-size:14px; }
+    .dmap-act { display:grid; grid-template-columns:1fr; gap:8px; margin-top:10px; }
+    .dmap-act .btn { text-align:center; text-decoration:none; margin:0; }
+    .dmap-trip { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+    .dmap-trip button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-radius:14px; padding:12px; background:#fff5f5; box-shadow:inset 0 0 0 1px #f9cdcd; font:inherit; cursor:pointer; }
+    .dmap-trip button small { display:block; color:#64748b; font-size:12px; }
+    .dmap-trip button b { display:block; overflow-wrap:anywhere; }
+    .dmap-trip button i { margin-left:auto; font-style:normal; font-weight:800; color:var(--brand2); white-space:nowrap; }
+    body.nav-on { overflow:hidden; }
+    .nav-root { position:fixed; inset:0; z-index:5000; background:#e5e7eb; }
+    .nav-root #navMap { position:absolute; inset:0; }
+    .nav-turn { position:absolute; z-index:500; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:16px; background:#0f7b3e; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.3); }
+    .nav-turn .nt-ic { flex:none; width:44px; height:44px; display:grid; place-items:center; font-size:30px; font-style:normal; line-height:1; }
+    .nav-turn b { display:block; font-size:22px; line-height:1.1; }
+    .nav-turn span { display:block; font-size:15px; font-weight:600; opacity:.95; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nav-turn > div { min-width:0; }
+    .nav-warn { position:absolute; z-index:500; left:10px; right:10px; top:calc(88px + env(safe-area-inset-top)); padding:8px 12px; border-radius:12px; background:#fff7ed; color:#9a3412; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+    .nav-btns { position:absolute; z-index:500; right:12px; top:calc(140px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:10px; }
+    .nav-btns button, .nav-btns a { width:46px; height:46px; border-radius:50%; border:0; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.25); font-size:20px; display:grid; place-items:center; text-decoration:none; cursor:pointer; }
+    .nav-hud { position:absolute; z-index:500; left:0; right:0; bottom:0; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:#fff; border-radius:20px 20px 0 0; box-shadow:0 -4px 18px rgba(0,0,0,.18); }
+    .nav-float { position:absolute; left:12px; right:12px; bottom:calc(100% + 10px); display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; }
+    .nav-speed { pointer-events:auto; width:62px; height:62px; border-radius:50%; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.25); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
+    .nav-speed b { font-size:22px; } .nav-speed small { font-size:10px; color:#64748b; }
+    .nav-recenter { pointer-events:auto; border:0; border-radius:22px; padding:11px 16px; background:#fff; color:#1a73e8; font:inherit; font-weight:800; box-shadow:0 3px 10px rgba(0,0,0,.25); cursor:pointer; }
+    .nav-recenter[hidden] { display:none; }
+    .nav-row { display:flex; align-items:center; gap:12px; }
+    .nav-row .nav-x { flex:none; width:46px; height:46px; border-radius:50%; border:0; background:#f1f5f9; font-size:18px; cursor:pointer; }
+    .nav-main { flex:1; min-width:0; text-align:center; }
+    .nav-main b { display:block; font-size:22px; color:#0f7b3e; }
+    .nav-main span { display:block; font-size:14px; color:#475569; }
+    .nav-dest { display:block; margin-top:6px; text-align:center; font-size:13px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nav-arrive { position:absolute; z-index:600; left:16px; right:16px; top:calc(110px + env(safe-area-inset-top)); padding:16px; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; }
+    .nav-arrive b { display:block; font-size:18px; margin-bottom:4px; } .nav-arrive span { display:block; color:#475569; margin-bottom:10px; }
+    .nav-truck { width:64px; height:64px; display:grid; place-items:center; }
+    .nav-truck svg { display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition:transform .4s; }
+    .nav-dot { width:22px; height:22px; border-radius:50%; background:#1a73e8; border:4px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+    .nav-pin { font-size:34px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+    body.nav-night .nav-root .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
+    body.nav-night .nav-hud, body.nav-night .nav-btns button, body.nav-night .nav-btns a, body.nav-night .nav-speed, body.nav-night .nav-recenter, body.nav-night .nav-arrive { background:#202124; color:#e8eaed; }
+    body.nav-night .nav-main span, body.nav-night .nav-dest, body.nav-night .nav-speed small, body.nav-night .nav-arrive span { color:#bdc1c6; }
+    body.nav-night .nav-main b { color:#81c995; }
+    @media (min-width:900px) { .nav-turn, .nav-warn { right:auto; width:400px; } .nav-hud { left:10px; right:auto; bottom:10px; width:400px; border-radius:18px; } }
   </style>
 </head>
 <body>
@@ -790,6 +841,11 @@
 
     <!-- MAP TAB -->
     <div data-tab="map" hidden>
+      <div class="card" id="dmapTripCard" hidden>
+        <h3>Pupuntahan</h3>
+        <p class="muted" style="margin:4px 0 0">Pindutin para makita sa mapa at magsimula ng navigation.</p>
+        <div class="dmap-trip" id="dmapTrip"></div>
+      </div>
       <div class="card">
         <h3>Nasaan ako</h3>
         <div id="map"></div>
@@ -1508,6 +1564,9 @@ function gpsGot(p) {
     setTimeout(function() { if (app.token && app.plate && app.pos && navigator.onLine && !document.hidden) call("updateLiveLocation", app.token, app.plate, app.pos.lat, app.pos.lon).catch(function() {}); }, 45000);
   }
   gpsRedraw();
+  try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
+  try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
+  try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -1906,8 +1965,9 @@ function renderStatus() {
       : "Bahagi 2 ng 2 · naibalik na ang empty" + (rn.dest ? " sa " + rn.dest : "")]);
   }
   var isPlace = { "Pickup": 1, "Drop": 1, "1st drop": 1, "2nd drop": 1, "Empty return": 1 };
+  app.tripPlaces = kv.filter(function(p) { return isPlace[p[0]] && p[1]; }).map(function(p) { return { label: p[0], name: p[1] }; });      // update 98: the Mapa tab lists them
   $("curTrip").innerHTML = kv.map(function(p) {
-    return '<b>' + esc(p[0]) + '</b><span>' + esc(p[1] || "—") + (isPlace[p[0]] && p[1] ? '<a class="maplink" target="_blank" rel="noopener" href="' + esc(mapUrl(p[1])) + '">🗺 Mapa</a>' : '') + '</span>';
+    return '<b>' + esc(p[0]) + '</b><span>' + esc(p[1] || "—") + (isPlace[p[0]] && p[1] ? '<a class="maplink" target="_blank" rel="noopener" data-mapq="' + esc(p[1]) + '" href="' + esc(mapUrl(p[1])) + '">🗺 Mapa</a>' : '') + '</span>';
   }).join("");
   if (st.use) app.useOf = { tripId: st.tripId, use: st.use };      // a status saved on the phone (no signal) has none: the trip keeps the one it had
   $("curUse").innerHTML = inTrip ? useHtml(st.use || (app.useOf && app.useOf.tripId === st.tripId ? app.useOf.use : null), "useNow") : "";
@@ -4658,6 +4718,359 @@ function updDone() {
 $("userChip").onclick = function(e) { if (e.target && e.target.id === "userIdBtn") idSheet(); else profileSheet(); };
 
 /* =================================================================== */
+/* Update 98: the map of a place and the live navigation (as in DSBER) */
+/* =================================================================== */
+// MANU 2026-12-21: "does my driver portal have its own google map", "not the api, just like what dsber driver portal have", "add this".
+// "🗺 Mapa" beside a place opens, inside the app: the place on a Google map (Google's free embed, no API key), "Simulan ang navigation" (a full-screen
+// map that follows the truck by GPS: the road from the free OSRM router, distance left, ETA, speed, the next turn, dark at night). MANU 2026-12-22:
+// "remove option to use Google Maps": no button opens the Google Maps app any more. The point of the place comes from driverPlaceMap (DESTINATIONS map link, else Google's search of the address).
+var DMAP = {};
+var NAV_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
+var NAV_TRUCK_SLOWER = 1.25;      // a loaded tractor is slower than the car time of the router
+function dirUrlByName(name) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(String(name || "") + ", Philippines"); }
+function placeMapGet(name) {
+  var k = placeKey(name), c = DMAP[k];
+  if (c && Date.now() - (c._at || 0) < 600000) return Promise.resolve(c);      // kept 10 minutes on the phone
+  return call("driverPlaceMap", app.token, name).then(function(m) { if (m) { m._at = Date.now(); DMAP[k] = m; } return m; });
+}
+function openPlaceMap(name) {
+  if (!(app.init && app.init.driverMap)) { window.open(mapUrl(name), "_blank", "noopener"); return; }
+  var el = openSheet('<h2>🗺️ Mapa ng pupuntahan</h2>' +
+    '<div class="dmap-dest"><span class="dmap-pin">📍</span><div><small>Papunta sa</small><b>' + esc(name) + '</b><span class="muted" id="dmNote"></span></div></div>' +
+    '<div class="dmap-frame" id="dmFrame"><div class="dmap-msg">' + (navigator.onLine ? 'Kinukuha ang mapa…' : 'Walang signal. Subukan ulit mamaya.') + '</div></div>' +
+    '<div class="dmap-act"><button type="button" class="btn" id="dmNav" disabled>▶ Simulan ang navigation</button>' +
+    '<button type="button" class="btn ghost" id="dmClose">Isara</button></div>');
+  el.querySelector("#dmClose").onclick = closeSheet;
+  if (!navigator.onLine) return;
+  placeMapGet(name).then(function(m) {
+    if (!el.isConnected) return;
+    if (!m) { el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Walang mapa para sa lugar na ito.</div>'; return; }
+    var has = m.lat != null && m.lon != null;
+    el.querySelector("#dmNote").textContent = m.exact ? (m.note || "") : has ? "Tantiya lang ang lugar: walang naka-save na eksaktong pin, hinanap ito ayon sa " + (m.found ? "link" : "pangalan o address") + "." : "Walang naka-save na pin: hinanap ito ayon sa pangalan.";
+    var fr = document.createElement("iframe");
+    fr.title = "Mapa ng " + name; fr.loading = "lazy"; fr.referrerPolicy = "no-referrer-when-downgrade"; fr.allowFullscreen = true; fr.src = m.embedUrl;
+    var box = el.querySelector("#dmFrame"); box.innerHTML = ""; box.appendChild(fr);
+    var nb = el.querySelector("#dmNav");
+    if (has && navigator.geolocation) { nb.disabled = false; nb.onclick = function() { navOpen(m); }; }
+    else nb.textContent = has ? "▶ Navigation: walang GPS ang phone" : "▶ Navigation: walang pin ang lugar";
+  }).catch(function(e) {
+    if (el.isConnected) el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Hindi makuha ang mapa ngayon. Subukan ulit mamaya.</div>';
+  });
+}
+document.addEventListener("click", function(e) {
+  var a = e.target && e.target.closest && e.target.closest("[data-mapq]");
+  if (!a || !(app.init && app.init.driverMap)) return;      // off: the link opens the Google Maps search as before
+  e.preventDefault(); openPlaceMap(a.getAttribute("data-mapq"));
+});
+// The places of the trip under way, at the top of the Mapa tab
+function renderTripPlaces() {
+  var box = $("dmapTripCard"); if (!box) return;
+  var list = (app.init && app.init.driverMap && app.tripPlaces) || [];
+  box.hidden = !list.length;
+  $("dmapTrip").innerHTML = list.map(function(p) {
+    return '<button type="button" data-mapq="' + esc(p.name) + '"><span style="font-size:20px">📍</span><span><small>' + esc(p.label) + '</small><b>' + esc(p.name) + '</b></span><i>Mapa ›</i></button>';
+  }).join("");
+}
+
+
+// Update 98 (MANU: "if arrival to destination's radius match the location, automatically update status"): a GPS fix within the radius
+// (init.autoArrive.meters) of the exact pin of the place the truck goes to saves At Pickup / At Drop / At Empty Return by itself, once per trip and step.
+var ARR = { key: "", ll: null, asked: false, done: {}, last: null, boot: Date.now() };      // boot: the pin is not asked in the first 20 s (the start stays one request)
+function arriveTarget(st) {
+  if (!st || !st.status) return null;
+  if (st.status === S.OTW_PICKUP) return { place: st.pickup, next: S.AT_PICKUP };
+  if (st.status === S.OTW_DROP && !bareRun(st)) return { place: st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop, next: S.AT_DROP };
+  if (st.status === S.OTW_EMPTY) return { place: st.emptyReturnTo, next: S.AT_EMPTY };
+  return null;
+}
+function arriveCheck() {
+  var aa = (app.init || {}).autoArrive, st = app.st;
+  if (!aa || !aa.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (ARR.done[key]) return;
+  if (ARR.key !== key) { ARR.key = key; ARR.ll = null; ARR.asked = false; }
+  if (!ARR.ll) {
+    if (ARR.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+    ARR.asked = true;
+    placeMapGet(t.place).then(function(m) { if (ARR.key === key && m && m.exact && m.lat != null) { ARR.ll = [m.lat, m.lon]; arriveCheck(); } }).catch(function() { if (ARR.key === key) ARR.asked = false; });
+    return;
+  }
+  var r = Number(aa.meters) || 200;
+  if ((app.pos.acc || 0) > Math.max(100, r)) return;      // a rough fix (wifi, cell towers) does not count
+  var d = navMeters([app.pos.lat, app.pos.lon], ARR.ll);
+  if (d > r) return;
+  var btn = $("nextBtns").querySelector('button[data-s="' + t.next + '"]');      // the step the driver could tap now (not on hold, not locked)
+  if (!btn || btn.disabled) return;
+  ARR.done[key] = 1;
+  ARR.last = { status: t.next, place: t.place, at: Date.now() };
+  closeSheet();
+  sendStatus(t.next, { notes: "Auto: nakarating (GPS, " + Math.round(d) + " m mula sa pin ng " + t.place + ")" });
+  var msg = "📍 Nakarating na kayo sa " + t.place + ": awtomatikong na-update ang status sa " + t.next + ".";
+  setTimeout(function() { toast(msg); }, 3200);      // after the "Na-save" line of the portal, not on top of it
+  try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {}
+  if (NAV) navArriveShow(NAV);
+}
+// Update 98 (MANU: "no need to click map to open navigation, if truck leaves the destination automatically open navigation"): on the way to a place,
+// once the truck is init.autoNav.meters from where the phone was when that step began, the navigation opens by itself, once per step.
+var AUTONAV = { key: "", from: null, done: {} };
+function autoNavCheck() {
+  var an = (app.init || {}).autoNav, st = app.st;
+  if (!an || !an.on || NAV || !st || st.queued || !app.pos || !app.token || document.hidden || !navigator.geolocation) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (AUTONAV.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (AUTONAV.key !== key) { AUTONAV.key = key; AUTONAV.from = here; return; }      // where the step began (the first good fix of it)
+  if (navMeters(AUTONAV.from, here) < (Number(an.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000 || !navigator.onLine) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg")) return;      // never over a form the driver is filling: the next fix tries again
+  AUTONAV.done[key] = 1;
+  placeMapGet(t.place).then(function(m) {
+    if (!m || m.lat == null || NAV || AUTONAV.key !== key || document.querySelector("#sheetRoot .sheet")) return;
+    navOpen(m);
+    toast("🧭 Umalis na ang truck: binuksan ang navigation papunta sa " + t.place + ".");
+  }).catch(function() { delete AUTONAV.done[key]; });
+}
+// Update 98 (MANU: "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", "should be applicable
+// when it leaves TCSI, destination warehouse and designated return CY"): when the truck is init.askLeave.meters from where it was at the end of its
+// work at a place (Container Out at the port, TCSI or a CY; Unloading End at the warehouse; Container Dropped at TCSI or the return CY), the app
+// asks "Saan kayo papunta?". The answer goes to dispatch at once (a pop-up on the board), saves the On The Way step it means when there is one,
+// and opens the navigation to the place.
+var LEAVE = { key: "", from: null, done: {} };
+// Where the truck is about to leave, and the places it may go next: [{ to, status, extra }]
+function leaveSpot(st) {
+  var i = app.init || {}, drop = st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop;
+  if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
+  if (st.status === S.UNLOAD_END) {
+    if (twoPending(st)) return { at: st.drop, go: [{ to: st.drop2, status: S.OTW_DROP, why: "2nd drop ng trip" }] };
+    var er = st.emptyReturnTo || ((i.returnDepots || [])[0] || "");
+    return { at: drop, go: er ? [{ to: er, status: S.OTW_EMPTY, extra: { emptyReturnTo: er }, why: "Empty return ng trip" }] : [] };
+  }
+  if (st.status === S.DROPPED) {
+    var at = bareRun(st) ? st.drop : st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE" ? st.emptyReturnTo : st.drop, g = [];
+    var nx = $("adGo");      // the next trip the office gave is waiting on the Status tab
+    var nd = (app.dispatch || [])[0];
+    if (nx && nd && nd.pickup) g.push({ to: nd.pickup, start: true, why: "Susunod na byahe mula sa dispatch" });
+    g.push({ to: "Garahe", status: S.OTW_GARAGE, why: "Pauwi sa garahe" });
+    return { at: at, go: g };
+  }
+  return null;
+}
+function leaveCheck() {
+  var al = (app.init || {}).askLeave, st = app.st;
+  if (!al || !al.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var sp = leaveSpot(st);
+  if (!sp || !sp.at) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1);
+  if (LEAVE.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (LEAVE.key !== key) { LEAVE.key = key; LEAVE.from = here; return; }      // where the truck was when the work there ended (the first good fix)
+  if (navMeters(LEAVE.from, here) < (Number(al.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg") || NAV) return;      // never over a form or the map: the next fix asks
+  LEAVE.done[key] = 1;
+  leaveSheet(st, sp);
+}
+function leaveSheet(st, sp) {
+  var i = app.init || {}, seen = {};
+  sp.go.forEach(function(g) { seen[placeKey(g.to)] = 1; });
+  var others = [i.tala].concat(i.returnDepots || [], i.depots || [], i.ports || [], i.consignees || []).filter(function(v) { var k = placeKey(v); if (!v || seen[k]) return false; seen[k] = 1; return true; });
+  var el = openSheet('<h2>🚛 Umalis na kayo sa ' + esc(shortText(sp.at)) + '</h2><p class="sub">Saan kayo papunta? Malalaman agad ito ng dispatch.</p>' +
+    sp.go.map(function(g, n) { return '<button class="btn' + (n ? ' ghost' : '') + '" data-lv="' + n + '">📍 ' + esc(g.to) + '</button><p class="muted" style="margin:4px 0 12px">' + esc(g.why) + '</p>'; }).join("") +
+    '<label>Ibang lugar</label><input id="lvOther" list="lvList" placeholder="I-type o pumili ng lugar">' + datalist("lvList", others) +
+    '<button class="btn ghost" id="lvOtherGo">Papunta sa lugar na ito</button><button class="btn ghost" id="lvLater">Mamaya na</button>');
+  var go = function(g, other) {
+    var to = String(g.to || "").trim(); if (!to) { toast("I-type ang lugar.", true); return; }
+    closeSheet();
+    call("reportLeaving", app.token, { plate: app.plate, tripId: st.tripId || "", status: st.status, from: sp.at, to: to, expected: sp.go.map(function(x) { return x.to; }).join(" / "), other: !!other })
+      .then(function() { toast("✓ Naipaalam sa dispatch: papunta kayo sa " + to + "."); }).catch(function() { toast("Hindi naipaalam sa dispatch (walang signal?). Sabihan sila sa chat.", true); });
+    if (g.status) {
+      var k = (st.tripId || "") + "|" + g.status + "|" + (g.status === S.OTW_DROP && twoPending(st) ? 2 : st.dropNo || 1) + "|" + placeKey(to);
+      AUTONAV.done[k] = 1;      // the navigation is opened here, not again by itself
+      sendStatus(g.status, Object.assign({ notes: "Papunta sa: " + to + " (sagot sa tanong pag-alis sa " + sp.at + ")" }, g.extra || {}));
+    } else if (g.start && $("adGo")) $("adGo").click();
+    if (i.driverMap && !/^garahe$/i.test(to)) placeMapGet(to).then(function(m) { if (m && m.lat != null && !NAV && !document.querySelector("#sheetRoot .sheet")) navOpen(m); }).catch(function() {});
+  };
+  Array.prototype.forEach.call(el.querySelectorAll("[data-lv]"), function(b) { b.onclick = function() { go(sp.go[+b.getAttribute("data-lv")], false); }; });
+  el.querySelector("#lvOtherGo").onclick = function() { var v = el.querySelector("#lvOther").value; go({ to: v }, true); };
+  el.querySelector("#lvLater").onclick = closeSheet;
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+var NAV = null;
+function navMeters(a, b) {
+  var R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function navBearing(a, b) {
+  var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+  var x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+function navKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m"; }
+function navMins(s) { var m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + " oras " + (m % 60) + " min" : m + " min"; }
+function navNight() { var h = new Date().getHours(); return h >= 18 || h < 6; }
+// The words and the arrow of a turn (OSRM maneuver)
+function navTurn(st) {
+  var mv = st.maneuver || {}, md = mv.modifier || "", ty = mv.type || "", road = st.name || st.ref || "";
+  var verb = { "left": "Kumaliwa", "right": "Kumanan", "slight left": "Bahagyang kumaliwa", "slight right": "Bahagyang kumanan", "sharp left": "Kumaliwa nang matindi", "sharp right": "Kumanan nang matindi", "straight": "Dumiretso", "uturn": "Mag-U-turn" }[md] || "Dumiretso";
+  var ic = { "left": "⬅", "right": "➡", "slight left": "↖", "slight right": "↗", "sharp left": "⬅", "sharp right": "➡", "straight": "⬆", "uturn": "↩" }[md] || "⬆";
+  if (ty === "arrive") return { ic: "🏁", t: "Nandiyan na ang pupuntahan" };
+  if (ty === "roundabout" || ty === "rotary") return { ic: "🔄", t: "Sa rotonda, lumabas sa exit " + (mv.exit || 1) + (road ? " papuntang " + road : "") };
+  if (ty === "depart") return { ic: "⬆", t: "Umalis" + (road ? " sa " + road : "") };
+  if (ty === "fork") return { ic: ic, t: "Sa hati ng daan, " + verb.toLowerCase() + (road ? " sa " + road : "") };
+  if (ty === "merge") return { ic: ic, t: "Sumanib" + (road ? " sa " + road : "") };
+  if (ty === "end of road") return { ic: ic, t: "Sa dulo ng daan, " + verb.toLowerCase() + (road ? " sa " + road : "") };
+  if (ty === "continue" || ty === "new name") return { ic: ic, t: (md === "straight" || !md ? "Dumiretso" : verb) + (road ? " sa " + road : "") };
+  return { ic: ic, t: verb + (road ? " sa " + road : "") };
+}
+async function navOpen(m) {
+  closeSheet();
+  if (NAV) navClose();
+  var root = document.createElement("div"); root.className = "nav-root"; root.id = "navRoot";
+  root.innerHTML = '<div id="navMap"></div>' +
+    '<div class="nav-turn" id="navTurn"><i class="nt-ic" id="ntIc">⬆</i><div><b id="ntDist">—</b><span id="ntRoad">Kinukuha ang ruta…</span></div></div>' +
+    '<div class="nav-warn" id="navWarn" hidden></div>' +
+    '<div class="nav-btns"><button type="button" id="navFit" title="Ipakita ang buong ruta" aria-label="Ipakita ang buong ruta">🗺️</button></div>' +
+    '<div class="nav-arrive" id="navArrive" hidden><b>🏁 Nakarating na kayo!</b><span>Huwag kalimutang i-update ang inyong status.</span><button type="button" class="btn" id="navArriveOk">OK, isara ang mapa</button></div>' +
+    '<div class="nav-hud"><div class="nav-float"><div class="nav-speed"><b id="navSpd">0</b><small>km/h</small></div><button type="button" class="nav-recenter" id="navFollow" hidden>➤ Re-center</button></div>' +
+    '<div class="nav-row"><button type="button" class="nav-x" id="navX" aria-label="Isara ang mapa">✕</button><div class="nav-main"><b id="navLeft">—</b><span id="navEta">Hinahanap ang GPS…</span></div></div>' +
+    '<span class="nav-dest">📍 ' + esc(m.name) + '</span></div>';
+  document.body.appendChild(root);
+  document.body.classList.add("nav-on");
+  document.body.classList.toggle("nav-night", navNight());
+  var N = NAV = { m: m, root: root, dest: [m.lat, m.lon], follow: true, route: null, routeAt: 0, routeBusy: false, last: null, hd: 0, arrived: false, watch: null, lock: null, zoomed: false };
+  root.querySelector("#navX").onclick = navClose;
+  root.querySelector("#navArriveOk").onclick = navClose;
+  root.querySelector("#navFollow").onclick = function() { N.follow = true; this.hidden = true; if (N.last) N.map.setView(N.last, Math.max(N.map.getZoom(), 16)); };
+  root.querySelector("#navFit").onclick = function() { navFit(N); };
+  try { history.pushState({ nav: 1 }, ""); N.pushed = true; } catch (e) {}
+  try { if (navigator.wakeLock) N.lock = await navigator.wakeLock.request("screen"); } catch (e) {}      // the screen stays on while driving
+  if (!window.L && navigator.onLine) await loadLeaflet();
+  if (NAV !== N) return;
+  if (!window.L) { toast("Hindi ma-load ang mapa. Subukan ulit mamaya.", true); navClose(); return; }
+  N.map = L.map("navMap", { zoomControl: false }).setView(N.dest, 15);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(N.map);
+  N.destMk = L.marker(N.dest, { icon: L.divIcon({ className: "", html: '<div class="nav-pin">📍</div>', iconSize: [34, 34], iconAnchor: [17, 32] }), keyboard: false }).addTo(N.map);
+  N.map.on("dragstart", function() { N.follow = false; root.querySelector("#navFollow").hidden = false; });
+  if (gpsFresh(120000)) navFix(N, { lat: app.pos.lat, lon: app.pos.lon, acc: app.pos.acc, spd: null, hd: null, at: app.pos.at });
+  N.watch = navigator.geolocation.watchPosition(function(p) {
+    gpsGot(p);
+    navFix(N, { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0, spd: p.coords.speed, hd: p.coords.heading, at: Date.now() });
+  }, function(e) {
+    gpsBad(e);
+    if (NAV === N && !N.last) $("navEta").textContent = e && e.code === 1 ? "Naka-off ang location ng app. Buksan ito sa settings." : "Hindi makuha ang GPS…";
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function navClose() {
+  var N = NAV; if (!N) return;
+  NAV = null;
+  if (N.watch !== null) { try { navigator.geolocation.clearWatch(N.watch); } catch (e) {} }
+  try { if (N.lock) N.lock.release(); } catch (e) {}
+  try { if (N.map) N.map.remove(); } catch (e) {}
+  if (N.root.parentNode) N.root.parentNode.removeChild(N.root);
+  document.body.classList.remove("nav-on", "nav-night");
+  if (N.pushed && !N.popped) { try { history.back(); } catch (e) {} }
+}
+window.addEventListener("popstate", function() { if (NAV) { NAV.popped = true; navClose(); } });      // the phone's Back button closes the map
+document.addEventListener("visibilitychange", function() {
+  if (!NAV || document.hidden) return;
+  try { if (navigator.wakeLock && (!NAV.lock || NAV.lock.released)) navigator.wakeLock.request("screen").then(function(l) { if (NAV) NAV.lock = l; }).catch(function() {}); } catch (e) {}
+});
+// "Nakarating na kayo!": says the status was saved by itself when it was (within the last 2 minutes), else asks the driver to update it
+function navArriveShow(N) {
+  var c = N.root.querySelector("#navArrive"), a = ARR.last && Date.now() - ARR.last.at < 120000 ? ARR.last : null;
+  c.querySelector("span").textContent = a ? "Awtomatikong na-update ang status: " + a.status + "." : "Huwag kalimutang i-update ang inyong status.";
+  c.hidden = false;
+}
+function navFit(N) {
+  if (!N.map) return;
+  var pts = N.route ? N.route.pts : [N.dest].concat(N.last ? [N.last] : []);
+  N.follow = false; N.root.querySelector("#navFollow").hidden = false;
+  N.map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] });
+}
+function navFix(N, f) {
+  if (NAV !== N || !N.map) return;
+  var here = [f.lat, f.lon], prev = N.last, prevAt = N.lastAt;
+  var moved = prev ? navMeters(prev, here) : 0;
+  if (f.hd != null && isFinite(f.hd) && (f.spd || 0) > 1) { N.hd = f.hd; N.hdSet = true; }
+  else if (prev && moved > 8) { N.hd = navBearing(prev, here); N.hdSet = true; }
+  var spd = f.spd != null && isFinite(f.spd) ? f.spd : prev && f.at > prevAt ? moved / ((f.at - prevAt) / 1000) : 0;
+  if (!(spd >= 0) || spd > 45) spd = 0;
+  N.last = here; N.lastAt = f.at;
+  $("navSpd").textContent = Math.round(spd * 3.6);
+  var icon = L.divIcon({ className: "", html: '<div class="nav-truck"><svg viewBox="0 0 28 72" width="24" height="62" style="transform:rotate(' + Math.round(N.hd) + 'deg)" aria-label="Truck">' +
+    '<rect x="5" y="2" width="18" height="15" rx="4" fill="#111827" stroke="#fff" stroke-width="1.5"/><rect x="7" y="4" width="14" height="5" rx="1.5" fill="#93c5fd"/>' +
+    '<rect x="2" y="19" width="24" height="51" rx="2.5" fill="#d71920" stroke="#fff" stroke-width="1.5"/><path d="M6 25h16M6 31h16M6 37h16M6 43h16M6 49h16M6 55h16M6 61h16" stroke="#fecaca" stroke-width="1.3"/></svg></div>', iconSize: [64, 64], iconAnchor: [32, 32] });
+  if (!N.truck) N.truck = L.marker(here, { icon: icon, keyboard: false, zIndexOffset: 1000 }).addTo(N.map);
+  else { N.truck.setLatLng(here); N.truck.setIcon(icon); }
+  if (!N.zoomed) { N.zoomed = true; N.map.fitBounds(L.latLngBounds([here, N.dest]), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] }); setTimeout(function() { if (NAV === N && N.follow && N.last) N.map.setView(N.last, 16); }, 2500); }
+  else if (N.follow) N.map.setView(here, Math.max(N.map.getZoom(), 15), { animate: true });
+  var off = N.route ? navNearest(N.route, here) : null;
+  if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
+  navHud(N, here, off);
+  if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; navArriveShow(N); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
+}
+// The point of the road nearest to the truck → { i, d (metres off the road), along (metres from the start) }
+function navNearest(r, here) {
+  var best = { i: 0, d: Infinity, along: 0 };
+  for (var i = 0; i < r.pts.length; i++) { var d = navMeters(here, r.pts[i]); if (d < best.d) best = { i: i, d: d, along: r.cum[i] }; }
+  return best;
+}
+function navRoute(N, from) {
+  if (N.routeBusy || !navigator.onLine) { if (!N.route) navStraight(N, from); return; }
+  N.routeBusy = true; N.routeAt = Date.now();
+  var url = NAV_ROUTE_URL + from[1] + "," + from[0] + ";" + N.dest[1] + "," + N.dest[0] + "?overview=full&geometries=geojson&steps=true";
+  fetch(url).then(function(r) { return r.json(); }).then(function(j) {
+    var rt = j && j.routes && j.routes[0];
+    if (!rt || !rt.geometry) throw new Error("walang ruta");
+    var pts = rt.geometry.coordinates.map(function(c) { return [c[1], c[0]]; }), cum = [0];
+    for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + navMeters(pts[i - 1], pts[i]));
+    var steps = [];
+    (rt.legs || []).forEach(function(l) { (l.steps || []).forEach(function(s) { if (s.maneuver && s.maneuver.location) steps.push(s); }); });
+    steps.forEach(function(s) { var ll = [s.maneuver.location[1], s.maneuver.location[0]], b = Infinity; for (var i = 0; i < pts.length; i++) { var d = navMeters(ll, pts[i]); if (d < b) { b = d; s.at = cum[i]; } } });
+    if (NAV !== N) return;
+    N.route = { pts: pts, cum: cum, len: cum[cum.length - 1] || rt.distance, secs: rt.duration, steps: steps };
+    if (!N.hdSet && pts.length > 1) { var k = 1; while (k < pts.length - 1 && navMeters(pts[0], pts[k]) < 30) k++; N.hd = navBearing(pts[0], pts[k]); if (N.last) navFix(N, { lat: N.last[0], lon: N.last[1], acc: 0, spd: null, hd: null, at: N.lastAt }); }      // no heading yet: the arrow points along the road
+    if (N.line) { N.map.removeLayer(N.line); N.map.removeLayer(N.lineCase); }
+    N.lineCase = L.polyline(pts, { color: "#0b57d0", weight: 10, opacity: .9 }).addTo(N.map);
+    N.line = L.polyline(pts, { color: "#4c8df6", weight: 6, opacity: 1 }).addTo(N.map);
+    $("navWarn").hidden = true;
+    if (N.last) navHud(N, N.last, navNearest(N.route, N.last));
+  }).catch(function() {
+    if (NAV === N && !N.route) navStraight(N, from);
+  }).then(function() { N.routeBusy = false; });
+}
+function navStraight(N, from) {      // no road from the router (no signal or the router is busy): a dashed straight line until it answers
+  if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); N.lineCase = null; }
+  N.line = L.polyline([from, N.dest], { color: "#4c8df6", weight: 5, dashArray: "8 10" }).addTo(N.map);
+  N.lineCase = L.polyline([], {}).addTo(N.map);
+  var w = $("navWarn"); w.hidden = false; w.textContent = "🚧 Hindi pa makuha ang daan: tuwid na linya muna. Susubukan ulit.";
+}
+function navHud(N, here, off) {
+  var left, secs;
+  if (N.route && off) {
+    left = Math.max(0, N.route.len - off.along) + off.d;
+    secs = N.route.secs * (N.route.len ? left / N.route.len : 1) * NAV_TRUCK_SLOWER;
+    var next = null;
+    for (var i = 0; i < N.route.steps.length; i++) { var s = N.route.steps[i]; if (s.at > off.along + 15 && (s.maneuver.type !== "depart")) { next = s; break; } }
+    if (next) { var t = navTurn(next); $("ntIc").textContent = t.ic; $("ntDist").textContent = navKm(next.at - off.along); $("ntRoad").textContent = t.t; }
+    else { $("ntIc").textContent = "🏁"; $("ntDist").textContent = navKm(left); $("ntRoad").textContent = "Nandiyan na ang pupuntahan"; }
+  } else {
+    left = navMeters(here, N.dest) * 1.3; secs = left / (35 / 3.6);
+    $("ntIc").textContent = "⬆"; $("ntDist").textContent = navKm(navMeters(here, N.dest)); $("ntRoad").textContent = "Papunta sa " + N.m.name;
+  }
+  var eta = new Date(Date.now() + secs * 1000).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+  $("navLeft").textContent = navMins(secs);
+  $("navEta").textContent = navKm(left) + " · darating mga " + eta;
+}
+
+/* =================================================================== */
 /* Map + truck bans                                                     */
 /* =================================================================== */
 var map = null, me = null, leafletWait = null;
@@ -4674,6 +5087,7 @@ function loadLeaflet() {
   return leafletWait;
 }
 async function loadMap() {
+  renderTripPlaces();      // update 98
   if (!window.L && navigator.onLine) await loadLeaflet();
   if (window.L && !map) {
     map = L.map("map").setView([14.6, 120.97], 11);

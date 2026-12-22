@@ -1918,6 +1918,19 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // the sound switch is kept in the browser
     await p.click('#bellBtn'); await p.check('#bellSound');
     ok(await p.evaluate(()=>store.get('2c_bell_sound')==='1'), 'Sound can be turned on; the choice stays in this browser'); await p.uncheck('#bellSound'); await p.click('#bellClose');
+    // update 98: a truck left a place and the driver said where it goes: a pop-up for dispatch
+    await p.evaluate(()=>{ const pl='NBB 5678'; reportLeaving(__tok[pl],{ plate:pl, tripId:'T1', status:'Container Out', from:'MICT', to:'ABC DEPOT', expected:'IAN TAN WAREHOUSE', other:true }); });
+    await p.waitForTimeout(30);
+    await p.evaluate(()=>{ const pl='NBB 5678'; reportLeaving(__tok[pl],{ plate:pl, tripId:'T2', status:'Unloading End', from:'IAN TAN WAREHOUSE', to:'TALA CONTAINER YARD', expected:'TALA CONTAINER YARD', other:false }); });
+    await p.click('#refreshBtn'); await p.waitForFunction(()=>document.querySelectorAll('#leavePops .leave-pop').length===2, null, { timeout:8000 });
+    const lp = await p.$$eval('#leavePops .leave-pop', xs=>xs.map(x=>(x.classList.contains('warn')?'WARN ':'')+x.textContent.replace(/\s+/g,' ')));
+    ok(/^PEDRO SANTOS · NBB 5678 ?Left IAN TAN WAREHOUSE: going to TALA CONTAINER YARD/.test(lp[0].replace(/^🚛 ?/,'')) && /^WARN ⚠️ ?PEDRO SANTOS · NBB 5678 ?Left MICT: going to ABC DEPOT · NOT the next place of the trip \(IAN TAN WAREHOUSE\)/.test(lp[1]),
+       'update 98: when a driver says where the truck goes after leaving a place, dispatch gets a pop-up on the board (newest on top), marked when it is not the next place of the trip: ' + lp.map(x=>x.slice(0,90)).join(' ; '));
+    await quiet(); await p.screenshot({path:'shots/b241-leave-popup.png'});
+    await p.click('#leavePops .leave-pop >> nth=1 >> [data-lp="ok"]'); await p.click('#leavePops .leave-pop >> nth=0 >> [data-lp="map"]'); await p.waitForTimeout(400);
+    ok(!(await p.$('#leavePops .leave-pop')) && await p.$eval('#nav button.on', b=>b.getAttribute('data-go'))==='map', 'OK closes a card; Live map closes it and opens the Live map on that tractor');
+    await p.click('#refreshBtn'); await p.waitForTimeout(800);
+    ok(!(await p.$('#leavePops .leave-pop')), 'a card that was closed does not come back at the next refresh');
     // who sees what
     await relog('planner1','test-pass-2'); await p.click('#bellBtn'); await p.waitForSelector('#bellPanel:not([hidden])');
     const plChips = (await p.$$eval('#bellChips button', bs=>bs.map(b=>b.textContent.replace(/ \d+$/,'')))).join(' | '), plAll = await items();
