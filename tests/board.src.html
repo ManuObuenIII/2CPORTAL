@@ -1003,6 +1003,7 @@
     .ml-bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 8px; }
     .ml-bar input[type=search] { width:220px; max-width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:13px; }
     .ml-pend { font-size:12.5px; font-weight:700; color:#92400e; background:#fef3c7; border-radius:999px; padding:4px 10px; }
+    .ml-wrap.wait { opacity:.55; pointer-events:none; }
     .ml-wrap { overflow:auto; max-height:calc(100vh - 250px); min-height:200px; border:1px solid var(--line); border-radius:12px; background:#fff; outline:none; }
     table.ml-grid { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; table-layout:fixed; font-size:13px; }
     table.ml-grid th, table.ml-grid td { padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
@@ -2196,7 +2197,7 @@ function callNet(fn, args) {
   var chipEnd = function(ok) { clearTimeout(chipT); if (chip) { chip = false; saveChip(-1, ok); } };
   return new Promise(function(resolve, reject) {
     var t0 = Date.now();
-    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0); resolve(v); })
+    var r = google.script.run.withSuccessHandler(function(v) { end(); chipEnd(true); pbSlow(fn, Date.now() - t0, v); resolve(v); })
       .withFailureHandler(function(e) { end(); chipEnd(false); var err = e && e.message ? e : new Error(String(e)); pbFail(fn, err, Date.now() - t0); reject(err); });
     r[fn].apply(r, args);
   });
@@ -2339,7 +2340,13 @@ function pbFail(fn, err, ms) {
     err.__pb = true; pbAdd("ERROR", fn, m, "", ms);
   } catch (e) {}
 }
-function pbSlow(fn, ms) { if (ms >= PB.slow && fn !== "logProblem") pbAdd("SLOW", fn, "took " + Math.round(ms / 1000) + " s", "", ms); }
+// v: the answer. boardData says how long the server worked and on what (update 106); the rest of the wait was before or after it
+function pbSlow(fn, ms, v) {
+  if (ms < PB.slow || fn === "logProblem") return;
+  var det = "", s = v && v.srv;
+  try { if (s) det = "server " + (s.ms / 1000).toFixed(1) + " s" + (s.ready ? " (kept answer)" : "") + Object.keys(s.parts || {}).map(function(k) { return " · " + k + " " + (s.parts[k] / 1000).toFixed(1); }).join(""); } catch (e) {}
+  pbAdd("SLOW", fn, "took " + Math.round(ms / 1000) + " s", det, ms);
+}
 window.addEventListener("error", function(ev) {
   pbAdd("PAGE", "", ev.message || "Script error", (ev.filename ? String(ev.filename).split("/").pop().slice(0, 60) + ":" : "") + (ev.lineno || 0) + ":" + (ev.colno || 0) + (ev.error && ev.error.stack ? " " + ev.error.stack : ""));
 });
@@ -2557,7 +2564,7 @@ $("logoutBtn").onclick = function() {
   store.del("2c_office_token"); B.token = ""; B.data = null; B.chatWith = ""; B.chatT = null; B.week = 0;
   ["flCards", "flPills", "mapStatus", "wdList", "prWait", "prList", "prTiles", "liveTable", "alertList", "dispatchList", "podList", "reportList", "sosList", "maintList", "caList", "threadList", "chatBox", "wkDrivers", "wkTractors", "talaList",
    "pyList", "pyTiles", "pyQuiet", "fuList", "fuTiles", "wtCons", "wtPick", "wtList", "wtTiles", "ckList", "printArea", "lgList", "planList", "dqList"].forEach(function(id) { $(id).innerHTML = ""; });
-  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = ""; ML.data = null; ML.pend = {}; ML.k = "";
+  toggleChat(false); closeModal(); LG.data = null; $("lgLabel").textContent = ""; mlForget();
   ["who", "drWho", "pyLabel", "fuLabel", "wtLabel", "ckLabel", "wkLabel", "prLabel", "prPer", "prNote", "flCount", "plRule", "plCount", "dqRule", "dqCount"].forEach(function(id) { $(id).textContent = ""; });
   TP.data = null; TP.dupOnly = false; TP.shown = 120; $("tpSearch").value = ""; $("tpRange").value = "30"; $("tpCustom").hidden = true; $("tpTiles").innerHTML = ""; $("tpCount").textContent = $("tpActive").textContent = "";
   AN.data = null; AN.ops = null; AN.p = "week"; anPresetButtons(); $("anCustom").hidden = true; $("anViberCard").hidden = true; $("opsPreview").hidden = true; $("opsPreview").textContent = "";
@@ -2603,7 +2610,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 104;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 106;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2694,7 +2701,7 @@ var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000,
     boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
     boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts", boardPreadvice: "preadv", boardHours: "hours", boardUpkeep: "upkeep" },
   // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
-  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel|boardHours|boardUpkeep)$/ };
+  pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMlProposals|boardMlAddrRate|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel|boardHours|boardUpkeep)$/ };
 function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
 function keepTok() { return String(B.token || "").slice(-12); }
 function keepKey(fn, args) { var a = args.slice(); if (a[0] === B.token) a.shift(); return KEEP.pre + fn + ":" + JSON.stringify(a); }
@@ -2766,13 +2773,32 @@ async function load(manual, bg) {
       render();
     });
     bookLockPaint(B.data.bookLock);      // update 100: a booker with containers to book
+    LV.readAt = Date.now(); incomingTick(B.data.incomingDue);
     if (manual) toast("Updated.");
   } catch (e) { if (KEEP.kept) keptChip(false); if (B.data) fail(e); else { loading = loadAgain = false; throw e; } }
   loading = false;
   if (loadAgain) { var again = loadBg; loadAgain = false; loadBg = true; await load(false, again); }
 }
-setInterval(function() { if (B.token && B.data && !document.hidden) load(false, true); }, 60000);
-document.addEventListener("visibilitychange", function() { if (!document.hidden && B.token && B.data) { load(false, true); liveTick(); } });
+/* update 106: the refresh of every minute. A reading that took longer than a minute was followed at once by a second one, because the minute came
+   round while it was under way: a reading under way is enough. And while the live refresh works (it asks every few seconds whether anything changed),
+   the safety net comes every LIVE_NET_MS, not every minute. */
+var LIVE_NET_MS = 180000;
+setInterval(function() {
+  if (!B.token || !B.data || document.hidden || loading) return;
+  if (LV.marks && !LV.off && Date.now() - (LV.readAt || 0) < LIVE_NET_MS - 5000) return;
+  load(false, true);
+}, 60000);
+document.addEventListener("visibilitychange", function() { if (!document.hidden && B.token && B.data) { if (!loading) load(false, true); liveTick(); } });
+// The Incoming sheet is due for a reading: asked on the side, nothing waits for it. What it changed comes with the live refresh.
+var INC_BUSY = 0;
+function incomingTick(due) {
+  if (!due || !B.token || Date.now() - INC_BUSY < 240000) return;
+  INC_BUSY = Date.now();
+  google.script.run.withSuccessHandler(function(r) {
+    INC_BUSY = 0;
+    if (r && r.changed && (!LV.marks || LV.off) && B.token) load(false, true);
+  }).withFailureHandler(function() { INC_BUSY = Date.now() - 180000; }).boardIncomingTick(B.token);      // after a failure: a minute later at the earliest
+}
 
 /* ---------- live refresh ----------
    The server keeps a mark of the last change (who made it, when). The board asks for the marks every few seconds: a question that reads
@@ -2804,7 +2830,8 @@ function liveSeen(m) {
   if (!LV.marks) return;
   for (k in m) if (m[k] !== LV.marks[k]) changed += k;
   if (changed) {
-    LV.marks = m; LV.hits++; LV.want = true; keepStale();
+    LV.marks = m; LV.hits++; keepStale();
+    if (B.tab !== "mlist" || /[osx]/.test(changed)) LV.want = true;      // update 105: a driver's tap or a chat message changes nothing on the Masterlist
     load(false, true);
     if (B.chatOpen && B.chatT && changed.indexOf("c") > -1) openThread(B.chatT.driver, B.chatT.room);
   }
@@ -2814,7 +2841,7 @@ function liveSeen(m) {
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
   rates: function() { loadRates("live"); }, chassis: function() { if (!CS.busy) loadChassis(true); loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }, preadv: function() { loadPreadv(true); }, mlist: function() { if (!mlPendN() && !ML.edit && !mlCvDirty()) loadMlist(ML.k, true); }
+  confirm: function() { loadConfirm(true); }, preadv: function() { loadPreadv(true); }, mlist: function() { if (!mlTyping() && !ML.q) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -5023,7 +5050,8 @@ async function loadLog() {
    MANU (after the first try that looked like Excel): "i dont mean it to look exactly like excel". So it is a table like the board's others: the title
    rows of the sheet are its heading, a click on a cell opens it for typing, Enter goes down, Tab goes right, the arrows move. A block copied from a
    spreadsheet can still be pasted. What is changed stays yellow until Save (Ctrl+S). 🗑 at the end of a row deletes it (asked first). */
-var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false, view: "cv", cv: { b: null, r: 0, nb: false, nc: false } };
+var ML = { data: null, k: "", pend: {}, clash: {}, sel: { r: 0, c: 0 }, rsel: 0, edit: false, extra: 0, find: "", td: {}, busy: false, view: "cv", cv: { b: null, r: 0, nb: false, nc: false },
+  store: {}, at: {}, loads: 0, q: 0, chain: Promise.resolve(), savedAt: 0, sent: {}, truth: {}, back: {}, props: {}, rest: false };
 function mlPendN() { return Object.keys(ML.pend).length; }
 function mlCan() { return !!(ML.data && ML.data.can && ML.data.can.edit && !(ML.data.tab && ML.data.tab.ro)); }
 function mlTab() { return ML.data && ML.data.tab ? ML.data.tab : null; }
@@ -5040,15 +5068,78 @@ function mlAsk(text, yes) {
     m.querySelector("#mlYes").onclick = function() { closeModal(); done(true); };
   });
 }
-async function loadMlist(k, live) {
-  if (ML.busy) return;
-  ML.busy = true;
-  if (!live && !ML.data) $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">Loading…</div>';
+/* update 105 (MANU: "masterlists respond so long"). Every opening of the Masterlist and of each sub tab waited for the sheet, a tap on a sub tab while
+   something was being read was ignored, and a save closed the screen until it was done. Now:
+     - each sub tab is kept (ML.store, and on this computer like the other screens, update 95): it shows at the first tap and the sheet is read behind it;
+     - after the first reading the other sub tabs are asked for in one background request;
+     - a Save shows at once and waits in a line (mlQueue); the answer of the server takes its place. A cell somebody changed first is still not overwritten
+       (the server compares), and what is refused is given back to its fields (ML.back).
+   KEEP_SCREENS = false: nothing is kept. FAST_FORMS = false: a save waits for the answer, as before. */
+function mlForget() { ML.data = null; ML.pend = {}; ML.k = ""; ML.store = {}; ML.at = {}; ML.sent = {}; ML.truth = {}; ML.back = {}; ML.props = {}; ML.rest = false; ML.token = ""; }
+function mlTruth(k, rows) { ML.truth[k] = rows.map(function(r) { return r.slice(); }); }      // what the sheet showed last: a copy, because a save changes the shown rows at once
+function mlTyping() { return !!(mlPendN() || ML.edit || mlCvDirty()); }
+function mlFast() { var o = B.data && B.data.options; return !!(o && o.fastForms !== false); }
+function mlKey(k) { return KEEP.pre + "boardMasterlist:" + JSON.stringify([k || ""]); }
+function mlKept(k) {
+  if (!keepOn()) return null;
+  if (!k) { var l = keepRead(mlKey("")); k = l && l.v ? l.v.last : ""; }
+  if (!k) return null;
+  if (ML.store[k]) return ML.store[k];
+  var e = keepRead(mlKey(k));
+  return e && e.v && e.v.tab ? (ML.store[k] = e.v) : null;
+}
+function mlKeep(d, opened) {
+  if (!d || !d.tab || !keepOn()) return;
+  var v = Object.assign({}, d); v.message = "";
+  ML.store[d.tab.k] = v; ML.at[d.tab.k] = Date.now();
+  setTimeout(function() { if (!B.token || ML.store[v.tab.k] !== v) return; keepWrite(mlKey(v.tab.k), v); if (opened) keepWrite(mlKey(""), { last: v.tab.k }); }, 0);
+}
+function mlSame(a, b) { var f = function(d) { var v = Object.assign({}, d); delete v.message; return JSON.stringify(v); }; try { return f(a) === f(b); } catch (e) { return false; } }
+async function loadMlist(k, live, fresh) {
+  if (ML.token !== B.token) { mlForget(); ML.token = B.token; }
+  var tok = B.token, want = k || ML.k || "", kept = live ? null : mlKept(want);
+  if (kept) {
+    want = kept.tab.k;
+    if (!ML.data || !ML.data.tab || ML.k !== want) mlGot(kept);
+    if (!fresh && Date.now() - (ML.at[want] || 0) < 15000) return;      // read moments ago
+  } else if (!live && (!ML.data || (want && ML.k !== want))) {      // the tap shows at once: the sub tab is marked and says that it is being read
+    if (ML.data) { ML.data = Object.assign({}, ML.data, { tab: null, cv: null }); ML.k = want; ML.pend = {}; mlRender(); }
+    else $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">Loading…</div>';
+  }
+  var t0 = Date.now(); ML.loads++; ML.busy = true;
+  if (kept || fresh) keptChip(true);
   try {
-    var d = await call("boardMasterlist", B.token, k || ML.k || "");
-    mlGot(d, live);
-  } catch (e) { if (!live) { $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + esc(e.message || e) + '</div>'; fail(e); } }
-  ML.busy = false;
+    var d = await (fresh ? call("boardMasterlist", tok, want, { fresh: true }) : call("boardMasterlist", tok, want));
+    if (B.token === tok) mlArrive(d, t0, live || !!kept, !want);
+  } catch (e) {
+    if (B.token === tok && !live) { if (!mlTab() && (!want || ML.k === want)) $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + esc(e.message || e) + '</div>'; fail(e); }
+  }
+  ML.loads--; ML.busy = ML.loads > 0 || !!ML.saving;
+  if (!ML.loads) keptChip(false);
+  if (B.token === tok && !live && !ML.rest && mlTab() && keepOn()) mlRest(tok);
+}
+// An answer of the server for one sub tab. t0 = when it was asked: one asked before a save is older than what the screen shows, and is left out
+function mlArrive(d, t0, quiet, first) {
+  if (!d) return;
+  if (!d.tab) { if (!ML.data || !ML.data.tab) mlGot(d); return; }
+  if (ML.q || t0 <= ML.savedAt) { if (!ML.q) loadMlist(ML.k, true); return; }
+  mlKeep(d, true); mlTruth(d.tab.k, d.tab.rows);
+  if (!first && ML.data && ML.k && ML.k !== d.tab.k && (d.tabs || []).some(function(t) { return t.k === ML.k; })) return;      // another sub tab was opened meanwhile
+  if (quiet && ML.data && ML.data.tab && mlSame(ML.data, d)) return;
+  if (ML.data && ML.data.tab && mlTyping()) { ML.data = d; return; }      // what is being typed stays; it is painted at the next step
+  mlGot(d, quiet);
+}
+// The other sub tabs, asked for in one request in the background, once per opening of the board
+async function mlRest(tok) {
+  ML.rest = true;
+  var need = (ML.data.tabs || []).some(function(t) { return t.k !== ML.k && !ML.at[t.k]; }), t0 = Date.now();
+  if (!need) return;
+  try {
+    var r = await call("boardMasterlist", tok, ML.k, { rest: true });
+    if (B.token !== tok || !r || !r.rest || ML.q || t0 <= ML.savedAt) return;
+    Object.keys(r.rest).forEach(function(k) { if (!(ML.at[k] > t0)) { mlKeep(r.rest[k]); mlTruth(k, r.rest[k].tab.rows); } });
+    if (ML.data && !ML.data.tab && r.rest[ML.k]) mlGot(r.rest[ML.k]);
+  } catch (e) {}      // each sub tab is read when it is opened
 }
 function mlGot(d, keep) {
   var same = ML.data && ML.data.tab && d.tab && ML.data.tab.k === d.tab.k;
@@ -5058,6 +5149,79 @@ function mlGot(d, keep) {
   if (!keep) ML.extra = 0;
   if (d.message) toast(d.message);
   mlRender();
+}
+/* ---- saves in a line ---- */
+function mlQueue(job) {
+  ML.q++; ML.savedAt = Date.now();
+  var p = ML.chain.then(job), done = function() { ML.q--; ML.savedAt = Date.now(); };
+  ML.chain = p.then(done, done);
+  return p;
+}
+// Writes the cells into what the board shows (the sub tab, or the Broker tab behind the brokers); back = true puts the old values back where nothing newer was typed
+function mlApply(k, edits, back) {
+  var put = function(row, x) { while (row.length < x.c) row.push(""); if (back) { if (String(row[x.c - 1]) === String(x.v)) row[x.c - 1] = x.old; } else row[x.c - 1] = x.v; };
+  var seen = [];
+  [ML.data, ML.store[k], ML.store[mlTabsClientK()]].forEach(function(d) {
+    if (!d || seen.indexOf(d.tab) > -1) return; seen.push(d.tab);
+    if (d.tab && d.tab.k === k) edits.forEach(function(x) { while (d.tab.rows.length < x.r) d.tab.rows.push([]); put(d.tab.rows[x.r - 1], x); d.tab.lastRow = Math.max(d.tab.lastRow, x.r); });
+    var bt = d.cv && d.cv.broker; if (!bt || bt.k !== k) return;
+    edits.forEach(function(x) {
+      var row = bt.rows.filter(function(y) { return y.r === x.r; })[0];
+      if (!row) { row = { r: x.r, v: bt.head.map(function() { return ""; }) }; bt.rows.push(row); bt.lastRow = Math.max(bt.lastRow, x.r); }
+      var was = String(row.v[bt.cols.code - 1] || "").trim().toUpperCase();
+      put(row.v, x);
+      var g = function(c) { return c ? String(row.v[c - 1] || "").trim() : ""; }, code = g(bt.cols.code).toUpperCase(), b = (d.cv.brokers || []).filter(function(y) { return y.code === was; })[0];
+      if (!b && code) { b = { code: code }; d.cv.brokers.push(b); }
+      if (b) { b.code = code; b.name = g(bt.cols.name); b.status = g(bt.cols.status); }
+    });
+    if (back) { bt.rows = bt.rows.filter(function(y) { return y.v.some(function(v) { return String(v || "").trim(); }); }); d.cv.brokers = d.cv.brokers.filter(function(y) { return y.code; }); }
+  });
+}
+function mlTabsClientK() { for (var k in ML.store) if (ML.store[k].cv) return k; return ML.data && ML.data.cv && ML.data.tab ? ML.data.tab.k : ""; }
+// The changed cells of the sub tab k: shown at once, saved behind it. what = how the message names it
+function mlSaveCells(k, edits, what) {
+  var tok = B.token, id = function(x) { return k + ":" + x.r + ":" + x.c; };
+  mlApply(k, edits);
+  mlQueue(async function() {
+    var send = edits.map(function(x) {      // a cell saved a moment ago: the sheet may show it in its own format (1500 → 1,500.00), which is the value to compare with
+      var row = ML.truth[k] && ML.truth[k][x.r - 1], now = row && row[x.c - 1] != null ? String(row[x.c - 1]) : "";
+      return { r: x.r, c: x.c, v: x.v, old: ML.sent[id(x)] === x.old ? now : x.old }; });
+    var d = await call("boardMasterlistSave", tok, { k: k, edits: send });
+    if (B.token !== tok) return;
+    edits.forEach(function(x) { ML.sent[id(x)] = x.v; });
+    mlTruth(k, d.tab.rows);
+    var bad = (d.clash || []).length + (d.skip || []).length;
+    if (bad) toast(what + ": " + d.message, true);
+    if (ML.q > 1) return;      // another save waits behind this one: its answer has both
+    mlKeep(d);
+    if (ML.k !== k) { if (ML.data && ML.data.cv && ML.data.cv.broker && ML.data.cv.broker.k === k) setTimeout(function() { loadMlist(ML.k, true); }, 0); return; }
+    if (bad && !mlCvMode()) { ML.clash = {}; (d.clash || []).forEach(function(x) { ML.clash[x.r + ":" + x.c] = x.now; }); }
+    if (mlTyping()) { ML.data = d; return; }
+    if (mlSame(ML.data, d)) return;
+    d.message = ""; mlGot(d, true);
+  }).catch(function(e) {
+    if (B.token !== tok) return;
+    mlApply(k, edits, true);
+    var b = ML.back[k] || (ML.back[k] = {}); edits.forEach(function(x) { b[x.r + ":" + x.c] = { r: x.r, c: x.c, v: x.v, old: x.old }; });
+    e = new Error("Not saved: " + what + ". " + (e.message || e) + " What was typed is given back there; press Save again."); fail(e);
+    if (B.tab === "mlist" && !mlTyping()) mlRender();
+  });
+}
+// What a refused save gives back: to the cells of the table …
+function mlBackTable() {
+  var b = ML.back[ML.k]; if (!b || !mlTab() || mlCvMode() || !mlCan()) return;
+  delete ML.back[ML.k];
+  Object.keys(b).forEach(function(x) { if (!ML.pend[x]) mlSet(b[x].r, b[x].c, b[x].v); ML.extra = Math.max(ML.extra, b[x].r - mlTab().rows.length); });
+}
+// … or to the fields of a form (r = its row; isNew = the form of a new one, whose row is not in the tab)
+function mlBackForm(formId, k, r, isNew, rows) {
+  var b = ML.back[k], f = $(formId); if (!b || !f) return;
+  Object.keys(b).forEach(function(x) {
+    var e = b[x], i = f.querySelector('[data-c="' + e.c + '"]');
+    if (isNew ? rows.indexOf(e.r) > -1 : e.r !== r) return;
+    if (i) { var kd = i.getAttribute("data-kind"); i.value = kd ? mlKindIn(kd, e.v) : e.v; i.closest(".mlc-form > div").classList.add("chg"); }
+    delete b[x];
+  });
 }
 function mlTabs() {
   var d = ML.data || {};
@@ -5080,7 +5244,7 @@ function mlBar() {
 }
 function mlRender() {
   var d = ML.data;
-  mlTabs(); mlBar();
+  mlTabs(); mlBackTable(); mlBar();
   if (mlCvMode()) { mlCvRender(); return; }
   if (!d || d.empty || !d.tab) {
     $("mlWrap").innerHTML = '<div class="empty" style="padding:20px">' + (d && d.empty ? "The Masterlist is not imported yet. An Admin can open this screen to import it from the Google Sheet." : "Loading…") + '</div>';
@@ -5195,18 +5359,21 @@ function mlPaste(text) {
 }
 async function mlSave() {
   var edits = Object.keys(ML.pend).map(function(k) { return ML.pend[k]; });
-  if (!edits.length || ML.busy) return;
-  ML.busy = true; $("mlSave").disabled = true;
+  if (!edits.length || ML.saving) return;
+  if (mlFast() && !mlTab().cut) { ML.pend = {}; ML.clash = {}; ML.extra = 0; mlSaveCells(ML.k, edits, mlTab().name); mlRender(); return; }
+  ML.busy = ML.saving = true; $("mlSave").disabled = true;
   try {
-    var d = await call("boardMasterlistSave", B.token, { k: ML.k, edits: edits });
+    var d = await mlQueue(function() { return call("boardMasterlistSave", B.token, { k: ML.k, edits: edits }); });
+    mlKeep(d); mlTruth(d.tab.k, d.tab.rows);
     ML.pend = {}; ML.clash = {};
     (d.clash || []).forEach(function(x) { ML.clash[x.r + ":" + x.c] = x.now; });
     ML.extra = 0;
     mlGot(d, true);
   } catch (e) { fail(e); mlBar(); }
-  ML.busy = false;
+  ML.saving = false; ML.busy = ML.loads > 0;
 }
-function mlRowSig(r) { var t = mlTab(), row = (t && t.rows[r - 1]) || []; return row.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001"); }
+// k given: the row as the sheet showed it last (a number just typed is shown there in its own format)
+function mlRowSig(r, k) { var t = mlTab(), row = (k && ML.truth[k] && ML.truth[k][r - 1]) || (t && t.rows[r - 1]) || []; return row.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001"); }
 async function mlRows(op) {
   var t = mlTab(); if (!t) return;
   if (mlPendN()) { toast("Save or discard the changes first.", true); return; }
@@ -5216,13 +5383,22 @@ async function mlRows(op) {
     var preview = t.rows[r - 1].filter(function(x) { return String(x).trim(); }).slice(0, 3).join(" · ");
     if (!(await mlAsk("Delete row " + r + (preview ? " (" + preview + ")" : "") + " of " + t.name + "? It is taken out of the system's database.", "Delete row"))) return;
   } else if (r < Math.max(1, t.top) || r > t.rows.length) { toast("Select a row under the titles first.", true); return; }
+  if (ML.saving) return;
+  ML.busy = ML.saving = true; $("mlWrap").classList.add("wait"); keptChip(true);      // the rows under it move: the table waits for the sheet
+  var k = ML.k;
   try {
-    var d = await call("boardMasterlistRows", B.token, op === "delete" ? { k: ML.k, op: "delete", rows: [{ r: r, sig: mlRowSig(r) }] } : { k: ML.k, op: "insert", after: r });
+    var d = await mlQueue(function() { return call("boardMasterlistRows", B.token, op === "delete" ? { k: k, op: "delete", rows: [{ r: r, sig: mlRowSig(r, k) }] } : { k: k, op: "insert", after: r }); });
+    mlMoved(d);
+    if (ML.k !== k) { ML.saving = false; mlFree(); return; }
     ML.rsel = op === "insert" ? r + 1 : 0;
     if (op === "insert") ML.sel = { r: r + 1, c: 1 };
     mlGot(d, true);
   } catch (e) { fail(e); loadMlist(ML.k, true); }
+  ML.saving = false; mlFree();
 }
+function mlFree() { ML.busy = ML.loads > 0; $("mlWrap").classList.remove("wait"); if (!ML.loads) keptChip(false); }
+// rows were added or taken off: what is remembered by row number of that sub tab goes
+function mlMoved(d) { var k = d.tab.k; mlKeep(d); mlTruth(k, d.tab.rows); Object.keys(ML.sent).forEach(function(x) { if (x.indexOf(k + ":") === 0) delete ML.sent[x]; }); }
 $("mlTabs").onclick = async function(e) {
   var b = e.target.closest ? e.target.closest("button[data-mlk]") : null; if (!b || b.getAttribute("data-mlk") === ML.k) return;
   if (mlCvDirty() && !(await mlAsk("The changes typed on this client or broker are not saved. Leave them?", "Leave without saving"))) return;
@@ -5261,13 +5437,13 @@ $("mlFind").oninput = function() { ML.find = $("mlFind").value.trim(); if (mlCvM
 $("mlAdd").onclick = function() { var t = mlTab(); if (!t) return; ML.extra++; mlRender(); mlSelect(t.rows.length + ML.extra, 1); $("mlWrap").focus({ preventScroll: true }); };
 $("mlSave").onclick = mlSave;
 $("mlUndo").onclick = async function() { if (await mlAsk("Discard the " + mlPendN() + " change" + (mlPendN() === 1 ? "" : "s") + " not saved?", "Discard")) { ML.pend = {}; ML.extra = 0; mlRender(); } };
-$("mlRefresh").onclick = async function() { if (mlCvDirty() && !(await mlAsk("Refresh and leave the changes typed on this form?", "Refresh"))) return; if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; loadMlist(ML.k); };
+$("mlRefresh").onclick = async function() { if (mlCvDirty() && !(await mlAsk("Refresh and leave the changes typed on this form?", "Refresh"))) return; if (mlPendN() && !(await mlAsk("Refresh and leave the changes not saved?", "Refresh"))) return; ML.pend = {}; if (mlTab()) mlRender(); loadMlist(ML.k, false, true); };
 $("mlImp").onclick = async function() {
   var t = mlTab(); if (!t) return;
   if (!(await mlAsk("Copy " + t.name + " again from the Google Sheet? What was changed here on the board in this tab is replaced by the sheet.", "Import again"))) return;
   try { ML.pend = {}; mlGot(await call("boardMasterlistImport", B.token, ML.k), false); } catch (e) { fail(e); }
 };
-window.addEventListener("beforeunload", function(e) { if (mlPendN() || mlCvDirty()) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", function(e) { if (mlPendN() || mlCvDirty() || ML.q) { e.preventDefault(); e.returnValue = ""; } });
 /* ---------- December 20: the Client tab by broker (MANU: "a list of brokers first then when clicked will show a list of the clients of the broker, then show
    details of the client which can be edited, as clients can have multiple addresses, additional addressed added by client should also go to this
    masterlist"; "brokers and its details can also be added on this masterlist"; "on client details add email addresses").
@@ -5350,6 +5526,7 @@ function mlCvClientRows() {
 function mlCvBroker() {
   var box = $("mlcBody"), can = mlCan(), b = ML.cv.b, br = b ? mlCvBrokerRow(b) : null;
   var h = '';
+  setTimeout(function() { if (br && $("mlcBF")) mlBackForm("mlcBF", ML.data.cv.broker.k, br.r); }, 0);
   if (br) h += mlCvFormHtml("mlcBF", ML.data.cv.broker.head, br.v, can, {}) + (can ? '<div class="mlc-acts"><button type="button" class="btn sm" data-mlgo="savebroker">Save broker</button>' +
     (mlCvClients().some(function(c) { return c.broker === b; }) ? '' : '<button type="button" class="btn sm plain" data-mlgo="delbroker">Delete broker</button>') + '</div>' : '');
   else if (b) h += '<p class="muted" style="margin:0 0 8px">' + esc(b) + ' is not in the Broker tab.' + (can && ML.data.cv.broker ? ' <button type="button" class="btn sm plain" data-mlgo="newbroker" data-code="' + esc(b) + '">Add it as a broker</button>' : '') + '</p>';
@@ -5418,6 +5595,7 @@ function mlCvBrokerForm() {
     '<p class="muted" style="margin:4px 0 0">Then add its clients from its page.</p>';
   var pre = {}; if (bt.cols.code && ML.cv.code) pre[bt.cols.code] = ML.cv.code; if (bt.cols.status) pre[bt.cols.status] = "Active";
   Object.keys(pre).forEach(function(c) { var x = $("mlcBF").querySelector('[data-c="' + c + '"]'); if (x) { x.value = pre[c]; x.parentNode.classList.add("chg"); } });
+  mlBackForm("mlcBF", bt.k, 0, true, bt.rows.map(function(x) { return x.r; }));
   var f = $("mlcBF").querySelector('[data-c="' + (bt.cols.code || 1) + '"]'); if (f && !f.value) f.focus();
 }
 function mlCvClientForm() {
@@ -5433,6 +5611,7 @@ function mlCvClientForm() {
   h += mlCvFormHtml("mlcCF", head, c ? c.row : vals.map(function() { return ""; }), can, { email: cv.cols.email, addr: cv.cols.addr, typed: true, skip: cv.money ? (cv.moneyCols || []) : null });
   box.innerHTML = h;
   if (!c) Array.prototype.forEach.call($("mlcCF").querySelectorAll("[data-c]"), function(x) { var v = vals[Number(x.getAttribute("data-c")) - 1]; if (v) { x.value = v; x.parentNode.classList.add("chg"); } });
+  mlBackForm("mlcCF", ML.k, c ? c.r : 0, !c, mlCvClients().map(function(x) { return x.r; }));
   if (!c) return;
   // the emails, each with its 2C Shipper log-in
   var em = '<div class="mlc-sec"><div class="mlc-head"><h4>2C Shipper log-ins</h4><span class="muted">of the email addresses above</span></div>';
@@ -5448,7 +5627,7 @@ function mlCvClientForm() {
   ad += al.length ? al.map(function(a) {
     return '<div class="mlc-card" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
       '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') + (cv.money ? mlCvAddrMoney(a) : '') +
-      (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
+      (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (a.saving ? '<span class="mlc-tag wait">SAVING…</span>' : can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
     : '<div class="muted">No address yet' + (cv.cols.addr && !cv.money ? ' (besides the Delivery Address above)' : '') + '.</div>';
   ad += '</div>';
   var pr = cv.proposals ? '<div class="mlc-sec" id="mlcProps"><div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator</span></div><div class="muted">Reading…</div></div>' : '';
@@ -5457,8 +5636,8 @@ function mlCvClientForm() {
 }
 // December 20 (MANU: "saved proposal from <the 2C Truck Rate Calculator> should link here"): the proposals saved for this client, newest first
 async function mlCvProposals(c) {
-  var r = ML.cv.r, out;
-  try { out = await call("boardMlProposals", B.token, { name: c.name, code: c.code }); } catch (e) { out = { err: e.message || String(e) }; }
+  var r = ML.cv.r, pk = c.name + "|" + c.code, had = ML.props[pk], out = had && Date.now() - had.at < 300000 ? had.v : null;      // read again after 5 minutes
+  if (!out) { try { out = await call("boardMlProposals", B.token, { name: c.name, code: c.code }); if (keepOn()) ML.props[pk] = { at: Date.now(), v: out }; } catch (e) { out = { err: e.message || String(e) }; } }
   var box = $("mlcProps"); if (!box || ML.cv.r !== r) return;
   var list = out.list || [], head = '<div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator' + (list.length ? ' · ' + list.length + (out.more ? '+' : '') : '') + '</span></div>';
   box.innerHTML = head + (out.err ? '<div class="muted">' + esc(out.err) + '</div>' : !list.length ? '<div class="muted">No proposal saved for ' + esc(c.name) + ' in the calculator.</div>' : list.map(function(p) {
@@ -5477,9 +5656,9 @@ function mlCvAddrMoney(a) {
   var det = [a.basic !== "" && a.basic != null ? "base " + p(a.basic) : "", a.variable !== "" && a.variable != null ? p(a.variable) + "/km" : "", a.fuel !== "" && a.fuel != null ? "fuel surcharge " + p(a.fuel) : ""].filter(Boolean);
   return '<small class="mlc-money">' + (bits.length ? esc(bits.join(" · ")) : 'No distance or expenses yet') + '</small>' + (det.length ? '<small>' + esc(det.join(" · ")) + '</small>' : '') + (a.rateNote ? '<small class="muted">' + esc(a.rateNote) + '</small>' : '');
 }
-function mlCvAddrForm(id) {
+function mlCvAddrForm(id, typed) {
   var c = mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0]; if (!c) return;
-  var a = id ? (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0] : null, v = a || {};
+  var a = id ? (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0] : null, v = typed ? Object.assign({}, a || {}, typed) : a || {};
   var host = a ? document.querySelector('.mlc-card[data-aid="' + id.replace(/"/g, "") + '"]') : $("mlcAddrNew"); if (!host) return;
   var f = function(k, lab, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><label>' + lab + '</label><input data-ak="' + k + '" value="' + esc(val || "") + '"></div>'; };
   var html = '<div class="mlc-addr" data-open="1" data-for="' + esc(id || "") + '">' + f("name", "Name", v.name || (a ? "" : "Warehouse " + (mlCvAddrsOf(c).length + 1))) + f("address", "Address", v.address, true) + f("city", "City or municipality", v.city) +
@@ -5496,12 +5675,45 @@ function mlCvAddrMoneyForm(v) {
     '<div class="wide muted" id="mlcRateOut">' + (v.rate !== "" && v.rate != null ? 'Rate ₱' + esc(num(v.rate)) + (v.fuel !== "" && v.fuel != null ? ' (fuel surcharge ₱' + esc(num(v.fuel)) + ')' : '') + (v.rateNote ? ' · ' + esc(v.rateNote) : '') : 'Work out fills these from the calculator: the distance by Google Maps from Manila Port, its km bracket, the driver rate matrix, the broker\'s base rate and this week\'s diesel price. A distance typed first is kept.') + '</div>';
 }
 async function mlCvSave(fn, args, after) {
-  if (ML.busy) return; ML.busy = true;
-  try { var d = await call.apply(null, [fn, B.token].concat(args)); if (after) d = await after(d); if (d) { ML.data = d; ML.k = d.tab ? d.tab.k : ML.k; if (d.message) toast(d.message); mlRender(); } }
+  if (ML.saving) return; ML.busy = ML.saving = true; $("mlWrap").classList.add("wait"); keptChip(true);
+  var k = ML.k;
+  try {
+    var d = await mlQueue(function() { return call.apply(null, [fn, B.token].concat(typeof args === "function" ? args() : args)); });
+    if (d && d.tab) { if (fn === "boardMasterlistRows") mlMoved(d); else { mlKeep(d); mlTruth(d.tab.k, d.tab.rows); } }
+    if (after) d = await after(d);
+    if (d && d.tab) { mlKeep(d); if (ML.k === k) { ML.data = d; ML.k = d.tab.k; if (d.message) toast(d.message); mlRender(); } }
+  }
   catch (e) { fail(e); }
-  ML.busy = false;
+  ML.saving = false; mlFree();
 }
-async function mlCvReload(d) { return d && d.cv ? d : await call("boardMasterlist", B.token, ML.k); }
+// update 105: an address added, changed (o) or removed shows at once and is saved behind it
+function mlAddrFast(fn, arg, o) {
+  var tok = B.token, k = ML.k, cr = ML.cv.r, list = (ML.data.cv.addrs || []).slice(), was = list.slice(), tmp = o && !o.id ? "NEW" + Date.now() : "", id = o ? o.id || tmp : arg;
+  var i = list.map(function(a) { return a.id; }).indexOf(id), v = null;
+  if (o) {
+    v = Object.assign({ source: "Board", rate: "", fuel: "" }, i > -1 ? list[i] : {}, o, { id: id, key: String(o.client).toUpperCase().replace(/[^A-Z0-9]/g, ""), saving: true });
+    if (i > -1) list[i] = v; else list.push(v);
+  } else if (i > -1) list.splice(i, 1);
+  ML.data.cv.addrs = list; if (ML.store[k] && ML.store[k].cv) ML.store[k].cv.addrs = list;
+  mlRender();
+  mlQueue(async function() {
+    var d = await call(fn, tok, arg);
+    if (B.token !== tok) return;
+    mlTruth(d.tab.k, d.tab.rows);
+    if (ML.q > 1) { setTimeout(function() { if (!ML.q) loadMlist(ML.k, true); }, 0); return; }
+    mlKeep(d);
+    if (ML.k !== d.tab.k) return;
+    if (mlTyping()) { ML.data = d; return; }
+    d.message = ""; mlGot(d, true);
+  }).catch(function(e) {
+    if (B.token !== tok) return;
+    [ML.data, ML.store[k]].forEach(function(d) { if (d && d.cv && d.cv.addrs === list) d.cv.addrs = was; });
+    fail(new Error("Not saved: the address " + (o ? o.name : "") + ". " + (e.message || e)));
+    if (B.tab !== "mlist" || ML.k !== k || mlTyping()) return;
+    mlRender();
+    if (o && ML.cv.r === cr && mlCvMode()) mlCvAddrForm(o.id, o);      // the form opens again with what was typed
+  });
+}
 function mlCvClick(e) {
   var t = e.target, q = function(sel) { return t.closest ? t.closest(sel) : null; }, el, cv = ML.cv, can = mlCan();
   if ((el = q("[data-mlgo]"))) {
@@ -5519,12 +5731,13 @@ function mlCvClick(e) {
       if (bt.cols.name && nameIn && !nameIn.value.trim()) return toast("Type the name of the broker.", true);
       var newCode = codeIn ? codeIn.value.trim().toUpperCase() : cv.b;
       if (cv.nb && mlCvBrokerRow(newCode)) return toast(newCode + " is in the Broker tab already.", true);
+      if (mlFast()) { mlSaveCells(bt.k, ed, "Broker " + newCode); ML.cv = { b: newCode, r: 0, nb: false, nc: false }; mlRender(); return; }
       return mlCvSave("boardMasterlistSave", [{ k: bt.k, edits: ed }], async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = "Broker " + newCode + ": " + m; ML.cv = { b: newCode, r: 0, nb: false, nc: false }; return d; });
     }
     if (go === "delbroker") {
       var bt2 = ML.data.cv.broker, br2 = mlCvBrokerRow(cv.b); if (!br2) return;
       return mlAsk("Delete the broker " + cv.b + " from the Broker tab? It has no client.", "Delete").then(function(y) { if (!y) return;
-        mlCvSave("boardMasterlistRows", [{ k: bt2.k, op: "delete", rows: [{ r: br2.r, sig: br2.v.map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001") }] }], async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = m; ML.cv = { b: null, r: 0, nb: false, nc: false }; return d; }); });
+        mlCvSave("boardMasterlistRows", function() { return [{ k: bt2.k, op: "delete", rows: [{ r: br2.r, sig: ((ML.truth[bt2.k] || [])[br2.r - 1] || br2.v).map(function(x) { return String(x == null ? "" : x).trim(); }).join("\u0001") }] }]; }, async function(d) { var m = d.message; d = await call("boardMasterlist", B.token, ML.k); d.message = m; ML.cv = { b: null, r: 0, nb: false, nc: false }; return d; }); });
     }
     if (go === "saveclient") {
       var tb = mlTab(), col = ML.data.cv.cols, rr = cv.r || tb.lastRow + 1, bad2 = [], ed2 = mlCvEdits("mlcCF", rr, bad2);
@@ -5536,12 +5749,13 @@ function mlCvClick(e) {
         if (bad.length) return toast("Not an email address: " + bad.join(", "), true);
         if (ex) ed2.forEach(function(x) { if (x.c === col.email) x.v = mlEmailList(x.v).join("\n"); }); }
       var bIn = col.broker ? $("mlcCF").querySelector('[data-c="' + col.broker + '"]') : null;
+      if (mlFast() && !tb.cut) { mlSaveCells(ML.k, ed2, "Client " + (nm ? nm.value.trim() : "")); cv.nc = false; cv.r = rr; if (bIn) cv.b = bIn.value.trim().toUpperCase(); mlRender(); return; }
       return mlCvSave("boardMasterlistSave", [{ k: ML.k, edits: ed2 }], async function(d) { cv.nc = false; cv.r = rr; if (bIn) cv.b = bIn.value.trim().toUpperCase(); return d; });
     }
     if (go === "delclient") {
       var c = mlCvClients().filter(function(x) { return x.r === cv.r; })[0]; if (!c) return;
       return mlAsk("Delete the client " + c.name + " from the Client tab? Its addresses stay in ML - Client Addresses.", "Delete").then(function(y) { if (!y) return;
-        mlCvSave("boardMasterlistRows", [{ k: ML.k, op: "delete", rows: [{ r: c.r, sig: mlRowSig(c.r) }] }], async function(d) { cv.r = 0; return d; }); });
+        mlCvSave("boardMasterlistRows", function() { return [{ k: ML.k, op: "delete", rows: [{ r: c.r, sig: mlRowSig(c.r, ML.k) }] }]; }, async function(d) { cv.r = 0; return d; }); });
     }
     return;
   }
@@ -5550,12 +5764,12 @@ function mlCvClick(e) {
   if (!can && !q("[data-mllogin]")) return;
   if ((el = q("[data-mladdrrate]"))) {
     var c3 = mlCvClients().filter(function(x) { return x.r === cv.r; })[0], bx = q(".mlc-addr"), ak = function(k) { var x = bx.querySelector('[data-ak="' + k + '"]'); return x ? x.value.trim() : ""; };
-    if (ML.busy) return; ML.busy = true; el.disabled = true; $("mlcRateOut").textContent = "Working out…";
+    if (ML.rating) return; ML.rating = true; el.disabled = true; $("mlcRateOut").textContent = "Working out…";
     call("boardMlAddrRate", B.token, { address: ak("address"), city: ak("city"), client: c3.name, broker: c3.broker, pod: ak("pod") }).then(function(r) {
       [["pod", r.pod], ["driver", r.driver], ["basic", r.basic], ["variable", r.variable]].forEach(function(x) { var i = bx.querySelector('[data-ak="' + x[0] + '"]'); if (i && x[1] !== "" && x[1] != null) { i.value = String(x[1]); i.parentNode.parentNode.classList.add("chg"); } });
       bx.setAttribute("data-rate", JSON.stringify({ fuel: r.fuel, rate: r.rate, note: r.note, pod: r.pod, basic: r.basic, variable: r.variable }));
       $("mlcRateOut").innerHTML = '<b>Rate ₱' + esc(num(r.rate)) + '</b> = base ₱' + esc(num(r.basic)) + ' + ' + esc(num(Math.max(0, r.pod - r.covered))) + ' km × ₱' + esc(num(r.variable)) + ' + fuel surcharge ₱' + esc(num(r.fuel)) + '<br>' + esc(r.note) + '. Press Save address to keep it.';
-    }).catch(function(e) { $("mlcRateOut").textContent = "Not worked out: " + (e.message || e); }).then(function() { ML.busy = false; el.disabled = false; });
+    }).catch(function(e) { $("mlcRateOut").textContent = "Not worked out: " + (e.message || e); }).then(function() { ML.rating = false; el.disabled = false; });
     return;
   }
   if ((el = q("[data-mladdrsave]"))) {
@@ -5566,12 +5780,13 @@ function mlCvClick(e) {
     if (bad.length) return toast("Type the distance and the amounts as numbers (for example 1500).", true);
     ["pod", "whCash", "driver", "basic", "variable"].forEach(function(k) { if (o[k] != null && o[k] !== "") o[k] = mlNum(o[k]); });
     try { var wr = JSON.parse(box.getAttribute("data-rate") || "null"); if (wr && Number(o.pod) === Number(wr.pod) && Number(o.basic) === Number(wr.basic) && Number(o.variable) === Number(wr.variable)) o.rateNote = wr.note; } catch (e) {}
+    if (mlFast()) return mlAddrFast("boardMlAddrSave", o, o);
     return mlCvSave("boardMlAddrSave", [o]);
   }
   if (q("[data-mladdrx]")) { mlRender(); return; }
   if ((el = q("[data-mladdrdel]"))) {
     var id = el.getAttribute("data-mladdrdel"), a = (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0];
-    return mlAsk("Remove the address " + (a ? a.name : "") + "? It is removed from the client's Warehouses on 2C Shipper too. Containers already set to it keep its address.", "Remove").then(function(y) { if (y) mlCvSave("boardMlAddrRemove", [id]); });
+    return mlAsk("Remove the address " + (a ? a.name : "") + "? It is removed from the client's Warehouses on 2C Shipper too. Containers already set to it keep its address.", "Remove").then(function(y) { if (!y) return; if (mlFast()) mlAddrFast("boardMlAddrRemove", id, null); else mlCvSave("boardMlAddrRemove", [id]); });
   }
   if ((el = q("[data-mladdr]"))) { if (document.querySelector(".mlc-addr[data-open]")) return toast("Save or cancel the address being typed first.", true); mlCvAddrForm(el.getAttribute("data-mladdr")); return; }
   if ((el = q("[data-mllogin]"))) {
@@ -8482,7 +8697,7 @@ async function loadShip(quietly) {
   if (!B.token) return;
   if (SP.busy) { SP.again = true; return; }      // one is under way, and it may have read the list before the change that asks for this one: another follows it
   SP.busy = true;
-  try { SP.data = await call("boardShipments", B.token); softly(quietly === "live" ? 1 : 2, renderShip); loadYard(); }
+  try { SP.data = await call("boardShipments", B.token); softly(quietly === "live" ? 1 : 2, renderShip); loadYard(); incomingTick(SP.data && SP.data.incomingDue); }
   catch (e) { if (!quietly) fail(e); }
   SP.busy = false;
   if (SP.again) { SP.again = false; await loadShip(true); }

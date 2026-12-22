@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 104;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 106;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,14 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 106, date: "Dec 23, 2026",
+    o: ["The board no longer waits for the Incoming sheet. That sheet and OCL's are read behind the screen, and a new container shows by itself.",
+        "The board asks for its data less often, and never twice in a row for nothing."],
+    d: [] },
+  { v: 105, date: "Dec 22, 2026",
+    o: ["The Masterlist opens at once with the lists it kept, and each sub tab opens at the first tap. The sheets are read in the background.",
+        "A Save on the Masterlist (a cell, a client, a broker, an address) shows at once and is saved in the background. If it is refused, the board says why and gives back what was typed."],
+    d: [] },
   { v: 104, date: "Dec 22, 2026",
     o: ["The driver's navigation now follows the truck routes of the 2C calculator (Destination Index, Northbound / Southbound / Non-Expressway Routes, Prohibited Roads), not the car route.",
         "When a truck is more than 300 m off its truck route for 2 minutes, dispatch gets a pop-up on the board (yellow), and a red one when the truck is on a road trucks may not use (Skyway, NAIAX, EDSA from Magallanes to North Ave…). A green one says when it is back."],
@@ -1155,6 +1163,9 @@ var INCOMING_CONFIRM_COL = "Portal confirmed";      // one more column of the po
 var INCOMING_WRITE_WHEN = "CONFIRMED";
 var INCOMING_PORTS = { N: "MICT", S: "ATI" };      // what the Port column says → the port
 var INCOMING_EVERY_MIN = 3;               // while the board is open the sheet is read again at most this often
+// Update 106: the board and the Booking screen do not wait for the reading of the Incoming sheet (and of OCL's). They show the list of the last reading and
+// the open board asks for a new one behind the screen (boardIncomingTick). false = the refresh that finds it due reads it first, as before.
+var INCOMING_BACKGROUND = true;
 var INCOMING_MAX_ROWS = 1500;             // update 90: the LAST this many rows of the sheet are read (the OCL sheet keeps every container since 2025, the newest at the bottom)
 // Update 90: the OCL sheet lists every container of OCL, whoever trucks it. Only a row whose Trucking is one of these is 2C's to bring in; the
 // other rows are read (for the check) but never wait for a 2C tractor. [] → every row counts. A sheet without a Trucking column: every row counts.
@@ -2155,6 +2166,16 @@ function readOnce_(fn) {
   readScope_++;
   try { return fn(); } finally { if (--readScope_ <= 0) { readScope_ = 0; readMemo_ = {}; } }
 }
+// update 106: the last row and the number of columns of a tab, asked once in such a request (each question goes to Google's servers)
+function tabSize_(sh, name, what) {
+  if (!readScope_ || lockDepth_ || !name) return sh[what]();
+  var k = "#" + what + ":" + name;
+  if (readMemo_[k] === undefined) readMemo_[k] = sh[what]();
+  else if (typeof __memoCheck !== "undefined" && __memoCheck) __memoCheck(k, readMemo_[k], sh[what]());
+  return readMemo_[k];
+}
+function tabLast_(sh, name) { return tabSize_(sh, name, "getLastRow"); }
+function tabCols_(sh, name) { return tabSize_(sh, name, "getMaxColumns"); }
 // rows start … end of a tab (end included), width columns. key names the tab (one of DATABASE 2C, by its portal name); "" = never kept
 function rowsOf_(sh, key, start, end, width) {
   var n = end - start + 1;
@@ -2185,7 +2206,7 @@ function rowsOf_(sh, key, start, end, width) {
   return vals;
 }
 // The rows from start to the last row of a tab of DATABASE 2C (the tab of tab_(name)), as getRange(start, 1, last - start + 1, width).getValues()
-function tailOf_(sh, name, start, width) { var last = sh.getLastRow(); return start > last ? [] : rowsOf_(sh, name, start, last, width); }
+function tailOf_(sh, name, start, width) { var last = tabLast_(sh, name); return start > last ? [] : rowsOf_(sh, name, start, last, width); }
 
 function findSheet_(ss, names) {
   for (var i = 0; i < names.length; i++) { var sh = ss.getSheetByName(names[i]); if (sh) return sh; }
@@ -2215,6 +2236,13 @@ function ownHeader_(sh, headers) {
 }
 // The portal's tab for this name, or null when it has not been made yet
 function tab_(name) {
+  var keep = readScope_ && !lockDepth_ ? "#tab:" + name : "";      // update 106: found once in a request that only shows data
+  if (keep && readMemo_[keep]) return readMemo_[keep];
+  var got = tabFind_(name);
+  if (keep && got) readMemo_[keep] = got;
+  return got;
+}
+function tabFind_(name) {
   var ss = db_(), map = tabMap_(), sh;
   if (map[name]) { sh = ss.getSheetByName(map[name]); if (sh) return sh; delete map[name]; }
   sh = ss.getSheetByName(name);
@@ -4114,8 +4142,9 @@ function getMyPendingReportsRo_(token) {
 
 function reportedTripIds_(ss) {
   var sh = tab_(TRIP_SHEET), out = {};
-  if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 2, sh.getLastRow() - 1, 1).getDisplayValues().forEach(function(r) { if (r[0]) out[clean_(r[0])] = true; });
+  var last = sh ? tabLast_(sh, TRIP_SHEET) : 0;
+  if (last < 2) return out;
+  sh.getRange(2, 2, last - 1, 1).getDisplayValues().forEach(function(r) { if (r[0]) out[clean_(r[0])] = true; });
   return out;
 }
 
@@ -6790,6 +6819,7 @@ function boardClientLogin(token, p) {
     if (act === "REMOVE") { sh.getRange(cur.row, 9).setValue("REMOVED"); return { temp: "", client: cur.client, what: "removed" }; }
     throw new Error("Choose what to do.");
   });
+  mlLoginMemo_ = null; mlDrop_("logins");      // update 105: the Masterlist's client details show it at once
   logBoard_(ctx.name, "CLIENT LOG-IN " + res.what.toUpperCase(), res.client + " · " + email);
   var mailed = res.temp ? acctMail_(email, "SHIPPER", res.client, res.temp, res.what === "reset") : false;      // update 73
   if (res.type && res.what !== "added") return { ok: true, temp: "", client: res.client, email: email, kind: "CLIENT", type: res.type,
@@ -9153,10 +9183,10 @@ function statusTail_(maxRows) {
     var cut = Math.max(0, sv.vals.length - (maxRows + 1));
     return { vals: cut ? sv.vals.slice(cut) : sv.vals, start: sv.start + cut };
   }
-  var st = tab_(STATUS_SHEET), last = st ? st.getLastRow() : 0;
+  var st = tab_(STATUS_SHEET), last = st ? tabLast_(st, STATUS_SHEET) : 0;
   if (last < 2) return { vals: [], start: 2 };
   var start = Math.max(2, last - maxRows);
-  return { vals: rowsOf_(st, STATUS_SHEET, start, last, Math.min(STATUS_HEADERS.length, st.getMaxColumns())), start: start };
+  return { vals: rowsOf_(st, STATUS_SHEET, start, last, Math.min(STATUS_HEADERS.length, tabCols_(st, STATUS_SHEET))), start: start };
 }
 function statusVals_(ss, maxRows) { return statusTail_(maxRows).vals; }
 function statusShared_(maxRows, fn) {
@@ -9917,9 +9947,9 @@ function dispatchObj_(r, row) {
 function planOrder_(v) { var t = clean_(v); return t === "" || !isFinite(Number(t)) || Number(t) < 0 ? "" : Number(t); }
 function dispatchList_(max) {
   var sh = tab_(DISPATCH_SHEET);
-  if (!sh || sh.getLastRow() < 2) return [];
-  var start = Math.max(2, sh.getLastRow() - (max || 600) + 1);
-  var vals = tailOf_(sh, DISPATCH_SHEET, start, Math.min(DISPATCH_HEADERS.length, sh.getMaxColumns())), out = [];
+  if (!sh || tabLast_(sh, DISPATCH_SHEET) < 2) return [];
+  var start = Math.max(2, tabLast_(sh, DISPATCH_SHEET) - (max || 600) + 1);
+  var vals = tailOf_(sh, DISPATCH_SHEET, start, Math.min(DISPATCH_HEADERS.length, tabCols_(sh, DISPATCH_SHEET))), out = [];
   for (var i = 0; i < vals.length; i++)
     if (clean_(vals[i][DC["DRIVER"]]) || clean_(vals[i][DC["PLATE"]])) out.push(dispatchObj_(vals[i], start + i));
   return out;
@@ -11476,10 +11506,10 @@ function boardRoom_(ctx, room) {
   throw new Error("This conversation is not available.");
 }
 function tail_(ss, name, width, max) {
-  var sh = tab_(name), last = sh ? sh.getLastRow() : 0;
+  var sh = tab_(name), last = sh ? tabLast_(sh, name) : 0;
   if (last < 2) return [];
   var start = Math.max(2, last - max + 1);
-  return rowsOf_(sh, name, start, last, Math.min(width, sh.getMaxColumns())).map(function(v, i) { v.__row = start + i; return v; });
+  return rowsOf_(sh, name, start, last, Math.min(width, tabCols_(sh, name))).map(function(v, i) { v.__row = start + i; return v; });
 }
 function when_(d) { return d instanceof Date ? fmt_(d, "MMM d, h:mm a") : clean_(d); }
 function ms_(d) { return d instanceof Date ? d.getTime() : 0; }
@@ -11656,9 +11686,10 @@ function boardSetStatusTime(token, p) {
 // For the Fleet cards: each tractor's latest trip details, and its finished trips of the last 14 days that have no trip report yet
 function fleetTrips_(ss) {
   var st = tab_(STATUS_SHEET), out = { trip: {}, pending: {}, eir: 0, steps: {}, tripSteps: {} };      // tripSteps: TRIP ID → its statuses, oldest first (Planning, update 74)      // eir: finished trips in these rows that dispatch has not confirmed yet
-  if (!st || st.getLastRow() < 2) return out;
-  var start = Math.max(2, st.getLastRow() - 3000);
-  var vals = st.getRange(start, 1, st.getLastRow() - start + 1, Math.min(STATUS_HEADERS.length, st.getMaxColumns())).getValues();
+  var stLast = st ? tabLast_(st, STATUS_SHEET) : 0;
+  if (stLast < 2) return out;
+  var start = Math.max(2, stLast - 3000);
+  var vals = rowsOf_(st, STATUS_SHEET, start, stLast, Math.min(STATUS_HEADERS.length, tabCols_(st, STATUS_SHEET)));
   var reported = reportedTripIds_(ss), since = Date.now() - 14 * 86400000, seen = {};
   var eirOn = eirOn_(), eirSince = eirOn ? Math.max(eirStartMs_(), Date.now() - EIR_CONFIRM_DAYS * 86400000) : 0, conf = eirOn ? confirmMap_().byTrip : null, seenE = {};
   for (var i = vals.length - 1; i >= 0; i--) {
@@ -11700,7 +11731,7 @@ function boardData() { var a = arguments; return boardReady_(a[0], function() { 
 function boardReady_(token, read) {
   var secs = Math.max(0, Number(BOARD_READY_SECS) || 0);
   if (!secs || !LIVE_ON) return read();
-  var ctx = officeCtx_(token), cache = null;      // an expired log-in is refused here, as before
+  var t0 = Date.now(), ctx = officeCtx_(token), cache = null;      // an expired log-in is refused here, as before
   try { cache = CacheService.getScriptCache(); } catch (e) { return read(); }
   var key = "2c_bready_" + readyKey_(JSON.stringify([ctx.user, ctx.name, ctx.perms, ctx.screens || null, APP_BUILD])), marks = JSON.stringify(liveMarks_());
   try {
@@ -11709,7 +11740,7 @@ function boardReady_(token, read) {
       var ks = []; for (var i = 0; i < head.n; i++) ks.push(key + "_" + i);
       var got = cache.getAll(ks) || {}, txt = "";
       for (i = 0; i < head.n; i++) { if (got[ks[i]] == null) { txt = null; break; } txt += got[ks[i]]; }
-      if (txt) { var v = JSON.parse(txt); v.ready = { at: head.at }; return v; }
+      if (txt) { var v = JSON.parse(txt); v.ready = { at: head.at }; v.srv = { ms: Date.now() - t0, ready: true }; return v; }
     }
   } catch (e) {}
   var out = read();
@@ -11728,7 +11759,8 @@ function readyKey_(text) {
   return out;
 }
 function boardDataRo_(token) {
-  var ctx = officeCtx_(token), who = ctx.name, marks = LIVE_ON ? liveMarks_() : null, ss = db_(), m = master_(), now = Date.now(), idleH = idleHours_();      // the marks before the data: the data is at least as new
+  var t0 = Date.now(), tl = t0, srv = { ms: 0, parts: {} }, lap = function(n) { var t = Date.now(); srv.parts[n] = t - tl; tl = t; };      // update 106: where the seconds go, for the problem log
+  var ctx = officeCtx_(token), who = ctx.name, marks = LIVE_ON ? liveMarks_() : null, ss = db_(); ss.getSheetByName("MANPOWER"); lap("open"); var m = master_(); lap("lists"); var now = Date.now(), idleH = idleHours_();      // the marks before the data: the data is at least as new
   var can = function(p) { return ctx.perms.indexOf(p) > -1; };
   if (eirOn_()) eirStartMs_();      // the first time the board is opened with the confirmation by dispatch: trips finished from here on wait for their EIR
   if (budgetConfirmOn_()) budgetStartMs_();      // and the trip budgets recorded from here on are confirmed by their driver
@@ -11756,7 +11788,9 @@ function boardDataRo_(token) {
   for (var k in m.assign) if (!seen[k]) live.push({ plate: m.assign[k].plate, driver: up_(m.assign[k].driver), photo: faceOf[normKey_(m.assign[k].driver)] || "", status: "", cargo: "BARE", containerNo: "",
     drop: "", lat: null, lon: null, locMs: 0, statusMs: 0, active: false, idle: false, trip: null, pending: 0, pendingLast: "", work: workOf_(m.assign[k].plate), bareDone: false, budget: null, waitBud: fleetWaitBud_(up_(m.assign[k].driver), budCtx) });
 
+  lap("fleet");
   if (can("repairs")) { try { mekanikoSync_(false); } catch (e) {} }
+  lap("mekaniko");
   var pods = tail_(ss, POD_SHEET, POD_HEADERS.length, 150).reverse().map(podOut_), podByTrip = {};
   pods.forEach(function(p) { (podByTrip[p.tripId] = podByTrip[p.tripId] || []).unshift(p); });
   var reports = tail_(ss, TRIP_SHEET, TRIP_HEADERS.length, 60).reverse().map(function(v) { return tripOut_(v, podByTrip); });
@@ -11776,6 +11810,7 @@ function boardDataRo_(token) {
       containerNo: clean_(v[7]), drop: clean_(v[8]), map: clean_(v[9]), sent: clean_(v[10]) };
   });
   var weekAgo = now - 7 * 86400000;
+  lap("reports");
   var dAll = dispatchList_(300);
   var dispatch = dAll.filter(function(d) { return d.status === "ASSIGNED" || d.status === "ACCEPTED" || !d.createdMs || d.createdMs >= weekAgo; })
     .reverse().slice(0, 80);
@@ -11785,7 +11820,7 @@ function boardDataRo_(token) {
     if (o) x.openReturn = { id: o.id, dest: o.dest, state: o.state, two20: o.two20, work: o.work || "HUSTLING" };
   });
   // The containers of the yard report that wait for a tractor: the Dispatch form offers them
-  var incState = SHIPMENTS_ON && can("dispatch") ? incomingSync_("", false) : null;      // the Incoming sheet, read at most every few minutes
+  var incState = SHIPMENTS_ON && can("dispatch") ? incomingSeen_() : null;      // the Incoming sheet, as last read (update 106: a new reading is asked by the page)
   var shipAll = SHIPMENTS_ON && can("dispatch") ? shipRows_() : [], shipBy = {};
   shipAll.forEach(function(sx) { if (sx.dispatchId) (shipBy[sx.dispatchId] = shipBy[sx.dispatchId] || []).push(sx); });
   var shipOffer = SHIPMENTS_ON && can("dispatch") ? shipOffer_(m, dAll, shipAll) : { n: 0, list: [] };
@@ -11799,6 +11834,7 @@ function boardDataRo_(token) {
     x.cargo = dispatchCargo_(x, shipBy[x.id] || []);
   });
   if (plan) delete plan.byId;
+  lap("dispatch");
   var threads = {}, myDepts = chatDeptsOf_(ctx), seenO = can("chat") ? chatSeen_(officeSeenKey_(ctx)) : {}, dayAgo = now - 86400000;
   if (can("chat")) {
     if (CHAT_GROUP_NAME) threads[CHAT_GROUP] = { key: CHAT_GROUP, room: CHAT_GROUP, kind: "group", driver: "", dept: "", deptLabel: "", unread: 0,
@@ -11831,7 +11867,8 @@ function boardDataRo_(token) {
         size: c.size > -1 ? clean_(tv[i][c.size]) : "", condition: c.cond > -1 ? clean_(tv[i][c.cond]) : "", consignee: c.cons > -1 ? clean_(tv[i][c.cons]) : "",
         driver: c.driver > -1 ? clean_(tv[i][c.driver]) : "", plate: c.plate > -1 ? clean_(tv[i][c.plate]) : "" });
   }
-  return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
+  lap("chat");
+  var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
     sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_() : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
@@ -11848,6 +11885,9 @@ function boardDataRo_(token) {
       work: workTypes_(), defaultWork: TRUCK_WORK_DEFAULT, returnDepots: m.returnDepots || [], cyLines: m.ml ? m.ml.cyLines : [], mlClients: m.ml ? m.ml.parties.clients.concat(m.ml.parties.brokers) : [],
       ports: PORTS, incomingPorts: incomingPorts_(), depots: m.depots, tala: TALA_YARD_NAME, consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
       outgoing: SHIPMENTS_ON && can("dispatch") ? outInfo_() : null } };
+  out.incomingDue = can("dispatch") || can("book") ? incomingDue_(incState) : false;
+  lap("rest"); srv.ms = Date.now() - t0; out.srv = srv;
+  return out;
 }
 // d = { driver, plate, work (BYAHERO or HUSTLING; left out: what the tractor is assigned for), tripType, pickup, drop, drop2, containerNo, size, shippingLine, emptyReturnTo, notes,
 //       containerNo2 = the second 20-footer of a 2 × 20 return (size "2x20", or simply a second number),
@@ -15693,7 +15733,7 @@ function bookerLock_(ctx, rows) {
   var port = PREADVISE_ON && SHIPMENTS_ON, back = [];
   try { back = readOnce_(padvLockList_); } catch (e) { jobProblem_("bookerLock_", e); }      // update 101: the returns with an LCT
   if (!port) return back.length ? { n: back.length, list: back } : null;
-  try { if (!rows) incomingSync_("", false); } catch (e) {}      // the Incoming sheet, read at most every few minutes (the board of a dispatcher reads it too)
+  try { if (!rows && !INCOMING_BACKGROUND) incomingSync_("", false); } catch (e) {}      // the Incoming sheet, read at most every few minutes (the board of a dispatcher reads it too)
   var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
   var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
   list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
@@ -15968,7 +16008,7 @@ function padvNeed_(token, what, locked) {
 // The Pre-adviser screen: the containers and the settings of the lines
 function boardPreadvice(token) { var a = arguments; return readOnce_(function() {
   var ctx = padvNeed_(a[0], "book"), l = padvLines_(), mail = padvMail_(), act = padvCan_(ctx, "act");
-  try { incomingSync_("", false); } catch (e) {}
+  try { if (!INCOMING_BACKGROUND) incomingSync_("", false); } catch (e) {}
   return { items: padvItems_().map(function(x) { return padvOut_(x, mail); }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
     photosMax: PREADV_PHOTOS_MAX, mail: PREADV_MAIL && act ? { mode: mail.mode, test: mail.test, cc: mail.cc, by: mail.by, at: mail.at ? when_(new Date(mail.at)) : "", ran: mail.ran ? when_(new Date(mail.ran)) : "", said: mail.said, box: padvMailbox_(), can: ctx.perms.indexOf("users") > -1 } : null,
     can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
@@ -17010,6 +17050,31 @@ function incomingInfo_(st) {
     ocl: oclOn_() ? { url: "https://docs.google.com/spreadsheets/d/" + oclId_() + "/edit", last: st.ocl || null, trucking: OCL_TRUCKING } : null,      // update 91: OCL's sheet copied in
     when: eirOn_() && up_(INCOMING_WRITE_WHEN) !== "TAP" ? "CONFIRMED" : "TAP" };     // when the Out date and the YARD DATE are written
 }
+// Update 106. The problem log of December 21 and 22: every refresh of the board that read the Incoming sheet on its way (every 3 minutes, and after each
+// edit in it) took 40 to 60 seconds, the others about 20. Two spreadsheets are opened for it, each waiting row is asked whether it is hidden, and the
+// news is written back. So a screen shows the last reading at once, says that a new one is due, and the page asks for it on the side.
+function incomingLast_() { try { return JSON.parse(CacheService.getScriptCache().get(INCOMING_STATE_KEY) || "null"); } catch (e) { return null; } }
+function incomingDue_(last) {
+  if (!INCOMING_BACKGROUND || !SHIPMENTS_ON || !incomingOn_()) return false;
+  last = last || incomingLast_();
+  if (!last) return true;
+  var stale = false;
+  try { stale = !!CacheService.getScriptCache().get(INCOMING_STALE_KEY); } catch (e) {}
+  return Date.now() - last.atMs >= (stale ? 15000 : INCOMING_EVERY_MIN * 60000);
+}
+function incomingSeen_() { return INCOMING_BACKGROUND ? (incomingOn_() ? incomingLast_() : null) : incomingSync_("", false); }
+var INCOMING_BUSY_KEY = "2c_incoming_busy_v1";
+// The open board asks this when its data said that a reading is due. One board reads, the others go on; a reading that changed the list leaves the mark
+// of the office, and every open board shows it.
+function boardIncomingTick(token) {
+  var ctx = needOfficeCtx_(token);
+  if (!["dispatch", "book", "budget", "preadv"].some(function(p) { return ctx.perms.indexOf(p) > -1; }) || !incomingDue_()) return { ran: false };
+  var cache = CacheService.getScriptCache();
+  if (cache.get(INCOMING_BUSY_KEY)) return { ran: false };
+  cache.put(INCOMING_BUSY_KEY, "1", 180);
+  try { var st = incomingSync_("", false); return { ran: true, ok: !!(st && st.ok), changed: !!(st && (st.added || st.gone)) }; }
+  finally { try { cache.remove(INCOMING_BUSY_KEY); } catch (e) {} }
+}
 // Read the sheet into the SHIPMENTS tab, then write the portal's news back. Without force the sheet is read at most every INCOMING_EVERY_MIN minutes.
 function incomingSync_(who, force) {
   if (!incomingOn_()) return null;
@@ -17247,7 +17312,7 @@ function boardShipmentsRo_(token) {
   var canK = ctx0.perms.indexOf("book") > -1;      // update 100: a booker
   if (!canD && !canB && !canK) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
-  var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
+  var inc = incomingSeen_();      // the Incoming sheet as last read (INCOMING_BACKGROUND = false: read first, at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
   var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
@@ -17316,7 +17381,7 @@ function boardShipmentsRo_(token) {
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
-    report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
+    report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };
 }
 // The rows read from the yard's report (the board reads the Excel file). kinds: the sheets the file had (EMPTY, LOADED), so that an upload
@@ -19566,7 +19631,82 @@ function mlistSrcId_() { var p = prop_("MLIST_SHEET_ID"); return p && p !== "OFF
 function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tab"; }
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
 function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
-function mlistChanged_() { mlReadMemo_ = {}; try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
+// name = the one tab of DATABASE 2C that was written; none = every tab of the Masterlist
+function mlistChanged_(name) { mlReadMemo_ = {}; mlDrop_(name); try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
+
+/* ---- update 105 (MANU: "masterlists respond so long"): the tabs of the Masterlist kept ready ----
+   One opening of the Masterlist read the Client, Broker and address tabs several times over, and every tap of a driver made an open Masterlist read
+   them all again. Now a tab is read once and kept in the script cache for MLIST_READY_SECS. It is read again after anything the portal writes in it
+   (mlistChanged_), after an edit typed in DATABASE 2C (the live mark "s"), and when Refresh is pressed. What is saved never relies on the kept copy:
+   inside a save (withLock_) the sheet itself is read. MLIST_READY_SECS = 0: every question reads the sheets, as before. */
+var MLIST_READY_SECS = 1800;
+var ML_GRID_KEY = "2c_mlg1:", ML_GRID_PIECE = 30000, ML_GRID_PIECES = 20;
+var mlGridMemo_ = {}, mlLoginMemo_ = null;
+// The tab changed (name; none = all of them): the kept copies are not used any more. What was written is sent to the sheet first, so that nobody reads
+// the rows from before the save and keeps those.
+function mlDrop_(name) {
+  if (name) delete mlGridMemo_[name]; else { mlGridMemo_ = {}; mlLoginMemo_ = null; }
+  if (!(MLIST_READY_SECS > 0)) return;
+  try { SpreadsheetApp.flush(); } catch (e) {}
+  try { CacheService.getScriptCache().put(ML_GRID_KEY + (name || "*") + ":g", Utilities.getUuid().slice(0, 13), 21600); } catch (e) {}
+}
+// The stamp a kept copy must carry to be used: all tabs + this tab + the last edit typed in DATABASE 2C
+function mlStamp_(got, name) { return [got[ML_GRID_KEY + "*:g"] || "", got[ML_GRID_KEY + name + ":g"] || "", got[LIVE_KEYS.s] || ""].join("/"); }
+function mlStampKeys_(name) { return [ML_GRID_KEY + "*:g", ML_GRID_KEY + name + ":g", LIVE_KEYS.s]; }
+// One tab: { v: the shown text of every cell, f: { "r:c": formula }, top: title rows, last, nc }, or null when the tab is not there
+function mlGrid_(name) {
+  var on = MLIST_READY_SECS > 0 && !lockDepth_, cache = null, stamp = "", key = ML_GRID_KEY + name;
+  if (on && mlGridMemo_[name]) return mlGridMemo_[name];
+  if (on) {
+    try {
+      cache = CacheService.getScriptCache();
+      var got = cache.getAll(mlStampKeys_(name).concat([key])) || {}, hit = got[key];
+      stamp = mlStamp_(got, name);
+      if (hit) {
+        var cut = hit.indexOf("\n"), head = JSON.parse(hit.slice(0, cut)), txt = hit.slice(cut + 1);
+        if (head.g === stamp) {
+          if (head.n > 1) {
+            var ks = []; for (var i = 1; i < head.n; i++) ks.push(key + ":" + head.id + ":" + i);
+            var more = cache.getAll(ks) || {};
+            for (i = 0; i < ks.length; i++) { if (more[ks[i]] == null) { txt = null; break; } txt += more[ks[i]]; }
+          }
+          if (txt != null) return (mlGridMemo_[name] = JSON.parse(txt));
+        }
+      }
+    } catch (e) {}
+  }
+  var sh = db_().getSheetByName(name);
+  if (!sh) return null;
+  var last = sh.getLastRow(), nc = sh.getLastColumn(), r = sh.getRange(1, 1, Math.max(1, last), Math.max(1, nc)), forms = r.getFormulas ? r.getFormulas() : null, f = {};
+  if (forms) forms.forEach(function(row, i) { row.forEach(function(x, j) { if (x) f[(i + 1) + ":" + (j + 1)] = x; }); });
+  var out = { v: r.getDisplayValues(), f: f, top: sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0, last: last, nc: nc };
+  if (on) {
+    mlGridMemo_[name] = out;
+    try {
+      var all = JSON.stringify(out), n = Math.max(1, Math.ceil(all.length / ML_GRID_PIECE)), id = Utilities.getUuid().slice(0, 8);
+      if (n <= ML_GRID_PIECES) {
+        for (var j = 1; j < n; j++) cache.put(key + ":" + id + ":" + j, all.slice(j * ML_GRID_PIECE, (j + 1) * ML_GRID_PIECE), MLIST_READY_SECS + 60);
+        cache.put(key, JSON.stringify({ g: stamp, n: n, id: id }) + "\n" + all.slice(0, ML_GRID_PIECE), MLIST_READY_SECS);
+      }
+    } catch (e) {}
+  }
+  return out;
+}
+// The 2C Shipper log-ins that the client details show: { email: { client, first, last } }, kept for 5 minutes (a log-in given or removed on the board counts at once)
+function mlLogins_() {
+  var on = MLIST_READY_SECS > 0, key = ML_GRID_KEY + "logins", cache = null, stamp = "", out = {};
+  if (!CLIENT_LOGIN || !TRACK_ON) return out;
+  if (on && mlLoginMemo_) return mlLoginMemo_;
+  if (on) try {
+    cache = CacheService.getScriptCache();
+    var got = cache.getAll(mlStampKeys_("logins").concat([key])) || {}, h = JSON.parse(got[key] || "null");
+    stamp = mlStamp_(got, "logins");
+    if (h && h.g === stamp) return (mlLoginMemo_ = h.l);
+  } catch (e) {}
+  try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") out[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (e) { return out; }
+  if (on) { mlLoginMemo_ = out; try { var t = JSON.stringify({ g: stamp, l: out }); if (t.length < 90000) cache.put(key, t, 300); } catch (e) {} }
+  return out;
+}
 function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
 // The warning on an "ML - " tab of DATABASE 2C when somebody types in it in the spreadsheet (once per tab; a warning, so the portal can still write)
 function mlistWarnTab_(sh) {
@@ -19656,19 +19796,18 @@ function mlistEntry_(k) {
 }
 // One tab as the board shows it: the shown text of each cell, the formulas, the title rows
 function mlistTab_(k) {
-  var e = mlistEntry_(k), sh = e.sh, nr = Math.max(1, sh.getLastRow()), nc = Math.max(1, sh.getLastColumn()), cut = false;
-  if (nr * nc > MLIST_MAX_CELLS) { nr = Math.max(1, Math.floor(MLIST_MAX_CELLS / nc)); cut = true; }
-  var r = sh.getRange(1, 1, nr, nc), shown = r.getDisplayValues(), forms = r.getFormulas ? r.getFormulas() : null, f = {};
-  if (forms) forms.forEach(function(row, i) { row.forEach(function(x, j) { if (x) f[(i + 1) + ":" + (j + 1)] = x; }); });
-  var top = sh.getFrozenRows ? Number(sh.getFrozenRows()) || 0 : 0;
-  return { k: k, name: e.t.name, sheet: e.t.sheet, rows: shown, f: f, top: Math.min(top || 1, nr), cut: cut, lastRow: sh.getLastRow(), lastCol: sh.getLastColumn() };
+  var t = mlistMeta_().tabs.filter(function(x) { return x.k === k; })[0], g = t ? mlGrid_(t.sheet) : null;
+  if (!g) { mlistEntry_(k); throw new Error("This Masterlist tab could not be read. Refresh."); }      // mlistEntry_ says which is missing
+  var nr = Math.max(1, g.last), nc = Math.max(1, g.nc), cut = false, rows = g.v, f = g.f;
+  if (nr * nc > MLIST_MAX_CELLS) { nr = Math.max(1, Math.floor(MLIST_MAX_CELLS / nc)); cut = true; rows = rows.slice(0, nr); f = {}; Object.keys(g.f).forEach(function(x) { if (Number(x.split(":")[0]) <= nr) f[x] = g.f[x]; }); }
+  return { k: k, name: t.name, sheet: t.sheet, rows: rows, f: f, top: Math.min(g.top || 1, nr), cut: cut, lastRow: g.last, lastCol: g.nc };
 }
 function mlistData_(c, k, message) {
   var m = mlistMeta_();
   if (!m.tabs.length) return { ok: true, empty: true, can: c.ml, tabs: [], message: message || "" };
   var tab = m.tabs.some(function(t) { return t.k === k; }) ? k : m.tabs[0].k;
   var id = m.src || mlistSrcId_();
-  var bkHide = mlCvOn_() ? (m.tabs.filter(function(t) { return clean_(t.src).toLowerCase() === "broker" || clean_(t.name).toLowerCase() === "broker"; })[0] || {}).k : "";      // December 20 (MANU: "remove broker tab"): brokers are on the Client tab
+  var bkHide = mlCvOn_() ? mlBrokerK_() : "";      // December 20 (MANU: "remove broker tab"): brokers are on the Client tab
   var d = { ok: true, can: c.ml, tabs: m.tabs.filter(function(t) { return !bkHide || t.k !== bkHide || t.k === tab; }).map(function(t) { return { k: t.k, name: t.name }; }), at: m.at ? fmt_(new Date(m.at), "MMM d, yyyy h:mm a") : "", by: m.by || "",
     srcUrl: id && !MLIST_EDIT_ON_BOARD ? "https://docs.google.com/spreadsheets/d/" + id + "/edit" : "", onBoard: !!MLIST_EDIT_ON_BOARD, tab: mlistTab_(tab), max: { edits: MLIST_MAX_EDITS, rows: MLIST_NEW_ROWS, cols: MLIST_NEW_COLS }, message: message || "",
     cv: mlCvOn_() && tab === mlCvClientK_() ? mlClientView_(c) : null };
@@ -19676,14 +19815,24 @@ function mlistData_(c, k, message) {
   return d;
 }
 // The Masterlist screen: the sub tabs and one tab (k; none = the first). The first opening makes the copy.
-function boardMasterlist(token, k) {
-  var c = mlistCtx_(token), message = "";
+// o.fresh = the sheets are read again (Refresh); o.rest = the other sub tabs too, in one answer { rest: { k: answer } }: the board asks for them in the
+// background, so a tap on a sub tab does not wait. It stops after MLIST_REST_MS; a sub tab left out is read when it is opened.
+var MLIST_REST_MS = 20000;
+function boardMasterlist(token, k, o) {
+  var c = mlistCtx_(token), message = "", t0 = Date.now();
+  o = o || {};
+  if (o.fresh) mlDrop_();
   if (!mlistMeta_().tabs.length && MLIST_AUTO_IMPORT && mlistSrcId_()) {
     var r = mlistImport_(c.name, null);
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
   try { mlistWarnAll_(); } catch (e) {}
-  if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrSheet_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
+  if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrReady_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
+  if (o.rest) {
+    var rest = {}, m = mlistMeta_(), bk = mlCvOn_() ? mlBrokerK_() : "";
+    m.tabs.forEach(function(t) { if (t.k === clean_(k) || t.k === bk || Date.now() - t0 > MLIST_REST_MS) return; try { rest[t.k] = mlistData_(c, t.k, ""); } catch (e) {} });
+    return { ok: true, rest: rest };
+  }
   return mlistData_(c, clean_(k), message);
 }
 // What a person types into a cell: a text that starts like a formula is kept as text
@@ -19717,9 +19866,9 @@ function boardMasterlistSave(token, p) {
       sh.getRange(x.r, x.c).setValue(mlistVal_(x.v));
       saved.push(mlistA1_(x.r, x.c));
     });
-    return { saved: saved, clash: clash, skip: skip, name: e.t.name };
+    return { saved: saved, clash: clash, skip: skip, name: e.t.name, sheet: e.t.sheet };
   });
-  if (res.saved.length) mlistChanged_();
+  mlistChanged_(res.sheet);
   if (res.saved.length) logBoard_(c.name, "MASTERLIST EDIT", res.name + ": " + res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " (" + res.saved.slice(0, 12).join(", ") + (res.saved.length > 12 ? " …" : "") + ")");
   var msg = res.saved.length + " cell" + (res.saved.length === 1 ? "" : "s") + " saved.";
   if (res.clash.length) msg += " " + res.clash.length + " not saved: somebody changed " + res.clash.slice(0, 8).map(function(x) { return x.a1; }).join(", ") + " first. Their value is shown.";
@@ -19757,9 +19906,9 @@ function boardMasterlistRows(token, p) {
       msg = rows.length + " row" + (rows.length === 1 ? "" : "s") + " deleted.";
       logBoard_(c.name, "MASTERLIST ROW", e.t.name + ": deleted row" + (rows.length === 1 ? " " : "s ") + rows.map(function(x) { return x.r; }).join(", "));
     } else throw new Error("Unknown action.");
-    return e.t.name;
+    return e.t.sheet;
   });
-  mlistChanged_();
+  mlistChanged_(name);
   return mlistData_(c, k, msg);
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
@@ -19798,9 +19947,9 @@ function mlRead_(src) {
   var out = [];
   try {
     var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === want || clean_(x.name).toLowerCase() === want; })[0];
-    var sh = t ? db_().getSheetByName(t.sheet) : null;
-    if (sh && sh.getLastRow() > 0) {
-      var all = sh.getRange(1, 1, sh.getLastRow(), Math.max(1, sh.getLastColumn())).getDisplayValues(), top = Math.min(all.length, Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1));
+    var g = t ? mlGrid_(t.sheet) : null;
+    if (g && g.last > 0) {
+      var all = g.v, top = Math.min(all.length, Math.max(1, g.top || 1));
       var head = all[top - 1].map(function(h, j) { for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) return up_(all[r][j]); return ""; });
       all.slice(top).forEach(function(v) {
         if (!v.some(function(x) { return clean_(x); })) return;
@@ -19864,6 +20013,15 @@ var MLADDR_MAX = 50;                        // addresses of one client
 
 function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
 function mlCvClientK_() { var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "client" || clean_(x.name).toLowerCase() === "client"; })[0]; return t ? t.k : ""; }
+function mlBrokerK_() { return (mlistMeta_().tabs.filter(function(t) { return clean_(t.src).toLowerCase() === "broker" || clean_(t.name).toLowerCase() === "broker"; })[0] || {}).k || ""; }
+function mlAddrName_() { return (MLIST_PREFIX + MLADDR_NAME).slice(0, 99); }
+// Opening the screen looks after the address tab only until it is complete (its number of columns is remembered in MLIST_META)
+function mlAddrReady_() {
+  var m = mlistMeta_();
+  if (MLIST_READY_SECS > 0 && m.addrCols === MLADDR_HEADERS.length && m.tabs.some(function(t) { return t.k === MLADDR_K; })) return;
+  mlAddrSheet_();
+  m = mlistMeta_(); if (m.addrCols !== MLADDR_HEADERS.length) { m.addrCols = MLADDR_HEADERS.length; mlistMetaSave_(m); }
+}
 // The tab "ML - Client Addresses" (made the first time, with the warehouses clients already have on 2C Shipper), and its place among the sub tabs
 function mlAddrSheet_() {
   var ss = db_(), name = (MLIST_PREFIX + MLADDR_NAME).slice(0, 99), sh = ss.getSheetByName(name), made = false;
@@ -19891,11 +20049,11 @@ function mlAddrSheet_() {
   return sh;
 }
 function mlAddrRows_() {
-  var sh = db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)), out = [];
-  if (!sh || sh.getLastRow() < 2) return out;
-  var nc = Math.min(MLADDR_HEADERS.length, Math.max(MLADDR_BASE.length, sh.getLastColumn()));
-  sh.getRange(2, 1, sh.getLastRow() - 1, nc).getDisplayValues().forEach(function(v, i) {
+  var g = mlGrid_(mlAddrName_()), out = [];
+  if (!g || g.last < 2) return out;
+  g.v.slice(1).forEach(function(v, i) {
     var id = clean_(v[0]); if (!id) return;
+    v = v.slice();
     while (v.length < MLADDR_HEADERS.length) v.push("");
     var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
@@ -19904,12 +20062,17 @@ function mlAddrRows_() {
   });
   return out;
 }
+function mlClientGrid_(k) {
+  var t = mlistMeta_().tabs.filter(function(x) { return x.k === k; })[0], g = t ? mlGrid_(t.sheet) : null;
+  if (!g) { mlistEntry_(k); throw new Error("The Client tab could not be read. Refresh."); }
+  return g;
+}
 // The rows of the Client tab: [{ r, broker, name, code, status }] (r = the row in "ML - Client")
 function mlClientRows_() {
   var k = mlCvClientK_(); if (!k) return [];
-  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), out = [];
-  if (last <= top) return out;
-  var nc = Math.max(1, sh.getLastColumn()), all = sh.getRange(1, 1, last, nc).getDisplayValues(), col = mlClientCols_(all, top);
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), out = [];
+  if (g.last <= top) return out;
+  var all = g.v, col = mlClientCols_(all, top);
   all.slice(top).forEach(function(v, i) {
     var name = col.name ? clean_(v[col.name - 1]) : "";
     if (!name) return;
@@ -19942,9 +20105,9 @@ function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key
 // separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
 function mlClientEmailCol_() {
   var k = mlCvClientK_(); if (!k) return 0;
-  var sh = mlistEntry_(k).sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
-  var col = mlClientCols_(sh.getRange(1, 1, top, nc).getDisplayValues(), top);
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), col = mlClientCols_(g.v, top);
   if (col.email) return col.email;
+  var sh = mlistEntry_(k).sh, nc = Math.max(1, sh.getLastColumn());
   if (sh.getMaxColumns() < nc + 1) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
   sh.getRange(1, nc + 1).setValue("Email Addresses");
   mlistChanged_();
@@ -19954,11 +20117,10 @@ function mlClientEmailCol_() {
 function mlEmails_(v) { var out = []; String(v || "").split(/[\s,;]+/).forEach(function(x) { x = x.trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
 // The Broker tab, for its form: { k, top, head: [labels], rows: [{ r, v: [shown] }], cols }
 function mlBrokerTab_() {
-  var t = mlistMeta_().tabs.filter(function(x) { return clean_(x.src).toLowerCase() === "broker" || clean_(x.name).toLowerCase() === "broker"; })[0];
+  var bk = mlBrokerK_(), t = mlistMeta_().tabs.filter(function(x) { return bk && x.k === bk; })[0];
   if (!t) return null;
-  var sh = db_().getSheetByName(t.sheet); if (!sh) return null;
-  var top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
-  var all = sh.getRange(1, 1, Math.max(last, top), nc).getDisplayValues();
+  var g = mlGrid_(t.sheet); if (!g) return null;
+  var top = Math.min(g.v.length, Math.max(1, g.top || 1)), last = g.last, all = g.v;
   var head = all[top - 1].map(function(h, j) { var parts = []; for (var r = 0; r < top; r++) if (clean_(all[r][j])) parts.push(clean_(all[r][j])); return parts.join(" "); });
   var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(up_(head[j]))) return j + 1; return 0; };
   var rows = []; all.slice(top).forEach(function(v, i) { if (v.some(function(x) { return clean_(x); })) rows.push({ r: top + i + 1, v: v }); });
@@ -19967,28 +20129,33 @@ function mlBrokerTab_() {
 // What the board needs for the view by broker: the brokers, which column is which, the addresses (the clients are the rows of the tab itself)
 function mlClientView_(c) {
   var k = mlCvClientK_(); if (!k) return null;
-  var e = mlistEntry_(k), sh = e.sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), nc = Math.max(1, sh.getLastColumn());
-  var all = sh.getRange(1, 1, Math.max(top, 1), nc).getDisplayValues(), col = mlClientCols_(all, top), brokers = [];
+  var brokers = [], addrs = [], unlinked = [];
+  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
+  var g = mlClientGrid_(k), top = Math.max(1, g.top || 1), all = g.v, col = mlClientCols_(all, top);
   mlRead_("Broker").forEach(function(o) {
     var code = up_(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])), name = mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]);
     if (!code || !name || brokers.some(function(b) { return b.code === code; })) return;
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
-  var addrs = [], unlinked = [];
-  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
   try {
-    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, ash = null;
+    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, link = [];
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
       if (a.code) return;
       cl = cl || mlClientRows_();
       var m = mlClientFor_(cl, a.client);
-      if (m && (m.code || clientKey_(m.name) !== a.key)) { ash = ash || db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)); ash.getRange(a.row, 2, 1, 3).setValues([[m.code, m.name, m.broker]]); a.code = m.code; a.client = m.name; a.key = clientKey_(m.name); a.broker = m.broker; }
+      if (m && (m.code || clientKey_(m.name) !== a.key)) { link.push({ id: a.id, v: [m.code, m.name, m.broker] }); a.code = m.code; a.client = m.name; a.key = clientKey_(m.name); a.broker = m.broker; }
       else if (!m) unlinked.push(mlAddrPub_(a));
     });
     addrs = act.map(mlAddrPub_);
+    if (link.length) {      // written by the address's own id: the rows are read again inside the lock
+      withLock_(function() {
+        var ash = db_().getSheetByName(mlAddrName_()), at = {}; mlAddrRows_().forEach(function(a) { at[a.id] = a.row; });
+        link.forEach(function(x) { if (at[x.id]) ash.getRange(at[x.id], 2, 1, 3).setValues([x.v]); });
+      }, true);
+      mlistChanged_(mlAddrName_());
+    }
   } catch (x) {}
-  var logins = {};
-  try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
+  var logins = mlLogins_();
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
   return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
     proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
@@ -20018,7 +20185,7 @@ function boardMlAddrSave(token, a) {
     mlAddrToShipper_(id, client, o, false, c.name);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
   });
-  mlistChanged_();
+  mlistChanged_(mlAddrName_());
   logBoard_(c.name, "MASTERLIST ADDRESS", msg + " " + o.address);
   var d = mlistData_(c, mlCvClientK_(), msg); d.savedAddr = id; return d;
 }
@@ -20032,7 +20199,7 @@ function boardMlAddrRemove(token, id) {
     mlAddrToShipper_(id, hit.client, null, true, c.name);
     return hit.name + " of " + hit.client + " is removed.";
   });
-  mlistChanged_();
+  mlistChanged_(mlAddrName_());
   logBoard_(c.name, "MASTERLIST ADDRESS", msg);
   return mlistData_(c, mlCvClientK_(), msg + " Containers already set to it keep its address.");
 }
@@ -20066,7 +20233,7 @@ function mlAddrFromShipper_(who, w, removed, email) {
       if (hit) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]); }
       else sh.appendRow(row.concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
-    mlistChanged_();
+    mlistChanged_(mlAddrName_());
   } catch (e) {}
 }
 

@@ -2042,13 +2042,13 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const diff = await dt('#coRead');
     ok(new RegExp('Huwag ituloy\\. Nabasa sa litrato: '+C.cC+', iba sa naka-assign na '+C.cB).test(diff) && /Mali ang container na naipatong sa akin/.test(diff) && !(await d.$('#coUse')) && (await d.inputValue('#coNo'))===C.cB,
        'update 74: a photo that shows another container blocks the step, with "Mali ang container na naipatong sa akin": ' + diff.slice(0,150));
-    await d.locator('#coWrong').scrollIntoViewIfNeeded(); await d.screenshot({path:'shots/d86-wrong-container.png'});
+    await d.locator('#coWrong').scrollIntoViewIfNeeded({timeout:5000}).catch(()=>{}); await d.screenshot({path:'shots/d86-wrong-container.png'});
     await d.click('#coGo');
     ok(await d.isVisible('#coGo') && await said(/Hindi tugma ang container sa litrato/), 'Container Out is not saved while the photo shows another container');
     await d.click('#coWrongBtn'); await d.waitForSelector('#coWcWait');
     const W = await d.evaluate(()=>{ const r=__DB.getSheetByName('DRIVER FLAGS').rows; return { n:r.length-1, last:r[r.length-1] }; });
     ok(W.n>=1 && W.last[2]==='CONTAINER' && W.last[7]===C.cB && W.last[8]===C.cC && W.last[12]==='OPEN' && await said(/Naipaalam sa dispatch/), 'pressed: the board gets the report (DRIVER FLAGS: the assigned number and the one on the photo), and the driver waits for the answer');
-    await d.locator('#coWrong').scrollIntoViewIfNeeded(); await d.screenshot({path:'shots/d87-wrong-container-sent.png'});
+    await d.locator('#coWrong').scrollIntoViewIfNeeded({timeout:5000}).catch(()=>{}); await d.screenshot({path:'shots/d87-wrong-container-sent.png'});
     await d.click('#coGo'); ok(await d.isVisible('#coGo'), 'still blocked while dispatch has not answered');
     await d.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token, f=boardData(t).flags.open.find(x=>x.kind==='CONTAINER'); boardContainerAnswer(t,f.id,'USE','gamitin na'); });
     await d.click('#coWcChk'); await d.waitForSelector('#coWcOk');

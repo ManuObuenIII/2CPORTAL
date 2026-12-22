@@ -14,6 +14,7 @@ vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
 const throws=(f,re,m)=>{ try{ f(); fails++; console.log('  FAIL (no error): '+m); }catch(e){ ok(re.test(e.message), m+' → '+e.message); } };
@@ -78,6 +79,7 @@ ok(BROKER_OWN_PASSWORD===true && PW_CHANGE_EMAIL===true && PORTAL_TEAM===true &&
    ACCT_MAIL_TEMP===true && TRACK_TAB_CONTAINERS===false && APP_LINKS_GITHUB===true && USER_SCREENS===true,
   'as delivered (December 14, step 73): 2C Broker keeps its own passwords, an email after a password is chosen, users of the accounts, the warehouses of a shipper, the containers waiting at the port on the pages, temporary passwords by email, Track and trace without the containers, the GitHub links, the screens each office account may open');
 BROKER_OWN_PASSWORD=false; PW_CHANGE_EMAIL=false; PORTAL_TEAM=false; SHIPPER_WAREHOUSES=false; TRACK_WAITING=false; var __gf92=TRACK_GATEPASS_FIRST; TRACK_GATEPASS_FIRST=false; ACCT_MAIL_TEMP=false; TRACK_TAB_CONTAINERS=true; APP_LINKS_GITHUB=false; USER_SCREENS=false; var __cm20=[CLIENT_MAIL_ON,CLIENT_SEE_LODGED]; CLIENT_MAIL_ON=false; CLIENT_SEE_LODGED=false;      // the older sections were written without them; the section of step 73 at the end turns them on again
+INCOMING_BACKGROUND=false;      // update 106: checked in fast106.js
 var __br95=BOARD_READY_SECS; BOARD_READY_SECS=0;      // update 95: the ready answer of the board is checked in keep95.js; the checks here change the sheet behind the server and read again
 OLD_APP_WARN=false; POR_EIR_PROOFS=false; PLAN_DETAILS_LOCKED=false; SEAL_NO_REQUIRED=false; BUDGET_ASK_AT_START=false; BUDGET_LOCKED=false; PLACE_SHORT=false;      // the older sections were written without them; the section of December 10 at the end turns them on again
 const mp=tab('MANPOWER'), pwc=mp.rows[0].indexOf('PORTAL PASSWORD');
@@ -3764,7 +3766,7 @@ console.log('— the archive of old rows: archiveCheck looks, archiveOldRows mov
   const paidOld=boardPayroll(o.token,wkOld).rows.filter(x=>x.driver===J)[0];
   const ask={ 'Payroll of last week':()=>boardPayroll(o.token,1), 'the summary of last week':()=>boardSummary(o.token,1), 'Sahod':()=>getMyPay(dj.token), 'Billing':()=>boardBilling(o.token), 'Analytics of 30 days':()=>boardAnalytics(o.token,iso(now-30*DAY),iso(now)),
     'Analytics of 100 days':()=>boardAnalytics(o.token,iso(now-100*DAY),iso(now)), 'Waiting time':()=>boardWaiting(o.token,120), 'Fuel':()=>boardFuel(o.token,120), 'the scorecard of this month':()=>boardScorecard(o.token,0),
-    'the scorecard of three months ago':()=>boardScorecard(o.token,3), 'the last status of each tractor':()=>['NAA 1234','NCC 9012','NBB 5678'].map(p=>findLatest_(tab('DRIVER STATUS'),p)), 'the board':()=>{ const d=boardData(o.token); if(d.bell) d.bell.items.forEach(x=>{ delete x.id; }); delete d.pulse; return d; } };      // and the marks of the live refresh move with every save        // the id of a line on the bell is its row in DRIVER ACTIVITY, which moves up
+    'the scorecard of three months ago':()=>boardScorecard(o.token,3), 'the last status of each tractor':()=>['NAA 1234','NCC 9012','NBB 5678'].map(p=>findLatest_(tab('DRIVER STATUS'),p)), 'the board':()=>{ const d=boardData(o.token); if(d.bell) d.bell.items.forEach(x=>{ delete x.id; }); delete d.pulse; delete d.srv; return d; } };      // and the marks of the live refresh move with every save        // the id of a line on the bell is its row in DRIVER ACTIVITY, which moves up
   const answers=()=>{ const out={}; Object.keys(ask).forEach(k=>{ out[k]=str(ask[k]()); }); return out; };
   const fee0=boardMgmtFee(o.token,iso(now-30*DAY),iso(now)), before=answers(), oth0=others(), nb0=__created.length;
   const spB=checkSpeed(), ckB=sheetCheck_().filter(x=>x.area==='Archive')[0];
