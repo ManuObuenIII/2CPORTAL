@@ -118,6 +118,9 @@ if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = fals
 if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }
 //   __step96     update step 96 (December 20): Planner opens on the tab Assign driver (PLAN_ASSIGN_TAB). Older checks open it on the plan per driver.
 if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
+//   __step102    update step 102 (December 22): Musika, the driver's reviews, driving hours, the radio, Fleet upkeep, LCT warnings. Older checks count the
+//                tiles of the Menu and the screens of the board without them.
+if (!window.__step102) { MUSIC_ON = false; DRIVER_REVIEWS = false; HOURS_ON = false; RADIO_ON = false; UPKEEP_ON = false; LCT_WARN_ON = false; }
 //   __step100    update step 100 (December 21): Pre-advised on Booking, and a Booker's board locked until those with a gate pass and a pre-advise are booked.
 if (!window.__step100) { PREADVISE_ON = false; BOOKER_LOCK = false; }
 //   __step101    update step 101 (December 22): the Pre-adviser screen, and the Booker's board locked until the empties with an LCT have a return booking.
