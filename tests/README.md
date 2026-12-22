@@ -24,6 +24,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `ml105.js` | update 105: the Masterlist kept ready on the server and on the board, saves shown at once and sent in a line, refused saves given back |
 | `fast106.js` | update 106: the Incoming sheet read behind the screen, no second reading right after a slow one, the safety refresh every 3 minutes, server seconds in the problem log |
 | `ideas102.js` | update 102: Musika, Radyo, Mga review ko and Oras ng maneho in the driver app; the radio, Driving hours and Fleet upkeep on the board. The radio is held, sent and heard with the pretend microphone. Pictures `shots/d160` to `d165`, `shots/b250` to `b254` |
+| `radio107.js` | update 107: the radio on the board inside `../board/index.html`, with a stand-in for the page of Apps Script that refuses the microphone: click to talk, hold, a recorder that fails, no microphone, a blocked one, the other link. Pictures `shots/b260`-`b262` |
 | `fp_look.js` | update 97: "Forgot password?" in the driver app (the code from the made-up email, a new password, logged in) and on the board (an office account is told to ask an Admin). Pictures `shots/d150`-`d152`, `shots/b240`. `node fp_look.js` (not part of `run.sh`) |
 | `perf.js` | counts what each server call asks of the sheet (`PERF_TRACE=1` adds which functions asked for the cells), with the tabs filled to the size of N months of use: `node perf.js` (1 and 6 months), `node perf.js 12`, `--json` for the numbers. It is not part of `run.sh` |
 

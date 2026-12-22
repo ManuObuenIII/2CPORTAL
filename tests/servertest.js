@@ -10359,6 +10359,10 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
   ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
   throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'text/html'}),/Hindi audio/,'only sound'); throws(()=>radioSend(d1.token,{to:'D:nobody',data:'QUJD',type:'audio/webm'}),/Pumili/,'only to a real driver');
   throws(()=>radioSend(d1.token,{to:'ALL',data:'A'.repeat(720004),type:'audio/webm'}),/Masyadong mahaba/,'not longer than the limit'); throws(()=>radioSend(d1.token,{to:'ALL',data:'',type:'audio/webm'}),/Walang boses/,'not empty');
+  // update 107: the same account on two devices
+  { const c1=radioPoll(d1.token,0,'devA').cursor, c2=radioPoll(d1.token,0,'devB').cursor; radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'dv1',dev:'devA'});
+    ok(radioPoll(d1.token,c1,'devA').list.length===0 && radioPoll(d1.token,c2,'devB').list.length===1 && radioPoll(d1.token,c2).list.length===0, 'update 107: another device on the same account hears it, the one that spoke does not');
+    ok(initData_().radio.app===APP_PAGES_BASE+'driver/' && boardData(o.token).radio.app===APP_PAGES_BASE+'board/', 'and the radio knows the page that may use the microphone'); }
   RADIO_ON=false; ok(radioPoll(d1.token,0).off===true && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm'}),/Naka-off/,'and nothing is sent'); RADIO_ON=true; clean();
   // ---- the music link
   ok(initData_().musicUrl==='https://open.spotify.com/', 'Musika opens Spotify');

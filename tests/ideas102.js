@@ -73,8 +73,12 @@ const seed = () => { __step102data=true; const t=officeLogin('dispatch','test-pa
   ok(st==='rec' && m.to==='ALL' && m.secs>=1 && m.secs<=2 && /^audio\//.test(m.type) && /Naipadala/.test(await d.textContent('#radSay')), 'held for a second and a half: recorded and sent to everyone ('+m.type+', '+m.secs+' s)');
   await d.click('#radTo [data-to="OFFICE"]'); await hold(d, 900); await d.mouse.up(); await d.waitForFunction(()=>!RAD.state().talk); m=await lastSent(d);
   ok(m.to==='OFFICE', 'and to dispatch only');
-  const n0 = await d.evaluate(()=>JSON.parse(__cache['2c_radio_ix']).length); await hold(d, 80); await d.mouse.up(); await d.waitForTimeout(700);
-  ok(await d.evaluate(()=>JSON.parse(__cache['2c_radio_ix']).length)===n0 && await d.evaluate(()=>!RAD.state().talk) && /matagal/.test(await d.textContent('#radSay')), 'a short tap sends nothing and says to keep it pressed');
+  // update 107: a click starts it, the next click sends it
+  const n0 = await d.evaluate(()=>JSON.parse(__cache['2c_radio_ix']).length); await hold(d, 80); await d.mouse.up(); await d.waitForFunction(()=>RAD.state().talk==='rec'); await d.waitForTimeout(900);
+  ok(await d.evaluate(()=>RAD.state().latched) && /ULIT/.test(await d.textContent('#radTalk')), 'a click: it goes on recording and says to press again to send');
+  await hold(d, 60); await d.mouse.up(); await d.waitForFunction(()=>!RAD.state().talk); ok(await d.evaluate(()=>JSON.parse(__cache['2c_radio_ix']).length)===n0+1, 'the second click sends it');
+  await hold(d, 60); await d.mouse.up(); await d.waitForFunction(()=>RAD.state().talk==='rec'); await hold(d, 60); await d.mouse.up(); await d.waitForTimeout(500);
+  ok(await d.evaluate(()=>JSON.parse(__cache['2c_radio_ix']).length)===n0+1 && await d.evaluate(()=>!RAD.state().talk) && /maikli/.test(await d.textContent('#radSay')), 'two clicks right after each other send nothing and it says why');
   await d.evaluate(x=>{ const t=officeLogin('dispatch','test-pass-1').token; radioSend(t,{to:'ALL',data:x,type:'audio/wav',secs:2,qid:'a'}); radioSend(t,{to:'ALL',data:x,type:'audio/wav',secs:2,qid:'b'}); }, wav(2));
   await d.waitForFunction(()=>RAD.state().playing, null, {timeout:9000}); const s1=await d.evaluate(()=>[RAD.state(), document.getElementById('radSay').textContent]);
   ok(!s1[0].waitTap && s1[0].queue===1 && /Nagsasalita: .*\(Dispatch\)/.test(s1[1]), 'dispatch speaks: it plays out loud by itself, the second message waits its turn: '+s1[1]);

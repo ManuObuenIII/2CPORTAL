@@ -59,6 +59,7 @@
       if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
       return;
     }
+    if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=track&as=broker&pwa=1";

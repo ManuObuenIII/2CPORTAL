@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 106;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 107;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 107, date: "Dec 23, 2026",
+    o: ["The radio works on a laptop: 2C Board now takes the sound outside Google's page, which blocks the microphone.",
+        "Click once, talk, and click again to send. Holding the button works as before. When the microphone fails, the radio says why.",
+        "Two devices on the same account hear each other."],
+    d: ["Radyo: pindutin nang isang beses, magsalita, at pindutin ulit para ipadala. Puwede pa rin ang pindutin nang matagal.", "Kapag ayaw ng mikropono, sinasabi na ng radyo kung bakit."] },
   { v: 106, date: "Dec 23, 2026",
     o: ["The board no longer waits for the Incoming sheet. That sheet and OCL's are read behind the screen, and a new container shows by itself.",
         "The board asks for its data less often, and never twice in a row for nothing."],
@@ -3233,7 +3238,7 @@ function initData_() {
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
     fastForms: !!FAST_FORMS,      // update 84
-    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(),      // update 102
+    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(false),      // update 102
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -8325,14 +8330,16 @@ function radioWho_(token) {
   return { id: "D:" + chatId_(name), name: name, office: false };
 }
 function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
-function radioCfg_() { return RADIO_ON ? { on: true, max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
+// app: the page of the app that may use the microphone (Google does not allow it inside an Apps Script page), for who opened the other link
+function radioCfg_(office) { return RADIO_ON ? { on: true, app: /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") + (office ? "board/" : "driver/") : "", max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
 function radioList_(cache) {
   var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
   var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
   return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
 }
-function radioFor_(x, me) { return x.by !== me.id && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
-// p = { to, data (base64 or data URL), type, secs, qid } → { ok }
+// Not to whoever spoke. dev = the page that asks (update 107): another device on the same account does hear it.
+function radioFor_(x, me, dev) { return (x.dev && dev ? x.dev !== dev : x.by !== me.id) && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
+// p = { to, data (base64 or data URL), type, secs, qid, dev } → { ok }
 function radioSend(token, p) {
   var me = radioWho_(token);
   if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
@@ -8353,15 +8360,16 @@ function radioSend(token, p) {
   try { got = lock.tryLock(3000); } catch (e) {}
   try {
     var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
-    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid });
+    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid, dev: clean_(p.dev).slice(0, 20) });
     cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
   } finally { if (got) lock.releaseLock(); }
   return { ok: true };
 }
 // after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
 // → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
-function radioPoll(token, after) {
+function radioPoll(token, after, dev) {
   var me = radioWho_(token);
+  dev = clean_(dev).slice(0, 20);
   if (!RADIO_ON) return { off: true };
   after = Number(after) || 0;
   if (!(after > 0)) {
@@ -8372,7 +8380,7 @@ function radioPoll(token, after) {
   var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
   for (var i = 0; i < l.length; i++) {
     var x = l[i];
-    if (radioFor_(x, me)) {
+    if (radioFor_(x, me, dev)) {
       if (list.length >= 2) { more = true; break; }
       var data = "", ok = true;
       for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
@@ -11870,7 +11878,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_() : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
