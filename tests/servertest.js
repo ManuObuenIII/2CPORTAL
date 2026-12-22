@@ -246,7 +246,7 @@ ok(bd.reports[0].pod.length===2&&bd.reports[0].pod[0].receivedBy==='ROD SANTOS',
 ok(getInitialAppData().podRequired===true,'the app is told to ask for proof of delivery');
 
 console.log('— board roles');
-ok(off.account==='Admin'&&off.perms.length===10&&off.perms.indexOf('masters')>-1&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
+ok(off.account==='Admin'&&off.perms.length===11&&off.perms.indexOf('preadv')>-1&&off.perms.indexOf('masters')>-1&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
 const pl=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3'), gd=officeLogin('guard1','test-pass-4');
 ok(pl.perms.join()==='dispatch,repairs,chat'&&hr.perms.join()==='money,chat,budget,masters'&&gd.perms.length===0,'Dispatcher / HR / Security rights: '+[pl.perms,hr.perms,gd.perms].map(x=>x.join('+')||'look only').join(' | '));
 let c3=requestCashAdvance({token:s3.token,qid:qid(),amount:700,reason:'Gamot'});
@@ -3898,8 +3898,8 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','importMasterlist','installTriggers',
-    'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','importMasterlist','installTriggers',
+    'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob','allowPreadviceEmail'].sort();
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
   const OPEN=['apiPing','doGet','doPost','forgotPassword','forgotPasswordReset','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
@@ -6250,7 +6250,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     ok(oldApp_()===null, '(the made-up status is gone again)');
     const was=__props.APP_BUILD_SEEN; __props.APP_BUILD_SEEN=(APP_BUILD+1)+'|'+Date.now(); propsStale_();
     const it=getInitialAppData(d1.token), l2=sheetCheck_().filter(x=>x.area==='Version')[0];
-    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
+    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+verNo_(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
     __props.APP_BUILD_SEEN=was; propsStale_();
     ok(getInitialAppData(d1.token).stale===false, '(and not when it is the newest)'); }
 
@@ -8533,8 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===32 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 32 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===(RIDER_APP?36:35) && (!RIDER_APP || sc0.list.find(x=>x.k==='rider').group==='OPERATION') && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 35 screens of the board (36 with Rider, update 99) in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -9580,6 +9580,48 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   v=boardMasterlist(adm.token,'client');
   ok(!v.cv.unlinked.length && v.cv.addrs.find(a=>a.id===zw).code==='TCB' && v.cv.addrs.find(a=>a.id===zw).client==='Test Client Beta', 'typing the email of that log-in on a client links the address to the client');
   ok(!v.tabs.some(t=>t.k==='broker') && v.tabs.some(t=>t.k==='client'), 'the Broker sub tab is not shown (brokers are on the Client tab)');
+  // ---- December 21: the expenses and the distance from the port are on each address, worked out as the 2C Truck Rate Calculator does (office only)
+  { const CB=__BOOKS[CID20];
+    CB.tabs.push(new __Sheet('Settings',[['Key','Value','Setting','Notes'],['standard_base_rate','18000','',''],['covered_km','15','',''],['fuel_benchmark','60','',''],['distance_multiplier','2','','']]));
+    CB.tabs.push(new __Sheet('Masterlist',[['Min Km','Max Km','Variable Rate','Km per Liter'],[1,15,0,2],[16,69,300,1.5],[70,'',250,1.4]]));
+    CB.tabs.push(new __Sheet('Driver Rate Matrix',[['Min Km','Max Km','Bracket','Driver Rate'],[1,30,'',2500],[31,69,'',3500]]));
+    CB.tabs.push(new __Sheet('Weekly Diesel Price',[['Effective Date','Diesel Price (PHP/L)'],[new Date(Date.now()-20*864e5),65],[new Date(Date.now()-2*864e5),70],[new Date(Date.now()+5*864e5),99]]));
+    mlCalcMemo_=null; __mapsKm=42;
+    let q=boardMlAddrRate(adm.token,{address:'12 Test St, Malolos',city:'Bulacan',client:'Test Client Alpha',broker:'TBR1'});
+    ok(q.pod===42 && q.basic===5000 && q.variable===300 && q.driver===3500 && q.fuel===360 && q.rate===13460 && /Google Maps from Manila Port/.test(q.note) && /Sample Broker M/.test(q.note) && /₱70/.test(q.note) && /Manila Port/.test(__mapsAsked.slice(-1)[0]) && /Philippines$/.test(__mapsAsked.slice(-1)[0]),
+       'Work out: 42 km by Google Maps from Manila Port; the broker\'s base rate (5,000), the 16-69 km bracket (₱300 per km past 15 km), the driver rate matrix, this week\'s diesel (₱70, not next week\'s): rate = 5,000 + 27 × 300 + fuel surcharge 360 = 13,460: ' + JSON.stringify(q));
+    q=boardMlAddrRate(adm.token,{address:'Far place',city:'Tarlac',client:'Nobody Inc',broker:'',pod:'80'});
+    ok(q.pod===80 && q.basic===18000 && q.variable===250 && q.driver==='' && /80 km typed/.test(q.note) && /no driver rate/.test(q.note), 'a distance typed by hand wins; the standard base rate when the broker is not in the calculator; a distance outside the driver rate matrix says so');
+    __mapsKm=0; throws(()=>boardMlAddrRate(adm.token,{address:'Nowhere road',city:'X',client:'Test Client Alpha'}), /no route/, 'no route on Google Maps: type the distance');
+    throws(()=>boardMlAddrRate(dp.token,{address:'12 Test St, Malolos',city:'Bulacan'}), /not change it/, 'a Dispatcher cannot work out rates');
+    v=boardMasterlist(adm.token,'client'); const alphaR=tab('ML - Client').rows.findIndex(r=>r[1]==='Test Client Alpha')+1;
+    let d=boardMlAddrSave(adm.token,{id:'',client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',pod:'42',whCash:'1,500',driver:'3500',basic:'5000',variable:'300',rateNote:'42 km by Google Maps from Manila Port'});
+    let ar=tab('ML - Client Addresses').rows.find(r=>r[0]===d.savedAddr);
+    ok(tab('ML - Client Addresses').rows[0].slice(14).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
+       'the address keeps its distance and expenses in ML - Client Addresses (POD KM … RATE); the rate is worked out again on save: ' + ar.slice(14).join('|'));
+    const pa=d.cv.addrs.find(a=>a.id===d.savedAddr); ok(pa.pod===42 && pa.rate===13460 && pa.whCash===1500, 'the board gets them with the address');
+    throws(()=>boardMlAddrSave(adm.token,{id:d.savedAddr,client:'Test Client Alpha',code:'TCA',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',whCash:'lots'}), /as numbers/, 'an amount that is not a number is refused');
+    ok(!/13460|RATE|whCash/i.test(JSON.stringify(shipperWarehouses ? whRows_().filter(w=>w.id===d.savedAddr).map(whPub_) : [])), 'the warehouse on 2C Shipper carries no rate or expenses');
+    // a client adds an address on 2C Shipper: its distance and rate are worked out by themselves
+    __mapsKm=55; SHIP_ADDR_PICKER=true;
+    const sw=shipperSaveWarehouse(ct,{name:'Balagtas WH',cityCode:'0301402000',barangay:'Borol 1st',line:'Lot 9'});
+    ar=tab('ML - Client Addresses').rows.find(r=>r[0]===sw.saved);
+    ok(ar[14]===55 && ar[17]===5000 && ar[18]===300 && ar[16]===3500 && ar[20]===17533.33 && !/17533|5000|RATE/.test(JSON.stringify(sw)), 'an address the client adds on 2C Shipper gets its distance and rate (5,000 + 40 × 300 + 533.33), and 2C Shipper is told none of it: ' + ar.slice(14,21).join('|'));
+    // the Client tab's Delivery Address, WH Cash, rates and POD: not on the profile any more; moved once onto the client's address
+    const T=tab('ML - Client'), w0=Math.max(...T.rows.map(r=>r.length)); T.rows.forEach(r=>{ while(r.length<w0) r.push(''); });
+    T.rows[0].push('Delivery Address','WH Cash','Basic Rate','POD'); T.rows.forEach((r,i)=>{ if(i) r.push('','','',''); });
+    const ra=T.rows.find(r=>r[1]==='Test Client Alpha'); ra[w0+1]='1200'; ra[w0+3]='30';
+    const rg=['TBR2','Test Client Gamma','TCG','Active']; while(rg.length<w0) rg.push(''); rg.push('Gamma St 1, Valenzuela','900','',''); T.rows.push(rg);
+    mlistChanged_(); const M=mlistMeta_(); delete M.addrMoved; mlistMetaSave_(M);
+    v=boardMasterlist(adm.token,'client');
+    ok(v.cv.money===true && v.cv.moneyCols.join()===[w0+1,w0+2,w0+3,w0+4].join(), 'the profile hides Delivery Address, WH Cash, the rates and POD (they are on each address): ' + v.cv.moneyCols.join());
+    const gA=v.cv.addrs.filter(a=>a.code==='TCG');
+    ok(gA.length===1 && /gamma st 1/i.test(gA[0].address) && gA[0].whCash===900 && gA[0].source==='Client tab', 'a client with a Delivery Address and no address: it becomes its address, with its WH Cash');
+    const aA=v.cv.addrs.filter(a=>a.code==='TCA'), first=tab('ML - Client Addresses').rows.find(r=>r[1]==='TCA' && r[10]==='ACTIVE');
+    ok(aA.length>=2 && first && (first[15]===1200 || first[15]===1500), 'a client that has addresses: its first address takes the values in the cells it has empty');
+    ok(/\(\d+\)$/.test(mlistMeta_().addrMoved||''), 'done once (MLIST_META addrMoved)');
+    MLADDR_MONEY_ON=false; ok(boardMasterlist(adm.token,'client').cv.money===false && boardMasterlist(adm.token,'client').cv.addrs[0].rate===undefined, 'MLADDR_MONEY_ON = false: as before'); MLADDR_MONEY_ON=true;
+    __mapsKm=0; mlCalcMemo_=null; }
   SHIP_ADDR_PICKER=false;
   delete __BOOKS[CID20]; Object.keys(__cache).forEach(k=>{ if(/^2c_calc|^track_/.test(k)) delete __cache[k]; });
   CALC_ON=K20c.on; if(K20c.id===undefined) delete __props.CALC_SHEET_ID; else __props.CALC_SHEET_ID=K20c.id; propsStale_(); calcMemo_=null;
@@ -9928,7 +9970,7 @@ console.log('— December 19 (step 92): a container at the port shows on the cli
   const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
   const no=n=>'GPSU'+String(9200000+n), O=[0,1,2,3].map(no);
   TRACK_GATEPASS_FIRST=true;
-  ok(APP_BUILD>=92 && APP_CHANGES.some(c=>c.v===92) && __gf92===true && SHIP_HEADERS[SHIP_HEADERS.length-1]==='GATE PASS' && OCL_FIELDS.gatepass==='D' && OCL_GATE_HEADING==='Gatepass',
+  ok(APP_BUILD>=92 && APP_CHANGES.some(c=>c.v===92) && __gf92===true && SHIP_HEADERS.indexOf('GATE PASS')>39 && OCL_FIELDS.gatepass==='D' && OCL_GATE_HEADING==='Gatepass',
      'as delivered: version 92, clients see a container at the port from its gate pass on; SHIPMENTS gets the column GATE PASS; OCL\'s Gatepass day is copied');
   ok(INC_COLS.gatepass.test('GATEPASS') && !INC_COLS.gatepass.test('GATEPASSREMARKS') && INC_COLS.remarks.test('GATEPASSREMARKS'), 'the heading Gatepass is the gate pass; Gatepass Remarks stays the remarks');
   ok(shipGate_('OK')==='OK' && shipGate_('released')==='released' && shipGate_('N/A')==='' && shipGate_('-')==='' && shipGate_('pending')==='' && shipGate_('')==='' && shipGate_(undefined)==='' && shipGate_(day(-1)) instanceof Date,
@@ -10260,6 +10302,431 @@ console.log('— December 20: Truck assignment (the former Chassis screen) match
   TRUCK_ASSIGN_ON_BOARD=K; TA.rows=keepTA; refreshMasterData();
   ok(JSON.stringify(who())===JSON.stringify(w0), 'the tractors and drivers are back as before');
 }
+console.log('— December 22 (step 102): driving hours, the driver\'s reviews, the radio, Fleet upkeep, the LCT');
+{ const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), H=3600000, d1={ token:makeToken_(mp.rows[1][mp.rows[0].indexOf('NAME')]) };
+  const d2=makeToken_(mp.rows[2][mp.rows[0].indexOf('NAME')]||'PEDRO SANTOS');
+  const n1=needUser_(d1.token), n2=needUser_(d2);
+  ok(MUSIC_ON===true && DRIVER_REVIEWS===true && HOURS_ON===true && HOURS_LEG_MAX===8 && RADIO_ON===true && RADIO_MAX_SECS===15 && RADIO_KEEP_SECONDS===120 && UPKEEP_ON===true && UPKEEP_WARN_DAYS===30 && UPKEEP_URGENT_DAYS===7 && LCT_WARN_ON===true,
+     'as delivered (December 22, step 102)');
+  // ---- hours
+  const e0=dayStart_('2026-11-02').getTime(), e1=dayStart_('2026-11-03').getTime(), e2=dayStart_('2026-11-04').getTime();
+  const row=(t,who,st,id)=>{ const v=new Array(STATUS_HEADERS.length).fill(''); v[0]=new Date(t); v[SC['DRIVER']]=who; v[SC['PLATE']]='NAA 1234'; v[SC['STATUS']]=st; v[SC['TRIP ID']]=id||'T1'; return v; };
+  let g=driveHours_([row(e0+8*H,'A ONE',S.OTW_PICKUP),row(e0+9.5*H,'A ONE',S.AT_PICKUP),row(e0+11*H,'A ONE',S.CONTAINER_OUT),row(e0+12*H,'A ONE',S.OTW_DROP),row(e0+15*H,'A ONE',S.DROPPED),row(e0+20*H,'A ONE',S.OTW_GARAGE),row(e0+21*H,'A ONE',S.STANDBY),
+    row(e0+23*H,'B TWO',S.OTW_DROP,'T2'),row(e1+2*H,'B TWO',S.AT_DROP,'T2'),row(e1+3*H,'B TWO',S.DROPPED,'T2'),row(e1+4*H,'B TWO',S.OTW_GARAGE,''),row(e1+20*H,'B TWO',S.STANDBY,'')],[e0,e1,e2]);
+  const A=g[normKey_('A ONE')], B2=g[normKey_('B TWO')];
+  ok(A.drive[0]===5.5*H && A.work[0]===2.5*H && A.drive[1]===0 && A.trips===1 && A.capped===0, 'On The Way legs are driving, the port is work, after Container Dropped nothing counts: '+hoursText_(A.drive[0])+' and '+hoursText_(A.work[0]));
+  ok(B2.drive[0]===1*H && B2.drive[1]===10*H && B2.work[1]===1*H && B2.capped===1 && B2.trips===1, 'a leg over midnight is split between the two days; a leg of 16 hours counts as 8 and is marked');
+  ok(Object.keys(driveHours_([row(e0+8*H,'A ONE',S.OTW_PICKUP),row(e0+8*H,'B TWO',S.OTW_PICKUP)],[e0,e1],'b two')).join()===normKey_('B TWO'), 'one driver only, when asked');
+  const bh=boardHours(o.token,0), m0=bh.drivers.filter(x=>normKey_(x.name)===normKey_(n1))[0];
+  ok(bh.on && bh.days.length===7 && bh.days.filter(x=>x.today).length===1 && /^Sun/.test(bh.days[0].label) && bh.weeks.length===HOURS_WEEKS+1 && bh.drivers.length>=3 && m0 && m0.drive.length===7 && m0.driveTotal>=Math.max(...m0.drive) && !bh.drivers.some(x=>x.name==='ANA LOPEZ'),
+     'the board gets the seven days of the pay week and every active driver ('+bh.drivers.length+'), not the planner');
+  ok(boardHours(o.token,99).n===0 && boardHours(o.token,1).n===1, 'a week that is not offered opens this week');
+  const mh2=getMyHours(d1.token);
+  ok(mh2.on && mh2.weeks.length===2 && mh2.weeks[0].days.length===7 && Math.abs(mh2.weeks[0].drive-m0.driveTotal)<=2 && JSON.stringify(mh2).indexOf('PEDRO')<0, 'a driver gets only the own hours, the same as on the board');
+  // ---- reviews
+  const RV=ownSheet_(REVIEW_SHEET,REVIEW_HEADERS), rk=RV.rows.slice(), rb=getMyReviews(d1.token).n;
+  RV.appendRow(['RV102A',new Date(),'T-A','MSKU1234565','SECRET CLIENT',n1,'NAA 1234',5,1,'Mabait at mabilis','x','WEB']); RV.appendRow(['RV102B',new Date(Date.now()-H),'T-B','MSKU1234565','SECRET CLIENT',n1,'NAA 1234',4,2,'','x','WEB']);
+  RV.appendRow(['RV102C',new Date(),'T-C','MSKU1234565','SECRET CLIENT',n2,'NBB 5678',1,1,'para sa iba','x','WEB']);
+  const mr=getMyReviews(d1.token);
+  ok(mr.n===rb+2 && mr.list[0].d===5 && mr.list[0].text==='Mabait at mabilis' && mr.avg>0 && mr.per[5]>=1 && !/SECRET|MSKU|para sa iba/.test(JSON.stringify(mr)), 'a driver sees the own stars and comments, without the client, the container and the reviews of others');
+  DRIVER_REVIEWS=false; ok(getMyReviews(d1.token).on===false,'DRIVER_REVIEWS = false: off'); DRIVER_REVIEWS=true; RV.rows=rk;
+  // ---- the radio
+  const wave='data:audio/webm;codecs=opus;base64,'+Buffer.alloc(150000,7).toString('base64'), raw=wave.split(',')[1], clean=()=>Object.keys(__cache).filter(k=>/^2c_radio/.test(k)).forEach(k=>delete __cache[k]);
+  clean();
+  const db=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows])), files=()=>JSON.stringify(Object.keys(global.__files||{})), snap0=db(), f0=files();
+  const st=radioPoll(d2,0), so=radioPoll(o.token,0);
+  ok(st.cursor>0 && st.list.length===0 && st.people.length>=1 && !st.people.some(p=>normKey_(p.name)===normKey_(n2)) && so.people.length===st.people.length+1, 'turned on: a start mark, and the drivers to choose from (not oneself)');
+  ok(radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm;codecs=opus',secs:4,qid:'r1'}).ok && radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm',secs:4,qid:'r1'}).ok, 'a driver talks to everyone (sent twice by a bad line)');
+  let p2=radioPoll(d2,st.cursor), po=radioPoll(o.token,so.cursor), p1=radioPoll(d1.token,st.cursor);
+  ok(p2.list.length===1 && p2.list[0].data===raw && p2.list[0].type==='audio/webm' && p2.list[0].secs===4 && normKey_(p2.list[0].name)===normKey_(n1) && p2.list[0].all && po.list.length===1 && p1.list.length===0, 'the other driver and dispatch hear it once, whole ('+raw.length+' letters in pieces); the one who spoke does not');
+  ok(radioPoll(d2,p2.cursor).list.length===0, 'and not again');
+  radioSend(d1.token,{to:'OFFICE',data:wave,type:'audio/mp4',secs:99,qid:'r2'});
+  p2=radioPoll(d2,p2.cursor); po=radioPoll(o.token,po.cursor);
+  ok(p2.list.length===0 && po.list.length===1 && po.list[0].secs===RADIO_MAX_SECS && !po.list[0].all, 'to dispatch: only the office hears it');
+  const id2=so.people.filter(p=>normKey_(p.name)===normKey_(n2))[0].id;
+  radioSend(o.token,{to:id2,data:wave,type:'audio/webm',secs:2,qid:'r3'});
+  p2=radioPoll(d2,p2.cursor); p1=radioPoll(d1.token,p1.cursor);
+  ok(p2.list.length===1 && p2.list[0].office && p1.list.length===0, 'dispatch to one driver: only that driver hears it');
+  for(let i=0;i<5;i++) radioSend(o.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'m'+i});
+  let cur=p2.cursor, n=0, rounds=0, a; do { a=radioPoll(d2,cur); n+=a.list.length; cur=a.cursor; rounds++; } while(a.more&&rounds<9);
+  ok(n===5 && rounds===3, 'five in a row come two at a time, none lost ('+rounds+' rounds)');
+  ok(db()===snap0 && files()===f0, 'nothing of it is written to a sheet or to Drive');
+  const kIx=JSON.parse(__cache['2c_radio_ix']); kIx.forEach(x=>x.at-=RADIO_KEEP_SECONDS*1000+1000); __cache['2c_radio_ix']=JSON.stringify(kIx);
+  ok(radioPoll(d2,1).list.length===0, 'a message older than '+RADIO_KEEP_SECONDS+' seconds is not played');
+  throws(()=>radioPoll(hr.token,0),/does not use the radio/,'an account that does not answer Dispatch has no radio');
+  ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
+  throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'text/html'}),/Hindi audio/,'only sound'); throws(()=>radioSend(d1.token,{to:'D:nobody',data:'QUJD',type:'audio/webm'}),/Pumili/,'only to a real driver');
+  throws(()=>radioSend(d1.token,{to:'ALL',data:'A'.repeat(720004),type:'audio/webm'}),/Masyadong mahaba/,'not longer than the limit'); throws(()=>radioSend(d1.token,{to:'ALL',data:'',type:'audio/webm'}),/Walang boses/,'not empty');
+  RADIO_ON=false; ok(radioPoll(d1.token,0).off===true && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm'}),/Naka-off/,'and nothing is sent'); RADIO_ON=true; clean();
+  // ---- the music link
+  ok(initData_().musicUrl==='https://open.spotify.com/', 'Musika opens Spotify');
+  __props.MUSIC_URL='https://open.spotify.com/playlist/abc'; propsStale_(); ok(initData_().musicUrl==='https://open.spotify.com/playlist/abc','or the playlist in the Script Property MUSIC_URL');
+  __props.MUSIC_URL='javascript:alert(1)'; propsStale_(); ok(initData_().musicUrl===MUSIC_URL,'never anything but an https link'); delete __props.MUSIC_URL; propsStale_();
+  // ---- fleet upkeep
+  const D=tab('DOCUMENTS'), dk=D.rows.slice(), day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; };
+  const doc=(kind,own,what,n)=>['X',kind,own,what,'NO-1',day(n),'',new Date(),'x',''];
+  D.rows=[dk[0],doc('TRUCK','NAA 1234','LTO REGISTRATION (OR/CR)',-3),doc('TRUCK','NBB 5678','LTO REGISTRATION (OR/CR)',-40),doc('TRUCK','NBB 5678','LTO REGISTRATION (OR/CR)',300),doc('TRUCK','NCC 9012','INSURANCE',5),doc('DRIVER',n1,"DRIVER'S LICENSE",20),doc('TRUCK','NCC 9012','LTFRB FRANCHISE',90),doc('DRIVER','NOT A DATE','MEDICAL',''),doc('TRUCK','NAA 1234','INSURANCE',20)];
+  D.rows[7][5]='';
+  const up=boardUpkeep(o.token), f=(w,x)=>up.items.filter(i=>i.who===w&&i.what.indexOf(x)>-1);
+  ok(up.on && up.counts.expired===1 && up.counts.urgent===1 && up.counts.soon===1 && f(up_(n1),'LICENSE')[0].stage==='OK' && f('NAA 1234','LTO')[0].stage==='EXPIRED' && /3 days ago/.test(f('NAA 1234','LTO')[0].word) && f('NBB 5678','LTO').length===1 && f('NBB 5678','LTO')[0].stage==='OK' && f('NCC 9012','INSURANCE')[0].stage==='URGENT' && f('NCC 9012','LTFRB')[0].stage==='OK' && !up.items.some(i=>i.who==='NOT A DATE') && up.items[0].stage==='EXPIRED',
+     'papers: the latest one counts when it was renewed, the most urgent first, a paper without a date is left out; the license in MANPOWER that is newer than the one of DOCUMENTS counts');
+  const h0=UPKEEP_HOUR, kt=__props.VIBER_AUTH_TOKEN, kf=__props.VIBER_SENDER_ID; UPKEEP_HOUR=0; __props.VIBER_AUTH_TOKEN='test-viber-token'; __props.VIBER_SENDER_ID='test-sender'; delete __props.UPKEEP_LAST; propsStale_();
+  let nv=__viber.length, idle0=boardData(o.token).alerts.length, al0=rows('ALERTS').length, c1=checkUpkeep_(), added=rows('ALERTS').length-al0, tx=JSON.parse(__viber[__viber.length-1]).text;
+  ok(/[1-9]\d* new reminder/.test(c1) && added===up.counts.expired+up.counts.urgent+up.counts.soon+up.counts.pms && __viber.length>nv && /FLEET UPKEEP/.test(tx) && /NAA 1234 · LTO REGISTRATION/.test(tx) && !/LTFRB/.test(tx), 'the reminder goes to Viber and ALERTS once: '+c1);
+  ok(boardData(o.token).alerts.length===idle0 && boardData(o.token).bell.items.some(x=>x.kind==='UPKEEP'&&x.go==='upkeep'), 'the bell has it, the list of no-update alerts stays as it was');
+  ok(checkUpkeep_()==='' , 'not twice on one day'); __props.UPKEEP_LAST='2026-01-01'; propsStale_(); ok(/ 0 new/.test(checkUpkeep_()), 'and the next day nothing again about the same paper');
+  D.rows[3][5]=day(-1); __props.UPKEEP_LAST='2026-01-01'; propsStale_();
+  ok(/ 1 new/.test(checkUpkeep_()), 'but once more when it has run out');
+  UPKEEP_HOUR=h0; D.rows=dk;
+  // ---- LCT
+  const SH=ownSheet_(SHIP_SHEET,SHIP_HEADERS), sk=SH.rows.slice(), ix=h=>SHIP_HEADERS.indexOf(h);
+  const cno=(pre,n)=>{ const t=pre+String(n).padStart(6,'0'); let v=10, map={}; for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){ map[ch]=v; v++; if(v%11===0) v++; } let s=0; for(let i=0;i<10;i++) s+=(/\d/.test(t[i])?+t[i]:map[t[i]])*Math.pow(2,i); return t+(s%11%10); };
+  const L1=cno('LCTU',100001),L2=cno('LCTU',100002),L3=cno('LCTU',100003),L4=cno('LCTU',100004);
+  const sr=(c,n)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[ix('ADDED AT')]=new Date(); v[ix('SHIPMENT ID')]='S102-'+c; v[ix('KIND')]='OUTGOING'; v[ix('CONTAINER NO.')]=c; v[ix('SIZE')]='40'; v[ix('SHIPPING LINE')]='ONE'; v[ix('DESTINATION')]='MNHPI'; v[ix('LCT')]=day(n); v[ix('STATUS')]='AVAILABLE'; return v; };
+  [[L1,1],[L2,-2],[L3,10],[L4,-30]].forEach(x=>SH.appendRow(sr(x[0],x[1])));
+  nv=__viber.length; const lc=checkLct_(), la=rows('ALERTS').filter(r=>r[1]==='LCT'), lt=__viber.length>nv?JSON.parse(__viber[__viber.length-1]).text:'';
+  ok(la.some(r=>r[7]===L1&&r[4]==='1 DAY LEFT') && la.some(r=>r[7]===L2&&/EXPIRED 2 DAYS AGO/.test(r[4])) && !la.some(r=>r[7]===L3||r[7]===L4) && /LCT \(DETENTION\)/.test(lt) && lt.indexOf(L1)>-1, 'the LCT: one day left and passed are warned about, ten days away and a month ago are not: '+lc);
+  ok(/^0 new/.test(checkLct_()) && /LCT warning/.test(portalTick()), 'not twice, and the half-hour job runs it');
+  SH.rows=sk; if(kt) __props.VIBER_AUTH_TOKEN=kt; else delete __props.VIBER_AUTH_TOKEN; if(kf) __props.VIBER_SENDER_ID=kf; else delete __props.VIBER_SENDER_ID; propsStale_();
+  const dt2=dailyOps_('').lines.join('\n'); ok(/DRIVING HOURS: \d+ driver/.test(dt2), 'the daily summary has the driving hours');
+}
+// ---- update 98: the driver app's map of a place, as in DSBER (Google embed, live navigation, Google Maps directions)
+console.log('— December 21 (step 98): map of a place in the driver app');
+{ let tok=''; ['plainold','plain77b','000000'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'), keepD=D.rows.map(r=>r.slice());
+  D.rows.push(['PIN WAREHOUSE','https://www.google.com/maps/place/Pin+Warehouse/@14.60,120.90,17z/data=!3m1!4b1!4d120.9!3d14.6!3d14.6123!4d120.9456','Gate 3']);
+  D.rows.push(['SHORT LINK YARD','https://maps.app.goo.gl/shortABC','']);
+  D.rows.push(['NAMED ONLY','https://www.google.com/maps/search/?api=1&query=Named+Only+Valenzuela','']);
+  Object.keys(__cache).forEach(k=>{ if(/^2c_dmap_|places/i.test(k)) delete __cache[k]; });
+  refreshMasterData();
+  throws(()=>driverPlaceMap('', 'PIN WAREHOUSE'), /Nag-expire|Session expired/, 'driverPlaceMap needs a driver log-in');
+  ok(getInitialAppData(tok).driverMap===true, 'the app is told the map is on (DRIVER_MAP)');
+  let m=driverPlaceMap(tok,'Pin Warehouse');
+  ok(m && m.exact && m.lat===14.6123 && m.lon===120.9456 && m.found && m.note==='Gate 3', 'the exact pin of the DESTINATIONS link (!3d…!4d…) is the point: '+JSON.stringify([m&&m.lat,m&&m.lon]));
+  ok(/^https:\/\/maps\.google\.com\/maps\?q=14\.6123%2C120\.9456&z=16&hl=fil&output=embed$/.test(m.embedUrl) && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=14\.6123%2C120\.9456&travelmode=driving$/.test(m.navUrl),
+     'Google\'s free embed (no key) and the directions link go to that point: '+m.embedUrl);
+  const keepU=UrlFetchApp; let fetched=[];
+  global.UrlFetchApp={ fetch:(u,o)=>{ fetched.push([u,o&&o.followRedirects]); return { getAllHeaders:()=>(/shortABC/.test(u)?{ Location:'https://www.google.com/maps/place/Yard/@14.70,120.95,16z' }:{}), getResponseCode:()=>200, getContentText:()=>'' }; } };
+  m=driverPlaceMap(tok,'SHORT LINK YARD');
+  ok(m.exact && m.lat===14.7 && m.lon===120.95 && fetched.length===1 && fetched[0][1]===false, 'a short maps.app.goo.gl link is followed (no redirect following, one ask) to its point: '+JSON.stringify([m.lat,m.lon]));
+  global.UrlFetchApp=keepU;
+  let asked=[]; global.Maps={ newGeocoder:()=>{ const g={ setRegion:()=>g, setLanguage:()=>g, geocode:q=>{ asked.push(q); return /Valenzuela/.test(q)?{ results:[{ geometry:{ location:{ lat:14.7, lng:120.98 } } }] }:/Mars/.test(q)?{ results:[{ geometry:{ location:{ lat:40, lng:-3 } } }] }:{ results:[] }; } }; return g; } };
+  m=driverPlaceMap(tok,'NAMED ONLY');
+  ok(!m.exact && m.found && m.lat===14.7 && m.lon===120.98 && asked[0]==='Named Only Valenzuela', 'a link without a point: Google is asked for the words of the link, and the point is marked not exact: '+asked[0]);
+  m=driverPlaceMap(tok,'Mars Trading');
+  ok(!m.found && m.lat===null && /q=Mars%20Trading%2C%20Philippines/.test(m.embedUrl) && /destination=Mars%20Trading%2C%20Philippines/.test(m.navUrl), 'a point outside the Philippines is not used: the map and the directions search the name');
+  const n=asked.length; driverPlaceMap(tok,'NAMED ONLY');
+  ok(asked.length===n, 'the answer is kept (DRIVER_MAP_CACHE_HOURS): Google is not asked again');
+  delete global.Maps;
+  DRIVER_MAP=false; ok(driverPlaceMap(tok,'Pin Warehouse')===null && getInitialAppData(tok).driverMap===false, 'DRIVER_MAP = false: no map (the app opens a Google Maps search as before)'); DRIVER_MAP=true;
+  ok(mapLinkLL_('14.5, 121.01').lat===14.5 && mapLinkLL_('https://maps.google.com/?q=14.1,120.2').lon===120.2 && mapLinkLL_('https://example.com')===null, 'a typed "lat, lon" and q= links give their point');
+  D.rows=keepD; Object.keys(__cache).forEach(k=>{ if(/^2c_dmap_/.test(k)) delete __cache[k]; }); refreshMasterData();
+}
+{ console.log('— December 21 (step 98): where the truck goes when it leaves a place');
+  let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  throws(()=>reportLeaving('', { to:'X' }), /Nag-expire|Session expired/, 'reportLeaving needs a driver log-in');
+  throws(()=>reportLeaving(tok, { plate:'NBB 5678', from:'MICT', to:'' }), /Saan kayo papunta/, 'and a place');
+  ok(getInitialAppData(tok).askLeave.on===true && getInitialAppData(tok).askLeave.meters===300, 'the app is told to ask 300 m out (LEAVE_ASK, LEAVE_ASK_METERS)');
+  reportLeaving(tok, { plate:'nbb 5678', tripId:'TX', from:'MICT', to:'IAN TAN WAREHOUSE', expected:'IAN TAN WAREHOUSE' });
+  let r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(r[3]==='LEAVE' && r[2]==='NBB 5678' && r[4]==='Left MICT: going to IAN TAN WAREHOUSE' && r[5]==='TX', 'the answer is a bell line LEAVE: ' + r[4]);
+  reportLeaving(tok, { plate:'NBB 5678', from:'TCSI', to:'ABC DEPOT', expected:'Garahe / MICT', other:true });
+  r=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(/^Left TCSI: going to ABC DEPOT · NOT the next place of the trip \(Garahe \/ MICT\)$/.test(r[4]), 'another place is marked: ' + r[4]);
+  const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
+  ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
+  LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
+}
+{ console.log('— December 22 (step 104): the truck route of the 2C calculator in the navigation, and the pop-up for dispatch off the route');
+  let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  ok(APP_BUILD>=104 && APP_CHANGES.some(c=>c.v===104) && TRUCK_ROUTE_ON===true && OFF_ROUTE_METERS===300 && OFF_ROUTE_MINUTES===2 && BELL_KINDS.ROUTE && BELL_KINDS.ROUTE.perm==='dispatch',
+     'as delivered: version 104, the truck route on, 300 m for 2 minutes, bell line ROUTE for dispatch');
+  const it=getInitialAppData(tok).truckRoute; ok(it && it.on===true && it.meters===300 && it.mins===2, 'the app is told the limits');
+  throws(()=>driverTruckRoute('', { to:'X' }), /Nag-expire|Session expired/, 'driverTruckRoute needs a driver log-in');
+  throws(()=>reportRouteAlert('', { kind:'OFF' }), /Nag-expire|Session expired/, 'reportRouteAlert too');
+  const CID='calc-routes-103', keepProp=__props.CALC_SHEET_ID, keepOn=CALC_ON; CALC_ON=true;
+  __BOOKS[CID]=new __SS([
+    new __Sheet('Destination Index',[['Official Region','Operational Group','Province','Province Display Sequence','City/Municipality','City Code (PSGC)','Barangay','Land Accessibility','Service Coverage Status','Assigned Route ID','Alternative Route IDs','Notes'],
+      ['NCR','METRO MANILA','Metro Manila (NCR)','1','','','','Road','Served','L02-A','',''],
+      ['NCR','','Metro Manila (NCR)','','City of Valenzuela','1381600000','','Road','Served','N02-KARUHATAN','N01',''],
+      ['NCR','','Metro Manila (NCR)','','City of Malabon','1380400000','','Road','Served','N01','','']]),
+    new __Sheet('Northbound Routes',[['Route ID','Route Name','Corridor','Direction','Mandatory Roads','Waypoint Sequence','Expressway Entry Stop #','Expressway Exit Stop #','Toll Segments (Class 3)','Entry Toll Plaza','Exit Toll Plaza','Continuing Highway','Conditional Roads','Truck-Ban Schedule','Height Restriction','Weight Restriction','Route Approval Status','Approved By','Last Updated Date','Notes'],
+      ['N02-KARUHATAN','R-10, Harbor Link, exit Karuhatan','N02','North','','Radial Road 10, Navotas, Metro Manila > Karuhatan, Valenzuela City, Metro Manila','1','2','','','','','','','','','Proposed','','',''],
+      ['N01','R-10 and C-3 (at grade)','N01','Metro','','Radial Road 10, Navotas, Metro Manila > C-3 Road, Caloocan, Metro Manila','','','','','','','','','','','Suspended','','','']]),
+    new __Sheet('Prohibited Roads',[['Road','Match Words (as Google Maps names the road, comma-separated)','Status','Notes'],['Skyway Stage 1, 2 and 3','Skyway','Prohibited',''],['Kennon Road','Kennon','Inactive','']])]);
+  __props.CALC_SHEET_ID=CID; propsStale_(); calcMemo_=null; truckBookMemo_=null;
+  Object.keys(__cache).forEach(k=>{ if(/^2c_(truck|dmap|rtalert)/.test(k)) delete __cache[k]; });
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'), keepD=D.rows.map(r=>r.slice());
+  D.rows.push(['MICT','https://maps.google.com/?q=14.6104,120.9502',''], ['IAN TAN WAREHOUSE','https://maps.google.com/?q=14.7000,120.9830',''], ['TALA YARD','https://maps.google.com/?q=14.7600,121.0400','']); Object.keys(__cache).forEach(k=>{ if(/places/i.test(k)) delete __cache[k]; }); refreshMasterData();
+  let asked=[], skyFirst=false;
+  const P=(a,b)=>JSON.stringify([a,b]);
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' }, Avoid:{ TOLLS:'tolls' } }, decodePolyline:s=>JSON.parse(s).flat(),
+    newGeocoder:()=>{ const g={ setRegion:()=>g, setLanguage:()=>g, geocode:()=>({ results:[] }),
+      reverseGeocode:(lat,lng)=>({ results:[{ address_components: lat>14.75 ? [{ long_name:'Caloocan', types:['locality'] },{ long_name:'Metro Manila', types:['administrative_area_level_1'] }] : [{ long_name:'Valenzuela', types:['locality'] },{ long_name:'Metro Manila', types:['administrative_area_level_1'] }] }] }) }; return g; },
+    newDirectionFinder:()=>{ const q={ w:[] }; const f={ setOrigin:(a,b)=>{ q.o=b===undefined?a:[a,b]; return f; }, setDestination:(a,b)=>{ q.d=b===undefined?a:[a,b]; return f; }, addWaypoint:(a,b)=>{ q.w.push(b===undefined?a:[a,b]); return f; },
+      setRegion:()=>f, setMode:()=>f, setLanguage:()=>f, setAlternatives:v=>{ q.alts=v; return f; }, setAvoid:v=>{ q.avoid=v; return f; },
+      getDirections:()=>{ asked.push(q); const ll=x=>Array.isArray(x)?x:[14.65,120.96];
+        const mk=(road,man)=>({ legs:[{ distance:{ value:5000 }, duration:{ value:600 }, steps:[{ html_instructions:'Turn <b>left</b> onto <b>'+road+'</b>', maneuver:man, start_location:{ lat:ll(q.o)[0], lng:ll(q.o)[1] }, end_location:{ lat:ll(q.d)[0], lng:ll(q.d)[1] }, polyline:{ points:P(ll(q.o),ll(q.d)) } }] }] });
+        return { routes: q.alts && skyFirst ? [mk('Skyway','ramp-right'), mk('Mindanao Avenue','turn-left')] : [mk('Radial Road 10','turn-left')] }; } }; return f; } };
+  let r=driverTruckRoute(tok, { from:{ name:'MICT' }, to:'IAN TAN WAREHOUSE' });
+  ok(r.ok && r.source==='calc' && r.routeId==='N02-KARUHATAN' && r.routeName==='R-10, Harbor Link, exit Karuhatan', 'MICT to a Valenzuela warehouse: the calculator\'s route of Valenzuela (Destination Index): '+r.routeId);
+  ok(asked.length===3 && asked.map(q=>q.avoid?'free':'toll').join()==='free,toll,free' && asked[1].o==='Radial Road 10, Navotas, Metro Manila' && asked[1].d==='Karuhatan, Valenzuela City, Metro Manila',
+     'Google is asked through the route\'s stops, toll roads only between the Entry and Exit stops (Harbor Link), the rest toll-free: '+asked.map(q=>q.avoid?'free':'toll').join());
+  ok(r.steps.length===4 && r.steps[0].maneuver.type==='turn' && r.steps[0].maneuver.modifier==='left' && r.steps[0].name==='Radial Road 10' && r.steps[3].maneuver.type==='arrive' && r.pts.length>=4 && r.rules.prohibited.length===1 && r.rules.prohibited[0].words[0]==='Skyway',
+     'the turns come in the shape the app reads, the road named; the rules go with it (an Inactive prohibited road is left out)');
+  const n=asked.length; driverTruckRoute(tok, { from:{ name:'MICT' }, to:'IAN TAN WAREHOUSE' });
+  ok(asked.length===n, 'a route is kept (TRUCK_ROUTE_CACHE_HOURS): Google is not asked again');
+  asked=[]; r=driverTruckRoute(tok, { from:{ name:'IAN TAN WAREHOUSE' }, to:'MICT' });
+  ok(r.source==='calc' && asked.length===3 && asked[0].d==='Karuhatan, Valenzuela City, Metro Manila' && asked.map(q=>q.avoid?'free':'toll').join()==='free,toll,free', 'back to the port: the same stops in reverse');
+  asked=[]; skyFirst=true; r=driverTruckRoute(tok, { from:{ name:'IAN TAN WAREHOUSE' }, to:'TALA YARD' });
+  ok(r.ok && r.source==='google' && asked.length===1 && asked[0].alts===true && r.steps[0].name==='Mindanao Avenue', 'warehouse to a yard (no route in the calculator): the Google route that keeps off the prohibited roads (not the Skyway one)');
+  asked=[]; r=driverTruckRoute(tok, { from:{ lat:14.77, lon:121.05 }, to:'MICT' });
+  ok(r.ok && r.source==='google' && asked.length>=1, 'a city whose route is not in the route tabs (or is Suspended): the Google route is used');
+  // the pop-up for dispatch
+  reportRouteAlert(tok, { kind:'OFF', plate:'nbb 5678', to:'IAN TAN WAREHOUSE', meters:650, road:'Roxas Boulevard', tripId:'TX' });
+  let a=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(a[3]==='ROUTE' && a[2]==='NBB 5678' && a[4]==='OFF THE TRUCK ROUTE (650 m away) · going to IAN TAN WAREHOUSE · now on Roxas Boulevard' && a[5]==='TX', 'off the route: a bell line ROUTE: '+a[4]);
+  const cnt=rows('DRIVER ACTIVITY').length; ok(reportRouteAlert(tok, { kind:'OFF', plate:'NBB 5678', meters:900 }).again===true && rows('DRIVER ACTIVITY').length===cnt, 'the same truck is not reported again within 15 minutes');
+  reportRouteAlert(tok, { kind:'BANNED', plate:'NBB 5678', road:'Skyway', to:'IAN TAN WAREHOUSE' });
+  ok(/^ON A ROAD TRUCKS MAY NOT USE: Skyway · going to IAN TAN WAREHOUSE$/.test(rows('DRIVER ACTIVITY').slice(-1)[0][4]), 'a prohibited road is its own line');
+  reportRouteAlert(tok, { kind:'BACK', plate:'NBB 5678', to:'IAN TAN WAREHOUSE' });
+  ok(rows('DRIVER ACTIVITY').slice(-1)[0][4]==='Back on the truck route to IAN TAN WAREHOUSE', 'and when it is back');
+  const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
+  ok(bl && bl.items.some(x=>x.kind==='ROUTE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
+  TRUCK_ROUTE_ON=false; ok(driverTruckRoute(tok,{ to:'MICT' }).off===true && reportRouteAlert(tok,{ kind:'OFF' }).off===true && getInitialAppData(tok).truckRoute.on===false, 'TRUCK_ROUTE_ON = false: no truck route, no alerts'); TRUCK_ROUTE_ON=true;
+  delete global.Maps; D.rows=keepD; refreshMasterData(); __props.CALC_SHEET_ID=keepProp; CALC_ON=keepOn; propsStale_(); calcMemo_=null; truckBookMemo_=null;
+  Object.keys(__cache).forEach(k=>{ if(/^2c_(truck|dmap|rtalert)/.test(k)) delete __cache[k]; });
+}
+console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
+{ const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
+  ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
+     SHIP_HEADERS.slice(-2).join('|')==='PRE-ADVISE|PRE-ADVISE BY' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
+  ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
+  SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
+  UT.rows.push(['booker1','test-pass-9','BOOKER','','owner@example.com','Booker Eva','','']);
+  UT.rows.push(['booker2','test-pass-10','BOOKER','','owner@example.com','Booker Fe','','']);
+  UT.rows.push(['booker2','test-pass-10','OPERATION','','owner@example.com','Booker Fe','','']);
+  const adm=officeLogin('dispatch','test-pass-1'), bk=officeLogin('booker1','test-pass-9'), bk2=officeLogin('booker2','test-pass-10'), hr=officeLogin('hr1','test-pass-3');
+  ok(bk.perms.join()==='book' && bk2.perms.indexOf('dispatch')>-1, 'a BOOKER account gets the right "book"; one that also dispatches keeps its rights');
+  const ST=tab('SHIPMENTS'), keep={ rows:ST.rows, max:ST.maxCols }, N=['BKLU1000001','BKLU1000002','BKLU1000003','BKLU1000004','BKLU1000005'];
+  const sp=(id,no,gp)=>{ const v=new Array(SHIP_HEADERS.length).fill(''); v[SHC['ADDED AT']]=new Date(Date.now()-7200000); v[SHC['SHIPMENT ID']]=id; v[SHC['KIND']]='LOADED'; v[SHC['CONTAINER NO.']]=no; v[SHC['SIZE']]='40';
+    v[SHC['STATUS']]='AVAILABLE'; v[SHC['PORT']]='MICT'; v[SHC['SHIPPING LINE']]='SAMPLE LINE'; v[SHC['CLIENT']]='OCL'; v[SHC['GATE PASS']]=gp; return v; };
+  const old=new Date(Date.now()-3*86400000), newer=new Date(Date.now()-86400000);
+  ST.rows=[SHIP_HEADERS.slice(), sp('PB-1',N[0],newer), sp('PB-2',N[1],old), sp('PB-3',N[2],''), sp('PB-4',N[3],newer), sp('PB-5',N[4],'released')]; ST.maxCols=SHIP_HEADERS.length;
+  const dayIn=n=>fmt_(new Date(Date.now()+n*86400000),'yyyy-MM-dd');
+  let bd=boardData(bk.token);
+  ok(bd.bookLock && bd.bookLock.n===0 && bd.perms.join()==='book', 'gate passes alone: nothing to book yet, the board is open');
+  ok(boardData(adm.token).bookLock===null && boardData(bk2.token).bookLock===null && boardData(hr.token).bookLock===null, 'an Admin, an account that dispatches and an HR account are never locked');
+  throws(()=>boardShipPreadvise(hr.token,{id:'PB-1'}), /cannot do this/, 'HR cannot mark a pre-advise');
+  throws(()=>boardShipPreadvise(adm.token,{id:'NOPE'}), /no longer on the list/, 'an unknown container is refused');
+  let r=boardShipPreadvise(adm.token,{id:'PB-1'});
+  const row=id=>ST.rows.find(v=>v[SHC['SHIPMENT ID']]===id);
+  ok(row('PB-1')[SHC['PRE-ADVISE']] instanceof Date && row('PB-1')[SHC['PRE-ADVISE BY']]==='Dispatcher Ana' && /booker is asked/.test(r.message) && rows('BOARD LOG').some(v=>v[2]==='PRE-ADVISED' && /BKLU1000001/.test(v[3])),
+     'Pre-advised writes the day and who to SHIPMENTS and the board log: '+r.message);
+  ok(/already pre-advised/.test(boardShipPreadvise(adm.token,{id:'PB-1'}).message), 'pressed twice: written once');
+  boardShipPreadvise(bk.token,{id:'PB-2'}); boardShipPreadvise(adm.token,{id:'PB-3'}); boardShipPreadvise(adm.token,{id:'PB-4'}); boardShipPreadvise(adm.token,{id:'PB-5'});
+  boardShipBooking(adm.token,{id:'PB-4',day:dayIn(2),time:'10:00'});
+  bd=boardData(bk.token);
+  ok(bd.bookLock.n===3 && bd.bookLock.list.map(x=>x.containerNo).join()===[N[1],N[0],N[4]].join() && bd.bookLock.list[0].gatepass && bd.bookLock.list[0].preadvise && bd.bookLock.list[0].port,
+     'the booker is locked by the three with a gate pass and a pre-advise and no booking (the oldest gate pass first); no gate pass or a booking already typed do not count: '+bd.bookLock.list.map(x=>x.containerNo+' '+x.gatepass).join(', '));
+  let sh=boardShipments(bk.token), a=sh.available.find(x=>x.containerNo===N[0]);
+  ok(sh.preadvise.on && sh.preadvise.can && a.preadvise && a.preadviseBy==='Dispatcher Ana' && sh.canDispatch===false, 'the booker opens Booking: the pre-advise shows, it may mark one, it does not dispatch');
+  throws(()=>boardShipBooking(bk.token,{id:'PB-2',day:dayIn(1),needTime:true}), /time too/, 'the window asks for the time too');
+  r=boardShipBooking(bk.token,{id:'PB-2',day:dayIn(1),time:'08:30',needTime:true});
+  ok(/Booking of BKLU1000002/.test(r.message) && row('PB-2')[SHC['BOOKING BY']]==='Booker Eva' && boardBookerLock(bk.token).n===2, 'the booker books one: two are left → '+r.message);
+  boardShipBooking(bk.token,{id:'PB-1',day:dayIn(1),time:'13:00',needTime:true}); boardShipBooking(bk.token,{id:'PB-5',day:dayIn(1),time:'15:00',needTime:true});
+  ok(boardBookerLock(bk.token).n===0 && boardData(bk.token).bookLock.n===0, 'all three booked: the board opens');
+  r=boardShipPreadvise(adm.token,{id:'PB-3',clear:true});
+  ok(row('PB-3')[SHC['PRE-ADVISE']]==='' && /taken off/.test(r.message), 'Undo takes the pre-advise off');
+  ST.rows.find(v=>v[SHC['SHIPMENT ID']]==='PB-3')[SHC['GATE PASS']]=new Date(); boardShipPreadvise(adm.token,{id:'PB-3'});
+  ok(boardData(bk.token).bookLock.n===1, 'a container that gets its gate pass and its pre-advise later locks the board again');
+  BOOKER_LOCK=false; ok(boardData(bk.token).bookLock===null, 'BOOKER_LOCK = false: no lock');
+  BOOKER_LOCK=true; PREADVISE_ON=false;
+  ok(boardData(bk.token).bookLock===null && boardShipments(adm.token).preadvise.on===false, 'PREADVISE_ON = false: no pre-advise and no lock');
+  throws(()=>boardShipPreadvise(adm.token,{id:'PB-1'}), /turned off/, 'and no Pre-advised button');
+  ST.rows=keep.rows; ST.maxCols=keep.max; UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
+  SHIP_BOOKING_EDIT=K.ed; SHIP_BUDGET_ON=K.bud; PREADVISE_ON=K.pa; BOOKER_LOCK=K.lk;
+}
+console.log('— December 22 (step 101): the Pre-adviser tab, the settings of each shipping line, and the booker locked until an empty with an LCT has its return booking');
+{ const K={ ed:SHIP_BOOKING_EDIT, on:PREADV_ON, lk:PREADV_LCT_LOCK, yd:PREADV_LOCK_YARD, bl:BOOKER_LOCK, pa:PREADVISE_ON }, UT=tab('USERNAME'), keepU=UT.rows.slice(), DAY=86400000;
+  ok(APP_BUILD>=101 && APP_CHANGES.some(c=>c.v===101) && PREADV_ON===true && PREADV_LCT_LOCK===true && PREADV_LOCK_YARD===false && BOARD_ROLES['PRE-ADVISER'].join()==='preadv' && TABS['PRE-ADVICE']===PADV_HEADERS,
+     'as delivered: version 101, the Pre-adviser tab and its lock on, an LCT of the yard report locks nobody');
+  ok(['PRE-ADVISER','PREADVISER','PRE ADVISOR','Preadvisor'].every(a=>permsFor_([a],'').join()==='preadv') && !permsFor_(['HR'],'').includes('preadv'), 'an account type PRE-ADVISER (or Preadvisor) gets the tab, HR does not');
+  UT.rows.push(['pre1','test-pass-11','PRE-ADVISER','','owner@example.com','Pre Lia','','']); UT.rows.push(['booker1','test-pass-9','BOOKER','','owner@example.com','Booker Eva','','']);
+  delete __cache[OFFICE_ROLES_KEY];
+  const adm=officeLogin('dispatch','test-pass-1'), pre=officeLogin('pre1','test-pass-11'), bk=officeLogin('booker1','test-pass-9'), hr=officeLogin('hr1','test-pass-3');
+  const SEED=padvLines_();
+  ok(!SEED.saved && SEED.list.length===20 && SEED.list.filter(r=>r.gate&&!r.photo).map(r=>r.line).join()==='SINOTRANS,SITC,HAPAG LLOYD,HYUNDAI' && SEED.list.filter(r=>r.photo).length===13 && SEED.list.filter(r=>r.how==='CRO').map(r=>r.line).join()==='MAERSK,OOCL,ONE',
+     'the 20 lines of the sheet: 4 at gate out, 13 that wait for photos, 3 that follow the CRO');
+  ok(!SEED.list.some(r=>/@/.test(r.to+r.note)) && !SEED.list.some(r=>/pass\s*word/i.test(r.note)), 'no email address and no password in the code');
+  const rl=n=>(padvRule_(n,SEED.list)||{}).line;
+  ok(rl('Hapaglloyd')==='HAPAG LLOYD' && rl('HMM')==='HYUNDAI' && rl('TS LINES')==='TS LINE' && rl('MACROOCEAN')==='MACROCEAN' && rl('YANG MING')==='YANGMING' && rl('COSCO SHIPPING')==='COSCO' && rl('ONE')==='ONE' && !rl('ONEDA') && !rl('ASLAN') && !rl('MSC') && !rl(''),
+     'the names of DATABASE 2C find their line; ONE and ASL never take a longer name; MSC has no settings');
+  const keep={}; ['SHIPMENTS','DRIVER STATUS'].forEach(n=>keep[n]={ rows:tab(n).rows, max:tab(n).maxCols });
+  const ST=tab('SHIPMENTS'), DS=tab('DRIVER STATUS'), ago=h=>new Date(Date.now()-h*3600000), N=i=>'PADU10000'+('0'+i).slice(-2);
+  ST.rows=[SHIP_HEADERS.slice()]; ST.maxCols=SHIP_HEADERS.length; DS.rows=[STATUS_HEADERS.slice()];
+  const ship=(no,o)=>{ const v=new Array(SHIP_HEADERS.length).fill(''), s=(k,x)=>{ v[SHC[k]]=x; }; s('ADDED AT',ago(100)); s('SHIPMENT ID','PS-'+no); s('KIND','LOADED'); s('CONTAINER NO.',no); s('SIZE','40'); s('STATUS','AVAILABLE'); s('CLIENT','SAMPLE CLIENT'); Object.keys(o).forEach(k=>s(k,o[k])); ST.rows.push(v); return v; };
+  const trip=(no,st,h,o)=>{ const v=new Array(STATUS_HEADERS.length).fill(''), s=(k,x)=>{ v[SC[k]]=x; }; s('TIMESTAMP',ago(h)); s('PLATE','PDV 1'); s('DRIVER','JUAN TEST'); s('STATUS',st); s('TRIP ID','T-'+no); s('TRIP TYPE','PORT_WH'); s('PICKUP','MICT'); s('DROP / CONSIGNEE','SAMPLE WAREHOUSE');
+    s('CONTAINER NO.',no); s('SIZE','40'); s('EMPTY RETURN TO','SAMPLE DEPOT'); Object.keys(o||{}).forEach(k=>s(k,o[k])); DS.rows.push(v); };
+  // 1 SITC out of the port · 2 CMA out, empty · 3 RCL out, not empty · 4 INTERASIA out · 5 MSC, no settings · 6 OOCL · 7 returned · 8 still at the port · 9 yard report with an LCT · 10 two drops, first one done
+  trip(N(1),S.CONTAINER_OUT,90,{'SHIPPING LINE':'SITC'}); trip(N(2),S.CONTAINER_OUT,80,{'SHIPPING LINE':'CMA'}); trip(N(7),S.CONTAINER_OUT,78,{'SHIPPING LINE':'CMA'});
+  trip(N(10),S.CONTAINER_OUT,76,{'SHIPPING LINE':'SITC','DROP 2':'SECOND WAREHOUSE','DROP NO.':1}); trip(N(2),S.UNLOAD_END,70,{'SHIPPING LINE':'CMA'}); trip(N(10),S.UNLOAD_END,60,{'SHIPPING LINE':'SITC','DROP 2':'SECOND WAREHOUSE','DROP NO.':1});
+  trip(N(7),S.UNLOAD_END,50,{'SHIPPING LINE':'CMA'}); trip(N(7),S.DROPPED,40,{'SHIPPING LINE':'CMA'});
+  const inc=(no,line)=>ship(no,{ 'SOURCE':'INCOMING', 'PORT':'MICT', 'SHIPPING LINE':line, 'STATUS':'GONE', 'OUT AT':ago(60), 'BL NO.':'BL-'+no.slice(-2) });
+  inc(N(3),'RCL'); inc(N(4),'IAL'); inc(N(5),'MSC'); inc(N(6),'OOCL'); ship(N(8),{ 'SOURCE':'INCOMING', 'PORT':'MICT', 'SHIPPING LINE':'SITC' });
+  ship(N(9),{ 'KIND':'EMPTY', 'DESTINATION':'MIP', 'SHIPPING LINE':'KMTC', 'LCT':new Date(Date.now()+3*DAY) });
+  propsStale_();
+  const get=t=>boardPreadvice(t||pre.token), it=(no,t)=>get(t).items.find(x=>x.containerNo===no)||{}, act=(no,a,o)=>boardPreadvAct(pre.token,Object.assign({ no, act:a },o||{}));
+  let g=get(), st=o=>o.items.map(x=>x.containerNo.slice(-2)+':'+x.state).sort().join(' ');
+  ok(st(g)==='01:READY 02:PHOTOS 03:PHOTOS 04:PHOTOS 05:NORULE 06:CRO 09:LCT 10:READY', 'each container out of a port stands at the step of its line; one still at the port or returned is not there: '+st(g));
+  ok(it(N(2)).empty && !it(N(3)).empty && !it(N(10)).empty, 'empty after Unloading End; the first of two drops does not make it empty');
+  ok(it(N(9)).lctFrom==='REPORT' && it(N(9)).returnTo==='MIP' && boardData(bk.token).bookLock.n===0, 'the LCT of the yard report shows with its place, and locks nobody');
+  ok(g.can.act && g.can.line && g.can.book && !get(adm.token).can.line===false && get(bk.token).can.act===false && get(bk.token).can.book===true, 'the pre-adviser and an Admin do all; a booker sees the tab and books');
+  throws(()=>boardPreadvice(hr.token), /cannot do this/, 'HR does not open it'); throws(()=>boardPreadvAct(bk.token,{no:N(1),act:'request'}), /cannot do this/, 'a booker does not mark requests');
+  ok(boardData(pre.token).padv.on && boardData(hr.token).padv===null && !boardData(pre.token).bookLock, 'the menu: the pre-adviser has the tab, HR has not; the pre-adviser is never locked');
+  throws(()=>act(N(2),'request'), /photos of the empty container first/, 'a line that needs photos waits for them, though it takes the request at gate out');
+  throws(()=>act(N(5),'request'), /Set how MSC/, 'no settings: the line is set first'); throws(()=>act(N(6),'request'), /follow the CRO/, 'OOCL follows the CRO');
+  act(N(2),'photos'); ok(it(N(2)).state==='READY' && it(N(2)).photosBy==='Pre Lia', 'Photos complete: it can be requested');
+  let r=act(N(2),'request',{ref:'RQ-1'}); ok(it(N(2)).state==='REQUESTED' && it(N(2)).ref==='RQ-1' && !it(N(2)).due && rows('BOARD LOG').some(v=>v[2]==='PRE-ADVICE REQUESTED' && v[3]===N(2)), 'Requested, with its reference and in the board log: '+r.message);
+  throws(()=>act(N(2),'request'), /already requested/, 'not twice');
+  const PT=tab('PRE-ADVICE'), rec=no=>PT.rows.filter(v=>v[PAC['CONTAINER NO.']]===no).pop();
+  rec(N(2))[PAC['REQUESTED AT']]=ago(26); ok(it(N(2)).due && !it(N(2)).late, 'the next day: a follow-up is due');
+  act(N(2),'follow'); act(N(2),'follow'); ok(it(N(2)).follows===2 && !it(N(2)).due, 'followed up: not due again today');
+  rec(N(2))[PAC['REQUESTED AT']]=ago(80); ok(it(N(2)).late && it(N(2)).waitDays>=3, '3 days without an answer: late');
+  act(N(2),'undo'); ok(it(N(2)).follows===1, 'Undo takes the last follow-up off');
+  const dy=n=>fmt_(new Date(Date.now()+n*DAY),'yyyy-MM-dd');
+  throws(()=>act(N(2),'lct',{day:dy(3)}), /time of the LCT/, 'an LCT has a date and a time'); throws(()=>act(N(2),'lct',{day:dy(-1),time:'10:00'}), /already passed/, 'an LCT that has passed is refused'); throws(()=>act(N(2),'lct',{day:dy(300),time:'10:00'}), /90 days/, 'a wrong year is refused');
+  r=act(N(2),'lct',{day:dy(3),time:'17:00',returnTo:'mip',ref:'LCT-9'});
+  ok(it(N(2)).state==='LCT' && it(N(2)).returnTo==='MIP' && it(N(2)).lctTime==='17:00' && /booker is asked/.test(r.message), 'the LCT with its return place: '+r.message);
+  let lk=boardData(bk.token).bookLock;
+  ok(lk.n===1 && lk.list[0].ret && lk.list[0].id==='PA-'+N(2) && lk.list[0].returnTo==='MIP' && lk.list[0].lct, 'a container with an LCT locks the booker\'s board: '+JSON.stringify(lk.list[0]));
+  ok(boardData(adm.token).bookLock===null, 'an Admin is not locked');
+  throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(1)}), /time of the booking/, 'the booking needs its time'); throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(3),time:'17:00'}), /before the LCT/, 'a booking at or after the LCT is refused');
+  throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(-2),time:'08:00'}), /has passed/, 'a booking day that has passed is refused'); throws(()=>boardPreadvBook(bk.token,{no:N(1),day:dy(1),time:'08:00'}), /no LCT yet/, 'no LCT, no return booking'); throws(()=>boardPreadvBook(hr.token,{no:N(2),day:dy(1),time:'08:00'}), /cannot do this/, 'HR does not book');
+  r=boardPreadvBook(bk.token,{no:N(2),day:dy(2),time:'09:30'});
+  ok(boardBookerLock(bk.token).n===0 && it(N(2)).state==='BOOKED' && it(N(2)).bookBy==='Booker Eva', 'booked before the LCT: the board opens → '+r.message);
+  r=act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP'}); ok(it(N(2)).state==='LCT' && /taken off/.test(r.message) && boardBookerLock(bk.token).n===1, 'an earlier LCT takes a booking that is too late off, and locks again');
+  act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP',noBook:true}); ok(boardBookerLock(bk.token).n===0 && it(N(2)).noBook, 'a return place that needs no booking does not lock');
+  act(N(2),'undo'); ok(it(N(2)).state==='REQUESTED', 'Undo takes the LCT off');
+  // the LCT passes
+  act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP'}); rec(N(2))[PAC['LCT']]=ago(1);
+  ok(it(N(2)).state==='EXPIRED' && boardBookerLock(bk.token).n===0, 'an LCT that passed: asked again, and it does not lock'); act(N(2),'request'); ok(it(N(2)).state==='REQUESTED' && !it(N(2)).lct, 'asked again');
+  // the CRO
+  throws(()=>act(N(6),'lct',{}), /return place/, 'the CRO: the return place is typed'); act(N(6),'lct',{returnTo:'Sample CY'}); ok(it(N(6)).state==='LCT' && !it(N(6)).lct && boardBookerLock(bk.token).n===0, 'the return place of the CRO without an LCT: no lock');
+  // yard report: the lock, the booking on the row of SHIPMENTS
+  PREADV_LOCK_YARD=true; ok(boardBookerLock(bk.token).list.map(x=>x.containerNo).join()===N(9), 'PREADV_LOCK_YARD = true: the LCT of the yard report locks too'); PREADV_LOCK_YARD=false;
+  SHIP_BOOKING_EDIT=true; boardPreadvBook(bk.token,{no:N(9),day:dy(1),time:'13:00'}); const yr=ST.rows.find(v=>v[SHC['CONTAINER NO.']]===N(9));
+  ok(yr[SHC['BOOKING AT']] instanceof Date && yr[SHC['BOOKING BY']]==='Booker Eva' && it(N(9)).state==='BOOKED', 'the return booking is on the container\'s row of Booking too');
+  boardPreadvBook(pre.token,{no:N(9),clear:true}); ok(yr[SHC['BOOKING AT']]==='' && it(N(9)).state==='LCT', 'taken off in both');
+  act(N(2),'lct',{day:dy(4),time:'06:00',returnTo:'MIP'}); boardPreadvBook(bk.token,{no:N(2),day:dy(2),time:'10:00'});
+  boardShipmentsUpload(adm.token,{file:'yard.xlsx',sync:false,kinds:['EMPTY'],rows:[{kind:'EMPTY',containerNo:N(2),size:'40',line:'CMA',dest:'MIP',lct:dy(4)}]});
+  ok(ST.rows.find(v=>v[SHC['CONTAINER NO.']]===N(2))[SHC['BOOKING AT']] instanceof Date, 'an empty that comes on the yard report later carries its return booking');
+  // returned, and out again (its row was made 30 hours ago)
+  rec(N(2))[PAC['ADDED AT']]=ago(30);
+  trip(N(2),S.CONTAINER_OUT,3,{'TRIP TYPE':'TALA_PORT','PICKUP':'TALA','DROP / CONSIGNEE':'MICT','EMPTY RETURN TO':''}); trip(N(2),S.DROPPED,2,{'TRIP TYPE':'TALA_PORT','PICKUP':'TALA','DROP / CONSIGNEE':'MICT','EMPTY RETURN TO':''});
+  ok(it(N(2)).state==='RETURNED', 'returned to the port: finished'); ST.rows=ST.rows.filter(v=>v[SHC['CONTAINER NO.']]!==N(2)); trip(N(2),S.CONTAINER_OUT,1,{'SHIPPING LINE':'CMA'}); const again=it(N(2));
+  ok(again.state==='PHOTOS' && !again.rec, 'out of the port again: it starts from the beginning');
+  // typed by hand, taken off, put back
+  throws(()=>act('ABC','add',{size:'40',line:'SITC'}), /4 letters/, 'a wrong number is refused'); throws(()=>act(N(1),'add',{size:'40',line:'SITC'}), /already on the list/, 'one on the list is not added twice');
+  act(N(20),'add',{size:'20',line:'SITC',client:'sample'}); ok(it(N(20)).state==='READY' && it(N(20)).typed, 'a container typed by hand');
+  act(N(20),'off'); ok(it(N(20)).state==='OFF', 'taken off'); throws(()=>act(N(20),'request'), /taken off/, 'no step on one taken off'); act(N(20),'on'); ok(it(N(20)).state==='READY', 'put back');
+  // the settings
+  throws(()=>boardPreadvLine(bk.token,{was:'',line:'X',how:'PORTAL'}), /cannot do this/, 'a booker does not change the settings');
+  throws(()=>boardPreadvLine(pre.token,{was:'',line:'MSC',how:'PORTAL',to:'javascript:alert(1)'}), /https/, 'a website is a link'); throws(()=>boardPreadvLine(pre.token,{was:'CMA',line:'CMA',how:'EMAIL',to:'line@'}), /not complete/, 'an address that is not complete is refused');
+  throws(()=>boardPreadvLine(pre.token,{was:'',line:'MSC',how:'PORTAL',note:'password: abc'}), /password/, 'a password is refused'); throws(()=>boardPreadvLine(pre.token,{was:'',line:'HMM',how:'PORTAL'}), /already used by HYUNDAI/, 'a name belongs to one line');
+  ok(!tab('PREADVICE LINES') || tab('PREADVICE LINES').rows.length===1, 'a refused save writes no line');
+  boardPreadvLine(pre.token,{was:'',line:'MSC',gate:true,photo:false,how:'EMAIL',to:'line@example.com'});
+  ok(tab('PREADVICE LINES').rows.length===22 && it(N(5)).state==='READY' && it(N(5)).rule==='MSC', 'a new line: the 20 and it are in the tab, and its container can be requested');
+  boardPreadvLine(pre.token,{was:'SITC',line:'SITC',gate:true,photo:true,how:'PORTAL',to:'https://example.com/x'}); ok(it(N(1)).state==='PHOTOS' && tab('PREADVICE LINES').rows.length===22, 'a changed line changes its containers');
+  boardPreadvLine(pre.token,{was:'MSC',line:'MSC',how:'EMAIL',on:false}); ok(it(N(5)).state==='NORULE', 'a line that is not used has no settings');
+  act(N(5),'line',{line:'SINOTRANS'}); ok(it(N(5)).state==='READY' && it(N(5)).rule==='SINOTRANS', 'the line of a container is corrected');
+  // the switches
+  act(N(5),'lct',{day:dy(2),time:'12:00',returnTo:'X'}); ok(boardBookerLock(bk.token).n===1, 'one more LCT');
+  PREADVISE_ON=false; ok(boardData(bk.token).bookLock.n===1, 'without the pre-advise of update 100 the returns still lock'); PREADVISE_ON=true;
+  PREADV_LCT_LOCK=false; ok(boardBookerLock(bk.token).n===0, 'PREADV_LCT_LOCK = false: no lock for returns'); PREADV_LCT_LOCK=true;
+  BOOKER_LOCK=false; ok(boardData(bk.token).bookLock===null, 'BOOKER_LOCK = false: no window at all'); BOOKER_LOCK=true;
+  PREADV_ON=false; ok(boardData(pre.token).padv===null && boardBookerLock(bk.token).n===0, 'PREADV_ON = false: no tab, no lock'); throws(()=>boardPreadvice(pre.token), /turned off/, 'and the screen says so');
+  Object.keys(keep).forEach(n=>{ tab(n).rows=keep[n].rows; tab(n).maxCols=keep[n].max; }); PT.rows.splice(1); tab('PREADVICE LINES').rows.splice(1); UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
+  SHIP_BOOKING_EDIT=K.ed; PREADV_ON=K.on; PREADV_LCT_LOCK=K.lk; PREADV_LOCK_YARD=K.yd; BOOKER_LOCK=K.bl; PREADVISE_ON=K.pa;
+}
+console.log('— December 22 (step 103): the pre-advice emailed by itself, followed up on the same thread, the LCT read from the answer; the list of Cowork');
+{ const DAY=86400000, UT=tab('USERNAME'), keepU=UT.rows.slice(), dy=(n,f)=>fmt_(new Date(Date.now()+n*DAY),f||'yyyy-MM-dd'), keep={}; ['SHIPMENTS','DRIVER STATUS'].forEach(n=>keep[n]=tab(n).rows);
+  const keepH=PREADV_MAIL_HOUR, PL=tab(PROBLEM_SHEET), keepProbs=PL&&PL.rows.slice(), LN=tab('PREADVICE LINES'), keepL=LN&&LN.rows.slice();
+  ok(APP_BUILD>=103 && APP_CHANGES.some(c=>c.v===103) && PREADV_MAIL===true && padvMail_().mode==='OFF' && padvMailRun_('TIMER')==='' && __gm.sent.length===0, 'as delivered: version 103, the emails are built and off; the timer sends nothing');
+  // reading answers, as if it were December 22, 2026, 10:00
+  const NOW=new Date(2026,11,22,10,0).getTime(), L=(t,n)=>{ const r=padvReadLct_(t,'PADU2000001',n||NOW); return r.ok ? fmt_(r.lct,'yyyy-MM-dd HH:mm')+'|'+r.returnTo+'|'+r.ref : 'NO: '+r.why; };
+  [['LCT: December 24, 2026 5:00 PM\nReturn to: MIP Depot','2026-12-24 17:00|MIP DEPOT|'],['Good day,\nLCT 24 DEC 1700H at Sample CY','2026-12-24 17:00||'],['LCT - 12/24/2026 17:00\nDepot: SAMPLE CY 2\nRef no: PA-12345','2026-12-24 17:00|SAMPLE CY 2|PA-12345'],
+   ['LCT DATE: 2026-12-26\nLCT TIME: 23:59','2026-12-26 23:59||'],['Please return the container on or before Dec. 27, 2026 12NN','2026-12-27 12:00||'],['Approved 12/22/2026.\nLCT\n12/28/2026 08:00\nReturn to SAMPLE DEPOT before 5PM','2026-12-28 08:00|SAMPLE DEPOT|'],
+   ['LCT Jan 2 6pm','2027-01-02 18:00||'],['LCT: Dec 24, 2026 5PM\n\nOn Mon, Dec 21, 2026 at 3:00 PM 2C Crystal Trucking <owner@example.com> wrote:\n> Please reply with the LCT\n> Gate out: Dec 30, 2026 8:00 AM','2026-12-24 17:00||'],
+   ['PADU2000009 LCT Dec 25 2026 1700H\nPADU2000001 LCT Dec 26 2026 1700H','2026-12-26 17:00||']]
+   .forEach(([t,w])=>ok(L(t)===w,'answer '+JSON.stringify(t.slice(0,60))+' → '+L(t)));
+  [['LCT: Dec 24, 2026',/no time/],['LCT: Dec 24, 2026 5:00',/time is not clear/],['LCT: 12/24/2026 8:00 AM - 5:00 PM',/time is not clear/],['LCT Dec 24 5PM or Dec 26 5PM',/more than one LCT/],['LCT Dec 20, 2026 5PM',/not in the next 60 days|already passed/],
+   ['Request is not approved. LCT Dec 24 2026 5PM',/may not be an approval/],['LCT to follow',/No LCT/],['Noted, thank you',/No LCT/],['Received Dec 24, 2026 5PM',/does not say/],['LCT Dec 24, 2026 12MN',/time is not clear/],
+   ['Please resend the photos, blurred. LCT Dec 24 2026 5PM',/may not be/],['',/no text/],['PADU2000008 and PADU2000009 LCT Dec 25 2026 1700H',/more than one container/]].forEach(([t,w])=>ok(w.test(L(t)),'for a person '+JSON.stringify(t.slice(0,60))+' → '+L(t)));
+  ok(/two ways/.test(L('LCT 01/02/2027 1700H')), 'January 2 or February 1, both in the next 60 days: for a person');
+  ok(padvFromLine_('Line <a@line.example>',['x@line.example']) && !padvFromLine_('b@yahoo.com',['a@yahoo.com']) && !padvFromLine_('a@other.example',['x@line.example']), 'an answer counts from the address or the company of the line, not from any free mail');
+  // containers
+  UT.rows.push(['pre3','test-pass-13','PRE-ADVISER','','owner@example.com','Pre Mia','','']); UT.rows.push(['booker3','test-pass-14','BOOKER','','owner@example.com','Booker Ann','','']); delete __cache[OFFICE_ROLES_KEY];
+  const adm=officeLogin('dispatch','test-pass-1').token, pre=officeLogin('pre3','test-pass-13').token, bk=officeLogin('booker3','test-pass-14').token;
+  const ST=tab('SHIPMENTS'), DS=tab('DRIVER STATUS'), ago=h=>new Date(Date.now()-h*3600000), N=i=>'PADU20000'+('0'+i).slice(-2);
+  ST.rows=[SHIP_HEADERS.slice()]; DS.rows=[STATUS_HEADERS.slice()];
+  const add=(no,line,h)=>{ const v=new Array(SHIP_HEADERS.length).fill(''), s=(k,x)=>{ v[SHC[k]]=x; }; s('ADDED AT',ago(h+20)); s('SHIPMENT ID','PS-'+no); s('KIND','LOADED'); s('SOURCE','INCOMING'); s('PORT','MICT'); s('CONTAINER NO.',no); s('SIZE','40'); s('SHIPPING LINE',line); s('STATUS','GONE'); s('OUT AT',ago(h)); s('BL NO.','BL-'+no.slice(-2)); s('CONSIGNEE','SAMPLE CONSIGNEE'); ST.rows.push(v); };
+  add(N(1),'CMA',50); add(N(2),'COSCO',50); add(N(3),'SITC',50); add(N(4),'ZZMAIL',50); add(N(5),'ZZMAIL',50);
+  const mail=(p,t)=>boardPreadvMail(t||adm,p), act=(no,a,o)=>boardPreadvAct(pre,Object.assign({no,act:a},o||{})), it=no=>boardPreadvice(pre).items.find(x=>x.containerNo===no)||{}, run=()=>{ propsStale_(); return padvMailRun_('TIMER'); };
+  boardPreadvLine(pre,{ was:'CMA', line:'CMA', other:'CMA CGM', gate:true, photo:true, how:'EMAIL', to:'empty@cma.example, second@cma.example', on:true });
+  boardPreadvLine(pre,{ was:'', line:'ZZMAIL', other:'', gate:true, photo:false, how:'EMAIL', to:'ops@zz.example', on:true });
+  throws(()=>mail({do:'set',mode:'ON'},pre), /Only an Admin/, 'a pre-adviser does not turn the emails on'); throws(()=>mail({do:'set',mode:'TEST'}), /address that gets the test/, 'a test needs its address'); throws(()=>mail({do:'set',mode:'TEST',test:padvMailbox_()}), /another address/, 'the test address is not the one that sends');
+  throws(()=>boardPreadvMail(bk,{do:'run'}), /cannot do this/, 'a booker does not run it'); throws(()=>mail({do:'run'}), /are off/, 'off: Check now does nothing');
+  __gm.denied=true; throws(()=>mail({do:'set',mode:'ON'}), /allowPreadviceEmail/, 'no permission of Google yet: it says what to run'); __gm.denied=false;
+  ok(/Nothing was sent/.test(allowPreadviceEmail()) && __gm.sent.length===0, 'allowPreadviceEmail only asks for the permission');
+  // Test
+  PREADV_MAIL_HOUR=0;
+  mail({do:'set',mode:'TEST',test:'tester@example.com'}); ok(/before the automatic/.test(it(N(4)).wait) && /nothing new/.test(run()) && !__gm.sent.length, 'what was ready before the emails were turned on is not asked by itself');
+  const PX='data:image/jpeg;base64,'+Buffer.from('photo').toString('base64');
+  act(N(1),'photos'); ok(/photos are not on the portal/.test(it(N(1)).wait) && !/requested/.test(run()), 'Photos complete with no photo on the portal: the email waits for them');
+  boardPreadvPhoto(pre,{no:N(1),photo:PX}); const ph=boardPreadvPhoto(pre,{no:N(1),photo:PX}); ok(ph.photos.length===2 && it(N(1)).wait==='NEXT', 'two photos: the request goes at the next check');
+  throws(()=>boardPreadvPhoto(bk,{no:N(1),photo:PX}), /cannot do this/, 'a booker adds no photo'); throws(()=>boardPreadvPhoto(pre,{no:N(1),photo:'data:text/html;base64,AAAA'}), /Choose a photo/, 'only pictures');
+  run(); let S0=__gm.sent[0]||{opt:{attachments:[]}};
+  ok(__gm.sent.length===1 && S0.to==='tester@example.com' && /^\[TEST\]/.test(S0.subject) && S0.opt.attachments.length===2 && it(N(1)).state==='REQUESTED' && it(N(1)).mail==='TEST', 'test: the request goes to the test address only, with its photos: '+S0.subject);
+  __gm.reply(S0.thread,'Tester <tester@example.com>','LCT: '+dy(4,'MMMM d, yyyy')+' 5:00 PM\nReturn to: SAMPLE CY'); run();
+  ok(it(N(1)).state==='LCT' && it(N(1)).returnTo==='SAMPLE CY' && boardBookerLock(bk).n===0, 'the answer to the test is read, and does not lock the booker');
+  let r=mail({do:'set',mode:'ON',cc:'copy@example.com'}); ok(/1 test request/.test(r.message) && it(N(1)).state==='READY' && it(N(1)).photos.length===2, 'turned on: the test request is forgotten, the photos stay → '+r.message);
+  // On
+  __gm.sent.length=0; run(); S0=__gm.sent[0];
+  ok(__gm.sent.length===1 && S0.to==='empty@cma.example,second@cma.example' && S0.opt.cc==='copy@example.com' && S0.body.includes(N(1)) && S0.body.includes('LCT (date and time)') && !/TEST/.test(S0.subject) && it(N(1)).reqBy==='Email', 'on: the request goes to the addresses of the line');
+  run(); ok(__gm.sent.length===1, 'not sent twice, and no follow-up on the same day');
+  const rec=no=>tab('PRE-ADVICE').rows.filter(v=>v[PAC['CONTAINER NO.']]===no).pop();
+  rec(N(1))[PAC['REQUESTED AT']]=ago(30); __gm.reply(S0.thread,'noreply@cma.example','We have received your email. This is an automatic reply.',{headers:{'Auto-Submitted':'auto-replied'}});
+  run(); ok(__gm.sent.length===2 && __gm.sent[1].thread===S0.thread && it(N(1)).follows===1 && !it(N(1)).check, 'the next day: a follow-up on the same email thread; an automatic reply is not an answer');
+  ok(__gm.sent[1].to.includes('empty@cma.example')&&__gm.sent[1].to.includes('second@cma.example'), 'the follow-up reaches the addresses of the line also when an automatic reply came last: '+__gm.sent[1].to);
+  run(); ok(__gm.sent.length===2, 'one follow-up a day');
+  PREADV_MAIL_HOUR=24; rec(N(1))[PAC['FOLLOW-UPS']]=fmt_(ago(30),'yyyy-MM-dd HH:mm')+' · Email'; run(); ok(__gm.sent.length===2, 'before the hour of the follow-ups none goes out'); PREADV_MAIL_HOUR=0;
+  __gm.reply(S0.thread,'Line <empty@cma.example>','Good day, LCT will be on '+dy(3,'MMM d')); run();
+  ok(it(N(1)).state==='REQUESTED' && /no time/.test(it(N(1)).check) && /LCT will be on/.test(it(N(1)).reply) && __gm.sent.length===2, 'an answer with no time: To check with its words, and the follow-ups stop: '+it(N(1)).check);
+  act(N(1),'checked'); run(); ok(__gm.sent.length===3 && !it(N(1)).check, 'Checked: the follow-ups go on');
+  __gm.reply(S0.thread,'stranger@other.example','LCT '+dy(3,'MMM d, yyyy')+' 5PM. Return to: X CY'); run(); ok(it(N(1)).state==='REQUESTED' && /not in the settings of the line/.test(it(N(1)).check), 'an LCT from another address is not saved');
+  __gm.reply(S0.thread,'other.person@cma.example','LCT '+dy(3,'MMM d, yyyy')+' 5PM\nReturn to: SAMPLE CY\nRef no: CM-7788'); r=run();
+  ok(it(N(1)).state==='LCT' && it(N(1)).lctTime==='17:00' && it(N(1)).lctDay===dy(3) && it(N(1)).ref==='CM-7788' && !it(N(1)).check && boardBookerLock(bk).n===1, 'the clear answer: LCT, place and reference saved, and the booker is asked for the booking → '+r);
+  __gm.reply(S0.thread,'empty@cma.example','LCT extended '+dy(6,'MMM d, yyyy')+' 5PM'); run(); ok(it(N(1)).lctDay===dy(3) && /another LCT/.test(it(N(1)).check), 'a later email with another LCT changes nothing by itself: '+it(N(1)).check);
+  // by hand, and an answer as a new email
+  throws(()=>mail({do:'send',no:N(3)},pre), /not asked by email/, 'a line with a website is not emailed'); throws(()=>mail({do:'send',no:N(2)},pre), /not at the step/, 'photos first');
+  r=mail({do:'send',no:N(4)},pre); ok(__gm.sent.length===4 && __gm.sent[3].to==='ops@zz.example' && it(N(4)).reqBy==='Pre Mia', 'Email the request, by hand: '+r.message);
+  __gm.fresh('ops@zz.example','Pre-advice '+N(4),'LCT: '+dy(5)+' 23:59\nDepot: ZZ CY'); run(); ok(it(N(4)).state==='LCT' && it(N(4)).returnTo==='ZZ CY', 'an answer that came as a new email is found by the container number');
+  // failures
+  __gm.fail='Service invoked too many times'; throws(()=>mail({do:'send',no:N(5)},pre), /too many times/, 'an email that fails says so'); __gm.fail='';
+  ok(it(N(5)).state==='READY' && /was not sent/.test(it(N(5)).check), 'and the container stays at its step, to check'); act(N(5),'checked'); mail({do:'send',no:N(5)},pre);
+  act(N(5),'undo'); ok(it(N(5)).state==='READY' && /taken back/.test(it(N(5)).wait) && !/requested/.test(run()), 'Undo after the email: it is not sent again by itself');
+  const q=__mailQuota; __mailQuota=0; throws(()=>mail({do:'send',no:N(5)},pre), /email limit/, 'no quota left: nothing is sent'); __mailQuota=q; ok(it(N(5)).state==='READY','and nothing is marked as sent');
+  mail({do:'send',no:N(5)},pre); rec(N(5))[PAC['REQUESTED AT']]=ago(400); rec(N(5))[PAC['FOLLOW-UPS']]=Array(14).fill(fmt_(ago(40),'yyyy-MM-dd HH:mm')+' · Email').join('\n'); let n0=__gm.sent.length; run(); ok(__gm.sent.length===n0 && /Call the line/.test(it(N(5)).check), 'after 14 follow-ups they stop and a person is asked to call');
+  // Cowork
+  ok(it(N(3)).state==='READY' && it(N(3)).rule==='SITC', 'a website line stays for Cowork'); act(N(3),'request',{ref:'WEB-1'}); throws(()=>act(N(3),'check',{note:''}), /what the problem is/, 'To check needs its words'); act(N(3),'check',{note:'The website asks for a log-in'}); ok(it(N(3)).check==='The website asks for a log-in','Cowork leaves a problem to a person');
+  act(N(3),'follow'); ok(!it(N(3)).check && !__gm.sent.some(x=>x.body.includes(N(3))), 'a follow-up clears it; no email goes for a website line');
+  mail({do:'set',mode:'OFF'}); n0=__gm.sent.length; run(); ok(__gm.sent.length===n0 && padvMail_().mode==='OFF', 'off again: nothing leaves');
+  PREADV_MAIL_HOUR=keepH; UT.rows=keepU; Object.keys(keep).forEach(k=>tab(k).rows=keep[k]); if(tab('PRE-ADVICE')) tab('PRE-ADVICE').rows=[PADV_HEADERS.slice()]; if(tab('PREADVICE LINES')) tab('PREADVICE LINES').rows=keepL||[PADV_LINE_HEADERS.slice()];
+  if(keepProbs) tab(PROBLEM_SHEET).rows=keepProbs; ['PREADV_MAIL_SET','PREADV_MAIL_RAN','PREADV_MAIL_SAID'].forEach(k=>delete __props[k]); delete __cache[OFFICE_ROLES_KEY]; propsStale_(); __mailQuota=100;
+}
+ok(verNo_(102)==='1.0.2' && verNo_(97)==='0.9.7' && verNo_(100)==='1.0.0', 'a version is shown as 1.0.2, the number in the sheet stays 102');
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

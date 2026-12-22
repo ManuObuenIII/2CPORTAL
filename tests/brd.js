@@ -103,7 +103,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const tabs = async()=> p.$$eval('#nav button[data-go]', bs=>bs.filter(b=>!b.hidden).map(b=>b.getAttribute('data-go')).join(','));
   const nav = async(n)=>{ if(!(await p.evaluate(()=>document.body.classList.contains('menu-open')))) await p.click('#menuBtn'); await p.click('#nav button[data-go="'+n+'"]'); await p.waitForTimeout(280); };      // 280 ms: the menu slides shut
   const logOut = async()=>{ await p.click('#menuBtn'); await p.click('#logoutBtn'); };
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,rider,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,users,check,log,stats', 'an Admin sees every screen in the menu: ' + await tabs());
   // ---- the menu: a section bar under the header opens a drawer with groups
   ok(await p.textContent('#sbTitle')==='Fleet' && /Live status of every tractor/.test(await p.textContent('#sbDesc')) && !(await p.evaluate(()=>document.body.classList.contains('menu-open'))) && !(await p.isVisible('#nav button[data-go="fuel"]')),
      'the board opens on Fleet with the menu closed');
@@ -639,7 +639,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#loginView') && !(await p.textContent('#pyList')).trim() && !(await p.textContent('#caList')).trim(), 'log out wipes what was on screen');
   await p.fill('#liUser','planner1'); await p.fill('#liPw','test-pass-2'); await p.click('#liBtn'); await p.waitForSelector('#appView:not([hidden])'); await p.waitForTimeout(300);
   ok(/Planner Ben · Dispatcher/.test(await p.textContent('#who')), 'Dispatcher account: ' + await p.textContent('#who'));
-  ok(await tabs()==='live,map,chassis,dispatch,ship,trips,sos,duty,tala,pod,por,week,score,fuel,wait,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,ship,rider,trips,sos,duty,tala,pod,por,week,score,fuel,wait,mlist,stats', 'a Dispatcher has no Cash advance, Payroll or Check: ' + await tabs());
   await nav('live');
   await p.click('#flCards .who-link[data-who="JUAN DELA CRUZ"]'); await p.waitForSelector('#profName');
   const dsec = await p.$$eval('.modal .prof-sec[data-sec]', xs=>xs.map(x=>x.getAttribute('data-sec')));
@@ -650,7 +650,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.isVisible('#dpGo'), 'a Dispatcher can dispatch');
   await quiet(); await p.screenshot({path:'shots/b17-role-dispatcher.png'});
   await relog('hr1','test-pass-3');
-  ok(await tabs()==='live,map,chassis,dispatch,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,stats', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
+  ok(await tabs()==='live,map,chassis,dispatch,rider,trips,sos,duty,tala,ca,payroll,disb,billing,mgmt,pod,por,week,score,fuel,wait,rates,mlist,stats', 'HR has Cash advance and Payroll but no Check: ' + await tabs());
   await nav('dispatch');
   ok(!(await p.isVisible('#dpGo')) && !(await p.$$('#dispatchList button')).length, 'HR can look at dispatches but cannot send or cancel one');
   await nav('sos');
@@ -1918,6 +1918,19 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // the sound switch is kept in the browser
     await p.click('#bellBtn'); await p.check('#bellSound');
     ok(await p.evaluate(()=>store.get('2c_bell_sound')==='1'), 'Sound can be turned on; the choice stays in this browser'); await p.uncheck('#bellSound'); await p.click('#bellClose');
+    // update 98: a truck left a place and the driver said where it goes: a pop-up for dispatch
+    await p.evaluate(()=>{ const pl='NBB 5678'; reportLeaving(__tok[pl],{ plate:pl, tripId:'T1', status:'Container Out', from:'MICT', to:'ABC DEPOT', expected:'IAN TAN WAREHOUSE', other:true }); });
+    await p.waitForTimeout(30);
+    await p.evaluate(()=>{ const pl='NBB 5678'; reportLeaving(__tok[pl],{ plate:pl, tripId:'T2', status:'Unloading End', from:'IAN TAN WAREHOUSE', to:'TALA CONTAINER YARD', expected:'TALA CONTAINER YARD', other:false }); });
+    await p.click('#refreshBtn'); await p.waitForFunction(()=>document.querySelectorAll('#leavePops .leave-pop').length===2, null, { timeout:8000 });
+    const lp = await p.$$eval('#leavePops .leave-pop', xs=>xs.map(x=>(x.classList.contains('warn')?'WARN ':'')+x.textContent.replace(/\s+/g,' ')));
+    ok(/^PEDRO SANTOS · NBB 5678 ?Left IAN TAN WAREHOUSE: going to TALA CONTAINER YARD/.test(lp[0].replace(/^🚛 ?/,'')) && /^WARN ⚠️ ?PEDRO SANTOS · NBB 5678 ?Left MICT: going to ABC DEPOT · NOT the next place of the trip \(IAN TAN WAREHOUSE\)/.test(lp[1]),
+       'update 98: when a driver says where the truck goes after leaving a place, dispatch gets a pop-up on the board (newest on top), marked when it is not the next place of the trip: ' + lp.map(x=>x.slice(0,90)).join(' ; '));
+    await quiet(); await p.screenshot({path:'shots/b241-leave-popup.png'});
+    await p.click('#leavePops .leave-pop >> nth=1 >> [data-lp="ok"]'); await p.click('#leavePops .leave-pop >> nth=0 >> [data-lp="map"]'); await p.waitForTimeout(400);
+    ok(!(await p.$('#leavePops .leave-pop')) && await p.$eval('#nav button.on', b=>b.getAttribute('data-go'))==='map', 'OK closes a card; Live map closes it and opens the Live map on that tractor');
+    await p.click('#refreshBtn'); await p.waitForTimeout(800);
+    ok(!(await p.$('#leavePops .leave-pop')), 'a card that was closed does not come back at the next refresh');
     // who sees what
     await relog('planner1','test-pass-2'); await p.click('#bellBtn'); await p.waitForSelector('#bellPanel:not([hidden])');
     const plChips = (await p.$$eval('#bellChips button', bs=>bs.map(b=>b.textContent.replace(/ \d+$/,'')))).join(' | '), plAll = await items();
@@ -1959,11 +1972,14 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1), 'on a phone the Truck assignment screen does not scroll sideways');
   await quiet(); await p.screenshot({path:'shots/b26c-truck-assignment-phone.png', fullPage:true});
   // ---- stays logged in after reload, log out
+  const errsAt = errs.length;
   await p.setViewportSize({width:1366,height:860}); await p.reload(); 
   const still = await p.isVisible('#loginView');
   console.log('   after reload login view visible (fresh sheet in the mock, so a re-login is expected here):', still);
+  // the mock starts a fresh sheet on reload, so the kept session is refused ("Session expired"): expected here, whether it lands before or after this line
+  for (let i = errs.length - 1; i >= errsAt; i--) if (/SERVER ERR boardData Session expired/.test(errs[i])) errs.splice(i, 1);
   console.log('ERRORS', errs);
-  ok(!errs.length, 'no page errors');
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0,3).join(' | ') : ''));
   // ---- Shipments from two sources: the office's Incoming sheet (a made-up one here) and every sheet of the yard report
   { const c7 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1366,height:860}, timezoneId:'Asia/Manila' }); await clockBack(c7);
     const q = await c7.newPage(), qerrs=[];
@@ -4594,16 +4610,16 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.isHidden('#oldAppBar'), 'while every status comes through this version the board shows no bar');
     await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'), h=sh.rows[0], row=sh.rows[sh.rows.length-1].slice(); row[1]='ZZZ 0001'; row[h.indexOf('APP VERSION')]=''; row[h.indexOf('SAVED AT')]=new Date(); row[h.indexOf('PHONE TIME')]=''; sh.rows.push(row); window.__old=sh.rows.length; return load(true); });
     await s.waitForSelector('#oldAppBar:not([hidden])');
-    const bar = await st('#oldAppBar'), VB = await s.evaluate(()=>APP_BUILD);
+    const bar = await st('#oldAppBar'), VB = await s.evaluate(()=>verNo_(APP_BUILD)), VB2 = await s.evaluate(()=>verNo_(APP_BUILD+2));
     ok(/A phone still runs an older driver app\./.test(bar) && new RegExp('1 status update since version '+VB+' first ran came through an older version').test(bar) && /The drivers' link is another deployment that was not moved to the new version/.test(bar) &&
        /Manage deployments/.test(bar) && /Choose the deployment whose web app URL is the drivers' link, and click the pencil/.test(bar) && /New version, then Deploy\. The link stays the same\./.test(bar),
        'a status that arrives without the version mark puts a bar on every screen: what it means and the three steps that move the drivers\' link to the new version');
     await s.evaluate(()=>go('live')); await sq(); await s.waitForTimeout(200); await s.screenshot({path:'shots/b138-bar-older-driver-app.png'});
-    await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'); sh.rows.splice(window.__old-1,1); __props.APP_BUILD_SEEN='99|'+Date.now(); propsStale_(); return load(true); });
+    await s.evaluate(()=>{ const sh=__DB.getSheetByName('DRIVER STATUS'); sh.rows.splice(window.__old-1,1); __props.APP_BUILD_SEEN=(APP_BUILD+2)+'|'+Date.now(); propsStale_(); return load(true); });
     await s.waitForFunction(()=>/This link serves an older version of the portal/.test(document.getElementById('oldAppBar').textContent));
     const bar2 = await st('#oldAppBar');
     await s.evaluate(()=>{ delete __props.APP_BUILD_SEEN; propsStale_(); buildSeen_(); return load(true); }); await s.waitForSelector('#oldAppBar', { state:'hidden' });
-    ok(new RegExp('It is version '+VB+', and version 99 has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
+    ok(new RegExp('It is version '+VB+', and version '+VB2+' has already run on another link').test(bar2) && /the link of this board/.test(bar2), 'and when this link is the older one, the bar says so: ' + bar2.slice(0,120));
 
     // ---- Proof of return: what each trip still owes, and the proofs of a hand-over
     await s.evaluate(()=>go('por')); await s.waitForFunction(()=>PR.data && !PR.busy && !!document.querySelector('#prWait table'));
@@ -5574,13 +5590,13 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await t.evaluate(()=>!localStorage.getItem('2c_btok')) && (await t.$$('#list .c')).length===0, 'Sign out forgets the sign-in on the phone');
     // the version beside "Office Board", and what each version added (MANU 07:55Z, 07:56Z)
     await s.bringToFront();
-    const BN = await s.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
-    ok(await s.isVisible('#verBtn') && (await s.textContent('#verBtn')).trim()==='v'+BN, 'the board shows its version beside the title: ' + (await s.textContent('#verBtn')).trim());
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, BN = await s.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
+    ok(await s.isVisible('#verBtn') && (await s.textContent('#verBtn')).trim()==='v'+V(BN), 'the board shows its version beside the title: ' + (await s.textContent('#verBtn')).trim());
     await s.click('#verBtn'); await s.waitForSelector('#vnList .vn-ver');
     const vh = await s.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const vall = (await s.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^Version '+BN+' ?This version · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0 && /^Version 50 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
-       'a click opens what each version added, newest first, from '+BN+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
+    ok(new RegExp('^Version '+V(BN)+' ?This version · ').test(vh[0]) && vh.indexOf('Version 0.6.3 · Dec 12, 2026')>0 && /^Version 0\.5\.0 · Dec 9, 2026$/.test(vh[vh.length-1]) && vh.length===(await s.evaluate(()=>APP_CHANGES.filter(c=>c.v>=50).length)),      // update 97: a number taken by a version still waiting to be merged may be missing
+       'a click opens what each version added, newest first, from '+V(BN)+' to 50: ' + vh.slice(0,2).join(' / ') + ' … ' + vh[vh.length-1]);
     ok(/2C calculator/.test(vall) && /Track and trace/.test(vall) && /reference no\. used before is blocked/.test(vall) && /CY Fixed Expenses/.test(vall), 'the lines of the office, in English');
     await s.screenshot({path:'shots/b169-version-notes.png'});
     await s.click('#vnClose'); await s.waitForTimeout(150);
@@ -6044,7 +6060,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Users: the links of the four apps, and the screens of each office account
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(links.length===5 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[4]),      // update 86: 2C Checker too
+    ok(links.length===6 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[4]) && /2C Rider, for the rider/.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[5]),      // update 86: 2C Checker too
       
        'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
     const prow = '#usList tr[data-k="office|planner1"]';
@@ -6191,24 +6207,24 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const prT = (await s.textContent('#prList')).replace(/\s+/g,' ');
     ok(/Proof of Pick-up EIR/.test(prT) && /PLANNER BEN/.test(prT) && /DISPATCHER ANA/.test(prT), 'Proof of return screen: the Pick-up is named, with its receiver and the position from the system');
     // ---- a new version on the server while the board is open: "Updating the system…", then "The system is updated" (as in JMTI ERP)
-    const PB = await s.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, PB = await s.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
     await s.evaluate((n)=>{ if (document.activeElement) document.activeElement.blur(); VERSION_NOTES=true; APP_BUILD=n; return load(false); }, PN); await s.waitForSelector('#updBg');
-    ok(/Updating the system/.test(await s.textContent('#updBg')) && (await s.textContent('#updBg')).includes('Version '+PB+' → '+PN) && (await s.$$('#updSteps li')).length===5, 'the server answers with version '+PN+': the board says it is updating, with its five steps');
+    ok(/Updating the system/.test(await s.textContent('#updBg')) && (await s.textContent('#updBg')).includes('Version '+V(PB)+' → '+V(PN)) && (await s.$$('#updSteps li')).length===5, 'the server answers with version '+V(PN)+': the board says it is updating, with its five steps');
     await s.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await s.screenshot({ path:'shots/b195-updating-the-system.png' });
     await s.waitForSelector('#updGo', {timeout:15000});
     const US = await s.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
-    ok(US[0]==='ok: Checking for the newest version · version '+PN && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
+    ok(US[0]==='ok: Checking for the newest version · version '+V(PN) && /^ok: Keeping your saved work/.test(US[1]) && /^ok: Clearing the old copy of the app/.test(US[2]) && /^ok: Downloading the new version/.test(US[3]) && /^run: Restarting the app/.test(US[4]) &&
        (await s.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec?page=board' && (await s.getAttribute('#updGo','target'))==='_top', 'each step is ticked; "Restart the app" opens the board link: ' + US.join(' | '));
     await s.evaluate((pb)=>{ APP_BUILD=pb; document.getElementById('updBg').remove(); UPD.busy=false; localStorage.setItem('2c_bupd', JSON.stringify({ from:pb-1, to:pb, at:Date.now() })); updDone(); }, PB);
     await s.waitForSelector('#updNew li:not(.muted)');
     const CV = await s.evaluate((pb)=>{ const c = APP_CHANGES.find(x=>x.v===pb) || {}; return { date:c.date||'', n:(c.o||[]).length, first:((c.o||[])[0]||'').slice(0,30) }; }, PB);
     const UD = (await s.textContent('#updBg')).replace(/\s+/g,' '), nNew = (await s.$$('#updNew li')).length;
-    ok(/The system is updated/.test(UD) && UD.includes('You are now on version '+PB+' ('+CV.date+')') && UD.includes('New in version '+PB) && CV.n > 0 && nNew===CV.n && UD.includes(CV.first) && /Use the system/.test(UD),
+    ok(/The system is updated/.test(UD) && UD.includes('You are now on version '+V(PB)+' ('+CV.date+')') && UD.includes('New in version '+V(PB)) && CV.n > 0 && nNew===CV.n && UD.includes(CV.first) && /Use the system/.test(UD),
        'the new version opens with "The system is updated", the version and its date, and what is new (' + nNew + ' lines)');
     await s.screenshot({ path:'shots/b196-system-updated.png' });
     await s.click('#updUse'); ok(!(await s.$('#updBg')) && await s.evaluate(()=>!localStorage.getItem('2c_bupd')), '"Use the system" closes it; it is shown once');
     await s.evaluate(async()=>{ await load(false); openVersionNotes(); }); await s.waitForSelector('#vnList .vn-ver');
-    ok((await s.textContent('#vnState')).includes('Up to date: page and server are both version '+PB) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version '+PB+'", the card of this version tagged');
+    ok((await s.textContent('#vnState')).includes('Up to date: page and server are both version '+V(PB)) && /This version/.test(await s.textContent('#vnList .vn-ver')), 'What changed: "Up to date: page and server are both version '+V(PB)+'", the card of this version tagged');
     await s.screenshot({ path:'shots/b197-what-changed.png' });
     await s.evaluate(()=>closeModal());
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
@@ -6860,17 +6876,30 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       t.rows.forEach(r=>{ while(r.length<w) r.push(''); }); t.rows[0].push('WH Cash','Contact Info','Unload From','Unload To','POD','Driver Rate'); t.rows.forEach((r,i)=>{ if(i) r.push('','','','','',''); });
       const a=t.rows[2], n=a.length; a[n-6]='1500'; a[n-5]='09171234567'; a[n-4]='08:00'; a[n-3]='5 PM'; a[n-2]='42 km'; a[n-1]='abc';
       if (typeof mlistChanged_==='function') mlistChanged_(); });
-    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && !!document.getElementById('mlcCF') && !!document.querySelector('#mlcCF [data-kind="peso"]'));
-    const ty = await s.evaluate(()=>{ const g=k=>[...document.querySelectorAll('#mlcCF [data-kind="'+k+'"]')]; return { peso: g('peso').map(i=>i.value).join('|'), unit: !!document.querySelector('#mlcCF .mlc-unit.peso') && !!document.querySelector('#mlcCF .mlc-unit.km'),
-      phone: g('phone').map(i=>i.value+'/'+i.type).join('|'), time: g('time').map(i=>i.value+'/'+i.type).join('|'), km: g('km').map(i=>i.value).join('|'), was: (document.querySelector('#mlcCF .mlc-was')||{}).textContent||'' }; });
-    ok(ty.peso==='1500|abc' && ty.unit && ty.phone==='0917 123 4567/tel' && ty.time==='08:00/time|17:00/time' && ty.km==='42' && !ty.was,
-       'typed fields: ₱ amounts, a cellphone number, times (5 PM read as 17:00), km: ' + JSON.stringify(ty));
-    await s.evaluate(()=>{ const i=document.querySelector('#mlcCF [data-kind="peso"]'); i.value='2,000'; i.dispatchEvent(new Event('input',{bubbles:true})); const t=document.querySelectorAll('#mlcCF [data-kind="time"]')[0]; t.value='07:30'; t.dispatchEvent(new Event('input',{bubbles:true})); });
+    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && !!document.getElementById('mlcCF') && !!document.querySelector('#mlcCF [data-kind="phone"]'));
+    const ty = await s.evaluate(()=>{ const g=k=>[...document.querySelectorAll('#mlcCF [data-kind="'+k+'"]')]; return { peso: g('peso').length, km: g('km').length,
+      phone: g('phone').map(i=>i.value+'/'+i.type).join('|'), time: g('time').map(i=>i.value+'/'+i.type).join('|'), labels: [...document.querySelectorAll('#mlcCF label')].map(l=>l.textContent).join('|') }; });
+    ok(ty.phone==='0917 123 4567/tel' && ty.time==='08:00/time|17:00/time' && ty.peso===0 && ty.km===0 && !/WH Cash|POD|Driver Rate/i.test(ty.labels),
+       'typed fields: a cellphone number, times (5 PM read as 17:00); December 21: WH Cash, the rates and POD are not on the profile (they are on each address): ' + JSON.stringify(ty));
+    await s.evaluate(()=>{ const t=document.querySelectorAll('#mlcCF [data-kind="time"]')[0]; t.value='07:30'; t.dispatchEvent(new Event('input',{bubbles:true})); });
     await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
-    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client').rows[2], n=a.length; return a[n-6]==='2000' && a[n-4]==='7:30 AM' && a[n-5]==='09171234567'; }), 'saved as a plain amount (2000) and a time (7:30 AM); the fields not changed stay as they were');
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client').rows[2], n=a.length; return a[n-6]==='1500' && a[n-4]==='7:30 AM' && a[n-5]==='09171234567'; }), 'saved as a time (7:30 AM); the fields not changed stay as they were');
+    // the calculator's sheets for the rate of an address, and Google Maps answering 42 km
+    await s.evaluate(()=>{ __BOOKS['CALCB']=new __SS([new __Sheet('Settings',[['Key','Value'],['standard_base_rate','18000'],['covered_km','15'],['fuel_benchmark','60'],['distance_multiplier','2']]),
+      new __Sheet('Masterlist',[['Min Km','Max Km','Variable Rate','Km per Liter'],[1,15,0,2],[16,69,300,1.5],[70,'',250,1.4]]), new __Sheet('Driver Rate Matrix',[['Min Km','Max Km','Bracket','Driver Rate'],[1,30,'',2500],[31,69,'',3500]]),
+      new __Sheet('Weekly Diesel Price',[['Effective Date','Diesel Price'],[new Date(Date.now()-2*864e5),70]]), new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)']]), new __Sheet('Clients',[['Client ID','Broker ID','Client']])]);
+      CALC_ON=true; __props.CALC_SHEET_ID='CALCB'; propsStale_(); calcMemo_=null; mlCalcMemo_=null; __mapsKm=42; });
     await s.click('[data-mladdr=""]'); await s.fill('.mlc-addr [data-ak="name"]','Main warehouse'); await s.fill('.mlc-addr [data-ak="address"]','12 Test Street, Barangay Uno'); await s.fill('.mlc-addr [data-ak="city"]','Valenzuela');
     await s.fill('.mlc-addr [data-ak="contact"]','Ana'); await s.fill('.mlc-addr [data-ak="phone"]','0917 000 0000');
+    await s.fill('.mlc-addr [data-ak="whCash"]','1,500');
+    await s.click('[data-mladdrrate]'); await s.waitForFunction(()=>/Rate ₱26,460/.test(document.getElementById('mlcRateOut').textContent));
+    const wf = await s.evaluate(()=>['pod','driver','basic','variable','whCash'].map(k=>document.querySelector('.mlc-addr [data-ak="'+k+'"]').value).join('|'));
+    ok(wf==='42|3500|18000|300|1,500', 'December 21: Work out from the 2C calculator fills the distance (42 km by Google Maps), the driver rate, the base and variable rates; the rate shows with how it is made: ' + wf);
+    await s.evaluate(()=>document.querySelector('.mlc-addr').scrollIntoView({block:'center'}));
+    await s.screenshot({path:'shots/b241-address-expenses-form.png'});
     await s.click('[data-mladdrsave]'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===1);
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1]; return a[14]===42 && a[15]===1500 && a[20]===26460 && /42 km from the port · Rate ₱26,460 · Driver ₱3,500 · WH cash ₱1,500/.test(document.querySelector('.mlc-card[data-aid]').textContent); }),
+       'saved on the address, and its card shows the distance, the rate, the driver rate and the WH cash');
     ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1], w=db_().getSheetByName('CLIENT WAREHOUSES'); return a[1]==='TCA' && a[4]==='Main warehouse' && a[11]==='Board' && !!w && w.rows.some(r=>r[0]===a[0] && r[1]==='TEST CLIENT ALPHA'); }),
        'an address added on the client: in ML - Client Addresses and in the client\'s Warehouses on 2C Shipper');
     await s.evaluate(()=>{ db_().getSheetByName('ML - Client Addresses').appendRow(['WHSHIP01','TCA','Test Client Alpha','TBR1','Second warehouse','34 Other Road','Caloocan','Ben','','','ACTIVE','2C Shipper',new Date(),'alpha (2C Shipper)']); });

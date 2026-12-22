@@ -24,6 +24,9 @@
     .sub { color:var(--sub); font-size:14px; }
     .row { display:flex; gap:10px; align-items:center; }
     .grow { flex:1; min-width:0; }
+    /* a heading beside a note or a button keeps its words on one line; when the line is too narrow the note goes under it (December 21) */
+    .row:has(> h2.grow, > h3.grow, > h4.grow) { flex-wrap:wrap; }
+    .row > h2.grow, .row > h3.grow, .row > h4.grow { flex:1 1 auto; min-width:min(100%, max-content); overflow-wrap:normal; word-break:normal; }
     .btn { display:block; width:100%; border:0; border-radius:14px; padding:15px 16px; font:inherit; font-weight:700; font-size:16px;
            background:var(--brand2); color:#fff; cursor:pointer; margin-top:10px; }
     .btn:disabled { opacity:.5; }
@@ -662,6 +665,67 @@
     }
     @media print { body.fb .tabs, body.fb .top { position:static; } }
     /* FB-END */
+    /* Update 98: the map of a place and the live navigation, as in the DSBER driver app */
+    .maplink { border:0; background:none; padding:0; cursor:pointer; font-family:inherit; }
+    .dmap-dest { display:flex; gap:10px; align-items:center; margin:6px 0 10px; }
+    .dmap-dest .dmap-pin { flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; background:#fdecec; }
+    .dmap-dest small { display:block; color:#64748b; font-size:12px; }
+    .dmap-dest b { display:block; font-size:16px; overflow-wrap:anywhere; }
+    .dmap-dest .muted { display:block; font-size:12px; }
+    .dmap-frame { position:relative; width:100%; aspect-ratio:4/3; max-height:52vh; border-radius:16px; overflow:hidden; background:#e5e7eb; }
+    .dmap-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .dmap-frame .dmap-msg { position:absolute; inset:0; display:grid; place-items:center; padding:18px; text-align:center; color:#475569; font-size:14px; }
+    .dmap-act { display:grid; grid-template-columns:1fr; gap:8px; margin-top:10px; }
+    .dmap-act .btn { text-align:center; text-decoration:none; margin:0; }
+    .dmap-trip { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+    .dmap-trip button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-radius:14px; padding:12px; background:#fff5f5; box-shadow:inset 0 0 0 1px #f9cdcd; font:inherit; cursor:pointer; }
+    .dmap-trip button small { display:block; color:#64748b; font-size:12px; }
+    .dmap-trip button b { display:block; overflow-wrap:anywhere; }
+    .dmap-trip button i { margin-left:auto; font-style:normal; font-weight:800; color:var(--brand2); white-space:nowrap; }
+    body.nav-on { overflow:hidden; }
+    .nav-root { position:fixed; inset:0; z-index:5000; background:#e5e7eb; }
+    .nav-root #navMap { position:absolute; inset:0; }
+    .nav-turn { position:absolute; z-index:500; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:16px; background:#0f7b3e; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.3); }
+    .nav-turn .nt-ic { flex:none; width:44px; height:44px; display:grid; place-items:center; font-size:30px; font-style:normal; line-height:1; }
+    .nav-turn b { display:block; font-size:22px; line-height:1.1; }
+    .nav-turn span { display:block; font-size:15px; font-weight:600; opacity:.95; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nav-turn > div { min-width:0; }
+    .nav-warn { position:absolute; z-index:500; left:10px; right:10px; top:calc(88px + env(safe-area-inset-top)); padding:8px 12px; border-radius:12px; background:#fff7ed; color:#9a3412; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+    .nav-warn.bad { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+    .nav-btns { position:absolute; z-index:500; right:12px; top:calc(140px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:10px; }
+    .nav-btns button, .nav-btns a { width:46px; height:46px; border-radius:50%; border:0; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.25); font-size:20px; display:grid; place-items:center; text-decoration:none; cursor:pointer; }
+    .nav-hud { position:absolute; z-index:500; left:0; right:0; bottom:0; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:#fff; border-radius:20px 20px 0 0; box-shadow:0 -4px 18px rgba(0,0,0,.18); }
+    .nav-float { position:absolute; left:12px; right:12px; bottom:calc(100% + 10px); display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; }
+    .nav-speed { pointer-events:auto; width:62px; height:62px; border-radius:50%; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.25); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
+    .nav-speed b { font-size:22px; } .nav-speed small { font-size:10px; color:#64748b; }
+    .nav-recenter { pointer-events:auto; border:0; border-radius:22px; padding:11px 16px; background:#fff; color:#1a73e8; font:inherit; font-weight:800; box-shadow:0 3px 10px rgba(0,0,0,.25); cursor:pointer; }
+    .nav-recenter[hidden] { display:none; }
+    .nav-row { display:flex; align-items:center; gap:12px; }
+    .nav-row .nav-x { flex:none; width:46px; height:46px; border-radius:50%; border:0; background:#f1f5f9; font-size:18px; cursor:pointer; }
+    .nav-main { flex:1; min-width:0; text-align:center; }
+    .nav-main b { display:block; font-size:22px; color:#0f7b3e; }
+    .nav-main span { display:block; font-size:14px; color:#475569; }
+    .nav-dest { display:block; margin-top:6px; text-align:center; font-size:13px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nav-arrive { position:absolute; z-index:600; left:16px; right:16px; top:calc(110px + env(safe-area-inset-top)); padding:16px; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; }
+    .nav-arrive b { display:block; font-size:18px; margin-bottom:4px; } .nav-arrive span { display:block; color:#475569; margin-bottom:10px; }
+    .nav-truck { width:64px; height:64px; display:grid; place-items:center; }
+    .nav-truck svg { display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition:transform .4s; }
+    .nav-dot { width:22px; height:22px; border-radius:50%; background:#1a73e8; border:4px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+    .nav-pin { font-size:34px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+    body.nav-night .nav-root .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
+    body.nav-night .nav-hud, body.nav-night .nav-btns button, body.nav-night .nav-btns a, body.nav-night .nav-speed, body.nav-night .nav-recenter, body.nav-night .nav-arrive { background:#202124; color:#e8eaed; }
+    body.nav-night .nav-main span, body.nav-night .nav-dest, body.nav-night .nav-speed small, body.nav-night .nav-arrive span { color:#bdc1c6; }
+    body.nav-night .nav-main b { color:#81c995; }
+    @media (min-width:900px) { .nav-turn, .nav-warn { right:auto; width:400px; } .nav-hud { left:10px; right:auto; bottom:10px; width:400px; border-radius:18px; } }
+    /* update 102: the driver's reviews and driving hours */
+    .rv-st { color:#f59e0b; font-size:18px; letter-spacing:1px; white-space:nowrap; } .rv-st i { color:#e2e8f0; font-style:normal; }
+    .rv-top { display:flex; align-items:center; gap:14px; margin:12px 0; } .rv-top > b { font-size:42px; line-height:1; } .rv-top small { display:block; color:var(--sub); font-size:13.5px; margin-top:2px; }
+    .rv-bars > div { display:grid; grid-template-columns:34px 1fr 28px; gap:8px; align-items:center; font-size:13px; color:var(--sub); margin:4px 0; } .rv-bars span:last-child { text-align:right; }
+    .rv-bars i, .hr-day i { display:block; height:8px; border-radius:8px; background:#eef2f7; overflow:hidden; } .rv-bars u, .hr-day u { display:block; height:100%; border-radius:8px; background:#f59e0b; }
+    .rv-one { border-top:1px solid var(--line); padding:12px 0 2px; margin-top:10px; } .rv-one p { margin:4px 0 0; overflow-wrap:anywhere; }
+    .hr-wk { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; } .hr-wk small { display:block; font-weight:500; color:var(--sub); font-size:13px; } .hr-sum { font-size:22px; white-space:nowrap; }
+    .hr-day { display:grid; grid-template-columns:96px 1fr 68px; gap:10px; align-items:center; font-size:14px; margin:8px 0; } .hr-day b { text-align:right; font-variant-numeric:tabular-nums; } .hr-day u { background:var(--brand2); } .hr-day.on span { font-weight:800; }
+    a.fb-tile { text-decoration:none; }
   </style>
 </head>
 <body>
@@ -787,6 +851,11 @@
 
     <!-- MAP TAB -->
     <div data-tab="map" hidden>
+      <div class="card" id="dmapTripCard" hidden>
+        <h3>Pupuntahan</h3>
+        <p class="muted" style="margin:4px 0 0">Pindutin para makita sa mapa at magsimula ng navigation.</p>
+        <div class="dmap-trip" id="dmapTrip"></div>
+      </div>
       <div class="card">
         <h3>Nasaan ako</h3>
         <div id="map"></div>
@@ -1240,7 +1309,10 @@ function toast(msg, bad) {
   setTimeout(function() { t.remove(); }, bad ? 5000 : 2800);
   return t;
 }
-function show(view) { ["loginView", "appView", "loadingView"].forEach(function(v) { $(v).hidden = v !== view; }); }
+function show(view) {
+  ["loginView", "appView", "loadingView"].forEach(function(v) { $(v).hidden = v !== view; });
+  if (view === "loginView" && RAD) RAD.setup({});      // update 102: no radio while nobody is logged in
+}
 
 /* =================================================================== */
 /* Status rules (mirror of the server; used when offline)               */
@@ -1505,6 +1577,10 @@ function gpsGot(p) {
     setTimeout(function() { if (app.token && app.plate && app.pos && navigator.onLine && !document.hidden) call("updateLiveLocation", app.token, app.plate, app.pos.lat, app.pos.lon).catch(function() {}); }, 45000);
   }
   gpsRedraw();
+  try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
+  try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
+  try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
+  try { truckRouteCheck(); } catch (e) {}      // update 104: on the truck route of the calculator?
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -1799,8 +1875,9 @@ function renderHeader() {
   $("guideBtn").hidden = !g; if (g) $("guideBtn").href = g;
   if ($("staleLine")) $("staleLine").hidden = !(app.init && app.init.stale);
   var vb = $("verBtn"), bn = app.init && app.init.build;      // the version at the top (December 12): a tap shows what each version added
-  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
+  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + verNo(PAGE_BUILD); }      // update 74: the version of this page
   shortSetup(app.init && app.init.short);
+  radioSetup();      // update 102
   banners();
   $("noPlateCard").hidden = !!app.plate;
   $("statusCard").hidden = $("nextCard").hidden = $("repairCard").hidden = !app.plate;
@@ -1903,8 +1980,9 @@ function renderStatus() {
       : "Bahagi 2 ng 2 · naibalik na ang empty" + (rn.dest ? " sa " + rn.dest : "")]);
   }
   var isPlace = { "Pickup": 1, "Drop": 1, "1st drop": 1, "2nd drop": 1, "Empty return": 1 };
+  app.tripPlaces = kv.filter(function(p) { return isPlace[p[0]] && p[1]; }).map(function(p) { return { label: p[0], name: p[1] }; });      // update 98: the Mapa tab lists them
   $("curTrip").innerHTML = kv.map(function(p) {
-    return '<b>' + esc(p[0]) + '</b><span>' + esc(p[1] || "—") + (isPlace[p[0]] && p[1] ? '<a class="maplink" target="_blank" rel="noopener" href="' + esc(mapUrl(p[1])) + '">🗺 Mapa</a>' : '') + '</span>';
+    return '<b>' + esc(p[0]) + '</b><span>' + esc(p[1] || "—") + (isPlace[p[0]] && p[1] ? '<a class="maplink" target="_blank" rel="noopener" data-mapq="' + esc(p[1]) + '" href="' + esc(mapUrl(p[1])) + '">🗺 Mapa</a>' : '') + '</span>';
   }).join("");
   if (st.use) app.useOf = { tripId: st.tripId, use: st.use };      // a status saved on the phone (no signal) has none: the trip keeps the one it had
   $("curUse").innerHTML = inTrip ? useHtml(st.use || (app.useOf && app.useOf.tripId === st.tripId ? app.useOf.use : null), "useNow") : "";
@@ -3926,6 +4004,7 @@ function renderRooms() {
 function openChat(room) {
   var el = openSheet('<div class="gc-root">' +
     '<div id="gcList"><div class="gc-head"><div class="gc-head-txt"><b>💬 Chat</b><small>Opisina, kapwa driver, at grupo</small></div>' +
+      (app.init && app.init.radio ? '<button type="button" class="gc-ibtn" id="chatRadio" aria-label="Radyo" title="Radyo">📻</button>' : '') +
       '<button type="button" class="gc-ibtn" id="chatClose" aria-label="Isara">✕</button></div>' +
       '<div class="gc-search"><input id="gcSearch" placeholder="Hanapin ang driver o plate…" autocomplete="off"></div>' +
       '<div class="gc-convs" id="gcConvs"></div></div>' +
@@ -3942,6 +4021,7 @@ function openChat(room) {
     '</div>');
   app.chatOpen = true; CHAT.room = null; CHAT.q = "";
   el.querySelector("#chatClose").onclick = closeSheet;
+  var rb = el.querySelector("#chatRadio"); if (rb) rb.onclick = function() { closeSheet(); RAD.open(); };
   el.querySelector("#chatClose2").onclick = closeSheet;
   el.querySelector("#gcBack").onclick = function() { chatStopMedia(); CHAT.room = null; $("gcConv").hidden = true; $("gcList").hidden = false; renderRooms(); loadRooms(); };
   var pb = el.querySelector("#chatPhotoBtn"); if (pb) pb.onclick = chatPhoto;
@@ -4553,10 +4633,10 @@ function idSheet(p) {
 var verNotes = null;
 async function openVersionNotes() {
   var bn = PAGE_BUILD, sb = Number(app.init && app.init.build) || 0;      // update 74: this page, and the server
-  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: version ' + PAGE_BUILD + ' ang page at ang server.</div>'
-    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ May bagong version: ' + sb + ' (ang page na ito ay ' + PAGE_BUILD + ').' + (app.init.updPop === false ? '' : '<button class="btn small" id="vnUpd" type="button">🔄 I-update ngayon</button>') + '</div>'
-    : '<div class="upd-old" id="vnState">⚠ Mas luma ang server (version ' + sb + ') kaysa sa page (version ' + PAGE_BUILD + '). Sabihan ang dispatcher.</div>';
-  var el = openSheet('<h2>What changed · Version ' + esc(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' + line +
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: version ' + verNo(PAGE_BUILD) + ' ang page at ang server.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ May bagong version: ' + verNo(sb) + ' (ang page na ito ay ' + verNo(PAGE_BUILD) + ').' + (app.init.updPop === false ? '' : '<button class="btn small" id="vnUpd" type="button">🔄 I-update ngayon</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ Mas luma ang server (version ' + verNo(sb) + ') kaysa sa page (version ' + verNo(PAGE_BUILD) + '). Sabihan ang dispatcher.</div>';
+  var el = openSheet('<h2>What changed · Version ' + verNo(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' + line +
     '<div id="vnList" style="margin:10px 0 12px"><p class="muted">Kinukuha…</p></div><button class="btn ghost" id="vnClose">Isara</button>');
   el.querySelector("#vnClose").onclick = closeSheet;
   if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeSheet(); updRun(sb); };
@@ -4565,7 +4645,7 @@ async function openVersionNotes() {
     verNotes = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Wala pang nakasulat na bago.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + verNo(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -4576,7 +4656,10 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 97;          // the version of this page (APP_BUILD in Code.gs is the server's)
+// How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
+// page and the server compare, and what the sheet keeps in APP VERSION.
+function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
+var PAGE_BUILD = 104;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4604,13 +4687,13 @@ async function updRun(sb) {
   } catch (e) {}
   var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Ina-update ang system…</h2>' +
-    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    '<div class="upd-sub">Version ' + verNo(PAGE_BUILD) + ' → ' + verNo(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
     UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
     '<p class="upd-note" id="updNote">Huwag isara ang app. Ilang segundo lang ito.</p><div id="updAct"></div></div>';
   document.body.appendChild(bg);
   var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
   var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
-  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(0, "run"); await nap(700); step(0, "ok", "version " + verNo(sb));
   step(1, "run");
   var left = outbox().length;
   if (left && navigator.onLine) { try { await Promise.race([flush(), nap(8000)]); } catch (e) {} left = outbox().length; }      // what waits to be sent is sent first, or kept on the phone
@@ -4639,8 +4722,8 @@ function updDone() {
   localStorage.removeItem("2c_upd"); localStorage.removeItem("2c_upd_try");
   var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>Updated na ang system</h2>' +
-    '<p class="upd-sub" id="updOn">Version ' + PAGE_BUILD + ' ka na ngayon</p></div>' +
-    '<div class="upd-new"><b>Bago sa version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Kinukuha…</li></ul></div>' +
+    '<p class="upd-sub" id="updOn">Version ' + verNo(PAGE_BUILD) + ' ka na ngayon</p></div>' +
+    '<div class="upd-new"><b>Bago sa version ' + verNo(PAGE_BUILD) + '</b><ul id="updNew"><li class="muted">Kinukuha…</li></ul></div>' +
     '<button class="btn upd-use" id="updUse">✅ Gamitin ang system</button></div>';
   document.body.appendChild(bg);
   $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
@@ -4648,11 +4731,497 @@ function updDone() {
     verNotes = r;
     var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
     if (!box) return;
-    if (c && c.date && $("updOn")) $("updOn").textContent = "Version " + PAGE_BUILD + " ka na ngayon (" + c.date + ")";
+    if (c && c.date && $("updOn")) $("updOn").textContent = "Version " + verNo(PAGE_BUILD) + " ka na ngayon (" + c.date + ")";
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Mga pagbabago sa opisina ang version na ito.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Pindutin ang version sa itaas para makita ang mga bago.</li>'; });
 }
 $("userChip").onclick = function(e) { if (e.target && e.target.id === "userIdBtn") idSheet(); else profileSheet(); };
+
+/* =================================================================== */
+/* Update 98: the map of a place and the live navigation (as in DSBER) */
+/* =================================================================== */
+// MANU 2026-12-21: "does my driver portal have its own google map", "not the api, just like what dsber driver portal have", "add this".
+// "🗺 Mapa" beside a place opens, inside the app: the place on a Google map (Google's free embed, no API key), "Simulan ang navigation" (a full-screen
+// map that follows the truck by GPS: the road from the free OSRM router, distance left, ETA, speed, the next turn, dark at night). MANU 2026-12-22:
+// "remove option to use Google Maps": no button opens the Google Maps app any more. The point of the place comes from driverPlaceMap (DESTINATIONS map link, else Google's search of the address).
+var DMAP = {};
+var NAV_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
+var NAV_TRUCK_SLOWER = 1.25;      // a loaded tractor is slower than the car time of the router
+function dirUrlByName(name) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(String(name || "") + ", Philippines"); }
+function placeMapGet(name) {
+  var k = placeKey(name), c = DMAP[k];
+  if (c && Date.now() - (c._at || 0) < 600000) return Promise.resolve(c);      // kept 10 minutes on the phone
+  return call("driverPlaceMap", app.token, name).then(function(m) { if (m) { m._at = Date.now(); DMAP[k] = m; } return m; });
+}
+function openPlaceMap(name) {
+  if (!(app.init && app.init.driverMap)) { window.open(mapUrl(name), "_blank", "noopener"); return; }
+  var el = openSheet('<h2>🗺️ Mapa ng pupuntahan</h2>' +
+    '<div class="dmap-dest"><span class="dmap-pin">📍</span><div><small>Papunta sa</small><b>' + esc(name) + '</b><span class="muted" id="dmNote"></span></div></div>' +
+    '<div class="dmap-frame" id="dmFrame"><div class="dmap-msg">' + (navigator.onLine ? 'Kinukuha ang mapa…' : 'Walang signal. Subukan ulit mamaya.') + '</div></div>' +
+    '<div class="dmap-act"><button type="button" class="btn" id="dmNav" disabled>▶ Simulan ang navigation</button>' +
+    '<button type="button" class="btn ghost" id="dmClose">Isara</button></div>');
+  el.querySelector("#dmClose").onclick = closeSheet;
+  if (!navigator.onLine) return;
+  placeMapGet(name).then(function(m) {
+    if (!el.isConnected) return;
+    if (!m) { el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Walang mapa para sa lugar na ito.</div>'; return; }
+    var has = m.lat != null && m.lon != null;
+    el.querySelector("#dmNote").textContent = m.exact ? (m.note || "") : has ? "Tantiya lang ang lugar: walang naka-save na eksaktong pin, hinanap ito ayon sa " + (m.found ? "link" : "pangalan o address") + "." : "Walang naka-save na pin: hinanap ito ayon sa pangalan.";
+    var fr = document.createElement("iframe");
+    fr.title = "Mapa ng " + name; fr.loading = "lazy"; fr.referrerPolicy = "no-referrer-when-downgrade"; fr.allowFullscreen = true; fr.src = m.embedUrl;
+    var box = el.querySelector("#dmFrame"); box.innerHTML = ""; box.appendChild(fr);
+    var nb = el.querySelector("#dmNav");
+    if (has && navigator.geolocation) { nb.disabled = false; nb.onclick = function() { navOpen(m); }; }
+    else nb.textContent = has ? "▶ Navigation: walang GPS ang phone" : "▶ Navigation: walang pin ang lugar";
+  }).catch(function(e) {
+    if (el.isConnected) el.querySelector("#dmFrame").innerHTML = '<div class="dmap-msg">Hindi makuha ang mapa ngayon. Subukan ulit mamaya.</div>';
+  });
+}
+document.addEventListener("click", function(e) {
+  var a = e.target && e.target.closest && e.target.closest("[data-mapq]");
+  if (!a || !(app.init && app.init.driverMap)) return;      // off: the link opens the Google Maps search as before
+  e.preventDefault(); openPlaceMap(a.getAttribute("data-mapq"));
+});
+// The places of the trip under way, at the top of the Mapa tab
+function renderTripPlaces() {
+  var box = $("dmapTripCard"); if (!box) return;
+  var list = (app.init && app.init.driverMap && app.tripPlaces) || [];
+  box.hidden = !list.length;
+  $("dmapTrip").innerHTML = list.map(function(p) {
+    return '<button type="button" data-mapq="' + esc(p.name) + '"><span style="font-size:20px">📍</span><span><small>' + esc(p.label) + '</small><b>' + esc(p.name) + '</b></span><i>Mapa ›</i></button>';
+  }).join("");
+}
+
+
+// Update 98 (MANU: "if arrival to destination's radius match the location, automatically update status"): a GPS fix within the radius
+// (init.autoArrive.meters) of the exact pin of the place the truck goes to saves At Pickup / At Drop / At Empty Return by itself, once per trip and step.
+var ARR = { key: "", ll: null, asked: false, done: {}, last: null, boot: Date.now() };      // boot: the pin is not asked in the first 20 s (the start stays one request)
+function arriveTarget(st) {
+  if (!st || !st.status) return null;
+  if (st.status === S.OTW_PICKUP) return { place: st.pickup, next: S.AT_PICKUP };
+  if (st.status === S.OTW_DROP && !bareRun(st)) return { place: st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop, next: S.AT_DROP };
+  if (st.status === S.OTW_EMPTY) return { place: st.emptyReturnTo, next: S.AT_EMPTY };
+  return null;
+}
+function arriveCheck() {
+  var aa = (app.init || {}).autoArrive, st = app.st;
+  if (!aa || !aa.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (ARR.done[key]) return;
+  if (ARR.key !== key) { ARR.key = key; ARR.ll = null; ARR.asked = false; }
+  if (!ARR.ll) {
+    if (ARR.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+    ARR.asked = true;
+    placeMapGet(t.place).then(function(m) { if (ARR.key === key && m && m.exact && m.lat != null) { ARR.ll = [m.lat, m.lon]; arriveCheck(); } }).catch(function() { if (ARR.key === key) ARR.asked = false; });
+    return;
+  }
+  var r = Number(aa.meters) || 200;
+  if ((app.pos.acc || 0) > Math.max(100, r)) return;      // a rough fix (wifi, cell towers) does not count
+  var d = navMeters([app.pos.lat, app.pos.lon], ARR.ll);
+  if (d > r) return;
+  var btn = $("nextBtns").querySelector('button[data-s="' + t.next + '"]');      // the step the driver could tap now (not on hold, not locked)
+  if (!btn || btn.disabled) return;
+  ARR.done[key] = 1;
+  ARR.last = { status: t.next, place: t.place, at: Date.now() };
+  closeSheet();
+  sendStatus(t.next, { notes: "Auto: nakarating (GPS, " + Math.round(d) + " m mula sa pin ng " + t.place + ")" });
+  var msg = "📍 Nakarating na kayo sa " + t.place + ": awtomatikong na-update ang status sa " + t.next + ".";
+  setTimeout(function() { toast(msg); }, 3200);      // after the "Na-save" line of the portal, not on top of it
+  try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {}
+  if (NAV) navArriveShow(NAV);
+}
+// Update 98 (MANU: "no need to click map to open navigation, if truck leaves the destination automatically open navigation"): on the way to a place,
+// once the truck is init.autoNav.meters from where the phone was when that step began, the navigation opens by itself, once per step.
+var AUTONAV = { key: "", from: null, done: {} };
+function autoNavCheck() {
+  var an = (app.init || {}).autoNav, st = app.st;
+  if (!an || !an.on || NAV || !st || st.queued || !app.pos || !app.token || document.hidden || !navigator.geolocation) return;
+  var t = arriveTarget(st);
+  if (!t || !t.place) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
+  if (AUTONAV.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (AUTONAV.key !== key) { AUTONAV.key = key; AUTONAV.from = here; return; }      // where the step began (the first good fix of it)
+  if (navMeters(AUTONAV.from, here) < (Number(an.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000 || !navigator.onLine) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg")) return;      // never over a form the driver is filling: the next fix tries again
+  AUTONAV.done[key] = 1;
+  placeMapGet(t.place).then(function(m) {
+    if (!m || m.lat == null || NAV || AUTONAV.key !== key || document.querySelector("#sheetRoot .sheet")) return;
+    navOpen(m);
+    toast("🧭 Umalis na ang truck: binuksan ang navigation papunta sa " + t.place + ".");
+  }).catch(function() { delete AUTONAV.done[key]; });
+}
+// Update 98 (MANU: "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", "should be applicable
+// when it leaves TCSI, destination warehouse and designated return CY"): when the truck is init.askLeave.meters from where it was at the end of its
+// work at a place (Container Out at the port, TCSI or a CY; Unloading End at the warehouse; Container Dropped at TCSI or the return CY), the app
+// asks "Saan kayo papunta?". The answer goes to dispatch at once (a pop-up on the board), saves the On The Way step it means when there is one,
+// and opens the navigation to the place.
+var LEAVE = { key: "", from: null, done: {} };
+// Where the truck is about to leave, and the places it may go next: [{ to, status, extra }]
+function leaveSpot(st) {
+  var i = app.init || {}, drop = st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop;
+  if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
+  if (st.status === S.UNLOAD_END) {
+    if (twoPending(st)) return { at: st.drop, go: [{ to: st.drop2, status: S.OTW_DROP, why: "2nd drop ng trip" }] };
+    var er = st.emptyReturnTo || ((i.returnDepots || [])[0] || "");
+    return { at: drop, go: er ? [{ to: er, status: S.OTW_EMPTY, extra: { emptyReturnTo: er }, why: "Empty return ng trip" }] : [] };
+  }
+  if (st.status === S.DROPPED) {
+    var at = bareRun(st) ? st.drop : st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE" ? st.emptyReturnTo : st.drop, g = [];
+    var nx = $("adGo");      // the next trip the office gave is waiting on the Status tab
+    var nd = (app.dispatch || [])[0];
+    if (nx && nd && nd.pickup) g.push({ to: nd.pickup, start: true, why: "Susunod na byahe mula sa dispatch" });
+    g.push({ to: "Garahe", status: S.OTW_GARAGE, why: "Pauwi sa garahe" });
+    return { at: at, go: g };
+  }
+  return null;
+}
+function leaveCheck() {
+  var al = (app.init || {}).askLeave, st = app.st;
+  if (!al || !al.on || !st || st.queued || st.saving || app.saving || !app.pos || !app.token || document.hidden) return;
+  var sp = leaveSpot(st);
+  if (!sp || !sp.at) return;
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1);
+  if (LEAVE.done[key]) return;
+  if ((app.pos.acc || 0) > 100) return;
+  var here = [app.pos.lat, app.pos.lon];
+  if (LEAVE.key !== key) { LEAVE.key = key; LEAVE.from = here; return; }      // where the truck was when the work there ended (the first good fix)
+  if (navMeters(LEAVE.from, here) < (Number(al.meters) || 300)) return;
+  if (Date.now() - ARR.boot < 20000) return;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg") || NAV) return;      // never over a form or the map: the next fix asks
+  LEAVE.done[key] = 1;
+  leaveSheet(st, sp);
+}
+function leaveSheet(st, sp) {
+  var i = app.init || {}, seen = {};
+  sp.go.forEach(function(g) { seen[placeKey(g.to)] = 1; });
+  var others = [i.tala].concat(i.returnDepots || [], i.depots || [], i.ports || [], i.consignees || []).filter(function(v) { var k = placeKey(v); if (!v || seen[k]) return false; seen[k] = 1; return true; });
+  var el = openSheet('<h2>🚛 Umalis na kayo sa ' + esc(shortText(sp.at)) + '</h2><p class="sub">Saan kayo papunta? Malalaman agad ito ng dispatch.</p>' +
+    sp.go.map(function(g, n) { return '<button class="btn' + (n ? ' ghost' : '') + '" data-lv="' + n + '">📍 ' + esc(g.to) + '</button><p class="muted" style="margin:4px 0 12px">' + esc(g.why) + '</p>'; }).join("") +
+    '<label>Ibang lugar</label><input id="lvOther" list="lvList" placeholder="I-type o pumili ng lugar">' + datalist("lvList", others) +
+    '<button class="btn ghost" id="lvOtherGo">Papunta sa lugar na ito</button><button class="btn ghost" id="lvLater">Mamaya na</button>');
+  var go = function(g, other) {
+    var to = String(g.to || "").trim(); if (!to) { toast("I-type ang lugar.", true); return; }
+    closeSheet();
+    call("reportLeaving", app.token, { plate: app.plate, tripId: st.tripId || "", status: st.status, from: sp.at, to: to, expected: sp.go.map(function(x) { return x.to; }).join(" / "), other: !!other })
+      .then(function() { toast("✓ Naipaalam sa dispatch: papunta kayo sa " + to + "."); }).catch(function() { toast("Hindi naipaalam sa dispatch (walang signal?). Sabihan sila sa chat.", true); });
+    if (g.status) {
+      var k = (st.tripId || "") + "|" + g.status + "|" + (g.status === S.OTW_DROP && twoPending(st) ? 2 : st.dropNo || 1) + "|" + placeKey(to);
+      AUTONAV.done[k] = 1;      // the navigation is opened here, not again by itself
+      sendStatus(g.status, Object.assign({ notes: "Papunta sa: " + to + " (sagot sa tanong pag-alis sa " + sp.at + ")" }, g.extra || {}));
+    } else if (g.start && $("adGo")) $("adGo").click();
+    if (i.driverMap && !/^garahe$/i.test(to)) placeMapGet(to).then(function(m) { if (m && m.lat != null && !NAV && !document.querySelector("#sheetRoot .sheet")) navOpen(m); }).catch(function() {});
+  };
+  Array.prototype.forEach.call(el.querySelectorAll("[data-lv]"), function(b) { b.onclick = function() { go(sp.go[+b.getAttribute("data-lv")], false); }; });
+  el.querySelector("#lvOtherGo").onclick = function() { var v = el.querySelector("#lvOther").value; go({ to: v }, true); };
+  el.querySelector("#lvLater").onclick = closeSheet;
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+var NAV = null;
+function navMeters(a, b) {
+  var R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function navBearing(a, b) {
+  var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+  var x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+function navKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m"; }
+function navMins(s) { var m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + " oras " + (m % 60) + " min" : m + " min"; }
+function navNight() { var h = new Date().getHours(); return h >= 18 || h < 6; }
+// The words and the arrow of a turn (OSRM maneuver)
+function navTurn(st) {
+  var mv = st.maneuver || {}, md = mv.modifier || "", ty = mv.type || "", road = st.name || st.ref || "";
+  var verb = { "left": "Kumaliwa", "right": "Kumanan", "slight left": "Bahagyang kumaliwa", "slight right": "Bahagyang kumanan", "sharp left": "Kumaliwa nang matindi", "sharp right": "Kumanan nang matindi", "straight": "Dumiretso", "uturn": "Mag-U-turn" }[md] || "Dumiretso";
+  var ic = { "left": "⬅", "right": "➡", "slight left": "↖", "slight right": "↗", "sharp left": "⬅", "sharp right": "➡", "straight": "⬆", "uturn": "↩" }[md] || "⬆";
+  if (ty === "arrive") return { ic: "🏁", t: "Nandiyan na ang pupuntahan" };
+  if (ty === "roundabout" || ty === "rotary") return { ic: "🔄", t: "Sa rotonda, lumabas sa exit " + (mv.exit || 1) + (road ? " papuntang " + road : "") };
+  if (ty === "depart") return { ic: "⬆", t: "Umalis" + (road ? " sa " + road : "") };
+  if (ty === "fork") return { ic: ic, t: "Sa hati ng daan, " + verb.toLowerCase() + (road ? " sa " + road : "") };
+  if (ty === "merge") return { ic: ic, t: "Sumanib" + (road ? " sa " + road : "") };
+  if (ty === "end of road") return { ic: ic, t: "Sa dulo ng daan, " + verb.toLowerCase() + (road ? " sa " + road : "") };
+  if (ty === "continue" || ty === "new name") return { ic: ic, t: (md === "straight" || !md ? "Dumiretso" : verb) + (road ? " sa " + road : "") };
+  return { ic: ic, t: verb + (road ? " sa " + road : "") };
+}
+async function navOpen(m) {
+  closeSheet();
+  if (NAV) navClose();
+  var root = document.createElement("div"); root.className = "nav-root"; root.id = "navRoot";
+  root.innerHTML = '<div id="navMap"></div>' +
+    '<div class="nav-turn" id="navTurn"><i class="nt-ic" id="ntIc">⬆</i><div><b id="ntDist">—</b><span id="ntRoad">Kinukuha ang ruta…</span></div></div>' +
+    '<div class="nav-warn" id="navWarn" hidden></div>' +
+    '<div class="nav-btns"><button type="button" id="navFit" title="Ipakita ang buong ruta" aria-label="Ipakita ang buong ruta">🗺️</button></div>' +
+    '<div class="nav-arrive" id="navArrive" hidden><b>🏁 Nakarating na kayo!</b><span>Huwag kalimutang i-update ang inyong status.</span><button type="button" class="btn" id="navArriveOk">OK, isara ang mapa</button></div>' +
+    '<div class="nav-hud"><div class="nav-float"><div class="nav-speed"><b id="navSpd">0</b><small>km/h</small></div><button type="button" class="nav-recenter" id="navFollow" hidden>➤ Re-center</button></div>' +
+    '<div class="nav-row"><button type="button" class="nav-x" id="navX" aria-label="Isara ang mapa">✕</button><div class="nav-main"><b id="navLeft">—</b><span id="navEta">Hinahanap ang GPS…</span></div></div>' +
+    '<span class="nav-dest">📍 ' + esc(m.name) + '</span></div>';
+  document.body.appendChild(root);
+  document.body.classList.add("nav-on");
+  document.body.classList.toggle("nav-night", navNight());
+  var N = NAV = { m: m, root: root, dest: [m.lat, m.lon], follow: true, route: null, routeAt: 0, routeBusy: false, last: null, hd: 0, arrived: false, watch: null, lock: null, zoomed: false };
+  root.querySelector("#navX").onclick = navClose;
+  root.querySelector("#navArriveOk").onclick = navClose;
+  root.querySelector("#navFollow").onclick = function() { N.follow = true; this.hidden = true; if (N.last) N.map.setView(N.last, Math.max(N.map.getZoom(), 16)); };
+  root.querySelector("#navFit").onclick = function() { navFit(N); };
+  try { history.pushState({ nav: 1 }, ""); N.pushed = true; } catch (e) {}
+  try { if (navigator.wakeLock) N.lock = await navigator.wakeLock.request("screen"); } catch (e) {}      // the screen stays on while driving
+  if (!window.L && navigator.onLine) await loadLeaflet();
+  if (NAV !== N) return;
+  if (!window.L) { toast("Hindi ma-load ang mapa. Subukan ulit mamaya.", true); navClose(); return; }
+  N.map = L.map("navMap", { zoomControl: false }).setView(N.dest, 15);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(N.map);
+  N.destMk = L.marker(N.dest, { icon: L.divIcon({ className: "", html: '<div class="nav-pin">📍</div>', iconSize: [34, 34], iconAnchor: [17, 32] }), keyboard: false }).addTo(N.map);
+  N.map.on("dragstart", function() { N.follow = false; root.querySelector("#navFollow").hidden = false; });
+  if (gpsFresh(120000)) navFix(N, { lat: app.pos.lat, lon: app.pos.lon, acc: app.pos.acc, spd: null, hd: null, at: app.pos.at });
+  N.watch = navigator.geolocation.watchPosition(function(p) {
+    gpsGot(p);
+    navFix(N, { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0, spd: p.coords.speed, hd: p.coords.heading, at: Date.now() });
+  }, function(e) {
+    gpsBad(e);
+    if (NAV === N && !N.last) $("navEta").textContent = e && e.code === 1 ? "Naka-off ang location ng app. Buksan ito sa settings." : "Hindi makuha ang GPS…";
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function navClose() {
+  var N = NAV; if (!N) return;
+  NAV = null;
+  if (N.watch !== null) { try { navigator.geolocation.clearWatch(N.watch); } catch (e) {} }
+  try { if (N.lock) N.lock.release(); } catch (e) {}
+  try { if (N.map) N.map.remove(); } catch (e) {}
+  if (N.root.parentNode) N.root.parentNode.removeChild(N.root);
+  document.body.classList.remove("nav-on", "nav-night");
+  if (N.pushed && !N.popped) { try { history.back(); } catch (e) {} }
+}
+window.addEventListener("popstate", function() { if (NAV) { NAV.popped = true; navClose(); } });      // the phone's Back button closes the map
+document.addEventListener("visibilitychange", function() {
+  if (!NAV || document.hidden) return;
+  try { if (navigator.wakeLock && (!NAV.lock || NAV.lock.released)) navigator.wakeLock.request("screen").then(function(l) { if (NAV) NAV.lock = l; }).catch(function() {}); } catch (e) {}
+});
+// "Nakarating na kayo!": says the status was saved by itself when it was (within the last 2 minutes), else asks the driver to update it
+function navArriveShow(N) {
+  var c = N.root.querySelector("#navArrive"), a = ARR.last && Date.now() - ARR.last.at < 120000 ? ARR.last : null;
+  c.querySelector("span").textContent = a ? "Awtomatikong na-update ang status: " + a.status + "." : "Huwag kalimutang i-update ang inyong status.";
+  c.hidden = false;
+}
+function navFit(N) {
+  if (!N.map) return;
+  var pts = N.route ? N.route.pts : [N.dest].concat(N.last ? [N.last] : []);
+  N.follow = false; N.root.querySelector("#navFollow").hidden = false;
+  N.map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] });
+}
+function navFix(N, f) {
+  if (NAV !== N || !N.map) return;
+  var here = [f.lat, f.lon], prev = N.last, prevAt = N.lastAt;
+  var moved = prev ? navMeters(prev, here) : 0;
+  if (f.hd != null && isFinite(f.hd) && (f.spd || 0) > 1) { N.hd = f.hd; N.hdSet = true; }
+  else if (prev && moved > 8) { N.hd = navBearing(prev, here); N.hdSet = true; }
+  var spd = f.spd != null && isFinite(f.spd) ? f.spd : prev && f.at > prevAt ? moved / ((f.at - prevAt) / 1000) : 0;
+  if (!(spd >= 0) || spd > 45) spd = 0;
+  N.last = here; N.lastAt = f.at;
+  $("navSpd").textContent = Math.round(spd * 3.6);
+  var icon = L.divIcon({ className: "", html: '<div class="nav-truck"><svg viewBox="0 0 28 72" width="24" height="62" style="transform:rotate(' + Math.round(N.hd) + 'deg)" aria-label="Truck">' +
+    '<rect x="5" y="2" width="18" height="15" rx="4" fill="#111827" stroke="#fff" stroke-width="1.5"/><rect x="7" y="4" width="14" height="5" rx="1.5" fill="#93c5fd"/>' +
+    '<rect x="2" y="19" width="24" height="51" rx="2.5" fill="#d71920" stroke="#fff" stroke-width="1.5"/><path d="M6 25h16M6 31h16M6 37h16M6 43h16M6 49h16M6 55h16M6 61h16" stroke="#fecaca" stroke-width="1.3"/></svg></div>', iconSize: [64, 64], iconAnchor: [32, 32] });
+  if (!N.truck) N.truck = L.marker(here, { icon: icon, keyboard: false, zIndexOffset: 1000 }).addTo(N.map);
+  else { N.truck.setLatLng(here); N.truck.setIcon(icon); }
+  if (!N.zoomed) { N.zoomed = true; N.map.fitBounds(L.latLngBounds([here, N.dest]), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] }); setTimeout(function() { if (NAV === N && N.follow && N.last) N.map.setView(N.last, 16); }, 2500); }
+  else if (N.follow) N.map.setView(here, Math.max(N.map.getZoom(), 15), { animate: true });
+  var off = N.route ? (N.route.truck ? trtNearest(N.route, here) : navNearest(N.route, here)) : null;
+  if (N.route && N.route.truck) navBack(N, here, off);
+  else if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
+  navHud(N, here, off);
+  if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; navArriveShow(N); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
+}
+// The point of the road nearest to the truck → { i, d (metres off the road), along (metres from the start) }
+function navNearest(r, here) {
+  var best = { i: 0, d: Infinity, along: 0 };
+  for (var i = 0; i < r.pts.length; i++) { var d = navMeters(here, r.pts[i]); if (d < best.d) best = { i: i, d: d, along: r.cum[i] }; }
+  return best;
+}
+function navRoute(N, from) {
+  if (trtOn() && !N.trAsked && navigator.onLine) {      // update 104: the truck route of the calculator, when the server has one
+    N.trAsked = true;
+    var use = TRT.route && placeKey(TRT.route.to || "") === placeKey(N.m.name) ? Promise.resolve(TRT.route) : trtGet(N.m.name, "");
+    use.then(function(r) { if (r) navUseTruck(N, r); }).catch(function() {});
+  }
+  if (N.routeBusy || !navigator.onLine) { if (!N.route) navStraight(N, from); return; }
+  N.routeBusy = true; N.routeAt = Date.now();
+  var url = NAV_ROUTE_URL + from[1] + "," + from[0] + ";" + N.dest[1] + "," + N.dest[0] + "?overview=full&geometries=geojson&steps=true";
+  fetch(url).then(function(r) { return r.json(); }).then(function(j) {
+    var rt = j && j.routes && j.routes[0];
+    if (!rt || !rt.geometry) throw new Error("walang ruta");
+    var pts = rt.geometry.coordinates.map(function(c) { return [c[1], c[0]]; }), cum = [0];
+    for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + navMeters(pts[i - 1], pts[i]));
+    var steps = [];
+    (rt.legs || []).forEach(function(l) { (l.steps || []).forEach(function(s) { if (s.maneuver && s.maneuver.location) steps.push(s); }); });
+    steps.forEach(function(s) { var ll = [s.maneuver.location[1], s.maneuver.location[0]], b = Infinity; for (var i = 0; i < pts.length; i++) { var d = navMeters(ll, pts[i]); if (d < b) { b = d; s.at = cum[i]; } } });
+    if (NAV !== N) return;
+    N.route = { pts: pts, cum: cum, len: cum[cum.length - 1] || rt.distance, secs: rt.duration, steps: steps };
+    if (!N.hdSet && pts.length > 1) { var k = 1; while (k < pts.length - 1 && navMeters(pts[0], pts[k]) < 30) k++; N.hd = navBearing(pts[0], pts[k]); if (N.last) navFix(N, { lat: N.last[0], lon: N.last[1], acc: 0, spd: null, hd: null, at: N.lastAt }); }      // no heading yet: the arrow points along the road
+    if (N.line) { N.map.removeLayer(N.line); N.map.removeLayer(N.lineCase); }
+    N.lineCase = L.polyline(pts, { color: "#0b57d0", weight: 10, opacity: .9 }).addTo(N.map);
+    N.line = L.polyline(pts, { color: "#4c8df6", weight: 6, opacity: 1 }).addTo(N.map);
+    $("navWarn").hidden = true;
+    if (N.last) navHud(N, N.last, navNearest(N.route, N.last));
+  }).catch(function() {
+    if (NAV === N && !N.route) navStraight(N, from);
+  }).then(function() { N.routeBusy = false; });
+}
+// Off the truck route: a dashed line to the nearest point of the route, and the turn banner says to go back (the route is not changed)
+function navBack(N, here, off) {
+  if (!off) return;
+  var far = off.d > 120;
+  if (far) {
+    if (!N.backLine) N.backLine = L.polyline([here, off.at], { color: "#d71920", weight: 4, dashArray: "6 8" }).addTo(N.map); else N.backLine.setLatLngs([here, off.at]);
+    var w = $("navWarn"); if (w.hidden || w.textContent.indexOf("⚠") !== 0) { w.hidden = false; w.classList.add("bad"); w.textContent = "⚠ Wala kayo sa ruta ng truck. Sundan ang pulang guhit pabalik sa asul na linya."; }
+  } else if (N.backLine) { N.map.removeLayer(N.backLine); N.backLine = null; var w2 = $("navWarn"); if (w2.textContent.indexOf("⚠") === 0) { w2.hidden = true; w2.classList.remove("bad"); } }
+}
+function navStraight(N, from) {      // no road from the router (no signal or the router is busy): a dashed straight line until it answers
+  if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); N.lineCase = null; }
+  N.line = L.polyline([from, N.dest], { color: "#4c8df6", weight: 5, dashArray: "8 10" }).addTo(N.map);
+  N.lineCase = L.polyline([], {}).addTo(N.map);
+  var w = $("navWarn"); w.hidden = false; w.textContent = "🚧 Hindi pa makuha ang daan: tuwid na linya muna. Susubukan ulit.";
+}
+function navHud(N, here, off) {
+  var left, secs;
+  if (N.route && off) {
+    left = Math.max(0, N.route.len - off.along) + off.d;
+    secs = N.route.secs * (N.route.len ? left / N.route.len : 1) * NAV_TRUCK_SLOWER;
+    var next = null;
+    for (var i = 0; i < N.route.steps.length; i++) { var s = N.route.steps[i]; if (s.at > off.along + 15 && (s.maneuver.type !== "depart")) { next = s; break; } }
+    if (next) { var t = navTurn(next); $("ntIc").textContent = t.ic; $("ntDist").textContent = navKm(next.at - off.along); $("ntRoad").textContent = t.t; }
+    else { $("ntIc").textContent = "🏁"; $("ntDist").textContent = navKm(left); $("ntRoad").textContent = "Nandiyan na ang pupuntahan"; }
+  } else {
+    left = navMeters(here, N.dest) * 1.3; secs = left / (35 / 3.6);
+    $("ntIc").textContent = "⬆"; $("ntDist").textContent = navKm(navMeters(here, N.dest)); $("ntRoad").textContent = "Papunta sa " + N.m.name;
+  }
+  var eta = new Date(Date.now() + secs * 1000).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+  $("navLeft").textContent = navMins(secs);
+  $("navEta").textContent = navKm(left) + " · darating mga " + eta;
+}
+
+/* ---- Update 104: the truck route of the 2C calculator, off-route and banned-road checks (dispatch gets a pop-up) ---- */
+var TRT = { key: "", route: null, asked: false, offSince: 0, offSent: false, offMax: 0, roadAt: 0, roadHit: "", roadSent: {}, winSaid: {} };
+function trtOn() { var t = (app.init || {}).truckRoute; return !!(t && t.on); }
+// The leg the truck is on now: where it goes, and where it comes from (the place before, else where the phone is)
+function trtLeg(st) {
+  var t = arriveTarget(st);
+  if (!t || !t.place) return null;
+  var from = st.status === S.OTW_DROP ? st.pickup : st.status === S.OTW_EMPTY ? (st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop) : "";
+  return { to: t.place, from: from || "" };
+}
+// A route from the server made ready for the map: distance along it at every point, and where each turn is on it
+function trtPrep(r) {
+  var pts = r.pts, cum = [0];
+  for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + navMeters(pts[i - 1], pts[i]));
+  var steps = (r.steps || []).filter(function(s) { return s.maneuver && s.maneuver.location; });
+  steps.forEach(function(s) { var ll = [s.maneuver.location[1], s.maneuver.location[0]], b = Infinity; for (var i = 0; i < pts.length; i++) { var d = navMeters(ll, pts[i]); if (d < b) { b = d; s.at = cum[i]; } } });
+  return { pts: pts, cum: cum, len: cum[cum.length - 1] || r.m, secs: r.secs, steps: steps, truck: true, src: r.source, name: r.routeName, rules: r.rules || {}, to: r.to };
+}
+// The metres from a point to the route (to its nearest stretch, not only its points) and how far along it that is
+function trtNearest(r, here) {
+  var best = { d: Infinity, along: 0, i: 0, at: r.pts[0] }, k = Math.cos(here[0] * Math.PI / 180), M = 111320;
+  for (var i = 1; i < r.pts.length; i++) {
+    var a = r.pts[i - 1], b = r.pts[i], ax = (a[1] - here[1]) * k * M, ay = (a[0] - here[0]) * M, bx = (b[1] - here[1]) * k * M, by = (b[0] - here[0]) * M;
+    var dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+    if (d < best.d) best = { d: d, along: r.cum[i - 1] + t * (r.cum[i] - r.cum[i - 1]), i: i, at: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] };
+  }
+  return best;
+}
+function trtGet(to, from) {
+  var f = from ? { name: from } : app.pos ? { lat: app.pos.lat, lon: app.pos.lon } : null;
+  if (!f) return Promise.resolve(null);
+  return call("driverTruckRoute", app.token, { to: to, from: f }).then(function(r) { return r && r.ok && r.pts && r.pts.length > 1 ? trtPrep(r) : null; });
+}
+function trtSay(text, bad) {
+  try { navigator.vibrate && navigator.vibrate(bad ? [200, 100, 200, 100, 200] : [120]); } catch (e) {}
+  if (NAV && NAV.root) { var w = $("navWarn"); if (w) { w.hidden = false; w.textContent = text; w.classList.toggle("bad", !!bad); } }
+  toast(text, !!bad);
+}
+function trtAlert(kind, extra) {
+  var st = app.st || {};
+  return call("reportRouteAlert", app.token, Object.assign({ kind: kind, plate: app.plate, to: TRT.route ? TRT.route.to : "", tripId: st.tripId || "" }, extra || {})).catch(function() {});
+}
+function trtBanHours(d) { var h = d.getHours() + d.getMinutes() / 60, w = d.getDay(); return w !== 0 && ((h >= 6 && h < 10) || (h >= 17 && h < 22)); }
+// Each GPS fix on the way to a place: is the truck on the truck route? on a road trucks may not use?
+function truckRouteCheck() {
+  var st = app.st;
+  if (!trtOn() || !st || !app.pos || !app.token || document.hidden) return;
+  var leg = trtLeg(st);
+  if (!leg) { TRT.key = ""; return; }
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(leg.to);
+  if (TRT.key !== key) { TRT = { key: key, route: null, asked: false, offSince: 0, offSent: false, offMax: 0, roadAt: 0, roadHit: "", roadSent: {}, winSaid: {} }; }
+  if (!TRT.route) {
+    if (TRT.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+    TRT.asked = true;
+    trtGet(leg.to, leg.from).then(function(r) {
+      if (TRT.key !== key) return;
+      if (!r) { setTimeout(function() { if (TRT.key === key) TRT.asked = false; }, 300000); return; }      // no route now: asked again in 5 minutes
+      TRT.route = r;
+      if (NAV && NAV.m && placeKey(NAV.m.name) === placeKey(leg.to)) navUseTruck(NAV, r);
+    }).catch(function() { setTimeout(function() { if (TRT.key === key) TRT.asked = false; }, 60000); });
+    return;
+  }
+  var tr = (app.init || {}).truckRoute || {}, lim = Number(tr.meters) || 300, mins = Number(tr.mins) || 2, here = [app.pos.lat, app.pos.lon];
+  if ((app.pos.acc || 0) > 100) return;      // a rough fix (wifi, cell towers) says nothing
+  if (navMeters(here, [TRT.route.pts[TRT.route.pts.length - 1][0], TRT.route.pts[TRT.route.pts.length - 1][1]]) < 250) return;      // at the place
+  var near = trtNearest(TRT.route, here);
+  if (near.d > lim) {
+    TRT.offMax = Math.max(TRT.offMax, near.d);
+    if (!TRT.offSince) TRT.offSince = Date.now();
+    if (!TRT.offSent && Date.now() - TRT.offSince >= mins * 60000) {
+      TRT.offSent = true;
+      trtSay("⚠ Wala kayo sa ruta ng truck (" + navKm(near.d) + " ang layo). Bumalik sa asul na linya. Naabisuhan ang dispatch.", true);
+      trtAlert("OFF", { meters: Math.round(near.d), road: TRT.lastRoad || "" });
+    }
+  } else if (near.d < lim / 2) {
+    if (TRT.offSent) { trtAlert("BACK", {}); trtSay("✅ Balik na kayo sa ruta ng truck.", false); }
+    TRT.offSince = 0; TRT.offSent = false; TRT.offMax = 0;
+  }
+  if (Date.now() - TRT.roadAt > 30000 && navigator.onLine) { TRT.roadAt = Date.now(); trtRoad(here, near.d); }
+}
+// The road the truck is on, by its name on the map (the free router): a prohibited road twice in a row → dispatch is told; a ban-hour road in the ban hours → the driver is told
+function trtRoad(here, off) {
+  fetch(NAV_ROUTE_URL.replace("/route/", "/nearest/") + here[1] + "," + here[0] + "?number=1").then(function(r) { return r.json(); }).then(function(j) {
+    var w = j && j.waypoints && j.waypoints[0], name = w ? String(w.name || "") : "", rules = (TRT.route && TRT.route.rules) || {};
+    if (!w || w.distance > 40) return;
+    TRT.lastRoad = name;
+    var up = " " + name.toUpperCase() + " ", hit = "", ll = { lat: here[0], lon: here[1] }, inb = function(b) { return Array.isArray(b) ? ll.lat >= b[0] && ll.lat <= b[2] && ll.lon >= b[1] && ll.lon <= b[3] : b && ll.lat >= b.south && ll.lat <= b.north && ll.lon >= b.west && ll.lon <= b.east; };
+    (rules.prohibited || []).some(function(p) { return (p.words || []).some(function(x) { if (x && up.indexOf(String(x).toUpperCase()) > -1) { hit = p.road; return true; } return false; }); });
+    if (!hit && /\bEDSA\b|EPIFANIO DE LOS SANTOS/.test(up) && inb(rules.edsa)) hit = "EDSA (Magallanes to North Ave)";
+    if (hit && off > 60) {
+      if (TRT.roadHit === hit && !TRT.roadSent[hit]) {
+        TRT.roadSent[hit] = 1;
+        trtSay("⛔ Bawal sa truck ang " + hit + ". Lumabas sa susunod na labasan at bumalik sa ruta. Naabisuhan ang dispatch.", true);
+        trtAlert("BANNED", { road: hit });
+      }
+      TRT.roadHit = hit;
+    } else TRT.roadHit = "";
+    if (trtBanHours(new Date())) (rules.windows || []).some(function(x) {
+      var hitW = (x[1] || []).some(function(word) { return up.indexOf(String(word).toUpperCase()) > -1; }) && inb(x[2]);
+      if (hitW && !TRT.winSaid[x[0]]) { TRT.winSaid[x[0]] = 1; trtSay("🚫 Truck ban ngayon sa " + x[0] + " (" + (rules.banText || "6–10 AM at 5–10 PM") + "). Mag-ingat.", false); }
+      return hitW;
+    });
+  }).catch(function() {});
+}
+// The navigation follows the truck route: drawn in blue, never replaced by the car route; off it, a dashed line shows the way back
+function navUseTruck(N, r) {
+  if (NAV !== N || !N.map || !r) return;
+  N.route = r; N.routeAt = Date.now();
+  if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); }
+  N.lineCase = L.polyline(r.pts, { color: "#0b57d0", weight: 10, opacity: .9 }).addTo(N.map);
+  N.line = L.polyline(r.pts, { color: "#4c8df6", weight: 6, opacity: 1 }).addTo(N.map);
+  var w = $("navWarn"); w.hidden = false; w.classList.remove("bad");
+  w.textContent = "🚛 Ruta ng truck" + (r.src === "calc" && r.name ? ": " + r.name : r.src === "google" ? " (iwas sa Skyway, NAIAX at EDSA)" : "");
+  setTimeout(function() { if (NAV === N && w.textContent.indexOf("🚛") === 0) w.hidden = true; }, 8000);
+  if (N.last) navHud(N, N.last, trtNearest(r, N.last));
+}
 
 /* =================================================================== */
 /* Map + truck bans                                                     */
@@ -4671,6 +5240,7 @@ function loadLeaflet() {
   return leafletWait;
 }
 async function loadMap() {
+  renderTripPlaces();      // update 98
   if (!window.L && navigator.onLine) await loadLeaflet();
   if (window.L && !map) {
     map = L.map("map").setView([14.6, 120.97], 11);
@@ -4763,7 +5333,7 @@ function passwordSheet(forced) {
 function logout() {
   if (outbox().length && !confirm("May " + outbox().length + " na hindi pa naipapadala. Mawawala ang mga ito kapag nag-log out. Ituloy?")) return;
   ["token", "outbox", "plate", "cache", "status"].forEach(function(k) { localStorage.removeItem(LS[k]); });
-  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs", KEEP_LS].forEach(function(k) { localStorage.removeItem(k); });
+  [LIVE_TAP, "2c_dispatch", "2c_running", "2c_flags", "2c_tripPop", "2c_chat", "2c_rooms", "2c_profile", "2c_repairs", "2c_prof_snooze", "2c_notifs", "2c_radio", KEEP_LS].forEach(function(k) { localStorage.removeItem(k); });
   CHAT.rooms = null; CHAT.contacts = []; CHAT.me = null; CHAT.room = null; CHAT.msgs = []; CHAT.url = {}; CHAT.wait = {};
   location.reload();
 }
@@ -4872,16 +5442,20 @@ function fbApply() {
 // The Menu tab: the driver (opens the profile), shortcuts to every screen, then Gabay, the password and Log out
 function fbMenu() {
   var box = $("fbMenu"); if (!box) return;
-  var u = app.user || {}, av = $("hAvatar"), g = app.init && app.init.guideUrl;
+  var u = app.user || {}, av = $("hAvatar"), g = app.init && app.init.guideUrl, ini = app.init || {};
   var tiles = [["trips", "🧾", "Aking Byahe", "Trip report at Proof of Return"], ["pay", "💰", "Sahod", "Payslip at wallet"], ["ca", "💵", "Cash advance", "Humingi ng cash advance"],
     ["chat", "💬", "Chat", "Dispatch, HR at kapwa driver"], ["bell", "🔔", "Mga abiso", "Ang kailangang gawin at balita"], ["repair", "🔧", "Request repair", "May sira? Ipaalam sa motorpool"],
-    ["map", "🗺️", "Mapa", "Nasaan ako at truck ban"], ["id", "🪪", "Digital ID", "Ipakita ang aking ID"]].filter(function(t) {
-      return !(t[0] === "id" && $("userIdBtn").hidden) && !(t[0] === "bell" && $("bellBtn").hidden) && !(t[0] === "repair" && !app.plate);
+    ["map", "🗺️", "Mapa", "Nasaan ako at truck ban"], ["radio", "📻", "Radyo", "Pindutin at magsalita"], ["music", "🎵", "Musika", "Buksan ang Spotify"],
+    ["reviews", "⭐", "Mga review ko", "Bituin at komento ng kliyente"], ["hours", "⏱️", "Oras ng maneho", "Bawat araw at bawat linggo"], ["id", "🪪", "Digital ID", "Ipakita ang aking ID"]].filter(function(t) {
+      return !(t[0] === "id" && $("userIdBtn").hidden) && !(t[0] === "bell" && $("bellBtn").hidden) && !(t[0] === "repair" && !app.plate) &&
+        !(t[0] === "radio" && !ini.radio) && !(t[0] === "music" && !ini.musicUrl) && !(t[0] === "reviews" && !ini.reviews) && !(t[0] === "hours" && !ini.hours);      // update 102
     });
   var row = function(k, ic, tx) { return '<button type="button" class="fb-row" data-fb="' + k + '"><span class="fb-ri">' + ic + '</span><span class="grow">' + tx + '</span><span class="hu-arrow">›</span></button>'; };
   box.innerHTML = '<h2 class="fb-mh">Menu</h2>' +
     '<button type="button" class="card fb-prof" data-fb="profile" id="fbProf"><span class="avatar" id="fbAv"></span><span class="grow"><b>' + esc(u.name || "") + '</b><small>Tingnan ang aking profile</small></span><span class="hu-arrow">›</span></button>' +
     '<div class="fb-sec">Mga shortcut</div><div class="fb-grid">' + tiles.map(function(t) {
+      // Musika is a link: the phone opens it in the Spotify app, and the portal stays open behind it
+      if (t[0] === "music") return '<a class="fb-tile" data-fb="music" target="_blank" rel="noopener" href="' + esc(ini.musicUrl) + '"><span class="fb-ti">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></a>';
       return '<button type="button" class="fb-tile" data-fb="' + t[0] + '"><span class="fb-ti">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></button>';
     }).join("") + '</div>' +
     '<div class="card fb-list">' + (g ? '<a class="fb-row" data-fb="guide" target="_blank" rel="noopener" href="' + esc(g) + '"><span class="fb-ri">📖</span><span class="grow">Gabay</span><span class="hu-arrow">›</span></a>' : '') +
@@ -4898,9 +5472,278 @@ function fbGo(k) {
   else if (k === "bell") notifSheet();
   else if (k === "repair") $("repairBtn").click();
   else if (k === "id") idSheet();
+  else if (k === "radio") RAD.open();
+  else if (k === "reviews") reviewsSheet();
+  else if (k === "hours") hoursSheet();
   else if (k === "pw") passwordSheet(false);
   else if (k === "out") logout();
 }
+
+/* ---- update 102: the driver's own reviews and driving hours (Menu) ---- */
+function radioSetup() {
+  RAD.setup({ cfg: app.init && app.token ? app.init.radio : null, lang: "tl", office: false, token: function() { return app.token; }, esc: esc });
+}
+function hoursTx(m) { return Math.floor(m / 60) + "h " + ("0" + m % 60).slice(-2) + "m"; }
+// A sheet that asks the server for one list and draws it
+async function askSheet(title, fn, draw) {
+  var el = openSheet('<div class="row"><h2 class="grow">' + title + '</h2><button class="btn small ghost" id="askClose">Isara</button></div><div id="askBody"><p class="muted">Sandali lang…</p></div>'), box = el.querySelector("#askBody");
+  el.querySelector("#askClose").onclick = closeSheet;
+  try { var r = await call(fn, app.token); if (box.isConnected) box.innerHTML = draw(r); }
+  catch (e) { if (box.isConnected) box.innerHTML = '<p class="muted">' + esc(isNetErr(e) ? "Walang signal. Subukan ulit mamaya." : e.message) + '</p>'; }
+}
+function starsTx(n) { return '<span class="rv-st" role="img" aria-label="' + n + ' sa 5 bituin">' + "★★★★★".slice(0, n) + '<i>' + "★★★★★".slice(n) + '</i></span>'; }
+function reviewsSheet() {
+  askSheet("⭐ Mga review ko", "getMyReviews", function(r) {
+    if (!r.on) return '<p class="muted">Naka-off ito ngayon.</p>';
+    if (!r.n) return '<p class="muted">Wala pang review. Lalabas dito ang bituin at komento ng mga kliyente pagkatapos ng inyong delivery.</p>';
+    return '<div class="rv-top"><b>' + r.avg.toFixed(1) + '</b><div>' + starsTx(Math.round(r.avg)) + '<small>' + r.n + ' review mula sa mga kliyente</small></div></div>' +
+      '<div class="rv-bars">' + [5, 4, 3, 2, 1].map(function(k) { return '<div><span>' + k + ' ★</span><i><u style="width:' + Math.round(r.per[k] / r.n * 100) + '%"></u></i><span>' + r.per[k] + '</span></div>'; }).join("") + '</div>' +
+      r.list.map(function(x) { return '<div class="rv-one"><div class="row"><span class="grow">' + starsTx(x.d) + '</span><small class="muted">' + esc(x.at) + '</small></div><p>' + (x.text ? esc(x.text) : '<span class="muted">Walang komento</span>') + '</p></div>'; }).join("") +
+      (r.n > r.list.length ? '<p class="muted">Ang pinakabagong ' + r.list.length + ' lang ang nakalista.</p>' : '');
+  });
+}
+function hoursSheet() {
+  askSheet("⏱ Oras ng maneho", "getMyHours", function(r) {
+    if (!r.on) return '<p class="muted">Naka-off ito ngayon.</p>';
+    return r.weeks.map(function(w, i) {
+      var top = Math.max.apply(null, w.days.map(function(d) { return d.drive; })) || 1;
+      return '<div class="hr-wk"><div class="row"><b class="grow">' + (i ? "Noong nakaraang linggo" : "Ngayong linggo") + '<small>' + esc(w.label) + '</small></b><b class="hr-sum">' + hoursTx(w.drive) + '</b></div>' +
+        w.days.filter(function(d) { return !d.later; }).map(function(d) {
+          return '<div class="hr-day' + (d.today ? ' on' : '') + '"><span>' + (d.today ? "Ngayon" : esc(d.label)) + '</span><i><u style="width:' + Math.round(d.drive / top * 100) + '%"></u></i><b>' + (d.drive ? hoursTx(d.drive) : "–") + '</b></div>';
+        }).join("") +
+        '<p class="muted">Sa port, warehouse at yard: ' + hoursTx(w.work) + ' · ' + w.trips + ' byahe' + (w.capped ? ' · may status na nakalimutan, binilang na ' + r.legMax + ' oras lang' : '') + '</p></div>';
+    }).join("") + '<p class="muted">Kinukuha ito sa inyong mga status: maneho ang oras mula "On The Way" hanggang sa susunod na status. Kaya pindutin ang status pagdating.</p>';
+  });
+}
+
+/* =================================================================== */
+/* Update 102: the radio (hold to talk). MANU: like a walkie-talkie,    */
+/* "Don't record it". This module is the same in the driver app and on  */
+/* the board. While it is on, the page asks the server every few        */
+/* seconds (radioPoll) and plays what is new, one after the other. A     */
+/* message is dropped as soon as it was played: there is no list.       */
+/* Browsers let a page make sound only after a tap, so when the page    */
+/* was opened again with the radio on, the first tap anywhere lets the  */
+/* messages that wait be heard.                                         */
+/* =================================================================== */
+var RAD = (function() {
+  var TX = {
+    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", hold: "PINDUTIN<br>AT MAGSALITA", wait: "Sandali…", talk: "MAGSALITA<br>NA", send: "Ipinapadala…", sent: "Naipadala",
+      all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Hindi nire-record. Nawawala ang boses pagkalipas ng 2 minuto.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
+      short: "Pindutin nang matagal habang nagsasalita.", nomic: "Hindi magamit ang mikropono dito. Maririnig ninyo pa rin ang iba. Payagan ang mikropono sa settings ng browser.", fail: "Hindi naipadala. Subukan ulit.", net: "Mahina ang signal. Sinusubukan ulit…", to: "Kausapin", dispatch: "Dispatch" },
+    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK<br>NOW", send: "Sending…", sent: "Sent",
+      all: "Everyone", office: "Dispatch", one: "One driver…", none: "Nothing is recorded. A message is gone after two minutes.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
+      short: "Keep the button pressed while you talk.", nomic: "This page may not use the microphone. You can still hear the others. Allow the microphone in the browser's settings.", fail: "Not sent. Try again.", net: "Weak connection. Trying again…", to: "Talk to", dispatch: "Dispatch" }
+  };
+  var LSK = "2c_radio", SILENT = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+  var o = null, t = TX.tl, on = false, open = false, gen = 0, cursor = 0, tm = 0, asking = false, errs = 0, active = 0, people = [], to = "ALL", queue = [], playing = null, url = "", au = null, waitTap = false, freed = false, last = "", note = "", noteT = 0;
+  var talk = null;      // { st: "wait" | "rec" | "send", up, stream, mr, chunks, t0, timer }
+  var el = function(id) { return document.getElementById(id); };
+  function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
+  function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
+  function run(fn, args) {      // not through call(): a question every few seconds is no work of the user (no loading bar, no kept list to refresh)
+    return new Promise(function(ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e) { no(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r, [o.token()].concat(args)); });
+  }
+  function say(x, ms) { note = x || ""; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; paint(); }, ms); paint(); }
+
+  /* ---- hearing ---- */
+  function tick() {
+    clearTimeout(tm);
+    if (!on || asking || !o.token()) return;
+    var g = gen; asking = true;
+    run("radioPoll", [cursor]).then(function(r) {
+      if (g !== gen) return;
+      asking = false; errs = 0;
+      if (!r || r.off) { turn(false); return; }
+      if (note === t.net) note = "";
+      if (r.people) people = r.people;
+      cursor = r.cursor || cursor;
+      if ((r.list || []).length) { active = Date.now(); r.list.forEach(function(m) { queue.push(m); }); play(); }
+      paint(); next(r.more ? 50 : 0);
+    }, function(e) {
+      if (g !== gen) return;
+      asking = false; errs++;
+      if (/session expired|nag-expire/i.test(e.message)) { halt(); return; }      // the next request of the page itself shows the log-in
+      if (/does not use the radio/i.test(e.message)) { turn(false); return; }
+      if (errs > 1) note = t.net;
+      paint(); next(o.cfg.slow * 1000 * Math.min(5, errs));
+    });
+  }
+  function next(ms) { clearTimeout(tm); if (on) tm = setTimeout(tick, ms || (open || Date.now() - active < 60000 ? o.cfg.fast : o.cfg.slow) * 1000); }
+  function player() {
+    if (au) return au;
+    au = new Audio(); au.preload = "auto";
+    au.onended = au.onerror = function() { if (playing) done(); };
+    return au;
+  }
+  // Inside a tap: from here on this player may sound without one
+  function unlock() {
+    freed = true;
+    if (playing && !waitTap) return;
+    if (playing) { waitTap = false; start(); return; }
+    var a = player(); a.src = SILENT; var p = a.play(); if (p && p.catch) p.catch(function() {});
+  }
+  function play() {
+    if (playing || talk || !queue.length || !on) return;
+    playing = queue.shift();
+    try { url = URL.createObjectURL(blobOf(playing.data, playing.type)); } catch (e) { playing = null; play(); return; }
+    playing.data = ""; start();
+  }
+  function start() {
+    var a = player(), m = playing; a.src = url;
+    var p = a.play();
+    if (p && p.catch) p.catch(function(e) { if (playing !== m) return; if (e && e.name === "NotAllowedError") { waitTap = true; paint(); } else if (!e || e.name !== "AbortError") done(); });
+    paint();
+  }
+  function done() {
+    last = playing ? who(playing) : last;
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; waitTap = false; paint(); play();
+  }
+  function who(m) { return m.name + (m.office ? " (" + t.dispatch + ")" : ""); }
+  function blobOf(data, mime) { var b = atob(data), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: mime }); }
+
+  /* ---- talking ---- */
+  function free(k) { if (k.timer) clearTimeout(k.timer); if (k.stream) k.stream.getTracks().forEach(function(x) { x.stop(); }); k.stream = null; }
+  function down() {
+    if (!on || talk) return;
+    unlock();
+    if (!micAllowed()) { say(t.nomic, 9000); return; }
+    var k = talk = { st: "wait", up: false, chunks: [] };
+    if (playing && !waitTap) { try { au.pause(); } catch (e) {} done(); }      // whoever talks does not hear the others meanwhile
+    note = ""; paint();
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      k.stream = s;
+      if (talk !== k || k.up) { free(k); if (talk === k) { talk = null; say(t.short, 4000); play(); } return; }
+      var mime = recMime(), op = { audioBitsPerSecond: 24000 }; if (mime) op.mimeType = mime;
+      k.mr = new MediaRecorder(s, op); k.mr.ondataavailable = function(e) { if (e.data && e.data.size) k.chunks.push(e.data); };
+      k.mr.onstop = function() { free(k); send(k); };
+      k.mr.start(); k.t0 = Date.now(); k.st = "rec"; k.timer = setTimeout(up, o.cfg.max * 1000);
+      if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+      paint();
+    }).catch(function() { free(k); if (talk === k) { talk = null; say(t.nomic, 9000); play(); } });
+  }
+  function up() {
+    var k = talk; if (!k || k.up) return;
+    k.up = true;
+    if (k.st !== "rec") return;
+    k.secs = (Date.now() - k.t0) / 1000; k.st = "send"; paint();
+    try { k.mr.stop(); } catch (e) { free(k); talk = null; paint(); }
+  }
+  function send(k) {
+    if (talk !== k) return;
+    if (!(k.secs >= 0.5) || !k.chunks.length) { talk = null; say(t.short, 4000); play(); return; }
+    var type = String(k.mr.mimeType || k.chunks[0].type || "audio/webm").split(";")[0], fr = new FileReader(), id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g = gen, dest = to;
+    fr.onload = function() {
+      var data = String(fr.result).split(",")[1] || "", n = 0;
+      k.chunks = [];
+      var go = function() {
+        run("radioSend", [{ to: dest, data: data, type: type, secs: Math.round(k.secs), qid: id }]).then(function() { end(t.sent, 2500); }, function(e) {
+          if (++n < 3 && /network|failed to fetch|timed? ?out|connection|offline|XMLHttpRequest/i.test(e.message)) { setTimeout(go, 2000); return; }
+          end(e.message && !/network|fetch|connection|XMLHttp/i.test(e.message) ? e.message : t.fail, 6000);
+        });
+      };
+      var end = function(x, ms) { data = ""; if (talk === k) talk = null; if (g !== gen) return; active = Date.now(); say(x, ms); play(); next(); };
+      go();
+    };
+    fr.onerror = function() { talk = null; say(t.fail, 6000); };
+    fr.readAsDataURL(new Blob(k.chunks, { type: type }));
+  }
+
+  /* ---- on and off ---- */
+  // Everything stops: the radio was turned off, or nobody is logged in any more
+  function halt() {
+    gen++; on = asking = false; clearTimeout(tm); queue = []; cursor = 0; errs = 0; waitTap = false; note = ""; last = ""; people = []; to = "ALL";
+    if (talk) { var k = talk; talk = null; if (k.mr) { k.mr.onstop = null; try { k.mr.stop(); } catch (e) {} } free(k); }
+    if (au) try { au.pause(); } catch (e) {}
+    if (url) URL.revokeObjectURL(url);
+    url = ""; playing = null; paint();
+  }
+  function turn(v) {
+    lsSet(v);
+    if (!v) { halt(); return; }
+    if (on) return;
+    on = true; active = Date.now(); unlock(); tick(); paint();
+    // the question for the microphone comes now, not at the first message
+    if (micAllowed()) navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }).catch(function() { if (on) say(t.nomic, 9000); });
+    else say(t.nomic, 9000);
+  }
+  function show(v) { open = v; if (v && on) { active = Date.now(); if (!asking) tick(); } paint(); }
+
+  /* ---- what is on the screen ---- */
+  function css() {
+    if (el("radCss")) return;
+    var s = document.createElement("style"); s.id = "radCss";
+    s.textContent = "#radFab{position:fixed;left:14px;bottom:calc(var(--rad-b,18px) + env(safe-area-inset-bottom));z-index:9998;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 100px);border:0;border-radius:999px;padding:11px 15px;background:#111827;color:#fff;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 10px 26px rgba(15,23,42,.32);cursor:pointer}" +
+      "#radFab span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#radFab.live{background:#059669}#radFab.tap{background:#d97706}" +
+      "#radPanel{position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.62);display:flex;align-items:flex-end;justify-content:center}" +
+      "#radPanel .rd{background:#fff;color:#0f172a;width:100%;max-width:440px;max-height:96vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom));text-align:center}" +
+      "@media(min-width:700px){#radPanel{align-items:center}#radPanel .rd{border-radius:22px}}" +
+      "#radPanel .rh{display:flex;align-items:center;gap:8px;text-align:left}#radPanel .rh b{flex:1;font-size:19px}" +
+      "#radPanel .rb{border:1px solid #e2e8f0;background:#fff;color:#0f172a;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}#radPanel .rb.main{background:#d71920;border-color:#d71920;color:#fff;width:100%;min-height:52px;font-size:16px}" +
+      "#radPanel .rs{margin:10px 0 12px;color:#475569;font-size:14px;min-height:20px}#radPanel .rs.live{color:#047857;font-weight:800;font-size:16px}" +
+      "#radPanel .rc{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:14px}#radPanel .rc .rb.on{background:#0f172a;border-color:#0f172a;color:#fff}#radPanel .rc select{font:inherit;font-weight:700;font-size:16px;min-height:42px;max-width:190px;border:1px solid #e2e8f0;border-radius:12px;padding:0 10px;background:#fff;color:#0f172a}#radPanel .rc select.on{background:#0f172a;border-color:#0f172a;color:#fff}" +
+      "#radTalk{width:196px;height:196px;border-radius:50%;border:0;margin:18px auto 26px;display:grid;place-items:center;background:#d71920;color:#fff;font:inherit;font-weight:800;font-size:18px;line-height:1.25;cursor:pointer;box-shadow:0 0 0 10px rgba(215,25,32,.14),0 14px 30px rgba(15,23,42,.22);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
+      "#radTalk[data-st=rec]{background:#059669;box-shadow:0 0 0 18px rgba(5,150,105,.2),0 14px 30px rgba(15,23,42,.22)}#radTalk[data-st=wait],#radTalk[data-st=send]{background:#64748b}#radTalk span{pointer-events:none}" +
+      "#radPanel .rn{color:#64748b;font-size:13px;margin:0}@media print{#radFab,#radPanel{display:none}}";
+    document.head.appendChild(s);
+  }
+  function paint() {
+    if (!o) return;
+    css();
+    var f = el("radFab"), p = el("radPanel"), live = playing && !waitTap;
+    if (!on || open) { if (f) f.remove(); }
+    else {
+      if (!f) { f = document.createElement("button"); f.type = "button"; f.id = "radFab"; f.innerHTML = "<span aria-hidden=\"true\">📻</span><span></span>"; f.onclick = function() { unlock(); show(true); }; document.body.appendChild(f); }
+      f.className = waitTap ? "tap" : live ? "live" : ""; f.lastChild.textContent = waitTap ? t.tap : live ? who(playing) : t.title; f.setAttribute("aria-label", t.title);
+    }
+    if (o.onState) o.onState(on);
+    if (!open) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement("div"); p.id = "radPanel"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", t.title);
+      p.innerHTML = '<div class="rd"><div class="rh"><b>📻 ' + t.title + '</b><button type="button" class="rb" id="radOff">' + t.stop + '</button><button type="button" class="rb" id="radX">' + t.close + '</button></div><div class="rs" id="radSay" aria-live="polite"></div>' +
+        '<button type="button" class="rb main" id="radOn">' + t.turn + '</button>' +
+        '<div id="radBody"><div class="rc" id="radTo"><button type="button" class="rb" data-to="ALL">' + t.all + '</button>' + (o.office ? '' : '<button type="button" class="rb" data-to="OFFICE">' + t.office + '</button>') + '<select id="radOne" aria-label="' + t.one + '"></select></div>' +
+        '<button type="button" id="radTalk"><span></span></button></div><p class="rn">' + t.none + '</p></div>';
+      document.body.appendChild(p);
+      p.onclick = function(e) { if (e.target === p) show(false); };
+      el("radX").onclick = function() { show(false); }; el("radOff").onclick = function() { turn(false); }; el("radOn").onclick = function() { turn(true); };
+      Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(b) { b.onclick = function() { to = b.getAttribute("data-to"); paint(); }; });
+      el("radOne").onchange = function() { to = this.value || "ALL"; paint(); };
+      var b = el("radTalk");
+      b.addEventListener("pointerdown", function(e) { if (e.button) return; e.preventDefault(); b.focus(); try { b.setPointerCapture(e.pointerId); } catch (x) {} down(); });
+      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(function(n) { b.addEventListener(n, up); });
+      b.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+      b.addEventListener("keydown", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(); } });
+      b.addEventListener("keyup", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(); } });
+    }
+    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = !on;
+    var s = el("radSay"), k = talk && talk.st;
+    s.className = "rs" + (live ? " live" : "");
+    s.textContent = !on ? note || t.off : waitTap ? t.tap : live ? "🔊 " + t.says + ": " + who(playing) : note || (last ? t.last + ": " + last : t.on);
+    if (!on) return;
+    var one = el("radOne"), sig = people.map(function(x) { return x.id; }).join();
+    one.hidden = !people.length;
+    if (one.getAttribute("data-sig") !== sig) { one.setAttribute("data-sig", sig); one.innerHTML = '<option value="">' + t.one + '</option>' + people.map(function(x) { return '<option value="' + o.esc(x.id) + '">' + o.esc(x.name) + (x.plate ? " · " + o.esc(x.plate) : "") + '</option>'; }).join(""); }
+    one.value = to.indexOf("D:") === 0 ? to : ""; one.className = one.value ? "on" : "";
+    Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(x) { x.classList.toggle("on", x.getAttribute("data-to") === to); });
+    var bt = el("radTalk"); bt.setAttribute("data-st", k || ""); bt.firstChild.innerHTML = k === "rec" ? t.talk : k === "wait" ? t.wait : k === "send" ? t.send : t.hold;
+  }
+  document.addEventListener("pointerdown", function() { if (on && (waitTap || !freed)) unlock(); }, true);
+  document.addEventListener("visibilitychange", function() { if (document.hidden) up(); else if (on && !asking) tick(); });
+  return {
+    // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState }. Called with every start or refresh of the page.
+    setup: function(c) {
+      if (!c.cfg || !c.cfg.on) { if (o) { open = false; halt(); o = null; } return; }
+      o = c; t = TX[c.lang] || TX.en;
+      if (!on && lsGet() && o.token()) { on = true; active = Date.now(); tick(); }
+      paint();
+    },
+    open: function() { if (o) show(true); },
+    logout: function() { lsSet(false); open = false; if (o) halt(); o = null; },
+    state: function() { return { on: on, open: open, playing: !!playing, waitTap: waitTap, queue: queue.length, cursor: cursor, talk: talk && talk.st, last: last, note: note }; }
+  };
+})();
 
 /* =================================================================== */
 /* Tabs                                                                 */

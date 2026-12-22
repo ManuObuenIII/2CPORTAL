@@ -106,16 +106,19 @@ var FREE_HOURS_CONSIGNEE = 4;
 //   budget = set the trip budget of a container on Booking (the encoder). An account type with ENCODER in its name has it too.
 //   bplan = Budget planning: ask Finance for the trip budgets of containers, give them to dispatch, make the liquidation (the budget planner)
 //   finance = Budget planning: approve the budget requests and mark them transferred (Finance)
+//   preadv = the Pre-adviser tab: photos, requests, follow-ups, LCT, and the settings of the shipping lines (update 101)
 //   An account type with PLANNER in its name has bplan; one with FINANCE in its name has finance and money (update 76).
 // The Script Property BOARD_MONEY_USERS (usernames, comma separated) gives "money" to more people without changing their account type,
 // and BOARD_BUDGET_USERS gives "budget" the same way.
 var BOARD_ROLES = {
-  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget", "bplan", "finance"],
+  ADMIN: ["dispatch", "money", "repairs", "chat", "check", "users", "budget", "bplan", "finance", "preadv"],
   OPERATION: ["dispatch", "repairs", "chat"],
   DISPATCHER: ["dispatch", "repairs", "chat"],
   HR: ["money", "chat", "budget"],
   ENCODER: ["budget"],
   "BUDGET PLANNER": ["bplan"],      // update 76
+  BOOKER: ["book"],                 // update 100: types the booking date & time on Booking; locked until the containers with a gate pass and a pre-advise are booked (BOOKER_LOCK)
+  "PRE-ADVISER": ["preadv"],        // update 101: the Pre-adviser tab
   FINANCE: ["money", "finance"],    // update 76: the money screens, and the approval of the budget requests
   MAINTENANCE: ["repairs", "chat"],
   SECURITY: ["chat"],      // the chat of the Security room (December 12)
@@ -246,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 97;                       // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 104;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -258,6 +261,48 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 104, date: "Dec 22, 2026",
+    o: ["The driver's navigation now follows the truck routes of the 2C calculator (Destination Index, Northbound / Southbound / Non-Expressway Routes, Prohibited Roads), not the car route.",
+        "When a truck is more than 300 m off its truck route for 2 minutes, dispatch gets a pop-up on the board (yellow), and a red one when the truck is on a road trucks may not use (Skyway, NAIAX, EDSA from Magallanes to North Ave…). A green one says when it is back."],
+    d: ["Sinusunod na ng navigation ang ruta ng truck ng 2C (hindi ang ruta ng kotse). Iwas sa Skyway, NAIAX at EDSA.", "Kapag lumabas kayo sa ruta ng truck nang 2 minuto, o dumaan sa daang bawal sa truck, sasabihan kayo at maaabisuhan ang dispatch. Sundan ang pulang guhit pabalik sa asul na linya."] },
+  { v: 103, date: "Dec 22, 2026",
+    o: ["Pre-adviser: automatic emails. A shipping line that is asked by email gets the request by itself, with the photos, then a follow-up each day on the same email thread. The LCT of its answer is saved on the container. An answer that is not clear shows as To check. An Admin turns it on: Off, Test or On.",
+        "Pre-adviser: the photos of the empty are kept on the container (button Photos).",
+        "Pre-adviser: the list Websites has only the containers to request or follow up on the website of a line. Cowork can work this list. Mark a problem with To check."],
+    d: [] },
+  { v: 102, date: "Dec 22, 2026",
+    o: ["Radio (📻 beside the bell): turn it on, hold the big button and talk. The voice plays out loud by itself for all drivers, for one driver, or for dispatch. Nothing is recorded: a message is gone after two minutes. For the accounts that answer the Dispatch chat.",
+        "New screen Driving hours (Reports): how long each driver drove and worked at stops, per day and per week, from the trip statuses. No limit is set.",
+        "New screen Fleet upkeep (Operation): licenses, registrations and other papers of drivers and tractors that run out, and the PMS that is overdue. A reminder comes to the bell and Viber 30 days before, 7 days before and when a paper has expired.",
+        "Containers in the yard whose LCT is near are now warned about two days before, on the day and once it has passed, like storage and demurrage.",
+        "The daily summary also has the driving hours and the papers to renew."],
+    d: ["📻 Radyo: i-on ito, pindutin nang matagal ang malaking button at magsalita. Kusang tutunog sa ibang driver o sa dispatch. Hindi ito nire-record.",
+        "🎵 Musika: binubuksan ang Spotify habang tuloy ang portal.",
+        "⭐ Mga review ko: ang bituin at komento ng mga kliyente sa inyong mga delivery.",
+        "⏱ Oras ng maneho: ilang oras kayong nagmaneho bawat araw at bawat linggo."] },
+  { v: 101, date: "Dec 22, 2026",
+    o: ["New screen in the menu, Pre-adviser: every container that came out of a port and is not returned yet, with the next step its shipping line needs: wait for the photos of the empty, request the pre-advice, follow up, type the LCT, book the return. A request without an answer asks for a follow-up each day and turns red after 3 days.",
+        "Shipping lines, on the same screen: for each line, whether it takes the request at gate out, whether it needs the photos, and whether the request goes through its website, by email, by message, or the CRO is followed. The pre-adviser or an Admin changes them. The portal does not send the request itself.",
+        "Booker accounts: a container with an LCT typed on Pre-adviser and no return booking locks the Booker's board too, until the booking date and time, before the LCT, are typed.",
+        "A new account type, PRE-ADVISER, opens the screen. Dispatch and Admin have it too, and a Booker sees it and books returns there."],
+    d: [] },
+  { v: 100, date: "Dec 21, 2026",
+    o: ["Booker accounts: a container whose gate pass is released and that is pre-advised needs its booking date and time. A Booker's board opens with a window that lists every such container, and the board stays locked until each one has its booking date and time. A container that gets both later locks it again.",
+        "Pre-advise: Booking has a Pre-advised button on each waiting container (dispatch, a booker or an encoder marks it), and a column \"Pre-advise\" of the Incoming sheet is read too. The pill PRE-ADVISED shows the day.",
+        "A Booker account (account type BOOKER) opens Booking and types the booking date & time there too."],
+    d: [] },
+  { v: 99, date: "Dec 21, 2026",
+    o: ["New app 2C Rider (…/rider/), for the rider who meets the tractor before the port: the trips going to a port (MICT, ATI, North Harbor), each with its driver, tractor, container, gate pass and trip budget.",
+        "On each trip the rider marks three steps: Gate pass handed over, Budget handed over (the amount given) and Gate in. Gate in opens once the gate pass and the budget are handed over. Each step is kept in the new tab RIDER HANDOVERS with the time and the rider.",
+        "The office sees the same list on the board (menu: Rider). Accounts with RIDER in their account type open 2C Rider; the Users screen emails them the 2C Rider link."],
+    d: [] },
+  { v: 98, date: "Dec 21, 2026",
+    o: ["The driver app has its own map, as in the DSBER driver app. \"🗺 Mapa\" beside a place of the trip (and the new Pupuntahan list on the Mapa tab) shows the place on a Google map inside the app, with \"Simulan ang navigation\": a full-screen map that follows the truck by GPS with the road, the distance left, the arrival time, the speed and the next turn (dark at night). No paid Google key is used. There is no button to leave for the Google Maps app (MANU, Dec 22).",
+        "The point of a place is the map link in the DESTINATIONS tab (short maps.app.goo.gl links work). A place without a link is looked up by the client's address or its name, and the driver is told it is not exact.",
+        "When a truck leaves a place (the port, TCSI or a CY after Container Out, the warehouse after Unloading End, TCSI or the return CY after Container Dropped), 300 m out the driver app asks where it is going: the next place of the trip, the garage, the next trip from dispatch, or another place. Dispatch gets a pop-up on the board at once, marked when it is not the next place of the trip; the app saves the On The Way step and opens the navigation (LEAVE_ASK, LEAVE_ASK_METERS).",
+        "Navigation opens by itself: on the way to a place, once the truck is 300 m from where that step began, the navigation to the place opens without a tap (once per step; AUTO_NAV, AUTO_NAV_METERS).",
+        "Arrival saved by itself: while the driver app is open, a GPS fix within 200 m of the exact pin of the place (DESTINATIONS) saves At Pickup, At Drop or At Empty Return without a tap, with the note \"Auto\" (AUTO_ARRIVE, AUTO_ARRIVE_METERS). The truck on the navigation map is a tractor with its trailer."],
+    d: ["May sariling mapa na ang app: pindutin ang \"🗺 Mapa\" sa tabi ng pupuntahan (o sa Mapa tab, Pupuntahan) para makita ito sa Google map.", "\"Simulan ang navigation\": susundan ng mapa ang truck, may daan, layo, oras ng dating, bilis at susunod na liko.", "Pag-alis ng truck (mga 300 metro), kusang bubukas ang navigation papunta sa susunod na lugar.", "Pag-alis sa port, TCSI, warehouse o return CY, itatanong ng app kung saan kayo papunta. Pindutin ang lugar: malalaman agad ng dispatch, mase-save ang susunod na status, at bubukas ang navigation.", "Pagdating sa pickup, drop o empty return (mga 200 metro mula sa pin), kusang mase-save ang status. Bukas dapat ang app at ang location."] },
   { v: 97, date: "Dec 20, 2026",
     o: ["Every log-in has a \"Forgot password?\" link: 2C Driver, 2C Board, 2C Checker, 2C Broker, 2C Shipper and the 2C Portal page. The person types the ID number, username or email they log in with, gets a 6-digit code at the email address of their account (it works 10 minutes), types it with a new password twice, and is logged in.",
         "Drivers get the code at the email of MANPOWER; brokers, shippers and the users they added at the email they sign in with. Office accounts keep their password on the admin site: the link tells them to ask an Admin. A driver with no email in MANPOWER is told to call the office.",
@@ -851,10 +896,13 @@ var BELL_KINDS = {
   WALLET:   { group: "MONEY",    perm: "money", go: "payroll" },
   BUDGET:   { group: "MONEY",    perm: "money", go: "disb" },      // a driver confirmed how much of a trip budget was received
   CONTAINER: { group: "TRIPS",   perm: "dispatch", go: "plan" },   // update 74: a driver reports that a wrong container was loaded
+  LEAVE:    { group: "TRIPS",    perm: "dispatch", go: "live" },
+  ROUTE:    { group: "TRIPS",    perm: "dispatch", go: "live" },  // update 104: off the truck route of the calculator, or on a road trucks may not use (a pop-up on the board)  // update 98: the truck left the port; where the driver says it goes (a pop-up on the board)
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
   ACCOUNT:  { group: "PROFILE",  perm: "",      go: "" },
-  DUE:      { group: "DUE",      perm: "dispatch", go: "ship" }      // a storage or demurrage day that is near (written by the portal, not by a driver)
+  DUE:      { group: "DUE",      perm: "dispatch", go: "ship" },     // a storage or demurrage day, or an LCT, that is near (written by the portal, not by a driver)
+  UPKEEP:   { group: "UPKEEP",   perm: "",      go: "upkeep" }       // update 102: a paper that runs out, or PMS that is due (written by the portal)
 };
 var SHIPMENTS_ON = true;
 var SHIP_LOADED = "PORT_TALA";
@@ -867,7 +915,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "SOURCE", "PORT", "STORAGE VALIDITY", "DEMURRAGE", "REMARKS", "BROKER", "ITEM", "WEIGHT", "BL NO.", "OUT AT", "YARD AT", "OVERSTAYING",
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
-  "GATE PASS"];      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
+  "PRE-ADVISE", "PRE-ADVISE BY"];      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -897,6 +946,51 @@ var SHIP_BUDGET_COLUMN = false;
 var SHIP_BOOKING_EDIT = true;
 var SHIP_BOOKING_BACK_DAYS = 60;          // a booking day further back than this, or further ahead than the next line, is taken for a typing mistake
 var SHIP_BOOKING_AHEAD_DAYS = 366;
+/* Update 100 (MANU, December 21: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date
+   and time. all containers with gatepass and pre-advise must be booked before the booker can access the system again").
+   PREADVISE_ON: a container of Booking may be marked pre-advised: the button "Pre-advised" on Booking (an account that dispatches, a booker or an
+   encoder), or a column "Pre-advise" (also "Preadvise", "Pre-advice", "Pre-advised") of the Incoming sheet with a day or a word in it. It is kept in
+   the tab SHIPMENTS (PRE-ADVISE, PRE-ADVISE BY). false = no pre-advise, and so no lock.
+   BOOKER_LOCK: a Booker (an account type with BOOKER in its name, or a username in the Script Property BOARD_BOOKER_USERS) opens the board to a
+   window over the whole board that lists every container that waits at the port (not yet with a driver) with its gate pass released and its
+   pre-advise, and no booking date & time. The window has no Close: the booker types the date and the time of each one, and the board opens once
+   none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
+   false = no window, as before. */
+var PREADVISE_ON = true;
+var BOOKER_LOCK = true;
+/* Update 101 (MANU, December 22: "We need to add a new tab. This is for the pre-advisor", "there are different portals, so we'll have to set up different
+   kinds of conditions for each shipping line", "when a container already has an LCT, then it should lock the screen of the booker as well").
+   PREADV_ON: the screen Pre-adviser: every container out of a port that is not returned yet, what its shipping line needs (photos of the empty, the
+   line's portal, an email, a message, or only the CRO), the request, the daily follow-ups, the LCT, the return booking. It is not the pre-advise of
+   update 100, which is about a container that waits at the port. The request itself is made by the person: the portal sends nothing to a line.
+   Who: an account type PRE-ADVISER, a username in the Script Property BOARD_PREADVISER_USERS, dispatch and Admin; a Booker sees it and books there.
+   PREADV_LCT_LOCK: a container with an LCT typed there, and no return booking, locks the Booker's board as in update 100, until the booking date and
+   time, before the LCT, are typed. "Return place needs no booking", ticked with the LCT, leaves it out. BOOKER_LOCK = false turns off both locks.
+   PREADV_LOCK_YARD: true = an LCT that only the yard report gives locks the booker too; false = it shows on the tab and locks nobody. */
+var PREADV_ON = true;
+var PREADV_LCT_LOCK = true;
+var PREADV_LOCK_YARD = false;
+var PREADV_DAYS = 45;                     // containers that came out of the port, or became empty, in the last days
+var PREADV_FOLLOW_DAYS = 3;               // a request without an answer for this many days shows in red
+/* Update 103 (MANU, December 22: "Regarding the pre-advisor, I thought we discussed earlier that this will be automatically emailed", "pre-advice of the
+   shipping lines with the using the portal will be also be done by co-work").
+   PREADV_MAIL: a line asked by EMAIL gets the request by itself once its rule is met (with the photos, when it needs them), a follow-up each day on the
+   same email thread, and the LCT of its answer is saved here. An answer that is not clear waits for a person (CHECK). It still has to be turned on, on
+   the tab, by an Admin: Off, Test (all emails go to one address of 2C) or On. false = no such card, nothing is sent or read.
+   The lines with a website are worked by Cowork from the list "Websites" of the tab. */
+var PREADV_MAIL = true;
+var PREADV_MAIL_NAME = "2C Crystal Trucking";      // the sender's name, and the last line of the email
+var PREADV_MAIL_HOUR = 8;                 // the follow-ups of the day go out from this hour on
+var PREADV_MAIL_MAX = 14;                 // after this many follow-ups without an answer they stop, and a person is asked to call
+var PREADV_PHOTOS_MAX = 12;
+var PADV_LINE_SHEET = "PREADVICE LINES";
+var PADV_LINE_HEADERS = ["LINE", "OTHER NAMES", "GATE OUT", "PICTURE", "HOW", "SEND TO", "NOTE", "ACTIVE", "UPDATED AT", "UPDATED BY"];
+var PADV_HOWS = ["PORTAL", "EMAIL", "MESSAGE", "CRO"];
+var PADV_SHEET = "PRE-ADVICE";
+var PADV_HEADERS = ["PA ID", "ADDED AT", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "CLIENT", "CONSIGNEE", "BROKER", "BL NO.", "PHOTOS AT", "PHOTOS BY", "REQUESTED AT", "REQUESTED BY",
+  "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "NOTE", "CLOSED AT", "CLOSED BY",
+  "PHOTO LINKS", "CHECK", "CHECK AT", "MAIL THREAD", "MAIL SEEN", "MAIL STATE", "REPLY"];      // update 103
+var PAC = {}; PADV_HEADERS.forEach(function(h, i) { PAC[h] = i; });
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
 var TRACK_ON = true;
@@ -923,6 +1017,44 @@ var REVIEW_DAYS = 14;
 var REVIEW_SHEET = "REVIEWS";
 var REVIEW_HEADERS = ["REVIEW ID", "AT", "TRIP ID", "CONTAINER NO.", "CLIENT", "DRIVER", "PLATE", "DRIVER STARS", "COMPANY STARS", "COMMENT", "BY", "FROM"];
 var RVC = {}; REVIEW_HEADERS.forEach(function(h, i) { RVC[h] = i; });      // the tab is listed in TABS next to CLIENT LOG-INS
+// Update 98 (MANU 2026-12-21 "does my driver portal have its own google map", "not the api, just like what dsber driver portal have", "add this"):
+// the driver app's own map of where the driver goes, as in the DSBER driver app. A tap on "🗺 Mapa" beside a place opens, inside the app, the
+// place on a Google map (Google's free embed, no API key), "Simulan ang navigation": a full-screen map that follows the truck by GPS with the road,
+// distance left, ETA and speed (OpenStreetMap + the free OSRM router, dark at night). No button opens the Google Maps app (MANU 2026-12-22: "remove option to use Google Maps").
+// The point of a place is the map link of the DESTINATIONS tab (short maps.app.goo.gl links are followed), else Google is asked for the client's
+// address or the name (the Maps service of Apps Script, no key). false → the "🗺 Mapa" links open a Google Maps search as before.
+var DRIVER_MAP = true;
+var DRIVER_MAP_CACHE_HOURS = 6;           // the point of a place is kept this long (editing DESTINATIONS shows after this, or run clearDriverMapCache)
+// Update 98 (MANU 2026-12-21 "if arrival to destination's radius match the location, automatically update status"): while the driver app is open,
+// a GPS fix within AUTO_ARRIVE_METERS of the exact pin of the place the truck is going to saves the arrival by itself: On The Way Pickup → At Pickup,
+// On The Way Drop → At Drop, On The Way Empty Return → At Empty Return. Only a place with an exact pin (the DESTINATIONS map link) counts, never one
+// found by its name; the note of the status says "Auto". Statuses that ask for a photo or a form (Container Out, Container Dropped…) stay a tap.
+var AUTO_ARRIVE = true;
+var AUTO_ARRIVE_METERS = 200;             // the radius around the pin
+// Update 98 (MANU 2026-12-21 "no need to click map to open navigation, if truck leaves the destination automatically open navigation"): on the way to a
+// place (On The Way Pickup / Drop / Empty Return), once the truck is AUTO_NAV_METERS from where the phone was when that step began, the navigation to
+// the place opens by itself, once per step (closed with ✕, it stays closed). Not over a form the driver is filling. false → only with a tap.
+var AUTO_NAV = true;
+var AUTO_NAV_METERS = 300;
+// Update 98 (MANU 2026-12-21 "when the truck leaves the port ask the driver where it is going", "also should inform dispatch as a pop-up", "should be
+// applicable when it leaves TCSI, destination warehouse and designated return CY"): once the truck is LEAVE_ASK_METERS from where it ended its work
+// at a place (Container Out at the port, TCSI or a CY; Unloading End at the warehouse; Container Dropped at TCSI or the return CY), the driver app
+// asks "Saan kayo papunta?" (the next place of the trip, or another place). The answer goes to reportLeaving: a bell line LEAVE that the office
+// board shows dispatch as a pop-up, marked when it is not the place of the trip; the app saves the On The Way step it means and opens the
+// navigation. false → no question; the driver taps the next step as before.
+var LEAVE_ASK = true;
+var LEAVE_ASK_METERS = 300;
+// Update 104 (MANU 2026-12-22, voice call: "the building of the truck map, like a Google map on the calculator … there are conditions … on the truck
+// route, of where the truck should travel", "I want our driver portal to follow those rules", "so that when the truck is out of route, dispatch should
+// be informed"): the driver's navigation draws the truck route of the 2C calculator (its tabs Destination Index, Northbound / Southbound /
+// Non-Expressway Routes and Prohibited Roads, read only), not the car route. Off that route for OFF_ROUTE_MINUTES (more than OFF_ROUTE_METERS away),
+// or on a prohibited road (Skyway, NAIAX, Kennon… and EDSA from Magallanes to North Ave), the driver is told and dispatch gets a pop-up on the board
+// (bell line ROUTE). false → the navigation takes the free car route as in update 98, no route alerts.
+var TRUCK_ROUTE_ON = true;
+var OFF_ROUTE_METERS = 300;
+var OFF_ROUTE_MINUTES = 2;
+var ROUTE_ALERT_REPEAT_MINUTES = 15;      // the same truck is not reported again for the same thing within this time
+var TRUCK_ROUTE_CACHE_HOURS = 6;          // a truck route is kept this long (Google is asked once per leg and destination)
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -942,6 +1074,27 @@ var SCORE_LOOKBACK_DAYS = 7;              // a trip that ended in the month may 
 // false = a fixed number of last rows, as in the versions before: a period long ago is then incomplete once the tab is longer than that.
 var PERIOD_READS = true;
 var TRIP_LOOKBACK_DAYS = 7;               // a trip that ended in a period may have started this many days before it
+/* Update 102 (MANU, December 22, by voice: "Okay, build everything."): the ideas for the driver app and for operations. Each has its switch. */
+var MUSIC_ON = true;                      // the driver app's Menu has "Musika": it opens the Spotify app, and the music keeps playing beside the portal
+var MUSIC_URL = "https://open.spotify.com/";      // what it opens. The Script Property MUSIC_URL comes first (a playlist of 2C, for example)
+var DRIVER_REVIEWS = true;                // the driver sees the average and the comments of the clients' star reviews (REVIEW_ON)
+var DRIVER_REVIEWS_MAX = 30;              // the latest ones listed
+var HOURS_ON = true;                      // driving hours per day and week: a screen of the board, and "Oras ng maneho" in the driver app. No limit is set
+var HOURS_LEG_MAX = 8;                    // one On The Way status counts at most this many hours (longer = the next status was forgotten)
+var HOURS_WAIT_MAX = 24;                  // and one status at a port, a warehouse or a yard at most this many hours of work
+var HOURS_WEEKS = 12;                     // how many past weeks can be opened
+var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, plays out loud by itself. Nothing is recorded: see radioSend
+var RADIO_MAX_SECS = 15;                  // the longest message
+var RADIO_KEEP_SECONDS = 120;             // a message can be heard for this long, then it is gone
+var RADIO_FAST_SECONDS = 4;               // a phone or board asks this often while the radio is open or somebody spoke in the last minute
+var RADIO_SLOW_SECONDS = 12;              // and this often otherwise, while its radio is on
+var UPKEEP_ON = true;                     // the screen Fleet upkeep (papers that run out, PMS) and its daily reminder
+var UPKEEP_WARN_DAYS = 30;                // reminded this many days before a paper runs out,
+var UPKEEP_URGENT_DAYS = 7;               // again this many days before, and once it has run out
+var UPKEEP_HOUR = 7;                      // from this hour on, once a day
+var LCT_WARN_ON = true;                   // warn before the LCT of a container that is still in the yard (detention), as for storage and demurrage
+var LCT_OLD_DAYS = 7;                     // an LCT that passed longer ago than this is not warned about any more
+var WARN_LIST_MAX = 25;                   // the longest list in one reminder. The rest is counted
 // Trailer and chassis list: the office keeps the list on the Chassis screen of the board. The driver app suggests its numbers, and the
 // screen shows for each chassis the tractor it is on and where it stands, from the trips of the last CHASSIS_DAYS days.
 var CHASSIS_ON = true;
@@ -1071,7 +1224,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -1185,6 +1338,9 @@ function checkerIconUrl_() {
   if (/^https:\/\/\S+$/i.test(p)) return p;
   return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-checker-192.png" : "";
 }
+/* 2C Rider (update 99): …/exec?page=rider is the board page made for the rider (the Rider screen alone). RIDER_APP = false: no 2C Rider, no Rider screen. */
+var APP_NAME_RIDER = "2C Rider";
+var RIDER_APP = true;
 var APP_PAGES_BASE = "https://app.2ctechsystems.com/";
 function trackAs_(v) {
   v = String(v == null ? "" : v).trim().toUpperCase();
@@ -1882,13 +2038,15 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "getAppChanges", "getAppLink",
-  "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "driverTruckRoute", "reportRouteAlert", "getAppChanges", "getAppLink",
+  "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance", "getMyHours", "getMyReviews", "radioPoll", "radioSend",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
   "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
+// The number of a version as people read it: 102 is 1.0.2 (the same as verNo on the pages)
+function verNo_(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
 function apiPing() { return { ok: true, build: APP_BUILD, offline: !!OFFLINE_APP }; }
 function appRaw_() {
   if (!OFFLINE_APP) return ContentService.createTextOutput("OFF").setMimeType(ContentService.MimeType.TEXT);
@@ -1932,14 +2090,15 @@ function doGet(e) {
     return tout;
   }
   var chk = !!(CHECKER_APP && e && e.parameter && /^(checker|cy|yard)$/i.test(String(e.parameter.page || "")));      // update 85: 2C Checker
-  var board = chk || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
-  var name = chk ? APP_NAME_CHECKER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
+  var rid = !chk && !!(RIDER_APP && e && e.parameter && /^(rider|riders)$/i.test(String(e.parameter.page || "")));      // update 99: 2C Rider
+  var board = chk || rid || !!(e && e.parameter && /^(board|office|admin)$/i.test(String(e.parameter.page || "")));
+  var name = chk ? APP_NAME_CHECKER : rid ? APP_NAME_RIDER : board ? APP_NAME_BOARD : APP_NAME_DRIVER;
   var out = HtmlService.createHtmlOutputFromFile(board ? "Board" : "Index")
       .setTitle(name)
       .addMetaTag("viewport", board ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no")
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   try { out.addMetaTag("apple-mobile-web-app-title", name); } catch (e) {}      // the name under the icon on an iPhone's home screen
-  try { var icon = chk ? checkerIconUrl_() : appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
+  try { var icon = chk ? checkerIconUrl_() : rid ? riderIconUrl_() : appIconUrl_(board); if (icon) out.setFaviconUrl(icon); } catch (e) {}      // a bad address: the icon of Apps Script, the page still opens
   return out;
 }
 
@@ -2598,29 +2757,31 @@ var UNIFIED_LOGIN = true;
 var GO_SECS = 120;                        // how long the one-time code of a log-in that opens another app is good (seconds)
 var APP_NAME_PORTAL = "2C Portal";        // the name of the page ?page=login
 
-function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) || (v === "checker" && CHECKER_APP) ? v : "login"; }
-function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "checker" ? APP_NAME_CHECKER : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
+function portalHere_(v) { v = String(v == null ? "" : v).trim().toLowerCase(); return /^(driver|board|broker|shipper|track|login)$/.test(v) || (v === "checker" && CHECKER_APP) || (v === "rider" && RIDER_APP) ? v : "login"; }
+function portalOffice_(here) { return here === "board" || here === "checker" || here === "rider"; }      // the pages that take office accounts
+function portalAppName_(app) { return app === "driver" ? APP_NAME_DRIVER : app === "board" ? APP_NAME_BOARD : app === "checker" ? APP_NAME_CHECKER : app === "rider" ? APP_NAME_RIDER : app === "broker" ? APP_NAME_BROKER : app === "shipper" ? APP_NAME_SHIPPER : APP_NAME_PORTAL; }
 // The Apps Script address of an app ("" when the portal does not know its own link)
 function portalUrl_(app) {
   var u = appUrl_();
   if (!u) return "";
-  return u + ({ driver: "", board: "?page=board", checker: "?page=checker", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
+  return u + ({ driver: "", board: "?page=board", checker: "?page=checker", rider: "?page=rider", broker: "?page=track&as=broker", shipper: "?page=track&as=shipper", login: "?page=login" }[app] || "");
 }
 // Its page on GitHub (the installed app), or ""
 function portalPagesUrl_(app) {
   var base = /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") : "";
-  return base && /^(driver|board|checker|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
+  return base && /^(driver|board|checker|rider|broker|shipper|login)$/.test(app) ? base + app + "/" : "";
 }
 // Does an account of app open on the page here? (the tracking page without as= takes brokers and shippers alike)
-function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker"); }
+function portalFits_(app, here) { return app === here || (here === "track" && (app === "broker" || app === "shipper")) || (app === "checker" && here === "board") || (app === "board" && here === "checker") || (app === "rider" && here === "board") || (app === "board" && here === "rider"); }
 // update 85: an office log-in that is a checker and nothing else opens 2C Checker (from 2C Portal and 2C Board; the board as before when CHECKER_APP is off)
 function portalBoardApp_(r) {
+  if (r && r.perms && ridOnlyPerms_(r.perms)) return "rider";      // update 99: a rider and nothing else opens 2C Rider
   if (!CHECKER_APP || !CY_ON || !r || !r.perms) return "board";
   return r.perms.indexOf("yard") > -1 && r.perms.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
 function portalMsg_(here, what) {
   var tl = here === "driver";
-  if (here === "checker") here = "board";
+  if (here === "checker" || here === "rider") here = "board";
   if (what === "empty") return tl ? "Ilagay ang ID number at password." : here === "board" ? "Enter your username and password." : here === "login" ? "Enter your ID number, username or email, and your password." : "Enter your email and password.";
   if (what === "wrong") return tl ? "Mali ang ID number o password." : here === "board" ? "Wrong username or password." : here === "login" ? "Wrong ID number, username, email or password." : "Wrong email or password.";
   if (what === "many") return tl ? "Sobrang daming maling subok. Maghintay ng 15 minuto." : "Too many wrong tries. Wait 15 minutes.";
@@ -2634,7 +2795,7 @@ function portalKinds_(id, here) {
     if (!drv && DRIVER_POSITION_RE.test(p.position) && p.idNo && ((key && normKey_(p.idNo) === key) || (email && clean_(p.email).toLowerCase() === email))) drv = p.idNo; }); } catch (e) {}
   try { officeUsers_().forEach(function(x) { if (!off && (x.user.toLowerCase() === low || (email && x.email && x.email.toLowerCase() === email))) off = x.user; }); } catch (e) {}
   var have = { driver: drv, board: off, track: email && TRACK_ON && (brokerLoginOn_() || CLIENT_LOGIN) ? email : "" };
-  var order = here === "board" || here === "checker" ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
+  var order = portalOffice_(here) ? ["board", "driver", "track"] : /^(broker|shipper|track)$/.test(here) ? ["track", "board", "driver"] : ["driver", "board", "track"];
   return order.filter(function(k) { return !!have[k]; }).map(function(k) { return { kind: k, id: have[k] }; });
 }
 // The app of an account the tracking sign-in answered (a broker, a shipper, or a user one of them added)
@@ -2663,7 +2824,7 @@ function portalSignIn(id, password, here) {
   var as = here === "broker" ? "BROKER" : here === "shipper" ? "SHIPPER" : "";
   if (!UNIFIED_LOGIN) {      // as before: each app its own accounts
     if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-    if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
+    if (portalOffice_(here)) return { here: true, app: here, r: officeLogin(s, pw) };
     if (here === "login") throw new Error("The one log-in is turned off. Open the app of your account: 2C Driver, 2C Board, 2C Broker or 2C Shipper.");
     return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   }
@@ -2674,7 +2835,7 @@ function portalSignIn(id, password, here) {
     var k = kinds[i];
     try {
       if (k.kind === "driver") return portalOut_("driver", loginUser(k.id, pw), here);
-      if (k.kind === "board") { var ob = officeLogin(k.id, pw); return portalOut_(here === "board" || here === "checker" ? here : portalBoardApp_(ob), ob, here); }
+      if (k.kind === "board") { var ob = officeLogin(k.id, pw); return portalOut_(portalOffice_(here) ? here : portalBoardApp_(ob), ob, here); }
       var tr = brokerSignIn(k.id, pw, ""), app = portalTrackApp_(tr, k.id);
       // a first password chosen on the other page: that page needs the email and the password typed, once, to ask for the new one
       return portalOut_(app, tr, here, tr && tr.change ? { ok: true, change: tr.change, email: k.id, p: pw } : null);
@@ -2683,7 +2844,7 @@ function portalSignIn(id, password, here) {
   if (first) { loginFails_(fk, 1); throw first; }
   // no account has this id: the app's own log-in answers, as before (its wrong-try count, the shared password of the board)
   if (here === "driver") return { here: true, app: "driver", r: loginUser(s, pw) };
-  if (here === "board" || here === "checker") return { here: true, app: here, r: officeLogin(s, pw) };
+  if (portalOffice_(here)) return { here: true, app: here, r: officeLogin(s, pw) };
   if (here === "login" && prop_("BOARD_PASSWORD") && !/@/.test(s)) return portalOut_("board", officeLogin(s, pw), here);
   if (here !== "login" && /@/.test(s)) return { here: true, app: here, r: brokerSignIn(s, pw, as) };
   loginFails_(fk, 1);
@@ -2725,7 +2886,7 @@ function fpMask_(e) { var m = String(e || "").match(/^([^@]+)@(.+)$/); return m 
 // The account the typed id names, as portalSignIn would find it → { kind: driver | office | broker | client | team, id, email, name, login } or null
 function fpAccount_(id, here) {
   var kinds = UNIFIED_LOGIN ? portalKinds_(id, here) : portalKinds_(id, here).filter(function(k) {
-    var h = portalHere_(here); return h === "driver" ? k.kind === "driver" : h === "board" || h === "checker" ? k.kind === "board" : k.kind === "track"; });
+    var h = portalHere_(here); return h === "driver" ? k.kind === "driver" : portalOffice_(h) ? k.kind === "board" : k.kind === "track"; });
   for (var i = 0; i < kinds.length; i++) {
     var k = kinds[i];
     if (k.kind === "driver") {
@@ -3039,11 +3200,12 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, truckRoute: { on: DRIVER_MAP && TRUCK_ROUTE_ON, meters: OFF_ROUTE_METERS, mins: OFF_ROUTE_MINUTES }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
     fastForms: !!FAST_FORMS,      // update 84
+    musicUrl: musicUrl_(), hours: !!HOURS_ON, reviews: !!(REVIEW_ON && DRIVER_REVIEWS), radio: radioCfg_(),      // update 102
     planLocked: PLAN_DETAILS_LOCKED, sealRule: SEAL_NO_REQUIRED, budgetAsk: BUDGET_ASK_AT_START, budgetLocked: BUDGET_LOCKED, short: shortCfg_(),
     incoming20: INCOMING_2X20, flowNames: flowNames_(), stateWords: TRIP_STATE_WORDS, eirDrop: eirDropCfg_(),
     tripDiesel: TRIP_DIESEL, budgetChat: BUDGET_IN_CHAT && budgetConfirmOn_(), onTop: NEW_BUDGET_ON_TOP, look: uiLook_(), budgetUse: !!BUDGET_USE_SHOWN, usePerCont: !!(BUDGET_USE_SHOWN && BUDGET_USE_PER_CONTAINER), coEirPhoto: coEirPhoto_(), reportEirPhoto: !!REPORT_EIR_PHOTO, conditionLine: !!TRIP_CONDITION_LINE,
@@ -4743,9 +4905,10 @@ function usersList_() {
 }
 // update 86 (MANU: "add the checker portal link on the user tab"): a checker and nothing else gets the 2C Checker link, every other office account the board's
 function userApp_(r) {
-  if (!CHECKER_APP || !CY_ON) return "board";
   var pm = [];
   try { pm = permsFor_(r.accounts || [], r.user || ""); } catch (e) { pm = []; }
+  if (ridOnlyPerms_(pm)) return "rider";      // update 99: 2C Rider
+  if (!CHECKER_APP || !CY_ON) return "board";
   return pm.indexOf("yard") > -1 && pm.every(function(p) { return p === "yard" || p === "chat"; }) ? "checker" : "board";
 }
 function mailQuota_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return -1; } }
@@ -4810,6 +4973,7 @@ function appLinks_() {
   var o = APP_LINKS_GITHUB && base ? { driver: base + "driver/", office: base + "board/", broker: base + "broker/", shipper: base + "shipper/", github: true }
     : { driver: url, office: url ? url + "?page=board" : "", broker: url ? url + "?page=track&as=broker" : "", shipper: url ? url + "?page=track&as=shipper" : "", github: false };
   if (CHECKER_APP) o.checker = o.github ? base + "checker/" : url ? url + "?page=checker" : "";      // update 86: 2C Checker
+  if (RIDER_APP) o.rider = o.github ? base + "rider/" : url ? url + "?page=rider" : "";      // update 99: 2C Rider
   return o;
 }
 function linkMail_(u, url) {
@@ -4829,6 +4993,12 @@ function linkMail_(u, url) {
     "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
     "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
     office + (phone ? " · " + phone : "") };
+  if (u.app === "rider") return { subject: "2C Rider: your link", body:      // update 99
+    "Hello " + u.name + ",\n\n" +
+    "This is the link of 2C Rider, the app of the rider who hands the gate pass and the budget to the driver before the port:\n" + url + "\n\n" +
+    "Open it on your phone and log in with your username and password (account type " + u.account + "). To keep it on the phone, tap Install (on an iPhone: Share, then Add to Home Screen).\n\n" +
+    "No password is sent by email: if yours does not work, ask an Admin.\n\n" +
+    office + (phone ? " · " + phone : "") };
   return { subject: "2C Office Board: your link", body:
     "Hello " + u.name + ",\n\n" +
     "This is the link of the 2C Office Board:\n" + url + "\n\n" +
@@ -4839,7 +5009,7 @@ function linkMail_(u, url) {
 function boardUserSendLink(token, p) {
   var ctx = needOfficeCtx_(token, "users");
   if (!USERS_ON) throw new Error("The Users screen is switched off (USERS_ON in Code.gs).");
-  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : links.office;
+  var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : u.app === "rider" && links.rider ? links.rider : links.office;
   if (!to) throw new Error("There is no email address for " + u.name + ". Type one in the row first.");
   if (!isEmail_(to)) throw new Error("This does not look like an email address: " + to.slice(0, 60));
   if (!url) throw new Error("The link of the portal is known only after the web app is deployed.");
@@ -5883,6 +6053,150 @@ function boardYard(token, p) {
     res.rates = { "20": rates["20"], "40": rates["40"], set: rates.set, by: rates.by, at: rates.at, charges: CY_CHARGES.map(function(c) { return { key: c.key, label: c.label, words: c.words, perDay: c.when === "DAY" }; }) };
   }
   return res;
+}
+/* ---- Update 99: 2C Rider (MANU, December 21: "generate a new portal: the rider gives the driver the gatepass and budget before entering the port";
+   whiteboard box RIDER PORTAL: Assigned trips · Gate pass handover · Budget handover · Gate-in trigger) ----
+   The rider meets the tractor before it enters the port, hands the driver the gate pass and the trip budget, and marks the gate-in. 2C Rider is the
+   board page at …/exec?page=rider made for the rider: the Rider screen alone. The office sees the same screen on 2C Board (menu: Rider).
+   Trips listed: the dispatches of the last RIDER_DAYS days whose pick-up is a port (MICT, ATI, North Harbor, Port Area), not cancelled, before the
+   container is out of the port; and those the rider worked on. Each handover is one row of the tab RIDER HANDOVERS (made at the first one).
+   Nothing here changes a budget, a release of Disbursements or a status of the driver: the driver still confirms the budget in 2C Driver. */
+var RIDER_DAYS = 3;                        // the trips dispatched in the last N days
+var RIDER_GATEIN_NEEDS_BOTH = true;        // Gate in only after the gate pass and the budget are marked handed over
+var RIDER_UNDO_MINUTES = 60;               // the rider takes back a step within this many minutes; an Admin or dispatch always
+var RIDER_SHEET = "RIDER HANDOVERS";
+var RIDER_HEADERS = ["UPDATED AT", "DISPATCH ID", "TRIP ID", "PLATE", "DRIVER", "CONTAINER NO.", "CONTAINER NO. 2", "PORT", "CLIENT",
+  "GATE PASS AT", "GATE PASS BY", "BUDGET", "BUDGET AT", "BUDGET BY", "GATE IN AT", "GATE IN BY", "NOTE"];
+var RDC = {}; RIDER_HEADERS.forEach(function(h, i) { RDC[h] = i; });
+function ridOn_() { return !!RIDER_APP; }
+function ridPort_(v) { return String(portOf_(v) || "").replace(/\s*\(.*$/, ""); }      // "MICT", "ATI South Harbor", "North Harbor"
+function ridRider_(account) { return /RIDER/.test(up_(account)); }
+// Who sees the screen: the rider, dispatch and the accounts that handle money; who marks: the rider and dispatch
+function ridSeen_(ctx) { return !!(ridOn_() && ctx && ["rider", "dispatch", "money"].some(function(p) { return ctx.perms.indexOf(p) > -1; })); }
+function ridCanMark_(ctx) { return !!(ridOn_() && ctx && (ctx.perms.indexOf("rider") > -1 || ctx.perms.indexOf("dispatch") > -1)); }
+// A rider and nothing else: 2C Rider (and on 2C Board, the Rider screen alone)
+function ridOnly_(ctx) { return !!(ridOn_() && ctx && ctx.perms.indexOf("rider") > -1 && ctx.perms.every(function(p) { return p === "rider" || p === "chat"; })); }
+function ridOnlyPerms_(pm) { return !!(ridOn_() && pm && pm.indexOf("rider") > -1 && pm.every(function(p) { return p === "rider" || p === "chat"; })); }
+function riderIconUrl_() {
+  var p = "";
+  try { p = clean_(prop_("APP_ICON_RIDER_URL")); } catch (e) {}
+  if (/^https:\/\/\S+$/i.test(p)) return p;
+  return /^https:\/\//i.test(APP_ICON_BASE) ? APP_ICON_BASE.replace(/\/?$/, "/") + "2c-rider-192.png" : "";
+}
+function ridRows_() {
+  var sh = tab_(RIDER_SHEET), out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(RIDER_HEADERS.length, sh.getMaxColumns())).getValues().forEach(function(v, i) {
+    var id = clean_(v[RDC["DISPATCH ID"]]);
+    if (!id) return;
+    var d = function(x) { return x instanceof Date && !isNaN(x.getTime()) ? x : null; }, amt = v[RDC["BUDGET"]];
+    out[id] = { row: i + 2, id: id, updatedAt: d(v[RDC["UPDATED AT"]]), gpAt: d(v[RDC["GATE PASS AT"]]), gpBy: clean_(v[RDC["GATE PASS BY"]]),
+      budget: amt === "" || amt === null || amt === undefined || isNaN(Number(amt)) ? "" : r2_(amt), bAt: d(v[RDC["BUDGET AT"]]), bBy: clean_(v[RDC["BUDGET BY"]]),
+      inAt: d(v[RDC["GATE IN AT"]]), inBy: clean_(v[RDC["GATE IN BY"]]), note: clean_(v[RDC["NOTE"]]) };
+  });
+  return out;
+}
+// The trip budget of a dispatch: what the rate matrix (or Booking) plans, and what Disbursements released for it
+function ridBudget_(d, disb) {
+  var plan = 0, rel = 0, how = "";
+  try { plan = planBudget_(d, null) || 0; } catch (e) { plan = 0; }
+  (disb || []).forEach(function(x) {
+    if (x.voided || x.plan || x.purpose !== "TRIP BUDGET" || x.trip !== "DISPATCH:" + d.id) return;
+    rel += x.amount; how = x.method === "GCASH" ? "GCash" : x.method === "CASH" ? "Cash" : how;
+  });
+  rel = r2_(rel); plan = r2_(plan);
+  return { plan: plan, released: rel, how: how, expect: rel > 0 ? rel : plan };
+}
+function ridView_(d, h, ship, latest, disb, ctx, now) {
+  var nos = [d.containerNo, d.containerNo2].filter(Boolean), sq = null;
+  nos.forEach(function(no) { var s = ship[no]; if (s && (!sq || !sq.gatepass)) sq = s; });
+  var gp = sq && sq.gatepass ? sq.gatepass : "", lt = d.tripId ? latest[d.tripId] : null, w = lt ? trackWords_(lt) : null;
+  var port = portOf_(d.pickup), b = ridBudget_(d, disb), mine = function(at, by) { return !!at && (ctx.perms.indexOf("dispatch") > -1 || (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1 || (by === ctx.name && now - at.getTime() <= RIDER_UNDO_MINUTES * 60000)); };
+  var o = { id: d.id, trip: d.tripId, plate: d.plate, driver: d.driver, containers: nos, size: d.size, line: d.shippingLine, client: d.client, work: d.workLabel,
+    pickup: d.pickup, port: port ? ridPort_(port) : d.pickup, drop: short_(finalDrop_({ tripType: d.tripType, drop: d.drop, emptyReturnTo: d.emptyReturnTo }) || d.drop),
+    trip2: d.tripLabel, created: d.createdAt, booking: sq ? shipBooking_(sq) : "", gatepass: gp ? (gp instanceof Date ? "Released " + gateDay_(gp) : gp) : "",
+    status: w ? w.words : d.status === "ASSIGNED" ? "Not started: the driver has the trip" : "", stage: w ? w.stage : 0, budget: b,
+    gpAt: h && h.gpAt ? when_(h.gpAt) : "", gpBy: h ? h.gpBy : "", hBudget: h && h.budget !== "" ? h.budget : "", bAt: h && h.bAt ? when_(h.bAt) : "", bBy: h ? h.bBy : "",
+    inAt: h && h.inAt ? when_(h.inAt) : "", inBy: h ? h.inBy : "", note: h ? h.note : "" };
+  o.undo = h ? (h.inAt ? (mine(h.inAt, h.inBy) ? "gatein" : "") : h.bAt && (!h.gpAt || h.bAt >= h.gpAt) ? (mine(h.bAt, h.bBy) ? "budget" : "") : h.gpAt ? (mine(h.gpAt, h.gpBy) ? "gatepass" : "") : "") : "";
+  o.step = o.inAt ? 3 : (o.gpAt ? 1 : 0) + (o.bAt ? 1 : 0);
+  return o;
+}
+// The Rider screen: the trips to meet before the port, and those gated in
+function boardRider(token) {
+  screenNeed_(token, "rider");
+  var ctx = officeCtx_(token);
+  if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
+  if (!ridSeen_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  var now = Date.now(), since = now - RIDER_DAYS * 86400000, hand = ridRows_(), ship = {}, latest = {}, disb = [];
+  try { shipRows_(4000).forEach(function(q) { ship[q.containerNo] = q; }); } catch (e) {}
+  try { if (DISB_ON) disb = disbRows_(BUDGET_TAIL_ROWS); } catch (e) {}
+  try { statusSince_(since - 86400000).vals.forEach(function(v) {
+    var ts = v[0], id = clean_(v[SC["TRIP ID"]]);
+    if (id && ts instanceof Date && (!latest[id] || ts.getTime() >= latest[id].ms)) latest[id] = { ms: ts.getTime(), t: rowToTrip_(v, 0) };
+  }); } catch (e) {}
+  Object.keys(latest).forEach(function(k) { latest[k] = latest[k].t; });
+  var todo = [], done = [];
+  dispatchList_(3000).forEach(function(d) {
+    if (d.status === "CANCELLED" || !portOf_(d.pickup)) return;
+    var h = hand[d.id] || null;
+    if (!h && (d.createdMs < since || d.status === "DONE")) return;
+    if (h && h.inAt && h.inAt.getTime() < since) return;
+    var v = ridView_(d, h, ship, latest, disb, ctx, now);
+    if (!h && v.stage >= 2) return;      // the container is out of the port already, and nobody handed anything over
+    (v.inAt ? done : todo).push(v);
+  });
+  todo.sort(function(a, b) { return (a.step === 2 ? 0 : 1) - (b.step === 2 ? 0 : 1) || (b.stage - a.stage) || String(a.created).localeCompare(String(b.created)); });
+  done.reverse();
+  return { ok: true, at: when_(new Date(now)), days: RIDER_DAYS, canMark: ridCanMark_(ctx), needBoth: !!RIDER_GATEIN_NEEDS_BOTH, todo: todo, done: done.slice(0, 200),
+    counts: { todo: todo.length, ready: todo.filter(function(x) { return x.step === 2; }).length, done: done.length } };
+}
+// One step of the rider: what = "gatepass" | "budget" (amount) | "gatein" | "undo"
+function boardRiderMark(token, p) {
+  var ctx = officeCtx_(token);
+  if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
+  if (!ridCanMark_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var what = clean_(p.what).toLowerCase(), id = clean_(p.id), note = txt_(p.note, 200);
+  if (!/^(gatepass|budget|gatein|undo)$/.test(what)) throw new Error("Choose Gate pass, Budget or Gate in.");
+  return withLock_(function() {
+    var d = dispatchById_(id);
+    if (!d || d.status === "CANCELLED") throw new Error("This trip is not on the list any more. Refresh.");
+    if (!portOf_(d.pickup)) throw new Error("This trip does not start at a port.");
+    var sh = ownSheet_(RIDER_SHEET, RIDER_HEADERS, "#0f766e"), h = ridRows_()[d.id] || null, now = new Date(), row = h ? h.row : 0;
+    var cur = h ? sh.getRange(row, 1, 1, RIDER_HEADERS.length).getValues()[0] : RIDER_HEADERS.map(function() { return ""; });
+    var set = function(k, v) { cur[RDC[k]] = v; }, who = txt_(ctx.name, 60), nos = [d.containerNo, d.containerNo2].filter(Boolean).join(" + "), msg = "";
+    set("DISPATCH ID", d.id); set("TRIP ID", d.tripId || ""); set("PLATE", d.plate); set("DRIVER", txt_(d.driver, 80)); set("CONTAINER NO.", d.containerNo);
+    set("CONTAINER NO. 2", d.containerNo2 || ""); set("PORT", ridPort_(d.pickup)); set("CLIENT", txt_(d.client, 80));
+    if (what === "gatepass") {
+      if (h && h.gpAt) throw new Error("The gate pass is already marked handed over (" + when_(h.gpAt) + ").");
+      set("GATE PASS AT", now); set("GATE PASS BY", who);
+      msg = "Gate pass handed over to " + d.driver + ".";
+    } else if (what === "budget") {
+      if (h && h.bAt) throw new Error("The budget is already marked handed over (" + when_(h.bAt) + ").");
+      var amt = num_(p.amount);
+      if (amt === "" || !(amt >= 0) || amt > 1000000) throw new Error("Type the amount handed to the driver, like 1500.");
+      set("BUDGET", r2_(amt)); set("BUDGET AT", now); set("BUDGET BY", who);
+      msg = "Budget " + pesoText_(amt) + " handed over to " + d.driver + ".";
+    } else if (what === "gatein") {
+      if (h && h.inAt) throw new Error("The gate-in is already marked (" + when_(h.inAt) + ").");
+      if (RIDER_GATEIN_NEEDS_BOTH && !(h && h.gpAt && h.bAt)) throw new Error("Hand over the gate pass and the budget first.");
+      set("GATE IN AT", now); set("GATE IN BY", who);
+      msg = d.plate + " gated in at " + ridPort_(d.pickup) + ".";
+    } else {
+      if (!h) throw new Error("Nothing to take back.");
+      var v = ridView_(d, h, {}, {}, [], ctx, now.getTime());
+      if (!v.undo) throw new Error("Only the rider who marked it (within " + RIDER_UNDO_MINUTES + " minutes), dispatch or an Admin can take it back.");
+      if (v.undo === "gatein") { set("GATE IN AT", ""); set("GATE IN BY", ""); msg = "Gate-in taken back."; }
+      else if (v.undo === "budget") { set("BUDGET", ""); set("BUDGET AT", ""); set("BUDGET BY", ""); msg = "Budget handover taken back."; }
+      else { set("GATE PASS AT", ""); set("GATE PASS BY", ""); msg = "Gate pass handover taken back."; }
+    }
+    if (note) set("NOTE", note);
+    set("UPDATED AT", now);
+    if (row) sh.getRange(row, 1, 1, RIDER_HEADERS.length).setValues([cur]); else sh.appendRow(cur);
+    logBoard_(ctx.name, "RIDER", msg + " Trip " + d.id + (nos ? " · " + nos : "") + " · " + d.plate + (note ? " · " + note : ""));
+    return { ok: true, message: msg };
+  });
 }
 /* ---- Update 82: CY bookings of the clients (2C Shipper, tab CY bookings) ---- */
 function cyBookOn_() { return !!(CY_BOOK && CY_ON && CY_DASH && CLIENT_LOGIN && TRACK_ON); }
@@ -7846,6 +8160,316 @@ function boardScorecard(token, monthsAgo) {
       avgCons: mean("avgCons"), kmPerL: mean("kmPerL"), missing: sum("missing"), repairs: sum("repairs"), sos: sum("sos"), alerts: sum("alerts"), checks: sum("checks"), checkFaults: sum("checkFaults"),
       deliveries: sum("deliveries"), noPhoto: sum("noPhoto") },
     built: fmt_(new Date(), "MMM d, h:mm a") };
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 102: what MANU asked for on December 22.                     */
+/*  · driving hours per driver, per day and per week                   */
+/*  · the driver sees the star reviews of the clients                  */
+/*  · the radio: hold to talk, nothing is kept                         */
+/*  · fleet upkeep: papers that run out, PMS that is due               */
+/*  · the LCT of the containers in the yard (detention)                */
+/* ------------------------------------------------------------------ */
+
+/* ---- Driving hours. Read from DRIVER STATUS, nothing is typed or saved. An "On The Way" status counts as driving until the driver's next
+   status; At Pickup, Container Out, At Drop, Unloading and At Empty Return count as work (waiting, loading). Standby, Container Dropped and
+   Undermaintenance count as neither. A leg longer than HOURS_LEG_MAX hours is most likely a status that was forgotten: it counts as
+   HOURS_LEG_MAX hours and is marked. Hours past midnight fall on the day they were driven. ---- */
+function hoursKind_(st) {
+  if (st === S.OTW_PICKUP || st === S.OTW_DROP || st === S.OTW_EMPTY || st === S.OTW_GARAGE) return "drive";
+  if (st === S.AT_PICKUP || st === S.CONTAINER_OUT || st === S.AT_DROP || st === S.UNLOAD_START || st === S.UNLOAD_END || st === S.AT_EMPTY) return "work";
+  return "";
+}
+// vals: rows of DRIVER STATUS · edges: the starts of the days and the end of the last one, in ms · only: one driver's name, or empty for all
+// → { normkey: { name, plate, drive: [ms per day], work: [ms per day], trips, capped } }
+function driveHours_(vals, edges, only) {
+  var by = {}, out = {}, now = Date.now(), from = edges[0], end = edges[edges.length - 1], want = only ? normKey_(only) : "";
+  vals.forEach(function(v) {
+    var k = normKey_(v[SC["DRIVER"]]);
+    if (!k || (want && k !== want) || !(v[0] instanceof Date)) return;
+    (by[k] = by[k] || []).push(v);
+  });
+  Object.keys(by).forEach(function(k) {
+    var rows = by[k].map(function(v, i) { return { v: v, ms: v[0].getTime(), i: i }; }).sort(function(a, b) { return a.ms - b.ms || a.i - b.i; });
+    var o = { name: clean_(rows[rows.length - 1].v[SC["DRIVER"]]), plate: "", drive: [], work: [], trips: 0, capped: 0 }, ids = {}, used = false;
+    for (var d = 0; d < edges.length - 1; d++) { o.drive.push(0); o.work.push(0); }
+    rows.forEach(function(r, n) {
+      var kind = hoursKind_(clean_(r.v[SC["STATUS"]])), next = n + 1 < rows.length ? rows[n + 1].ms : now, cap = (kind === "drive" ? HOURS_LEG_MAX : HOURS_WAIT_MAX) * 3600000;
+      if (r.ms >= from && r.ms < end) {
+        used = true;
+        var id = clean_(r.v[SC["TRIP ID"]]);
+        if (id && clean_(r.v[SC["STATUS"]]) === S.DROPPED && !ids[id]) { ids[id] = 1; o.trips++; }
+        o.plate = up_(r.v[SC["PLATE"]]) || o.plate;
+      }
+      if (!kind) return;
+      var till = Math.min(next, r.ms + cap);
+      if (till <= from || r.ms >= end) return;
+      if (next - r.ms > cap && kind === "drive") o.capped++;
+      used = true;
+      for (var e = 0; e < edges.length - 1; e++) {
+        var part = Math.min(till, edges[e + 1]) - Math.max(r.ms, edges[e]);
+        if (part > 0) o[kind][e] += part;
+      }
+    });
+    if (used) out[k] = o;
+  });
+  return out;
+}
+// The seven days of a week (Sunday to Saturday, the pay week) → { p, days: ["yyyy-MM-dd"], edges: [8 times] }
+function hoursWeek_(weeksAgo) {
+  var n = Math.floor(Number(weeksAgo)); if (!(n >= 0) || n > HOURS_WEEKS) n = 0;
+  var p = weekPeriod_(n), from = fmt_(p.from, "yyyy-MM-dd"), days = [], edges = [];
+  for (var i = 0; i < 7; i++) { days.push(addDays_(from, i)); edges.push(dayStart_(days[i]).getTime()); }
+  edges.push(dayStart_(addDays_(from, 7)).getTime());
+  return { n: n, label: p.label, days: days, edges: edges };
+}
+function hoursRows_(w) { return rowsBetween_(STATUS_SHEET, STATUS_HEADERS.length, w.edges[0] - 2 * 86400000, w.edges[7] + 2 * 86400000).vals; }      // two days more on each side: a leg over the edge of the week
+function hoursMin_(ms) { return Math.round(ms / 60000); }
+function hoursSum_(a) { return a.reduce(function(t, x) { return t + x; }, 0); }
+function hoursText_(ms) { var m = hoursMin_(ms); return Math.floor(m / 60) + "h " + (m % 60 < 10 ? "0" : "") + (m % 60) + "m"; }
+// The board's Driving hours: every active driver, minutes per day
+function boardHours(token, weeksAgo) {
+  screenNeed_(token, "hours");
+  needOffice_(token);
+  if (!HOURS_ON) return { on: false };
+  var w = hoursWeek_(weeksAgo), got = driveHours_(hoursRows_(w), w.edges), today = fmt_(new Date(), "yyyy-MM-dd"), m = master_(), list = [];
+  loadManpower_(db_()).people.forEach(function(p) {
+    var k = normKey_(p.name);
+    if (!got[k] && DRIVER_POSITION_RE.test(p.position) && !(p.status && !/^active$/i.test(p.status))) got[k] = { name: p.name, plate: "", drive: [0, 0, 0, 0, 0, 0, 0], work: [0, 0, 0, 0, 0, 0, 0], trips: 0, capped: 0 };
+  });
+  Object.keys(got).forEach(function(k) {
+    var o = got[k];
+    list.push({ name: o.name, plate: o.plate || up_(plateFor_(o.name, m)), drive: o.drive.map(hoursMin_), work: o.work.map(hoursMin_), driveTotal: hoursMin_(hoursSum_(o.drive)), workTotal: hoursMin_(hoursSum_(o.work)),
+      longest: hoursMin_(Math.max.apply(null, o.drive)), trips: o.trips, capped: o.capped });
+  });
+  list.sort(function(a, b) { return b.driveTotal - a.driveTotal || b.workTotal - a.workTotal || (a.name < b.name ? -1 : 1); });
+  var weeks = [];
+  for (var i = 0; i <= HOURS_WEEKS; i++) weeks.push({ n: i, label: i === 0 ? "This week" : i === 1 ? "Last week" : weekPeriod_(i).label });
+  return { on: true, n: w.n, label: w.label, weeks: weeks, days: w.days.map(function(d) { return { day: d, label: fmt_(dayStart_(d), "EEE d"), today: d === today }; }), drivers: list, legMax: HOURS_LEG_MAX, built: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// The driver's own hours, this week and last week
+function getMyHours(token) {
+  var name = needUser_(token);
+  if (!HOURS_ON) return { on: false };
+  var today = fmt_(new Date(), "yyyy-MM-dd");
+  var weeks = [0, 1].map(function(n) {
+    var w = hoursWeek_(n), o = driveHours_(hoursRows_(w), w.edges, name)[normKey_(name)] || { drive: [0, 0, 0, 0, 0, 0, 0], work: [0, 0, 0, 0, 0, 0, 0], trips: 0, capped: 0 };
+    return { label: w.label, drive: hoursMin_(hoursSum_(o.drive)), work: hoursMin_(hoursSum_(o.work)), trips: o.trips, capped: o.capped,
+      days: w.days.map(function(d, i) { return { day: d, label: fmt_(dayStart_(d), "EEE, MMM d"), today: d === today, later: d > today, drive: hoursMin_(o.drive[i]), work: hoursMin_(o.work[i]) }; }) };
+  });
+  return { on: true, weeks: weeks, legMax: HOURS_LEG_MAX };
+}
+
+// What the driver app's Musika opens: the Script Property MUSIC_URL, else the switch. "" = no Musika
+function musicUrl_() {
+  if (!MUSIC_ON) return "";
+  var u = prop_("MUSIC_URL");
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : MUSIC_URL;
+}
+
+/* ---- The driver's own star reviews (the tab REVIEWS, filled by the clients on Track and trace since update 93). The driver sees the stars, the
+   comment and the day. The client's name, the container and the stars given to 2C are not sent to the phone. ---- */
+function getMyReviews(token) {
+  var name = needUser_(token), k = normKey_(name);
+  if (!REVIEW_ON || !DRIVER_REVIEWS) return { on: false };
+  var mine = reviewRows_().filter(function(r) { return r.d && normKey_(r.driver) === k; }).sort(function(a, b) { return ms_(b.at) - ms_(a.at); }), sum = 0, per = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  mine.forEach(function(r) { sum += r.d; per[r.d]++; });
+  return { on: true, n: mine.length, avg: mine.length ? Math.round(sum / mine.length * 10) / 10 : 0, per: per,
+    list: mine.slice(0, DRIVER_REVIEWS_MAX).map(function(r) { return { d: r.d, text: r.text, at: r.at ? fmt_(r.at, "MMM d, yyyy") : "" }; }) };
+}
+
+/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."). A voice message lives only in the script's cache,
+   for RADIO_KEEP_SECONDS, and is gone: it is never written to Drive or to a sheet, and there is no list of who spoke. A phone or a board with
+   the radio on asks every few seconds (radioPoll) and plays what is new by itself. to: ALL = everyone, OFFICE = dispatch only, D:<id> = one
+   driver. The cache takes 100 KB per entry, so the sound is cut into pieces. ---- */
+var RADIO_IX = "2c_radio_ix", RADIO_PIECE = 90000, RADIO_MAX_CHARS = 720000;
+// Who is asking: a driver, or an office account that answers Dispatch
+function radioWho_(token) {
+  var n = verifyToken_(token);
+  if (n && n.indexOf(OFFICE_PREFIX) === 0) {
+    var ctx = officeCtx_(token);
+    if (!radioOffice_(ctx)) throw new Error("Your account (" + ctx.account + ") does not use the radio. Ask an Admin.");
+    return { id: "O:" + normKey_(ctx.user || ctx.name), name: ctx.name, office: true };
+  }
+  var name = needUser_(token);
+  return { id: "D:" + chatId_(name), name: name, office: false };
+}
+function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
+function radioCfg_() { return RADIO_ON ? { on: true, max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
+function radioList_(cache) {
+  var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
+  var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
+  return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
+}
+function radioFor_(x, me) { return x.by !== me.id && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
+// p = { to, data (base64 or data URL), type, secs, qid } → { ok }
+function radioSend(token, p) {
+  var me = radioWho_(token);
+  if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
+  p = p || {};
+  var say = function(tl, en) { return new Error(me.office ? en : tl); };
+  var to = clean_(p.to) || "ALL", data = String(p.data || "").replace(/^data:[^,]*,/, ""), type = String(p.type || "").split(";")[0].toLowerCase(), qid = clean_(p.qid).slice(0, 60);
+  if (!data) throw say("Walang boses na nakuha.", "No sound was recorded.");
+  if (!/^audio\/[-\w.+]+$/.test(type) || !/^[A-Za-z0-9+\/=\s]+$/.test(data)) throw say("Hindi audio ang file.", "That is not a sound.");
+  if (data.length > RADIO_MAX_CHARS) throw say("Masyadong mahaba ang mensahe.", "The message is too long.");
+  if (to === "OFFICE" ? me.office : to !== "ALL") {
+    if (to.indexOf("D:") !== 0 || to === me.id || (!me.office && !CHAT_DRIVER_TO_DRIVER) || !chatDir_().list.some(function(d) { return "D:" + d.id === to; })) throw say("Pumili kung sino ang kakausapin.", "Choose who to talk to.");
+  }
+  var cache = CacheService.getScriptCache(), id = Utilities.getUuid().replace(/-/g, "").slice(0, 16), n = Math.ceil(data.length / RADIO_PIECE);
+  if (qid && radioList_(cache).some(function(x) { return x.q === qid; })) return { ok: true };
+  for (var i = 0; i < n; i++) cache.put("2c_radio_" + id + "_" + i, data.substr(i * RADIO_PIECE, RADIO_PIECE), RADIO_KEEP_SECONDS);
+  // two people who let go at the same moment: the list is written one after the other. A lock that is busy with a save is not waited for longer than 3 seconds.
+  var lock = LockService.getScriptLock(), got = false;
+  try { got = lock.tryLock(3000); } catch (e) {}
+  try {
+    var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
+    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid });
+    cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
+  } finally { if (got) lock.releaseLock(); }
+  return { ok: true };
+}
+// after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
+// → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
+function radioPoll(token, after) {
+  var me = radioWho_(token);
+  if (!RADIO_ON) return { off: true };
+  after = Number(after) || 0;
+  if (!(after > 0)) {
+    var l0 = radioList_(CacheService.getScriptCache());
+    return { cursor: Math.max(Date.now() - 1, l0.length ? l0[l0.length - 1].at : 0), more: false, list: [],
+      people: me.office || CHAT_DRIVER_TO_DRIVER ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [] };
+  }
+  var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
+  for (var i = 0; i < l.length; i++) {
+    var x = l[i];
+    if (radioFor_(x, me)) {
+      if (list.length >= 2) { more = true; break; }
+      var data = "", ok = true;
+      for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
+      if (ok) list.push({ id: x.id, name: x.name, office: !!x.office, all: x.to === "ALL", secs: x.secs, type: x.type, data: data });
+    }
+    cursor = x.at;
+  }
+  return { cursor: cursor, more: more, list: list };
+}
+
+/* ---- Fleet upkeep: the papers of the drivers and tractors that run out (the DOCUMENTS tab, and LICENSE EXPIRY in MANPOWER) and the PMS of
+   MyMekaniko, on one screen, with a warning UPKEEP_WARN_DAYS before. When a paper stands more than once (it was renewed), the latest
+   expiry counts. The papers of a driver who is not active are left out. ---- */
+function upkeep_() {
+  var ss = db_(), items = [], notes = [], best = {}, off = {}, today = dayStart_(fmt_(new Date(), "yyyy-MM-dd")).getTime(), pkey = function(n) { return nameTokens_(n).join(" "); };
+  var add = function(kind, who, doc, no, iso, file) {
+    var lic = kind === "DRIVER" && /LICEN[SC]E/.test(doc), k = kind + "|" + (kind === "TRUCK" ? normPlate_(who) : pkey(who)) + "|" + (lic ? "LICENSE" : normKey_(doc));
+    if (!iso || (best[k] && best[k].date >= iso)) return;
+    best[k] = { kind: kind, key: k, who: up_(who), what: lic ? "DRIVER'S LICENSE" : doc, no: no, date: iso, file: file };
+  };
+  try {
+    var mp = loadManpower_(ss), ec = col_(mp.header, PROFILE_NEW_COLS.licenseExpiry), n = mp.sheet ? mp.sheet.getLastRow() : 0, ev = ec > -1 && n > 1 ? mp.sheet.getRange(2, ec + 1, n - 1, 1).getValues() : [];
+    mp.people.forEach(function(p) {
+      if (p.status && !/^active$/i.test(p.status)) { off[pkey(p.name)] = 1; return; }
+      if (DRIVER_POSITION_RE.test(p.position)) add("DRIVER", p.name, "DRIVER'S LICENSE", "", isoDay_((ev[p.row - 2] || [])[0]), "");
+    });
+  } catch (e) { notes.push("MANPOWER could not be read: " + clean_(e.message).slice(0, 120)); }
+  try {
+    var t = adminTail_(ss, ["DOCUMENTS"], 3000), h = t.head, c = { kind: col_(h, [/^KIND$/i]), owner: col_(h, [/^OWNER$/i]), doc: col_(h, [/^DOCUMENT$/i]), no: col_(h, [/^NUMBER$/i]), exp: col_(h, [/^EXPIRY/i]), file: col_(h, [/^FILE$/i]) };
+    if (c.owner < 0 || c.doc < 0 || c.exp < 0) notes.push("The DOCUMENTS tab of DATABASE 2C was not found, or has no OWNER, DOCUMENT and EXPIRY columns.");
+    else t.rows.forEach(function(r) {
+      var kd = c.kind > -1 ? up_(r[c.kind]) : "", kind = !kd || kd === "DRIVER" ? "DRIVER" : kd === "TRUCK" ? "TRUCK" : "OTHER", own = clean_(r[c.owner]), file = c.file > -1 ? clean_(r[c.file]) : "";
+      if (!own || !clean_(r[c.doc]) || (kind === "DRIVER" && off[pkey(own)])) return;
+      add(kind, own, up_(r[c.doc]).slice(0, 60), c.no > -1 ? clean_(r[c.no]).slice(0, 60) : "", isoDay_(r[c.exp]), /^https:\/\/[^\s"'<>]+$/i.test(file) ? file : "");
+    });
+  } catch (e) { notes.push("DOCUMENTS could not be read: " + clean_(e.message).slice(0, 120)); }
+  Object.keys(best).forEach(function(k) {
+    var x = best[k]; x.days = Math.round((dayStart_(x.date).getTime() - today) / 86400000);
+    x.stage = x.days < 0 ? "EXPIRED" : x.days <= UPKEEP_URGENT_DAYS ? "URGENT" : x.days <= UPKEEP_WARN_DAYS ? "SOON" : "OK";
+    x.dateText = fmt_(dayStart_(x.date), "MMM d, yyyy"); x.word = dueWord_(x.days);
+    items.push(x);
+  });
+  var pms = [], mm = mekanikoOn_();
+  if (mm) {
+    try {
+      var feed = mekanikoFeed_(false), plates = {};
+      fleetList_(ss).forEach(function(f) { plates[f.key] = f.plate; });
+      Object.keys(feed).forEach(function(k) {
+        var u = feed[k];
+        if (u.pmsOverdue > 0 || u.docAlert || u.nextPms) pms.push({ plate: plates[k] || k, next: u.nextPms, overdue: u.pmsOverdue, docAlert: u.docAlert, key: k });
+      });
+    } catch (e) { notes.push("MyMekaniko did not answer: " + clean_(e.message).slice(0, 120)); }
+  } else notes.push("PMS is not shown: MyMekaniko is not connected (MYMEKANIKO_KEY in Script Properties).");
+  items.sort(function(a, b) { return a.days - b.days || (a.who < b.who ? -1 : 1); });
+  pms.sort(function(a, b) { return b.overdue - a.overdue || (a.plate < b.plate ? -1 : 1); });
+  return { items: items, pms: pms, notes: notes, mekaniko: mm };
+}
+function boardUpkeep(token) {
+  screenNeed_(token, "upkeep");
+  needOffice_(token);
+  if (!UPKEEP_ON) return { on: false };
+  var u = upkeep_(), cnt = function(s) { return u.items.filter(function(x) { return x.stage === s; }).length; };
+  return { on: true, items: u.items.map(function(x) { return { kind: x.kind, who: x.who, what: x.what, no: x.no, date: x.dateText, days: x.days, word: x.word, stage: x.stage, file: x.file }; }), pms: u.pms.map(function(x) { return { plate: x.plate, next: x.next, overdue: x.overdue, docAlert: x.docAlert }; }), notes: u.notes, warnDays: UPKEEP_WARN_DAYS,
+    counts: { expired: cnt("EXPIRED"), urgent: cnt("URGENT"), soon: cnt("SOON"), ok: cnt("OK"), pms: u.pms.filter(function(x) { return x.overdue > 0; }).length }, built: fmt_(new Date(), "MMM d, h:mm a") };
+}
+// Warnings that were not given before: each has a key kept in ALERTS. all: [{ key, type, plate, driver, word, since, days, cont, place, line, bell: { who, plate, kind, text, ref } }]
+// head(n) = the first lines of the Viber message. → how many were new
+function warnOnce_(all, head) {
+  if (!all.length) return 0;
+  return withLock_(function() {
+    var sh = ownSheet_(ALERT_SHEET, ALERT_HEADERS, "#b45309"), n = sh.getLastRow(), seen = {}, fresh = [];
+    if (n >= 2) { var st = Math.max(2, n - 3000); sh.getRange(st, 12, n - st + 1, 1).getDisplayValues().forEach(function(r) { seen[r[0]] = true; }); }
+    all.forEach(function(a) { if (!seen[a.key]) { seen[a.key] = true; fresh.push(a); } });
+    if (!fresh.length) return 0;
+    var lines = head(fresh.length), err = "";
+    fresh.slice(0, WARN_LIST_MAX).forEach(function(a) { lines.push("• " + a.line); });
+    if (fresh.length > WARN_LIST_MAX) lines.push("… and " + (fresh.length - WARN_LIST_MAX) + " more on the office board");
+    viberParts_(lines).forEach(function(t) { var e = postViber_(t); if (e) err = e; });
+    var now = new Date();
+    sh.getRange(sh.getLastRow() + 1, 1, fresh.length, ALERT_HEADERS.length).setValues(fresh.map(function(a) {
+      return [now, a.type, a.plate || "", a.driver || "", up_(a.word), a.since || "", a.days == null ? "" : a.days, a.cont || "", a.place || "", "", err ? "BOARD ONLY" : "VIBER", a.key];
+    }));
+    // the bell holds the latest 80 lines: a long first list is one line there, so that it does not push the drivers' changes out
+    if (fresh.length <= 5) fresh.forEach(function(a) { logDriver_(a.bell.who, a.bell.plate, a.bell.kind, a.bell.text, a.bell.ref); });
+    else logDriver_(fresh.length + (fresh[0].bell.kind === "DUE" ? " containers" : " reminders"), "", fresh[0].bell.kind, fresh.slice(0, 3).map(function(a) { return a.line; }).join(" · ") + " …", "");
+    return fresh.length;
+  });
+}
+// Once a day, from UPKEEP_HOUR on (portalTick): what became due since the last look
+function checkUpkeep_() {
+  if (!UPKEEP_ON) return "";
+  var now = new Date(), day = fmt_(now, "yyyy-MM-dd");
+  if (Number(fmt_(now, "HH")) < UPKEEP_HOUR || propGet_("UPKEEP_LAST") === day) return "";
+  var u = upkeep_(), all = [];
+  u.items.forEach(function(x) {
+    if (x.stage === "OK") return;
+    var line = x.what + " " + (x.days < 0 ? x.word : x.dateText + ", " + x.word);
+    all.push({ key: "UPK|" + x.key + "|" + x.date + "|" + x.stage, type: "PAPERS", plate: x.kind === "TRUCK" ? x.who : "", driver: x.kind === "TRUCK" ? "" : x.who, word: x.word, since: dayStart_(x.date), days: x.days, line: x.who + " · " + line,
+      bell: { who: x.who, plate: "", kind: "UPKEEP", text: line, ref: "" } });
+  });
+  u.pms.forEach(function(x) {
+    if (!(x.overdue > 0)) return;
+    var line = "PMS overdue" + (x.next ? ": " + x.next : "");
+    all.push({ key: "UPK|PMS|" + x.key + "|" + normKey_(x.next).slice(0, 60) + "|" + x.overdue, type: "PMS", plate: x.plate, word: "PMS OVERDUE", line: x.plate + " · " + line, bell: { who: x.plate, plate: "", kind: "UPKEEP", text: line, ref: "" } });
+  });
+  var n = warnOnce_(all, function(k) { return ["🛠 2C: FLEET UPKEEP", k + (k === 1 ? " paper or PMS needs" : " papers or PMS need") + " attention:"]; });
+  propSet_("UPKEEP_LAST", day);
+  return "Fleet upkeep: " + n + " new reminder(s).";
+}
+
+/* ---- Detention: the LCT of the containers of the yard report that are not on their way yet. Warned STORAGE_WARN_DAYS before, on the day, and
+   once when it has passed (not when it passed more than LCT_OLD_DAYS ago: an old row of the list). ---- */
+function checkLct_() {
+  if (!LCT_WARN_ON || !SHIPMENTS_ON) return "";
+  var dmap = shipDispatches_(), all = [];
+  shipRows_().forEach(function(x) {
+    var d = daysLeft_(x.lct);
+    if (d === null || d > STORAGE_WARN_DAYS || d < -LCT_OLD_DAYS) return;
+    var state = shipState_(x, dmap);
+    if (state !== "AVAILABLE" && state !== "ASSIGNED") return;
+    var stage = d < 0 ? "PASSED" : d === 0 ? "TODAY" : "SOON", line = "LCT " + when_(x.lct) + ": " + dueWord_(d);
+    all.push({ key: "DUE|" + x.containerNo + "|LCT|" + fmt_(x.lct, "yyyy-MM-dd") + "|" + stage, type: "LCT", plate: x.plate, driver: x.driver, word: dueWord_(d), since: x.lct, days: d, cont: x.containerNo, place: x.dest || x.consignee,
+      line: x.containerNo + (x.size ? " · " + x.size + "'" : "") + (x.dest ? " · to " + x.dest : "") + " · " + line + (x.plate ? " · " + x.plate : " · no tractor yet"), bell: { who: x.containerNo, plate: x.plate, kind: "DUE", text: line + (x.dest ? " · to " + x.dest : ""), ref: x.id } });
+  });
+  all.sort(function(a, b) { return a.days - b.days || (a.cont < b.cont ? -1 : 1); });
+  var n = warnOnce_(all, function(k) { return ["⏳ 2C: LCT (DETENTION)", k + (k === 1 ? " container is" : " containers are") + " still in the yard:"]; });
+  return n + " new LCT warning(s).";
 }
 
 /* ------------------------------------------------------------------ */
@@ -10592,7 +11216,10 @@ function portalTick(e) {
   try { c = alertTypedDispatches_(); } catch (e) { c = "Dispatch alerts failed: " + e.message; jobProblem_("alertTypedDispatches_", e); }
   try { var ist = incomingSync_("TIMER", true); if (ist) c += ist.ok ? " Incoming sheet: " + ist.waiting + " waiting." : " Incoming sheet failed: " + ist.error; } catch (e) { jobProblem_("incomingSync_", e); }
   try { c += " " + checkStorageDates_(); } catch (e) { c += " Storage check failed: " + e.message; jobProblem_("checkStorageDates", e); }
+  try { var lw = checkLct_(); if (lw) c += " " + lw; } catch (e) { c += " LCT check failed: " + e.message; jobProblem_("checkLct_", e); }      // update 102
+  try { var uw = checkUpkeep_(); if (uw) c += " " + uw; } catch (e) { c += " Fleet upkeep check failed: " + e.message; jobProblem_("checkUpkeep_", e); }
   try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
+  try { var pm = padvMailRun_("TIMER"); if (pm) c += " " + pm; } catch (e) { c += " Pre-advice emails failed: " + e.message; jobProblem_("padvMailRun_", e); }      // update 103
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
   return a + " " + b + " " + c + " " + d + (n ? " " + n : "");
@@ -10652,11 +11279,17 @@ function permsFor_(accounts, username) {
     if (/ENCODER/.test(up_(a))) perms.budget = true;
     if (/PLANNER/.test(up_(a))) perms.bplan = true;                            // update 76: BUDGET PLANNER, Budget-Planner, PLANNER
     if (/FINANCE/.test(up_(a))) { perms.finance = true; perms.money = true; }      // FINANCE, FINANCE OFFICER
+    if (/BOOKER/.test(up_(a))) perms.book = true;                                  // update 100: BOOKER, PORT BOOKER
+    if (/PRE[\s-]*ADVIS[EO]R/.test(up_(a))) perms.preadv = true;                  // update 101: PRE-ADVISER, PREADVISOR
   });
   // the container yard (CY_ON, December 12): a checker confirms the lifts; an Admin may too
   if (CY_ON && (accounts || []).some(function(a) { return up_(a) === "ADMIN" || ydChecker_(a); })) perms.yard = true;
   if (CY_ON && username && prop_("BOARD_CHECKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.yard = true;
+  if (RIDER_APP && (accounts || []).some(ridRider_)) perms.rider = true;      // update 99: an account type with RIDER in its name
+  if (RIDER_APP && username && prop_("BOARD_RIDER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.rider = true;
   if (username && prop_("BOARD_MONEY_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.money = true;
+  if (username && prop_("BOARD_BOOKER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.book = true;      // update 100
+  if (username && prop_("BOARD_PREADVISER_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.preadv = true;      // update 101
   if (username && prop_("BOARD_BUDGET_USERS").toLowerCase().split(/\s*,\s*/).indexOf(String(username).toLowerCase()) > -1) perms.budget = true;
   if (MLIST_ON && perms.money) perms.masters = true;      // update 83: the Masterlist is changed by the accounts that handle money (ADMIN, HR, FINANCE)
   return Object.keys(perms);
@@ -10711,17 +11344,17 @@ var USCR_CACHE = "2c_uscr_v1";
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
   ["plan", "Planner", "OPERATION", "dispatch"], ["dispatch", "Dispatch", "OPERATION", "dispatch"], ["confirm", "Confirm trips", "OPERATION", "dispatch"],
-  ["ship", "Booking", "OPERATION", "dispatch|budget"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"],
-  ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"],
+  ["ship", "Booking", "OPERATION", "dispatch|budget|book"], ["preadv", "Pre-adviser", "OPERATION", "preadv|dispatch|book"], ["track", "Track and trace", "OPERATION", "accounts|money"], ["yard", "Container yard", "CONTAINER YARD", "yard"], ["rider", "Rider", "OPERATION", "rider|dispatch|money"],
+  ["trips", "Trips", "OPERATION", ""], ["pod", "Deliveries", "POD", ""], ["por", "Proof of return", "POD", ""], ["sos", "SOS & repairs", "OPERATION", "repairs"], ["upkeep", "Fleet upkeep", "OPERATION", ""],
   ["tala", "Tala moves", "CONTAINER YARD", ""], ["duty", "Duty & tasks", "OPERATION", ""],
   ["bplan", "Budget planning", "FINANCE", "bplan|finance"],
   ["ca", "Cash advance", "FINANCE", "money"], ["payroll", "Payroll", "FINANCE", "money"], ["disb", "Disbursements", "FINANCE", "money"], ["billing", "Billing", "FINANCE", "money"],
   ["accts", "Portal accounts", "FINANCE", "money"], ["mgmt", "Management fee", "FINANCE", "money"],
-  ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
+  ["week", "Weekly summary", "REPORTS", ""], ["score", "Driver scorecard", "REPORTS", ""], ["hours", "Driving hours", "REPORTS", ""], ["fuel", "Fuel", "REPORTS", ""], ["wait", "Waiting time", "REPORTS", ""],
   ["rates", "Rates", "SETUP", "money"], ["mlist", "Masterlist", "SETUP", "masters|dispatch"],
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
-var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters"];      // the rights that come from the screens when an account has a row
+var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters", "preadv", "rider"];      // the rights that come from the screens when an account has a row
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
 // username (lower case) → the keys of its screens, from USER SCREENS
@@ -10762,6 +11395,7 @@ function uscrPerms_(base, screens) {
 // The screens an account type gives (what the menu shows without a row)
 function uscrDefault_(perms) {
   if (CY_ON && perms.indexOf("yard") > -1 && perms.every(function(p) { return p === "yard" || p === "chat"; })) return ["yard"];      // a checker: the container yard only
+  if (ridOnlyPerms_(perms)) return ["rider"];      // update 99: a rider: the Rider screen only
   return BOARD_SCREENS.filter(function(s) {
     if (!s[3]) return true;
     if (s[0] === "dispatch") return true;      // the list of Dispatch is open to everyone; the form needs the dispatch rights
@@ -11199,10 +11833,12 @@ function boardDataRo_(token) {
   }
   return { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_() : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
+    bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
+    padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
     dispatch: dispatch, chats: chats, tala: tala, talaAuto: TALA_AUTO_MOVES,
     chatDepts: myDepts.map(function(d) { return { id: d, room: "DEPT:" + d, label: CHAT_DEPTS[d].label }; }),
     chatGroup: can("chat") && CHAT_GROUP_NAME ? { room: CHAT_GROUP, label: CHAT_GROUP_NAME } : null,
@@ -12574,12 +13210,12 @@ function sheetCheck_() {
   }
   // ---- do the phones run this version? (the drivers' link can be another deployment than the link of the board)
   var oa = oldApp_();
-  if (oa && oa.newer) add("bad", "Version", "This link serves version " + APP_BUILD + " of the portal, and a newer one (" + oa.newer + ") has already run on another link. A trip sent or done here can go wrong.",
+  if (oa && oa.newer) add("bad", "Version", "This link serves version " + verNo_(APP_BUILD) + " of the portal, and a newer one (" + verNo_(oa.newer) + ") has already run on another link. A trip sent or done here can go wrong.",
     "In the Apps Script editor: Deploy → Manage deployments → choose the deployment of THIS link → pencil → Version: New version → Deploy. The link stays the same.");
-  else if (oa) add("bad", "Version", oa.n + " status(es) came from a phone through an older version of the driver app since this version (" + APP_BUILD + ") first ran, the latest on " + oa.last + ". The drivers' link is another deployment that was not moved to the new version: " +
+  else if (oa) add("bad", "Version", oa.n + " status(es) came from a phone through an older version of the driver app since this version (" + verNo_(APP_BUILD) + ") first ran, the latest on " + oa.last + ". The drivers' link is another deployment that was not moved to the new version: " +
     "there a trip of a newer kind shows wrong (a return from the yard became a trip from the yard to the yard), and the newer screens are missing.",
     "In the Apps Script editor: Deploy → Manage deployments → choose the deployment whose web app URL is the drivers' link → pencil → Version: New version → Deploy. The link stays the same. Do this for every deployment after each update.");
-  else add("ok", "Version", "Version " + APP_BUILD + ". Every status of a phone since it first ran came through this version.");
+  else add("ok", "Version", "Version " + verNo_(APP_BUILD) + ". Every status of a phone since it first ran came through this version.");
   // ---- the nightly backup
   if (!BACKUP_ON) add("warn", "Backup", "The nightly backup is switched off (BACKUP_ON in Code.gs).");
   else {
@@ -13391,6 +14027,16 @@ function dailyOps_(dayIso) {
   var caN = tail_(ss, CA_REQ_SHEET, CA_REQ_HEADERS.length, 300).map(caOut_).filter(function(x) { return x.status === "PENDING"; }).length,
       wdN = WITHDRAWALS ? wdRows_().filter(function(x) { return x.status === "PENDING"; }).length : 0;
   if (caN || wdN) L.push("💵 WAITING AT THE OFFICE: " + caN + " cash advance request(s)" + (WITHDRAWALS ? " · " + wdN + " withdrawal(s)" : ""));
+  if (HOURS_ON) {      // update 102
+    var dh = driveHours_(sv, [f0, t1]), dl = Object.keys(dh).map(function(k) { return dh[k]; }).filter(function(o) { return o.drive[0] > 0; }).sort(function(a, b) { return b.drive[0] - a.drive[0]; });
+    L.push(""); L.push("⏱ DRIVING HOURS: " + dl.length + " driver(s)");
+    dl.slice(0, max).forEach(function(o) { L.push("• " + o.name + ": " + hoursText_(o.drive[0]) + " driving, " + hoursText_(o.work[0]) + " at stops"); });
+    more(dl);
+  }
+  if (UPKEEP_ON) {
+    var uk = upkeep_(), un = function(s) { return uk.items.filter(function(x) { return x.stage === s; }).length; }, ue = un("EXPIRED"), uw = un("URGENT") + un("SOON"), up = uk.pms.filter(function(x) { return x.overdue > 0; }).length;
+    if (ue || uw || up) L.push("🛠 FLEET UPKEEP: " + ue + " paper(s) expired · " + uw + " to renew within " + UPKEEP_WARN_DAYS + " days" + (up ? " · " + up + " tractor(s) with overdue PMS" : ""));
+  }
   return { kind: "daily", day: day, label: fmt_(new Date(f0), "MMM d, yyyy"), lines: L,
     counts: { moves: cur.moves, onTrip: act.length, idle: idle.length, pending: pendN, alerts: alerts, sos: sosDay, repairs: repDay, papers: papersN } };
 }
@@ -14992,10 +15638,10 @@ function shipRows_(max) {
       addedBy: clean_(v[SHC["ADDED BY"]]), file: clean_(v[SHC["FILE"]]), trip: clean_(v[SHC["TRIP"]]),
       source: /^(INCOMING|BROKER)$/.test(up_(v[SHC["SOURCE"]])) ? up_(v[SHC["SOURCE"]]) : "", port: clean_(v[SHC["PORT"]]), storage: v[SHC["STORAGE VALIDITY"]] || "", demurrage: v[SHC["DEMURRAGE"]] || "",
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
-      outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
+      updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
       bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
-      gatepass: shipGate_(v[SHC["GATE PASS"]]) });
+      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]) });
   });
   return out;
 }
@@ -15024,16 +15670,77 @@ function shipBooking_(s) {
 /* The office types the booking date & time of a container on Booking, changes it or takes it off.
    p = { id: shipment id, day: "2026-12-20", time: "14:30" ("" = the day only), clear: true = take the typed booking off }
    A container that waits, is sent or is on the way can be set; one that is done or off the list cannot. Who: dispatch, or the right "budget". */
-function boardShipBooking(token, p) {
-  screenNeed_(token, "ship");
+/* Update 100: pre-advise and the booker's lock (PREADVISE_ON, BOOKER_LOCK above) */
+// Is this office account a booker? (BOOKER in its account type, or its username in BOARD_BOOKER_USERS.) Admin and dispatch accounts never are.
+function bookerOf_(ctx) {
+  if (!ctx || !ctx.user) return false;
+  var acc = (ctx.accounts || []).map(up_);
+  if (acc.indexOf("ADMIN") > -1) return false;
+  var base = permsFor_(ctx.accounts, ctx.user);
+  return base.indexOf("book") > -1 && base.indexOf("dispatch") < 0;
+}
+// A container the booker must book: it waits (no driver yet), its gate pass is released, it is pre-advised, and it has no booking date & time
+// (typed on Booking, from the Incoming sheet, or on the Outgoing tab of the Movements sheet).
+function bookerDueOf_(s, dmap) {
+  if (!s.gatepass || !s.preadvise || shipState_(s, dmap) !== "AVAILABLE") return false;
+  if (s.bookingAt instanceof Date) return false;
+  var og = outOf_(s.containerNo);
+  return !(og && og.booking);
+}
+// → null (no lock for this account) or { n, list: [{ id, containerNo, size, line, port, gatepass, preadvise, client, consignee, broker, bl }] }, the oldest gate pass first
+function bookerLock_(ctx, rows) {
+  if (!BOOKER_LOCK || !bookerOf_(ctx)) return null;
+  var port = PREADVISE_ON && SHIPMENTS_ON, back = [];
+  try { back = readOnce_(padvLockList_); } catch (e) { jobProblem_("bookerLock_", e); }      // update 101: the returns with an LCT
+  if (!port) return back.length ? { n: back.length, list: back } : null;
+  try { if (!rows) incomingSync_("", false); } catch (e) {}      // the Incoming sheet, read at most every few minutes (the board of a dispatcher reads it too)
+  var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
+  var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
+  list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
+  return { n: list.length + back.length, list: list.map(function(s) {
+    return { id: s.id, containerNo: s.containerNo, size: s.size, line: s.line, port: portOf_(s.port) || s.port, gatepass: gateDay_(s.gatepass), preadvise: gateDay_(s.preadvise),
+      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl };
+  }).concat(back) };
+}
+// The booker's window asks for this alone: the containers left, after a save
+function boardBookerLock(token) { var a = arguments; return readOnce_(function() { var ctx = officeCtx_(a[0]); return bookerLock_(ctx, null) || { n: 0, list: [] }; }); }
+// Pre-advised: { id } marks it today, { id, clear: true } takes the mark off. Dispatch, a booker or an encoder.
+function boardShipPreadvise(token, p) {
   var ctx = needOfficeCtx_(token);
-  if (ctx.perms.indexOf("dispatch") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!PREADVISE_ON) throw new Error("Pre-advise is turned off (PREADVISE_ON in Code.gs).");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  screenNeed_(token, "ship");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var id = clean_(p.id), clear = p.clear === true;
+  if (!id) throw new Error("Choose the container.");
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st === "DONE") throw new Error(x.containerNo + " is already done.");
+    if (clear && !x.preadvise) return { no: x.containerNo, none: true };
+    if (!clear && x.preadvise) return { no: x.containerNo, already: gateDay_(x.preadvise) };
+    var sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), now = new Date();      // a tab of the version before gets its two new columns here
+    shipSet_(sh, x.row, { "PRE-ADVISE": clear ? "" : now, "PRE-ADVISE BY": clear ? "" : ctx.name });
+    return { no: x.containerNo, was: gateDay_(x.preadvise), day: clear ? "" : gateDay_(now), gate: !!x.gatepass, booked: x.bookingAt instanceof Date };
+  });
+  if (res.none) return { ok: true, preadvise: "", message: res.no + " was not marked pre-advised." };
+  if (res.already) return { ok: true, preadvise: res.already, message: res.no + " is already pre-advised (" + res.already + ")." };
+  logBoard_(ctx.name, clear ? "PRE-ADVISE TAKEN OFF" : "PRE-ADVISED", res.no + (clear && res.was ? " · was " + res.was : ""));
+  return { ok: true, preadvise: res.day,
+    message: clear ? "The pre-advise of " + res.no + " was taken off." : res.no + " is pre-advised." + (BOOKER_LOCK && res.gate && !res.booked ? " Its gate pass is released: the booker is asked for its booking date and time." : "") };
+}
+function boardShipBooking(token, p) {
+  var ctx = needOfficeCtx_(token);
+  if (!bookerOf_(ctx)) screenNeed_(token, "ship");      // update 100: a locked booker types the booking in the window, whatever screens were chosen
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   if (!SHIP_BOOKING_EDIT) throw new Error("The booking date & time is not typed on Booking (SHIP_BOOKING_EDIT in Code.gs). It is read from the Outgoing tab of the Movements sheet.");
   p = p || {};
   var id = clean_(p.id), clear = p.clear === true, at = "";
   if (!id) throw new Error("Choose the container.");
   if (!clear) {
+    if (p.needTime && clean_(p.time) === "") throw new Error("Type the booking time too.");      // update 100: the booker's window asks for both
     var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(p.day)), tm = clean_(p.time) === "" ? ["", "0", "0"] : /^(\d{1,2}):(\d{2})$/.exec(clean_(p.time));
     if (!dm) throw new Error("Choose the booking date.");
     if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the booking time as hours and minutes, or leave it empty.");
@@ -15059,6 +15766,714 @@ function boardShipBooking(token, p) {
     message: clear ? "The typed booking of " + res.no + " was taken off." + (res.tab ? " It shows the booking of the Outgoing tab again: " + res.tab + "." : "")
       : "Booking of " + res.no + ": " + res.now + "." };
 }
+/* ------------------------------------------------------------------ */
+/* The Pre-adviser tab (update 101, PREADV_ON)                         */
+/* PREADVICE LINES: how each shipping line is pre-advised (the seed    */
+/* below until the office saves one). PRE-ADVICE: one row per return   */
+/* of a container, made at the first step a person takes on it. What   */
+/* waits is worked out from the trips, the Incoming sheet and the yard */
+/* report. Nothing is sent to a line from here: the person sends it.   */
+/* ------------------------------------------------------------------ */
+// The lines of MANU's sheet "Preadvise procedure" (December 22): [line, other names, gate out, picture, how, website, note]. The email addresses are
+// not in the code: the office types them on the tab (Shipping lines → Edit).
+var PADV_SEED = [
+  ["SINOTRANS", "", "Yes", "No", "MESSAGE", "", "Viber message"],
+  ["SITC", "", "Yes", "No", "PORTAL", "https://ebusiness.sitcline.com/#/home", ""],
+  ["HAPAG LLOYD", "HAPAG", "Yes", "No", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["HYUNDAI", "HMM", "Yes", "No", "PORTAL", "", "No website in the list yet"],
+  ["CMA", "CMA CGM", "Yes", "Yes", "EMAIL", "", ""],
+  ["COSCO", "", "Yes", "Yes", "EMAIL", "", ""],
+  ["MACROCEAN", "MACROOCEAN", "Yes", "Yes", "MESSAGE", "", ""],
+  ["WANHAI", "WAN HAI", "Yes", "Yes", "PORTAL", "https://wanhai.smartarksys.com/", ""],
+  ["RCL", "", "Yes", "Yes", "PORTAL", "https://brightpointtechsolutions.com/csp/smartlink-kmtc/web/login.csp", "Check the website: the list gives the one of KMTC. Photos: CRO, CSC plate, outside door, front wall, left side, right side, floor, and the reefer safety pin (reefers only)"],
+  ["EVERGREEN", "", "Yes", "Yes", "PORTAL", "https://brightpointtechnologies.com.ph/csp/smartlink/web/login.csp", ""],
+  ["YANGMING", "YANG MING, YML", "Yes", "Yes", "PORTAL", "https://yml.brightpointtechsolutions.com/csp/smartlink-yml/web/login.csp", ""],
+  ["BENLINE", "BENLINE / CUL", "Yes", "Yes", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["SIMBA", "SIMBA LOGISTICS", "Yes", "Yes", "PORTAL", "https://www.benline.com.ph/PreAdvise", ""],
+  ["KMTC", "", "Yes", "Yes", "PORTAL", "https://brightpointtechsolutions.com/csp/smartlink-kmtc/web/login.csp", ""],
+  ["MAERSK", "", "No", "No", "CRO", "", "Follow the CRO. Email the line or divert when the assigned depot has no more quota"],
+  ["OOCL", "", "No", "No", "CRO", "", ""],
+  ["ONE", "OCEAN NETWORK EXPRESS", "No", "No", "CRO", "", ""],
+  ["INTERASIA", "IAL", "No", "Yes", "EMAIL", "", ""],
+  ["TS LINE", "TS LINES", "No", "Yes", "PORTAL", "https://www.smartarksys.com/", ""],
+  ["ASL", "SINOCARGO, ASL / ZIM", "No", "Yes", "PORTAL", "https://www.sinocargoworks.com.ph/PreAdvise", ""]
+];
+function padvYes_(v) { return /^(Y|YES|TRUE|1)$/i.test(clean_(v)); }
+// The settings of the lines: the tab PREADVICE LINES once the office saved one, else the seed. saved: the rows are in the tab (row = its row there)
+function padvLines_() {
+  var sh = tab_(PADV_LINE_SHEET), out = [], rows = sh && sh.getLastRow() > 1 ? tailOf_(sh, PADV_LINE_SHEET, 2, Math.min(PADV_LINE_HEADERS.length, sh.getMaxColumns())) : [];
+  rows.forEach(function(v, i) {
+    if (!clean_(v[0])) return;
+    var how = up_(v[4]);
+    out.push({ row: i + 2, line: up_(v[0]), other: up_(v[1]), gate: padvYes_(v[2]), photo: padvYes_(v[3]), how: PADV_HOWS.indexOf(how) > -1 ? how : "PORTAL", to: clean_(v[5]), note: clean_(v[6]),
+      on: !/^(N|NO|FALSE|0)$/i.test(clean_(v[7])), at: v[8] || "", by: clean_(v[9]) });
+  });
+  if (out.length) return { saved: true, list: out };
+  return { saved: false, list: PADV_SEED.map(function(s) { return { row: 0, line: s[0], other: s[1], gate: s[2] === "Yes", photo: s[3] === "Yes", how: s[4], to: s[5], note: s[6], on: true, at: "", by: "" }; }) };
+}
+// The settings of the line a container has, or null. The whole name (or another name) decides; the start of it only for names of 4 letters and more,
+// the longest first, so that ONE or ASL never takes a line that only begins with the same letters.
+function padvRule_(line, list) {
+  var k = normKey_(line), hit = null, len = 0;
+  if (!k) return null;
+  list.forEach(function(r) {
+    if (!r.on) return;
+    [r.line].concat(r.other.split(",")).forEach(function(n) {
+      n = normKey_(n);
+      if (!n) return;
+      if (n === k) { hit = r; len = 999; }
+      else if (n.length >= 4 && k.indexOf(n) === 0 && n.length > len) { hit = r; len = n.length; }
+    });
+  });
+  return hit;
+}
+function padvRecs_() {
+  var sh = tab_(PADV_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  var start = Math.max(2, sh.getLastRow() - 2999);
+  tailOf_(sh, PADV_SHEET, start, Math.min(PADV_HEADERS.length, sh.getMaxColumns())).forEach(function(v, i) {
+    var no = normKey_(v[PAC["CONTAINER NO."]]), d = function(h) { return v[PAC[h]] instanceof Date ? v[PAC[h]] : ""; }, t = function(h) { return clean_(v[PAC[h]]); };
+    if (!no || !t("PA ID")) return;
+    out.push({ row: start + i, id: t("PA ID"), addedAt: d("ADDED AT"), containerNo: no, size: t("SIZE").replace(/\D/g, ""), line: up_(t("SHIPPING LINE")), client: t("CLIENT"), consignee: t("CONSIGNEE"), broker: t("BROKER"), bl: t("BL NO."),
+      photosAt: d("PHOTOS AT"), photosBy: t("PHOTOS BY"), reqAt: d("REQUESTED AT"), reqBy: t("REQUESTED BY"), ref: t("REFERENCE"), follow: t("FOLLOW-UPS") ? String(v[PAC["FOLLOW-UPS"]]).split("\n").filter(clean_) : [],
+      lct: d("LCT"), returnTo: t("RETURN TO"), noBook: padvYes_(v[PAC["NO BOOKING"]]), lctAt: d("LCT SAVED AT"), lctBy: t("LCT SAVED BY"),
+      bookAt: d("BOOKING AT"), bookBy: t("BOOKING BY"), bookSetAt: d("BOOKING SET AT"), note: t("NOTE"), closedAt: d("CLOSED AT"), closedBy: t("CLOSED BY"),
+      photos: links_(v[PAC["PHOTO LINKS"]]), check: t("CHECK"), checkAt: d("CHECK AT"), thread: t("MAIL THREAD"), seen: t("MAIL SEEN").split(/\s+/).filter(Boolean), mail: t("MAIL STATE"), reply: t("REPLY") });
+  });
+  return out;
+}
+/* What happened to each container in the last PREADV_DAYS days, cut into cycles: out of the port → empty → returned. A container that comes out of a port
+   again after its return starts a new one. → { container no: [ { start, out, empty, back, at (where the empty is), size, line, client, consignee, broker, bl, ship } ] }
+   ship: the row of SHIPMENTS where it waits as an empty (its LCT of the yard report, its booking). */
+function padvCycles_() {
+  var since = Date.now() - PREADV_DAYS * 86400000, ev = {}, dmap = shipDispatches_();
+  var add = function(no, ms, k, o) { no = normKey_(no); if (no && ms >= since) (ev[no] = ev[no] || []).push(Object.assign({ ms: ms, k: k }, o)); };
+  shipRows_().forEach(function(s) {
+    var o = { size: s.size, line: s.line, client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl }, st = shipState_(s, dmap);
+    if (s.kind === "LOADED") {
+      if (s.outAt instanceof Date) add(s.containerNo, s.outAt.getTime(), "OUT", o);
+      else if (!atPort_(s)) add(s.containerNo, ms_(s.addedAt), "OUT", Object.assign({ soft: true }, o));      // the yard report: it is out of the port already
+      return;
+    }
+    add(s.containerNo, ms_(s.addedAt), "EMPTY", Object.assign({ report: true, at: TALA_YARD_NAME, ship: st === "OFF" || st === "DONE" ? null : s }, o));
+    if (st === "DONE") add(s.containerNo, Math.max(ms_(s.updatedAt), ms_(s.assignedAt)), "BACK", o);
+    else if (s.status === "GONE") add(s.containerNo, ms_(s.updatedAt), "BACK", Object.assign({ soft: true }, o));      // no longer on the yard report: returned without the portal
+  });
+  statusSince_(since).vals.forEach(function(v) {
+    var ts = v[0], st = clean_(v[SC["STATUS"]]);
+    if (!(ts instanceof Date) || [S.CONTAINER_OUT, S.UNLOAD_END, S.DROPPED].indexOf(st) < 0) return;
+    var t = rowToTrip_(v, 0), type = TRIP_TYPES[t.tripType];
+    if (!type || !t.containerNo) return;
+    var o = { size: /^(20|40|45)$/.test(t.size) ? t.size : "", line: t.shippingLine, at: "" }, k = "";
+    if (st === S.CONTAINER_OUT) { if (type.cargo === "EMPTY") k = "EMPTY"; else { k = "OUT"; if (type.pickup !== "PORT") o.soft = true; } }
+    else if (st === S.UNLOAD_END) { if (type.drop === "WAREHOUSE" && !twoDropPending_(t)) { k = "EMPTY"; o.at = t.drop2 || t.drop; o.consignee = t.drop; } }
+    else if (type.cargo === "EMPTY" || type.drop === "WAREHOUSE") {
+      var to = finalDrop_(t);
+      if (to) { k = isTala_(to) ? "EMPTY" : "BACK"; o.at = to; }
+    }
+    if (k) [t.containerNo, t.containerNo2].forEach(function(no) { if (no) add(no, ts.getTime(), k, o); });
+  });
+  var out = {};
+  Object.keys(ev).forEach(function(no) {
+    var list = [], c = null;
+    ev[no].sort(function(a, b) { return a.ms - b.ms; }).forEach(function(e) {
+      if (c && c.back && e.k === "EMPTY" && c.softBack && e.ms - c.back < 3 * 86400000) c.back = 0;      // back on the next yard report: it had not left
+      if (c && c.back && !c.softBack && e.report && e.ms - c.back < 3 * 86400000) return;      // a yard report of before the trip that returned it
+      if (e.k === "BACK") { if (c && !c.back) { c.back = e.ms; c.softBack = !!e.soft; c.at = e.at || c.at; } return; }      // a return with nothing before it is not a container to pre-advise
+      if (!c || c.back || (e.k === "OUT" && !e.soft && c.empty && e.ms - c.empty > 2 * 86400000)) { c = { start: e.ms, out: 0, empty: 0, back: 0, at: "", ship: null }; list.push(c); }
+      if (e.k === "OUT") { if (!c.out) c.out = e.ms; }
+      else { if (!c.empty) c.empty = e.ms; if (e.at) c.at = e.at; if (e.ship) c.ship = e.ship; }
+      ["size", "line", "client", "consignee", "broker", "bl"].forEach(function(f) { if (!c[f] && clean_(e[f])) c[f] = clean_(e[f]); });
+    });
+    if (list.length) out[no] = list;
+  });
+  return out;
+}
+// Every container of the tab: the latest cycle of each one with its row of PRE-ADVICE, and the rows typed by hand. raw values; padvOut_ makes the words.
+function padvItems_() {
+  var cyc = padvCycles_(), recs = {}, lines = padvLines_().list, out = [], now = Date.now(), old = now - PREADV_DAYS * 86400000;
+  padvRecs_().forEach(function(r) {      // the cycle a row belongs to: the last one that began before it (a container typed by hand before it came out: the first one)
+    var l = cyc[r.containerNo] || [], c = null, at = ms_(r.addedAt);
+    l.forEach(function(x) { if (!c || x.start <= at) c = x; });
+    if (c && c !== l[l.length - 1]) return;      // a return of before
+    if (!c && at < old) return;
+    var had = recs[r.containerNo];
+    if (!had || !r.closedAt || had.closedAt) recs[r.containerNo] = r;
+  });
+  Object.keys(cyc).forEach(function(no) { if (!recs[no]) recs[no] = null; });
+  Object.keys(recs).forEach(function(no) {
+    var r = recs[no], l = cyc[no], c = l ? l[l.length - 1] : {}, x = { containerNo: no, rec: r, cyc: c, ship: c.ship || null };
+    ["size", "line", "client", "consignee", "broker", "bl"].forEach(function(f) { x[f] = (r && r[f]) || c[f] || ""; });
+    x.line = up_(x.line);
+    var rule = padvRule_(x.line, lines), rep = x.ship && x.ship.lct instanceof Date ? x.ship.lct : null;
+    x.rule = rule;
+    x.lct = r && r.lct ? r.lct : rep && (rep.getTime() > now || !(r && r.reqAt)) ? rep : null;
+    x.lctFrom = !x.lct ? "" : r && r.lct ? "TAB" : "REPORT";
+    x.returnTo = (r && r.returnTo) || (x.lctFrom === "REPORT" ? clean_(x.ship.dest) : "");
+    var og = x.ship ? outOf_(no) : null;
+    x.book = (r && r.bookAt) || (x.ship && x.ship.bookingAt instanceof Date ? x.ship.bookingAt : null);
+    x.bookText = x.book ? shipBooking2_(x.book) : og && og.booking ? og.booking : "";
+    x.state = padvState_(x, now);
+    if (x.state === "RETURNED" && (!r || now - c.back > 7 * 86400000)) return;      // the last returns stay a week, those that were pre-advised here
+    if (x.state === "OFF" && now - ms_(r.closedAt) > 7 * 86400000) return;
+    out.push(x);
+  });
+  return out;
+}
+function shipBooking2_(d) { return fmt_(d, "HH:mm") === "00:00" ? fmt_(d, "MMM d") : fmt_(d, "MMM d, h:mm a"); }
+// Where a container stands on its way to an LCT
+function padvState_(x, now) {
+  var r = x.rec || {}, rule = x.rule, done = x.lct || (r.returnTo && r.lctAt);
+  if (r.closedAt) return "OFF";
+  if (x.cyc.back) return "RETURNED";
+  if (done) return x.bookText ? "BOOKED" : x.lct && x.lct.getTime() < now ? "EXPIRED" : "LCT";
+  if (r.reqAt) return "REQUESTED";
+  if (!rule) return "NORULE";
+  if (rule.photo && !r.photosAt) return "PHOTOS";      // MANU: "They should wait for the photo", also a line that takes the request at gate out
+  if (!rule.gate && !x.cyc.empty && !r.photosAt && rule.how !== "CRO") return "NOTEMPTY";      // not at gate out, and it is not empty yet
+  return rule.how === "CRO" ? "CRO" : "READY";
+}
+// The booker's part: containers with an LCT typed on the Pre-adviser tab (with PREADV_LOCK_YARD also those of the yard report), not booked, that need a booking
+function padvLockList_() {
+  if (!PREADV_ON || !PREADV_LCT_LOCK) return [];
+  var now = Date.now();
+  if (!PREADV_LOCK_YARD && !padvRecs_().some(function(r) { return !r.closedAt && r.lct && r.lct.getTime() > now && !r.noBook && !r.bookAt && r.mail !== "TEST"; })) return [];      // nothing to book: the trips are not read
+  return padvItems_().filter(function(x) { return x.state === "LCT" && x.lct && (x.lctFrom === "TAB" || PREADV_LOCK_YARD) && !(x.rec && (x.rec.noBook || x.rec.mail === "TEST")); })      // update 103: the answer to a test email locks nobody
+    .sort(function(a, b) { return a.lct.getTime() - b.lct.getTime(); })
+    .map(function(x) { return { id: "PA-" + x.containerNo, ret: true, containerNo: x.containerNo, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl,
+      lct: when_(x.lct), returnTo: x.returnTo, ref: (x.rec && x.rec.ref) || "" }; });
+}
+function padvOut_(x, m) {
+  var r = x.rec || {}, c = x.cyc, now = Date.now(), last = r.reqAt ? r.follow.length ? shipDate_(r.follow[r.follow.length - 1]) : r.reqAt : null, day = function(d) { return fmt_(d, "yyyy-MM-dd"); };
+  if (last && !(last instanceof Date)) last = r.reqAt;
+  return { containerNo: x.containerNo, state: x.state, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl, rule: x.rule ? x.rule.line : "",
+    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
+    photosAt: r.photosAt ? when_(r.photosAt) : "", photosBy: r.photosBy || "", reqAt: r.reqAt ? when_(r.reqAt) : "", reqBy: r.reqBy || "", ref: r.ref || "", follows: r.follow ? r.follow.length : 0,
+    lastAt: last ? when_(last) : "", due: x.state === "REQUESTED" && day(last) < day(new Date(now)), late: x.state === "REQUESTED" && now - r.reqAt.getTime() >= PREADV_FOLLOW_DAYS * 86400000,
+    waitDays: r.reqAt ? daysAgo_(r.reqAt.getTime(), now) : 0,
+    lct: x.lct ? when_(x.lct) : "", lctMs: x.lct ? x.lct.getTime() : 0, lctDay: x.lct ? day(x.lct) : "", lctTime: x.lct ? fmt_(x.lct, "HH:mm") : "", lctFrom: x.lctFrom, lctBy: r.lctBy || "", returnTo: x.returnTo, noBook: !!r.noBook,
+    booking: x.bookText, bookDay: x.book ? day(x.book) : "", bookTime: x.book ? fmt_(x.book, "HH:mm") : "", bookBy: r.bookAt ? r.bookBy : "", note: r.note || "", rec: !!x.rec, closedBy: r.closedBy || "",
+    photos: r.photos || [], check: r.mail === "SENDING" && now - ms_(r.reqAt) > 600000 ? "The sending stopped halfway. Look in the Sent folder: if the email is there, follow up by hand; if not, press Undo and send it again." : r.check || "", checkAt: r.checkAt ? when_(r.checkAt) : "", reply: r.reply || "",
+    mail: r.mail || "", wait: m && m.mode !== "OFF" && x.state === "READY" && x.rule && x.rule.how === "EMAIL" ? padvMailWait_(x, m, false) || "NEXT" : "",
+    undo: r.bookAt ? "the booking" : r.lctAt ? "the LCT" : r.follow && r.follow.length ? "the last follow-up" : r.reqAt ? "the request" : r.photosAt ? "Photos complete" : "" };
+}
+function padvCan_(ctx, what) { return ctx.perms.indexOf("preadv") > -1 || (what !== "line" && ctx.perms.indexOf("dispatch") > -1) || (what === "book" && ctx.perms.indexOf("book") > -1); }
+function padvNeed_(token, what, locked) {
+  var ctx = needOfficeCtx_(token);
+  if (!PREADV_ON) throw new Error("The Pre-adviser tab is turned off (PREADV_ON in Code.gs).");
+  if (!(locked && bookerOf_(ctx))) screenNeed_(token, "preadv");      // a locked booker books in the window, whatever screens were chosen
+  if (!padvCan_(ctx, what)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  return ctx;
+}
+// The Pre-adviser screen: the containers and the settings of the lines
+function boardPreadvice(token) { var a = arguments; return readOnce_(function() {
+  var ctx = padvNeed_(a[0], "book"), l = padvLines_(), mail = padvMail_(), act = padvCan_(ctx, "act");
+  try { incomingSync_("", false); } catch (e) {}
+  return { items: padvItems_().map(function(x) { return padvOut_(x, mail); }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
+    photosMax: PREADV_PHOTOS_MAX, mail: PREADV_MAIL && act ? { mode: mail.mode, test: mail.test, cc: mail.cc, by: mail.by, at: mail.at ? when_(new Date(mail.at)) : "", ran: mail.ran ? when_(new Date(mail.ran)) : "", said: mail.said, box: padvMailbox_(), can: ctx.perms.indexOf("users") > -1 } : null,
+    can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
+    lines: l.list.map(function(r) { return { line: r.line, other: r.other, gate: r.gate, photo: r.photo, how: r.how, to: r.to, note: r.note, on: r.on, by: r.by, at: r.at ? when_(r.at) : "" }; }) };
+}); }
+// "2026-12-24" and "17:00" → a date, or an error that names what is wrong
+function padvDate_(day, time, what) {
+  var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(day)), tm = /^(\d{1,2}):(\d{2})$/.exec(clean_(time));
+  if (!dm) throw new Error("Choose the date of the " + what + ".");
+  if (!tm || +tm[1] > 23 || +tm[2] > 59) throw new Error("Type the time of the " + what + " too.");
+  var d = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+  if (d.getMonth() !== +dm[2] - 1 || d.getDate() !== +dm[3]) throw new Error("That date does not exist. Check the day.");
+  if (d.getTime() - Date.now() > 90 * 86400000) throw new Error("That date is more than 90 days from now. Check the month and the year.");
+  return d;
+}
+function padvSet_(sh, row, f) { for (var k in f) sh.getRange(row, PAC[k] + 1).setValue(f[k]); }
+// The row of PRE-ADVICE of an item, made when it has none yet
+function padvRow_(sh, x) {
+  if (x.rec) return x.rec.row;
+  var now = new Date(), v = PADV_HEADERS.map(function() { return ""; });
+  v[PAC["PA ID"]] = "PA-" + fmt_(now, "yyMMdd-HHmmss") + "-" + x.containerNo.slice(-4); v[PAC["ADDED AT"]] = now; v[PAC["CONTAINER NO."]] = x.containerNo; v[PAC["SIZE"]] = x.size; v[PAC["SHIPPING LINE"]] = txt_(x.line, 60);
+  v[PAC["CLIENT"]] = txt_(x.client, 60); v[PAC["CONSIGNEE"]] = txt_(x.consignee, 80); v[PAC["BROKER"]] = txt_(x.broker, 60); v[PAC["BL NO."]] = txt_(x.bl, 40);
+  sh.appendRow(v);
+  return sh.getLastRow();
+}
+function padvFind_(no) {
+  no = normKey_(no);
+  var x = padvItems_().filter(function(q) { return q.containerNo === no; })[0];
+  if (!x) throw new Error((no || "The container") + " is no longer on the list. Refresh the screen.");
+  return x;
+}
+/* One step of a container. p = { no, act, … }
+   add { no, size, line, client }: a container typed by hand · photos · request { ref, note } · follow · lct { day, time, returnTo, ref, noBook }
+   check { note }: a person has to look at it · checked: done
+   line { line }: the shipping line of a container that has none, or a wrong one · undo: the last step back · off: taken off the list · on: put back */
+function boardPreadvAct(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), act = clean_(p.act), no = normKey_(p.no), who = ctx.name, log = "", msg = "";
+  if (!/^[A-Z]{4}\d{6,7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits.");
+  withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), now = new Date(), x, r, f = {};
+    if (act === "add") {
+      x = padvItems_().filter(function(q) { return q.containerNo === no; })[0];
+      if (x && x.state === "OFF") throw new Error(no + " was taken off the list. Open Finished and press Put back.");
+      if (x && x.state !== "RETURNED") throw new Error(no + " is already on the list.");
+      var size = (clean_(p.size).match(/20|40|45/) || [""])[0], line = txt_(up_(p.line), 60);
+      if (!size) throw new Error("Choose the size.");
+      if (!line) throw new Error("Choose the shipping line.");
+      padvRow_(sh, { containerNo: no, size: size, line: line, client: up_(p.client), consignee: "", broker: "", bl: "" });
+      log = "PRE-ADVICE ADDED"; msg = no + " is on the list.";
+      return;
+    }
+    x = padvFind_(no); r = x.rec || { follow: [] };
+    if (act === "on") {
+      if (x.state !== "OFF") throw new Error(no + " is already on the list.");
+      padvSet_(sh, r.row, { "CLOSED AT": "", "CLOSED BY": "" }); log = "PRE-ADVICE PUT BACK"; msg = no + " is back on the list."; return;
+    }
+    if (x.state === "OFF" || x.state === "RETURNED") throw new Error(no + (x.state === "OFF" ? " was taken off the list." : " was already returned."));
+    if (act === "photos") {
+      if (r.photosAt) { msg = "The photos of " + no + " were already marked."; return; }
+      f = { "PHOTOS AT": now, "PHOTOS BY": who }; log = "PRE-ADVICE PHOTOS"; msg = "The photos of " + no + " are complete.";
+    } else if (act === "request") {
+      if (x.state === "EXPIRED") x.state = x.rule ? x.rule.photo && !r.photosAt ? "PHOTOS" : "EXPIRED" : "NORULE";
+      if (x.state === "PHOTOS") throw new Error(x.rule.line + " needs the photos of the empty container first. Press Photos complete when you have them.");
+      if (x.state === "NORULE") throw new Error("Set how " + (x.line || "this shipping line") + " is pre-advised first.");
+      if (x.state === "NOTEMPTY") throw new Error(no + " is not empty yet. " + x.rule.line + " takes the request once it is.");
+      if (x.state === "CRO") throw new Error(x.rule.line + " is not asked: follow the CRO and type the return place.");
+      if (x.state !== "READY" && x.state !== "EXPIRED") throw new Error(no + " was already requested.");
+      f = { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": txt_(p.ref, 60), "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "", "CHECK": "", "CHECK AT": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": "", "REPLY": "" };      // asked again after an LCT that passed
+      if (p.note !== undefined) f["NOTE"] = txt_(p.note, 200);
+      log = "PRE-ADVICE REQUESTED"; msg = no + " is marked requested.";
+    } else if (act === "follow") {
+      if (x.state !== "REQUESTED") throw new Error(no + " has no request that waits for an answer.");
+      f = { "FOLLOW-UPS": r.follow.concat([fmt_(now, "yyyy-MM-dd HH:mm") + " · " + who]).join("\n"), "CHECK": "", "CHECK AT": "" }; log = "PRE-ADVICE FOLLOWED UP"; msg = "Follow-up " + (r.follow.length + 1) + " of " + no + " is noted.";
+    } else if (act === "lct") {
+      var cro = !!(x.rule && x.rule.how === "CRO"), to = txt_(up_(p.returnTo), 80), lct = "";
+      if (!cro || clean_(p.day) || clean_(p.time)) {
+        lct = padvDate_(p.day, p.time, "LCT");
+        if (lct.getTime() < now.getTime()) throw new Error("That LCT has already passed. Check the date and the time.");
+      } else if (!to) throw new Error("Type the return place that the CRO gives.");
+      var bookOff = r.bookAt && lct && r.bookAt.getTime() >= lct.getTime();
+      f = { "LCT": lct, "RETURN TO": to, "NO BOOKING": p.noBook === true ? "Yes" : "", "LCT SAVED AT": now, "LCT SAVED BY": who, "CHECK": "", "CHECK AT": "" };
+      if (p.ref !== undefined) f["REFERENCE"] = txt_(p.ref, 60);
+      if (bookOff) { f["BOOKING AT"] = f["BOOKING BY"] = f["BOOKING SET AT"] = ""; padvShipBook_(x, "", ""); }
+      log = "LCT SAVED"; msg = lct ? "LCT of " + no + ": " + when_(lct) + (to ? " at " + to : "") + "." + (bookOff ? " Its booking was not before the new LCT, so it was taken off." : "") : no + " returns to " + to + ", as the CRO says.";
+      if (lct && !p.noBook && (!r.bookAt || bookOff) && !x.bookText && BOOKER_LOCK && PREADV_LCT_LOCK) msg += " The booker is asked for its return booking.";
+    } else if (act === "line") {
+      var ln = txt_(up_(p.line), 60);
+      if (!ln) throw new Error("Choose the shipping line.");
+      f = { "SHIPPING LINE": ln }; log = "PRE-ADVICE LINE"; msg = no + " is a container of " + ln + ".";
+    } else if (act === "undo") {
+      if (r.bookAt) { f = { "BOOKING AT": "", "BOOKING BY": "", "BOOKING SET AT": "" }; msg = "The booking of " + no + " was taken off."; padvShipBook_(x, "", ""); }
+      else if (r.lctAt) { f = { "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "" }; msg = "The LCT of " + no + " was taken off."; }
+      else if (r.follow.length) { f = { "FOLLOW-UPS": r.follow.slice(0, -1).join("\n") }; msg = "The last follow-up of " + no + " was taken off."; }
+      else if (r.reqAt) { f = { "REQUESTED AT": "", "REQUESTED BY": "", "REFERENCE": "", "CHECK": "", "CHECK AT": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": r.mail ? "HOLD" : "", "REPLY": "" }; msg = "The request of " + no + " was taken off." + (r.mail ? " An email that was already sent cannot be called back." : ""); }
+      else if (r.photosAt) { f = { "PHOTOS AT": "", "PHOTOS BY": "" }; msg = "The photos of " + no + " are not complete."; }
+      else throw new Error("There is no step of " + no + " to undo.");
+      log = "PRE-ADVICE UNDO";
+    } else if (act === "check") {      // Cowork, or a person: something on the website or in an email needs a person
+      if (!clean_(p.note)) throw new Error("Type what the problem is.");
+      f = { "CHECK": txt_(p.note, 200), "CHECK AT": now }; log = "PRE-ADVICE TO CHECK"; msg = no + " is marked for a person to check.";
+    } else if (act === "checked") {
+      f = { "CHECK": "", "CHECK AT": "" }; log = "PRE-ADVICE CHECKED"; msg = no + " is checked.";
+    } else if (act === "off") { f = { "CLOSED AT": now, "CLOSED BY": who }; log = "PRE-ADVICE TAKEN OFF"; msg = no + " was taken off the list."; }
+    else throw new Error("Unknown step.");
+    padvSet_(sh, padvRow_(sh, x), f);
+  });
+  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" || act === "check" ? " · " + (act === "check" ? txt_(p.note, 200) : msg) : ""));
+  return { ok: true, message: msg };
+}
+// The return booking also goes on the row of the empty in SHIPMENTS, so that Booking, Planner and the Dispatch form show it
+function padvShipBook_(x, at, by) {
+  if (!x.ship || !SHIP_BOOKING_EDIT) return;
+  shipSet_(ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), x.ship.row, { "BOOKING AT": at, "BOOKING BY": by, "BOOKING SET AT": at ? new Date() : "" });
+}
+// The return booking of a container with an LCT. p = { no, day, time } or { no, clear: true }. The booker, dispatch or the pre-adviser.
+function boardPreadvBook(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "book", true), no = normKey_(p.no), clear = p.clear === true, msg = "";
+  withLock_(function() {
+    var x = padvFind_(no), r = x.rec || {}, sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), at = "";
+    if (clear) { if (!r.bookAt) throw new Error(no + " has no booking typed here."); }
+    else {
+      if (["LCT", "BOOKED"].indexOf(x.state) < 0) throw new Error(x.state === "EXPIRED" ? "The LCT of " + no + " has passed. The pre-adviser asks for a new one." : no + " has no LCT yet.");
+      at = padvDate_(p.day, p.time, "booking");
+      if (x.lct && at.getTime() >= x.lct.getTime()) throw new Error("The return booking must be before the LCT (" + when_(x.lct) + ").");
+      if (fmt_(at, "yyyy-MM-dd") < fmt_(new Date(), "yyyy-MM-dd")) throw new Error("That booking date has passed. Check the date.");
+    }
+    padvSet_(sh, padvRow_(sh, x), { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() });
+    padvShipBook_(x, at, clear ? "" : ctx.name);
+    msg = clear ? "The return booking of " + no + " was taken off." : "Return booking of " + no + ": " + when_(at) + ".";
+  });
+  logBoard_(ctx.name, clear ? "RETURN BOOKING TAKEN OFF" : "RETURN BOOKING SET", msg);
+  return { ok: true, message: msg };
+}
+// The settings of one shipping line. p = { was (its name before; "" = a new line), line, other, gate, photo, how, to, note, on }
+function boardPreadvLine(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "line"), was = up_(p.was), line = txt_(up_(p.line), 40), how = up_(p.how), to = txt_(p.to, 600), note = txt_(p.note, 300);
+  if (!normKey_(line)) throw new Error("Type the name of the shipping line.");
+  if (PADV_HOWS.indexOf(how) < 0) throw new Error("Choose how the request is made.");
+  if (how === "PORTAL" && to && !/^https?:\/\/[^\s"'<>]+$/i.test(to)) throw new Error("Type the website as a link that starts with https://");
+  if (how === "EMAIL" && to && to.split(/[\s,;]+/).some(function(e) { return e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) throw new Error("One of the email addresses is not complete.");
+  if (/pass\s*(word|code)?\s*[:=]/i.test(to + " " + note)) throw new Error("Do not keep a password here: every account that opens this tab can read it.");
+  var names = [line].concat(clean_(p.other).split(",")).map(normKey_).filter(Boolean);
+  withLock_(function() {
+    var l = padvLines_(), sh = ownSheet_(PADV_LINE_SHEET, PADV_LINE_HEADERS, "#7c2d12"), now = new Date(), cur = was ? l.list.filter(function(r) { return r.line === was; })[0] : null;
+    if (was && !cur) throw new Error(was + " is no longer on the list. Refresh the screen.");
+    l.list.forEach(function(r) {
+      if (r === cur) return;
+      var hit = [r.line].concat(r.other.split(",")).map(normKey_).filter(function(n) { return n && names.indexOf(n) > -1; })[0];
+      if (hit) throw new Error("The name " + hit + " is already used by " + r.line + ".");
+    });
+    if (!l.saved) {      // the first save writes the whole list
+      sh.getRange(2, 1, l.list.length, PADV_LINE_HEADERS.length).setValues(l.list.map(function(r) { return [r.line, r.other, r.gate ? "Yes" : "No", r.photo ? "Yes" : "No", r.how, r.to, r.note, "Yes", "", ""]; }));
+      l.list.forEach(function(r, i) { r.row = i + 2; });
+    }
+    sh.getRange(cur ? cur.row : sh.getLastRow() + 1, 1, 1, PADV_LINE_HEADERS.length).setValues([[line, txt_(up_(p.other), 200), p.gate ? "Yes" : "No", p.photo ? "Yes" : "No", how, to, note, p.on === false ? "No" : "Yes", now, ctx.name]]);
+  });
+  logBoard_(ctx.name, was ? "PRE-ADVICE LINE CHANGED" : "PRE-ADVICE LINE ADDED", line + " · " + how + (p.photo ? " · photos" : "") + (p.gate ? " · at gate out" : "") + (p.on === false ? " · not used" : ""));
+  return { ok: true, message: "The settings of " + line + " are saved." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 103: the pre-advice sent by itself (PREADV_MAIL)             */
+/* Lines asked by EMAIL: the portal sends the request once the rule of */
+/* the line is met, follows up each day on the same email thread and   */
+/* reads the LCT from the answer. Lines with a website: Cowork works   */
+/* the list "Websites" of the tab. Emails leave from, and answers are  */
+/* read in, the Gmail of the account that runs this script. The switch */
+/* is on the tab (Admin): OFF until it is turned on; TEST sends all to  */
+/* one address of 2C.                                                  */
+/* ------------------------------------------------------------------ */
+var PADV_MAIL_PROP = "PREADV_MAIL_SET";
+function padvMail_() {
+  var o = {};
+  try { o = JSON.parse(propGet_(PADV_MAIL_PROP) || "{}") || {}; } catch (e) {}
+  return { mode: PREADV_ON && PREADV_MAIL && (o.mode === "ON" || o.mode === "TEST") ? o.mode : "OFF", test: clean_(o.test), cc: clean_(o.cc), since: Number(o.since) || 0, by: clean_(o.by), at: Number(o.at) || 0,
+    ran: Number(propGet_("PREADV_MAIL_RAN")) || 0, said: propGet_("PREADV_MAIL_SAID") || "" };
+}
+// The Gmail that sends and reads: the account the web app and the timer run as
+function padvMailbox_() { try { return String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { return ""; } }
+function padvEmails_(v) {
+  var seen = {};
+  return (String(v || "").toLowerCase().match(/[a-z0-9][a-z0-9._%+\-]*@[a-z0-9.\-]+\.[a-z]{2,}/g) || []).filter(function(e) { if (seen[e]) return false; seen[e] = 1; return true; });
+}
+// Run once from the editor before the new version is deployed: Google asks for the permission to send and read email
+function allowPreadviceEmail(e) {
+  editorOnly_(e);
+  GmailApp.getAliases();
+  var said = "The portal can send and read the pre-advice emails with the Gmail of " + padvMailbox_() + ". Nothing was sent.";
+  Logger.log(said);
+  return said;
+}
+// Why the request of a container does not leave by itself, or "" when it may. x = an item of padvItems_; hand = a person pressed "Email the request"
+function padvMailWait_(x, m, hand) {
+  var r = x.rec || {}, rule = x.rule;
+  if (m.mode === "OFF") return "The automatic emails are off.";
+  if (!rule || rule.how !== "EMAIL") return "This line is not asked by email.";
+  if (x.state !== "READY" && !(hand && x.state === "EXPIRED")) return "It is not at the step of the request.";
+  if (!padvEmails_(rule.to).length) return "The email address of " + rule.line + " is missing in its settings.";
+  if (rule.photo && !(r.photos || []).length) return "The photos are not on the portal yet. Add them so that they go with the email.";
+  if (hand) return "";
+  if (r.check) return "A person has to look at it first.";
+  if (r.mail === "HOLD") return "Its request was taken back. Press Email the request to send it again.";
+  var met = Math.max(rule.photo ? ms_(r.photosAt) : 0, rule.gate ? 0 : x.cyc.empty || 0) || x.cyc.out || x.cyc.empty || ms_(r.addedAt);
+  if (met < m.since) return "It was ready before the automatic emails were turned on. Press Email the request if it was not asked yet.";
+  return "";
+}
+function padvMailText_(x, follow) {
+  var r = x.rec || {}, l = ["Good day,", "", follow ? "May we follow up our pre-advice request for this empty container, sent on " + when_(r.reqAt) + ":" : "May we request the pre-advice of this empty container for return:", "", "Container no.: " + x.containerNo];
+  if (x.size) l.push("Size: " + x.size + " ft");
+  l.push("Shipping line: " + (x.rule ? x.rule.line : x.line));
+  if (x.bl) l.push("BL no.: " + x.bl);
+  if (x.consignee) l.push("Consignee: " + x.consignee);
+  if (x.cyc.out) l.push("Gate out: " + fmt_(new Date(x.cyc.out), "MMMM d, yyyy"));
+  if (!follow && (r.photos || []).length) l.push("Photos: " + r.photos.length + " attached");
+  l.push("", "Please reply to this email with the LCT (date and time) and the return place.", "", "Thank you.", "", PREADV_MAIL_NAME);
+  return l.join("\n");
+}
+// Writes on the row of one return, if it is still that return and test(row as padvRecs_ gives it) agrees. → true when it was written
+function padvMailSet_(id, f, test) {
+  return withLock_(function() {
+    var r = padvRecs_().filter(function(q) { return q.id === id; })[0];
+    if (!r || r.closedAt || (test && !test(r))) return false;
+    padvSet_(ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), r.row, typeof f === "function" ? f(r) : f);
+    return true;
+  }, true);
+}
+// The photos as attachments: at most 20 MB, the limit of Gmail is 25
+function padvMailPhotos_(links) {
+  var sum = 0;
+  return links.map(function(u, i) {
+    var file = DriveApp.getFileById(fileId_(u)), b;
+    sum += file.getSize();
+    if (sum > 20 * 1024 * 1024) throw new Error("The photos are more than 20 MB together.");
+    b = file.getBlob();
+    return b;
+  });
+}
+/* Sends the request of one container. The row is marked first (SENDING) and gets its email thread after: a run that stops between the two never sends
+   it twice, it shows on the tab as one to look at. → the words of what happened */
+function padvMailRequest_(x, m, who) {
+  var to = m.mode === "TEST" ? [m.test] : padvEmails_(x.rule.to), now = new Date(), id = "";
+  if (mailQuota_() >= 0 && mailQuota_() < to.length + padvEmails_(m.cc).length) throw new Error("The email limit of Google for today is reached. It goes out tomorrow.");
+  withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), r = padvRecs_().filter(function(q) { return x.rec ? q.id === x.rec.id : q.containerNo === x.containerNo && !q.closedAt && ms_(q.addedAt) >= (x.cyc.start || 0); }).pop();
+    if (r && (r.closedAt || (r.reqAt && ms_(r.reqAt) !== ms_(x.rec && x.rec.reqAt)))) return;      // someone was faster
+    var row = r ? r.row : padvRow_(sh, x);
+    padvSet_(sh, row, { "REQUESTED AT": now, "REQUESTED BY": who, "REFERENCE": "", "FOLLOW-UPS": "", "LCT": "", "RETURN TO": "", "NO BOOKING": "", "LCT SAVED AT": "", "LCT SAVED BY": "", "BOOKING AT": "", "BOOKING BY": "", "BOOKING SET AT": "",
+      "CHECK": "", "CHECK AT": "", "REPLY": "", "MAIL THREAD": "", "MAIL SEEN": "", "MAIL STATE": "SENDING" });
+    id = clean_(sh.getRange(row, PAC["PA ID"] + 1).getValue());
+  }, true);
+  if (!id) return "";
+  try {
+    var photos = padvMailPhotos_((x.rec && x.rec.photos) || []);
+    var msg = GmailApp.createDraft(to.join(","), (m.mode === "TEST" ? "[TEST] " : "") + "Pre-advice request · " + x.containerNo + (x.size ? " · " + x.size + " ft" : "") + (x.bl ? " · BL " + x.bl : ""), padvMailText_(x, false),
+      { name: PREADV_MAIL_NAME, cc: padvEmails_(m.cc).join(","), attachments: photos }).send();
+  } catch (e) {      // nothing left: back to the step of the request, with the reason
+    padvMailSet_(id, { "REQUESTED AT": "", "REQUESTED BY": "", "MAIL STATE": "", "CHECK": "The email was not sent: " + txt_(e && e.message || e, 160), "CHECK AT": new Date() });
+    throw e;
+  }
+  padvMailSet_(id, { "MAIL THREAD": msg.getThread().getId(), "MAIL STATE": m.mode === "TEST" ? "TEST" : "SENT" });
+  logBoard_(who, "PRE-ADVICE EMAILED", x.containerNo + " · " + to.join(", "));
+  return x.containerNo + ": the request was emailed to " + to.join(", ") + ".";
+}
+// The daily follow-up, on the same thread: replyAll of our own last message, so that it goes to the addresses it was sent to, and never only to a robot that answered
+function padvMailFollow_(x) {
+  var r = x.rec, day = fmt_(new Date(), "yyyy-MM-dd"), line = fmt_(new Date(), "yyyy-MM-dd HH:mm") + " · Email";
+  var mine = padvMailSet_(r.id, function(q) { return { "FOLLOW-UPS": q.follow.concat([line]).join("\n") }; }, function(q) { return q.reqAt && !q.lctAt && !q.check && q.thread === r.thread && padvLast_(q) < day; });
+  if (!mine) return false;
+  try {
+    var th = GmailApp.getThreadById(r.thread), ms = th ? th.getMessages().filter(function(g) { return !g.isDraft(); }) : [];
+    if (!ms.length) throw new Error("the email thread is no longer in the mailbox");
+    var me = padvMailbox_(), own = ms.filter(function(g) { return padvEmails_(g.getFrom())[0] === me; });
+    (own.length ? own : ms).pop().replyAll(padvMailText_(x, true), { name: PREADV_MAIL_NAME });
+  } catch (e) {
+    padvMailSet_(r.id, function(q) { return { "FOLLOW-UPS": q.follow.filter(function(l) { return l !== line; }).join("\n"), "CHECK": "The follow-up was not sent: " + txt_(e && e.message || e, 160), "CHECK AT": new Date() }; });
+    throw e;
+  }
+  return true;
+}
+// The day of the request or of its last follow-up, "yyyy-MM-dd"
+function padvLast_(r) { return r.follow.length ? r.follow[r.follow.length - 1].slice(0, 10) : r.reqAt ? fmt_(r.reqAt, "yyyy-MM-dd") : ""; }
+
+/* ---- reading an answer ---- */
+// What the person wrote, without the message it answers
+function padvUnquote_(body) {
+  var out = [], l = String(body || "").replace(/\r/g, "").replace(/\u00a0/g, " ").split("\n");
+  for (var i = 0; i < l.length; i++) {
+    var t = l[i].trim(), next = l.slice(i, i + 3).join(" ").trim();
+    if (/^>/.test(t)) continue;
+    if (/^On\s.{6,200}wrote:/.test(next) && /^On\s/.test(t)) break;
+    if (/^-{2,}\s*Original Message/i.test(t) || /^_{10,}$/.test(t)) break;
+    if (/^\*?From:\*?\s/i.test(t) && /\n\s*\*?(Sent|Date|To|Subject):/i.test(l.slice(i, i + 5).join("\n"))) break;
+    out.push(l[i]);
+  }
+  return out.join("\n").trim();
+}
+var PADV_LCT_WORDS = /\bL\.?C\.?T\b|\b(LATEST|LAST)\s+(CONTAINER|CARGO|RETURN|DAY|DATE)|\bRETURN\S*\s+(ON\s+OR\s+)?(BEFORE|BY|UNTIL)|\bVALID(ITY)?\b|\bDEADLINE|\bCUT\s*-?\s*OFF|\bEXPIR|\bNOT\s+LATER\s+THAN|\bON\s+OR\s+BEFORE|\bUNTIL\b/;
+var PADV_NO_WORDS = /REJECT|DISAPPROV|DECLIN|DENIED|CANCEL|ON\s+HOLD|\bNOT\s+(YET\s+)?(BEEN\s+)?(APPROVED|ACCEPT|AVAILABLE|ALLOWED|VALID)|\bNO\s+(MORE\s+)?(QUOTA|SLOT|SPACE|ALLOCATION|LCT)|FULLY\s+(BOOKED|UTILI)|RE-?SUBMIT|RE-?SEND|INCOMPLETE|BLUR|LACKING|TENTATIVE|SUBJECT\s+TO\s+(CHANGE|APPROVAL|CONFIRM)|UNABLE|CANNOT|CAN\s*'?T\b|PENDING|DIVERT/;
+var PADV_MON = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+/* Every date with its time in a text (capital letters, one line). now = ms. → [{ at (where it stands), end, ms (0 = not usable), why }]
+   A day such as 12/08 counts only when one way of reading it falls in the next 60 days; a time such as 5:00 with no AM or PM is not guessed. */
+function padvDates_(T, now) {
+  var hits = [], add = function(m, y, mo, d) { hits.push({ at: m.index, end: m.index + m[0].length, y: y, mo: mo, d: d }); }, m;
+  var YR = "(?:[\\s\\-\\/.,]*(20\\d{2}|\\d{2})(?!\\d|\\s*[:.]\\s*\\d|\\s*H|\\s*[AP]\\.?M))?", MN = "(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*";
+  var free = function(m) { return !hits.some(function(h) { return m.index < h.end && m.index + m[0].length > h.at; }); };
+  var each = function(re, fn) { while ((m = re.exec(T))) if (free(m)) fn(m); };
+  each(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/g, function(m) { add(m, +m[1], [+m[2]], [+m[3]]); });
+  each(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d{2}|\d{2})(?!\d)/g, function(m) { add(m, +m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1] === +m[2] ? [+m[1]] : [+m[1], +m[2]], +m[1] === +m[2] ? [+m[2]] : [+m[2], +m[1]]); });
+  each(new RegExp("\\b(\\d{1,2})(?:ST|ND|RD|TH)?[\\s\\-\\/.]*" + MN + "\\b" + YR, "g"), function(m) { add(m, m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0, [PADV_MON.indexOf(m[2]) + 1], [+m[1]]); });
+  each(new RegExp("\\b" + MN + "\\.?[\\s\\-\\/]*(\\d{1,2})(?!\\d|\\s*:)(?:ST|ND|RD|TH)?" + YR, "g"), function(m) { add(m, m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0, [PADV_MON.indexOf(m[1]) + 1], [+m[2]]); });
+  hits.sort(function(a, b) { return a.at - b.at; });
+  var times = function(s) {
+    var out = [], put = function(h, mi) { var k = h * 60 + mi; if (out.indexOf(k) < 0) out.push(k); }, bad = false;
+    s.replace(/\b12\s*MN\b|MIDNIGHT|\b24[:.]?00/g, function() { bad = true; return " "; })
+      .replace(/\b12(?:[:.]00)?\s*(?:NN|NOON)\b|\bNOON\b/g, function() { put(12, 0); return " "; })
+      .replace(/\b(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*([AP])\.?\s?M\b\.?/g, function(z, h, mi, ap) { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) bad = true; else put(h % 12 + (ap === "P" ? 12 : 0), mi); return " "; })
+      .replace(/\b(\d{2})[:.]?(\d{2})\s*H(?:RS?|OURS?)?\b/g, function(z, h, mi) { if (+h > 23 || +mi > 59) bad = true; else put(+h, +mi); return " "; })
+      .replace(/\b(\d{1,2}):(\d{2})(:\d{2})?\b/g, function(z, h, mi, sec) { if (+h > 23 || +mi > 59 || (+h >= 1 && +h <= 12 && h.charAt(0) !== "0" && !sec)) bad = true; else put(+h, +mi); return " "; });
+    return { list: out, bad: bad };
+  };
+  return hits.map(function(h, i) {
+    var o = { at: h.at, end: h.end, ms: 0, why: "" }, days = [];
+    h.mo.forEach(function(mo, k) {
+      (h.y ? [h.y] : [new Date(now).getFullYear(), new Date(now).getFullYear() + 1]).forEach(function(y) {
+        var d = new Date(y, mo - 1, h.d[k]);
+        if (mo < 1 || mo > 12 || d.getMonth() !== mo - 1 || d.getDate() !== h.d[k]) return;
+        if (d.getTime() > now - 86400000 && d.getTime() < now + 60 * 86400000) days.push(d);
+      });
+    });
+    if (days.length !== 1) { o.why = days.length ? "the day can be read in two ways" : "the day is not in the next 60 days"; return o; }
+    var after = T.slice(h.end, Math.min(h.end + 40, i + 1 < hits.length ? hits[i + 1].at : T.length)), t = times(after);
+    if (!t.list.length && !t.bad) t = times(T.slice(Math.max(i ? hits[i - 1].end : 0, h.at - 16), h.at));
+    if (t.bad || t.list.length !== 1) { o.why = !t.list.length && !t.bad ? "it has no time" : "the time is not clear"; o.day = days[0].getTime(); return o; }
+    o.ms = days[0].getTime() + t.list[0] * 60000;
+    if (o.ms <= now) { o.ms = 0; o.why = "the LCT has already passed"; }
+    return o;
+  });
+}
+/* The LCT in the answer of a line. → { ok, lct (Date), returnTo, ref } or { ok: false, why }. Only one clear answer counts: anything else is for a person. */
+function padvReadLct_(text, no, now) {
+  var raw = padvUnquote_(text), T = up_(raw.replace(/\s*\n\s*/g, " | ")).replace(/\s+/g, " "), out = { ok: false, why: "", lct: null, returnTo: "", ref: "", lctWord: PADV_LCT_WORDS.test(T) };
+  if (!T) { out.why = "The answer has no text."; return out; }
+  var w = T.match(PADV_NO_WORDS);
+  if (w) { out.why = "The answer may not be an approval (\"" + w[0].toLowerCase() + "\")."; return out; }
+  var others = (T.match(/\b[A-Z]{4}\s?\d{6}[\s\-]?\d\b/g) || []).map(normKey_).filter(function(k) { return k !== no; }), S = T;
+  if (others.length) S = up_(raw.split("\n").filter(function(l) { return normKey_(l).indexOf(no) > -1; }).join(" | ")).replace(/\s+/g, " ");      // more than one container: only the line of ours
+  var ds = padvDates_(S, now), last = 0;
+  ds.forEach(function(d) { d.key = PADV_LCT_WORDS.test(S.slice(Math.max(last, d.at - 60), d.at)); last = d.end; });
+  var use = ds.filter(function(d) { return d.key; });
+  if (!use.length && out.lctWord) use = ds;
+  if (!use.length) { out.why = ds.length ? "The answer has a date, but does not say that it is the LCT." : others.length ? "The answer is about more than one container." : "No LCT in the answer."; return out; }
+  var bad = use.filter(function(d) { return !d.ms; })[0], vals = use.map(function(d) { return d.ms; }).filter(function(v, i, a) { return v && a.indexOf(v) === i; });
+  if (bad) { out.why = "The LCT is not clear: " + bad.why + "."; return out; }
+  if (ds.some(function(d) { return d.ms && d.ms !== vals[0]; })) vals.push(0);      // another day and time beside it
+  if (vals.length !== 1) { out.why = "The answer gives more than one LCT."; return out; }
+  out.ok = true; out.lct = new Date(vals[0]);
+  raw.split("\n").some(function(l) {
+    var p = l.match(/(?:RETURN(?:ED)?\s*(?:TO|AT|DEPOT|PLACE|LOCATION|YARD|CY|TERMINAL)|(?:EMPTY\s+|ASSIGNED\s+)?DEPOT|PLACE\s+OF\s+RETURN|DROP\s*-?\s*OFF(?:\s+(?:AT|POINT|LOCATION))?|TERMINAL|\bCY)\s*[:\-=]\s*(\S.*)$/i) || l.match(/\bRETURN(?:ED)?(?:\s+(?:IT|THE\s+(?:UNIT|CONTAINER|EMPTY)|EMPTY))?\s+(?:TO|AT)\s+(\S.*)$/i);
+    if (p) out.returnTo = up_(p[1]).split(/[;,|]|\.(?:\s|$)|\s+(?:ON|BEFORE|BY|UNTIL|NOT LATER|WITH|LCT)\b/)[0].trim().slice(0, 60);
+    return !!out.returnTo;
+  });
+  var rf = T.match(/\b(?:REF(?:ERENCE)?|PRE\s?-?ADVI[CS]E|APPROVAL|CONTROL|TICKET|CONFIRMATION)\s*(?:NO|NUMBER|#)?\s*\.?\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{3,29})\b/);
+  if (rf && /\d/.test(rf[1]) && normKey_(rf[1]) !== no) out.ref = rf[1];
+  return out;
+}
+// Is it an email of the line? The same address, or the same company behind the @ (not for free mail such as yahoo.com)
+function padvFromLine_(from, to) {
+  var f = padvEmails_(from)[0] || "", dom = f.split("@")[1] || "";
+  return !!f && to.some(function(t) { return t === f || (t.split("@")[1] === dom && !/^(gmail|yahoo|hotmail|outlook|live|icloud|ymail)\./.test(dom)); });
+}
+// The new emails about one container: what they say goes on its row. msgs = GmailMessage[] in order. → "LCT", "CHECK" or ""
+function padvMailTake_(x, msgs, m) {
+  var r = x.rec, me = padvMailbox_(), cc = padvEmails_(m.cc), to = r.mail === "TEST" ? [m.test] : padvEmails_(x.rule ? x.rule.to : ""), did = "";
+  msgs.forEach(function(g) {
+    var gid = g.getId();
+    if (r.seen.indexOf(gid) > -1 || g.isDraft()) return;
+    r.seen.push(gid);
+    var from = g.getFrom(), adr = padvEmails_(from)[0] || "", f = { "MAIL SEEN": r.seen.slice(-40).join("\n") }, now = Date.now();
+    if (adr === me || cc.indexOf(adr) > -1) { padvMailSet_(r.id, f); return; }
+    var body = g.getPlainBody(), a = padvReadLct_(body, x.containerNo, now), words = txt_(padvUnquote_(body), 400), auto = "", att = 0;
+    try { auto = clean_(g.getHeader("Auto-Submitted")); } catch (e) {}
+    try { att = g.getAttachments({ includeInlineImages: false }).length; } catch (e) {}
+    if (!a.lctWord && !padvDates_(up_(words), now).length && ((auto && !/^no$/i.test(auto)) || /AUTOMATIC REPLY|AUTO-?REPLY|OUT OF (THE )?OFFICE/.test(up_(g.getSubject() + " " + words)))) { padvMailSet_(r.id, f); return; }      // "we received your email": not an answer
+    var sure = a.ok && padvFromLine_(from, to), why = "";
+    if (r.lctAt) {      // it has its LCT already
+      if (a.ok && r.lct && a.lct.getTime() === r.lct.getTime()) { padvMailSet_(r.id, f); return; }
+      why = a.ok ? "A later email gives another LCT: " + when_(a.lct) + "." : "The line wrote again after the LCT.";
+    } else if (sure) {
+      Object.assign(f, { "LCT": a.lct, "RETURN TO": txt_(a.returnTo, 80), "NO BOOKING": "", "LCT SAVED AT": new Date(), "LCT SAVED BY": "Email of the line", "CHECK": a.returnTo ? "" : "The LCT was read, but the email does not say the return place.", "CHECK AT": a.returnTo ? "" : new Date(), "REPLY": words });
+      if (a.ref) f["REFERENCE"] = txt_(a.ref, 60);
+      if (padvMailSet_(r.id, f, function(q) { return q.reqAt && !q.lctAt; })) { r.lct = a.lct; r.lctAt = f["LCT SAVED AT"]; did = "LCT"; logBoard_("Email", "LCT SAVED", x.containerNo + " · " + when_(a.lct) + (a.returnTo ? " at " + a.returnTo : "") + " · read from the email of " + adr); return; }
+      why = "An email gives an LCT: " + when_(a.lct) + ".";
+    } else why = a.ok ? "The LCT comes from an address that is not in the settings of the line (" + adr + ")." : a.why + (att ? " The email has an attachment." : "");
+    Object.assign(f, { "CHECK": txt_(why, 200), "CHECK AT": new Date(), "REPLY": txt_(adr + ": " + words, 460) });
+    padvMailSet_(r.id, f); r.check = why; did = did || "CHECK";
+  });
+  return did;
+}
+/* One round, by the timer (every 30 minutes) or the button Check now: the answers first, then the requests, then the follow-ups of the day. */
+function padvMailRun_(source) {
+  var m = padvMail_(), t0 = Date.now(), n = { lct: 0, check: 0, sent: 0, follow: 0, err: 0 }, late = function() { return Date.now() - t0 > 150000; };
+  if (m.mode === "OFF") return "";
+  if (!padvMailbox_()) throw new Error("The mailbox is not known. Run allowPreadviceEmail in the editor.");
+  var now = Date.now(), my = m.mode === "TEST" ? "TEST" : "SENT", items = readOnce_(padvItems_), err = function(e, x) { n.err++; jobProblem_("padvMailRun_", new Error(x.containerNo + ": " + (e && e.message || e))); };
+  var open = items.filter(function(x) { return x.rec && x.rec.mail === my && x.rec.thread && (x.state === "REQUESTED" || x.state === "LCT" || x.state === "BOOKED"); });
+  // answers that came as a new email instead of a reply: from the addresses of the lines, with the container number in it
+  var loose = {}, from = {};
+  open.forEach(function(x) { if (x.state === "REQUESTED") (my === "TEST" ? [m.test] : padvEmails_(x.rule ? x.rule.to : "")).forEach(function(a) { from[a] = 1; }); });
+  if (Object.keys(from).length) try {
+    var known = {}; open.forEach(function(x) { known[x.rec.thread] = 1; });
+    GmailApp.search("in:anywhere newer_than:4d from:(" + Object.keys(from).join(" OR ") + ")", 0, 40).forEach(function(th) {
+      if (known[th.getId()] || late()) return;
+      th.getMessages().forEach(function(g) {
+        var k = normKey_(g.getSubject() + " " + padvUnquote_(g.getPlainBody()));
+        open.forEach(function(x) { if (x.state === "REQUESTED" && k.indexOf(x.containerNo) > -1 && g.getDate().getTime() > ms_(x.rec.reqAt)) (loose[x.containerNo] = loose[x.containerNo] || []).push(g); });
+      });
+    });
+  } catch (e) { n.err++; jobProblem_("padvMailRun_", e); }
+  open.forEach(function(x) {
+    if (late()) return;
+    try {
+      var th = GmailApp.getThreadById(x.rec.thread), did = padvMailTake_(x, (th ? th.getMessages() : []).concat(loose[x.containerNo] || []), m);
+      if (did === "LCT") n.lct++; else if (did) n.check++;
+    } catch (e) { err(e, x); }
+  });
+  items.forEach(function(x) {
+    if (late() || n.sent >= 20 || mailQuota_() === 0 || x.state !== "READY" || padvMailWait_(x, m, false)) return;
+    try { if (padvMailRequest_(x, m, "Email")) n.sent++; } catch (e) { err(e, x); }
+  });
+  if (Number(fmt_(new Date(now), "HH")) >= PREADV_MAIL_HOUR) open.forEach(function(x) {
+    var r = x.rec;
+    if (late() || mailQuota_() === 0 || x.state !== "REQUESTED" || r.lctAt || r.check || padvLast_(r) >= fmt_(new Date(now), "yyyy-MM-dd")) return;
+    if (r.follow.length >= PREADV_MAIL_MAX) { padvMailSet_(r.id, { "CHECK": "No answer after " + r.follow.length + " follow-ups. Call the line.", "CHECK AT": new Date() }); n.check++; return; }
+    try { if (padvMailFollow_(x)) n.follow++; } catch (e) { err(e, x); }
+  });
+  var said = [[n.sent, "requested"], [n.follow, "followed up"], [n.lct, "LCT read"], [n.check, "to check"], [n.err, "failed"]].filter(function(p) { return p[0]; }).map(function(p) { return p[0] + " " + p[1]; }).join(", ") || "nothing new";
+  propSet_("PREADV_MAIL_RAN", String(Date.now())); propSet_("PREADV_MAIL_SAID", said);
+  if (said !== "nothing new") liveBump_("o");
+  return "Pre-advice emails: " + said + ".";
+}
+// The test requests are forgotten when the test ends: no line was asked
+function padvMailEndTest_(from) {
+  return withLock_(function() {
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12"), n = 0;
+    padvRecs_().forEach(function(r) {
+      if (r.mail !== "TEST" && !(r.mail === "SENDING" && ms_(r.reqAt) >= from)) return;
+      var f = {};
+      ["REQUESTED AT", "REQUESTED BY", "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "CHECK", "CHECK AT", "REPLY", "MAIL THREAD", "MAIL SEEN", "MAIL STATE"].forEach(function(h) { f[h] = ""; });
+      padvSet_(sh, r.row, f); n++;
+    });
+    return n;
+  });
+}
+/* p.do: "set" { mode, test, cc } (Admin) · "run" (Check now) · "send" { no } (Email the request, by hand) */
+function boardPreadvMail(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), m = padvMail_(), what = clean_(p.do);
+  if (!PREADV_MAIL) throw new Error("The automatic emails are turned off (PREADV_MAIL in Code.gs).");
+  if (what === "set") {
+    if (ctx.perms.indexOf("users") < 0) throw new Error("Only an Admin turns the automatic emails on or off.");
+    var mode = ["OFF", "TEST", "ON"].indexOf(p.mode) > -1 ? p.mode : "", test = padvEmails_(p.test)[0] || "", cc = padvEmails_(p.cc), me = padvMailbox_(), n = 0;
+    if (!mode) throw new Error("Choose Off, Test or On.");
+    if (mode === "TEST" && !test) throw new Error("Type the email address that gets the test emails.");
+    if (test && test === me) throw new Error("Use another address for the test: " + me + " is the one that sends.");
+    if (mode !== "OFF") try { GmailApp.getAliases(); } catch (e) { throw new Error("The portal has no permission for Gmail yet. Run allowPreadviceEmail in the Apps Script editor and allow it, then try again."); }
+    if (m.mode === "TEST" && mode !== "TEST") n = padvMailEndTest_(m.at);
+    propSet_(PADV_MAIL_PROP, JSON.stringify({ mode: mode, test: test, cc: cc.join(", "), since: m.mode === "OFF" || !m.since ? Date.now() : m.since, by: ctx.name, at: Date.now() }));
+    logBoard_(ctx.name, "PRE-ADVICE EMAILS " + mode, (mode === "TEST" ? "to " + test : "") + (cc.length ? " copy to " + cc.join(", ") : "")); liveBump_("o");
+    return { ok: true, message: (mode === "OFF" ? "The automatic emails are off." : mode === "TEST" ? "Test: every email goes to " + test + ", none to a shipping line." : "The automatic emails are on.") + (n ? " " + n + " test request" + (n === 1 ? " was" : "s were") + " taken off." : "") };
+  }
+  if (m.mode === "OFF") throw new Error("The automatic emails are off.");
+  if (what === "run") return { ok: true, message: padvMailRun_("NOW") };
+  if (what === "send") {
+    var x = readOnce_(function() { return padvFind_(p.no); }), why = padvMailWait_(x, m, true);
+    if (why) throw new Error(why);
+    var said = padvMailRequest_(x, m, ctx.name); liveBump_("o");
+    return { ok: true, message: said || x.containerNo + " was already requested." };
+  }
+  throw new Error("Unknown step.");
+}
+/* The photos of an empty, kept on its row: they go with the email, and Cowork takes them for the website of the line.
+   p = { no, photo: dataURL } adds one, { no, del: link } takes one off. */
+function boardPreadvPhoto(token, p) {
+  p = p || {};
+  var ctx = padvNeed_(token, "act"), no = normKey_(p.no), x = readOnce_(function() { return padvFind_(no); }), url = "", list = [];
+  if (x.state === "OFF" || x.state === "RETURNED") throw new Error(no + " is finished.");
+  if (!p.del) {
+    if (!/^data:image\/(jpeg|png);base64,/.test(String(p.photo || ""))) throw new Error("Choose a photo.");
+    if (((x.rec && x.rec.photos) || []).length >= PREADV_PHOTOS_MAX) throw new Error("Up to " + PREADV_PHOTOS_MAX + " photos.");
+    url = saveImage_({ data: p.photo }, "PREADVICE_" + no + "_" + (((x.rec && x.rec.photos) || []).length + 1), true);
+  }
+  withLock_(function() {
+    x = padvFind_(no);
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12");
+    list = ((x.rec && x.rec.photos) || []).filter(function(u) { return u !== p.del; });
+    if (url) list.push(url);
+    padvSet_(sh, padvRow_(sh, x), { "PHOTO LINKS": list.join("\n") });
+  });
+  logBoard_(ctx.name, url ? "PRE-ADVICE PHOTO ADDED" : "PRE-ADVICE PHOTO REMOVED", no + " · " + list.length);
+  return { ok: true, photos: list, message: list.length + " photo" + (list.length === 1 ? "" : "s") + " of " + no };
+}
+
 // A cell that holds a set amount → the amount; an empty cell, or one from a tab of the version before → "" (not set)
 function setMoney_(v) { if (v === "" || v === null || v === undefined) return ""; var n = num_(v); return n === "" || !(n >= 0) ? "" : r2_(n); }
 function shipBudgetOn_() { return SHIP_BUDGET_ON && SHIPMENTS_ON; }
@@ -15427,15 +16842,16 @@ function checkStorageDates_() {
   });
   return fresh.length + " new warning(s), " + due.length + " storage or demurrage day(s) near.";
 }
-// A row of ALERTS that is a no-update alert (the tab also keeps the storage and demurrage warnings)
-function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE)$/.test(clean_(v[1])); }
+// A row of ALERTS that is a no-update alert (the tab also keeps the storage, demurrage and LCT warnings and the reminders of Fleet upkeep)
+function idleAlert_(v) { return !/^(STORAGE|DEMURRAGE|LCT|PAPERS|PMS)$/.test(clean_(v[1])); }
 // The headings of the sheet, read without their spaces, dots and line breaks: "Con. Size" → CONSIZE
 // Update 90, the OCL sheet: Gateout is its Out, Client its Broker. Its headings stand over several rows (merged cells): a column whose cell in the
 // heading row is empty takes the nearest words above it ("Booking Date", "Gateout", "Trucking", "Consignee").
 var INC_COLS = { no: /^CONTAINER(NO|NUMBER)?$/, out: /^(GATE)?OUT$/, storage: /^STORAGE(VALIDITY)?$/, demurrage: /^DEMURRAGE$/, remarks: /^(GATEPASS)?REMARKS$/, port: /^PORT$/, broker: /^(BROKER|CLIENT)$/,
   trucking: /^TRUCKING$/, consignee: /^CONSIGNEE$/, bookDate: /^BOOKINGDATE$/, bookTime: /^BOOKINGTIME$/, storageTime: /^STORAGETIME$/, driver: /^DRIVER(NAME)?$/,
   size: /^(CON|CONT|CONTAINER)?SIZE$/, item: /^(ITEM(DESCRIPTION)?|DESCRIPTION)$/, weight: /^(WT|WEIGHT)$/, line: /^(SHIPPING)?LINE$/, bl: /^(BL|BLNO|BLNUMBER|BILLOFLADING)$/, yard: /^YARD(DATE)?$/, over: /^OVERSTAY(ING)?(DATE)?$/,
-  gatepass: /^GATEPASS(DATE|RELEASED)?$/ };      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
+  gatepass: /^GATEPASS(DATE|RELEASED)?$/,
+  preadvise: /^PREADVI[CS]E(D|DATE)?$/ };      // update 100: "Pre-advise", "Preadvise", "Pre-advice", "Pre-advised"      // update 92: the day of the gate pass ("Gatepass" in OCL's sheet; not "Gatepass Remarks")
 // → { head (its row), col, own, width, rows: [{ row, containerNo, out, hidden, off, yard, storage, demurrage, remarks, port, portText, broker, size, item, weight, line, bl, own }],
 //     skipped, hidden: [the rows that are hidden and would wait otherwise] }
 // off: why a row is not a container that waits at the port: OUT (it has its Out date) or HIDDEN (somebody hid the row); "" = it waits.
@@ -15484,7 +16900,7 @@ function incomingRead_(book, plain, opt) {
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
       trucking: txt_(up_(cell(i, col.trucking)), 30), consignee: txt_(cell(i, col.consignee), 120), booking: incomingBooking_(day(i, col.bookDate), cell(i, col.bookTime)),
-      gatepass: shipGate_(day(i, col.gatepass)) };
+      gatepass: shipGate_(day(i, col.gatepass)), preadvise: shipGate_(day(i, col.preadvise)) };
     g.other = col.trucking > -1 && trucks.length > 0 && trucks.indexOf(normKey_(g.trucking)) < 0;      // trucked by somebody else (or nobody yet)
     if (opt.keep) { g.vals = vals[i]; g.shown = shown[i]; }
     g.hidden = !g.out && !g.other && isHidden(rn);
@@ -15642,6 +17058,7 @@ function incomingSync_(who, force) {
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
+          if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
           if (Object.keys(f).length) { shipSet_(sh, s.row, f); chg++; }
           s.source = "INCOMING"; out.kept++;
@@ -15655,12 +17072,17 @@ function incomingSync_(who, force) {
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = up_(INCOMING_CLIENT);      // update 90: the OCL sheet's consignee, and OCL as the client
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
+        if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
         fresh.push(row);
       });
       if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
       out.added = fresh.length;
       // a container that waited and is no longer in the sheet, has its Out date now, or whose row was hidden there, moved without the portal
-      all.forEach(function(s) { if (s.source === "INCOMING" && s.state === "AVAILABLE" && !waiting[s.containerNo]) { shipSet_(sh, s.row, { "STATUS": "GONE" }); out.gone++; } });
+      all.forEach(function(s) { if (s.source === "INCOMING" && s.state === "AVAILABLE" && !waiting[s.containerNo]) {
+        var gf = { "STATUS": "GONE" }, gr = data.rows.filter(function(g) { return g.containerNo === s.containerNo && g.out instanceof Date; }).pop();
+        if (PREADV_ON && gr && !s.outAt) gf["OUT AT"] = gr.out;      // update 101: its gate out, for the Pre-adviser tab
+        shipSet_(sh, s.row, gf); out.gone++;
+      } });
     }, true);
     if (out.added || out.gone || chg) liveBump_("o");      // only a reading that changed the list makes the open boards read it again
     try { out.wrote = incomingPush_(book, data); } catch (e) { out.writeError = String(e && e.message || e).slice(0, 200); }
@@ -15822,7 +17244,8 @@ function boardShipments() { var a = arguments; return readOnce_(function() { ret
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
   var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
-  if (!canD && !canB) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
+  var canK = ctx0.perms.indexOf("book") > -1;      // update 100: a booker
+  if (!canD && !canB && !canK) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   var inc = incomingSync_("", false);      // the Incoming sheet is read first (at most every few minutes)
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
@@ -15839,6 +17262,7 @@ function boardShipmentsRo_(token) {
       lct: when_(s.lct), lctMs: ms(s.lct), late: ms(s.lct) > 0 && ms(s.lct) < now, state: state,
       source: s.source, port: portOf_(s.port) || s.port, storage: day_(s.storage), storageMs: ms(s.storage), storageLate: dayPassed_(s.storage), demurrage: day_(s.demurrage), demurrageLate: dayPassed_(s.demurrage), storageDays: dueDays_(s.storage), demurrageDays: dueDays_(s.demurrage),
       remarks: s.remarks, broker: s.broker, item: s.item, weight: s.weight, bl: s.bl, overstay: day_(s.over), outAt: day_(s.outAt), yardAt: day_(s.yardAt), gatepass: gateDay_(s.gatepass),
+      preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
@@ -15889,6 +17313,7 @@ function boardShipmentsRo_(token) {
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
+    preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), yard: yardStamp_(), brokers: bsBoard_(),
@@ -15920,6 +17345,8 @@ function boardShipmentsUpload(token, p) {
     all.forEach(function(s) { var st = shipState_(s, dmap); s.state = st; if (st === "AVAILABLE" || st === "ASSIGNED" || st === "RUNNING") open[s.containerNo] = s; });
     var stamp = "SH-" + fmt_(now, "yyMMdd-HHmmss") + "-", fresh = [], ids = {}, seq = 0;
     all.forEach(function(s) { ids[s.id] = true; });
+    var retBook = {};      // update 101: a return booked on the Pre-adviser tab before this report came
+    if (PREADV_ON && SHIP_BOOKING_EDIT) padvRecs_().forEach(function(r) { if (!r.closedAt && r.bookAt && r.bookAt.getTime() > now.getTime() - 86400000) retBook[r.containerNo] = r; });
     var nextId = function() { var id; do { id = stamp + ("00" + (++seq)).slice(-3); } while (ids[id]); ids[id] = true; return id; };      // two uploads in the same second never share an id
     good.forEach(function(g) {
       var s = open[g.containerNo];
@@ -15943,6 +17370,7 @@ function boardShipmentsUpload(token, p) {
       row[SHC["ADDED AT"]] = now; row[SHC["SHIPMENT ID"]] = nextId(); row[SHC["KIND"]] = g.kind; row[SHC["CONTAINER NO."]] = g.containerNo;
       row[SHC["SIZE"]] = g.size; row[SHC["SHIPPING LINE"]] = g.line; row[SHC["DESTINATION"]] = g.dest; row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = g.client;
       row[SHC["LCT"]] = g.lct; row[SHC["REPORT OF"]] = reportOf; row[SHC["STATUS"]] = "AVAILABLE"; row[SHC["ADDED BY"]] = who; row[SHC["FILE"]] = file; row[SHC["UPDATED AT"]] = now;
+      if (g.kind === "EMPTY" && retBook[g.containerNo]) { row[SHC["BOOKING AT"]] = retBook[g.containerNo].bookAt; row[SHC["BOOKING BY"]] = retBook[g.containerNo].bookBy; row[SHC["BOOKING SET AT"]] = retBook[g.containerNo].bookSetAt; }
       fresh.push(row);
     });
     if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
@@ -18426,7 +19854,12 @@ function mlMaster_() {
 var MLIST_CLIENT_VIEW = true;
 var MLADDR_NAME = "Client Addresses";
 var MLADDR_K = "client-addresses";
-var MLADDR_HEADERS = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "SOURCE", "CHANGED AT", "CHANGED BY"];
+var MLADDR_BASE = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "SOURCE", "CHANGED AT", "CHANGED BY"];
+// December 21 (MANU: "additional addresses include all expenses and distance from port", "no expenses and distance on client profile"): each address
+// has its own distance from the port and its expenses; the client's profile no longer shows them (MLADDR_MONEY_ON = false → as before)
+var MLADDR_MONEY_ON = true;
+var MLADDR_MONEY = ["POD KM", "WH CASH", "DRIVER RATE", "BASIC RATE", "VARIABLE RATE", "FUEL SURCHARGE", "RATE", "RATE NOTE"];
+var MLADDR_HEADERS = MLADDR_BASE.concat(MLADDR_MONEY);
 var MLADDR_MAX = 50;                        // addresses of one client
 
 function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
@@ -18440,6 +19873,9 @@ function mlAddrSheet_() {
     sh.getRange(1, 1, 1, MLADDR_HEADERS.length).setValues([MLADDR_HEADERS]);
     sh.setFrozenRows(1);
     mlistWarnTab_(sh);
+  } else if (sh.getLastColumn() < MLADDR_HEADERS.length) {      // a tab made before December 21: the columns of the expenses are added at the end
+    if (sh.getMaxColumns() < MLADDR_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), MLADDR_HEADERS.length - sh.getMaxColumns());
+    sh.getRange(1, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([MLADDR_MONEY]);
   }
   var m = mlistMeta_();
   if (m.tabs.length && !m.tabs.some(function(t) { return t.k === MLADDR_K; })) { m.tabs.push({ k: MLADDR_K, name: MLADDR_NAME, sheet: name, src: "", own: true }); mlistMetaSave_(m); }
@@ -18447,7 +19883,7 @@ function mlAddrSheet_() {
     try {
       var cl = mlClientRows_(), now = new Date(), rows = whRows_().filter(function(w) { return w.status === "ACTIVE"; }).map(function(w) {
         var c = mlClientFor_(cl, w.client);
-        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"];
+        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"].concat(MLADDR_MONEY.map(function() { return ""; }));
       });
       if (rows.length) sh.getRange(2, 1, rows.length, MLADDR_HEADERS.length).setValues(rows);
     } catch (e) {}
@@ -18457,10 +19893,14 @@ function mlAddrSheet_() {
 function mlAddrRows_() {
   var sh = db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, MLADDR_HEADERS.length).getDisplayValues().forEach(function(v, i) {
+  var nc = Math.min(MLADDR_HEADERS.length, Math.max(MLADDR_BASE.length, sh.getLastColumn()));
+  sh.getRange(2, 1, sh.getLastRow() - 1, nc).getDisplayValues().forEach(function(v, i) {
     var id = clean_(v[0]); if (!id) return;
+    while (v.length < MLADDR_HEADERS.length) v.push("");
+    var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
-      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]) });
+      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
+      pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]) });
   });
   return out;
 }
@@ -18495,7 +19935,9 @@ function mlClientFor_(rows, who, emails) {
   if (!es.length && k) { try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) es.push(u.email); }); } catch (e) {} }
   return es.length ? rows.filter(function(c) { return (c.emails || []).some(function(e) { return es.indexOf(e) > -1; }); })[0] || null : null;
 }
-function mlAddrPub_(a) { return { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by }; }
+function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by };
+  if (MLADDR_MONEY_ON) { o.pod = a.pod; o.whCash = a.whCash; o.driver = a.driver; o.basic = a.basic; o.variable = a.variable; o.fuel = a.fuel; o.rate = a.rate; o.rateNote = a.rateNote; }
+  return o; }
 // MANU 2026-12-20 "on client details add email addresses": a column Email Addresses at the end of the Client tab (several, one per line or
 // separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
 function mlClientEmailCol_() {
@@ -18533,6 +19975,7 @@ function mlClientView_(c) {
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
   var addrs = [], unlinked = [];
+  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
   try {
     var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, ash = null;
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
@@ -18548,7 +19991,7 @@ function mlClientView_(c) {
   try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
   return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
-    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()) };
+    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
 }
 // The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
 function boardMlAddrSave(token, a) {
@@ -18558,6 +20001,7 @@ function boardMlAddrSave(token, a) {
   var client = txt_(a.client, 120), code = up_(a.code).slice(0, 40), broker = up_(a.broker).slice(0, 40), id = clean_(a.id);
   if (!client) throw new Error("Open a client first.");
   var o = whClean_({ id: id, name: clean_(a.name) || "Address", address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes });
+  var money = MLADDR_MONEY_ON ? mlAddrMoney_(a) : null;
   var msg = withLock_(function() {
     var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
     var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
@@ -18565,10 +20009,11 @@ function boardMlAddrSave(token, a) {
       var hit = list.filter(function(x) { return x.id === id; })[0];
       if (!hit) throw new Error("This address was not found. Refresh.");
       sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
+      if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]);
     } else {
       if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
       id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name]);
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
     mlAddrToShipper_(id, client, o, false, c.name);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
@@ -18612,12 +20057,146 @@ function mlAddrFromShipper_(who, w, removed, email) {
     else {
       var cl = mlClientFor_(mlClientRows_(), who, email ? [email] : null);
       var row = [w.id, cl ? cl.code : hit ? hit.code : "", cl ? cl.name : hit ? hit.client : up_(who), cl ? cl.broker : hit ? hit.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", hit ? hit.source : "2C Shipper", now, by];
-      if (hit) sh.getRange(hit.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+      // December 21: a new address (or one moved elsewhere) gets its distance from the port and its rate, worked out as the 2C Truck Rate Calculator does (internal only)
+      var money = null;
+      if (MLADDR_MONEY_ON && (!hit || clientKey_(hit.address) !== clientKey_(w.address))) {
+        try { var q = mlAddrRate_({ address: w.address, city: w.city, client: row[2], broker: row[3] }); money = mlAddrMoney_({ pod: q.pod, whCash: hit ? hit.whCash : "", driver: q.driver, basic: q.basic, variable: q.variable }, q); }
+        catch (e) { money = [hit ? hit.pod : "", hit ? hit.whCash : "", hit ? hit.driver : "", hit ? hit.basic : "", hit ? hit.variable : "", "", "", "Not worked out: " + String(e && e.message || e).slice(0, 150)]; }
+      }
+      if (hit) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]); }
+      else sh.appendRow(row.concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
     mlistChanged_();
   } catch (e) {}
 }
 
+
+/* ---- December 21: the expenses and the distance from the port of each address, worked out as the 2C Truck Rate Calculator does ----
+   MANU: "client profile doesnt include the address", "additional addresses include all expenses and distance from port", "no expenses and
+   distance on client profile", and before: "use <the 2C Truck Rate Calculator> logic for the rate computation", "no need to inform client on the
+   rate, only internal". Each address of "ML - Client Addresses" has POD KM, WH CASH, DRIVER RATE, BASIC RATE, VARIABLE RATE (per km past the
+   covered km), FUEL SURCHARGE, RATE and RATE NOTE. "Work out" on the board (and every address a client adds on 2C Shipper) takes them from the
+   calculator's own sheets (the RATE CALCULATOR spreadsheet, CALC_SHEET_ID): the distance by Google Maps from Manila Port (one way, whole km;
+   typed by hand it wins), the km bracket of its tab Masterlist (variable rate per km, km per liter), the Driver Rate Matrix, the base rate of
+   the broker in its tab Brokers (else standard_base_rate of Settings), the diesel price of this week (Weekly Diesel Price), and Settings
+   covered_km, fuel_benchmark, distance_multiplier. Rate = base + (km − covered) × variable + fuel surcharge, as the calculator's rate card.
+   The calculator's fixed truck routes (waypoints) are not followed: the distance is Google Maps' own driving route, so it can differ by a few km.
+   Shown on the board only (accounts of the Masterlist); 2C Shipper and the client emails never show it. */
+var CALC_ORIGIN = "Manila Port, Manila, Philippines";
+var mlCalcMemo_ = null;
+// The client tab's columns that now belong to each address (hidden on the profile): Delivery Address, WH Cash, the rates, POD (1-based)
+function mlClientMoneyCols_(all, top) {
+  var out = [];
+  (all[top - 1] || []).forEach(function(h, j) { var t = ""; for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) { t = up_(all[r][j]); break; }
+    if (/^DELIVERY ADDRESS$|^WH CASH|^DRIVER RATE|^BASIC RATE|^VARIABLE RATE|^POD$/.test(t)) out.push(j + 1); });
+  return out;
+}
+// The money of an address as the 8 cells of the tab; q = what was worked out (fuel surcharge, rate, note), else the rate is worked out from the cells
+function mlAddrMoney_(a, q) {
+  var n = function(v) { var t = String(v == null ? "" : v).replace(/[₱,\s]|PHP|km/gi, ""); if (t === "") return ""; var x = Number(t); if (!isFinite(x) || x < 0) throw new Error("Type the amounts as numbers (for example 1500)."); return Math.round(x * 100) / 100; };
+  var pod = n(a.pod), wh = n(a.whCash), drv = n(a.driver), base = n(a.basic), vr = n(a.variable), fuel = "", rate = "", note = "";
+  if (q) { fuel = q.fuel; rate = q.rate; note = q.note; }
+  else if (pod !== "" && base !== "") {
+    var card = null; try { card = mlCalc_().card; } catch (e) {}
+    var cov = card ? card.coveredKm : 15, ex = Math.max(0, pod - cov), f = 0;
+    try { var C = mlCalc_(), br = mlCalcBracket_(C, Math.round(pod)); f = ex * C.card.distanceMultiplier / br.kmPerLiter * Math.max(0, C.diesel.price - C.card.fuelBenchmark); note = "Diesel ₱" + C.diesel.price + " (" + C.diesel.date + ")"; }
+    catch (e) { note = "Fuel surcharge not worked out: " + String(e && e.message || e).slice(0, 120); }
+    fuel = Math.round(f * 100) / 100; rate = Math.round((base + ex * (vr || 0) + f) * 100) / 100;
+    note = a.rateNote ? txt_(a.rateNote, 200) : (note ? note + " · " : "") + "amounts typed on the board";
+  }
+  return [pod, wh, drv, base, vr, fuel, rate, txt_(note, 200)];
+}
+// The calculator's sheets that the rate needs (read once per request)
+function mlCalc_() {
+  if (mlCalcMemo_) return mlCalcMemo_;
+  var id = calcId_(); if (!id) throw new Error("The 2C calculator is not linked (CALC_SHEET_ID).");
+  var book = SpreadsheetApp.openById(id), num = function(v) { var t = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : null; };
+  var tab = function(name) { var sh = book.getSheetByName(name); return sh && sh.getLastRow() > 1 ? sh.getRange(1, 1, sh.getLastRow(), Math.min(12, Math.max(1, sh.getLastColumn()))).getValues() : []; };
+  var set = {}; tab("Settings").slice(1).forEach(function(r) { if (clean_(r[0])) set[clean_(r[0])] = r[1]; });
+  var sn = function(k, d) { var x = num(set[k]); return x == null || clean_(set[k]) === "" ? d : x; };
+  var card = { baseRate: sn("standard_base_rate", 18000), coveredKm: sn("covered_km", 15), fuelBenchmark: sn("fuel_benchmark", 60), distanceMultiplier: sn("distance_multiplier", 2) };
+  var ml = tab("Masterlist").slice(1).map(function(r) { return { min: num(r[0]), max: num(r[1]), variablePerKm: num(r[2]), kmPerLiter: num(r[3]) }; }).filter(function(b) { return b.min != null; }).sort(function(x, y) { return x.min - y.min; });
+  var drv = tab("Driver Rate Matrix").slice(1).map(function(r) { return { min: num(r[0]), max: num(r[1]), rate: num(r[3]) }; }).filter(function(b) { return b.min != null; });
+  var today = fmt_(new Date(), "yyyy-MM-dd"), diesel = null;
+  tab("Weekly Diesel Price").slice(1).forEach(function(r, i) { var d = r[0] instanceof Date ? fmt_(r[0], "yyyy-MM-dd") : "", p = num(r[1]); if (!d || !(p > 0)) return;
+    if (d <= today && (!diesel || d > diesel.date || (d === diesel.date && i > diesel.i))) diesel = { date: d, price: p, i: i }; });
+  if (!diesel) throw new Error("The 2C calculator has no diesel price for this week (tab Weekly Diesel Price).");
+  var brokers = []; tab("Brokers").slice(1).forEach(function(r) { if (clean_(r[0])) brokers.push({ id: clean_(r[0]), name: clean_(r[1]), base: num(r[4]) }); });
+  return (mlCalcMemo_ = { card: card, ml: ml, drv: drv, diesel: diesel, brokers: brokers });
+}
+function mlCalcBracket_(C, km) {
+  if (!C.ml.length) throw new Error("The calculator's Masterlist has no km brackets.");
+  var b = C.ml[0]; C.ml.forEach(function(x) { if (km >= x.min) b = x; });
+  if (b.variablePerKm == null || !(b.kmPerLiter > 0)) throw new Error("The " + b.min + " km bracket of the calculator's Masterlist has no variable rate or km per liter.");
+  return b;
+}
+// One way, whole km, from Manila Port by Google Maps (0 = no route)
+function mlPodKm_(address) {
+  var r = Maps.newDirectionFinder().setOrigin(CALC_ORIGIN).setDestination(address).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections();
+  var rt = r && r.routes && r.routes[0]; if (!rt) return 0;
+  var m = 0; (rt.legs || []).forEach(function(l) { m += Number(l.distance && l.distance.value) || 0; });
+  return Math.round(m / 1000);
+}
+// a = { address, city, client, broker (code), pod (typed km wins) } → { pod, driver, basic, variable, fuel, rate, note }
+function mlAddrRate_(a) {
+  var C = mlCalc_(), full = [clean_(a.address), clean_(a.city)].filter(Boolean).join(", "), typed = Number(String(a.pod || "").replace(/[^0-9.]/g, "")) || 0;
+  if (!typed && full.replace(/\s/g, "").length < 5) throw new Error("Type the address first.");
+  var km = typed ? Math.round(typed) : mlPodKm_(/philippines/i.test(full) ? full : full + ", Philippines");
+  if (!km) throw new Error("Google Maps found no route to this address. Type the distance (POD km) by hand.");
+  var br = mlCalcBracket_(C, km), dr = null;
+  C.drv.forEach(function(b) { if (!dr && km >= b.min && (b.max == null || km <= b.max)) dr = b; });
+  // the broker's base rate in the calculator: the brokerage with the name of the Masterlist broker, else the broker of the client in the calculator
+  var bname = ""; try { mlRead_("Broker").forEach(function(o) { if (!bname && up_(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])) === up_(a.broker)) bname = mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]); }); } catch (e) {}
+  var cc = null; try { cc = calcClient_(a.client); } catch (e) {}
+  var bk = C.brokers.filter(function(b) { return bname && clientKey_(b.name) === clientKey_(bname); })[0] || C.brokers.filter(function(b) { return cc && b.id === cc.brokerId; })[0] || null;
+  var base = bk && bk.base > 0 ? bk.base : C.card.baseRate, ex = Math.max(0, km - C.card.coveredKm), variable = ex * br.variablePerKm;
+  var fuel = ex * C.card.distanceMultiplier / br.kmPerLiter * Math.max(0, C.diesel.price - C.card.fuelBenchmark), r2 = function(x) { return Math.round(x * 100) / 100; };
+  var note = (typed ? km + " km typed" : km + " km by Google Maps from Manila Port") + " · " + (br.max ? br.min + "–" + br.max : br.min + "+") + " km bracket · diesel ₱" + C.diesel.price + " (" + C.diesel.date + ")" +
+    " · base " + (bk && bk.base > 0 ? "of " + bk.name : "standard") + (dr ? "" : " · no driver rate for " + km + " km in the Driver Rate Matrix");
+  return { pod: km, driver: dr && dr.rate != null ? dr.rate : "", basic: base, variable: br.variablePerKm, variableAmt: r2(variable), fuel: r2(fuel), rate: r2(base + variable + fuel), note: note, covered: C.card.coveredKm };
+}
+// The board: work out the rate of an address (not saved until Save address)
+function boardMlAddrRate(token, a) {
+  mlistCtx_(token, "edit");
+  if (!mlCvOn_() || !MLADDR_MONEY_ON) throw new Error("The expenses of addresses are turned off (MLADDR_MONEY_ON in Code.gs).");
+  a = a || {};
+  try { return mlAddrRate_({ address: txt_(a.address, 300), city: txt_(a.city, 80), client: txt_(a.client, 120), broker: up_(a.broker).slice(0, 40), pod: a.pod }); }
+  catch (e) { throw new Error(String(e && e.message || e).replace(/^Exception: /, "")); }
+}
+// Once: what the Client tab has in Delivery Address, WH Cash, the rates and POD goes onto the client's address (a new address from the Delivery
+// Address when the client has none; else its first address, in the cells still empty). The Client tab keeps its cells as they were.
+function mlAddrMoveOnce_() {
+  var m = mlistMeta_(); if (m.addrMoved || !m.tabs.length) return;
+  var k = mlCvClientK_(); if (!k) return;
+  withLock_(function() {
+    m = mlistMeta_(); if (m.addrMoved) return;
+    var sh = mlistEntry_(k).sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
+    var all = sh.getRange(1, 1, Math.max(last, top), nc).getDisplayValues(), col = mlClientCols_(all, top), head = [];
+    for (var j = 0; j < nc; j++) { var t = ""; for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) { t = up_(all[r][j]); break; } head.push(t); }
+    var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(head[j])) return j; return -1; };
+    var cW = at(/^WH CASH/), cD = at(/^DRIVER RATE/), cB = at(/^BASIC RATE/), cV = at(/^VARIABLE RATE/), cP = at(/^POD$/), cA = at(/^DELIVERY ADDRESS$/);
+    var ash = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), moved = 0;
+    all.slice(top).forEach(function(v) {
+      var name = col.name ? clean_(v[col.name - 1]) : ""; if (!name) return;
+      var g = function(c) { return c > -1 ? clean_(v[c]) : ""; }, code = col.code ? up_(v[col.code - 1]) : "", broker = col.broker ? up_(v[col.broker - 1]) : "", key = clientKey_(name);
+      var vals = { pod: g(cP), whCash: g(cW), driver: g(cD), basic: g(cB), variable: g(cV) }, any = Object.keys(vals).some(function(x) { return vals[x]; });
+      if (!any && !g(cA)) return;
+      var mine = list.filter(function(a) { return a.status === "ACTIVE" && ((code && a.code === code) || a.key === key); })[0], money;
+      try { money = mlAddrMoney_(vals); } catch (e) { money = ["", "", "", "", "", "", "", "Not a number in the Client tab: " + [vals.pod, vals.whCash, vals.driver, vals.basic, vals.variable].join(" / ")]; }
+      if (mine) {
+        if (!any) return;
+        var cur = [mine.pod, mine.whCash, mine.driver, mine.basic, mine.variable, mine.fuel, mine.rate, mine.rateNote];
+        ash.getRange(mine.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([cur.map(function(x, i) { return x === "" ? money[i] : x; })]); moved++;
+      } else if (g(cA).replace(/\s/g, "").length >= 5) {
+        var id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase(), o = { name: "Delivery address", address: txt_(g(cA), 300), city: "", contact: "", phone: "", notes: "" };
+        ash.appendRow([id, code, name, broker, o.name, o.address, "", "", "", "", "ACTIVE", "Client tab", now, "moved from the Client tab"].concat(money));
+        mlAddrToShipper_(id, name, o, false, "Masterlist");
+        moved++;
+      }
+    });
+    m.addrMoved = fmt_(now, "yyyy-MM-dd HH:mm") + " (" + moved + ")"; mlistMetaSave_(m);
+  }, true);
+}
 
 /* ---- December 20: the saved proposals of the 2C Truck Rate Calculator ----
    MANU: "saved proposal from <the 2C Truck Rate Calculator> should link here": the client details list the proposals saved in the calculator
@@ -18726,3 +20305,312 @@ function shipperPlaces(token) {
   try { var L = placesList_(); return { ok: true, provinces: L.provinces, groups: L.groups, cities: L.cities }; } catch (e) { return { ok: true, off: true, err: String(e && e.message || e) }; }
 }
 function shipperBarangays(token, cityCode) { shipperSes_(token); return placesBarangays_(cityCode); }
+
+
+/* =================================================================== */
+/* Update 98: the driver app's map of a place (as in DSBER)            */
+/* =================================================================== */
+// Called by the driver app when "🗺 Mapa" is tapped → { name, lat, lon, exact, found, note, embedUrl, navUrl } (lat/lon null when no point is known)
+function driverPlaceMap(token, name) {
+  needUser_(token);
+  var n = clean_(name).slice(0, 160);
+  if (!DRIVER_MAP || !n) return null;
+  return driverPlaceMap_(n);
+}
+function driverMapKey_(name) {
+  return "2c_dmap_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normKey_(name), Utilities.Charset.UTF_8));
+}
+// Run from the editor after editing map links in DESTINATIONS, so that drivers see them at once
+function clearDriverMapCache() {
+  editorOnly_();
+  var keys = Object.keys(loadPlaces_()).map(driverMapKey_);
+  if (keys.length) CacheService.getScriptCache().removeAll(keys);
+  return keys.length;
+}
+function driverPlaceMap_(name) {
+  var ck = driverMapKey_(name), cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
+  var places = {};
+  try { places = loadPlaces_(); } catch (e) {}
+  var p = places[normKey_(name)] || places[normKey_(short_(name))] || null, link = p ? mapLinkFull_(p.url) : "";
+  var ll = mapLinkLL_(link), exact = !!ll, q = "";
+  if (!ll) {
+    var pq = (link.match(/\/place\/([^\/@?]+)/) || link.match(/[?&](?:q|query|destination|daddr)=([^&]+)/i) || [])[1];
+    if (pq) { try { q = decodeURIComponent(pq.replace(/\+/g, " ")); } catch (e) { q = pq.replace(/\+/g, " "); } }
+    if (!q) q = trackPlaceQ_(name);
+    ll = geocodePlace_(q);
+  }
+  var at = ll ? ll.lat + "," + ll.lon : q;
+  var out = {
+    name: name, lat: ll ? ll.lat : null, lon: ll ? ll.lon : null, exact: exact, found: !!p, note: p ? p.note : "",
+    embedUrl: "https://maps.google.com/maps?q=" + encodeURIComponent(at) + "&z=" + (ll ? 16 : 14) + "&hl=fil&output=embed",
+    navUrl: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(at) + "&travelmode=driving"
+  };
+  try { if (cache) cache.put(ck, JSON.stringify(out), exact ? DRIVER_MAP_CACHE_HOURS * 3600 : 1800); } catch (e) {}      // a place without a pin is asked again after 30 minutes (a pin may be added)
+  return out;
+}
+// A short Google Maps link (maps.app.goo.gl, goo.gl/maps) followed to the full one; any other link as it is
+function mapLinkFull_(url) {
+  var cur = clean_(url);
+  if (!/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(cur)) return cur;
+  try {
+    for (var i = 0; i < 5; i++) {
+      var r = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true }), h = r.getAllHeaders(), loc = h.Location || h.location;
+      if (!loc) break;
+      cur = Array.isArray(loc) ? loc[0] : String(loc);
+      var c = cur.match(/consent\.google\.[^?]+\?.*?continue=([^&]+)/);
+      if (c) cur = decodeURIComponent(c[1]);
+      if (!/goo\.gl|g\.co\//i.test(cur)) break;
+    }
+  } catch (e) {}
+  return cur;
+}
+// The point in a Google Maps link: the pin of a place first, then q=/destination=, then the centre (@lat,lon); "lat, lon" typed alone works too
+function mapLinkLL_(url) {
+  var u = clean_(url), m;
+  try { u = decodeURIComponent(u); } catch (e) {}
+  m = u.match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/) || u.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) ||
+      u.match(/[?&](?:q|query|ll|destination|daddr|center)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/i) || u.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  var lat = Number(m[1]), lon = Number(m[2]);
+  return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat: lat, lon: lon } : null;
+}
+// Google is asked where a place is (the Maps service of Apps Script, no key), in the Philippines → { lat, lon } or null
+function geocodePlace_(q) {
+  if (!q || typeof Maps === "undefined") return null;
+  try {
+    var r = Maps.newGeocoder().setRegion("ph").setLanguage("en").geocode(q), g = r && r.results && r.results[0], l = g && g.geometry && g.geometry.location;
+    if (l && isFinite(l.lat) && isFinite(l.lng) && l.lat > 4 && l.lat < 22 && l.lng > 116 && l.lng < 127) return { lat: Number(l.lat), lon: Number(l.lng) };
+  } catch (e) {}
+  return null;
+}
+
+// Update 98: the driver's answer to "Saan kayo papunta?" when the truck left a place → a pop-up for dispatch on the office board (bell line LEAVE)
+function reportLeaving(token, p) {
+  var by = needUser_(token); p = p || {};
+  if (!LEAVE_ASK) return { ok: false, off: true };
+  var to = clean_(p.to).slice(0, 120), from = clean_(p.from).slice(0, 120), exp = clean_(p.expected).slice(0, 200);
+  if (!to) throw new Error("Saan kayo papunta?");
+  var plate = up_(p.plate).replace(/\s+/g, " ").slice(0, 20), other = !!p.other && !!exp;
+  logDriver_(by, plate, "LEAVE", "Left " + (from || "a place") + ": going to " + to + (other ? " · NOT the next place of the trip (" + exp + ")" : ""), clean_(p.tripId).slice(0, 60));
+  return { ok: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 104: the truck route of the 2C calculator in the driver's    */
+/* navigation, and a pop-up for dispatch when the truck leaves it.     */
+/* ------------------------------------------------------------------ */
+// The calculator's own rules, copied (they live in its Code, not in a tab). Change both when MMDA changes them.
+var TRUCK_EDSA_BOX = { south: 14.530, north: 14.662, west: 121.010, east: 121.065 };   // EDSA, Magallanes to North Ave: closed to trucks Mon-Sat
+var TRUCK_BAN_TEXT = "6–10 AM and 5–10 PM, Monday to Saturday (not Sundays or holidays)";
+var TRUCK_WINDOW_LIST = [      // roads closed to trucks in the ban hours: [name, words as the map names the road, [south, west, north, east]]
+  ["España Blvd / Quezon Ave", ["España", "Espana", "Quezon Ave"], [14.598, 120.983, 14.646, 121.036]],
+  ["C.M. Recto Ave", ["Recto"], [14.596, 120.963, 14.607, 120.993]],
+  ["President Quirino Ave", ["Quirino"], [14.565, 120.978, 14.585, 121.005]],
+  ["P. Burgos / Ayala Blvd / Legarda / Magsaysay Blvd / Aurora Blvd", ["Burgos", "Ayala Boulevard", "Ayala Blvd", "Legarda", "Magsaysay", "Aurora Boulevard", "Aurora Blvd"], [14.578, 120.974, 14.628, 121.060]],
+  ["E. Rodriguez Ave / Bonifacio Ave", ["Rodriguez", "Bonifacio Avenue"], [14.605, 121.000, 14.640, 121.105]],
+  ["South Superhighway / Nagtahan / A. Mendoza St", ["South Super", "Osmeña", "Osmena", "Nagtahan", "Mendoza"], [14.538, 120.990, 14.612, 121.022]],
+  ["Taft Ave and the bridges", ["Taft", "MacArthur Bridge", "Quezon Bridge", "Jones Bridge"], [14.530, 120.975, 14.598, 121.000]],
+  ["Bonifacio Drive / Roxas Blvd / NAIA Road", ["Bonifacio Drive", "Roxas", "NAIA Road"], [14.505, 120.965, 14.600, 121.010]],
+  ["Rizal Ave", ["Rizal Avenue"], [14.598, 120.978, 14.658, 120.990]],
+  ["Reina Regente / Abad Santos", ["Reina Regente", "Abad Santos"], [14.598, 120.972, 14.625, 120.985]]
+];
+var TRUCK_PROHIBITED_SEED = [["Skyway", ["Skyway"]], ["NAIA Expressway (NAIAX)", ["NAIA Expressway", "NAIAX", "NAIA Expy"]], ["Kennon Road", ["Kennon"]],
+  ["Olalia Road (Antipolo)", ["Olalia"]], ["Daang Pari (Antipolo)", ["Daang Pari"]], ["Ferry and RORO crossings", ["ferry", "RoRo"]]];
+var TRUCK_PORT_BOX = { south: 14.575, north: 14.630, west: 120.940, east: 120.978 };   // Manila port area: North Harbor, South Harbor, MICT (stop 0 of the calculator)
+
+// The calculator's route tabs → { dest: { city: { "prov|city": id }, prov: { prov: id } }, routes: { id: { name, stops, entry, exit, status } },
+// prohibited: [{ road, words }], ok, err }. Kept 10 minutes. Only route names, stops and road words leave the calculator.
+var truckBookMemo_ = null;
+function truckBook_() {
+  if (truckBookMemo_) return truckBookMemo_;
+  var id = calcId_(), out = { ok: false, dest: { city: {}, prov: {} }, routes: {}, prohibited: [], err: "" };
+  if (!id) { out.err = "off"; out.prohibited = truckProhibitedSeed_(); return (truckBookMemo_ = out); }
+  var cache = null, ck = "2c_truckbook_v1_" + id.slice(0, 16);
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return (truckBookMemo_ = JSON.parse(hit)); } catch (e) {}
+  try {
+    var book = SpreadsheetApp.openById(id), t = function(v) { return clean_(v).replace(/\s+/g, " "); };
+    var di = book.getSheetByName("Destination Index");
+    if (di && di.getLastRow() > 1) di.getRange(2, 1, di.getLastRow() - 1, 12).getDisplayValues().forEach(function(r) {
+      var prov = truckPlaceKey_(r[2]), city = truckPlaceKey_(r[4]), rid = up_(r[9]), cov = t(r[8]);
+      if (!prov || /not served/i.test(cov) || t(r[6])) return;      // barangay rows (islands) are not used for roads
+      if (!city) { if (rid) out.dest.prov[prov] = rid; return; }
+      out.dest.city[prov + "|" + city] = rid || "";
+    });
+    ["Northbound Routes", "Southbound Routes", "Non-Expressway Routes"].forEach(function(n) {
+      var sh = book.getSheetByName(n);
+      if (!sh || sh.getLastRow() < 2) return;
+      sh.getRange(2, 1, sh.getLastRow() - 1, 20).getDisplayValues().forEach(function(r) {
+        var rid = up_(r[0]);
+        if (!rid || /suspend/i.test(t(r[16]))) return;
+        var stopNum = function(v) { v = t(v).toUpperCase(); return v === "D" ? 999 : (v && isFinite(Number(v)) ? Number(v) : null); };
+        out.routes[rid] = { name: t(r[1]).slice(0, 120), stops: String(r[5] || "").split(">").map(t).filter(Boolean).slice(0, 12), entry: stopNum(r[6]), exit: stopNum(r[7]), status: t(r[16]) };
+      });
+    });
+    var ps = book.getSheetByName("Prohibited Roads");
+    if (ps && ps.getLastRow() > 1) ps.getRange(2, 1, ps.getLastRow() - 1, 3).getDisplayValues().forEach(function(r) {
+      if (!t(r[0]) || /inactive|allow/i.test(t(r[2]))) return;
+      var w = String(r[1] || "").split(",").map(t).filter(Boolean);
+      if (w.length) out.prohibited.push({ road: t(r[0]).slice(0, 120), words: w.slice(0, 8) });
+    });
+    if (!out.prohibited.length) out.prohibited = truckProhibitedSeed_();
+    out.ok = !!Object.keys(out.routes).length;
+    if (!out.ok) out.err = "The calculator has no routes in Northbound / Southbound / Non-Expressway Routes.";
+  } catch (e) { out.err = String(e && e.message || e); out.prohibited = truckProhibitedSeed_(); }
+  try { var js = JSON.stringify(out); if (cache && out.ok && js.length < 95000) cache.put(ck, js, 600); } catch (e) {}
+  return (truckBookMemo_ = out);
+}
+function truckProhibitedSeed_() { return TRUCK_PROHIBITED_SEED.map(function(p) { return { road: p[0], words: p[1] }; }); }
+// "City of Las Piñas", "Las Pinas City", "Metro Manila (NCR)" → "LASPINAS", "METROMANILA"
+function truckPlaceKey_(v) {
+  var s = clean_(v).toUpperCase().replace(/Ñ/g, "N").replace(/\(.*?\)/g, " ").replace(/^CITY OF /, "").replace(/ CITY$/, "").replace(/^MUNICIPALITY OF /, "");
+  return s.replace(/[^A-Z0-9]/g, "");
+}
+function truckInBox_(ll, b) {
+  if (!ll) return false;
+  return Array.isArray(b) ? ll.lat >= b[0] && ll.lat <= b[2] && ll.lon >= b[1] && ll.lon <= b[3] : ll.lat >= b.south && ll.lat <= b.north && ll.lon >= b.west && ll.lon <= b.east;
+}
+function truckIsPort_(name, ll) {
+  return /\b(MICT|ICTSI|SOUTH HARBOR|NORTH HARBOR|ATI|MNHPI|MANILA PORT|PORT AREA)\b/i.test(clean_(name)) || truckInBox_(ll, TRUCK_PORT_BOX);
+}
+// The calculator's route for the province and city of a point (Google is asked the address of the point) → { id, route } or null
+function truckRouteFor_(ll, book) {
+  if (!ll || typeof Maps === "undefined") return null;
+  var comps = [];
+  try { var r = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(ll.lat, ll.lon), g = r && r.results && r.results[0]; comps = (g && g.address_components) || []; } catch (e) { return null; }
+  var get = function(type) { for (var i = 0; i < comps.length; i++) if ((comps[i].types || []).indexOf(type) > -1) return comps[i].long_name; return ""; };
+  var city = truckPlaceKey_(get("locality") || get("administrative_area_level_3")), p2 = truckPlaceKey_(get("administrative_area_level_2")), p1 = truckPlaceKey_(get("administrative_area_level_1"));
+  var rid = "", provs = Object.keys(book.dest.prov);
+  var provOf = function(k) { if (!k) return ""; for (var i = 0; i < provs.length; i++) if (provs[i] === k || provs[i].indexOf(k) === 0 || k.indexOf(provs[i]) === 0) return provs[i]; return ""; };
+  var prov = provOf(p2) || provOf(p1);
+  if (city) {
+    if (prov && book.dest.city[prov + "|" + city] !== undefined) rid = book.dest.city[prov + "|" + city];
+    else Object.keys(book.dest.city).some(function(k) { if (k.split("|")[1] === city) { rid = book.dest.city[k]; prov = prov || k.split("|")[0]; return true; } return false; });
+  }
+  if (!rid && prov) rid = book.dest.prov[prov] || "";
+  var route = rid ? book.routes[rid] : null;
+  return route ? { id: rid, route: route } : null;
+}
+// The words of a Google step (its road names) and whether they break a rule → "" or the rule
+function truckStepRule_(text, ll, book) {
+  var t = " " + clean_(text).toUpperCase() + " ";
+  for (var i = 0; i < book.prohibited.length; i++) for (var j = 0; j < book.prohibited[i].words.length; j++) {
+    var w = clean_(book.prohibited[i].words[j]).toUpperCase();
+    if (w && t.indexOf(w) > -1) return book.prohibited[i].road;
+  }
+  if (/\bEDSA\b|EPIFANIO DE LOS SANTOS/.test(t) && truckInBox_(ll, TRUCK_EDSA_BOX)) return "EDSA (Magallanes to North Ave)";
+  return "";
+}
+// One Google route through the stops (strings or { lat, lon }), legs [a, b) toll-free when asked → { pts, steps, secs, m, broke: [rules] } or null
+function truckGoogle_(stops, avoidTolls, alts, book) {
+  var df = Maps.newDirectionFinder().setMode(Maps.DirectionFinder.Mode.DRIVING).setRegion("ph").setLanguage("en");
+  var put = function(fn, s) { if (typeof s === "string") df[fn](s); else df[fn](s.lat, s.lon); };
+  put("setOrigin", stops[0]); put("setDestination", stops[stops.length - 1]);
+  for (var i = 1; i < stops.length - 1; i++) put("addWaypoint", stops[i]);
+  if (avoidTolls) df.setAvoid(Maps.DirectionFinder.Avoid.TOLLS);
+  if (alts) df.setAlternatives(true);
+  var d = df.getDirections(), list = [];
+  ((d && d.routes) || []).forEach(function(rt) {
+    var out = { pts: [], steps: [], secs: 0, m: 0, broke: [] };
+    (rt.legs || []).forEach(function(leg) {
+      out.secs += leg.duration ? leg.duration.value : 0; out.m += leg.distance ? leg.distance.value : 0;
+      (leg.steps || []).forEach(function(st) {
+        var flat = st.polyline && st.polyline.points ? Maps.decodePolyline(st.polyline.points) : [];
+        for (var k = 0; k + 1 < flat.length; k += 2) out.pts.push([Math.round(flat[k] * 1e5) / 1e5, Math.round(flat[k + 1] * 1e5) / 1e5]);
+        var html = String(st.html_instructions || ""), sl = st.start_location ? { lat: st.start_location.lat, lon: st.start_location.lng } : null;
+        var el = st.end_location ? { lat: st.end_location.lat, lon: st.end_location.lng } : null;
+        var rule = truckStepRule_(html.replace(/<[^>]+>/g, " "), sl, book) || truckStepRule_(html.replace(/<[^>]+>/g, " "), el, book);
+        if (rule && out.broke.indexOf(rule) < 0) out.broke.push(rule);
+        if (sl) out.steps.push(truckStep_(st.maneuver, html, sl));
+      });
+    });
+    if (out.pts.length) list.push(out);
+  });
+  return list;
+}
+// A Google step in the shape the driver app already reads (OSRM's): { maneuver: { type, modifier, location: [lon, lat] }, name }
+function truckStep_(man, html, ll) {
+  man = clean_(man);
+  var bold = (String(html).match(/<b>(.*?)<\/b>/g) || []).map(function(b) { return b.replace(/<[^>]+>/g, "").trim(); })
+    .filter(function(b) { return b && !/^(north|south|east|west|northeast|northwest|southeast|southwest|left|right|straight)$/i.test(b); });
+  var md = (man.match(/(sharp|slight)-(left|right)/) || [])[0];
+  md = md ? md.replace("-", " ") : /left/.test(man) ? "left" : /right/.test(man) ? "right" : /uturn/.test(man) ? "uturn" : "straight";
+  var ty = /roundabout/.test(man) ? "roundabout" : /fork|keep|ramp/.test(man) ? "fork" : /merge/.test(man) ? "merge" : /turn|uturn/.test(man) ? "turn" : "new name";
+  return { maneuver: { type: ty, modifier: md, location: [ll.lon, ll.lat] }, name: (bold[bold.length - 1] || "").slice(0, 80) };
+}
+// For the driver app: the truck route from → to. p = { from: { name, lat, lon }, to: name }.
+// → { ok, source: "calc" | "google", routeId, routeName, pts, steps, secs, m, broke, rules }
+function driverTruckRoute(token, p) {
+  needUser_(token); p = p || {};
+  if (!DRIVER_MAP || !TRUCK_ROUTE_ON) return { ok: false, off: true };
+  return driverTruckRoute_(p);
+}
+function driverTruckRoute_(p) {
+  var book = truckBook_(), rules = { prohibited: book.prohibited, edsa: TRUCK_EDSA_BOX, windows: TRUCK_WINDOW_LIST, banText: TRUCK_BAN_TEXT };
+  var toName = clean_(p.to).slice(0, 120), to = toName ? driverPlaceMap_(toName) : null;
+  if (!to || to.lat == null) return { ok: false, err: "no pin", rules: rules };
+  var f = p.from || {}, fromName = clean_(f.name).slice(0, 120), from = null;
+  if (fromName) { var fm = driverPlaceMap_(fromName); if (fm && fm.lat != null) from = { lat: fm.lat, lon: fm.lon }; }
+  if (!from && isFinite(Number(f.lat)) && isFinite(Number(f.lon)) && f.lat !== null && f.lat !== "") from = { lat: Number(f.lat), lon: Number(f.lon) };
+  if (!from) return { ok: false, err: "no start", rules: rules };
+  var r3 = function(v) { return Math.round(v * 200) / 200; };
+  var ck = "2c_truckrt_v1_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, [r3(from.lat), r3(from.lon), to.lat, to.lon].join("|"), Utilities.Charset.UTF_8)), cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) { var o = JSON.parse(hit); o.rules = rules; return o; } } catch (e) {}
+  var toLL = { lat: to.lat, lon: to.lon }, out = null;
+  try {
+    var fromPort = truckIsPort_(fromName, from), toPort = truckIsPort_(toName, toLL), calc = null;
+    if (book.ok && fromPort !== toPort) calc = truckRouteFor_(fromPort ? toLL : from, book);
+    if (calc) {
+      var w = calc.route.stops.slice(), n = w.length, stops = [from].concat(fromPort ? w : w.slice().reverse()).concat([toLL]);
+      // leg i of the calculator goes from its stop i to stop i + 1 (stop 0 = the port); toll roads only between Entry and Exit
+      var tollOk = function(k) { var i = fromPort ? k : n - k; return calc.route.entry !== null && calc.route.exit !== null && i >= calc.route.entry && i < calc.route.exit; };
+      var parts = [], start = 0;
+      for (var k = 1; k <= stops.length - 1; k++) if (k === stops.length - 1 || tollOk(k) !== tollOk(start)) { parts.push([start, k, !tollOk(start)]); start = k; }
+      var all = { pts: [], steps: [], secs: 0, m: 0, broke: [] };
+      parts.forEach(function(pt) {
+        var g = truckGoogle_(stops.slice(pt[0], pt[1] + 1), pt[2], false, book)[0];
+        if (!g) throw new Error("Google could not follow route " + calc.id);
+        all.pts = all.pts.concat(g.pts); all.steps = all.steps.concat(g.steps); all.secs += g.secs; all.m += g.m;
+        g.broke.forEach(function(b) { if (all.broke.indexOf(b) < 0) all.broke.push(b); });
+      });
+      out = all; out.source = "calc"; out.routeId = calc.id; out.routeName = calc.route.name;
+    }
+    if (!out) {
+      var list = truckGoogle_([from, toLL], false, true, book), good = list.filter(function(r) { return !r.broke.length; });
+      if (!good.length) good = truckGoogle_([from, toLL], true, true, book).filter(function(r) { return !r.broke.length; });
+      out = good[0] || list[0] || null;
+      if (out) { out.source = "google"; out.routeId = ""; out.routeName = "Google route kept off the prohibited roads"; }
+    }
+  } catch (e) { out = null; }
+  if (!out) { try { if (cache) cache.put(ck, JSON.stringify({ ok: false, err: "no route" }), 600); } catch (e) {} return { ok: false, err: "no route", rules: rules }; }
+  var step = Math.max(1, Math.ceil(out.pts.length / 700));
+  out.pts = out.pts.filter(function(q, i) { return i % step === 0 || i === out.pts.length - 1; });
+  out.steps = out.steps.slice(0, 250).concat([{ maneuver: { type: "arrive", modifier: "", location: [toLL.lon, toLL.lat] }, name: "" }]);
+  out.ok = true; out.to = toName;
+  try { var js = JSON.stringify(out); if (cache && js.length < 95000) cache.put(ck, js, TRUCK_ROUTE_CACHE_HOURS * 3600); } catch (e) {}
+  out.rules = rules;
+  return out;
+}
+// The driver app says the truck left the truck route, or is on a road trucks may not use → a pop-up for dispatch (bell line ROUTE).
+// p = { plate, kind: "OFF" | "BANNED" | "BACK", to, road, meters, tripId }. The same truck and kind is told once per ROUTE_ALERT_REPEAT_MINUTES.
+function reportRouteAlert(token, p) {
+  var by = needUser_(token); p = p || {};
+  if (!TRUCK_ROUTE_ON) return { ok: false, off: true };
+  var kind = /^(OFF|BANNED|BACK)$/.test(up_(p.kind)) ? up_(p.kind) : "OFF", plate = up_(p.plate).replace(/\s+/g, " ").slice(0, 20);
+  var to = clean_(p.to).slice(0, 120), road = clean_(p.road).slice(0, 80), m = Math.max(0, Math.round(Number(p.meters) || 0));
+  var ck = "2c_rtalert_" + normKey_(plate || by) + "_" + kind, cache = null;
+  try { cache = CacheService.getScriptCache(); if (cache.get(ck)) return { ok: true, again: true }; } catch (e) {}
+  var what = kind === "BANNED" ? "ON A ROAD TRUCKS MAY NOT USE: " + (road || "prohibited road") + (to ? " · going to " + to : "")
+    : kind === "BACK" ? "Back on the truck route" + (to ? " to " + to : "")
+    : "OFF THE TRUCK ROUTE" + (m ? " (" + (m >= 1000 ? (m / 1000).toFixed(1) + " km" : m + " m") + " away)" : "") + (to ? " · going to " + to : "") + (road ? " · now on " + road : "");
+  logDriver_(by, plate, "ROUTE", what, clean_(p.tripId).slice(0, 60));
+  try { if (cache && kind !== "BACK") cache.put(ck, "1", ROUTE_ALERT_REPEAT_MINUTES * 60); } catch (e) {}
+  return { ok: true };
+}
+// Run from the editor after editing the calculator's route tabs, so that new trips use them at once
+function clearTruckRouteCache() {
+  editorOnly_();
+  var id = calcId_();
+  if (id) CacheService.getScriptCache().remove("2c_truckbook_v1_" + id.slice(0, 16));
+  return "Cleared. Routes already drawn for a leg are kept up to " + TRUCK_ROUTE_CACHE_HOURS + " hours.";
+}

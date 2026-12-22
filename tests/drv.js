@@ -609,6 +609,55 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok((await p.$eval('#curTrip .maplink', x=>x.href))==='https://maps.app.goo.gl/abc123', 'a place listed in the DESTINATIONS tab opens the office\'s own map link');
   await p.screenshot({path:'shots/d18-map-link.png'});
 
+  // ---- Update 98: the map of a place inside the app, as in DSBER (Google embed, live navigation, Google Maps directions)
+  { let embedAsked='', routeAsked='';
+    await p.route(/maps\.google\.com\/maps\?/, r => { embedAsked=r.request().url(); return r.fulfill({ contentType:'text/html', body:'<html><body style="margin:0;font:15px sans-serif;background:#e8f0e3;display:grid;place-items:center;height:100vh">Google map (stand-in for the embed)</body></html>' }); });
+    await p.route(/router\.project-osrm\.org/, r => { routeAsked=r.request().url(); return r.fulfill({ contentType:'application/json', body: JSON.stringify({ code:'Ok', routes:[{ distance:2600, duration:420,
+      geometry:{ type:'LineString', coordinates:[[120.97,14.59],[120.968,14.595],[120.963,14.598],[120.96,14.604],[120.958,14.6085]] },
+      legs:[{ steps:[ { name:'Recto Avenue', maneuver:{ type:'depart', location:[120.97,14.59] } }, { name:'Mel Lopez Boulevard', maneuver:{ type:'turn', modifier:'left', location:[120.968,14.595] } },
+                      { name:'Road 10', maneuver:{ type:'turn', modifier:'right', location:[120.96,14.604] } }, { name:'', maneuver:{ type:'arrive', location:[120.958,14.6085] } } ] }] }] }) }); });
+    await p.evaluate((n)=>{ const D=__DB.getSheetByName('DESTINATIONS'); D.rows=D.rows.filter(r=>r[0]!==n.toLowerCase()); D.rows.push([n,'https://www.google.com/maps/place/MICT/@14.6085,120.958,16z','Gate 1']); refreshMasterData(); CacheService.getScriptCache().remove(driverMapKey_(n)); DMAP={}; }, pickup);      // as clearDriverMapCache does
+    await p.evaluate(async ()=>{ app.init = await call('getInitialAppData', app.token); app.init.autoArrive.on=false; app.init.autoNav.on=false; renderStatus(); });      // the arrival by itself is checked in its own page at the end
+    ok(await p.evaluate(()=>app.init.driverMap===true), 'update 98: the app is told the map is on');
+    await p.click('#curTrip .maplink');
+    await p.waitForSelector('#dmFrame iframe', { timeout:5000 }); await p.waitForTimeout(500);
+    ok(/maps\.google\.com\/maps\?q=14\.6085%2C120\.958&z=16&hl=fil&output=embed/.test(embedAsked), 'a tap on "🗺 Mapa" opens the place on Google\'s map inside the app (the free embed, no key): ' + embedAsked.slice(0,80));
+    ok((await p.textContent('.dmap-dest b'))===pickup && (await p.textContent('#dmNote'))==='Gate 1' && !(await p.$('#dmGo')) && !(await p.isDisabled('#dmNav')),
+       'the sheet names the place with the office note, there is no Google Maps button, and "Simulan ang navigation" can be pressed');
+    await p.screenshot({path:'shots/d153-place-map.png'});
+    await p.click('#dmNav');
+    await p.waitForSelector('#navRoot'); await p.waitForFunction(()=>NAV && NAV.route && /min/.test(document.getElementById('navLeft').textContent), null, { timeout:8000 });
+    await p.waitForTimeout(600);
+    const hud = await p.evaluate(()=>({ left: $('navLeft').textContent, eta: $('navEta').textContent, turn: $('ntRoad').textContent, dist: $('ntDist').textContent, spd: $('navSpd').textContent, lines: document.querySelectorAll('#navMap path.leaflet-interactive').length, truck: !!document.querySelector('#navMap .nav-truck'), gm: !!document.getElementById('navGm') }));
+    ok(/^120\.97,14\.59;120\.958,14\.6085\?overview=full&geometries=geojson&steps=true$/.test(routeAsked.split('/driving/')[1] || ''), 'the road comes from the free OSRM router, from the truck\'s GPS to the place');
+    ok(/min$/.test(hud.left) && /km · darating mga /.test(hud.eta) && hud.turn==='Kumaliwa sa Mel Lopez Boulevard' && /m$/.test(hud.dist) && hud.spd==='0' && hud.lines>=2 && hud.truck && !hud.gm,
+       'full-screen navigation: time left, distance and arrival time, the next turn in Tagalog, the speed, the road and the truck on the map: ' + [hud.left, hud.eta, hud.dist + ' ' + hud.turn].join(' | '));
+    await p.screenshot({path:'shots/d154-navigation.png'});
+    await p.evaluate(()=>{ document.body.classList.add('nav-night'); }); await p.waitForTimeout(200);
+    await p.screenshot({path:'shots/d155-navigation-night.png'});
+    await p.evaluate(()=>{ document.body.classList.toggle('nav-night', navNight()); });
+    // the truck moves close to the place: the arrival card
+    await p.context().setGeolocation({ latitude:14.6080, longitude:120.9582 }); await p.waitForTimeout(300);
+    await p.evaluate(()=>navFix(NAV, { lat:14.6080, lon:120.9582, acc:8, spd:4, hd:300, at:Date.now() }));
+    ok(await p.isVisible('#navArrive') && (await p.textContent('#navSpd'))==='14', 'near the place the card "Nakarating na kayo!" shows (and the speed reads 14 km/h)');
+    await p.screenshot({path:'shots/d156-navigation-arrived.png'});
+    await p.click('#navArriveOk'); await p.waitForTimeout(300);
+    ok(!(await p.$('#navRoot')) && await p.evaluate(()=>!NAV && !document.body.classList.contains('nav-on')), 'closing it brings the app back');
+    await p.context().setGeolocation({ latitude:14.59, longitude:120.97 });
+    // the Mapa tab lists the places of the trip
+    await p.click('.tabs button[data-go="map"]'); await p.waitForTimeout(600);
+    ok(await p.isVisible('#dmapTripCard') && (await p.$$('#dmapTrip button')).length>=2, 'the Mapa tab lists the places of the trip under "Pupuntahan"');
+    await p.screenshot({path:'shots/d157-map-tab-places.png'});
+    await p.click('.tabs button[data-go="status"]');
+    // switched off: the link opens the Google Maps search as before
+    await p.evaluate(()=>{ app.init.driverMap=false; renderStatus(); });
+    const popup = p.context().waitForEvent('page', { timeout:3000 }).catch(()=>null);
+    await p.click('#curTrip .maplink');
+    const pg = await popup; ok(!!pg && !(await p.$('#dmFrame')), 'DRIVER_MAP = false: the link opens the map link in a new tab, no sheet'); if (pg) await pg.close();
+    await p.evaluate(()=>{ app.init.driverMap=true; });
+    await p.unroute(/maps\.google\.com\/maps\?/); await p.unroute(/router\.project-osrm\.org/);
+  }
+
   // ---- Log out, log in with the new password; old one refused
   console.log('ERRORS', errs);
   ok(!errs.length, 'no page errors');
@@ -2091,7 +2140,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const X = await d.evaluate(async()=>{ const m=document.createElement('div'); m.className='msg'; m.textContent='Si Tala ang kasama ko sa TALA CONTAINER YARD'; const n=document.createElement('div'); n.textContent='Papunta sa Tala Yard · TALA WAREHOUSE'; n.title='Port → Tala (storage)';
       document.body.appendChild(m); document.body.appendChild(n); await new Promise(r=>setTimeout(r,80));
       const out={ chat:m.textContent, text:n.textContent, title:n.title, long:placeLong('tcsi'), port:placeLong('MICT'), other:placeLong('ABC Warehouse'), kept:__srow('PICKUP')+' > '+__srow('DROP / CONSIGNEE') }; m.remove(); n.remove();
-      __props.APP_BUILD_SEEN='99|'+Date.now(); propsStale_(); app.init=getInitialAppData(app.token); renderHeader(); out.stale=!document.getElementById('staleLine').hidden; out.line=document.getElementById('staleLine').textContent;
+      __props.APP_BUILD_SEEN=(APP_BUILD+2)+'|'+Date.now(); propsStale_(); app.init=getInitialAppData(app.token); renderHeader(); out.stale=!document.getElementById('staleLine').hidden; out.line=document.getElementById('staleLine').textContent;
       delete __props.APP_BUILD_SEEN; propsStale_(); app.init=getInitialAppData(app.token); renderHeader(); out.fresh=document.getElementById('staleLine').hidden; return out; });
     ok(X.chat==='Si Tala ang kasama ko sa TALA CONTAINER YARD' && X.text==='Papunta sa TCSI Yard · TALA WAREHOUSE' && X.title==='Port → TCSI (storage)' && X.long===C.TALA && X.port.toUpperCase()===C.MICT && X.other==='ABC Warehouse' && X.kept===C.MICT+' > '+C.TALA,
        'only what is shown changes: a chat message keeps its words, a warehouse named TALA its name, TCSI typed in a field is the yard again, and the rows of the sheet keep the full names (' + X.kept + ')');
@@ -2733,8 +2782,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForSelector('#appView:not([hidden])');
     await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo');
     await d.waitForFunction(()=>app.notifs && app.st && !document.querySelector('#sheetRoot .sheet'));
-    const BN = await d.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
-    ok(await d.isVisible('#verBtn') && (await d.textContent('#verBtn')).trim()==='v'+BN, 'the top of the app shows the version: ' + (await d.textContent('#verBtn')).trim());
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, BN = await d.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
+    ok(await d.isVisible('#verBtn') && (await d.textContent('#verBtn')).trim()==='v'+V(BN), 'the top of the app shows the version: ' + (await d.textContent('#verBtn')).trim());
     // on a small phone (360 px) the number fits beside "Driver Portal" and covers no button of the top bar
     const lay = await d.evaluate(()=>{ const v=document.getElementById('verBtn').getBoundingClientRect(), row=document.getElementById('verBtn').closest('.brand');
       const others=[...row.querySelectorAll('button, a')].filter(x=>x.id!=='verBtn' && x.offsetParent).map(x=>x.getBoundingClientRect());
@@ -2745,9 +2794,9 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.click('#verBtn'); await d.waitForSelector('#vnList .vn-ver');
     const vh = await d.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const all = (await d.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^What changed · Version '+BN).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+BN+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0,
+    ok(new RegExp('^What changed · Version '+V(BN)).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+V(BN)+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 0.6.3 · Dec 12, 2026')>0,
        'a tap opens what each version added, the newest first and marked: ' + vh.slice(0,3).join(' / '));
-    ok(/Hiwalay na ang chat/.test(all) && /Mukha nang payslip ang Aking Sahod/.test(all) && !vh.some(x=>/^Version 58\b/.test(x)) && !/2C calculator/.test(all),
+    ok(/Hiwalay na ang chat/.test(all) && /Mukha nang payslip ang Aking Sahod/.test(all) && !vh.some(x=>/^Version 0\.5\.8\b/.test(x)) && !/2C calculator/.test(all),
        'only what a driver sees, in Tagalog: a version with nothing for the driver (58) is not listed (' + vh.length + ' versions)');
     await d.screenshot({path:'shots/123-version-notes.png'});
     await d.click('#vnClose'); await d.waitForTimeout(200);
@@ -3007,13 +3056,13 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForSelector('#porList .item'); ok(/Proof of Return · /.test(await dt('#porList .item')), 'the hand-over is listed with its name');
     // ---- a new version on the server while the app is open: "Ina-update ang system…", then "Updated na ang system"
     await d.click('.tabs button[data-go="status"]'); await d.waitForTimeout(200);
-    const PB = await d.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, PB = await d.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
     await d.evaluate((n)=>{ APP_BUILD=n; return loadInbox(); }, PN); await d.waitForSelector('#updBg');
-    ok(/Ina-update ang system/.test(await dt('#updBg')) && (await dt('#updBg')).includes('Version '+PB+' → '+PN) && (await d.$$('#updSteps li')).length===5, 'the server answers with version '+PN+': the app says it is updating, with its five steps');
+    ok(/Ina-update ang system/.test(await dt('#updBg')) && (await dt('#updBg')).includes('Version '+V(PB)+' → '+V(PN)) && (await d.$$('#updSteps li')).length===5, 'the server answers with version '+V(PN)+': the app says it is updating, with its five steps');
     await d.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await d.screenshot({ path:'shots/131-updating-the-system.png' });
     await d.waitForSelector('#updGo', {timeout:15000});
     const US = await d.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
-    ok(US[0]==='ok: Hinahanap ang pinakabagong version · version '+PN && /^ok: Itinatabi ang mga hindi pa naipapadala/.test(US[1]) && /^ok: Binubura ang lumang kopya/.test(US[2]) && /^ok: Dina-download/.test(US[3]) && /^run: Ini-restart ang app/.test(US[4]) &&
+    ok(US[0]==='ok: Hinahanap ang pinakabagong version · version '+V(PN) && /^ok: Itinatabi ang mga hindi pa naipapadala/.test(US[1]) && /^ok: Binubura ang lumang kopya/.test(US[2]) && /^ok: Dina-download/.test(US[3]) && /^run: Ini-restart ang app/.test(US[4]) &&
        (await d.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec' && (await d.getAttribute('#updGo','target'))==='_top', 'each step is ticked; the last one needs a tap: "I-restart ang app" opens the link of the app: ' + US.join(' | '));
     ok(await d.evaluate((n)=>JSON.parse(localStorage.getItem('2c_upd')).to===n && !localStorage.getItem('2c_init'), PN), 'the phone remembers what it updates to; the old copy of the lists is gone');
     await d.screenshot({ path:'shots/132-update-restart.png' });
@@ -3021,15 +3070,15 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForFunction(()=>{ const l=document.querySelector('#updNew li'); return l && !/Kinukuha/.test(l.textContent); }).catch(async e=>{ throw new Error('no list: ' + (await d.evaluate(()=>{ const b=document.getElementById('updBg'); return b ? b.textContent : 'NO updBg; 2c_upd=' + localStorage.getItem('2c_upd') + ' token=' + !!app.token; }))); });
     const CV = await d.evaluate((pb)=>{ const c = APP_CHANGES.find(x=>x.v===pb) || {}; return { date:c.date||'', n:(c.d||[]).length, first:((c.d||[])[0]||'').slice(0,30) }; }, PB);
     const UD = await dt('#updBg'), nNew = (await d.$$('#updNew li:not(.muted)')).length;
-    ok(/Updated na ang system/.test(UD) && UD.includes('Version '+PB+' ka na ngayon ('+CV.date+')') && UD.includes('Bago sa version '+PB) && /Gamitin ang system/.test(UD) &&
+    ok(/Updated na ang system/.test(UD) && UD.includes('Version '+V(PB)+' ka na ngayon ('+CV.date+')') && UD.includes('Bago sa version '+V(PB)) && /Gamitin ang system/.test(UD) &&
        (CV.n ? nNew===CV.n && UD.includes(CV.first) : nNew===1 && /Walang bago sa app ng driver sa version na ito/.test(UD)),
        'the new version opens with "Updated na ang system", the version and its date, and what is new (' + nNew + ' lines)');
     await d.screenshot({ path:'shots/133-system-updated.png' });
     await d.click('#updUse'); ok(!(await d.$('#updBg')) && await d.evaluate(()=>!localStorage.getItem('2c_upd')), '"Gamitin ang system" closes it; it is shown once');
     await d.evaluate(()=>openVersionNotes()); await d.waitForSelector('#vnList .vn-ver');      // (what the version at the top opens)
-    ok((await dt('#vnState')).includes('Up to date: version '+PB+' ang page at ang server') && /ito ang version mo/.test(await dt('#vnList .vn-ver')), 'the version at the top: page and server are both '+PB);
+    ok((await dt('#vnState')).includes('Up to date: version '+V(PB)+' ang page at ang server') && /ito ang version mo/.test(await dt('#vnList .vn-ver')), 'the version at the top: page and server are both '+V(PB));
     await d.evaluate((n)=>{ closeSheet(); app.init.build=n; openVersionNotes(); }, PN); await d.waitForSelector('#vnUpd');
-    ok((await dt('#vnState')).includes('May bagong version: '+PN), 'when the server is newer it says so, with "I-update ngayon"');
+    ok((await dt('#vnState')).includes('May bagong version: '+V(PN)), 'when the server is newer it says so, with "I-update ngayon"');
     await d.evaluate((pb)=>{ app.init.build=pb; closeSheet(); }, PB);
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c32.close(); }
@@ -3298,6 +3347,90 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok((await g.inputValue('#mtTrailer'))==='CV-202', 'ticked, the request names CV-202');
     ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
     await c79.close(); }
+  // ---- Update 98: the arrival is saved by itself when the GPS is within the radius of the place's exact pin
+  { const c98 = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.59,longitude:120.97, accuracy:20}, permissions:['geolocation'] });
+    await c98.addInitScript(()=>{ window.__driverStarts = true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+    const g = await c98.newPage(), gerrs=[];
+    g.on('pageerror', e=>gerrs.push('PAGEERR '+e.message));
+    await g.route(/unpkg\.com\/leaflet/, r => { const f = r.request().url().split('/dist/')[1].split('?')[0]; return r.fulfill({ path: path.join(LF, f) }); });
+    await g.route(/googleapis|gstatic|openstreetmap|drive\.google\.com|maps\.google\.com|project-osrm/, r=>r.abort());
+    await g.goto('file://' + path.resolve('test.html'));
+    await g.waitForSelector('#loginView:not([hidden])');
+    await g.evaluate(()=>{ setupPortal(); const D=__DB.getSheetByName('DESTINATIONS'); D.rows.push(['MICT','https://www.google.com/maps/place/MICT/@14.6127,120.9478,16z','']); D.rows.push(['IAN TAN WAREHOUSE','https://www.google.com/maps/search/?api=1&query=Ian+Tan+Warehouse','']); refreshMasterData(); });
+    await g.fill('#liId','2c-0001'); await g.fill('#liPw','000000'); await g.click('#liBtn');
+    await g.waitForSelector('#appView:not([hidden])');
+    await g.waitForSelector('#pwNew'); await g.fill('#pwNew','secret98'); await g.fill('#pwNew2','secret98'); await g.click('#pwGo');
+    await g.waitForFunction(()=>app.st && !document.querySelector('#sheetRoot .sheet'));
+    ok(await g.evaluate(()=>app.init.autoArrive && app.init.autoArrive.on===true && app.init.autoArrive.meters===200), 'the app is told to save the arrival by itself within 200 m (AUTO_ARRIVE, AUTO_ARRIVE_METERS)');
+    ok(await g.evaluate(()=>!ARR.asked && Date.now()-ARR.boot<20000), 'in the first 20 seconds the pin is not asked (the start of the app stays one request)');
+    await g.evaluate(()=>{ ARR.boot=0; app.init.autoNav.on=false; });      // as if the app was open a while; the navigation by itself is checked below
+    await g.click('#nextBtns button:has-text("Papunta sa pickup")'); await g.waitForSelector('#ntTypes button[data-t="PORT_TALA"]'); await g.click('#ntTypes button[data-t="PORT_TALA"]'); await g.waitForSelector('#ntGo');
+    await g.fill('#ntPickup','MICT'); await g.click('#ntGo');
+    await g.waitForFunction(()=>app.st && app.st.status==='On The Way Pickup' && !app.st.queued && !app.saving);
+    await c98.setGeolocation({ latitude:14.6200, longitude:120.9600, accuracy:20 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Pickup' && ARR.ll && ARR.ll[0]===14.6127), 'about 1.5 km away: nothing is saved (the pin of MICT is known)');
+    await c98.setGeolocation({ latitude:14.6136, longitude:120.9485, accuracy:400 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Pickup'), 'near, but a rough fix (400 m) does not count');
+    await c98.setGeolocation({ latitude:14.6136, longitude:120.9485, accuracy:15 });
+    await g.waitForFunction(()=>app.st && app.st.status==='At Pickup' && !app.st.queued && !app.saving, null, { timeout:8000 });
+    const last = await g.evaluate(()=>{ const r=__DB.getSheetByName('DRIVER STATUS').rows.slice(-1)[0]; return { s:r[SC['STATUS']], n:r[SC['NOTES']], lat:r[SC['LATITUDE']] }; });
+    ok(last.s==='At Pickup' && /^Auto: nakarating \(GPS, \d+ m mula sa pin ng MICT\)$/.test(last.n) && Math.abs(Number(last.lat)-14.6136)<0.001, 'within 200 m of the pin, At Pickup is saved by itself, with the place and the note "Auto": ' + last.n);
+    ok(await g.waitForFunction(()=>/awtomatikong na-update ang status sa At Pickup/.test([...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')), null, { timeout:6000 }).then(()=>true, ()=>false), 'the driver is told on the screen');
+    await g.screenshot({ path:'shots/d158-auto-arrive.png' });
+    await g.waitForTimeout(1500);
+    ok(await g.evaluate(()=>__DB.getSheetByName('DRIVER STATUS').rows.filter(r=>r[SC['STATUS']]==='At Pickup').length===1), 'once: more fixes at the place save nothing more');
+    // a place found only by its name (no exact pin) never saves by itself
+    await g.evaluate(()=>{ const d=app.st; app.st=Object.assign({}, d, { status:'On The Way Drop', drop:'IAN TAN WAREHOUSE', tripType:'PORT_WH' }); DMAP={}; ARR.key=''; renderStatus(); DMAP[placeKey('IAN TAN WAREHOUSE')]={ name:'IAN TAN WAREHOUSE', lat:14.6136, lon:120.9485, exact:false, found:true, _at:Date.now() }; app.saving=''; });
+    await c98.setGeolocation({ latitude:14.6137, longitude:120.9486, accuracy:15 }); await g.waitForTimeout(1200);
+    ok(await g.evaluate(()=>app.st.status==='On The Way Drop' && !ARR.ll), 'a place without an exact pin (found by its name) is never saved by itself');
+    // the navigation opens by itself once the truck has left (300 m from where the step began)
+    await g.evaluate(()=>{ app.init.autoNav.on=true; DMAP[placeKey('IAN TAN WAREHOUSE')]={ name:'IAN TAN WAREHOUSE', lat:14.7000, lon:120.9830, exact:true, found:true, _at:Date.now(), navUrl:'https://www.google.com/maps/dir/?api=1&destination=14.7,120.983' }; ARR.key=''; });
+    ok(await g.evaluate(()=>app.init.autoNav.meters===300), 'the app is told to open the navigation 300 m after leaving (AUTO_NAV, AUTO_NAV_METERS)');
+    await c98.setGeolocation({ latitude:14.6140, longitude:120.9490, accuracy:15 }); await g.waitForTimeout(900);
+    await c98.setGeolocation({ latitude:14.6150, longitude:120.9500, accuracy:15 }); await g.waitForTimeout(900);
+    ok(!(await g.$('#navRoot')), 'still near where the step began (about 160 m): no navigation yet');
+    await g.evaluate(()=>{ openSheet('<h2>Form</h2><input id="zzForm">'); });
+    await c98.setGeolocation({ latitude:14.6180, longitude:120.9520, accuracy:15 }); await g.waitForTimeout(900);
+    ok(!(await g.$('#navRoot')), 'past 300 m while a form is open: the form is not covered');
+    await g.evaluate(()=>closeSheet());
+    await c98.setGeolocation({ latitude:14.6190, longitude:120.9525, accuracy:15 });
+    await g.waitForSelector('#navRoot', { timeout:6000 }).catch(()=>null);
+    ok(!!(await g.$('#navRoot')) && await g.evaluate(()=>NAV && NAV.m.name==='IAN TAN WAREHOUSE'), 'the form closed, the next fix opens the navigation to the drop by itself');
+    ok(await g.waitForFunction(()=>/Umalis na ang truck: binuksan ang navigation papunta sa IAN TAN WAREHOUSE/.test([...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')), null, { timeout:3000 }).then(()=>true, ()=>false), 'and says so');
+    await g.screenshot({ path:'shots/d159-auto-navigation.png' });
+    await g.click('#navX'); await g.waitForTimeout(300);
+    await c98.setGeolocation({ latitude:14.6250, longitude:120.9560, accuracy:15 }); await g.waitForTimeout(1200);
+    ok(!(await g.$('#navRoot')), 'closed with ✕, it stays closed for this step');
+    // leaving a place: "Saan kayo papunta?" (the port after Container Out, the warehouse after Unloading End)
+    await g.evaluate(()=>{ app.init.autoNav.on=false; app.init.autoArrive.on=false; window.__sent=[]; window.sendStatus=function(s,e){ __sent.push([s,e]); return Promise.resolve(); };
+      app.st=Object.assign({}, app.st, { status:'Container Out', pickup:'MICT', drop:'IAN TAN WAREHOUSE', drop2:'', dropNo:1, tripType:'PORT_WH', emptyReturnTo:'TALA CONTAINER YARD', queued:false, saving:false }); app.saving=''; renderStatus(); });
+    ok(await g.evaluate(()=>app.init.askLeave && app.init.askLeave.on===true && app.init.askLeave.meters===300), 'the app is told to ask where the truck goes 300 m after it leaves (LEAVE_ASK)');
+    await c98.setGeolocation({ latitude:14.6300, longitude:120.9600, accuracy:15 }); await g.waitForTimeout(800);
+    await c98.setGeolocation({ latitude:14.6310, longitude:120.9610, accuracy:15 }); await g.waitForTimeout(800);
+    ok(!(await g.$('#lvOther')), 'still near where the container came out: no question');
+    await c98.setGeolocation({ latitude:14.6340, longitude:120.9640, accuracy:15 });
+    await g.waitForSelector('#lvOther', { timeout:6000 }).catch(()=>null);
+    const lq = await g.evaluate(()=>({ h:(document.querySelector('#sheetRoot h2')||{}).textContent, b:[...document.querySelectorAll('#sheetRoot [data-lv]')].map(x=>x.textContent) }));
+    ok(lq.h==='🚛 Umalis na kayo sa MICT' && lq.b.join()==='📍 IAN TAN WAREHOUSE', 'past 300 m the app asks "Saan kayo papunta?", with the drop of the trip first: ' + lq.h + ' / ' + lq.b.join());
+    await g.screenshot({ path:'shots/d160-leave-question.png' });
+    await g.click('#sheetRoot [data-lv="0"]'); await g.waitForTimeout(800);
+    const lv1 = await g.evaluate(()=>({ sent:__sent.slice(-1)[0], act:__DB.getSheetByName('DRIVER ACTIVITY').rows.slice(-1)[0], nav: !!NAV && NAV.m.name }));
+    ok(lv1.sent[0]==='On The Way Drop' && /^Papunta sa: IAN TAN WAREHOUSE \(sagot sa tanong pag-alis sa MICT\)$/.test(lv1.sent[1].notes) && lv1.act[3]==='LEAVE' && lv1.act[4]==='Left MICT: going to IAN TAN WAREHOUSE' && lv1.nav==='IAN TAN WAREHOUSE',
+       'the drop: On The Way Drop is saved, dispatch is told (bell line LEAVE: ' + lv1.act[4] + '), and the navigation opens to it');
+    await g.evaluate(()=>navClose());
+    // the warehouse after Unloading End: the empty return of the trip, or another place
+    await g.evaluate(()=>{ app.st=Object.assign({}, app.st, { status:'Unloading End' }); renderStatus(); });
+    await c98.setGeolocation({ latitude:14.6400, longitude:120.9700, accuracy:15 }); await g.waitForTimeout(800);
+    await c98.setGeolocation({ latitude:14.6440, longitude:120.9730, accuracy:15 });
+    await g.waitForSelector('#lvOther', { timeout:6000 }).catch(()=>null);
+    ok(/Umalis na kayo sa IAN TAN WAREHOUSE/.test(await g.textContent('#sheetRoot h2')) && /TALA CONTAINER YARD/.test(await g.textContent('#sheetRoot [data-lv="0"]')), 'leaving the warehouse after Unloading End: the empty return of the trip is offered');
+    const n0 = await g.evaluate(()=>__sent.length);
+    await g.fill('#lvOther','ABC DEPOT'); await g.click('#lvOtherGo'); await g.waitForTimeout(800);
+    const lv2 = await g.evaluate(()=>__DB.getSheetByName('DRIVER ACTIVITY').rows.slice(-1)[0][4]);
+    ok(await g.evaluate(n=>__sent.length===n, n0) && /^Left IAN TAN WAREHOUSE: going to ABC DEPOT · NOT the next place of the trip \(TALA CONTAINER YARD\)$/.test(lv2), 'another place: dispatch is told it is not the place of the trip, and no status is saved: ' + lv2);
+    await g.evaluate(()=>{ if (NAV) navClose(); });
+    ok(gerrs.length===0, 'no page error: ' + gerrs.join(' | '));
+    await c98.close(); }
   console.log(fails ? ('\n'+fails+' FAILED') : '\nDRIVER APP: ALL PASSED');
   await b.close();
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,6).join('\n')); process.exit(1); });
