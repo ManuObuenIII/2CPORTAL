@@ -70,7 +70,7 @@ const { chromium } = require('playwright'); const path = require('path'); let fa
   await s.click('#refreshBtn'); await s.waitForFunction(()=>document.querySelectorAll('#leavePops .leave-pop').length===2, null, { timeout:8000 }).catch(()=>{});
   const pops = await s.evaluate(()=>[...document.querySelectorAll('#leavePops .leave-pop')].map(p=>p.className+'|'+p.querySelector('.lp-ic').textContent+'|'+p.querySelector('span').textContent));
   ok(pops.length===2 && pops.some(p=>/warn\|⚠️\|OFF THE TRUCK ROUTE \(650 m away\)/.test(p)) && pops.some(p=>/bad\|⛔\|ON A ROAD TRUCKS MAY NOT USE: Skyway/.test(p)), 'dispatch gets the pop-ups: yellow off the route, red on a prohibited road: ' + pops.join(' / '));
-  await s.screenshot({ path:'shots/b255-route-popups.png' });
+  await s.waitForTimeout(3500); await s.screenshot({ path:'shots/b255-route-popups.png' });
   ok(!berr.length, 'no page error on the board: ' + berr.join(' | '));
   await b.close();
   console.log(fails ? '\n' + fails + ' FAILED' : '\nUPDATE 103: ALL PASSED'); process.exit(fails ? 1 : 0);
