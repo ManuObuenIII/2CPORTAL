@@ -3476,7 +3476,7 @@ function dpLockFields() {
     $(id + "Lbl").textContent = on ? name + " · locked: from the container" : name + " (optional)";
   };
   set("dpLine", "Shipping line", x ? x.line || "" : "");
-  set("dpClient", "Client to bill", x ? x.client || (B.data.brokerClient && x.broker) || "" : "");
+  set("dpClient", "Client to bill", x ? x.bill || x.client || (B.data.brokerClient && x.broker) || "" : "");
 }
 // The incoming container of a double transaction: the loaded ones at the chosen source (one with no port on the list can be at any)
 function dpDblItems(all) { var src = $("dpDblSrc").value; return dpShipIncoming(all).filter(function(x) { return !src || !x.pickup || samePlace(x.pickup, src); }); }
@@ -3665,7 +3665,7 @@ function dpTakeShip(x) {
   }
   if (tx === "IN" && x.pickup && !$("dpSrc").value) $("dpSrc").value = dpPortOf(x.pickup);
   $("dpCont").value = x.containerNo; $("dpSize").value = /^(20|40|45)$/.test(x.size) ? x.size : "";
-  $("dpLine").value = x.line || ""; $("dpClient").value = x.client || (B.data.brokerClient && x.broker) || "";
+  $("dpLine").value = x.line || ""; $("dpClient").value = x.bill || x.client || (B.data.brokerClient && x.broker) || "";
   $("dpAdd20").checked = false; $("dpCont2").value = "";
   comboCloseAll();
   typeChanged(); dpShipNote();
@@ -4108,7 +4108,7 @@ async function plAssignGo(b) {
   if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
   if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
   var p = { driver: drv, work: x.work, tripType: x.tripType, pickup: port, drop: x.drop, drop2: "", containerNo: x.containerNo, containerNo2: "",
-    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", notes: "", client: x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id };
+    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", notes: "", client: x.bill || x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id };
   b.disabled = true;
   try {
     var r = await call("boardCreateDispatch", B.token, p), pl = r.plan && r.plan.on ? r.plan : null;

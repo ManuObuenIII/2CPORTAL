@@ -33,10 +33,10 @@ DISPATCH_CHAT=false;      // the older sections count the chat messages they sen
 ok(TRIP_QUEUE===true && NEXT_TRIP_SHOWS==='TALA' && getInitialAppData().queue===true,'as delivered: one trip at a time, and the next trip shows when the driver is free, on the way to Tala or at Tala');
 TRIP_QUEUE=false;      // the older sections send several trips to a driver and read them all; the section at the end turns it on again
 ok(EIR_CONFIRM_ON===true && EIR_PAY_HOLD===true && EIR_CONFIRM_START==='' && EIR_CONFIRM_TYPES.length===0 && INCOMING_WRITE_WHEN==='CONFIRMED','as delivered: dispatch confirms every finished trip with a container when its EIR is received, the pay waits for it, and the dates go into the Incoming sheet after it');
-ok(INCOMING_SHEET_ID==='1PEZgvpGOinbV3H9cNywZaeaWMtW3Fvn8BuDWmpYtJxs' && INCOMING_WRITE==='ALL' && INCOMING_TRUCKING.length===0 && INCOMING_CLIENT==='OCL' && INCOMING_MAX_ROWS===1500 &&
+ok(INCOMING_SHEET_ID==='1PEZgvpGOinbV3H9cNywZaeaWMtW3Fvn8BuDWmpYtJxs' && INCOMING_WRITE==='ALL' && INCOMING_TRUCKING.length===0 && INCOMING_CLIENT==='' && INCOMING_BROKER==='ONE CRYSTAL LOGISTICS OPC' && INCOMING_MAX_ROWS===1500 &&
    OCL_COPY_ON===true && OCL_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && OCL_TRUCKING.join()==='2C' && OCL_MAX_ROWS===800,
   'as delivered (update 91): the Incoming sheet is the office\'s own again, written by the portal, and OCL\'s "2c Copy Dispatch" (rows trucked by 2C, the last 800) is copied into it');
-INCOMING_WRITE='ALL'; INCOMING_CLIENT='';      // the older sections test the office's own sheet, which the portal writes into; the section "step 90" at the end turns OCL on
+INCOMING_WRITE='ALL'; INCOMING_CLIENT=''; INCOMING_BROKER='';      // (update 109: the sheet's own Broker column) the older sections test the office's own sheet, which the portal writes into; the section "step 90" at the end turns OCL on
 EIR_CONFIRM_ON=false;      // the older sections pay a trip as soon as it is finished; the section at the end turns the confirmation on again
 ok(BUDGET_CONFIRM_ON===true && BUDGET_CONFIRM_START==='' && BUDGET_CONFIRM_DAYS===14,'as delivered: a driver confirms in the app how much of a trip budget from Disbursements was received');
 BUDGET_CONFIRM_ON=false;      // the older sections send budgets and count the things a driver has to do; the section at the end turns it on again
@@ -10729,6 +10729,32 @@ console.log('— December 22 (step 103): the pre-advice emailed by itself, follo
   if(keepProbs) tab(PROBLEM_SHEET).rows=keepProbs; ['PREADV_MAIL_SET','PREADV_MAIL_RAN','PREADV_MAIL_SAID'].forEach(k=>delete __props[k]); delete __cache[OFFICE_ROLES_KEY]; propsStale_(); __mailQuota=100;
 }
 ok(verNo_(102)==='1.0.2' && verNo_(97)==='0.9.7' && verNo_(100)==='1.0.0', 'a version is shown as 1.0.2, the number in the sheet stays 102');
+console.log('— December 23 (step 109): the broker of the Incoming sheet is One Crystal Logistics OPC (OCL); its Broker column (M) names the client, Consignee (O) the consignee');
+{ const IID='TESTINCSHEET0000000000000109', K={ w:INCOMING_WRITE, c:INCOMING_CLIENT, b:INCOMING_BROKER, inc:__props.INCOMING_SHEET_ID, ocl:__props.OCL_SHEET_ID }, keepMl=mlRead_;
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  const O=['OCLU1090001','OCLU1090002','OCLU1090003'];
+  // the office's sheet as it is now: Movement Type … Broker in M, Port in N, Consignee in O
+  const IH=['Movement\nType','WB No. ','Container No.','Driver \nName','Driver_id','Booking Date','Booking Time','Storage Time','Out','Storage Validity','Demurrage','Gatepass Remarks','Broker','Port','Consignee','Con. \nSize ','Item \nDescription','Wt.',' Shipping Line','BL No.','YARD DATE','Overstaying'];
+  const r=(no,code,cons)=>['Hustling','',no,'','','','','','',mmdd(day(2)),mmdd(day(5)),'',code,'N',cons,'40','Sample goods','12,000.00','Sample Line','SBL'+no.slice(-4),'',''];
+  const ish=new __Sheet('Incoming - Port to TALA ',[IH, r(O[0],'KMC','Sample Consignee Inc.'), r(O[1],'PVM','Other Consignee Corp.'), r(O[2],'SB','Third Consignee')]), ib=new __SS([ish]); ib.title='Incoming - Port to TALA (made-up)'; __BOOKS[IID]=ib;
+  mlRead_=src=>/^client$/i.test(src)?[{ 'BROKER CODE':'OCL', 'CLIENT NAME':'Kim Chung', 'CLIENT CODE':'KMC' }, { 'BROKER CODE':'OCL', 'CLIENT NAME':'Sanjay Baghani', 'CLIENT CODE':'SB/SJ' }, { 'BROKER CODE':'OCL EXPORT', 'CLIENT NAME':'Export Person', 'CLIENT CODE':'PVM' }]:keepMl(src);
+  INCOMING_WRITE='ALL'; INCOMING_CLIENT=''; INCOMING_BROKER='ONE CRYSTAL LOGISTICS OPC'; __props.INCOMING_SHEET_ID=IID; __props.OCL_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1'];
+  ok(clientKey_('OCL')===clientKey_('One Crystal Logistics OPC') && clientKey_('One Crystal Logistics')===clientKey_('ONE CRYSTAL LOGISTICS OPC.') && clientKey_('OCL EXPORT')!==clientKey_('OCL') && clientKey_('OOCL')!==clientKey_('OCL'),
+     'OCL, One Crystal Logistics and One Crystal Logistics OPC are one name wherever names are compared; OCL EXPORT and OOCL are not');
+  const st=boardIncomingSync(off.token), v=boardShipments(off.token), of=n=>v.available.find(x=>x.containerNo===n);
+  ok(st.ok && st.incoming.client==='ONE CRYSTAL LOGISTICS OPC' && O.every(n=>of(n) && of(n).broker==='ONE CRYSTAL LOGISTICS OPC'), 'every container of the sheet has the broker ONE CRYSTAL LOGISTICS OPC, whatever its Broker column says');
+  ok(of(O[0]).client==='KIM CHUNG' && of(O[2]).client==='SANJAY BAGHANI' && of(O[1]).client==='PVM', 'the Broker column (M) names the client: the Masterlist client of the code (KMC, one of SB/SJ), else the code itself (a code of another broker is not taken)');
+  ok(of(O[0]).consignee==='Sample Consignee Inc.' && of(O[1]).consignee==='Other Consignee Corp.', 'the consignee comes from the Consignee column (O)');
+  ok(O.every(n=>of(n).bill==='ONE CRYSTAL LOGISTICS OPC') && shipPayer_(shipRows_().filter(s=>s.containerNo===O[0]).pop())==='ONE CRYSTAL LOGISTICS OPC', 'the trip is billed to the broker (the client of the trip on Dispatch), as the movements and rates are by broker');
+  // a container read before update 109 (the code as the broker) is corrected at the next reading
+  const s1=shipRows_().filter(s=>s.containerNo===O[0]).pop(); shipSet_(tab_(SHIP_SHEET), s1.row, { 'BROKER':'KMC', 'CLIENT':'OCL' }); delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
+  const s2=shipRows_().filter(s=>s.containerNo===O[0]).pop();
+  ok(s2.broker==='ONE CRYSTAL LOGISTICS OPC' && s2.client==='KIM CHUNG', 'a container listed before (KMC as broker, OCL as client) is put right at the next reading');
+  INCOMING_BROKER=''; delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
+  ok(shipRows_().filter(s=>s.containerNo===O[0]).pop().broker==='KMC', 'INCOMING_BROKER "": the Broker column is the broker, as before');
+  shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
+  mlRead_=keepMl; INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);
