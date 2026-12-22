@@ -6057,7 +6057,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Users: the links of the four apps, and the screens of each office account
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     const links = await s.$$eval('#usLinks .us-link', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(links.length===5 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[4]),      // update 86: 2C Checker too
+    ok(links.length===6 && /2C Driver, for drivers.*(?:2CPORTAL|2ctechsystems\.com)\/driver\//.test(links[0]) && /2C Board.*(?:2CPORTAL|2ctechsystems\.com)\/board\//.test(links[1]) && /2C Checker.*(?:2CPORTAL|2ctechsystems\.com)\/checker\//.test(links[2]) && /2C Broker, for brokers.*(?:2CPORTAL|2ctechsystems\.com)\/broker\//.test(links[4]) && /2C Rider, for the rider/.test(links[3]) && /2C Shipper, for clients.*(?:2CPORTAL|2ctechsystems\.com)\/shipper\//.test(links[5]),      // update 86: 2C Checker too
       
        'Users: the links of 2C Driver, 2C Board, 2C Broker and 2C Shipper, their GitHub pages');
     const prow = '#usList tr[data-k="office|planner1"]';

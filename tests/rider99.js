@@ -33,11 +33,11 @@ const PAGE = 'file://' + path.resolve('boardtest.html');
     const v=boardRider(rl.token), adm=officeLogin('dispatch','test-pass-1'), us=boardUsers(adm.token);
     let refused=''; try { boardRider(officeLogin('guard1','test-pass-4').token); } catch(e) { refused=e.message; }
     let hrMark=''; try { boardRiderMark(hr.token,{id:'DP-98-1',what:'gatepass'}); } catch(e) { hrMark=e.message; }
-    return { build:APP_BUILD, ch:APP_CHANGES[0].v, title:pg.title, fav:pg.favicon, file:pg.file, li:{here:li.here, app:li.app, name:li.name, pages:li.pages}, perms:rl.perms,
+    return { build:APP_BUILD, ch:(APP_CHANGES.find(c=>c.v===99)||{}).v, title:pg.title, fav:pg.favicon, file:pg.file, li:{here:li.here, app:li.app, name:li.name, pages:li.pages}, perms:rl.perms,
       ids:v.todo.map(x=>x.id), first:v.todo[0], canMark:v.canMark, hrSees:boardRider(hr.token).canMark, refused, hrMark,
       users:{ link:us.links.rider, app:(us.office.find(x=>x.user==='rider1')||{}).app } };
   });
-  ok(srv.build===99 && srv.ch===99, 'version 99, with its lines in What is new');
+  ok(srv.build>=99 && srv.ch===99, 'version 99, with its lines in What is new');
   ok(srv.file==='Board' && srv.title==='2C Rider' && /2c-rider-192\.png$/.test(srv.fav), '…/exec?page=rider: the board page named 2C Rider, with its own icon');
   ok(srv.li.here===false && srv.li.app==='rider' && srv.li.name==='2C Rider' && /\/rider\/\?go=/.test(srv.li.pages), 'a Rider account on 2C Portal is sent to 2C Rider: ' + srv.li.pages);
   ok(srv.perms.join()==='rider', 'an account type Rider has the rider right only: ' + srv.perms.join());

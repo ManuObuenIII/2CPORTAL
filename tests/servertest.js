@@ -10351,7 +10351,7 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
   let cur=p2.cursor, n=0, rounds=0, a; do { a=radioPoll(d2,cur); n+=a.list.length; cur=a.cursor; rounds++; } while(a.more&&rounds<9);
   ok(n===5 && rounds===3, 'five in a row come two at a time, none lost ('+rounds+' rounds)');
   ok(db()===snap0 && files()===f0, 'nothing of it is written to a sheet or to Drive');
-  const kIx=JSON.parse(__cache['2c_radio_ix']); kIx.forEach(x=>x.at-=RADIO_KEEP_SECONDS*1000); __cache['2c_radio_ix']=JSON.stringify(kIx);
+  const kIx=JSON.parse(__cache['2c_radio_ix']); kIx.forEach(x=>x.at-=RADIO_KEEP_SECONDS*1000+1000); __cache['2c_radio_ix']=JSON.stringify(kIx);
   ok(radioPoll(d2,1).list.length===0, 'a message older than '+RADIO_KEEP_SECONDS+' seconds is not played');
   throws(()=>radioPoll(hr.token,0),/does not use the radio/,'an account that does not answer Dispatch has no radio');
   ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
