@@ -469,6 +469,14 @@
     #bkLock .bl-msg { font-size:12.5px; color:#b91c1c; min-height:1em; margin-top:4px; }
     #bkLock .bl-foot { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; } #bkLock .bl-foot .grow { flex:1; color:#64748b; font-size:12.5px; }
     @media (max-width:520px) { #bkLock .bl-row { grid-template-columns:1fr 1fr; } #bkLock .bl-row .bl-save { grid-column:1 / -1; } #bkLock { padding:10px 6px; } #bkLock .bl-box { padding:16px 12px; } }
+    /* update 101: Pre-adviser */
+    #pvFind { width:240px; max-width:100%; } .pv-seg { flex-wrap:wrap; border-radius:14px; margin:4px 0 12px; } #pvList { display:grid; gap:10px; }
+    .pv-item { border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; } .pv-item.red { border-color:#fca5a5; background:#fff7f7; }
+    .pv-head { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; } .pv-no { font-size:15.5px; letter-spacing:.3px; margin-right:4px; } .pv-meta { font-size:12.5px; margin-top:3px; overflow-wrap:anywhere; }
+    .pv-next { margin:8px 0; line-height:1.45; overflow-wrap:anywhere; } .pv-late { color:#b91c1c; } .pv-btns { display:flex; flex-wrap:wrap; gap:8px; } .pv-btns .btn { margin:0; } .pv-btns a.btn { text-decoration:none; }
+    #pvLines td .muted, #pvLines td a { display:block; font-size:12px; overflow-wrap:anywhere; } #pvLines .pv-how { min-width:200px; } #pvLines tr.pv-offl td { opacity:.6; } #pvLines .pill { margin:3px 0 0 6px; }
+    @media (max-width:600px) { #pvCard .cs-top h3, #pvCard #pvFind { flex:1 1 100%; width:100%; } }
+    .pv-form label { display:block; margin:10px 0 4px; } .pv-form textarea { width:100%; box-sizing:border-box; } .pv-form .pv-chk { display:flex; gap:8px; align-items:center; font-weight:500; } #pvMsg { color:#b91c1c; }
     #dpPills { margin:4px 0 12px; }
     .tt-acc h4 { margin:16px 0 6px; font-size:14px; } .tt-acc h4:first-of-type { margin-top:8px; }
     .tt-pw { display:grid; gap:8px; margin:12px 0; } .tt-pw div { display:flex; flex-direction:column; gap:2px; } .tt-pw b { overflow-wrap:anywhere; }
@@ -1053,6 +1061,7 @@
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
       <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
+      <button data-go="preadv" id="navPreadv" hidden><span class="ic">📨</span><span class="tx"><b>Pre-adviser</b><small>Empties to pre-advise: photos, request, follow-up, LCT, return booking</small></span><i class="n" id="nPreadv" hidden></i></button>
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
       <button data-go="trips"><span class="ic">🧾</span><span class="tx"><b>Trips</b><small>All trip reports · filters · PDF</small></span></button>
       <button data-go="sos"><span class="ic">🛠️</span><span class="tx"><b>SOS &amp; repairs</b><small>Emergencies and repair requests</small></span><i class="n" id="nSos" hidden></i></button>
@@ -1924,6 +1933,19 @@
         <div class="scroll" id="cyRates"></div></div>
     </div>
 
+    <div data-tab="preadv" hidden>
+      <div class="tiles" id="pvTiles"></div>
+      <div class="card" id="pvCard"><div class="row cs-top"><h3 class="grow">Containers <span class="muted" id="pvCount"></span></h3>
+          <input id="pvFind" type="search" placeholder="Search container, line, client" aria-label="Search the containers"><button class="btn sm" id="pvAdd" hidden>+ Add a container</button></div>
+        <p class="sub" id="pvLead"></p>
+        <div class="seg pv-seg" id="pvSeg"></div>
+        <div id="pvList"></div>
+      </div>
+      <div class="card" id="pvLineCard"><div class="row cs-top"><h3 class="grow">Shipping lines <span class="muted" id="pvLineCount"></span></h3><button class="btn sm plain" id="pvLineAdd" hidden>+ Add a line</button></div>
+        <p class="sub">How each line is pre-advised. A line that needs photos waits for them, also when it takes the request at gate out. Do not type a password here.</p>
+        <div class="scroll" id="pvLines"></div>
+      </div>
+    </div>
     <div data-tab="track" hidden>
       <div class="bar">
         <input id="ttFind" placeholder="Search a broker, client or email" style="max-width:360px">
@@ -2496,7 +2518,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 100;          // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 101;          // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2585,7 +2607,7 @@ async function start() {
 var KEEP = { pre: "2c_bk:", board: "2c_bk:boardData", fresh: 5000, max: 2500000, mem: {}, dirtyAt: 0, kept: false, days: 3,
   reads: { boardShipments: "ship", boardDisbursements: "disb", boardBilling: "billing", boardMgmtFee: "mgmt", boardRates: "rates", boardTruckWork: "chassis",
     boardTrips: "trips", boardConfirmList: "confirm", boardPayroll: "payroll", boardFuel: "fuel", boardWaiting: "wait", boardAnalytics: "stats",
-    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts" },
+    boardScorecard: "score", boardChassis: "chassis", boardUsers: "users", boardReturns: "por", boardBudgetPlan: "bplan", boardYard: "yard", boardAccounts: "accts", boardPreadvice: "preadv" },
   // reads that change nothing on the sheet: they do not make the kept lists wait for the sheet (any other call does)
   pure: /^(boardData|pulse|boardChat|boardChatMedia|boardChanges|boardActivity|boardViewFile|boardSummary|boardDriverProfile|boardCheck|boardMasterlist|boardMasterlistRows|boardStatement|boardLiquidation|boardDisbContext|boardClientTrack|boardTrackTrace|boardDuty|boardPortalLogins|boardOpsPreview|boardMovesRead|boardTripsPdf|boardPayslipPdf|boardReturnPdf|boardStatementPdf|boardLiquidationPdf|boardWaiting|boardFuel)$/ };
 function keepOn() { var o = B.data && B.data.options; return !!(o && o.keepScreens); }
@@ -2631,7 +2653,7 @@ function keptStart() {
 }
 // the fresh answer of a screen read in the background differs from the kept one: the screen that shows is painted again with it
 var KEEP_PAINT = { payroll: loadPayroll, fuel: loadFuel, wait: loadWait, stats: loadAnalytics, score: loadScore, chassis: function() { loadChassis(true); },
-  users: function() { loadUsers(true); }, por: function() { loadPor(true); }, bplan: function() { loadBplan(true); }, yard: loadCyard, accts: loadAccts };
+  users: function() { loadUsers(true); }, por: function() { loadPor(true); }, bplan: function() { loadBplan(true); }, yard: loadCyard, accts: loadAccts, preadv: function() { loadPreadv(true); } };
 function keepRepaint(tab) {
   if (B.tab !== tab) return;
   var sec = document.querySelector('[data-tab="' + tab + '"]'), a = document.activeElement, m = $("modalRoot");
@@ -2707,7 +2729,7 @@ function liveSeen(m) {
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
   rates: function() { loadRates("live"); }, chassis: function() { if (!CS.busy) loadChassis(true); loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }, mlist: function() { if (!mlPendN() && !ML.edit && !mlCvDirty()) loadMlist(ML.k, true); }
+  confirm: function() { loadConfirm(true); }, preadv: function() { loadPreadv(true); }, mlist: function() { if (!mlPendN() && !ML.edit && !mlCvDirty()) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -2765,6 +2787,7 @@ function go(tab) {
   if (B.tab === "users") loadUsers();
   if (B.tab === "score") loadScore();
   if (B.tab === "ship") loadShip();
+  if (B.tab === "preadv") loadPreadv();
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
@@ -2832,6 +2855,7 @@ function applyPerms() {
   $("navAcctsSub").textContent = pa && pa.pending ? pa.pending + " payment" + (pa.pending === 1 ? "" : "s") + " to check" : "Payments from brokers · e-wallets · client log-ins";
   $("navDuty").hidden = !(B.data && B.data.duty);            // DUTY_ON in Code.gs
   $("navMlist").hidden = !(B.data && B.data.mlist);        // update 83: MLIST_ON in Code.gs
+  $("navPreadv").hidden = !(B.data && B.data.padv);         // update 101: PREADV_ON in Code.gs
   $("navBplan").hidden = !(B.data && B.data.bplan);          // update 76: BUDGET_PLAN_ON in Code.gs, for the budget planner and Finance
   $("navShip").hidden = !(B.data && B.data.ship && B.data.ship.on && (can("dispatch") || can("book") || (B.data.ship.budgetOn && can("budget"))));      // update 100: a booker too      // SHIPMENTS_ON in Code.gs; the encoder sets the budgets there
   if (!(B.data && B.data.confirm)) $("navConfirm").hidden = true;                  // EIR_CONFIRM_ON in Code.gs
@@ -2906,6 +2930,7 @@ function render() {
   if (B.tab === "confirm" && CE.data && !CE.busy && !document.querySelector('[data-tab="confirm"] [data-armed="1"]')) loadConfirm(true);
   // the minute refresh keeps the list up to date. It waits while a button says "Press again": drawing the list again would undo the first press
   if (B.tab === "ship" && SP.data && !SP.busy && !typing("spAvCard") && !document.querySelector('[data-tab="ship"] [data-armed="1"]')) loadShip(true);
+  if (B.tab === "preadv" && PV.data && !PV.busy && !typing("pvCard") && !($("modalRoot") && $("modalRoot").firstChild) && !document.querySelector('[data-tab="preadv"] [data-armed="1"]')) loadPreadv(true);
   badge("nSos", d.sos.filter(function(x) { return !x.ack; }).length + d.maint.filter(function(x) { return x.status === "NEW"; }).length);
   badge("nCa", d.ca.filter(function(x) { return x.status === "PENDING"; }).length);
   badge("nPay", (d.withdrawals || []).filter(function(x) { return x.status === "PENDING"; }).length);
@@ -7117,7 +7142,7 @@ function billClear() {
   ["blTiles", "blUnList", "blRdList", "blStList", "blNbList", "blClients", "blFClient"].forEach(function(id) { $(id).innerHTML = ""; });
   ["blUnCount", "blUnNote", "blSel", "blRdCount", "blStCount", "blNbCount"].forEach(function(id) { $(id).textContent = ""; });
   $("blSkipRow").hidden = true; $("blSkipNote").value = ""; $("blNbCard").hidden = true; $("blAll").checked = false;
-  mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); bellClear(); chassisClear(); scoreClear(); usersClear(); confirmClear();
+  mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); preadvClear(); bellClear(); chassisClear(); scoreClear(); usersClear(); confirmClear();
 }
 async function loadBilling(quietly) {
   if (BL.busy || !B.token) return;
@@ -8414,28 +8439,220 @@ function paLine(x, edit) {
     : '<button class="btn sm plain" data-pa="' + esc(x.id) + '" title="Mark this container pre-advised">Pre-advised</button>') +
     (has && x.gatepass && !x.booking ? '<span class="pill warn" title="Gate pass and pre-advise: the booker is asked for its booking date and time">BOOKING NEEDED</span>' : '') + '</div>';
 }
+/* ---------- Pre-adviser (update 101, PREADV_ON) ----------
+   Every container that is out of a port and not returned yet, one row each: where it stands, the next step its shipping line needs, and the buttons of
+   that step. The settings of the shipping lines are the card under the list. Nothing is sent to a line from here: Copy request gives the text. */
+var PV = { data: null, busy: false, again: false, filter: "", find: "", act: false };
+var PV_STATE = { NORULE: ["No settings for its line", "bad"], NOTEMPTY: ["Not empty yet", "off"], PHOTOS: ["Waiting for photos", "warn"], READY: ["Request now", "bad"], CRO: ["Follow the CRO", "info"], REQUESTED: ["Requested", "info"],
+  LCT: ["With LCT", "ok"], EXPIRED: ["LCT passed", "bad"], BOOKED: ["Return booked", "ok"], RETURNED: ["Returned", "off"], OFF: ["Taken off", "off"] };
+var PV_HOW = { PORTAL: "Website of the line", EMAIL: "Email", MESSAGE: "Message (Viber)", CRO: "Follow the CRO" };
+function preadvClear() {
+  PV.data = null; PV.filter = ""; PV.find = "";
+  ["pvTiles", "pvSeg", "pvList", "pvLines"].forEach(function(id) { $(id).innerHTML = ""; });
+  ["pvCount", "pvLead", "pvLineCount"].forEach(function(id) { $(id).textContent = ""; });
+  $("pvFind").value = ""; badge("nPreadv", 0);
+}
+async function loadPreadv(quietly) {
+  if (!B.token) return;
+  if (PV.busy) { PV.again = true; return; }
+  PV.busy = true;
+  try { PV.data = await call("boardPreadvice", B.token); softly(quietly ? 1 : 2, renderPreadv); }
+  catch (e) { if (!quietly) fail(e); }
+  PV.busy = false;
+  if (PV.again) { PV.again = false; await loadPreadv(true); }
+}
+function pvTodo(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
+function pvIn(x, f) {
+  return f === "TODO" ? pvTodo(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
+    f === "DONE" ? x.state === "RETURNED" || x.state === "OFF" : x.state !== "RETURNED" && x.state !== "OFF";
+}
+function pvRule(x) { return ((PV.data && PV.data.lines) || []).filter(function(r) { return r.line === x.rule; })[0] || null; }
+function pvUrl(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(u || "") ? u : ""; }
+// The next step in one sentence
+function pvNext(x) {
+  var r = pvRule(x), nm = x.rule || x.line || "the line";
+  if (x.state === "NORULE") return x.line ? 'Set how <b>' + esc(x.line) + '</b> is pre-advised, or choose the right line.' : 'The shipping line is not known. Choose it.';
+  if (x.state === "NOTEMPTY") return esc(nm) + ' takes the request once the container is empty.';
+  if (x.state === "PHOTOS") return 'Wait for the photos of the empty container, then press Photos complete.' + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
+  if (x.state === "READY" || (x.state === "EXPIRED" && r)) return (x.state === "EXPIRED" ? 'The LCT passed on ' + esc(x.lct) + (x.booking ? '' : ' with no return booking') + '. Ask again. ' : '') +
+    (r.how === "PORTAL" ? 'Request on the website of ' + esc(nm) + '.' : r.how === "EMAIL" ? 'Request by email' + (r.to ? ' to ' + esc(r.to) : ': type the address in its settings') + '.' : r.how === "MESSAGE" ? 'Request by message' + (r.to ? ' to ' + esc(r.to) : '') + '.' : 'Follow the CRO.') + (r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
+  if (x.state === "EXPIRED") return 'The LCT passed on ' + esc(x.lct) + '. Set how the line is pre-advised.';
+  if (x.state === "CRO") return 'Type the return place of the CRO.' + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
+  if (x.state === "REQUESTED") return 'Requested ' + esc(x.reqAt) + (x.reqBy ? ' by ' + esc(x.reqBy) : '') + (x.ref ? ' · ref. ' + esc(x.ref) : '') + '. ' + (x.follows ? countOf(x.follows, "follow-up", "follow-ups") + ', the last ' + esc(x.lastAt) + '.' : 'No follow-up yet.') +
+    (x.late ? ' <b class="pv-late">No answer for ' + countOf(x.waitDays, "day", "days") + '.</b>' : x.due ? ' <b>Follow up today.</b>' : '');
+  if (x.state === "LCT" || x.state === "BOOKED") return (x.lct ? 'Return before <b>' + esc(x.lct) + '</b>' : 'Return') + (x.returnTo ? ' at <b>' + esc(x.returnTo) + '</b>' : '') + (x.ref ? ' · ref. ' + esc(x.ref) : '') + (x.lctFrom === "REPORT" ? ' <span class="muted">(LCT of the yard report)</span>' : '') + '. ' +
+    (x.booking ? 'Return booking: <b>' + esc(x.booking) + '</b>' + (x.bookBy ? ' by ' + esc(x.bookBy) : '') + '.' : x.noBook ? 'This return place needs no booking.' : 'No return booking yet.');
+  if (x.state === "RETURNED") return 'Returned ' + esc(x.back) + (x.at ? ' · ' + esc(x.at) : '') + '.';
+  return 'Taken off the list' + (x.closedBy ? ' by ' + esc(x.closedBy) : '') + '.';
+}
+function pvButtons(x) {
+  var c = PV.data.can, r = pvRule(x), u = r && r.how === "PORTAL" ? pvUrl(r.to) : "", b = [], ask = x.state === "READY" || (x.state === "EXPIRED" && r);
+  var bt = function(act, text, cls) { b.push('<button class="btn sm ' + (cls === undefined ? "plain" : cls) + '" data-pv="' + act + '">' + text + '</button>'); };
+  if (c.act) {
+    if (x.state === "OFF") { bt("on", "Put back", ""); return b.join(""); }
+    if (x.state === "RETURNED") return "";
+    if (x.state === "NORULE") { if (c.line && x.line) bt("rule", "Set this line", ""); bt("line", "Choose the line", x.line && c.line ? "plain" : ""); }
+    if (x.state === "PHOTOS" || (ask && r.photo && !x.photosAt)) { bt("photos", "Photos complete", ""); ask = false; }
+    if (ask || x.state === "REQUESTED") {
+      if (u) b.push('<a class="btn sm ghost" href="' + esc(u) + '" target="_blank" rel="noopener">Open the website ↗</a>');
+      if (r && r.how !== "PORTAL") bt("copy", x.state === "REQUESTED" ? "Copy follow-up" : "Copy request", "ghost");
+    }
+    if (ask) bt("request", "Requested", "");
+    if (x.state === "REQUESTED") bt("follow", "Followed up", x.due || x.late ? "" : "plain");
+    if (["NORULE", "NOTEMPTY"].indexOf(x.state) < 0) bt("lct", x.state === "CRO" ? "Type the return place" : x.state === "LCT" || x.state === "BOOKED" ? "Change the LCT" : "Type the LCT", x.state === "REQUESTED" || x.state === "CRO" ? "" : "plain");
+  }
+  if (c.book && (x.state === "LCT" || x.state === "BOOKED") && !x.noBook) bt("book", x.booking ? "Change the booking" : "Book the return", x.booking ? "plain" : "");
+  if (c.act) { if (x.undo) bt("undo", "Undo", "plain"); bt("off", "Take off", "plain"); }
+  return b.join("");
+}
+function renderPreadv() {
+  var d = PV.data;
+  if (!d) return;
+  if (!PV.filter) PV.filter = d.can.act ? "TODO" : "LCT";
+  var n = function(f) { return d.items.filter(function(x) { return pvIn(x, f); }).length; }, todo = n("TODO"), un = d.items.filter(function(x) { return x.state === "LCT" && !x.noBook; }).length;
+  badge("nPreadv", d.can.act ? todo : un); menuCount();
+  $("pvTiles").innerHTML = [[todo, "To do now", todo > 0], [n("PHOTOS"), "Waiting for photos"], [n("ASKED"), "Waiting for the line"], [un, "With an LCT, not booked", un > 0], [d.items.filter(function(x) { return x.state === "BOOKED"; }).length, "Return booked"]]
+    .map(function(t) { return '<div class="tile' + (t[2] ? ' alert' : '') + '"><b>' + t[0] + '</b>' + t[1] + '</div>'; }).join("");
+  $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]]
+    .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
+  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. The portal does not send the request: make it with the line, then mark it here." +
+    (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
+  $("pvAdd").hidden = !d.can.act;
+  var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
+    return pvIn(x, PV.filter) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
+  });
+  $("pvCount").textContent = "· " + list.length;
+  $("pvList").innerHTML = list.length ? list.map(function(x) {
+    var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
+    return '<div class="pv-item' + (x.late || x.state === "EXPIRED" ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (x.due && !x.late ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
+      '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +
+      '<div class="muted pv-meta">' + esc([x.out ? "Out of the port " + x.out : x.typed ? "Typed by hand" : "", x.empty ? "Empty " + x.empty : x.state === "RETURNED" ? "" : "Not empty yet", x.empty && x.at ? "at " + x.at : "", x.photosAt ? "Photos " + x.photosAt : ""].filter(Boolean).join(" · ")) + '</div>' +
+      '<div class="pv-next">' + pvNext(x) + '</div><div class="pv-btns">' + pvButtons(x) + '</div></div>';
+  }).join("") : '<div class="empty">' + (q ? "No container matches the search." : PV.filter === "TODO" ? "Nothing to do now." : "Nothing here.") + '</div>';
+  $("pvLineCount").textContent = "· " + d.lines.length; $("pvLineAdd").hidden = !d.can.line;
+  $("pvLines").innerHTML = '<table><tr><th>Line</th><th>At gate out</th><th>Photos</th><th>How it is requested</th><th></th></tr>' + d.lines.map(function(r, i) {
+    var u = r.how === "PORTAL" ? pvUrl(r.to) : "", miss = !r.to && (r.how === "PORTAL" || r.how === "EMAIL");
+    return '<tr' + (r.on ? '' : ' class="pv-offl"') + '><td><b>' + esc(r.line) + '</b>' + (r.other ? '<span class="muted">also ' + esc(r.other) + '</span>' : '') + (r.on ? '' : '<span class="pill off">NOT USED</span>') + '</td><td>' + (r.gate ? "Yes" : "No") + '</td><td>' + (r.photo ? "Needed" : "No") + '</td>' +
+      '<td class="pv-how"><b>' + esc(PV_HOW[r.how]) + '</b>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u.replace(/^https?:\/\//, "").split("/")[0]) + ' ↗</a>' : r.to ? '<span class="muted">' + esc(r.to) + '</span>' : '') +
+        (miss ? '<span class="pill warn">' + (r.how === "EMAIL" ? "ADDRESS MISSING" : "WEBSITE MISSING") + '</span>' : '') + (r.note ? '<span class="muted">' + esc(r.note) + '</span>' : '') + '</td>' +
+      '<td>' + (d.can.line ? '<button class="btn sm plain" data-pvl="' + i + '">Edit</button>' : '') + '</td></tr>';
+  }).join("") + '</table>';
+}
+$("pvSeg").onclick = function(e) { var b = e.target.closest("button[data-f]"); if (b) { PV.filter = b.getAttribute("data-f"); renderPreadv(); } };
+$("pvFind").oninput = function() { PV.find = this.value; renderPreadv(); };
+$("pvAdd").onclick = function() { pvAddForm(); };
+$("pvLineAdd").onclick = function() { pvLineForm(null, ""); };
+$("pvLines").onclick = function(e) { var b = e.target.closest("button[data-pvl]"); if (b) pvLineForm(PV.data.lines[+b.getAttribute("data-pvl")], ""); };
+$("pvList").onclick = function(e) {
+  var b = e.target.closest("button[data-pv]"), it = b && b.closest(".pv-item"), x = it && PV.data.items.filter(function(q) { return q.containerNo === it.getAttribute("data-no"); })[0];
+  if (!x) return;
+  var act = b.getAttribute("data-pv");
+  if (act === "copy") { copyText(pvText(x), "The text is copied. Paste it in your " + (pvRule(x).how === "EMAIL" ? "email." : "message.")); return; }
+  if (act === "request") { pvAskForm(x); return; }
+  if (act === "lct") { pvLctForm(x); return; }
+  if (act === "book") { pvBookForm(x); return; }
+  if (act === "line") { pvPickLine(x); return; }
+  if (act === "rule") { pvLineForm(null, x.line); return; }
+  if (act === "undo" && !pressTwice(b, "Press again: take " + x.undo + " off")) return;
+  if (act === "off" && !pressTwice(b, "Press again to take it off")) return;
+  pvSend("boardPreadvAct", { act: act, no: x.containerNo }, b);
+};
+async function pvSend(fn, p, b, msgEl) {
+  if (b) b.disabled = true;
+  if (msgEl) msgEl.textContent = "Saving…";
+  try { var r = await call(fn, B.token, p); toast(r.message); if (msgEl) closeModal(); await loadPreadv(true); return true; }
+  catch (e) { if (msgEl && !/session expired/i.test(e.message)) msgEl.textContent = e.message; else fail(e); if (b) b.disabled = false; return false; }
+}
+// The words of a request, or of a follow-up, ready to paste
+function pvText(x) {
+  var l = ["Good day,", "", x.state === "REQUESTED" ? "May we follow up our pre-advice request for this empty container, requested " + x.reqAt + (x.ref ? " (ref. " + x.ref + ")" : "") + ":" : "May we request the pre-advice of this empty container for return:", "", "Container no.: " + x.containerNo];
+  if (x.size) l.push("Size: " + x.size + " ft");
+  if (x.line) l.push("Shipping line: " + x.line);
+  if (x.bl) l.push("BL no.: " + x.bl);
+  if (x.consignee) l.push("Consignee: " + x.consignee);
+  if (x.out) l.push("Gate out: " + x.out);
+  l.push("", "Please advise the LCT (date and time) and the return place.", "", "Thank you.");
+  return l.join("\n");
+}
+function pvModal(title, sub, body, save) {
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>' + esc(title) + '</b><div class="muted">' + esc(sub) + '</div></div><button class="btn sm plain" id="pvClose">Close</button></div><div class="pv-form">' + body +
+    '</div><div class="row" style="margin-top:14px;flex-wrap:wrap"><span class="muted grow" id="pvMsg" role="status"></span><button class="btn" id="pvSave">' + esc(save) + '</button></div>');
+  el.querySelector("#pvClose").onclick = closeModal;
+  return el;
+}
+function pvWho(x) { return [x.containerNo, x.size ? x.size + "'" : "", x.line].filter(Boolean).join(" · "); }
+function pvLineOptions(sel) { return '<option value="">Choose the line</option>' + PV.data.lines.filter(function(r) { return r.on; }).map(function(r) { return '<option' + (r.line === sel ? ' selected' : '') + '>' + esc(r.line) + '</option>'; }).join(""); }
+function pvAskForm(x) {
+  var el = pvModal("Pre-advice requested", pvWho(x), '<label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off"><label for="pvNote">Note <span class="muted">(optional)</span></label><input id="pvNote" maxlength="200" autocomplete="off" value="' + esc(x.note) + '">', "Mark as requested");
+  el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "request", no: x.containerNo, ref: el.querySelector("#pvRef").value, note: el.querySelector("#pvNote").value }, this, el.querySelector("#pvMsg")); };
+  el.querySelector("#pvRef").focus();
+}
+function pvLctForm(x) {
+  var r = pvRule(x), cro = !!r && r.how === "CRO", keep = x.state !== "EXPIRED";
+  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><input type="time" id="pvTime" value="' + esc(keep ? x.lctTime : "") + '"></div></div>' +
+    '<label for="pvTo">Return place</label><input id="pvTo" maxlength="80" autocomplete="off" autocapitalize="characters" value="' + esc(x.returnTo) + '"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
+    '<label class="pv-chk"><input type="checkbox" id="pvNoBook"' + (x.noBook ? ' checked' : '') + '> This return place needs no booking</label>', "Save");
+  el.querySelector("#pvSave").onclick = function() {
+    var v = function(id) { return el.querySelector(id).value; };
+    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: v("#pvTo"), ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
+  };
+}
+function pvBookForm(x) {
+  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><input type="time" id="pvTime" value="' + esc(x.bookTime) + '"></div></div>', "Save booking");
+  el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvBook", { no: x.containerNo, day: el.querySelector("#pvDay").value, time: el.querySelector("#pvTime").value }, this, el.querySelector("#pvMsg")); };
+}
+function pvPickLine(x) {
+  var el = pvModal("Shipping line", x.containerNo + (x.line ? " · now " + x.line : ""), '<label for="pvLn">Shipping line</label><select id="pvLn">' + pvLineOptions("") + '</select>', "Save");
+  el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "line", no: x.containerNo, line: el.querySelector("#pvLn").value }, this, el.querySelector("#pvMsg")); };
+}
+function pvAddForm() {
+  var el = pvModal("Add a container", "One that is not on the list by itself", '<label for="pvNo">Container no.</label><input id="pvNo" maxlength="13" autocomplete="off" autocapitalize="characters"><div class="grid2"><div><label for="pvSize">Size</label><select id="pvSize"><option value="">Choose</option><option>20</option><option>40</option><option>45</option></select></div>' +
+    '<div><label for="pvLn">Shipping line</label><select id="pvLn">' + pvLineOptions("") + '</select></div></div><label for="pvCl">Client <span class="muted">(optional)</span></label><input id="pvCl" maxlength="60" autocomplete="off">', "Add");
+  el.querySelector("#pvSave").onclick = function() { var v = function(id) { return el.querySelector(id).value; }; pvSend("boardPreadvAct", { act: "add", no: v("#pvNo"), size: v("#pvSize"), line: v("#pvLn"), client: v("#pvCl") }, this, el.querySelector("#pvMsg")); };
+  el.querySelector("#pvNo").focus();
+}
+// The settings of one shipping line; r = null: a new one
+function pvLineForm(r, name) {
+  var n = r || { line: name || "", other: "", gate: true, photo: true, how: "PORTAL", to: "", note: "", on: true };
+  var yn = function(id, v, a, b) { return '<select id="' + id + '"><option value="1"' + (v ? ' selected' : '') + '>' + a + '</option><option value=""' + (v ? '' : ' selected') + '>' + b + '</option></select>'; };
+  var el = pvModal(r ? "Settings of " + r.line : "Add a shipping line", r && r.by ? "Changed " + r.at + " by " + r.by : "How its empties are pre-advised",
+    '<div class="grid2"><div><label for="plName">Name</label><input id="plName" maxlength="40" autocomplete="off" autocapitalize="characters" value="' + esc(n.line) + '"></div><div><label for="plOther">Other names <span class="muted">(with commas)</span></label><input id="plOther" maxlength="200" autocomplete="off" value="' + esc(n.other) + '"></div>' +
+    '<div><label for="plGate">Request at gate out?</label>' + yn("plGate", n.gate, "Yes", "No, once it is empty") + '</div><div><label for="plPhoto">Photos of the empty needed?</label>' + yn("plPhoto", n.photo, "Yes, wait for them", "No") + '</div></div>' +
+    '<label for="plHow">How it is requested</label><select id="plHow">' + PV.data.hows.map(function(h) { return '<option value="' + h + '"' + (h === n.how ? ' selected' : '') + '>' + esc(PV_HOW[h] || h) + '</option>'; }).join("") + '</select>' +
+    '<label for="plTo">Website, email addresses or contact</label><textarea id="plTo" rows="2" maxlength="600">' + esc(n.to) + '</textarea><label for="plNote">Note <span class="muted">(photos it asks for, steps; never a password)</span></label><textarea id="plNote" rows="2" maxlength="300">' + esc(n.note) + '</textarea>' +
+    '<label class="pv-chk"><input type="checkbox" id="plOn"' + (n.on ? ' checked' : '') + '> We use this line</label>', "Save");
+  el.querySelector("#pvSave").onclick = function() {
+    var v = function(id) { return el.querySelector(id).value; };
+    pvSend("boardPreadvLine", { was: r ? r.line : "", line: v("#plName"), other: v("#plOther"), gate: !!v("#plGate"), photo: !!v("#plPhoto"), how: v("#plHow"), to: v("#plTo"), note: v("#plNote"), on: el.querySelector("#plOn").checked }, this, el.querySelector("#pvMsg"));
+  };
+}
+
 /* Update 100 (MANU: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date and time"):
    a Booker's board is covered by this window while any waiting container has its gate pass and its pre-advise and no booking date & time.
    It has no Close. Each container is booked here (date and time); the board opens when none is left, and locks again when the server lists a new one. */
 var BKL = { ids: "" };
 function bookLockOff() { var w = $("bkLock"); if (w) w.remove(); BKL.ids = ""; if ($("appView")) $("appView").inert = false; document.documentElement.classList.remove("bk-locked"); }
 function bookLockPaint(lk) {
-  if (!lk || !lk.n || !B.token) { if ($("bkLock")) { bookLockOff(); toast("Every container with a gate pass and a pre-advise is booked. The board is open."); } return; }
-  var ids = lk.list.map(function(x) { return x.id; }).join("|"), w = $("bkLock");
+  if (!lk || !lk.n || !B.token) { if ($("bkLock")) { bookLockOff(); toast("Every container that needed a booking is booked. The board is open."); } return; }
+  var ids = lk.list.map(function(x) { return x.id + (x.lct || ""); }).join("|"), w = $("bkLock"), rets = lk.list.filter(function(x) { return x.ret; }).length;
   if (w && ids === BKL.ids) return;      // the same list: what is being typed stays
   var kept = {};
   if (w) Array.prototype.forEach.call(w.querySelectorAll(".bl-item"), function(it) { kept[it.getAttribute("data-id")] = { d: it.querySelector(".bl-day").value, t: it.querySelector(".bl-time").value }; });
   if (!w) { w = document.createElement("div"); w.id = "bkLock"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "blTitle"); document.body.appendChild(w); }
   BKL.ids = ids; $("appView").inert = true; document.documentElement.classList.add("bk-locked");
   w.innerHTML = '<div class="bl-box"><h2 id="blTitle">📅 Booking needed<span class="bl-n" id="blN">' + lk.n + '</span></h2>' +
-    '<p class="bl-sub">' + (lk.n === 1 ? 'This container has its gate pass and its pre-advise' : 'These containers have their gate pass and their pre-advise') + ' but no booking yet. Type the <b>booking date and time</b> of each one. The board opens when all of them are booked.</p>' +
+    '<p class="bl-sub">' + (rets === lk.n ? (lk.n === 1 ? 'This empty container has an LCT' : 'These empty containers have an LCT') + ' but no return booking yet. Type the <b>return booking date and time</b>, before the LCT, of each one.'
+      : rets ? 'These containers have their gate pass and their pre-advise, or are empties with an LCT, but have no booking yet. Type the <b>booking date and time</b> of each one.'
+      : (lk.n === 1 ? 'This container has its gate pass and its pre-advise' : 'These containers have their gate pass and their pre-advise') + ' but no booking yet. Type the <b>booking date and time</b> of each one.') + ' The board opens when all of them are booked.</p>' +
     lk.list.map(function(x) {
       var k = kept[x.id] || { d: "", t: "" };
       return '<div class="bl-item" data-id="' + esc(x.id) + '"><div class="bl-head"><span class="bl-no">' + esc(x.containerNo) + '</span><span class="muted">' +
           esc([x.size ? x.size + "'" : "", x.line, x.port, x.client || x.broker, x.consignee].filter(Boolean).join(" · ")) + '</span></div>' +
-        '<div class="bl-tags"><span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>' + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
-        '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">Booking date</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
-        '<div><label for="blT_' + esc(x.id) + '">Booking time</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
+        '<div class="bl-tags">' + (x.ret ? '<span class="pill warn">EMPTY RETURN</span><span class="pill bad">LCT ' + esc(x.lct) + '</span>' + (x.returnTo ? '<span class="pill info">RETURN TO ' + esc(x.returnTo) + '</span>' : '') + (x.ref ? '<span class="pill off">REF. ' + esc(x.ref) + '</span>' : '')
+          : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
+        '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
+        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
     }).join("") +
     '<div class="bl-foot"><span class="grow">Signed in as ' + esc((B.data && B.data.me) || "") + '</span><button class="btn sm plain" id="blRefresh">Refresh</button><button class="btn sm ghost" id="blOut">Log out</button></div></div>';
@@ -8447,7 +8664,8 @@ function bookLockPaint(lk) {
       if (!time) { msg.textContent = "Type the booking time."; it.querySelector(".bl-time").focus(); return; }
       b.disabled = true; msg.textContent = "Saving…";
       try {
-        var r = await call("boardShipBooking", B.token, { id: id, day: day, time: time, needTime: true });
+        var r = id.indexOf("PA-") === 0 ? await call("boardPreadvBook", B.token, { no: id.slice(3), day: day, time: time })      // update 101: an empty with an LCT
+          : await call("boardShipBooking", B.token, { id: id, day: day, time: time, needTime: true });
         it.classList.add("saved"); msg.style.color = "#166534"; msg.textContent = r.message; keepStale();
         var nx = await call("boardBookerLock", B.token);
         if (B.data) B.data.bookLock = nx;

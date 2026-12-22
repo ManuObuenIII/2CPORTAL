@@ -246,7 +246,7 @@ ok(bd.reports[0].pod.length===2&&bd.reports[0].pod[0].receivedBy==='ROD SANTOS',
 ok(getInitialAppData().podRequired===true,'the app is told to ask for proof of delivery');
 
 console.log('— board roles');
-ok(off.account==='Admin'&&off.perms.length===10&&off.perms.indexOf('masters')>-1&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
+ok(off.account==='Admin'&&off.perms.length===11&&off.perms.indexOf('preadv')>-1&&off.perms.indexOf('masters')>-1&&off.perms.indexOf('users')>-1&&off.perms.indexOf('budget')>-1&&off.perms.indexOf('bplan')>-1&&off.perms.indexOf('finance')>-1,'Admin account: '+off.perms.join(', '));
 const pl=officeLogin('planner1','test-pass-2'), hr=officeLogin('hr1','test-pass-3'), gd=officeLogin('guard1','test-pass-4');
 ok(pl.perms.join()==='dispatch,repairs,chat'&&hr.perms.join()==='money,chat,budget,masters'&&gd.perms.length===0,'Dispatcher / HR / Security rights: '+[pl.perms,hr.perms,gd.perms].map(x=>x.join('+')||'look only').join(' | '));
 let c3=requestCashAdvance({token:s3.token,qid:qid(),amount:700,reason:'Gamot'});
@@ -8533,8 +8533,8 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   // ---- the screens each office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
   const gd=officeLogin('guard1','test-pass-4');
   const ub=boardUsers(adm.token), sc0=ub.screens, ofu=n=>boardUsers(adm.token).office.find(x=>x.user===n);
-  ok(sc0 && sc0.can===true && sc0.list.length===32 && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
-     'the Users screen lists the 32 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
+  ok(sc0 && sc0.can===true && sc0.list.length===33 && sc0.list.find(x=>x.k==='preadv').group==='OPERATION' && !sc0.list.some(x=>x.k==='work') && sc0.list.find(x=>x.k==='chassis').name==='Truck assignment' && sc0.list.find(x=>x.k==='mlist').group==='SETUP' && sc0.list[0].k==='stats' && sc0.list.find(x=>x.k==='payroll').group==='FINANCE' && sc0.list.find(x=>x.k==='bplan').group==='FINANCE' && ub.office.every(u=>u.screens===null && Array.isArray(u.defScreens)),
+     'the Users screen lists the 33 screens of the board in the groups of the menu (Truck assignment is the former Chassis screen), and no account has chosen screens yet');
   const dPl=ub.office.find(x=>x.user==='planner1').defScreens, dHr=ub.office.find(x=>x.user==='hr1').defScreens, dGd=ub.office.find(x=>x.user==='guard1').defScreens;
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
@@ -10310,6 +10310,108 @@ console.log('— December 21 (step 100): pre-advise on Booking, and the booker i
   throws(()=>boardShipPreadvise(adm.token,{id:'PB-1'}), /turned off/, 'and no Pre-advised button');
   ST.rows=keep.rows; ST.maxCols=keep.max; UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
   SHIP_BOOKING_EDIT=K.ed; SHIP_BUDGET_ON=K.bud; PREADVISE_ON=K.pa; BOOKER_LOCK=K.lk;
+}
+console.log('— December 22 (step 101): the Pre-adviser tab, the settings of each shipping line, and the booker locked until an empty with an LCT has its return booking');
+{ const K={ ed:SHIP_BOOKING_EDIT, on:PREADV_ON, lk:PREADV_LCT_LOCK, yd:PREADV_LOCK_YARD, bl:BOOKER_LOCK, pa:PREADVISE_ON }, UT=tab('USERNAME'), keepU=UT.rows.slice(), DAY=86400000;
+  ok(APP_BUILD>=101 && APP_CHANGES.some(c=>c.v===101) && PREADV_ON===true && PREADV_LCT_LOCK===true && PREADV_LOCK_YARD===false && BOARD_ROLES['PRE-ADVISER'].join()==='preadv' && TABS['PRE-ADVICE']===PADV_HEADERS,
+     'as delivered: version 101, the Pre-adviser tab and its lock on, an LCT of the yard report locks nobody');
+  ok(['PRE-ADVISER','PREADVISER','PRE ADVISOR','Preadvisor'].every(a=>permsFor_([a],'').join()==='preadv') && !permsFor_(['HR'],'').includes('preadv'), 'an account type PRE-ADVISER (or Preadvisor) gets the tab, HR does not');
+  UT.rows.push(['pre1','test-pass-11','PRE-ADVISER','','owner@example.com','Pre Lia','','']); UT.rows.push(['booker1','test-pass-9','BOOKER','','owner@example.com','Booker Eva','','']);
+  delete __cache[OFFICE_ROLES_KEY];
+  const adm=officeLogin('dispatch','test-pass-1'), pre=officeLogin('pre1','test-pass-11'), bk=officeLogin('booker1','test-pass-9'), hr=officeLogin('hr1','test-pass-3');
+  const SEED=padvLines_();
+  ok(!SEED.saved && SEED.list.length===20 && SEED.list.filter(r=>r.gate&&!r.photo).map(r=>r.line).join()==='SINOTRANS,SITC,HAPAG LLOYD,HYUNDAI' && SEED.list.filter(r=>r.photo).length===13 && SEED.list.filter(r=>r.how==='CRO').map(r=>r.line).join()==='MAERSK,OOCL,ONE',
+     'the 20 lines of the sheet: 4 at gate out, 13 that wait for photos, 3 that follow the CRO');
+  ok(!SEED.list.some(r=>/@/.test(r.to+r.note)) && !SEED.list.some(r=>/pass\s*word/i.test(r.note)), 'no email address and no password in the code');
+  const rl=n=>(padvRule_(n,SEED.list)||{}).line;
+  ok(rl('Hapaglloyd')==='HAPAG LLOYD' && rl('HMM')==='HYUNDAI' && rl('TS LINES')==='TS LINE' && rl('MACROOCEAN')==='MACROCEAN' && rl('YANG MING')==='YANGMING' && rl('COSCO SHIPPING')==='COSCO' && rl('ONE')==='ONE' && !rl('ONEDA') && !rl('ASLAN') && !rl('MSC') && !rl(''),
+     'the names of DATABASE 2C find their line; ONE and ASL never take a longer name; MSC has no settings');
+  const keep={}; ['SHIPMENTS','DRIVER STATUS'].forEach(n=>keep[n]={ rows:tab(n).rows, max:tab(n).maxCols });
+  const ST=tab('SHIPMENTS'), DS=tab('DRIVER STATUS'), ago=h=>new Date(Date.now()-h*3600000), N=i=>'PADU10000'+('0'+i).slice(-2);
+  ST.rows=[SHIP_HEADERS.slice()]; ST.maxCols=SHIP_HEADERS.length; DS.rows=[STATUS_HEADERS.slice()];
+  const ship=(no,o)=>{ const v=new Array(SHIP_HEADERS.length).fill(''), s=(k,x)=>{ v[SHC[k]]=x; }; s('ADDED AT',ago(100)); s('SHIPMENT ID','PS-'+no); s('KIND','LOADED'); s('CONTAINER NO.',no); s('SIZE','40'); s('STATUS','AVAILABLE'); s('CLIENT','SAMPLE CLIENT'); Object.keys(o).forEach(k=>s(k,o[k])); ST.rows.push(v); return v; };
+  const trip=(no,st,h,o)=>{ const v=new Array(STATUS_HEADERS.length).fill(''), s=(k,x)=>{ v[SC[k]]=x; }; s('TIMESTAMP',ago(h)); s('PLATE','PDV 1'); s('DRIVER','JUAN TEST'); s('STATUS',st); s('TRIP ID','T-'+no); s('TRIP TYPE','PORT_WH'); s('PICKUP','MICT'); s('DROP / CONSIGNEE','SAMPLE WAREHOUSE');
+    s('CONTAINER NO.',no); s('SIZE','40'); s('EMPTY RETURN TO','SAMPLE DEPOT'); Object.keys(o||{}).forEach(k=>s(k,o[k])); DS.rows.push(v); };
+  // 1 SITC out of the port · 2 CMA out, empty · 3 RCL out, not empty · 4 INTERASIA out · 5 MSC, no settings · 6 OOCL · 7 returned · 8 still at the port · 9 yard report with an LCT · 10 two drops, first one done
+  trip(N(1),S.CONTAINER_OUT,90,{'SHIPPING LINE':'SITC'}); trip(N(2),S.CONTAINER_OUT,80,{'SHIPPING LINE':'CMA'}); trip(N(7),S.CONTAINER_OUT,78,{'SHIPPING LINE':'CMA'});
+  trip(N(10),S.CONTAINER_OUT,76,{'SHIPPING LINE':'SITC','DROP 2':'SECOND WAREHOUSE','DROP NO.':1}); trip(N(2),S.UNLOAD_END,70,{'SHIPPING LINE':'CMA'}); trip(N(10),S.UNLOAD_END,60,{'SHIPPING LINE':'SITC','DROP 2':'SECOND WAREHOUSE','DROP NO.':1});
+  trip(N(7),S.UNLOAD_END,50,{'SHIPPING LINE':'CMA'}); trip(N(7),S.DROPPED,40,{'SHIPPING LINE':'CMA'});
+  const inc=(no,line)=>ship(no,{ 'SOURCE':'INCOMING', 'PORT':'MICT', 'SHIPPING LINE':line, 'STATUS':'GONE', 'OUT AT':ago(60), 'BL NO.':'BL-'+no.slice(-2) });
+  inc(N(3),'RCL'); inc(N(4),'IAL'); inc(N(5),'MSC'); inc(N(6),'OOCL'); ship(N(8),{ 'SOURCE':'INCOMING', 'PORT':'MICT', 'SHIPPING LINE':'SITC' });
+  ship(N(9),{ 'KIND':'EMPTY', 'DESTINATION':'MIP', 'SHIPPING LINE':'KMTC', 'LCT':new Date(Date.now()+3*DAY) });
+  propsStale_();
+  const get=t=>boardPreadvice(t||pre.token), it=(no,t)=>get(t).items.find(x=>x.containerNo===no)||{}, act=(no,a,o)=>boardPreadvAct(pre.token,Object.assign({ no, act:a },o||{}));
+  let g=get(), st=o=>o.items.map(x=>x.containerNo.slice(-2)+':'+x.state).sort().join(' ');
+  ok(st(g)==='01:READY 02:PHOTOS 03:PHOTOS 04:PHOTOS 05:NORULE 06:CRO 09:LCT 10:READY', 'each container out of a port stands at the step of its line; one still at the port or returned is not there: '+st(g));
+  ok(it(N(2)).empty && !it(N(3)).empty && !it(N(10)).empty, 'empty after Unloading End; the first of two drops does not make it empty');
+  ok(it(N(9)).lctFrom==='REPORT' && it(N(9)).returnTo==='MIP' && boardData(bk.token).bookLock.n===0, 'the LCT of the yard report shows with its place, and locks nobody');
+  ok(g.can.act && g.can.line && g.can.book && !get(adm.token).can.line===false && get(bk.token).can.act===false && get(bk.token).can.book===true, 'the pre-adviser and an Admin do all; a booker sees the tab and books');
+  throws(()=>boardPreadvice(hr.token), /cannot do this/, 'HR does not open it'); throws(()=>boardPreadvAct(bk.token,{no:N(1),act:'request'}), /cannot do this/, 'a booker does not mark requests');
+  ok(boardData(pre.token).padv.on && boardData(hr.token).padv===null && !boardData(pre.token).bookLock, 'the menu: the pre-adviser has the tab, HR has not; the pre-adviser is never locked');
+  throws(()=>act(N(2),'request'), /photos of the empty container first/, 'a line that needs photos waits for them, though it takes the request at gate out');
+  throws(()=>act(N(5),'request'), /Set how MSC/, 'no settings: the line is set first'); throws(()=>act(N(6),'request'), /follow the CRO/, 'OOCL follows the CRO');
+  act(N(2),'photos'); ok(it(N(2)).state==='READY' && it(N(2)).photosBy==='Pre Lia', 'Photos complete: it can be requested');
+  let r=act(N(2),'request',{ref:'RQ-1'}); ok(it(N(2)).state==='REQUESTED' && it(N(2)).ref==='RQ-1' && !it(N(2)).due && rows('BOARD LOG').some(v=>v[2]==='PRE-ADVICE REQUESTED' && v[3]===N(2)), 'Requested, with its reference and in the board log: '+r.message);
+  throws(()=>act(N(2),'request'), /already requested/, 'not twice');
+  const PT=tab('PRE-ADVICE'), rec=no=>PT.rows.filter(v=>v[PAC['CONTAINER NO.']]===no).pop();
+  rec(N(2))[PAC['REQUESTED AT']]=ago(26); ok(it(N(2)).due && !it(N(2)).late, 'the next day: a follow-up is due');
+  act(N(2),'follow'); act(N(2),'follow'); ok(it(N(2)).follows===2 && !it(N(2)).due, 'followed up: not due again today');
+  rec(N(2))[PAC['REQUESTED AT']]=ago(80); ok(it(N(2)).late && it(N(2)).waitDays>=3, '3 days without an answer: late');
+  act(N(2),'undo'); ok(it(N(2)).follows===1, 'Undo takes the last follow-up off');
+  const dy=n=>fmt_(new Date(Date.now()+n*DAY),'yyyy-MM-dd');
+  throws(()=>act(N(2),'lct',{day:dy(3)}), /time of the LCT/, 'an LCT has a date and a time'); throws(()=>act(N(2),'lct',{day:dy(-1),time:'10:00'}), /already passed/, 'an LCT that has passed is refused'); throws(()=>act(N(2),'lct',{day:dy(300),time:'10:00'}), /90 days/, 'a wrong year is refused');
+  r=act(N(2),'lct',{day:dy(3),time:'17:00',returnTo:'mip',ref:'LCT-9'});
+  ok(it(N(2)).state==='LCT' && it(N(2)).returnTo==='MIP' && it(N(2)).lctTime==='17:00' && /booker is asked/.test(r.message), 'the LCT with its return place: '+r.message);
+  let lk=boardData(bk.token).bookLock;
+  ok(lk.n===1 && lk.list[0].ret && lk.list[0].id==='PA-'+N(2) && lk.list[0].returnTo==='MIP' && lk.list[0].lct, 'a container with an LCT locks the booker\'s board: '+JSON.stringify(lk.list[0]));
+  ok(boardData(adm.token).bookLock===null, 'an Admin is not locked');
+  throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(1)}), /time of the booking/, 'the booking needs its time'); throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(3),time:'17:00'}), /before the LCT/, 'a booking at or after the LCT is refused');
+  throws(()=>boardPreadvBook(bk.token,{no:N(2),day:dy(-2),time:'08:00'}), /has passed/, 'a booking day that has passed is refused'); throws(()=>boardPreadvBook(bk.token,{no:N(1),day:dy(1),time:'08:00'}), /no LCT yet/, 'no LCT, no return booking'); throws(()=>boardPreadvBook(hr.token,{no:N(2),day:dy(1),time:'08:00'}), /cannot do this/, 'HR does not book');
+  r=boardPreadvBook(bk.token,{no:N(2),day:dy(2),time:'09:30'});
+  ok(boardBookerLock(bk.token).n===0 && it(N(2)).state==='BOOKED' && it(N(2)).bookBy==='Booker Eva', 'booked before the LCT: the board opens → '+r.message);
+  r=act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP'}); ok(it(N(2)).state==='LCT' && /taken off/.test(r.message) && boardBookerLock(bk.token).n===1, 'an earlier LCT takes a booking that is too late off, and locks again');
+  act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP',noBook:true}); ok(boardBookerLock(bk.token).n===0 && it(N(2)).noBook, 'a return place that needs no booking does not lock');
+  act(N(2),'undo'); ok(it(N(2)).state==='REQUESTED', 'Undo takes the LCT off');
+  // the LCT passes
+  act(N(2),'lct',{day:dy(1),time:'06:00',returnTo:'MIP'}); rec(N(2))[PAC['LCT']]=ago(1);
+  ok(it(N(2)).state==='EXPIRED' && boardBookerLock(bk.token).n===0, 'an LCT that passed: asked again, and it does not lock'); act(N(2),'request'); ok(it(N(2)).state==='REQUESTED' && !it(N(2)).lct, 'asked again');
+  // the CRO
+  throws(()=>act(N(6),'lct',{}), /return place/, 'the CRO: the return place is typed'); act(N(6),'lct',{returnTo:'Sample CY'}); ok(it(N(6)).state==='LCT' && !it(N(6)).lct && boardBookerLock(bk.token).n===0, 'the return place of the CRO without an LCT: no lock');
+  // yard report: the lock, the booking on the row of SHIPMENTS
+  PREADV_LOCK_YARD=true; ok(boardBookerLock(bk.token).list.map(x=>x.containerNo).join()===N(9), 'PREADV_LOCK_YARD = true: the LCT of the yard report locks too'); PREADV_LOCK_YARD=false;
+  SHIP_BOOKING_EDIT=true; boardPreadvBook(bk.token,{no:N(9),day:dy(1),time:'13:00'}); const yr=ST.rows.find(v=>v[SHC['CONTAINER NO.']]===N(9));
+  ok(yr[SHC['BOOKING AT']] instanceof Date && yr[SHC['BOOKING BY']]==='Booker Eva' && it(N(9)).state==='BOOKED', 'the return booking is on the container\'s row of Booking too');
+  boardPreadvBook(pre.token,{no:N(9),clear:true}); ok(yr[SHC['BOOKING AT']]==='' && it(N(9)).state==='LCT', 'taken off in both');
+  act(N(2),'lct',{day:dy(4),time:'06:00',returnTo:'MIP'}); boardPreadvBook(bk.token,{no:N(2),day:dy(2),time:'10:00'});
+  boardShipmentsUpload(adm.token,{file:'yard.xlsx',sync:false,kinds:['EMPTY'],rows:[{kind:'EMPTY',containerNo:N(2),size:'40',line:'CMA',dest:'MIP',lct:dy(4)}]});
+  ok(ST.rows.find(v=>v[SHC['CONTAINER NO.']]===N(2))[SHC['BOOKING AT']] instanceof Date, 'an empty that comes on the yard report later carries its return booking');
+  // returned, and out again (its row was made 30 hours ago)
+  rec(N(2))[PAC['ADDED AT']]=ago(30);
+  trip(N(2),S.CONTAINER_OUT,3,{'TRIP TYPE':'TALA_PORT','PICKUP':'TALA','DROP / CONSIGNEE':'MICT','EMPTY RETURN TO':''}); trip(N(2),S.DROPPED,2,{'TRIP TYPE':'TALA_PORT','PICKUP':'TALA','DROP / CONSIGNEE':'MICT','EMPTY RETURN TO':''});
+  ok(it(N(2)).state==='RETURNED', 'returned to the port: finished'); ST.rows=ST.rows.filter(v=>v[SHC['CONTAINER NO.']]!==N(2)); trip(N(2),S.CONTAINER_OUT,1,{'SHIPPING LINE':'CMA'}); const again=it(N(2));
+  ok(again.state==='PHOTOS' && !again.rec, 'out of the port again: it starts from the beginning');
+  // typed by hand, taken off, put back
+  throws(()=>act('ABC','add',{size:'40',line:'SITC'}), /4 letters/, 'a wrong number is refused'); throws(()=>act(N(1),'add',{size:'40',line:'SITC'}), /already on the list/, 'one on the list is not added twice');
+  act(N(20),'add',{size:'20',line:'SITC',client:'sample'}); ok(it(N(20)).state==='READY' && it(N(20)).typed, 'a container typed by hand');
+  act(N(20),'off'); ok(it(N(20)).state==='OFF', 'taken off'); throws(()=>act(N(20),'request'), /taken off/, 'no step on one taken off'); act(N(20),'on'); ok(it(N(20)).state==='READY', 'put back');
+  // the settings
+  throws(()=>boardPreadvLine(bk.token,{was:'',line:'X',how:'PORTAL'}), /cannot do this/, 'a booker does not change the settings');
+  throws(()=>boardPreadvLine(pre.token,{was:'',line:'MSC',how:'PORTAL',to:'javascript:alert(1)'}), /https/, 'a website is a link'); throws(()=>boardPreadvLine(pre.token,{was:'CMA',line:'CMA',how:'EMAIL',to:'line@'}), /not complete/, 'an address that is not complete is refused');
+  throws(()=>boardPreadvLine(pre.token,{was:'',line:'MSC',how:'PORTAL',note:'password: abc'}), /password/, 'a password is refused'); throws(()=>boardPreadvLine(pre.token,{was:'',line:'HMM',how:'PORTAL'}), /already used by HYUNDAI/, 'a name belongs to one line');
+  ok(!tab('PREADVICE LINES') || tab('PREADVICE LINES').rows.length===1, 'a refused save writes no line');
+  boardPreadvLine(pre.token,{was:'',line:'MSC',gate:true,photo:false,how:'EMAIL',to:'line@example.com'});
+  ok(tab('PREADVICE LINES').rows.length===22 && it(N(5)).state==='READY' && it(N(5)).rule==='MSC', 'a new line: the 20 and it are in the tab, and its container can be requested');
+  boardPreadvLine(pre.token,{was:'SITC',line:'SITC',gate:true,photo:true,how:'PORTAL',to:'https://example.com/x'}); ok(it(N(1)).state==='PHOTOS' && tab('PREADVICE LINES').rows.length===22, 'a changed line changes its containers');
+  boardPreadvLine(pre.token,{was:'MSC',line:'MSC',how:'EMAIL',on:false}); ok(it(N(5)).state==='NORULE', 'a line that is not used has no settings');
+  act(N(5),'line',{line:'SINOTRANS'}); ok(it(N(5)).state==='READY' && it(N(5)).rule==='SINOTRANS', 'the line of a container is corrected');
+  // the switches
+  act(N(5),'lct',{day:dy(2),time:'12:00',returnTo:'X'}); ok(boardBookerLock(bk.token).n===1, 'one more LCT');
+  PREADVISE_ON=false; ok(boardData(bk.token).bookLock.n===1, 'without the pre-advise of update 100 the returns still lock'); PREADVISE_ON=true;
+  PREADV_LCT_LOCK=false; ok(boardBookerLock(bk.token).n===0, 'PREADV_LCT_LOCK = false: no lock for returns'); PREADV_LCT_LOCK=true;
+  BOOKER_LOCK=false; ok(boardData(bk.token).bookLock===null, 'BOOKER_LOCK = false: no window at all'); BOOKER_LOCK=true;
+  PREADV_ON=false; ok(boardData(pre.token).padv===null && boardBookerLock(bk.token).n===0, 'PREADV_ON = false: no tab, no lock'); throws(()=>boardPreadvice(pre.token), /turned off/, 'and the screen says so');
+  Object.keys(keep).forEach(n=>{ tab(n).rows=keep[n].rows; tab(n).maxCols=keep[n].max; }); PT.rows.splice(1); tab('PREADVICE LINES').rows.splice(1); UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
+  SHIP_BOOKING_EDIT=K.ed; PREADV_ON=K.on; PREADV_LCT_LOCK=K.lk; PREADV_LOCK_YARD=K.yd; BOOKER_LOCK=K.bl; PREADVISE_ON=K.pa;
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

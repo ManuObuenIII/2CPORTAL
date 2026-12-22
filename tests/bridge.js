@@ -120,3 +120,5 @@ if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false;
 if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
 //   __step100    update step 100 (December 21): Pre-advised on Booking, and a Booker's board locked until those with a gate pass and a pre-advise are booked.
 if (!window.__step100) { PREADVISE_ON = false; BOOKER_LOCK = false; }
+//   __step101    update step 101 (December 22): the Pre-adviser screen, and the Booker's board locked until the empties with an LCT have a return booking.
+if (!window.__step101) { PREADV_ON = false; }
