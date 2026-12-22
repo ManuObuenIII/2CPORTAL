@@ -18910,7 +18910,12 @@ function mlMaster_() {
 var MLIST_CLIENT_VIEW = true;
 var MLADDR_NAME = "Client Addresses";
 var MLADDR_K = "client-addresses";
-var MLADDR_HEADERS = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "SOURCE", "CHANGED AT", "CHANGED BY"];
+var MLADDR_BASE = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "NAME", "ADDRESS", "CITY", "CONTACT PERSON", "CONTACT NUMBER", "NOTES", "STATUS", "SOURCE", "CHANGED AT", "CHANGED BY"];
+// December 21 (MANU: "additional addresses include all expenses and distance from port", "no expenses and distance on client profile"): each address
+// has its own distance from the port and its expenses; the client's profile no longer shows them (MLADDR_MONEY_ON = false → as before)
+var MLADDR_MONEY_ON = true;
+var MLADDR_MONEY = ["POD KM", "WH CASH", "DRIVER RATE", "BASIC RATE", "VARIABLE RATE", "FUEL SURCHARGE", "RATE", "RATE NOTE"];
+var MLADDR_HEADERS = MLADDR_BASE.concat(MLADDR_MONEY);
 var MLADDR_MAX = 50;                        // addresses of one client
 
 function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
@@ -18924,6 +18929,9 @@ function mlAddrSheet_() {
     sh.getRange(1, 1, 1, MLADDR_HEADERS.length).setValues([MLADDR_HEADERS]);
     sh.setFrozenRows(1);
     mlistWarnTab_(sh);
+  } else if (sh.getLastColumn() < MLADDR_HEADERS.length) {      // a tab made before December 21: the columns of the expenses are added at the end
+    if (sh.getMaxColumns() < MLADDR_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), MLADDR_HEADERS.length - sh.getMaxColumns());
+    sh.getRange(1, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([MLADDR_MONEY]);
   }
   var m = mlistMeta_();
   if (m.tabs.length && !m.tabs.some(function(t) { return t.k === MLADDR_K; })) { m.tabs.push({ k: MLADDR_K, name: MLADDR_NAME, sheet: name, src: "", own: true }); mlistMetaSave_(m); }
@@ -18931,7 +18939,7 @@ function mlAddrSheet_() {
     try {
       var cl = mlClientRows_(), now = new Date(), rows = whRows_().filter(function(w) { return w.status === "ACTIVE"; }).map(function(w) {
         var c = mlClientFor_(cl, w.client);
-        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"];
+        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"].concat(MLADDR_MONEY.map(function() { return ""; }));
       });
       if (rows.length) sh.getRange(2, 1, rows.length, MLADDR_HEADERS.length).setValues(rows);
     } catch (e) {}
@@ -18941,10 +18949,14 @@ function mlAddrSheet_() {
 function mlAddrRows_() {
   var sh = db_().getSheetByName((MLIST_PREFIX + MLADDR_NAME).slice(0, 99)), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, MLADDR_HEADERS.length).getDisplayValues().forEach(function(v, i) {
+  var nc = Math.min(MLADDR_HEADERS.length, Math.max(MLADDR_BASE.length, sh.getLastColumn()));
+  sh.getRange(2, 1, sh.getLastRow() - 1, nc).getDisplayValues().forEach(function(v, i) {
     var id = clean_(v[0]); if (!id) return;
+    while (v.length < MLADDR_HEADERS.length) v.push("");
+    var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
-      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]) });
+      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
+      pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]) });
   });
   return out;
 }
@@ -18979,7 +18991,9 @@ function mlClientFor_(rows, who, emails) {
   if (!es.length && k) { try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) es.push(u.email); }); } catch (e) {} }
   return es.length ? rows.filter(function(c) { return (c.emails || []).some(function(e) { return es.indexOf(e) > -1; }); })[0] || null : null;
 }
-function mlAddrPub_(a) { return { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by }; }
+function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by };
+  if (MLADDR_MONEY_ON) { o.pod = a.pod; o.whCash = a.whCash; o.driver = a.driver; o.basic = a.basic; o.variable = a.variable; o.fuel = a.fuel; o.rate = a.rate; o.rateNote = a.rateNote; }
+  return o; }
 // MANU 2026-12-20 "on client details add email addresses": a column Email Addresses at the end of the Client tab (several, one per line or
 // separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
 function mlClientEmailCol_() {
@@ -19017,6 +19031,7 @@ function mlClientView_(c) {
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
   var addrs = [], unlinked = [];
+  try { if (MLADDR_MONEY_ON) mlAddrMoveOnce_(); } catch (x) {}
   try {
     var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, ash = null;
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
@@ -19032,7 +19047,7 @@ function mlClientView_(c) {
   try { if (CLIENT_LOGIN && TRACK_ON) clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE") logins[u.email] = { client: u.client, first: !!u.mustChange, last: u.last ? when_(u.last) : "" }; }); } catch (x) {}
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
   return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
-    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()) };
+    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
 }
 // The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
 function boardMlAddrSave(token, a) {
@@ -19042,6 +19057,7 @@ function boardMlAddrSave(token, a) {
   var client = txt_(a.client, 120), code = up_(a.code).slice(0, 40), broker = up_(a.broker).slice(0, 40), id = clean_(a.id);
   if (!client) throw new Error("Open a client first.");
   var o = whClean_({ id: id, name: clean_(a.name) || "Address", address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes });
+  var money = MLADDR_MONEY_ON ? mlAddrMoney_(a) : null;
   var msg = withLock_(function() {
     var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
     var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
@@ -19049,10 +19065,11 @@ function boardMlAddrSave(token, a) {
       var hit = list.filter(function(x) { return x.id === id; })[0];
       if (!hit) throw new Error("This address was not found. Refresh.");
       sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
+      if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]);
     } else {
       if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
       id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name]);
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
     mlAddrToShipper_(id, client, o, false, c.name);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
@@ -19096,12 +19113,146 @@ function mlAddrFromShipper_(who, w, removed, email) {
     else {
       var cl = mlClientFor_(mlClientRows_(), who, email ? [email] : null);
       var row = [w.id, cl ? cl.code : hit ? hit.code : "", cl ? cl.name : hit ? hit.client : up_(who), cl ? cl.broker : hit ? hit.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", hit ? hit.source : "2C Shipper", now, by];
-      if (hit) sh.getRange(hit.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+      // December 21: a new address (or one moved elsewhere) gets its distance from the port and its rate, worked out as the 2C Truck Rate Calculator does (internal only)
+      var money = null;
+      if (MLADDR_MONEY_ON && (!hit || clientKey_(hit.address) !== clientKey_(w.address))) {
+        try { var q = mlAddrRate_({ address: w.address, city: w.city, client: row[2], broker: row[3] }); money = mlAddrMoney_({ pod: q.pod, whCash: hit ? hit.whCash : "", driver: q.driver, basic: q.basic, variable: q.variable }, q); }
+        catch (e) { money = [hit ? hit.pod : "", hit ? hit.whCash : "", hit ? hit.driver : "", hit ? hit.basic : "", hit ? hit.variable : "", "", "", "Not worked out: " + String(e && e.message || e).slice(0, 150)]; }
+      }
+      if (hit) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]); }
+      else sh.appendRow(row.concat(money || MLADDR_MONEY.map(function() { return ""; })));
     }
     mlistChanged_();
   } catch (e) {}
 }
 
+
+/* ---- December 21: the expenses and the distance from the port of each address, worked out as the 2C Truck Rate Calculator does ----
+   MANU: "client profile doesnt include the address", "additional addresses include all expenses and distance from port", "no expenses and
+   distance on client profile", and before: "use <the 2C Truck Rate Calculator> logic for the rate computation", "no need to inform client on the
+   rate, only internal". Each address of "ML - Client Addresses" has POD KM, WH CASH, DRIVER RATE, BASIC RATE, VARIABLE RATE (per km past the
+   covered km), FUEL SURCHARGE, RATE and RATE NOTE. "Work out" on the board (and every address a client adds on 2C Shipper) takes them from the
+   calculator's own sheets (the RATE CALCULATOR spreadsheet, CALC_SHEET_ID): the distance by Google Maps from Manila Port (one way, whole km;
+   typed by hand it wins), the km bracket of its tab Masterlist (variable rate per km, km per liter), the Driver Rate Matrix, the base rate of
+   the broker in its tab Brokers (else standard_base_rate of Settings), the diesel price of this week (Weekly Diesel Price), and Settings
+   covered_km, fuel_benchmark, distance_multiplier. Rate = base + (km − covered) × variable + fuel surcharge, as the calculator's rate card.
+   The calculator's fixed truck routes (waypoints) are not followed: the distance is Google Maps' own driving route, so it can differ by a few km.
+   Shown on the board only (accounts of the Masterlist); 2C Shipper and the client emails never show it. */
+var CALC_ORIGIN = "Manila Port, Manila, Philippines";
+var mlCalcMemo_ = null;
+// The client tab's columns that now belong to each address (hidden on the profile): Delivery Address, WH Cash, the rates, POD (1-based)
+function mlClientMoneyCols_(all, top) {
+  var out = [];
+  (all[top - 1] || []).forEach(function(h, j) { var t = ""; for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) { t = up_(all[r][j]); break; }
+    if (/^DELIVERY ADDRESS$|^WH CASH|^DRIVER RATE|^BASIC RATE|^VARIABLE RATE|^POD$/.test(t)) out.push(j + 1); });
+  return out;
+}
+// The money of an address as the 8 cells of the tab; q = what was worked out (fuel surcharge, rate, note), else the rate is worked out from the cells
+function mlAddrMoney_(a, q) {
+  var n = function(v) { var t = String(v == null ? "" : v).replace(/[₱,\s]|PHP|km/gi, ""); if (t === "") return ""; var x = Number(t); if (!isFinite(x) || x < 0) throw new Error("Type the amounts as numbers (for example 1500)."); return Math.round(x * 100) / 100; };
+  var pod = n(a.pod), wh = n(a.whCash), drv = n(a.driver), base = n(a.basic), vr = n(a.variable), fuel = "", rate = "", note = "";
+  if (q) { fuel = q.fuel; rate = q.rate; note = q.note; }
+  else if (pod !== "" && base !== "") {
+    var card = null; try { card = mlCalc_().card; } catch (e) {}
+    var cov = card ? card.coveredKm : 15, ex = Math.max(0, pod - cov), f = 0;
+    try { var C = mlCalc_(), br = mlCalcBracket_(C, Math.round(pod)); f = ex * C.card.distanceMultiplier / br.kmPerLiter * Math.max(0, C.diesel.price - C.card.fuelBenchmark); note = "Diesel ₱" + C.diesel.price + " (" + C.diesel.date + ")"; }
+    catch (e) { note = "Fuel surcharge not worked out: " + String(e && e.message || e).slice(0, 120); }
+    fuel = Math.round(f * 100) / 100; rate = Math.round((base + ex * (vr || 0) + f) * 100) / 100;
+    note = a.rateNote ? txt_(a.rateNote, 200) : (note ? note + " · " : "") + "amounts typed on the board";
+  }
+  return [pod, wh, drv, base, vr, fuel, rate, txt_(note, 200)];
+}
+// The calculator's sheets that the rate needs (read once per request)
+function mlCalc_() {
+  if (mlCalcMemo_) return mlCalcMemo_;
+  var id = calcId_(); if (!id) throw new Error("The 2C calculator is not linked (CALC_SHEET_ID).");
+  var book = SpreadsheetApp.openById(id), num = function(v) { var t = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : null; };
+  var tab = function(name) { var sh = book.getSheetByName(name); return sh && sh.getLastRow() > 1 ? sh.getRange(1, 1, sh.getLastRow(), Math.min(12, Math.max(1, sh.getLastColumn()))).getValues() : []; };
+  var set = {}; tab("Settings").slice(1).forEach(function(r) { if (clean_(r[0])) set[clean_(r[0])] = r[1]; });
+  var sn = function(k, d) { var x = num(set[k]); return x == null || clean_(set[k]) === "" ? d : x; };
+  var card = { baseRate: sn("standard_base_rate", 18000), coveredKm: sn("covered_km", 15), fuelBenchmark: sn("fuel_benchmark", 60), distanceMultiplier: sn("distance_multiplier", 2) };
+  var ml = tab("Masterlist").slice(1).map(function(r) { return { min: num(r[0]), max: num(r[1]), variablePerKm: num(r[2]), kmPerLiter: num(r[3]) }; }).filter(function(b) { return b.min != null; }).sort(function(x, y) { return x.min - y.min; });
+  var drv = tab("Driver Rate Matrix").slice(1).map(function(r) { return { min: num(r[0]), max: num(r[1]), rate: num(r[3]) }; }).filter(function(b) { return b.min != null; });
+  var today = fmt_(new Date(), "yyyy-MM-dd"), diesel = null;
+  tab("Weekly Diesel Price").slice(1).forEach(function(r, i) { var d = r[0] instanceof Date ? fmt_(r[0], "yyyy-MM-dd") : "", p = num(r[1]); if (!d || !(p > 0)) return;
+    if (d <= today && (!diesel || d > diesel.date || (d === diesel.date && i > diesel.i))) diesel = { date: d, price: p, i: i }; });
+  if (!diesel) throw new Error("The 2C calculator has no diesel price for this week (tab Weekly Diesel Price).");
+  var brokers = []; tab("Brokers").slice(1).forEach(function(r) { if (clean_(r[0])) brokers.push({ id: clean_(r[0]), name: clean_(r[1]), base: num(r[4]) }); });
+  return (mlCalcMemo_ = { card: card, ml: ml, drv: drv, diesel: diesel, brokers: brokers });
+}
+function mlCalcBracket_(C, km) {
+  if (!C.ml.length) throw new Error("The calculator's Masterlist has no km brackets.");
+  var b = C.ml[0]; C.ml.forEach(function(x) { if (km >= x.min) b = x; });
+  if (b.variablePerKm == null || !(b.kmPerLiter > 0)) throw new Error("The " + b.min + " km bracket of the calculator's Masterlist has no variable rate or km per liter.");
+  return b;
+}
+// One way, whole km, from Manila Port by Google Maps (0 = no route)
+function mlPodKm_(address) {
+  var r = Maps.newDirectionFinder().setOrigin(CALC_ORIGIN).setDestination(address).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections();
+  var rt = r && r.routes && r.routes[0]; if (!rt) return 0;
+  var m = 0; (rt.legs || []).forEach(function(l) { m += Number(l.distance && l.distance.value) || 0; });
+  return Math.round(m / 1000);
+}
+// a = { address, city, client, broker (code), pod (typed km wins) } → { pod, driver, basic, variable, fuel, rate, note }
+function mlAddrRate_(a) {
+  var C = mlCalc_(), full = [clean_(a.address), clean_(a.city)].filter(Boolean).join(", "), typed = Number(String(a.pod || "").replace(/[^0-9.]/g, "")) || 0;
+  if (!typed && full.replace(/\s/g, "").length < 5) throw new Error("Type the address first.");
+  var km = typed ? Math.round(typed) : mlPodKm_(/philippines/i.test(full) ? full : full + ", Philippines");
+  if (!km) throw new Error("Google Maps found no route to this address. Type the distance (POD km) by hand.");
+  var br = mlCalcBracket_(C, km), dr = null;
+  C.drv.forEach(function(b) { if (!dr && km >= b.min && (b.max == null || km <= b.max)) dr = b; });
+  // the broker's base rate in the calculator: the brokerage with the name of the Masterlist broker, else the broker of the client in the calculator
+  var bname = ""; try { mlRead_("Broker").forEach(function(o) { if (!bname && up_(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])) === up_(a.broker)) bname = mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]); }); } catch (e) {}
+  var cc = null; try { cc = calcClient_(a.client); } catch (e) {}
+  var bk = C.brokers.filter(function(b) { return bname && clientKey_(b.name) === clientKey_(bname); })[0] || C.brokers.filter(function(b) { return cc && b.id === cc.brokerId; })[0] || null;
+  var base = bk && bk.base > 0 ? bk.base : C.card.baseRate, ex = Math.max(0, km - C.card.coveredKm), variable = ex * br.variablePerKm;
+  var fuel = ex * C.card.distanceMultiplier / br.kmPerLiter * Math.max(0, C.diesel.price - C.card.fuelBenchmark), r2 = function(x) { return Math.round(x * 100) / 100; };
+  var note = (typed ? km + " km typed" : km + " km by Google Maps from Manila Port") + " · " + (br.max ? br.min + "–" + br.max : br.min + "+") + " km bracket · diesel ₱" + C.diesel.price + " (" + C.diesel.date + ")" +
+    " · base " + (bk && bk.base > 0 ? "of " + bk.name : "standard") + (dr ? "" : " · no driver rate for " + km + " km in the Driver Rate Matrix");
+  return { pod: km, driver: dr && dr.rate != null ? dr.rate : "", basic: base, variable: br.variablePerKm, variableAmt: r2(variable), fuel: r2(fuel), rate: r2(base + variable + fuel), note: note, covered: C.card.coveredKm };
+}
+// The board: work out the rate of an address (not saved until Save address)
+function boardMlAddrRate(token, a) {
+  mlistCtx_(token, "edit");
+  if (!mlCvOn_() || !MLADDR_MONEY_ON) throw new Error("The expenses of addresses are turned off (MLADDR_MONEY_ON in Code.gs).");
+  a = a || {};
+  try { return mlAddrRate_({ address: txt_(a.address, 300), city: txt_(a.city, 80), client: txt_(a.client, 120), broker: up_(a.broker).slice(0, 40), pod: a.pod }); }
+  catch (e) { throw new Error(String(e && e.message || e).replace(/^Exception: /, "")); }
+}
+// Once: what the Client tab has in Delivery Address, WH Cash, the rates and POD goes onto the client's address (a new address from the Delivery
+// Address when the client has none; else its first address, in the cells still empty). The Client tab keeps its cells as they were.
+function mlAddrMoveOnce_() {
+  var m = mlistMeta_(); if (m.addrMoved || !m.tabs.length) return;
+  var k = mlCvClientK_(); if (!k) return;
+  withLock_(function() {
+    m = mlistMeta_(); if (m.addrMoved) return;
+    var sh = mlistEntry_(k).sh, top = Math.max(1, Number(sh.getFrozenRows ? sh.getFrozenRows() : 1) || 1), last = sh.getLastRow(), nc = Math.max(1, sh.getLastColumn());
+    var all = sh.getRange(1, 1, Math.max(last, top), nc).getDisplayValues(), col = mlClientCols_(all, top), head = [];
+    for (var j = 0; j < nc; j++) { var t = ""; for (var r = top - 1; r >= 0; r--) if (clean_(all[r][j])) { t = up_(all[r][j]); break; } head.push(t); }
+    var at = function(re) { for (var j = 0; j < head.length; j++) if (re.test(head[j])) return j; return -1; };
+    var cW = at(/^WH CASH/), cD = at(/^DRIVER RATE/), cB = at(/^BASIC RATE/), cV = at(/^VARIABLE RATE/), cP = at(/^POD$/), cA = at(/^DELIVERY ADDRESS$/);
+    var ash = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), moved = 0;
+    all.slice(top).forEach(function(v) {
+      var name = col.name ? clean_(v[col.name - 1]) : ""; if (!name) return;
+      var g = function(c) { return c > -1 ? clean_(v[c]) : ""; }, code = col.code ? up_(v[col.code - 1]) : "", broker = col.broker ? up_(v[col.broker - 1]) : "", key = clientKey_(name);
+      var vals = { pod: g(cP), whCash: g(cW), driver: g(cD), basic: g(cB), variable: g(cV) }, any = Object.keys(vals).some(function(x) { return vals[x]; });
+      if (!any && !g(cA)) return;
+      var mine = list.filter(function(a) { return a.status === "ACTIVE" && ((code && a.code === code) || a.key === key); })[0], money;
+      try { money = mlAddrMoney_(vals); } catch (e) { money = ["", "", "", "", "", "", "", "Not a number in the Client tab: " + [vals.pod, vals.whCash, vals.driver, vals.basic, vals.variable].join(" / ")]; }
+      if (mine) {
+        if (!any) return;
+        var cur = [mine.pod, mine.whCash, mine.driver, mine.basic, mine.variable, mine.fuel, mine.rate, mine.rateNote];
+        ash.getRange(mine.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([cur.map(function(x, i) { return x === "" ? money[i] : x; })]); moved++;
+      } else if (g(cA).replace(/\s/g, "").length >= 5) {
+        var id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase(), o = { name: "Delivery address", address: txt_(g(cA), 300), city: "", contact: "", phone: "", notes: "" };
+        ash.appendRow([id, code, name, broker, o.name, o.address, "", "", "", "", "ACTIVE", "Client tab", now, "moved from the Client tab"].concat(money));
+        mlAddrToShipper_(id, name, o, false, "Masterlist");
+        moved++;
+      }
+    });
+    m.addrMoved = fmt_(now, "yyyy-MM-dd HH:mm") + " (" + moved + ")"; mlistMetaSave_(m);
+  }, true);
+}
 
 /* ---- December 20: the saved proposals of the 2C Truck Rate Calculator ----
    MANU: "saved proposal from <the 2C Truck Rate Calculator> should link here": the client details list the proposals saved in the calculator

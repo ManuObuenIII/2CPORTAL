@@ -6860,17 +6860,30 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       t.rows.forEach(r=>{ while(r.length<w) r.push(''); }); t.rows[0].push('WH Cash','Contact Info','Unload From','Unload To','POD','Driver Rate'); t.rows.forEach((r,i)=>{ if(i) r.push('','','','','',''); });
       const a=t.rows[2], n=a.length; a[n-6]='1500'; a[n-5]='09171234567'; a[n-4]='08:00'; a[n-3]='5 PM'; a[n-2]='42 km'; a[n-1]='abc';
       if (typeof mlistChanged_==='function') mlistChanged_(); });
-    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && !!document.getElementById('mlcCF') && !!document.querySelector('#mlcCF [data-kind="peso"]'));
-    const ty = await s.evaluate(()=>{ const g=k=>[...document.querySelectorAll('#mlcCF [data-kind="'+k+'"]')]; return { peso: g('peso').map(i=>i.value).join('|'), unit: !!document.querySelector('#mlcCF .mlc-unit.peso') && !!document.querySelector('#mlcCF .mlc-unit.km'),
-      phone: g('phone').map(i=>i.value+'/'+i.type).join('|'), time: g('time').map(i=>i.value+'/'+i.type).join('|'), km: g('km').map(i=>i.value).join('|'), was: (document.querySelector('#mlcCF .mlc-was')||{}).textContent||'' }; });
-    ok(ty.peso==='1500|abc' && ty.unit && ty.phone==='0917 123 4567/tel' && ty.time==='08:00/time|17:00/time' && ty.km==='42' && !ty.was,
-       'typed fields: ₱ amounts, a cellphone number, times (5 PM read as 17:00), km: ' + JSON.stringify(ty));
-    await s.evaluate(()=>{ const i=document.querySelector('#mlcCF [data-kind="peso"]'); i.value='2,000'; i.dispatchEvent(new Event('input',{bubbles:true})); const t=document.querySelectorAll('#mlcCF [data-kind="time"]')[0]; t.value='07:30'; t.dispatchEvent(new Event('input',{bubbles:true})); });
+    await s.click('#mlRefresh'); await s.waitForFunction(()=>!ML.busy && !!document.getElementById('mlcCF') && !!document.querySelector('#mlcCF [data-kind="phone"]'));
+    const ty = await s.evaluate(()=>{ const g=k=>[...document.querySelectorAll('#mlcCF [data-kind="'+k+'"]')]; return { peso: g('peso').length, km: g('km').length,
+      phone: g('phone').map(i=>i.value+'/'+i.type).join('|'), time: g('time').map(i=>i.value+'/'+i.type).join('|'), labels: [...document.querySelectorAll('#mlcCF label')].map(l=>l.textContent).join('|') }; });
+    ok(ty.phone==='0917 123 4567/tel' && ty.time==='08:00/time|17:00/time' && ty.peso===0 && ty.km===0 && !/WH Cash|POD|Driver Rate/i.test(ty.labels),
+       'typed fields: a cellphone number, times (5 PM read as 17:00); December 21: WH Cash, the rates and POD are not on the profile (they are on each address): ' + JSON.stringify(ty));
+    await s.evaluate(()=>{ const t=document.querySelectorAll('#mlcCF [data-kind="time"]')[0]; t.value='07:30'; t.dispatchEvent(new Event('input',{bubbles:true})); });
     await s.click('[data-mlgo="saveclient"]'); await s.waitForFunction(()=>!ML.busy && document.getElementById('mlcCF') && !document.querySelector('#mlcCF .chg'));
-    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client').rows[2], n=a.length; return a[n-6]==='2000' && a[n-4]==='7:30 AM' && a[n-5]==='09171234567'; }), 'saved as a plain amount (2000) and a time (7:30 AM); the fields not changed stay as they were');
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client').rows[2], n=a.length; return a[n-6]==='1500' && a[n-4]==='7:30 AM' && a[n-5]==='09171234567'; }), 'saved as a time (7:30 AM); the fields not changed stay as they were');
+    // the calculator's sheets for the rate of an address, and Google Maps answering 42 km
+    await s.evaluate(()=>{ __BOOKS['CALCB']=new __SS([new __Sheet('Settings',[['Key','Value'],['standard_base_rate','18000'],['covered_km','15'],['fuel_benchmark','60'],['distance_multiplier','2']]),
+      new __Sheet('Masterlist',[['Min Km','Max Km','Variable Rate','Km per Liter'],[1,15,0,2],[16,69,300,1.5],[70,'',250,1.4]]), new __Sheet('Driver Rate Matrix',[['Min Km','Max Km','Bracket','Driver Rate'],[1,30,'',2500],[31,69,'',3500]]),
+      new __Sheet('Weekly Diesel Price',[['Effective Date','Diesel Price'],[new Date(Date.now()-2*864e5),70]]), new __Sheet('Brokers',[['Broker ID','Brokerage','Contact Person','Contact Number','Base Rate (PHP)']]), new __Sheet('Clients',[['Client ID','Broker ID','Client']])]);
+      CALC_ON=true; __props.CALC_SHEET_ID='CALCB'; propsStale_(); calcMemo_=null; mlCalcMemo_=null; __mapsKm=42; });
     await s.click('[data-mladdr=""]'); await s.fill('.mlc-addr [data-ak="name"]','Main warehouse'); await s.fill('.mlc-addr [data-ak="address"]','12 Test Street, Barangay Uno'); await s.fill('.mlc-addr [data-ak="city"]','Valenzuela');
     await s.fill('.mlc-addr [data-ak="contact"]','Ana'); await s.fill('.mlc-addr [data-ak="phone"]','0917 000 0000');
+    await s.fill('.mlc-addr [data-ak="whCash"]','1,500');
+    await s.click('[data-mladdrrate]'); await s.waitForFunction(()=>/Rate ₱26,460/.test(document.getElementById('mlcRateOut').textContent));
+    const wf = await s.evaluate(()=>['pod','driver','basic','variable','whCash'].map(k=>document.querySelector('.mlc-addr [data-ak="'+k+'"]').value).join('|'));
+    ok(wf==='42|3500|18000|300|1,500', 'December 21: Work out from the 2C calculator fills the distance (42 km by Google Maps), the driver rate, the base and variable rates; the rate shows with how it is made: ' + wf);
+    await s.evaluate(()=>document.querySelector('.mlc-addr').scrollIntoView({block:'center'}));
+    await s.screenshot({path:'shots/b241-address-expenses-form.png'});
     await s.click('[data-mladdrsave]'); await s.waitForFunction(()=>!ML.busy && document.querySelectorAll('.mlc-card[data-aid]').length===1);
+    ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1]; return a[14]===42 && a[15]===1500 && a[20]===26460 && /42 km from the port · Rate ₱26,460 · Driver ₱3,500 · WH cash ₱1,500/.test(document.querySelector('.mlc-card[data-aid]').textContent); }),
+       'saved on the address, and its card shows the distance, the rate, the driver rate and the WH cash');
     ok(await s.evaluate(()=>{ const a=db_().getSheetByName('ML - Client Addresses').rows[1], w=db_().getSheetByName('CLIENT WAREHOUSES'); return a[1]==='TCA' && a[4]==='Main warehouse' && a[11]==='Board' && !!w && w.rows.some(r=>r[0]===a[0] && r[1]==='TEST CLIENT ALPHA'); }),
        'an address added on the client: in ML - Client Addresses and in the client\'s Warehouses on 2C Shipper');
     await s.evaluate(()=>{ db_().getSheetByName('ML - Client Addresses').appendRow(['WHSHIP01','TCA','Test Client Alpha','TBR1','Second warehouse','34 Other Road','Caloocan','Ben','','','ACTIVE','2C Shipper',new Date(),'alpha (2C Shipper)']); });
