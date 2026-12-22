@@ -118,6 +118,8 @@ if (!window.__step20dec) { BROKER_FIRST_CHANGE = false; MLIST_CLIENT_VIEW = fals
 if (!window.__clientMail20) { CLIENT_MAIL_ON = false; CLIENT_SEE_LODGED = false; }
 //   __step96     update step 96 (December 20): Planner opens on the tab Assign driver (PLAN_ASSIGN_TAB). Older checks open it on the plan per driver.
 if (!window.__step96) { PLAN_ASSIGN_TAB = false; }
+//   __step103    update step 103 (December 22): the truck route of the 2C calculator in the navigation and the off-route pop-up. Older checks keep the car route.
+if (!window.__step103) { TRUCK_ROUTE_ON = false; }
 //   __step102    update step 102 (December 22): Musika, the driver's reviews, driving hours, the radio, Fleet upkeep, LCT warnings. Older checks count the
 //                tiles of the Menu and the screens of the board without them.
 if (!window.__step102) { MUSIC_ON = false; DRIVER_REVIEWS = false; HOURS_ON = false; RADIO_ON = false; UPKEEP_ON = false; LCT_WARN_ON = false; }

@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 102;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 103;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 103, date: "Dec 22, 2026",
+    o: ["The driver's navigation now follows the truck routes of the 2C calculator (Destination Index, Northbound / Southbound / Non-Expressway Routes, Prohibited Roads), not the car route.",
+        "When a truck is more than 300 m off its truck route for 2 minutes, dispatch gets a pop-up on the board (yellow), and a red one when the truck is on a road trucks may not use (Skyway, NAIAX, EDSA from Magallanes to North Ave…). A green one says when it is back."],
+    d: ["Sinusunod na ng navigation ang ruta ng truck ng 2C (hindi ang ruta ng kotse). Iwas sa Skyway, NAIAX at EDSA.", "Kapag lumabas kayo sa ruta ng truck nang 2 minuto, o dumaan sa daang bawal sa truck, sasabihan kayo at maaabisuhan ang dispatch. Sundan ang pulang guhit pabalik sa asul na linya."] },
   { v: 102, date: "Dec 22, 2026",
     o: ["Radio (📻 beside the bell): turn it on, hold the big button and talk. The voice plays out loud by itself for all drivers, for one driver, or for dispatch. Nothing is recorded: a message is gone after two minutes. For the accounts that answer the Dispatch chat.",
         "New screen Driving hours (Reports): how long each driver drove and worked at stops, per day and per week, from the trip statuses. No limit is set.",
@@ -887,7 +891,8 @@ var BELL_KINDS = {
   WALLET:   { group: "MONEY",    perm: "money", go: "payroll" },
   BUDGET:   { group: "MONEY",    perm: "money", go: "disb" },      // a driver confirmed how much of a trip budget was received
   CONTAINER: { group: "TRIPS",   perm: "dispatch", go: "plan" },   // update 74: a driver reports that a wrong container was loaded
-  LEAVE:    { group: "TRIPS",    perm: "dispatch", go: "live" },  // update 98: the truck left the port; where the driver says it goes (a pop-up on the board)
+  LEAVE:    { group: "TRIPS",    perm: "dispatch", go: "live" },
+  ROUTE:    { group: "TRIPS",    perm: "dispatch", go: "live" },  // update 103: off the truck route of the calculator, or on a road trucks may not use (a pop-up on the board)  // update 98: the truck left the port; where the driver says it goes (a pop-up on the board)
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
   ACCOUNT:  { group: "PROFILE",  perm: "",      go: "" },
@@ -1022,6 +1027,17 @@ var AUTO_NAV_METERS = 300;
 // navigation. false → no question; the driver taps the next step as before.
 var LEAVE_ASK = true;
 var LEAVE_ASK_METERS = 300;
+// Update 103 (MANU 2026-12-22, voice call: "the building of the truck map, like a Google map on the calculator … there are conditions … on the truck
+// route, of where the truck should travel", "I want our driver portal to follow those rules", "so that when the truck is out of route, dispatch should
+// be informed"): the driver's navigation draws the truck route of the 2C calculator (its tabs Destination Index, Northbound / Southbound /
+// Non-Expressway Routes and Prohibited Roads, read only), not the car route. Off that route for OFF_ROUTE_MINUTES (more than OFF_ROUTE_METERS away),
+// or on a prohibited road (Skyway, NAIAX, Kennon… and EDSA from Magallanes to North Ave), the driver is told and dispatch gets a pop-up on the board
+// (bell line ROUTE). false → the navigation takes the free car route as in update 98, no route alerts.
+var TRUCK_ROUTE_ON = true;
+var OFF_ROUTE_METERS = 300;
+var OFF_ROUTE_MINUTES = 2;
+var ROUTE_ALERT_REPEAT_MINUTES = 15;      // the same truck is not reported again for the same thing within this time
+var TRUCK_ROUTE_CACHE_HOURS = 6;          // a truck route is kept this long (Google is asked once per leg and destination)
 var TRACK_LIVE_STALE_MINUTES = 30;        // a location older than this is shown as "Last location … at 3:10 PM", without minutes left
 var TRACK_SCREEN = true;                  // the Track and trace screen of the board (December 12): every container with whose it is and its updates, and the
                                           // tracking links of the clients and brokers. false → no screen; the links stay on Rates → Clients
@@ -2005,7 +2021,7 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "getAppChanges", "getAppLink",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "driverTruckRoute", "reportRouteAlert", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance", "getMyHours", "getMyReviews", "radioPoll", "radioSend",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
@@ -3165,7 +3181,7 @@ function initData_() {
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
     guideUrl: /^https:\/\//.test(prop_("GUIDE_URL")) ? prop_("GUIDE_URL") : "", mekaniko: mekanikoOn_(), profileAsk: PROFILE_ASK,
-    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
+    places: m.places || {}, driverMap: DRIVER_MAP, autoArrive: { on: DRIVER_MAP && AUTO_ARRIVE, meters: AUTO_ARRIVE_METERS }, autoNav: { on: DRIVER_MAP && AUTO_NAV, meters: AUTO_NAV_METERS }, askLeave: { on: LEAVE_ASK, meters: LEAVE_ASK_METERS }, truckRoute: { on: DRIVER_MAP && TRUCK_ROUTE_ON, meters: OFF_ROUTE_METERS, mins: OFF_ROUTE_MINUTES }, appUrl: appUrl_(), por: { on: POR_ON, hold: POR_ON && POR_PAY_HOLD, eir: POR_ON && POR_EIR_PROOFS }, build: APP_BUILD, verNotes: VERSION_NOTES, stale: buildSeen_().build > APP_BUILD,
     flagBudget: flagOn_("BUDGET"), flagContainer: flagOn_("CONTAINER"), tripPopup: !!NEW_TRIP_POPUP, camFirst: !!PHOTO_CAMERA_FIRST, updPop: !!UPDATE_POPUP,      // update 74
     fastSave: !!FAST_SAVE, keepSecs: Math.max(0, Number(KEEP_SECS) || 0),      // update 77
     keepPhone: !!KEEP_ON_PHONE,      // update 95
@@ -20006,4 +20022,223 @@ function reportLeaving(token, p) {
   var plate = up_(p.plate).replace(/\s+/g, " ").slice(0, 20), other = !!p.other && !!exp;
   logDriver_(by, plate, "LEAVE", "Left " + (from || "a place") + ": going to " + to + (other ? " · NOT the next place of the trip (" + exp + ")" : ""), clean_(p.tripId).slice(0, 60));
   return { ok: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Update 103: the truck route of the 2C calculator in the driver's    */
+/* navigation, and a pop-up for dispatch when the truck leaves it.     */
+/* ------------------------------------------------------------------ */
+// The calculator's own rules, copied (they live in its Code, not in a tab). Change both when MMDA changes them.
+var TRUCK_EDSA_BOX = { south: 14.530, north: 14.662, west: 121.010, east: 121.065 };   // EDSA, Magallanes to North Ave: closed to trucks Mon-Sat
+var TRUCK_BAN_TEXT = "6–10 AM and 5–10 PM, Monday to Saturday (not Sundays or holidays)";
+var TRUCK_WINDOW_LIST = [      // roads closed to trucks in the ban hours: [name, words as the map names the road, [south, west, north, east]]
+  ["España Blvd / Quezon Ave", ["España", "Espana", "Quezon Ave"], [14.598, 120.983, 14.646, 121.036]],
+  ["C.M. Recto Ave", ["Recto"], [14.596, 120.963, 14.607, 120.993]],
+  ["President Quirino Ave", ["Quirino"], [14.565, 120.978, 14.585, 121.005]],
+  ["P. Burgos / Ayala Blvd / Legarda / Magsaysay Blvd / Aurora Blvd", ["Burgos", "Ayala Boulevard", "Ayala Blvd", "Legarda", "Magsaysay", "Aurora Boulevard", "Aurora Blvd"], [14.578, 120.974, 14.628, 121.060]],
+  ["E. Rodriguez Ave / Bonifacio Ave", ["Rodriguez", "Bonifacio Avenue"], [14.605, 121.000, 14.640, 121.105]],
+  ["South Superhighway / Nagtahan / A. Mendoza St", ["South Super", "Osmeña", "Osmena", "Nagtahan", "Mendoza"], [14.538, 120.990, 14.612, 121.022]],
+  ["Taft Ave and the bridges", ["Taft", "MacArthur Bridge", "Quezon Bridge", "Jones Bridge"], [14.530, 120.975, 14.598, 121.000]],
+  ["Bonifacio Drive / Roxas Blvd / NAIA Road", ["Bonifacio Drive", "Roxas", "NAIA Road"], [14.505, 120.965, 14.600, 121.010]],
+  ["Rizal Ave", ["Rizal Avenue"], [14.598, 120.978, 14.658, 120.990]],
+  ["Reina Regente / Abad Santos", ["Reina Regente", "Abad Santos"], [14.598, 120.972, 14.625, 120.985]]
+];
+var TRUCK_PROHIBITED_SEED = [["Skyway", ["Skyway"]], ["NAIA Expressway (NAIAX)", ["NAIA Expressway", "NAIAX", "NAIA Expy"]], ["Kennon Road", ["Kennon"]],
+  ["Olalia Road (Antipolo)", ["Olalia"]], ["Daang Pari (Antipolo)", ["Daang Pari"]], ["Ferry and RORO crossings", ["ferry", "RoRo"]]];
+var TRUCK_PORT_BOX = { south: 14.575, north: 14.630, west: 120.940, east: 120.978 };   // Manila port area: North Harbor, South Harbor, MICT (stop 0 of the calculator)
+
+// The calculator's route tabs → { dest: { city: { "prov|city": id }, prov: { prov: id } }, routes: { id: { name, stops, entry, exit, status } },
+// prohibited: [{ road, words }], ok, err }. Kept 10 minutes. Only route names, stops and road words leave the calculator.
+var truckBookMemo_ = null;
+function truckBook_() {
+  if (truckBookMemo_) return truckBookMemo_;
+  var id = calcId_(), out = { ok: false, dest: { city: {}, prov: {} }, routes: {}, prohibited: [], err: "" };
+  if (!id) { out.err = "off"; out.prohibited = truckProhibitedSeed_(); return (truckBookMemo_ = out); }
+  var cache = null, ck = "2c_truckbook_v1_" + id.slice(0, 16);
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) return (truckBookMemo_ = JSON.parse(hit)); } catch (e) {}
+  try {
+    var book = SpreadsheetApp.openById(id), t = function(v) { return clean_(v).replace(/\s+/g, " "); };
+    var di = book.getSheetByName("Destination Index");
+    if (di && di.getLastRow() > 1) di.getRange(2, 1, di.getLastRow() - 1, 12).getDisplayValues().forEach(function(r) {
+      var prov = truckPlaceKey_(r[2]), city = truckPlaceKey_(r[4]), rid = up_(r[9]), cov = t(r[8]);
+      if (!prov || /not served/i.test(cov) || t(r[6])) return;      // barangay rows (islands) are not used for roads
+      if (!city) { if (rid) out.dest.prov[prov] = rid; return; }
+      out.dest.city[prov + "|" + city] = rid || "";
+    });
+    ["Northbound Routes", "Southbound Routes", "Non-Expressway Routes"].forEach(function(n) {
+      var sh = book.getSheetByName(n);
+      if (!sh || sh.getLastRow() < 2) return;
+      sh.getRange(2, 1, sh.getLastRow() - 1, 20).getDisplayValues().forEach(function(r) {
+        var rid = up_(r[0]);
+        if (!rid || /suspend/i.test(t(r[16]))) return;
+        var stopNum = function(v) { v = t(v).toUpperCase(); return v === "D" ? 999 : (v && isFinite(Number(v)) ? Number(v) : null); };
+        out.routes[rid] = { name: t(r[1]).slice(0, 120), stops: String(r[5] || "").split(">").map(t).filter(Boolean).slice(0, 12), entry: stopNum(r[6]), exit: stopNum(r[7]), status: t(r[16]) };
+      });
+    });
+    var ps = book.getSheetByName("Prohibited Roads");
+    if (ps && ps.getLastRow() > 1) ps.getRange(2, 1, ps.getLastRow() - 1, 3).getDisplayValues().forEach(function(r) {
+      if (!t(r[0]) || /inactive|allow/i.test(t(r[2]))) return;
+      var w = String(r[1] || "").split(",").map(t).filter(Boolean);
+      if (w.length) out.prohibited.push({ road: t(r[0]).slice(0, 120), words: w.slice(0, 8) });
+    });
+    if (!out.prohibited.length) out.prohibited = truckProhibitedSeed_();
+    out.ok = !!Object.keys(out.routes).length;
+    if (!out.ok) out.err = "The calculator has no routes in Northbound / Southbound / Non-Expressway Routes.";
+  } catch (e) { out.err = String(e && e.message || e); out.prohibited = truckProhibitedSeed_(); }
+  try { var js = JSON.stringify(out); if (cache && out.ok && js.length < 95000) cache.put(ck, js, 600); } catch (e) {}
+  return (truckBookMemo_ = out);
+}
+function truckProhibitedSeed_() { return TRUCK_PROHIBITED_SEED.map(function(p) { return { road: p[0], words: p[1] }; }); }
+// "City of Las Piñas", "Las Pinas City", "Metro Manila (NCR)" → "LASPINAS", "METROMANILA"
+function truckPlaceKey_(v) {
+  var s = clean_(v).toUpperCase().replace(/Ñ/g, "N").replace(/\(.*?\)/g, " ").replace(/^CITY OF /, "").replace(/ CITY$/, "").replace(/^MUNICIPALITY OF /, "");
+  return s.replace(/[^A-Z0-9]/g, "");
+}
+function truckInBox_(ll, b) {
+  if (!ll) return false;
+  return Array.isArray(b) ? ll.lat >= b[0] && ll.lat <= b[2] && ll.lon >= b[1] && ll.lon <= b[3] : ll.lat >= b.south && ll.lat <= b.north && ll.lon >= b.west && ll.lon <= b.east;
+}
+function truckIsPort_(name, ll) {
+  return /\b(MICT|ICTSI|SOUTH HARBOR|NORTH HARBOR|ATI|MNHPI|MANILA PORT|PORT AREA)\b/i.test(clean_(name)) || truckInBox_(ll, TRUCK_PORT_BOX);
+}
+// The calculator's route for the province and city of a point (Google is asked the address of the point) → { id, route } or null
+function truckRouteFor_(ll, book) {
+  if (!ll || typeof Maps === "undefined") return null;
+  var comps = [];
+  try { var r = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(ll.lat, ll.lon), g = r && r.results && r.results[0]; comps = (g && g.address_components) || []; } catch (e) { return null; }
+  var get = function(type) { for (var i = 0; i < comps.length; i++) if ((comps[i].types || []).indexOf(type) > -1) return comps[i].long_name; return ""; };
+  var city = truckPlaceKey_(get("locality") || get("administrative_area_level_3")), p2 = truckPlaceKey_(get("administrative_area_level_2")), p1 = truckPlaceKey_(get("administrative_area_level_1"));
+  var rid = "", provs = Object.keys(book.dest.prov);
+  var provOf = function(k) { if (!k) return ""; for (var i = 0; i < provs.length; i++) if (provs[i] === k || provs[i].indexOf(k) === 0 || k.indexOf(provs[i]) === 0) return provs[i]; return ""; };
+  var prov = provOf(p2) || provOf(p1);
+  if (city) {
+    if (prov && book.dest.city[prov + "|" + city] !== undefined) rid = book.dest.city[prov + "|" + city];
+    else Object.keys(book.dest.city).some(function(k) { if (k.split("|")[1] === city) { rid = book.dest.city[k]; prov = prov || k.split("|")[0]; return true; } return false; });
+  }
+  if (!rid && prov) rid = book.dest.prov[prov] || "";
+  var route = rid ? book.routes[rid] : null;
+  return route ? { id: rid, route: route } : null;
+}
+// The words of a Google step (its road names) and whether they break a rule → "" or the rule
+function truckStepRule_(text, ll, book) {
+  var t = " " + clean_(text).toUpperCase() + " ";
+  for (var i = 0; i < book.prohibited.length; i++) for (var j = 0; j < book.prohibited[i].words.length; j++) {
+    var w = clean_(book.prohibited[i].words[j]).toUpperCase();
+    if (w && t.indexOf(w) > -1) return book.prohibited[i].road;
+  }
+  if (/\bEDSA\b|EPIFANIO DE LOS SANTOS/.test(t) && truckInBox_(ll, TRUCK_EDSA_BOX)) return "EDSA (Magallanes to North Ave)";
+  return "";
+}
+// One Google route through the stops (strings or { lat, lon }), legs [a, b) toll-free when asked → { pts, steps, secs, m, broke: [rules] } or null
+function truckGoogle_(stops, avoidTolls, alts, book) {
+  var df = Maps.newDirectionFinder().setMode(Maps.DirectionFinder.Mode.DRIVING).setRegion("ph").setLanguage("en");
+  var put = function(fn, s) { if (typeof s === "string") df[fn](s); else df[fn](s.lat, s.lon); };
+  put("setOrigin", stops[0]); put("setDestination", stops[stops.length - 1]);
+  for (var i = 1; i < stops.length - 1; i++) put("addWaypoint", stops[i]);
+  if (avoidTolls) df.setAvoid(Maps.DirectionFinder.Avoid.TOLLS);
+  if (alts) df.setAlternatives(true);
+  var d = df.getDirections(), list = [];
+  ((d && d.routes) || []).forEach(function(rt) {
+    var out = { pts: [], steps: [], secs: 0, m: 0, broke: [] };
+    (rt.legs || []).forEach(function(leg) {
+      out.secs += leg.duration ? leg.duration.value : 0; out.m += leg.distance ? leg.distance.value : 0;
+      (leg.steps || []).forEach(function(st) {
+        var flat = st.polyline && st.polyline.points ? Maps.decodePolyline(st.polyline.points) : [];
+        for (var k = 0; k + 1 < flat.length; k += 2) out.pts.push([Math.round(flat[k] * 1e5) / 1e5, Math.round(flat[k + 1] * 1e5) / 1e5]);
+        var html = String(st.html_instructions || ""), sl = st.start_location ? { lat: st.start_location.lat, lon: st.start_location.lng } : null;
+        var el = st.end_location ? { lat: st.end_location.lat, lon: st.end_location.lng } : null;
+        var rule = truckStepRule_(html.replace(/<[^>]+>/g, " "), sl, book) || truckStepRule_(html.replace(/<[^>]+>/g, " "), el, book);
+        if (rule && out.broke.indexOf(rule) < 0) out.broke.push(rule);
+        if (sl) out.steps.push(truckStep_(st.maneuver, html, sl));
+      });
+    });
+    if (out.pts.length) list.push(out);
+  });
+  return list;
+}
+// A Google step in the shape the driver app already reads (OSRM's): { maneuver: { type, modifier, location: [lon, lat] }, name }
+function truckStep_(man, html, ll) {
+  man = clean_(man);
+  var bold = (String(html).match(/<b>(.*?)<\/b>/g) || []).map(function(b) { return b.replace(/<[^>]+>/g, "").trim(); })
+    .filter(function(b) { return b && !/^(north|south|east|west|northeast|northwest|southeast|southwest|left|right|straight)$/i.test(b); });
+  var md = (man.match(/(sharp|slight)-(left|right)/) || [])[0];
+  md = md ? md.replace("-", " ") : /left/.test(man) ? "left" : /right/.test(man) ? "right" : /uturn/.test(man) ? "uturn" : "straight";
+  var ty = /roundabout/.test(man) ? "roundabout" : /fork|keep|ramp/.test(man) ? "fork" : /merge/.test(man) ? "merge" : /turn|uturn/.test(man) ? "turn" : "new name";
+  return { maneuver: { type: ty, modifier: md, location: [ll.lon, ll.lat] }, name: (bold[bold.length - 1] || "").slice(0, 80) };
+}
+// For the driver app: the truck route from → to. p = { from: { name, lat, lon }, to: name }.
+// → { ok, source: "calc" | "google", routeId, routeName, pts, steps, secs, m, broke, rules }
+function driverTruckRoute(token, p) {
+  needUser_(token); p = p || {};
+  if (!DRIVER_MAP || !TRUCK_ROUTE_ON) return { ok: false, off: true };
+  return driverTruckRoute_(p);
+}
+function driverTruckRoute_(p) {
+  var book = truckBook_(), rules = { prohibited: book.prohibited, edsa: TRUCK_EDSA_BOX, windows: TRUCK_WINDOW_LIST, banText: TRUCK_BAN_TEXT };
+  var toName = clean_(p.to).slice(0, 120), to = toName ? driverPlaceMap_(toName) : null;
+  if (!to || to.lat == null) return { ok: false, err: "no pin", rules: rules };
+  var f = p.from || {}, fromName = clean_(f.name).slice(0, 120), from = null;
+  if (fromName) { var fm = driverPlaceMap_(fromName); if (fm && fm.lat != null) from = { lat: fm.lat, lon: fm.lon }; }
+  if (!from && isFinite(Number(f.lat)) && isFinite(Number(f.lon)) && f.lat !== null && f.lat !== "") from = { lat: Number(f.lat), lon: Number(f.lon) };
+  if (!from) return { ok: false, err: "no start", rules: rules };
+  var r3 = function(v) { return Math.round(v * 200) / 200; };
+  var ck = "2c_truckrt_v1_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, [r3(from.lat), r3(from.lon), to.lat, to.lon].join("|"), Utilities.Charset.UTF_8)), cache = null;
+  try { cache = CacheService.getScriptCache(); var hit = cache.get(ck); if (hit) { var o = JSON.parse(hit); o.rules = rules; return o; } } catch (e) {}
+  var toLL = { lat: to.lat, lon: to.lon }, out = null;
+  try {
+    var fromPort = truckIsPort_(fromName, from), toPort = truckIsPort_(toName, toLL), calc = null;
+    if (book.ok && fromPort !== toPort) calc = truckRouteFor_(fromPort ? toLL : from, book);
+    if (calc) {
+      var w = calc.route.stops.slice(), n = w.length, stops = [from].concat(fromPort ? w : w.slice().reverse()).concat([toLL]);
+      // leg i of the calculator goes from its stop i to stop i + 1 (stop 0 = the port); toll roads only between Entry and Exit
+      var tollOk = function(k) { var i = fromPort ? k : n - k; return calc.route.entry !== null && calc.route.exit !== null && i >= calc.route.entry && i < calc.route.exit; };
+      var parts = [], start = 0;
+      for (var k = 1; k <= stops.length - 1; k++) if (k === stops.length - 1 || tollOk(k) !== tollOk(start)) { parts.push([start, k, !tollOk(start)]); start = k; }
+      var all = { pts: [], steps: [], secs: 0, m: 0, broke: [] };
+      parts.forEach(function(pt) {
+        var g = truckGoogle_(stops.slice(pt[0], pt[1] + 1), pt[2], false, book)[0];
+        if (!g) throw new Error("Google could not follow route " + calc.id);
+        all.pts = all.pts.concat(g.pts); all.steps = all.steps.concat(g.steps); all.secs += g.secs; all.m += g.m;
+        g.broke.forEach(function(b) { if (all.broke.indexOf(b) < 0) all.broke.push(b); });
+      });
+      out = all; out.source = "calc"; out.routeId = calc.id; out.routeName = calc.route.name;
+    }
+    if (!out) {
+      var list = truckGoogle_([from, toLL], false, true, book), good = list.filter(function(r) { return !r.broke.length; });
+      if (!good.length) good = truckGoogle_([from, toLL], true, true, book).filter(function(r) { return !r.broke.length; });
+      out = good[0] || list[0] || null;
+      if (out) { out.source = "google"; out.routeId = ""; out.routeName = "Google route kept off the prohibited roads"; }
+    }
+  } catch (e) { out = null; }
+  if (!out) { try { if (cache) cache.put(ck, JSON.stringify({ ok: false, err: "no route" }), 600); } catch (e) {} return { ok: false, err: "no route", rules: rules }; }
+  var step = Math.max(1, Math.ceil(out.pts.length / 700));
+  out.pts = out.pts.filter(function(q, i) { return i % step === 0 || i === out.pts.length - 1; });
+  out.steps = out.steps.slice(0, 250).concat([{ maneuver: { type: "arrive", modifier: "", location: [toLL.lon, toLL.lat] }, name: "" }]);
+  out.ok = true; out.to = toName;
+  try { var js = JSON.stringify(out); if (cache && js.length < 95000) cache.put(ck, js, TRUCK_ROUTE_CACHE_HOURS * 3600); } catch (e) {}
+  out.rules = rules;
+  return out;
+}
+// The driver app says the truck left the truck route, or is on a road trucks may not use → a pop-up for dispatch (bell line ROUTE).
+// p = { plate, kind: "OFF" | "BANNED" | "BACK", to, road, meters, tripId }. The same truck and kind is told once per ROUTE_ALERT_REPEAT_MINUTES.
+function reportRouteAlert(token, p) {
+  var by = needUser_(token); p = p || {};
+  if (!TRUCK_ROUTE_ON) return { ok: false, off: true };
+  var kind = /^(OFF|BANNED|BACK)$/.test(up_(p.kind)) ? up_(p.kind) : "OFF", plate = up_(p.plate).replace(/\s+/g, " ").slice(0, 20);
+  var to = clean_(p.to).slice(0, 120), road = clean_(p.road).slice(0, 80), m = Math.max(0, Math.round(Number(p.meters) || 0));
+  var ck = "2c_rtalert_" + normKey_(plate || by) + "_" + kind, cache = null;
+  try { cache = CacheService.getScriptCache(); if (cache.get(ck)) return { ok: true, again: true }; } catch (e) {}
+  var what = kind === "BANNED" ? "ON A ROAD TRUCKS MAY NOT USE: " + (road || "prohibited road") + (to ? " · going to " + to : "")
+    : kind === "BACK" ? "Back on the truck route" + (to ? " to " + to : "")
+    : "OFF THE TRUCK ROUTE" + (m ? " (" + (m >= 1000 ? (m / 1000).toFixed(1) + " km" : m + " m") + " away)" : "") + (to ? " · going to " + to : "") + (road ? " · now on " + road : "");
+  logDriver_(by, plate, "ROUTE", what, clean_(p.tripId).slice(0, 60));
+  try { if (cache && kind !== "BACK") cache.put(ck, "1", ROUTE_ALERT_REPEAT_MINUTES * 60); } catch (e) {}
+  return { ok: true };
+}
+// Run from the editor after editing the calculator's route tabs, so that new trips use them at once
+function clearTruckRouteCache() {
+  editorOnly_();
+  var id = calcId_();
+  if (id) CacheService.getScriptCache().remove("2c_truckbook_v1_" + id.slice(0, 16));
+  return "Cleared. Routes already drawn for a leg are kept up to " + TRUCK_ROUTE_CACHE_HOURS + " hours.";
 }

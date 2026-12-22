@@ -3898,7 +3898,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','importMasterlist','installTriggers',
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','importMasterlist','installTriggers',
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
@@ -10436,6 +10436,66 @@ console.log('— December 21 (step 98): map of a place in the driver app');
   const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
   ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
   LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
+}
+{ console.log('— December 22 (step 103): the truck route of the 2C calculator in the navigation, and the pop-up for dispatch off the route');
+  let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
+  ok(APP_BUILD>=103 && APP_CHANGES.some(c=>c.v===103) && TRUCK_ROUTE_ON===true && OFF_ROUTE_METERS===300 && OFF_ROUTE_MINUTES===2 && BELL_KINDS.ROUTE && BELL_KINDS.ROUTE.perm==='dispatch',
+     'as delivered: version 103, the truck route on, 300 m for 2 minutes, bell line ROUTE for dispatch');
+  const it=getInitialAppData(tok).truckRoute; ok(it && it.on===true && it.meters===300 && it.mins===2, 'the app is told the limits');
+  throws(()=>driverTruckRoute('', { to:'X' }), /Nag-expire|Session expired/, 'driverTruckRoute needs a driver log-in');
+  throws(()=>reportRouteAlert('', { kind:'OFF' }), /Nag-expire|Session expired/, 'reportRouteAlert too');
+  const CID='calc-routes-103', keepProp=__props.CALC_SHEET_ID, keepOn=CALC_ON; CALC_ON=true;
+  __BOOKS[CID]=new __SS([
+    new __Sheet('Destination Index',[['Official Region','Operational Group','Province','Province Display Sequence','City/Municipality','City Code (PSGC)','Barangay','Land Accessibility','Service Coverage Status','Assigned Route ID','Alternative Route IDs','Notes'],
+      ['NCR','METRO MANILA','Metro Manila (NCR)','1','','','','Road','Served','L02-A','',''],
+      ['NCR','','Metro Manila (NCR)','','City of Valenzuela','1381600000','','Road','Served','N02-KARUHATAN','N01',''],
+      ['NCR','','Metro Manila (NCR)','','City of Malabon','1380400000','','Road','Served','N01','','']]),
+    new __Sheet('Northbound Routes',[['Route ID','Route Name','Corridor','Direction','Mandatory Roads','Waypoint Sequence','Expressway Entry Stop #','Expressway Exit Stop #','Toll Segments (Class 3)','Entry Toll Plaza','Exit Toll Plaza','Continuing Highway','Conditional Roads','Truck-Ban Schedule','Height Restriction','Weight Restriction','Route Approval Status','Approved By','Last Updated Date','Notes'],
+      ['N02-KARUHATAN','R-10, Harbor Link, exit Karuhatan','N02','North','','Radial Road 10, Navotas, Metro Manila > Karuhatan, Valenzuela City, Metro Manila','1','2','','','','','','','','','Proposed','','',''],
+      ['N01','R-10 and C-3 (at grade)','N01','Metro','','Radial Road 10, Navotas, Metro Manila > C-3 Road, Caloocan, Metro Manila','','','','','','','','','','','Suspended','','','']]),
+    new __Sheet('Prohibited Roads',[['Road','Match Words (as Google Maps names the road, comma-separated)','Status','Notes'],['Skyway Stage 1, 2 and 3','Skyway','Prohibited',''],['Kennon Road','Kennon','Inactive','']])]);
+  __props.CALC_SHEET_ID=CID; propsStale_(); calcMemo_=null; truckBookMemo_=null;
+  Object.keys(__cache).forEach(k=>{ if(/^2c_(truck|dmap|rtalert)/.test(k)) delete __cache[k]; });
+  ownSheet_(DEST_SHEET, DEST_HEADERS); const D=tab('DESTINATIONS'), keepD=D.rows.map(r=>r.slice());
+  D.rows.push(['MICT','https://maps.google.com/?q=14.6104,120.9502',''], ['IAN TAN WAREHOUSE','https://maps.google.com/?q=14.7000,120.9830',''], ['TALA YARD','https://maps.google.com/?q=14.7600,121.0400','']); Object.keys(__cache).forEach(k=>{ if(/places/i.test(k)) delete __cache[k]; }); refreshMasterData();
+  let asked=[], skyFirst=false;
+  const P=(a,b)=>JSON.stringify([a,b]);
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' }, Avoid:{ TOLLS:'tolls' } }, decodePolyline:s=>JSON.parse(s).flat(),
+    newGeocoder:()=>{ const g={ setRegion:()=>g, setLanguage:()=>g, geocode:()=>({ results:[] }),
+      reverseGeocode:(lat,lng)=>({ results:[{ address_components: lat>14.75 ? [{ long_name:'Caloocan', types:['locality'] },{ long_name:'Metro Manila', types:['administrative_area_level_1'] }] : [{ long_name:'Valenzuela', types:['locality'] },{ long_name:'Metro Manila', types:['administrative_area_level_1'] }] }] }) }; return g; },
+    newDirectionFinder:()=>{ const q={ w:[] }; const f={ setOrigin:(a,b)=>{ q.o=b===undefined?a:[a,b]; return f; }, setDestination:(a,b)=>{ q.d=b===undefined?a:[a,b]; return f; }, addWaypoint:(a,b)=>{ q.w.push(b===undefined?a:[a,b]); return f; },
+      setRegion:()=>f, setMode:()=>f, setLanguage:()=>f, setAlternatives:v=>{ q.alts=v; return f; }, setAvoid:v=>{ q.avoid=v; return f; },
+      getDirections:()=>{ asked.push(q); const ll=x=>Array.isArray(x)?x:[14.65,120.96];
+        const mk=(road,man)=>({ legs:[{ distance:{ value:5000 }, duration:{ value:600 }, steps:[{ html_instructions:'Turn <b>left</b> onto <b>'+road+'</b>', maneuver:man, start_location:{ lat:ll(q.o)[0], lng:ll(q.o)[1] }, end_location:{ lat:ll(q.d)[0], lng:ll(q.d)[1] }, polyline:{ points:P(ll(q.o),ll(q.d)) } }] }] });
+        return { routes: q.alts && skyFirst ? [mk('Skyway','ramp-right'), mk('Mindanao Avenue','turn-left')] : [mk('Radial Road 10','turn-left')] }; } }; return f; } };
+  let r=driverTruckRoute(tok, { from:{ name:'MICT' }, to:'IAN TAN WAREHOUSE' });
+  ok(r.ok && r.source==='calc' && r.routeId==='N02-KARUHATAN' && r.routeName==='R-10, Harbor Link, exit Karuhatan', 'MICT to a Valenzuela warehouse: the calculator\'s route of Valenzuela (Destination Index): '+r.routeId);
+  ok(asked.length===3 && asked.map(q=>q.avoid?'free':'toll').join()==='free,toll,free' && asked[1].o==='Radial Road 10, Navotas, Metro Manila' && asked[1].d==='Karuhatan, Valenzuela City, Metro Manila',
+     'Google is asked through the route\'s stops, toll roads only between the Entry and Exit stops (Harbor Link), the rest toll-free: '+asked.map(q=>q.avoid?'free':'toll').join());
+  ok(r.steps.length===4 && r.steps[0].maneuver.type==='turn' && r.steps[0].maneuver.modifier==='left' && r.steps[0].name==='Radial Road 10' && r.steps[3].maneuver.type==='arrive' && r.pts.length>=4 && r.rules.prohibited.length===1 && r.rules.prohibited[0].words[0]==='Skyway',
+     'the turns come in the shape the app reads, the road named; the rules go with it (an Inactive prohibited road is left out)');
+  const n=asked.length; driverTruckRoute(tok, { from:{ name:'MICT' }, to:'IAN TAN WAREHOUSE' });
+  ok(asked.length===n, 'a route is kept (TRUCK_ROUTE_CACHE_HOURS): Google is not asked again');
+  asked=[]; r=driverTruckRoute(tok, { from:{ name:'IAN TAN WAREHOUSE' }, to:'MICT' });
+  ok(r.source==='calc' && asked.length===3 && asked[0].d==='Karuhatan, Valenzuela City, Metro Manila' && asked.map(q=>q.avoid?'free':'toll').join()==='free,toll,free', 'back to the port: the same stops in reverse');
+  asked=[]; skyFirst=true; r=driverTruckRoute(tok, { from:{ name:'IAN TAN WAREHOUSE' }, to:'TALA YARD' });
+  ok(r.ok && r.source==='google' && asked.length===1 && asked[0].alts===true && r.steps[0].name==='Mindanao Avenue', 'warehouse to a yard (no route in the calculator): the Google route that keeps off the prohibited roads (not the Skyway one)');
+  asked=[]; r=driverTruckRoute(tok, { from:{ lat:14.77, lon:121.05 }, to:'MICT' });
+  ok(r.ok && r.source==='google' && asked.length>=1, 'a city whose route is not in the route tabs (or is Suspended): the Google route is used');
+  // the pop-up for dispatch
+  reportRouteAlert(tok, { kind:'OFF', plate:'nbb 5678', to:'IAN TAN WAREHOUSE', meters:650, road:'Roxas Boulevard', tripId:'TX' });
+  let a=rows('DRIVER ACTIVITY').slice(-1)[0];
+  ok(a[3]==='ROUTE' && a[2]==='NBB 5678' && a[4]==='OFF THE TRUCK ROUTE (650 m away) · going to IAN TAN WAREHOUSE · now on Roxas Boulevard' && a[5]==='TX', 'off the route: a bell line ROUTE: '+a[4]);
+  const cnt=rows('DRIVER ACTIVITY').length; ok(reportRouteAlert(tok, { kind:'OFF', plate:'NBB 5678', meters:900 }).again===true && rows('DRIVER ACTIVITY').length===cnt, 'the same truck is not reported again within 15 minutes');
+  reportRouteAlert(tok, { kind:'BANNED', plate:'NBB 5678', road:'Skyway', to:'IAN TAN WAREHOUSE' });
+  ok(/^ON A ROAD TRUCKS MAY NOT USE: Skyway · going to IAN TAN WAREHOUSE$/.test(rows('DRIVER ACTIVITY').slice(-1)[0][4]), 'a prohibited road is its own line');
+  reportRouteAlert(tok, { kind:'BACK', plate:'NBB 5678', to:'IAN TAN WAREHOUSE' });
+  ok(rows('DRIVER ACTIVITY').slice(-1)[0][4]==='Back on the truck route to IAN TAN WAREHOUSE', 'and when it is back');
+  const o=officeLogin('dispatch','test-pass-1'); const bl=boardData(o.token).bell;
+  ok(bl && bl.items.some(x=>x.kind==='ROUTE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
+  TRUCK_ROUTE_ON=false; ok(driverTruckRoute(tok,{ to:'MICT' }).off===true && reportRouteAlert(tok,{ kind:'OFF' }).off===true && getInitialAppData(tok).truckRoute.on===false, 'TRUCK_ROUTE_ON = false: no truck route, no alerts'); TRUCK_ROUTE_ON=true;
+  delete global.Maps; D.rows=keepD; refreshMasterData(); __props.CALC_SHEET_ID=keepProp; CALC_ON=keepOn; propsStale_(); calcMemo_=null; truckBookMemo_=null;
+  Object.keys(__cache).forEach(k=>{ if(/^2c_(truck|dmap|rtalert)/.test(k)) delete __cache[k]; });
 }
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();

@@ -1976,7 +1976,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
   const still = await p.isVisible('#loginView');
   console.log('   after reload login view visible (fresh sheet in the mock, so a re-login is expected here):', still);
   console.log('ERRORS', errs);
-  ok(!errs.length, 'no page errors');
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0,3).join(' | ') : ''));
   // ---- Shipments from two sources: the office's Incoming sheet (a made-up one here) and every sheet of the yard report
   { const c7 = await b.newContext({ reducedMotion:'reduce', viewport:{width:1366,height:860}, timezoneId:'Asia/Manila' }); await clockBack(c7);
     const q = await c7.newPage(), qerrs=[];

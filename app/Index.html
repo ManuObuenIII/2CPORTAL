@@ -691,6 +691,7 @@
     .nav-turn span { display:block; font-size:15px; font-weight:600; opacity:.95; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .nav-turn > div { min-width:0; }
     .nav-warn { position:absolute; z-index:500; left:10px; right:10px; top:calc(88px + env(safe-area-inset-top)); padding:8px 12px; border-radius:12px; background:#fff7ed; color:#9a3412; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+    .nav-warn.bad { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
     .nav-btns { position:absolute; z-index:500; right:12px; top:calc(140px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:10px; }
     .nav-btns button, .nav-btns a { width:46px; height:46px; border-radius:50%; border:0; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.25); font-size:20px; display:grid; place-items:center; text-decoration:none; cursor:pointer; }
     .nav-hud { position:absolute; z-index:500; left:0; right:0; bottom:0; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:#fff; border-radius:20px 20px 0 0; box-shadow:0 -4px 18px rgba(0,0,0,.18); }
@@ -1579,6 +1580,7 @@ function gpsGot(p) {
   try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
   try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
   try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
+  try { truckRouteCheck(); } catch (e) {}      // update 103: on the truck route of the calculator?
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -4654,7 +4656,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 102;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 103;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -5026,8 +5028,9 @@ function navFix(N, f) {
   else { N.truck.setLatLng(here); N.truck.setIcon(icon); }
   if (!N.zoomed) { N.zoomed = true; N.map.fitBounds(L.latLngBounds([here, N.dest]), { padding: [40, 40], paddingTopLeft: [40, 120], paddingBottomRight: [40, 160] }); setTimeout(function() { if (NAV === N && N.follow && N.last) N.map.setView(N.last, 16); }, 2500); }
   else if (N.follow) N.map.setView(here, Math.max(N.map.getZoom(), 15), { animate: true });
-  var off = N.route ? navNearest(N.route, here) : null;
-  if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
+  var off = N.route ? (N.route.truck ? trtNearest(N.route, here) : navNearest(N.route, here)) : null;
+  if (N.route && N.route.truck) navBack(N, here, off);
+  else if (!N.route || (off && off.d > 120 && Date.now() - N.routeAt > 20000) || Date.now() - N.routeAt > 180000) navRoute(N, here);
   navHud(N, here, off);
   if (!N.arrived && navMeters(here, N.dest) < 150) { N.arrived = true; navArriveShow(N); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} }
 }
@@ -5038,6 +5041,11 @@ function navNearest(r, here) {
   return best;
 }
 function navRoute(N, from) {
+  if (trtOn() && !N.trAsked && navigator.onLine) {      // update 103: the truck route of the calculator, when the server has one
+    N.trAsked = true;
+    var use = TRT.route && placeKey(TRT.route.to || "") === placeKey(N.m.name) ? Promise.resolve(TRT.route) : trtGet(N.m.name, "");
+    use.then(function(r) { if (r) navUseTruck(N, r); }).catch(function() {});
+  }
   if (N.routeBusy || !navigator.onLine) { if (!N.route) navStraight(N, from); return; }
   N.routeBusy = true; N.routeAt = Date.now();
   var url = NAV_ROUTE_URL + from[1] + "," + from[0] + ";" + N.dest[1] + "," + N.dest[0] + "?overview=full&geometries=geojson&steps=true";
@@ -5061,6 +5069,15 @@ function navRoute(N, from) {
     if (NAV === N && !N.route) navStraight(N, from);
   }).then(function() { N.routeBusy = false; });
 }
+// Off the truck route: a dashed line to the nearest point of the route, and the turn banner says to go back (the route is not changed)
+function navBack(N, here, off) {
+  if (!off) return;
+  var far = off.d > 120;
+  if (far) {
+    if (!N.backLine) N.backLine = L.polyline([here, off.at], { color: "#d71920", weight: 4, dashArray: "6 8" }).addTo(N.map); else N.backLine.setLatLngs([here, off.at]);
+    var w = $("navWarn"); if (w.hidden || w.textContent.indexOf("⚠") !== 0) { w.hidden = false; w.classList.add("bad"); w.textContent = "⚠ Wala kayo sa ruta ng truck. Sundan ang pulang guhit pabalik sa asul na linya."; }
+  } else if (N.backLine) { N.map.removeLayer(N.backLine); N.backLine = null; var w2 = $("navWarn"); if (w2.textContent.indexOf("⚠") === 0) { w2.hidden = true; w2.classList.remove("bad"); } }
+}
 function navStraight(N, from) {      // no road from the router (no signal or the router is busy): a dashed straight line until it answers
   if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); N.lineCase = null; }
   N.line = L.polyline([from, N.dest], { color: "#4c8df6", weight: 5, dashArray: "8 10" }).addTo(N.map);
@@ -5083,6 +5100,124 @@ function navHud(N, here, off) {
   var eta = new Date(Date.now() + secs * 1000).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
   $("navLeft").textContent = navMins(secs);
   $("navEta").textContent = navKm(left) + " · darating mga " + eta;
+}
+
+/* ---- Update 103: the truck route of the 2C calculator, off-route and banned-road checks (dispatch gets a pop-up) ---- */
+var TRT = { key: "", route: null, asked: false, offSince: 0, offSent: false, offMax: 0, roadAt: 0, roadHit: "", roadSent: {}, winSaid: {} };
+function trtOn() { var t = (app.init || {}).truckRoute; return !!(t && t.on); }
+// The leg the truck is on now: where it goes, and where it comes from (the place before, else where the phone is)
+function trtLeg(st) {
+  var t = arriveTarget(st);
+  if (!t || !t.place) return null;
+  var from = st.status === S.OTW_DROP ? st.pickup : st.status === S.OTW_EMPTY ? (st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop) : "";
+  return { to: t.place, from: from || "" };
+}
+// A route from the server made ready for the map: distance along it at every point, and where each turn is on it
+function trtPrep(r) {
+  var pts = r.pts, cum = [0];
+  for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + navMeters(pts[i - 1], pts[i]));
+  var steps = (r.steps || []).filter(function(s) { return s.maneuver && s.maneuver.location; });
+  steps.forEach(function(s) { var ll = [s.maneuver.location[1], s.maneuver.location[0]], b = Infinity; for (var i = 0; i < pts.length; i++) { var d = navMeters(ll, pts[i]); if (d < b) { b = d; s.at = cum[i]; } } });
+  return { pts: pts, cum: cum, len: cum[cum.length - 1] || r.m, secs: r.secs, steps: steps, truck: true, src: r.source, name: r.routeName, rules: r.rules || {}, to: r.to };
+}
+// The metres from a point to the route (to its nearest stretch, not only its points) and how far along it that is
+function trtNearest(r, here) {
+  var best = { d: Infinity, along: 0, i: 0, at: r.pts[0] }, k = Math.cos(here[0] * Math.PI / 180), M = 111320;
+  for (var i = 1; i < r.pts.length; i++) {
+    var a = r.pts[i - 1], b = r.pts[i], ax = (a[1] - here[1]) * k * M, ay = (a[0] - here[0]) * M, bx = (b[1] - here[1]) * k * M, by = (b[0] - here[0]) * M;
+    var dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+    if (d < best.d) best = { d: d, along: r.cum[i - 1] + t * (r.cum[i] - r.cum[i - 1]), i: i, at: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] };
+  }
+  return best;
+}
+function trtGet(to, from) {
+  var f = from ? { name: from } : app.pos ? { lat: app.pos.lat, lon: app.pos.lon } : null;
+  if (!f) return Promise.resolve(null);
+  return call("driverTruckRoute", app.token, { to: to, from: f }).then(function(r) { return r && r.ok && r.pts && r.pts.length > 1 ? trtPrep(r) : null; });
+}
+function trtSay(text, bad) {
+  try { navigator.vibrate && navigator.vibrate(bad ? [200, 100, 200, 100, 200] : [120]); } catch (e) {}
+  if (NAV && NAV.root) { var w = $("navWarn"); if (w) { w.hidden = false; w.textContent = text; w.classList.toggle("bad", !!bad); } }
+  toast(text, !!bad);
+}
+function trtAlert(kind, extra) {
+  var st = app.st || {};
+  return call("reportRouteAlert", app.token, Object.assign({ kind: kind, plate: app.plate, to: TRT.route ? TRT.route.to : "", tripId: st.tripId || "" }, extra || {})).catch(function() {});
+}
+function trtBanHours(d) { var h = d.getHours() + d.getMinutes() / 60, w = d.getDay(); return w !== 0 && ((h >= 6 && h < 10) || (h >= 17 && h < 22)); }
+// Each GPS fix on the way to a place: is the truck on the truck route? on a road trucks may not use?
+function truckRouteCheck() {
+  var st = app.st;
+  if (!trtOn() || !st || !app.pos || !app.token || document.hidden) return;
+  var leg = trtLeg(st);
+  if (!leg) { TRT.key = ""; return; }
+  var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(leg.to);
+  if (TRT.key !== key) { TRT = { key: key, route: null, asked: false, offSince: 0, offSent: false, offMax: 0, roadAt: 0, roadHit: "", roadSent: {}, winSaid: {} }; }
+  if (!TRT.route) {
+    if (TRT.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+    TRT.asked = true;
+    trtGet(leg.to, leg.from).then(function(r) {
+      if (TRT.key !== key) return;
+      if (!r) { setTimeout(function() { if (TRT.key === key) TRT.asked = false; }, 300000); return; }      // no route now: asked again in 5 minutes
+      TRT.route = r;
+      if (NAV && NAV.m && placeKey(NAV.m.name) === placeKey(leg.to)) navUseTruck(NAV, r);
+    }).catch(function() { setTimeout(function() { if (TRT.key === key) TRT.asked = false; }, 60000); });
+    return;
+  }
+  var tr = (app.init || {}).truckRoute || {}, lim = Number(tr.meters) || 300, mins = Number(tr.mins) || 2, here = [app.pos.lat, app.pos.lon];
+  if ((app.pos.acc || 0) > 100) return;      // a rough fix (wifi, cell towers) says nothing
+  if (navMeters(here, [TRT.route.pts[TRT.route.pts.length - 1][0], TRT.route.pts[TRT.route.pts.length - 1][1]]) < 250) return;      // at the place
+  var near = trtNearest(TRT.route, here);
+  if (near.d > lim) {
+    TRT.offMax = Math.max(TRT.offMax, near.d);
+    if (!TRT.offSince) TRT.offSince = Date.now();
+    if (!TRT.offSent && Date.now() - TRT.offSince >= mins * 60000) {
+      TRT.offSent = true;
+      trtSay("⚠ Wala kayo sa ruta ng truck (" + navKm(near.d) + " ang layo). Bumalik sa asul na linya. Naabisuhan ang dispatch.", true);
+      trtAlert("OFF", { meters: Math.round(near.d), road: TRT.lastRoad || "" });
+    }
+  } else if (near.d < lim / 2) {
+    if (TRT.offSent) { trtAlert("BACK", {}); trtSay("✅ Balik na kayo sa ruta ng truck.", false); }
+    TRT.offSince = 0; TRT.offSent = false; TRT.offMax = 0;
+  }
+  if (Date.now() - TRT.roadAt > 30000 && navigator.onLine) { TRT.roadAt = Date.now(); trtRoad(here, near.d); }
+}
+// The road the truck is on, by its name on the map (the free router): a prohibited road twice in a row → dispatch is told; a ban-hour road in the ban hours → the driver is told
+function trtRoad(here, off) {
+  fetch(NAV_ROUTE_URL.replace("/route/", "/nearest/") + here[1] + "," + here[0] + "?number=1").then(function(r) { return r.json(); }).then(function(j) {
+    var w = j && j.waypoints && j.waypoints[0], name = w ? String(w.name || "") : "", rules = (TRT.route && TRT.route.rules) || {};
+    if (!w || w.distance > 40) return;
+    TRT.lastRoad = name;
+    var up = " " + name.toUpperCase() + " ", hit = "", ll = { lat: here[0], lon: here[1] }, inb = function(b) { return Array.isArray(b) ? ll.lat >= b[0] && ll.lat <= b[2] && ll.lon >= b[1] && ll.lon <= b[3] : b && ll.lat >= b.south && ll.lat <= b.north && ll.lon >= b.west && ll.lon <= b.east; };
+    (rules.prohibited || []).some(function(p) { return (p.words || []).some(function(x) { if (x && up.indexOf(String(x).toUpperCase()) > -1) { hit = p.road; return true; } return false; }); });
+    if (!hit && /\bEDSA\b|EPIFANIO DE LOS SANTOS/.test(up) && inb(rules.edsa)) hit = "EDSA (Magallanes to North Ave)";
+    if (hit && off > 60) {
+      if (TRT.roadHit === hit && !TRT.roadSent[hit]) {
+        TRT.roadSent[hit] = 1;
+        trtSay("⛔ Bawal sa truck ang " + hit + ". Lumabas sa susunod na labasan at bumalik sa ruta. Naabisuhan ang dispatch.", true);
+        trtAlert("BANNED", { road: hit });
+      }
+      TRT.roadHit = hit;
+    } else TRT.roadHit = "";
+    if (trtBanHours(new Date())) (rules.windows || []).some(function(x) {
+      var hitW = (x[1] || []).some(function(word) { return up.indexOf(String(word).toUpperCase()) > -1; }) && inb(x[2]);
+      if (hitW && !TRT.winSaid[x[0]]) { TRT.winSaid[x[0]] = 1; trtSay("🚫 Truck ban ngayon sa " + x[0] + " (" + (rules.banText || "6–10 AM at 5–10 PM") + "). Mag-ingat.", false); }
+      return hitW;
+    });
+  }).catch(function() {});
+}
+// The navigation follows the truck route: drawn in blue, never replaced by the car route; off it, a dashed line shows the way back
+function navUseTruck(N, r) {
+  if (NAV !== N || !N.map || !r) return;
+  N.route = r; N.routeAt = Date.now();
+  if (N.line) { N.map.removeLayer(N.line); if (N.lineCase) N.map.removeLayer(N.lineCase); }
+  N.lineCase = L.polyline(r.pts, { color: "#0b57d0", weight: 10, opacity: .9 }).addTo(N.map);
+  N.line = L.polyline(r.pts, { color: "#4c8df6", weight: 6, opacity: 1 }).addTo(N.map);
+  var w = $("navWarn"); w.hidden = false; w.classList.remove("bad");
+  w.textContent = "🚛 Ruta ng truck" + (r.src === "calc" && r.name ? ": " + r.name : r.src === "google" ? " (iwas sa Skyway, NAIAX at EDSA)" : "");
+  setTimeout(function() { if (NAV === N && w.textContent.indexOf("🚛") === 0) w.hidden = true; }, 8000);
+  if (N.last) navHud(N, N.last, trtNearest(r, N.last));
 }
 
 /* =================================================================== */

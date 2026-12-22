@@ -1053,6 +1053,7 @@
     #leavePops { position:fixed; z-index:9000; top:14px; left:50%; transform:translateX(-50%); width:min(560px, calc(100vw - 24px)); display:flex; flex-direction:column; gap:10px; pointer-events:none; }
     .leave-pop { pointer-events:auto; display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:16px; padding:14px 16px; box-shadow:0 14px 40px rgba(15,23,42,.28); border-left:6px solid #16a34a; animation:lpIn .3s ease-out; }
     .leave-pop.warn { border-left-color:#d97706; background:#fffbeb; }
+    .leave-pop.bad { border-left-color:#dc2626; background:#fef2f2; }      /* update 103: a road trucks may not use */
     .leave-pop .lp-ic { font-size:26px; line-height:1; }
     .leave-pop b { display:block; font-size:15px; } .leave-pop span { display:block; margin-top:2px; font-size:14px; overflow-wrap:anywhere; } .leave-pop small { display:block; margin-top:4px; color:#64748b; font-size:12px; }
     .leave-pop .lp-btns { display:flex; flex-direction:column; gap:6px; flex:none; }
@@ -2594,7 +2595,7 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 102;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 103;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -9250,7 +9251,7 @@ $("spClear").onclick = async function() {
 // The list comes with every refresh of the board (B.data.bell). What counts as new is kept in this browser, per account.
 var NB = { open: false, group: "", mark: 0, shown: 0, first: true, ac: null };
 var BELL_GROUPS = [["", "All"], ["DUE", "Storage days"], ["UPKEEP", "Fleet upkeep"], ["TRIPS", "Trips"], ["REPORTS", "Reports"], ["REQUESTS", "SOS & repairs"], ["MONEY", "Money"], ["CHAT", "Chat"], ["PROFILE", "Profile"]];
-var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳", UPKEEP: "🛡️" };
+var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳", UPKEEP: "🛡️", LEAVE: "🚛", ROUTE: "⛔" };
 function bellKey() { return "2c_bell_seen_" + String((B.data && B.data.me) || "").toLowerCase().replace(/[^a-z0-9]+/g, "_"); }
 function bellSeen() { var v = Number(store.get(bellKey())); return v > 0 ? v : 0; }
 function bellItems() { return (B.data && B.data.bell && B.data.bell.items) || []; }
@@ -9267,7 +9268,7 @@ function renderBell() {
   $("bellBtn").title = n ? n + " change" + (n === 1 ? "" : "s") + " by drivers since you last looked" : "Changes by drivers";
   // what arrived while this page was open: a line on the screen and a short ring
   var add = NB.first ? [] : bl.items.filter(function(x) { return x.ms > NB.shown; });
-  add.filter(function(x) { return x.kind === "LEAVE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port: a pop-up for dispatch
+  add.filter(function(x) { return x.kind === "LEAVE" || x.kind === "ROUTE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port; update 103: off the truck route: a pop-up for dispatch
   if (add.length) {
     var dueN = add.filter(function(x) { return x.kind === "DUE" || x.kind === "UPKEEP"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
     if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + (add.some(function(x) { return x.kind === "UPKEEP"; }) ? " new reminders from the portal" : " storage or demurrage days are near") : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
@@ -9280,9 +9281,9 @@ function leavePop(x) {
   var box = $("leavePops");
   if (!box) { box = document.createElement("div"); box.id = "leavePops"; document.body.appendChild(box); }
   if (box.querySelector('[data-id="' + x.id + '"]')) return;
-  var not = /NOT the next place of the trip/.test(x.text), c = document.createElement("div");
-  c.className = "leave-pop" + (not ? " warn" : ""); c.setAttribute("data-id", x.id); c.setAttribute("role", "alertdialog");
-  c.innerHTML = '<div class="lp-ic">' + (not ? "⚠️" : "🚛") + '</div><div class="grow"><b>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</b><span>' + esc(x.text) + '</span><small>' + esc(x.at) + '</small></div>' +
+  var not = /NOT the next place of the trip|OFF THE TRUCK ROUTE/.test(x.text), ban = /ROAD TRUCKS MAY NOT USE/.test(x.text), c = document.createElement("div");
+  c.className = "leave-pop" + (ban ? " bad" : not ? " warn" : ""); c.setAttribute("data-id", x.id); c.setAttribute("role", "alertdialog");
+  c.innerHTML = '<div class="lp-ic">' + (ban ? "⛔" : not ? "⚠️" : x.kind === "ROUTE" ? "✅" : "🚛") + '</div><div class="grow"><b>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</b><span>' + esc(x.text) + '</span><small>' + esc(x.at) + '</small></div>' +
     '<div class="lp-btns"><button class="btn sm" data-lp="ok">OK</button>' + (x.plate ? '<button class="btn sm plain" data-lp="map">Live map</button>' : '') + '</div>';
   c.onclick = function(e) {
     var b = e.target.closest("[data-lp]"); if (!b) return;
