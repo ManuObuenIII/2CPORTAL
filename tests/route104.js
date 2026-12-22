@@ -1,9 +1,9 @@
-// Update 103: the truck route of the 2C calculator in the driver's navigation; off the route (or on a prohibited road) → a pop-up for dispatch
+// Update 104: the truck route of the 2C calculator in the driver's navigation; off the route (or on a prohibited road) → a pop-up for dispatch
 const { chromium } = require('playwright'); const path = require('path'); let fails=0; const ok=(c,m)=>{ console.log((c?'  ok: ':'  FAIL: ')+m); if(!c) fails++; };
 (async()=>{ const b=await chromium.launch(); const LF=path.resolve('leaflet');
-  console.log('— update 103: driver app');
+  console.log('— update 104: driver app');
   const c = await b.newContext({ reducedMotion:'reduce', viewport:{width:390,height:844}, timezoneId:'Asia/Manila', geolocation:{latitude:14.6104,longitude:120.9502, accuracy:15}, permissions:['geolocation'] });
-  await c.addInitScript(()=>{ window.__step103=true; window.__driverStarts=true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
+  await c.addInitScript(()=>{ window.__step104=true; window.__driverStarts=true; try{ localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install','done'); }catch(e){} });
   const g = await c.newPage(), errs=[]; let road='Radial Road 10';
   g.on('pageerror', e=>errs.push(e.message));
   await g.route(/unpkg\.com\/leaflet/, r => r.fulfill({ path: path.join(LF, r.request().url().split('/dist/')[1].split('?')[0]) }));
@@ -58,10 +58,10 @@ const { chromium } = require('playwright'); const path = require('path'); let fa
   await g.screenshot({ path:'shots/d167-prohibited-road.png' });
   ok(!errs.length, 'no page error: ' + errs.join(' | '));
 
-  console.log('— update 103: the office board');
+  console.log('— update 104: the office board');
   const bc=await b.newContext({ viewport:{width:1366,height:768}, timezoneId:'Asia/Manila' }); const s=await bc.newPage(), berr=[];
   s.on('pageerror', e=>berr.push(e.message));
-  await bc.addInitScript(()=>{ window.__step103=true; });
+  await bc.addInitScript(()=>{ window.__step104=true; });
   await s.route(/unpkg\.com|googleapis|gstatic|openstreetmap|cdnjs/, r=>r.abort());
   await s.goto('file://'+path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
   await s.evaluate(()=>{ setupPortal(); });
@@ -73,5 +73,5 @@ const { chromium } = require('playwright'); const path = require('path'); let fa
   await s.waitForTimeout(3500); await s.screenshot({ path:'shots/b255-route-popups.png' });
   ok(!berr.length, 'no page error on the board: ' + berr.join(' | '));
   await b.close();
-  console.log(fails ? '\n' + fails + ' FAILED' : '\nUPDATE 103: ALL PASSED'); process.exit(fails ? 1 : 0);
+  console.log(fails ? '\n' + fails + ' FAILED' : '\nUPDATE 104 (TRUCK ROUTE): ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

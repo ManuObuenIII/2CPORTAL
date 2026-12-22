@@ -3899,7 +3899,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
   const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','importMasterlist','installTriggers',
-    'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob'];
+    'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob','allowPreadviceEmail'].sort();
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
   const OPEN=['apiPing','doGet','doPost','forgotPassword','forgotPasswordReset','getAppLink','getSession','getStart','getTruckBans','logProblem','sendSos','trackData','validateContainer'];
@@ -6250,7 +6250,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     ok(oldApp_()===null, '(the made-up status is gone again)');
     const was=__props.APP_BUILD_SEEN; __props.APP_BUILD_SEEN=(APP_BUILD+1)+'|'+Date.now(); propsStale_();
     const it=getInitialAppData(d1.token), l2=sheetCheck_().filter(x=>x.area==='Version')[0];
-    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
+    ok(it.stale===true && it.build===APP_BUILD && oldApp_().newer===APP_BUILD+1 && l2.level==='bad' && new RegExp('newer one \\('+verNo_(APP_BUILD+1)+'\\)').test(l2.text) && String(__props.APP_BUILD_SEEN).indexOf((APP_BUILD+1)+'|')===0, 'when a newer version ('+(APP_BUILD+1)+') has run on another link, this one knows it is the older one, tells its app, and leaves the mark of the newer one alone');
     __props.APP_BUILD_SEEN=was; propsStale_();
     ok(getInitialAppData(d1.token).stale===false, '(and not when it is the newest)'); }
 
@@ -10437,10 +10437,10 @@ console.log('— December 21 (step 98): map of a place in the driver app');
   ok(bl && bl.items.some(x=>x.kind==='LEAVE' && x.go==='live'), 'dispatch sees it on the bell (it opens the Fleet screen)');
   LEAVE_ASK=false; ok(reportLeaving(tok,{to:'X'}).off===true && getInitialAppData(tok).askLeave.on===false, 'LEAVE_ASK = false: no question, nothing written'); LEAVE_ASK=true;
 }
-{ console.log('— December 22 (step 103): the truck route of the 2C calculator in the navigation, and the pop-up for dispatch off the route');
+{ console.log('— December 22 (step 104): the truck route of the 2C calculator in the navigation, and the pop-up for dispatch off the route');
   let tok=''; ['plainold','plain77b','000000','secret1'].some(pw=>{ try { tok=loginUser('2C-0002',pw).token; } catch(e) {} return !!tok; });
-  ok(APP_BUILD>=103 && APP_CHANGES.some(c=>c.v===103) && TRUCK_ROUTE_ON===true && OFF_ROUTE_METERS===300 && OFF_ROUTE_MINUTES===2 && BELL_KINDS.ROUTE && BELL_KINDS.ROUTE.perm==='dispatch',
-     'as delivered: version 103, the truck route on, 300 m for 2 minutes, bell line ROUTE for dispatch');
+  ok(APP_BUILD>=104 && APP_CHANGES.some(c=>c.v===104) && TRUCK_ROUTE_ON===true && OFF_ROUTE_METERS===300 && OFF_ROUTE_MINUTES===2 && BELL_KINDS.ROUTE && BELL_KINDS.ROUTE.perm==='dispatch',
+     'as delivered: version 104, the truck route on, 300 m for 2 minutes, bell line ROUTE for dispatch');
   const it=getInitialAppData(tok).truckRoute; ok(it && it.on===true && it.meters===300 && it.mins===2, 'the app is told the limits');
   throws(()=>driverTruckRoute('', { to:'X' }), /Nag-expire|Session expired/, 'driverTruckRoute needs a driver log-in');
   throws(()=>reportRouteAlert('', { kind:'OFF' }), /Nag-expire|Session expired/, 'reportRouteAlert too');
@@ -10650,6 +10650,83 @@ console.log('— December 22 (step 101): the Pre-adviser tab, the settings of ea
   Object.keys(keep).forEach(n=>{ tab(n).rows=keep[n].rows; tab(n).maxCols=keep[n].max; }); PT.rows.splice(1); tab('PREADVICE LINES').rows.splice(1); UT.rows=keepU; delete __cache[OFFICE_ROLES_KEY];
   SHIP_BOOKING_EDIT=K.ed; PREADV_ON=K.on; PREADV_LCT_LOCK=K.lk; PREADV_LOCK_YARD=K.yd; BOOKER_LOCK=K.bl; PREADVISE_ON=K.pa;
 }
+console.log('— December 22 (step 103): the pre-advice emailed by itself, followed up on the same thread, the LCT read from the answer; the list of Cowork');
+{ const DAY=86400000, UT=tab('USERNAME'), keepU=UT.rows.slice(), dy=(n,f)=>fmt_(new Date(Date.now()+n*DAY),f||'yyyy-MM-dd'), keep={}; ['SHIPMENTS','DRIVER STATUS'].forEach(n=>keep[n]=tab(n).rows);
+  const keepH=PREADV_MAIL_HOUR, PL=tab(PROBLEM_SHEET), keepProbs=PL&&PL.rows.slice(), LN=tab('PREADVICE LINES'), keepL=LN&&LN.rows.slice();
+  ok(APP_BUILD>=103 && APP_CHANGES.some(c=>c.v===103) && PREADV_MAIL===true && padvMail_().mode==='OFF' && padvMailRun_('TIMER')==='' && __gm.sent.length===0, 'as delivered: version 103, the emails are built and off; the timer sends nothing');
+  // reading answers, as if it were December 22, 2026, 10:00
+  const NOW=new Date(2026,11,22,10,0).getTime(), L=(t,n)=>{ const r=padvReadLct_(t,'PADU2000001',n||NOW); return r.ok ? fmt_(r.lct,'yyyy-MM-dd HH:mm')+'|'+r.returnTo+'|'+r.ref : 'NO: '+r.why; };
+  [['LCT: December 24, 2026 5:00 PM\nReturn to: MIP Depot','2026-12-24 17:00|MIP DEPOT|'],['Good day,\nLCT 24 DEC 1700H at Sample CY','2026-12-24 17:00||'],['LCT - 12/24/2026 17:00\nDepot: SAMPLE CY 2\nRef no: PA-12345','2026-12-24 17:00|SAMPLE CY 2|PA-12345'],
+   ['LCT DATE: 2026-12-26\nLCT TIME: 23:59','2026-12-26 23:59||'],['Please return the container on or before Dec. 27, 2026 12NN','2026-12-27 12:00||'],['Approved 12/22/2026.\nLCT\n12/28/2026 08:00\nReturn to SAMPLE DEPOT before 5PM','2026-12-28 08:00|SAMPLE DEPOT|'],
+   ['LCT Jan 2 6pm','2027-01-02 18:00||'],['LCT: Dec 24, 2026 5PM\n\nOn Mon, Dec 21, 2026 at 3:00 PM 2C Crystal Trucking <owner@example.com> wrote:\n> Please reply with the LCT\n> Gate out: Dec 30, 2026 8:00 AM','2026-12-24 17:00||'],
+   ['PADU2000009 LCT Dec 25 2026 1700H\nPADU2000001 LCT Dec 26 2026 1700H','2026-12-26 17:00||']]
+   .forEach(([t,w])=>ok(L(t)===w,'answer '+JSON.stringify(t.slice(0,60))+' → '+L(t)));
+  [['LCT: Dec 24, 2026',/no time/],['LCT: Dec 24, 2026 5:00',/time is not clear/],['LCT: 12/24/2026 8:00 AM - 5:00 PM',/time is not clear/],['LCT Dec 24 5PM or Dec 26 5PM',/more than one LCT/],['LCT Dec 20, 2026 5PM',/not in the next 60 days|already passed/],
+   ['Request is not approved. LCT Dec 24 2026 5PM',/may not be an approval/],['LCT to follow',/No LCT/],['Noted, thank you',/No LCT/],['Received Dec 24, 2026 5PM',/does not say/],['LCT Dec 24, 2026 12MN',/time is not clear/],
+   ['Please resend the photos, blurred. LCT Dec 24 2026 5PM',/may not be/],['',/no text/],['PADU2000008 and PADU2000009 LCT Dec 25 2026 1700H',/more than one container/]].forEach(([t,w])=>ok(w.test(L(t)),'for a person '+JSON.stringify(t.slice(0,60))+' → '+L(t)));
+  ok(/two ways/.test(L('LCT 01/02/2027 1700H')), 'January 2 or February 1, both in the next 60 days: for a person');
+  ok(padvFromLine_('Line <a@line.example>',['x@line.example']) && !padvFromLine_('b@yahoo.com',['a@yahoo.com']) && !padvFromLine_('a@other.example',['x@line.example']), 'an answer counts from the address or the company of the line, not from any free mail');
+  // containers
+  UT.rows.push(['pre3','test-pass-13','PRE-ADVISER','','owner@example.com','Pre Mia','','']); UT.rows.push(['booker3','test-pass-14','BOOKER','','owner@example.com','Booker Ann','','']); delete __cache[OFFICE_ROLES_KEY];
+  const adm=officeLogin('dispatch','test-pass-1').token, pre=officeLogin('pre3','test-pass-13').token, bk=officeLogin('booker3','test-pass-14').token;
+  const ST=tab('SHIPMENTS'), DS=tab('DRIVER STATUS'), ago=h=>new Date(Date.now()-h*3600000), N=i=>'PADU20000'+('0'+i).slice(-2);
+  ST.rows=[SHIP_HEADERS.slice()]; DS.rows=[STATUS_HEADERS.slice()];
+  const add=(no,line,h)=>{ const v=new Array(SHIP_HEADERS.length).fill(''), s=(k,x)=>{ v[SHC[k]]=x; }; s('ADDED AT',ago(h+20)); s('SHIPMENT ID','PS-'+no); s('KIND','LOADED'); s('SOURCE','INCOMING'); s('PORT','MICT'); s('CONTAINER NO.',no); s('SIZE','40'); s('SHIPPING LINE',line); s('STATUS','GONE'); s('OUT AT',ago(h)); s('BL NO.','BL-'+no.slice(-2)); s('CONSIGNEE','SAMPLE CONSIGNEE'); ST.rows.push(v); };
+  add(N(1),'CMA',50); add(N(2),'COSCO',50); add(N(3),'SITC',50); add(N(4),'ZZMAIL',50); add(N(5),'ZZMAIL',50);
+  const mail=(p,t)=>boardPreadvMail(t||adm,p), act=(no,a,o)=>boardPreadvAct(pre,Object.assign({no,act:a},o||{})), it=no=>boardPreadvice(pre).items.find(x=>x.containerNo===no)||{}, run=()=>{ propsStale_(); return padvMailRun_('TIMER'); };
+  boardPreadvLine(pre,{ was:'CMA', line:'CMA', other:'CMA CGM', gate:true, photo:true, how:'EMAIL', to:'empty@cma.example, second@cma.example', on:true });
+  boardPreadvLine(pre,{ was:'', line:'ZZMAIL', other:'', gate:true, photo:false, how:'EMAIL', to:'ops@zz.example', on:true });
+  throws(()=>mail({do:'set',mode:'ON'},pre), /Only an Admin/, 'a pre-adviser does not turn the emails on'); throws(()=>mail({do:'set',mode:'TEST'}), /address that gets the test/, 'a test needs its address'); throws(()=>mail({do:'set',mode:'TEST',test:padvMailbox_()}), /another address/, 'the test address is not the one that sends');
+  throws(()=>boardPreadvMail(bk,{do:'run'}), /cannot do this/, 'a booker does not run it'); throws(()=>mail({do:'run'}), /are off/, 'off: Check now does nothing');
+  __gm.denied=true; throws(()=>mail({do:'set',mode:'ON'}), /allowPreadviceEmail/, 'no permission of Google yet: it says what to run'); __gm.denied=false;
+  ok(/Nothing was sent/.test(allowPreadviceEmail()) && __gm.sent.length===0, 'allowPreadviceEmail only asks for the permission');
+  // Test
+  PREADV_MAIL_HOUR=0;
+  mail({do:'set',mode:'TEST',test:'tester@example.com'}); ok(/before the automatic/.test(it(N(4)).wait) && /nothing new/.test(run()) && !__gm.sent.length, 'what was ready before the emails were turned on is not asked by itself');
+  const PX='data:image/jpeg;base64,'+Buffer.from('photo').toString('base64');
+  act(N(1),'photos'); ok(/photos are not on the portal/.test(it(N(1)).wait) && !/requested/.test(run()), 'Photos complete with no photo on the portal: the email waits for them');
+  boardPreadvPhoto(pre,{no:N(1),photo:PX}); const ph=boardPreadvPhoto(pre,{no:N(1),photo:PX}); ok(ph.photos.length===2 && it(N(1)).wait==='NEXT', 'two photos: the request goes at the next check');
+  throws(()=>boardPreadvPhoto(bk,{no:N(1),photo:PX}), /cannot do this/, 'a booker adds no photo'); throws(()=>boardPreadvPhoto(pre,{no:N(1),photo:'data:text/html;base64,AAAA'}), /Choose a photo/, 'only pictures');
+  run(); let S0=__gm.sent[0]||{opt:{attachments:[]}};
+  ok(__gm.sent.length===1 && S0.to==='tester@example.com' && /^\[TEST\]/.test(S0.subject) && S0.opt.attachments.length===2 && it(N(1)).state==='REQUESTED' && it(N(1)).mail==='TEST', 'test: the request goes to the test address only, with its photos: '+S0.subject);
+  __gm.reply(S0.thread,'Tester <tester@example.com>','LCT: '+dy(4,'MMMM d, yyyy')+' 5:00 PM\nReturn to: SAMPLE CY'); run();
+  ok(it(N(1)).state==='LCT' && it(N(1)).returnTo==='SAMPLE CY' && boardBookerLock(bk).n===0, 'the answer to the test is read, and does not lock the booker');
+  let r=mail({do:'set',mode:'ON',cc:'copy@example.com'}); ok(/1 test request/.test(r.message) && it(N(1)).state==='READY' && it(N(1)).photos.length===2, 'turned on: the test request is forgotten, the photos stay → '+r.message);
+  // On
+  __gm.sent.length=0; run(); S0=__gm.sent[0];
+  ok(__gm.sent.length===1 && S0.to==='empty@cma.example,second@cma.example' && S0.opt.cc==='copy@example.com' && S0.body.includes(N(1)) && S0.body.includes('LCT (date and time)') && !/TEST/.test(S0.subject) && it(N(1)).reqBy==='Email', 'on: the request goes to the addresses of the line');
+  run(); ok(__gm.sent.length===1, 'not sent twice, and no follow-up on the same day');
+  const rec=no=>tab('PRE-ADVICE').rows.filter(v=>v[PAC['CONTAINER NO.']]===no).pop();
+  rec(N(1))[PAC['REQUESTED AT']]=ago(30); __gm.reply(S0.thread,'noreply@cma.example','We have received your email. This is an automatic reply.',{headers:{'Auto-Submitted':'auto-replied'}});
+  run(); ok(__gm.sent.length===2 && __gm.sent[1].thread===S0.thread && it(N(1)).follows===1 && !it(N(1)).check, 'the next day: a follow-up on the same email thread; an automatic reply is not an answer');
+  ok(__gm.sent[1].to.includes('empty@cma.example')&&__gm.sent[1].to.includes('second@cma.example'), 'the follow-up reaches the addresses of the line also when an automatic reply came last: '+__gm.sent[1].to);
+  run(); ok(__gm.sent.length===2, 'one follow-up a day');
+  PREADV_MAIL_HOUR=24; rec(N(1))[PAC['FOLLOW-UPS']]=fmt_(ago(30),'yyyy-MM-dd HH:mm')+' · Email'; run(); ok(__gm.sent.length===2, 'before the hour of the follow-ups none goes out'); PREADV_MAIL_HOUR=0;
+  __gm.reply(S0.thread,'Line <empty@cma.example>','Good day, LCT will be on '+dy(3,'MMM d')); run();
+  ok(it(N(1)).state==='REQUESTED' && /no time/.test(it(N(1)).check) && /LCT will be on/.test(it(N(1)).reply) && __gm.sent.length===2, 'an answer with no time: To check with its words, and the follow-ups stop: '+it(N(1)).check);
+  act(N(1),'checked'); run(); ok(__gm.sent.length===3 && !it(N(1)).check, 'Checked: the follow-ups go on');
+  __gm.reply(S0.thread,'stranger@other.example','LCT '+dy(3,'MMM d, yyyy')+' 5PM. Return to: X CY'); run(); ok(it(N(1)).state==='REQUESTED' && /not in the settings of the line/.test(it(N(1)).check), 'an LCT from another address is not saved');
+  __gm.reply(S0.thread,'other.person@cma.example','LCT '+dy(3,'MMM d, yyyy')+' 5PM\nReturn to: SAMPLE CY\nRef no: CM-7788'); r=run();
+  ok(it(N(1)).state==='LCT' && it(N(1)).lctTime==='17:00' && it(N(1)).lctDay===dy(3) && it(N(1)).ref==='CM-7788' && !it(N(1)).check && boardBookerLock(bk).n===1, 'the clear answer: LCT, place and reference saved, and the booker is asked for the booking → '+r);
+  __gm.reply(S0.thread,'empty@cma.example','LCT extended '+dy(6,'MMM d, yyyy')+' 5PM'); run(); ok(it(N(1)).lctDay===dy(3) && /another LCT/.test(it(N(1)).check), 'a later email with another LCT changes nothing by itself: '+it(N(1)).check);
+  // by hand, and an answer as a new email
+  throws(()=>mail({do:'send',no:N(3)},pre), /not asked by email/, 'a line with a website is not emailed'); throws(()=>mail({do:'send',no:N(2)},pre), /not at the step/, 'photos first');
+  r=mail({do:'send',no:N(4)},pre); ok(__gm.sent.length===4 && __gm.sent[3].to==='ops@zz.example' && it(N(4)).reqBy==='Pre Mia', 'Email the request, by hand: '+r.message);
+  __gm.fresh('ops@zz.example','Pre-advice '+N(4),'LCT: '+dy(5)+' 23:59\nDepot: ZZ CY'); run(); ok(it(N(4)).state==='LCT' && it(N(4)).returnTo==='ZZ CY', 'an answer that came as a new email is found by the container number');
+  // failures
+  __gm.fail='Service invoked too many times'; throws(()=>mail({do:'send',no:N(5)},pre), /too many times/, 'an email that fails says so'); __gm.fail='';
+  ok(it(N(5)).state==='READY' && /was not sent/.test(it(N(5)).check), 'and the container stays at its step, to check'); act(N(5),'checked'); mail({do:'send',no:N(5)},pre);
+  act(N(5),'undo'); ok(it(N(5)).state==='READY' && /taken back/.test(it(N(5)).wait) && !/requested/.test(run()), 'Undo after the email: it is not sent again by itself');
+  const q=__mailQuota; __mailQuota=0; throws(()=>mail({do:'send',no:N(5)},pre), /email limit/, 'no quota left: nothing is sent'); __mailQuota=q; ok(it(N(5)).state==='READY','and nothing is marked as sent');
+  mail({do:'send',no:N(5)},pre); rec(N(5))[PAC['REQUESTED AT']]=ago(400); rec(N(5))[PAC['FOLLOW-UPS']]=Array(14).fill(fmt_(ago(40),'yyyy-MM-dd HH:mm')+' · Email').join('\n'); let n0=__gm.sent.length; run(); ok(__gm.sent.length===n0 && /Call the line/.test(it(N(5)).check), 'after 14 follow-ups they stop and a person is asked to call');
+  // Cowork
+  ok(it(N(3)).state==='READY' && it(N(3)).rule==='SITC', 'a website line stays for Cowork'); act(N(3),'request',{ref:'WEB-1'}); throws(()=>act(N(3),'check',{note:''}), /what the problem is/, 'To check needs its words'); act(N(3),'check',{note:'The website asks for a log-in'}); ok(it(N(3)).check==='The website asks for a log-in','Cowork leaves a problem to a person');
+  act(N(3),'follow'); ok(!it(N(3)).check && !__gm.sent.some(x=>x.body.includes(N(3))), 'a follow-up clears it; no email goes for a website line');
+  mail({do:'set',mode:'OFF'}); n0=__gm.sent.length; run(); ok(__gm.sent.length===n0 && padvMail_().mode==='OFF', 'off again: nothing leaves');
+  PREADV_MAIL_HOUR=keepH; UT.rows=keepU; Object.keys(keep).forEach(k=>tab(k).rows=keep[k]); if(tab('PRE-ADVICE')) tab('PRE-ADVICE').rows=[PADV_HEADERS.slice()]; if(tab('PREADVICE LINES')) tab('PREADVICE LINES').rows=keepL||[PADV_LINE_HEADERS.slice()];
+  if(keepProbs) tab(PROBLEM_SHEET).rows=keepProbs; ['PREADV_MAIL_SET','PREADV_MAIL_RAN','PREADV_MAIL_SAID'].forEach(k=>delete __props[k]); delete __cache[OFFICE_ROLES_KEY]; propsStale_(); __mailQuota=100;
+}
+ok(verNo_(102)==='1.0.2' && verNo_(97)==='0.9.7' && verNo_(100)==='1.0.0', 'a version is shown as 1.0.2, the number in the sheet stays 102');
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

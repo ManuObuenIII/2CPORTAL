@@ -2782,8 +2782,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForSelector('#appView:not([hidden])');
     await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo');
     await d.waitForFunction(()=>app.notifs && app.st && !document.querySelector('#sheetRoot .sheet'));
-    const BN = await d.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
-    ok(await d.isVisible('#verBtn') && (await d.textContent('#verBtn')).trim()==='v'+BN, 'the top of the app shows the version: ' + (await d.textContent('#verBtn')).trim());
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, BN = await d.evaluate(()=>APP_BUILD);      // 64, or the newer version these files are
+    ok(await d.isVisible('#verBtn') && (await d.textContent('#verBtn')).trim()==='v'+V(BN), 'the top of the app shows the version: ' + (await d.textContent('#verBtn')).trim());
     // on a small phone (360 px) the number fits beside "Driver Portal" and covers no button of the top bar
     const lay = await d.evaluate(()=>{ const v=document.getElementById('verBtn').getBoundingClientRect(), row=document.getElementById('verBtn').closest('.brand');
       const others=[...row.querySelectorAll('button, a')].filter(x=>x.id!=='verBtn' && x.offsetParent).map(x=>x.getBoundingClientRect());
@@ -2794,9 +2794,9 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.click('#verBtn'); await d.waitForSelector('#vnList .vn-ver');
     const vh = await d.$$eval('#vnList .vn-ver .vn-h', xs=>xs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
     const all = (await d.textContent('#vnList')).replace(/\s+/g,' ');
-    ok(new RegExp('^What changed · Version '+BN).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+BN+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 63 · Dec 12, 2026')>0,
+    ok(new RegExp('^What changed · Version '+V(BN)).test((await d.textContent('#sheetRoot h2')).trim()) && new RegExp('^Version '+V(BN)+' ?ito ang version mo · ').test(vh[0]) && vh.indexOf('Version 0.6.3 · Dec 12, 2026')>0,
        'a tap opens what each version added, the newest first and marked: ' + vh.slice(0,3).join(' / '));
-    ok(/Hiwalay na ang chat/.test(all) && /Mukha nang payslip ang Aking Sahod/.test(all) && !vh.some(x=>/^Version 58\b/.test(x)) && !/2C calculator/.test(all),
+    ok(/Hiwalay na ang chat/.test(all) && /Mukha nang payslip ang Aking Sahod/.test(all) && !vh.some(x=>/^Version 0\.5\.8\b/.test(x)) && !/2C calculator/.test(all),
        'only what a driver sees, in Tagalog: a version with nothing for the driver (58) is not listed (' + vh.length + ' versions)');
     await d.screenshot({path:'shots/123-version-notes.png'});
     await d.click('#vnClose'); await d.waitForTimeout(200);
@@ -3056,13 +3056,13 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForSelector('#porList .item'); ok(/Proof of Return · /.test(await dt('#porList .item')), 'the hand-over is listed with its name');
     // ---- a new version on the server while the app is open: "Ina-update ang system…", then "Updated na ang system"
     await d.click('.tabs button[data-go="status"]'); await d.waitForTimeout(200);
-    const PB = await d.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
+    const V = n => Math.floor(n/100)+"."+Math.floor(n/10)%10+"."+n%10, PB = await d.evaluate(()=>PAGE_BUILD), PN = PB + 1;      // update 75: relative to the version of these files
     await d.evaluate((n)=>{ APP_BUILD=n; return loadInbox(); }, PN); await d.waitForSelector('#updBg');
-    ok(/Ina-update ang system/.test(await dt('#updBg')) && (await dt('#updBg')).includes('Version '+PB+' → '+PN) && (await d.$$('#updSteps li')).length===5, 'the server answers with version '+PN+': the app says it is updating, with its five steps');
+    ok(/Ina-update ang system/.test(await dt('#updBg')) && (await dt('#updBg')).includes('Version '+V(PB)+' → '+V(PN)) && (await d.$$('#updSteps li')).length===5, 'the server answers with version '+V(PN)+': the app says it is updating, with its five steps');
     await d.waitForSelector('#updSteps li[data-s="2"].run, #updSteps li[data-s="2"].ok'); await d.screenshot({ path:'shots/131-updating-the-system.png' });
     await d.waitForSelector('#updGo', {timeout:15000});
     const US = await d.$$eval('#updSteps li', ls=>ls.map(l=>l.className+': '+l.textContent.replace(/\s+/g,' ').trim()));
-    ok(US[0]==='ok: Hinahanap ang pinakabagong version · version '+PN && /^ok: Itinatabi ang mga hindi pa naipapadala/.test(US[1]) && /^ok: Binubura ang lumang kopya/.test(US[2]) && /^ok: Dina-download/.test(US[3]) && /^run: Ini-restart ang app/.test(US[4]) &&
+    ok(US[0]==='ok: Hinahanap ang pinakabagong version · version '+V(PN) && /^ok: Itinatabi ang mga hindi pa naipapadala/.test(US[1]) && /^ok: Binubura ang lumang kopya/.test(US[2]) && /^ok: Dina-download/.test(US[3]) && /^run: Ini-restart ang app/.test(US[4]) &&
        (await d.getAttribute('#updGo','href'))==='https://script.google.com/macros/s/TEST/exec' && (await d.getAttribute('#updGo','target'))==='_top', 'each step is ticked; the last one needs a tap: "I-restart ang app" opens the link of the app: ' + US.join(' | '));
     ok(await d.evaluate((n)=>JSON.parse(localStorage.getItem('2c_upd')).to===n && !localStorage.getItem('2c_init'), PN), 'the phone remembers what it updates to; the old copy of the lists is gone');
     await d.screenshot({ path:'shots/132-update-restart.png' });
@@ -3070,15 +3070,15 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await d.waitForFunction(()=>{ const l=document.querySelector('#updNew li'); return l && !/Kinukuha/.test(l.textContent); }).catch(async e=>{ throw new Error('no list: ' + (await d.evaluate(()=>{ const b=document.getElementById('updBg'); return b ? b.textContent : 'NO updBg; 2c_upd=' + localStorage.getItem('2c_upd') + ' token=' + !!app.token; }))); });
     const CV = await d.evaluate((pb)=>{ const c = APP_CHANGES.find(x=>x.v===pb) || {}; return { date:c.date||'', n:(c.d||[]).length, first:((c.d||[])[0]||'').slice(0,30) }; }, PB);
     const UD = await dt('#updBg'), nNew = (await d.$$('#updNew li:not(.muted)')).length;
-    ok(/Updated na ang system/.test(UD) && UD.includes('Version '+PB+' ka na ngayon ('+CV.date+')') && UD.includes('Bago sa version '+PB) && /Gamitin ang system/.test(UD) &&
+    ok(/Updated na ang system/.test(UD) && UD.includes('Version '+V(PB)+' ka na ngayon ('+CV.date+')') && UD.includes('Bago sa version '+V(PB)) && /Gamitin ang system/.test(UD) &&
        (CV.n ? nNew===CV.n && UD.includes(CV.first) : nNew===1 && /Walang bago sa app ng driver sa version na ito/.test(UD)),
        'the new version opens with "Updated na ang system", the version and its date, and what is new (' + nNew + ' lines)');
     await d.screenshot({ path:'shots/133-system-updated.png' });
     await d.click('#updUse'); ok(!(await d.$('#updBg')) && await d.evaluate(()=>!localStorage.getItem('2c_upd')), '"Gamitin ang system" closes it; it is shown once');
     await d.evaluate(()=>openVersionNotes()); await d.waitForSelector('#vnList .vn-ver');      // (what the version at the top opens)
-    ok((await dt('#vnState')).includes('Up to date: version '+PB+' ang page at ang server') && /ito ang version mo/.test(await dt('#vnList .vn-ver')), 'the version at the top: page and server are both '+PB);
+    ok((await dt('#vnState')).includes('Up to date: version '+V(PB)+' ang page at ang server') && /ito ang version mo/.test(await dt('#vnList .vn-ver')), 'the version at the top: page and server are both '+V(PB));
     await d.evaluate((n)=>{ closeSheet(); app.init.build=n; openVersionNotes(); }, PN); await d.waitForSelector('#vnUpd');
-    ok((await dt('#vnState')).includes('May bagong version: '+PN), 'when the server is newer it says so, with "I-update ngayon"');
+    ok((await dt('#vnState')).includes('May bagong version: '+V(PN)), 'when the server is newer it says so, with "I-update ngayon"');
     await d.evaluate((pb)=>{ app.init.build=pb; closeSheet(); }, PB);
     ok(derrs.length===0, 'no page error: ' + derrs.join(' | '));
     await c32.close(); }

@@ -1580,7 +1580,7 @@ function gpsGot(p) {
   try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
   try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
   try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
-  try { truckRouteCheck(); } catch (e) {}      // update 103: on the truck route of the calculator?
+  try { truckRouteCheck(); } catch (e) {}      // update 104: on the truck route of the calculator?
 }
 function gpsBad(e) {
   GPS.err = { code: e && e.code || 0, msg: String(e && e.message || "").slice(0, 200) };
@@ -1875,7 +1875,7 @@ function renderHeader() {
   $("guideBtn").hidden = !g; if (g) $("guideBtn").href = g;
   if ($("staleLine")) $("staleLine").hidden = !(app.init && app.init.stale);
   var vb = $("verBtn"), bn = app.init && app.init.build;      // the version at the top (December 12): a tap shows what each version added
-  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
+  if (vb) { vb.hidden = !(bn && app.init.verNotes); vb.textContent = "v" + verNo(PAGE_BUILD); }      // update 74: the version of this page
   shortSetup(app.init && app.init.short);
   radioSetup();      // update 102
   banners();
@@ -4633,10 +4633,10 @@ function idSheet(p) {
 var verNotes = null;
 async function openVersionNotes() {
   var bn = PAGE_BUILD, sb = Number(app.init && app.init.build) || 0;      // update 74: this page, and the server
-  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: version ' + PAGE_BUILD + ' ang page at ang server.</div>'
-    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ May bagong version: ' + sb + ' (ang page na ito ay ' + PAGE_BUILD + ').' + (app.init.updPop === false ? '' : '<button class="btn small" id="vnUpd" type="button">🔄 I-update ngayon</button>') + '</div>'
-    : '<div class="upd-old" id="vnState">⚠ Mas luma ang server (version ' + sb + ') kaysa sa page (version ' + PAGE_BUILD + '). Sabihan ang dispatcher.</div>';
-  var el = openSheet('<h2>What changed · Version ' + esc(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' + line +
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: version ' + verNo(PAGE_BUILD) + ' ang page at ang server.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ May bagong version: ' + verNo(sb) + ' (ang page na ito ay ' + verNo(PAGE_BUILD) + ').' + (app.init.updPop === false ? '' : '<button class="btn small" id="vnUpd" type="button">🔄 I-update ngayon</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ Mas luma ang server (version ' + verNo(sb) + ') kaysa sa page (version ' + verNo(PAGE_BUILD) + '). Sabihan ang dispatcher.</div>';
+  var el = openSheet('<h2>What changed · Version ' + verNo(bn) + '</h2><p class="sub">Ang mga bago sa bawat version ng app, pinakabago sa itaas.</p>' + line +
     '<div id="vnList" style="margin:10px 0 12px"><p class="muted">Kinukuha…</p></div><button class="btn ghost" id="vnClose">Isara</button>');
   el.querySelector("#vnClose").onclick = closeSheet;
   if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeSheet(); updRun(sb); };
@@ -4645,7 +4645,7 @@ async function openVersionNotes() {
     verNotes = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Wala pang nakasulat na bago.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + verNo(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">ito ang version mo</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -4656,7 +4656,10 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Ina-update ang system…" with its steps, the app opens again, then "Updated na ang system" with what is new. ---- */
-var PAGE_BUILD = 103;         // the version of this page (APP_BUILD in Code.gs is the server's)
+// How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
+// page and the server compare, and what the sheet keeps in APP VERSION.
+function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
+var PAGE_BUILD = 104;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4684,13 +4687,13 @@ async function updRun(sb) {
   } catch (e) {}
   var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Ina-update ang system…</h2>' +
-    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    '<div class="upd-sub">Version ' + verNo(PAGE_BUILD) + ' → ' + verNo(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
     UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
     '<p class="upd-note" id="updNote">Huwag isara ang app. Ilang segundo lang ito.</p><div id="updAct"></div></div>';
   document.body.appendChild(bg);
   var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
   var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
-  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(0, "run"); await nap(700); step(0, "ok", "version " + verNo(sb));
   step(1, "run");
   var left = outbox().length;
   if (left && navigator.onLine) { try { await Promise.race([flush(), nap(8000)]); } catch (e) {} left = outbox().length; }      // what waits to be sent is sent first, or kept on the phone
@@ -4719,8 +4722,8 @@ function updDone() {
   localStorage.removeItem("2c_upd"); localStorage.removeItem("2c_upd_try");
   var bg = document.createElement("div"); bg.className = "sheet-bg upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="sheet upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>Updated na ang system</h2>' +
-    '<p class="upd-sub" id="updOn">Version ' + PAGE_BUILD + ' ka na ngayon</p></div>' +
-    '<div class="upd-new"><b>Bago sa version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Kinukuha…</li></ul></div>' +
+    '<p class="upd-sub" id="updOn">Version ' + verNo(PAGE_BUILD) + ' ka na ngayon</p></div>' +
+    '<div class="upd-new"><b>Bago sa version ' + verNo(PAGE_BUILD) + '</b><ul id="updNew"><li class="muted">Kinukuha…</li></ul></div>' +
     '<button class="btn upd-use" id="updUse">✅ Gamitin ang system</button></div>';
   document.body.appendChild(bg);
   $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
@@ -4728,7 +4731,7 @@ function updDone() {
     verNotes = r;
     var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
     if (!box) return;
-    if (c && c.date && $("updOn")) $("updOn").textContent = "Version " + PAGE_BUILD + " ka na ngayon (" + c.date + ")";
+    if (c && c.date && $("updOn")) $("updOn").textContent = "Version " + verNo(PAGE_BUILD) + " ka na ngayon (" + c.date + ")";
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Mga pagbabago sa opisina ang version na ito.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Pindutin ang version sa itaas para makita ang mga bago.</li>'; });
 }
@@ -5041,7 +5044,7 @@ function navNearest(r, here) {
   return best;
 }
 function navRoute(N, from) {
-  if (trtOn() && !N.trAsked && navigator.onLine) {      // update 103: the truck route of the calculator, when the server has one
+  if (trtOn() && !N.trAsked && navigator.onLine) {      // update 104: the truck route of the calculator, when the server has one
     N.trAsked = true;
     var use = TRT.route && placeKey(TRT.route.to || "") === placeKey(N.m.name) ? Promise.resolve(TRT.route) : trtGet(N.m.name, "");
     use.then(function(r) { if (r) navUseTruck(N, r); }).catch(function() {});
@@ -5102,7 +5105,7 @@ function navHud(N, here, off) {
   $("navEta").textContent = navKm(left) + " · darating mga " + eta;
 }
 
-/* ---- Update 103: the truck route of the 2C calculator, off-route and banned-road checks (dispatch gets a pop-up) ---- */
+/* ---- Update 104: the truck route of the 2C calculator, off-route and banned-road checks (dispatch gets a pop-up) ---- */
 var TRT = { key: "", route: null, asked: false, offSince: 0, offSent: false, offMax: 0, roadAt: 0, roadHit: "", roadSent: {}, winSaid: {} };
 function trtOn() { var t = (app.init || {}).truckRoute; return !!(t && t.on); }
 // The leg the truck is on now: where it goes, and where it comes from (the place before, else where the phone is)

@@ -176,6 +176,18 @@
     createHtmlOutput:(h)=>page({ getContent:()=>h, getAs:(t)=>g.Utilities.newBlob(h,"text/html","page.html").getAs(t) }) };
   // update 84: ContentService for doPost and the raw app page
   g.ContentService={ MimeType:{ TEXT:"TEXT", JSON:"JSON" }, createTextOutput:(t)=>{ const o={ t:String(t), mime:"TEXT", setMimeType(m){ o.mime=m; return o; }, getContent(){ return o.t; }, getMimeType(){ return o.mime; } }; return o; } };
+  // Gmail (update 103): threads in memory. __gm.reply(thread id, from, body, o) is an answer of a line; __gm.fresh(...) one that came as a new email.
+  { let gn=0; const G=g.__gm={ get me(){ return String(g.__owner).toLowerCase(); }, threads:[], sent:[], fail:'' };
+    const adr=x=>(String(x).toLowerCase().match(/[^\s<>,]+@[^\s<>,]+/g)||[]);
+    const msg=(th,o)=>{ const m={ getId:()=>o.id, getThread:()=>th, getFrom:()=>o.from, getTo:()=>o.to||'', getSubject:()=>o.subject, getPlainBody:()=>o.body, getDate:()=>o.date, isDraft:()=>!!o.draft,
+        getHeader:n=>(o.headers||{})[n]||'', getAttachments:()=>o.att||[],
+        replyAll:(body,x)=>{ if(G.fail) throw new Error(G.fail); const to=adr(o.from).concat(adr(o.to)).filter((e,i,l)=>e!==G.me&&l.indexOf(e)===i).join(','); const r=msg(th,{ id:'m'+(++gn), from:G.me, to, subject:'Re: '+o.subject, body, date:new Date() }); th.ms.push(r); G.sent.push({ to, subject:'Re: '+o.subject, body, thread:th.id, opt:x }); g.__mailQuota--; return r; } }; return m; };
+    const thread=()=>{ const th={ id:'t'+(++gn), ms:[], getId:()=>th.id, getMessages:()=>th.ms.slice() }; G.threads.push(th); return th; };
+    G.reply=(tid,from,body,o)=>{ const th=G.threads.find(t=>t.id===tid); th.ms.push(msg(th,Object.assign({ id:'m'+(++gn), from, to:G.me, subject:'Re: '+th.ms[0].getSubject(), body, date:new Date() },o||{}))); };
+    G.fresh=(from,subject,body)=>{ const th=thread(); th.ms.push(msg(th,{ id:'m'+(++gn), from, to:G.me, subject, body, date:new Date() })); };
+    g.GmailApp={ getAliases:()=>{ if(G.denied) throw new Error('no permission'); return []; }, getThreadById:id=>G.threads.find(t=>t.id===id)||null,
+      search:q=>{ G.q=q; const f=adr((q.match(/from:\(([^)]*)\)/)||['',''])[1].replace(/ OR /g,',')); return G.threads.filter(t=>t.ms.some(m=>adr(m.getFrom()).some(e=>f.includes(e)))); },
+      createDraft:(to,subject,body,opt)=>({ send:()=>{ if(G.fail) throw new Error(G.fail); const th=thread(), m=msg(th,{ id:'m'+(++gn), from:G.me, to:to+(opt&&opt.cc?','+opt.cc:''), subject, body, date:new Date() }); th.ms.push(m); G.sent.push({ to, subject, body, thread:th.id, opt }); g.__mailQuota--; return m; } }) }; }
   g.__mail=[]; g.__mailQuota=100; g.MailApp={ sendEmail:(to,subj,body)=>{ g.__mail.push({to,subj,body}); g.__mailQuota--; }, getRemainingDailyQuota:()=>g.__mailQuota };
   g.Logger={ log(){} };
   g.__triggers=[]; g.__appUrl="https://script.google.com/macros/s/TEST/exec"; g.ScriptApp={ getOAuthToken:()=>"test-token", WeekDay:{SUNDAY:'SUNDAY'}, getService:()=>({getUrl:()=>g.__appUrl}), getProjectTriggers:()=>g.__triggers.map((n,i)=>({getHandlerFunction:()=>n, getUniqueId:()=>"trg-"+(7001+i)+"-"+n, getTriggerSourceId:()=>null}))

@@ -476,6 +476,8 @@
     #pvFind { width:240px; max-width:100%; } .pv-seg { flex-wrap:wrap; border-radius:14px; margin:4px 0 12px; } #pvList { display:grid; gap:10px; }
     .pv-item { border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; } .pv-item.red { border-color:#fca5a5; background:#fff7f7; }
     .pv-head { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; } .pv-no { font-size:15.5px; letter-spacing:.3px; margin-right:4px; } .pv-meta { font-size:12.5px; margin-top:3px; overflow-wrap:anywhere; }
+    .pv-check { margin:8px 0; padding:8px 10px; border-radius:8px; background:#fef2f2; color:#7f1d1d; line-height:1.45; overflow-wrap:anywhere; } .pv-check blockquote { margin:6px 0 0; padding-left:10px; border-left:3px solid #fca5a5; }
+    .pv-ph { display:grid; gap:6px; margin:10px 0; } .pv-ph > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .pv-next { margin:8px 0; line-height:1.45; overflow-wrap:anywhere; } .pv-late { color:#b91c1c; } .pv-btns { display:flex; flex-wrap:wrap; gap:8px; } .pv-btns .btn { margin:0; } .pv-btns a.btn { text-decoration:none; }
     #pvLines td .muted, #pvLines td a { display:block; font-size:12px; overflow-wrap:anywhere; } #pvLines .pv-how { min-width:200px; } #pvLines tr.pv-offl td { opacity:.6; } #pvLines .pill { margin:3px 0 0 6px; }
     @media (max-width:600px) { #pvCard .cs-top h3, #pvCard #pvFind { flex:1 1 100%; width:100%; } }
@@ -1053,7 +1055,7 @@
     #leavePops { position:fixed; z-index:9000; top:14px; left:50%; transform:translateX(-50%); width:min(560px, calc(100vw - 24px)); display:flex; flex-direction:column; gap:10px; pointer-events:none; }
     .leave-pop { pointer-events:auto; display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:16px; padding:14px 16px; box-shadow:0 14px 40px rgba(15,23,42,.28); border-left:6px solid #16a34a; animation:lpIn .3s ease-out; }
     .leave-pop.warn { border-left-color:#d97706; background:#fffbeb; }
-    .leave-pop.bad { border-left-color:#dc2626; background:#fef2f2; }      /* update 103: a road trucks may not use */
+    .leave-pop.bad { border-left-color:#dc2626; background:#fef2f2; }      /* update 104: a road trucks may not use */
     .leave-pop .lp-ic { font-size:26px; line-height:1; }
     .leave-pop b { display:block; font-size:15px; } .leave-pop span { display:block; margin-top:2px; font-size:14px; overflow-wrap:anywhere; } .leave-pop small { display:block; margin-top:4px; color:#64748b; font-size:12px; }
     .leave-pop .lp-btns { display:flex; flex-direction:column; gap:6px; flex:none; }
@@ -2012,6 +2014,9 @@
         <div class="seg pv-seg" id="pvSeg"></div>
         <div id="pvList"></div>
       </div>
+      <div class="card" id="pvMailCard" hidden><div class="row cs-top"><h3 class="grow">Automatic emails <span id="pvMailPill"></span></h3><button class="btn sm plain" id="pvMailRun" hidden>Check now</button><button class="btn sm" id="pvMailSet" hidden>Settings</button></div>
+        <p class="sub" id="pvMailText"></p>
+      </div>
       <div class="card" id="pvLineCard"><div class="row cs-top"><h3 class="grow">Shipping lines <span class="muted" id="pvLineCount"></span></h3><button class="btn sm plain" id="pvLineAdd" hidden>+ Add a line</button></div>
         <p class="sub">How each line is pre-advised. A line that needs photos waits for them, also when it takes the request at gate out. Do not type a password here.</p>
         <div class="scroll" id="pvLines"></div>
@@ -2572,10 +2577,10 @@ $("logoutBtn").onclick = function() {
 var VN = null;
 async function openVersionNotes() {
   var bn = PAGE_BUILD, sb = Number(B.data && B.data.build) || 0;      // update 74: this page, and the server
-  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: page and server are both version ' + PAGE_BUILD + '.</div>'
-    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ A new version is out: ' + sb + ' (this page is ' + PAGE_BUILD + ').' + (B.data.updPop === false ? '' : '<button class="btn sm" id="vnUpd" type="button">🔄 Update now</button>') + '</div>'
-    : '<div class="upd-old" id="vnState">⚠ The server (version ' + sb + ') is older than this page (version ' + PAGE_BUILD + ').</div>';
-  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 What changed · Version ' + esc(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
+  var line = !sb ? '' : sb === PAGE_BUILD ? '<div class="upd-ok" id="vnState">✅ Up to date: page and server are both version ' + verNo(PAGE_BUILD) + '.</div>'
+    : sb > PAGE_BUILD ? '<div class="upd-old" id="vnState">⬆ A new version is out: ' + verNo(sb) + ' (this page is ' + verNo(PAGE_BUILD) + ').' + (B.data.updPop === false ? '' : '<button class="btn sm" id="vnUpd" type="button">🔄 Update now</button>') + '</div>'
+    : '<div class="upd-old" id="vnState">⚠ The server (version ' + verNo(sb) + ') is older than this page (version ' + verNo(PAGE_BUILD) + ').</div>';
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🆕 What changed · Version ' + verNo(bn) + '</b><div class="muted">What each version added, newest first</div></div><button class="btn sm plain" id="vnClose">Close</button></div>' +
     line + '<div id="vnList" style="margin-top:10px"><p class="muted">Loading…</p></div>');
   el.querySelector("#vnClose").onclick = closeModal;
   if (el.querySelector("#vnUpd")) el.querySelector("#vnUpd").onclick = function() { closeModal(); updRun(sb); };
@@ -2584,7 +2589,7 @@ async function openVersionNotes() {
     VN = r;
     var box = el.querySelector("#vnList"); if (!box) return;
     box.innerHTML = !(r.list || []).length ? '<p class="muted">Nothing is written down yet.</p>' : r.list.map(function(c) {
-      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + esc(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">This version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
+      return '<div class="vn-ver"><div class="vn-h"><b>Version ' + verNo(c.v) + '</b>' + (Number(c.v) === PAGE_BUILD ? '<span class="vn-now">This version</span>' : '') + (c.date ? ' <small>· ' + esc(c.date) + '</small>' : '') + '</div>' +
         '<ul class="vn-items">' + c.items.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></div>';
     }).join("");
   } catch (e) {
@@ -2595,7 +2600,10 @@ $("verBtn").onclick = openVersionNotes;
 
 /* ---- update 74 (MANU: "when new version is uploaded, pop-up update version just like in JMTI ERP"): the server runs a newer version than this
    page → "Updating the system…" with its steps, the board opens again, then "The system is updated" with what is new. ---- */
-var PAGE_BUILD = 103;         // the version of this page (APP_BUILD in Code.gs is the server's)
+// How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
+// page and the server compare, and what the sheet keeps in APP VERSION.
+function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
+var PAGE_BUILD = 104;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2620,13 +2628,13 @@ async function updRun(sb) {
   } catch (e) {}
   var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true" aria-live="polite"><div class="upd-top"><div class="upd-spin" id="updSpin"></div><div><h2 id="updH">Updating the system…</h2>' +
-    '<div class="upd-sub">Version ' + PAGE_BUILD + ' → ' + esc(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
+    '<div class="upd-sub">Version ' + verNo(PAGE_BUILD) + ' → ' + verNo(sb) + '</div></div></div><ol class="upd-steps" id="updSteps">' +
     UPD_STEPS.map(function(x, i) { return '<li data-s="' + i + '"><i></i><span>' + esc(x) + '</span></li>'; }).join("") + '</ol>' +
     '<p class="upd-note" id="updNote">Please wait, this takes a few seconds.</p><div id="updAct"></div></div>';
   document.body.appendChild(bg);
   var step = function(i, st, extra) { var li = bg.querySelector('[data-s="' + i + '"]'); if (!li) return; li.className = st; if (extra) li.querySelector("span").innerHTML = esc(UPD_STEPS[i]) + ' <small>· ' + esc(extra) + '</small>'; };
   var nap = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
-  step(0, "run"); await nap(700); step(0, "ok", "version " + sb);
+  step(0, "run"); await nap(700); step(0, "ok", "version " + verNo(sb));
   step(1, "run"); await nap(600); step(1, "ok", "everything is saved in the spreadsheet");
   step(2, "run");
   try { if (window.caches && caches.keys) { var ks = await caches.keys(); await Promise.all(ks.map(function(k) { return caches.delete(k); })); } } catch (e) {}
@@ -2652,8 +2660,8 @@ function updDone() {
   localStorage.removeItem("2c_bupd"); localStorage.removeItem("2c_bupd_try");
   var bg = document.createElement("div"); bg.className = "upd-bg"; bg.id = "updBg";
   bg.innerHTML = '<div class="upd-box" role="dialog" aria-modal="true"><div class="upd-done">✓</div><div class="upd-ttl"><h2>The system is updated</h2>' +
-    '<p class="upd-sub" id="updOn">You are now on version ' + PAGE_BUILD + '</p></div>' +
-    '<div class="upd-new"><b>New in version ' + PAGE_BUILD + '</b><ul id="updNew"><li class="muted">Loading…</li></ul></div>' +
+    '<p class="upd-sub" id="updOn">You are now on version ' + verNo(PAGE_BUILD) + '</p></div>' +
+    '<div class="upd-new"><b>New in version ' + verNo(PAGE_BUILD) + '</b><ul id="updNew"><li class="muted">Loading…</li></ul></div>' +
     '<button class="upd-use" id="updUse" type="button">✅ Use the system</button></div>';
   document.body.appendChild(bg);
   $("updUse").onclick = function() { var b = $("updBg"); if (b) b.parentNode.removeChild(b); };
@@ -2661,7 +2669,7 @@ function updDone() {
     VN = r;
     var c = (r.list || []).filter(function(x) { return Number(x.v) === PAGE_BUILD; })[0], box = $("updNew");
     if (!box) return;
-    if (c && c.date && $("updOn")) $("updOn").textContent = "You are now on version " + PAGE_BUILD + " (" + c.date + ")";
+    if (c && c.date && $("updOn")) $("updOn").textContent = "You are now on version " + verNo(PAGE_BUILD) + " (" + c.date + ")";
     box.innerHTML = c && c.items.length ? c.items.map(function(x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li class="muted">Nothing new on the office board in this version.</li>';
   }).catch(function() { var box = $("updNew"); if (box) box.innerHTML = '<li class="muted">Click the version beside the title to see what is new.</li>'; });
 }
@@ -2996,7 +3004,7 @@ function render() {
   fbLook();
   shortSetup(d.short); renderOldApp();
   var vb = $("verBtn");      // the version beside the title (December 12): a click shows what each version added
-  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + PAGE_BUILD; }      // update 74: the version of this page
+  if (vb) { vb.hidden = !(d.build && d.verNotes); vb.textContent = "v" + verNo(PAGE_BUILD); }      // update 74: the version of this page
   $("who").textContent = d.me + " · " + d.account + " · updated " + new Date(d.nowMs).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) +
     (d.duty && d.duty.onDuty ? " · on duty since " + d.duty.since : "");
   $("drWho").textContent = d.me + " · " + d.account;
@@ -3045,8 +3053,8 @@ function renderOldApp() {
     '<li>Under Version choose <b>New version</b>, then <b>Deploy</b>. The link stays the same.</li></ol>';
   bar.hidden = false;
   bar.innerHTML = oa.newer
-    ? '<b>⚠ This link serves an older version of the portal.</b> It is version ' + esc(oa.build) + ', and version ' + esc(oa.newer) + ' has already run on another link. A trip sent from here can go wrong.' + steps
-    : '<b>⚠ A phone still runs an older driver app.</b> <span id="oldAppN">' + esc(oa.n) + '</span> status update' + (oa.n === 1 ? '' : 's') + ' since version ' + esc(oa.build) + ' first ran came through an older version' +
+    ? '<b>⚠ This link serves an older version of the portal.</b> It is version ' + verNo(oa.build) + ', and version ' + verNo(oa.newer) + ' has already run on another link. A trip sent from here can go wrong.' + steps
+    : '<b>⚠ A phone still runs an older driver app.</b> <span id="oldAppN">' + esc(oa.n) + '</span> status update' + (oa.n === 1 ? '' : 's') + ' since version ' + verNo(oa.build) + ' first ran came through an older version' +
       (oa.last ? ', the latest on ' + esc(oa.last) : '') + '. The drivers\' link is another deployment that was not moved to the new version, so the newest rules do not reach the drivers and a trip can be saved wrong.' + steps;
 }
 
@@ -8886,7 +8894,8 @@ function paLine(x, edit) {
 }
 /* ---------- Pre-adviser (update 101, PREADV_ON) ----------
    Every container that is out of a port and not returned yet, one row each: where it stands, the next step its shipping line needs, and the buttons of
-   that step. The settings of the shipping lines are the card under the list. Nothing is sent to a line from here: Copy request gives the text. */
+   that step. The settings of the shipping lines are the card under the list. Update 103: a line that is asked by email gets its emails by itself when the
+   card Automatic emails is on; the list Websites is the work of Cowork (or a person) on the websites of the lines. */
 var PV = { data: null, busy: false, again: false, filter: "", find: "", act: false };
 var PV_STATE = { NORULE: ["No settings for its line", "bad"], NOTEMPTY: ["Not empty yet", "off"], PHOTOS: ["Waiting for photos", "warn"], READY: ["Request now", "bad"], CRO: ["Follow the CRO", "info"], REQUESTED: ["Requested", "info"],
   LCT: ["With LCT", "ok"], EXPIRED: ["LCT passed", "bad"], BOOKED: ["Return booked", "ok"], RETURNED: ["Returned", "off"], OFF: ["Taken off", "off"] };
@@ -8894,8 +8903,8 @@ var PV_HOW = { PORTAL: "Website of the line", EMAIL: "Email", MESSAGE: "Message 
 function preadvClear() {
   PV.data = null; PV.filter = ""; PV.find = "";
   ["pvTiles", "pvSeg", "pvList", "pvLines"].forEach(function(id) { $(id).innerHTML = ""; });
-  ["pvCount", "pvLead", "pvLineCount"].forEach(function(id) { $(id).textContent = ""; });
-  $("pvFind").value = ""; badge("nPreadv", 0);
+  ["pvCount", "pvLead", "pvLineCount", "pvMailText"].forEach(function(id) { $(id).textContent = ""; });
+  $("pvFind").value = ""; $("pvMailCard").hidden = true; badge("nPreadv", 0);
 }
 async function loadPreadv(quietly) {
   if (!B.token) return;
@@ -8906,9 +8915,15 @@ async function loadPreadv(quietly) {
   PV.busy = false;
   if (PV.again) { PV.again = false; await loadPreadv(true); }
 }
-function pvTodo(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
+function pvLive(x) { return x.state !== "RETURNED" && x.state !== "OFF"; }
+function pvTodo(x) { return (x.check && pvLive(x)) || (!pvAuto(x) && pvTodo0(x)); }
+// The portal does the next step of this one by itself: the email of the request, or of the follow-up
+function pvAuto(x) { var m = PV.data && PV.data.mail; return !!m && m.mode !== "OFF" && (x.wait === "NEXT" || (x.state === "REQUESTED" && x.mail === (m.mode === "TEST" ? "TEST" : "SENT") && !x.late)); }
+// The list of Cowork: to request or to follow up on the website of the line
+function pvWeb(x) { var r = pvRule(x); return !!r && r.how === "PORTAL" && !x.check && (x.state === "READY" || x.state === "EXPIRED" || (x.state === "REQUESTED" && x.due)); }
+function pvTodo0(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
 function pvIn(x, f) {
-  return f === "TODO" ? pvTodo(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
+  return f === "TODO" ? pvTodo(x) : f === "WEB" ? pvWeb(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
     f === "DONE" ? x.state === "RETURNED" || x.state === "OFF" : x.state !== "RETURNED" && x.state !== "OFF";
 }
 function pvRule(x) { return ((PV.data && PV.data.lines) || []).filter(function(r) { return r.line === x.rule; })[0] || null; }
@@ -8919,12 +8934,14 @@ function pvNext(x) {
   if (x.state === "NORULE") return x.line ? 'Set how <b>' + esc(x.line) + '</b> is pre-advised, or choose the right line.' : 'The shipping line is not known. Choose it.';
   if (x.state === "NOTEMPTY") return esc(nm) + ' takes the request once the container is empty.';
   if (x.state === "PHOTOS") return 'Wait for the photos of the empty container, then press Photos complete.' + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
+  if (x.wait === "NEXT") return 'The portal emails the request to ' + esc(PV.data.mail.mode === "TEST" ? PV.data.mail.test + " (test)" : r.to) + ' at its next check, within 30 minutes.';
+  if (x.wait) return esc(x.wait) + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
   if (x.state === "READY" || (x.state === "EXPIRED" && r)) return (x.state === "EXPIRED" ? 'The LCT passed on ' + esc(x.lct) + (x.booking ? '' : ' with no return booking') + '. Ask again. ' : '') +
     (r.how === "PORTAL" ? 'Request on the website of ' + esc(nm) + '.' : r.how === "EMAIL" ? 'Request by email' + (r.to ? ' to ' + esc(r.to) : ': type the address in its settings') + '.' : r.how === "MESSAGE" ? 'Request by message' + (r.to ? ' to ' + esc(r.to) : '') + '.' : 'Follow the CRO.') + (r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
   if (x.state === "EXPIRED") return 'The LCT passed on ' + esc(x.lct) + '. Set how the line is pre-advised.';
   if (x.state === "CRO") return 'Type the return place of the CRO.' + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
   if (x.state === "REQUESTED") return 'Requested ' + esc(x.reqAt) + (x.reqBy ? ' by ' + esc(x.reqBy) : '') + (x.ref ? ' · ref. ' + esc(x.ref) : '') + '. ' + (x.follows ? countOf(x.follows, "follow-up", "follow-ups") + ', the last ' + esc(x.lastAt) + '.' : 'No follow-up yet.') +
-    (x.late ? ' <b class="pv-late">No answer for ' + countOf(x.waitDays, "day", "days") + '.</b>' : x.due ? ' <b>Follow up today.</b>' : '');
+    (pvAuto(x) && x.due ? ' The portal emails the follow-up of today.' : '') + (x.late ? ' <b class="pv-late">No answer for ' + countOf(x.waitDays, "day", "days") + '.</b>' : x.due && !pvAuto(x) ? ' <b>Follow up today.</b>' : '');
   if (x.state === "LCT" || x.state === "BOOKED") return (x.lct ? 'Return before <b>' + esc(x.lct) + '</b>' : 'Return') + (x.returnTo ? ' at <b>' + esc(x.returnTo) + '</b>' : '') + (x.ref ? ' · ref. ' + esc(x.ref) : '') + (x.lctFrom === "REPORT" ? ' <span class="muted">(LCT of the yard report)</span>' : '') + '. ' +
     (x.booking ? 'Return booking: <b>' + esc(x.booking) + '</b>' + (x.bookBy ? ' by ' + esc(x.bookBy) : '') + '.' : x.noBook ? 'This return place needs no booking.' : 'No return booking yet.');
   if (x.state === "RETURNED") return 'Returned ' + esc(x.back) + (x.at ? ' · ' + esc(x.at) : '') + '.';
@@ -8942,11 +8959,14 @@ function pvButtons(x) {
       if (u) b.push('<a class="btn sm ghost" href="' + esc(u) + '" target="_blank" rel="noopener">Open the website ↗</a>');
       if (r && r.how !== "PORTAL") bt("copy", x.state === "REQUESTED" ? "Copy follow-up" : "Copy request", "ghost");
     }
-    if (ask) bt("request", "Requested", "");
-    if (x.state === "REQUESTED") bt("follow", "Followed up", x.due || x.late ? "" : "plain");
+    if (ask && r.how === "EMAIL" && PV.data.mail && PV.data.mail.mode !== "OFF" && x.wait !== "NEXT") bt("mail", "Email the request", "");
+    if (ask) bt("request", r.how === "EMAIL" && PV.data.mail && PV.data.mail.mode !== "OFF" ? "Asked by hand" : "Requested", r.how === "EMAIL" && PV.data.mail && PV.data.mail.mode !== "OFF" ? "plain" : "");
+    if (x.state === "REQUESTED") bt("follow", "Followed up", (x.due || x.late) && !pvAuto(x) ? "" : "plain");
     if (["NORULE", "NOTEMPTY"].indexOf(x.state) < 0) bt("lct", x.state === "CRO" ? "Type the return place" : x.state === "LCT" || x.state === "BOOKED" ? "Change the LCT" : "Type the LCT", x.state === "REQUESTED" || x.state === "CRO" ? "" : "plain");
   }
   if (c.book && (x.state === "LCT" || x.state === "BOOKED") && !x.noBook) bt("book", x.booking ? "Change the booking" : "Book the return", x.booking ? "plain" : "");
+  if (c.act && x.state !== "NOTEMPTY" && x.state !== "CRO" && x.state !== "NORULE" && r && (r.photo || (x.photos || []).length)) bt("photo", "Photos" + ((x.photos || []).length ? " (" + x.photos.length + ")" : ""), x.state === "PHOTOS" || (x.wait && x.wait !== "NEXT" && !(x.photos || []).length) ? "" : "plain");
+  if (c.act) { if (x.check) bt("checked", "Checked", ""); else if (x.state === "READY" || x.state === "REQUESTED" || x.state === "EXPIRED") bt("check", "To check", "plain"); }
   if (c.act) { if (x.undo) bt("undo", "Undo", "plain"); bt("off", "Take off", "plain"); }
   return b.join("");
 }
@@ -8958,9 +8978,10 @@ function renderPreadv() {
   badge("nPreadv", d.can.act ? todo : un); menuCount();
   $("pvTiles").innerHTML = [[todo, "To do now", todo > 0], [n("PHOTOS"), "Waiting for photos"], [n("ASKED"), "Waiting for the line"], [un, "With an LCT, not booked", un > 0], [d.items.filter(function(x) { return x.state === "BOOKED"; }).length, "Return booked"]]
     .map(function(t) { return '<div class="tile' + (t[2] ? ' alert' : '') + '"><b>' + t[0] + '</b>' + t[1] + '</div>'; }).join("");
-  $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]]
+  $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]]
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
-  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. The portal does not send the request: make it with the line, then mark it here." +
+  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
+      d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
     (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
   $("pvAdd").hidden = !d.can.act;
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
@@ -8969,12 +8990,13 @@ function renderPreadv() {
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
     var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
-    return '<div class="pv-item' + (x.late || x.state === "EXPIRED" ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
-        (x.due && !x.late ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
+    return '<div class="pv-item' + (x.late || x.state === "EXPIRED" || (x.check && pvLive(x)) ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (x.check && pvLive(x) ? '<span class="pill bad">TO CHECK</span>' : '') + (x.mail === "TEST" ? '<span class="pill warn">TEST EMAIL</span>' : '') + (x.due && !x.late && !pvAuto(x) ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
       '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="muted pv-meta">' + esc([x.out ? "Out of the port " + x.out : x.typed ? "Typed by hand" : "", x.empty ? "Empty " + x.empty : x.state === "RETURNED" ? "" : "Not empty yet", x.empty && x.at ? "at " + x.at : "", x.photosAt ? "Photos " + x.photosAt : ""].filter(Boolean).join(" · ")) + '</div>' +
-      '<div class="pv-next">' + pvNext(x) + '</div><div class="pv-btns">' + pvButtons(x) + '</div></div>';
+      '<div class="pv-next">' + pvNext(x) + '</div>' + (x.check && pvLive(x) ? '<div class="pv-check"><b>To check:</b> ' + esc(x.check) + (x.checkAt ? ' <span class="muted">' + esc(x.checkAt) + '</span>' : '') + (x.reply ? '<blockquote>' + esc(x.reply) + '</blockquote>' : '') + '</div>' : '') + '<div class="pv-btns">' + pvButtons(x) + '</div></div>';
   }).join("") : '<div class="empty">' + (q ? "No container matches the search." : PV.filter === "TODO" ? "Nothing to do now." : "Nothing here.") + '</div>';
+  pvMailCard();
   $("pvLineCount").textContent = "· " + d.lines.length; $("pvLineAdd").hidden = !d.can.line;
   $("pvLines").innerHTML = '<table><tr><th>Line</th><th>At gate out</th><th>Photos</th><th>How it is requested</th><th></th></tr>' + d.lines.map(function(r, i) {
     var u = r.how === "PORTAL" ? pvUrl(r.to) : "", miss = !r.to && (r.how === "PORTAL" || r.how === "EMAIL");
@@ -8999,6 +9021,9 @@ $("pvList").onclick = function(e) {
   if (act === "book") { pvBookForm(x); return; }
   if (act === "line") { pvPickLine(x); return; }
   if (act === "rule") { pvLineForm(null, x.line); return; }
+  if (act === "photo") { pvPhotoForm(x); return; }
+  if (act === "check") { pvCheckForm(x); return; }
+  if (act === "mail") { if (pressTwice(b, "Press again: email it to " + (PV.data.mail.mode === "TEST" ? "the test address" : x.rule))) pvSend("boardPreadvMail", { do: "send", no: x.containerNo }, b); return; }
   if (act === "undo" && !pressTwice(b, "Press again: take " + x.undo + " off")) return;
   if (act === "off" && !pressTwice(b, "Press again to take it off")) return;
   pvSend("boardPreadvAct", { act: act, no: x.containerNo }, b);
@@ -9057,6 +9082,83 @@ function pvAddForm() {
   el.querySelector("#pvSave").onclick = function() { var v = function(id) { return el.querySelector(id).value; }; pvSend("boardPreadvAct", { act: "add", no: v("#pvNo"), size: v("#pvSize"), line: v("#pvLn"), client: v("#pvCl") }, this, el.querySelector("#pvMsg")); };
   el.querySelector("#pvNo").focus();
 }
+function pvCheckForm(x) {
+  var el = pvModal("To check", pvWho(x), '<label for="pvNote">What is the problem?</label><input id="pvNote" maxlength="200" autocomplete="off" placeholder="The website asks for a log-in">', "Save");
+  el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "check", no: x.containerNo, note: el.querySelector("#pvNote").value }, this, el.querySelector("#pvMsg")); };
+  el.querySelector("#pvNote").focus();
+}
+// The photos of the empty: added one by one, taken off, downloaded for the website of the line
+function pvPhotoForm(x) {
+  var r = pvRule(x), max = PV.data.photosMax, list = (x.photos || []).slice(), done = x.state !== "PHOTOS";
+  var el = pvModal("Photos of the empty", pvWho(x), (r && r.note ? '<p class="muted">' + esc(r.note) + '</p>' : '') + '<label for="pvPhIn">Add photos <span class="muted">(up to ' + max + ')</span></label><input type="file" id="pvPhIn" accept="image/*" multiple><div id="pvPhList" class="pv-ph"></div>' +
+    '<button class="btn sm ghost" id="pvPhDown" type="button">Download the photos</button>', done ? "Done" : "Photos complete");
+  var msg = el.querySelector("#pvMsg"), box = el.querySelector("#pvPhList"), down = el.querySelector("#pvPhDown"), save = el.querySelector("#pvSave"), inp = el.querySelector("#pvPhIn");
+  var paint = function() {
+    down.hidden = !list.length;
+    box.innerHTML = list.map(function(u, i) { return '<div><a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + ' of ' + esc(x.containerNo) + '</a><button class="btn sm plain" type="button" data-del="' + i + '">Remove</button></div>'; }).join("") || '<span class="muted">No photos yet.</span>';
+  };
+  paint();
+  inp.onchange = async function() {
+    var fs = Array.prototype.slice.call(this.files || []); this.value = "";
+    if (!fs.length) return;
+    save.disabled = inp.disabled = true;
+    for (var i = 0; i < fs.length; i++) {
+      msg.textContent = "Saving photo " + (i + 1) + " of " + fs.length + "…";
+      try { list = (await call("boardPreadvPhoto", B.token, { no: x.containerNo, photo: await photoData(fs[i], 1600) })).photos; paint(); }
+      catch (e) { msg.textContent = (fs[i].name || "Photo") + ": " + e.message; break; }
+      if (i === fs.length - 1) msg.textContent = "Saved.";
+    }
+    save.disabled = inp.disabled = false; loadPreadv(true);
+  };
+  box.onclick = async function(e) {
+    var b = e.target.closest("button[data-del]");
+    if (!b || !pressTwice(b, "Press again")) return;
+    b.disabled = true;
+    try { list = (await call("boardPreadvPhoto", B.token, { no: x.containerNo, del: list[+b.getAttribute("data-del")] })).photos; paint(); loadPreadv(true); } catch (er) { msg.textContent = er.message; b.disabled = false; }
+  };
+  down.onclick = async function() {
+    down.disabled = true;
+    try {
+      for (var i = 0; i < list.length; i++) {
+        msg.textContent = "Downloading " + (i + 1) + " of " + list.length + "…";
+        var f = await call("boardViewFile", B.token, list[i], "");
+        if (!f.data) throw new Error("Photo " + (i + 1) + " could not be read.");
+        saveBlob(new Blob([Uint8Array.from(atob(f.data), function(c) { return c.charCodeAt(0); })], { type: f.mime }), x.containerNo + "_" + (i + 1) + (/png/.test(f.mime) ? ".png" : ".jpg"));
+      }
+      msg.textContent = "Downloaded.";
+    } catch (e) { msg.textContent = e.message; }
+    down.disabled = false;
+  };
+  save.onclick = function() {
+    if (done) { closeModal(); return; }
+    if (!list.length && r && r.how === "EMAIL" && !pressTwice(save, "Press again: no photos added")) return;
+    pvSend("boardPreadvAct", { act: "photos", no: x.containerNo }, save, msg);
+  };
+}
+// The card of the automatic emails
+function pvMailCard() {
+  var m = PV.data.mail, c = $("pvMailCard");
+  c.hidden = !m;
+  if (!m) return;
+  $("pvMailPill").innerHTML = '<span class="pill ' + (m.mode === "ON" ? 'ok">ON' : m.mode === "TEST" ? 'warn">TEST' : 'off">OFF') + '</span>';
+  var next = PV.data.items.filter(function(x) { return x.wait === "NEXT"; }).length, lines = PV.data.lines.filter(function(r) { return r.on && r.how === "EMAIL"; }), miss = lines.filter(function(r) { return !r.to; }).map(function(r) { return r.line; });
+  $("pvMailText").textContent = (m.mode === "OFF" ? "Off: nothing is sent to a shipping line." : m.mode === "TEST" ? "Test: every email goes to " + m.test + ", none to a shipping line." : "On: the request goes out once the rule of the line is met, a follow-up each day on the same email thread, and the LCT of the answer is saved.") +
+    " Lines asked by email: " + (lines.map(function(r) { return r.line; }).join(", ") || "none") + "." + (miss.length ? " Address missing: " + miss.join(", ") + "." : "") + (m.box ? " Sent from and answered to " + m.box + "." : "") + (m.cc ? " Copy to " + m.cc + "." : "") +
+    (m.mode !== "OFF" ? (next ? " " + countOf(next, "request goes", "requests go") + " out at the next check." : "") + (m.ran ? " Last check " + m.ran + ": " + m.said + "." : " No check yet.") : "");
+  $("pvMailRun").hidden = m.mode === "OFF"; $("pvMailSet").hidden = !m.can;
+}
+$("pvMailRun").onclick = async function() { var b = this; b.textContent = "Checking…"; await pvSend("boardPreadvMail", { do: "run" }, b); b.disabled = false; b.textContent = "Check now"; };
+$("pvMailSet").onclick = function() {
+  var m = PV.data.mail, miss = PV.data.lines.filter(function(r) { return r.on && r.how === "EMAIL" && !r.to; }).map(function(r) { return r.line; });
+  var el = pvModal("Automatic emails", m.at ? "Changed " + m.at + " by " + m.by : "Nothing is sent until you turn them on", '<label for="pmMode">Emails</label><select id="pmMode">' + [["OFF", "Off"], ["TEST", "Test: only to the test address"], ["ON", "On: to the shipping lines"]].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === m.mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select>' +
+    '<label for="pmTest">Test address <span class="muted">(yours, not ' + esc(m.box || "the one that sends") + ')</span></label><input id="pmTest" type="email" autocomplete="off" value="' + esc(m.test) + '"><label for="pmCc">Copy of each request to <span class="muted">(optional)</span></label><input id="pmCc" autocomplete="off" value="' + esc(m.cc) + '">' +
+    (miss.length ? '<p class="muted">Address missing: ' + esc(miss.join(", ")) + '. Type it under Shipping lines.</p>' : ''), "Save");
+  el.querySelector("#pvSave").onclick = function() {
+    var v = function(id) { return el.querySelector(id).value; };
+    if (v("#pmMode") === "ON" && m.mode !== "ON" && !pressTwice(this, "Press again: email the lines")) return;
+    pvSend("boardPreadvMail", { do: "set", mode: v("#pmMode"), test: v("#pmTest"), cc: v("#pmCc") }, this, el.querySelector("#pvMsg"));
+  };
+};
 // The settings of one shipping line; r = null: a new one
 function pvLineForm(r, name) {
   var n = r || { line: name || "", other: "", gate: true, photo: true, how: "PORTAL", to: "", note: "", on: true };
@@ -9268,7 +9370,7 @@ function renderBell() {
   $("bellBtn").title = n ? n + " change" + (n === 1 ? "" : "s") + " by drivers since you last looked" : "Changes by drivers";
   // what arrived while this page was open: a line on the screen and a short ring
   var add = NB.first ? [] : bl.items.filter(function(x) { return x.ms > NB.shown; });
-  add.filter(function(x) { return x.kind === "LEAVE" || x.kind === "ROUTE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port; update 103: off the truck route: a pop-up for dispatch
+  add.filter(function(x) { return x.kind === "LEAVE" || x.kind === "ROUTE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port; update 104: off the truck route: a pop-up for dispatch
   if (add.length) {
     var dueN = add.filter(function(x) { return x.kind === "DUE" || x.kind === "UPKEEP"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
     if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + (add.some(function(x) { return x.kind === "UPKEEP"; }) ? " new reminders from the portal" : " storage or demurrage days are near") : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
