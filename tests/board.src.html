@@ -457,6 +457,11 @@
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
+    /* update 110: the storage fee of the port */
+    .sp-fee { white-space:nowrap; } .sp-fee b { font-size:15px; font-variant-numeric:tabular-nums; } .sp-fee .muted { font-size:12px; }
+    .sp-fee.f1 b { color:#b45309; } .sp-fee.f2 b { color:#b91c1c; } .sp-fee.f0 b { color:#166534; } .sp-fee .up { font-size:12px; font-weight:600; color:#b91c1c; }
+    .sp-feeph { display:none; } @media (max-width:760px) { #spList .sp-feec { display:none; } #spList .sp-feeph { display:block; } }      /* on a phone the fee stands under the container number, in view with it */
+    #bkLock .sp-fee { white-space:normal; margin:0 0 8px; }
     /* update 100: pre-advise on Booking, and the booker's lock */
     .sp-pa { margin-top:4px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .sp-pa .btn { margin:0; }
     #bkLock { position:fixed; inset:0; z-index:380; background:rgba(15,23,42,.72); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow-y:auto; }
@@ -2610,7 +2615,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 109;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 110;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -8999,6 +9004,7 @@ function renderShip() {
   var paOn = !!(d.preadvise && d.preadvise.on), paCan = !!(d.preadvise && d.preadvise.can);      // update 100: PREADVISE_ON in Code.gs, and may this account mark it: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
   $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
+    (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + '</div></div>' : '') +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
@@ -9027,6 +9033,7 @@ function renderShip() {
         (inc.write === "ALL" ? (inc.when === "CONFIRMED" ? 'the <b>Out</b> date and the <b>YARD DATE</b> once dispatch confirmed the trip on <b>Confirm trips</b> (EIR received), and '
           : 'the <b>Out</b> date when the driver saves Container Out at the port, the <b>YARD DATE</b> when the container is dropped at Tala, and ') : '') +
         'its own columns at the end (status, tractor, driver' + (inc.when === "CONFIRMED" ? ', the confirmation' : '') + '). A cell that already has something is never changed.');
+    if (d.portFee && d.portFee.bad) $("spIncLead").innerHTML += ' <b style="color:#b91c1c">The tab Port Storage of the Masterlist cannot be used (' + esc(d.portFee.bad) + '), so the port storage fees use the rates it started with.</b>';      // update 110
     $("spIncErr").hidden = inc.ok; $("spIncErr").textContent = inc.ok ? "" : inc.error + " The list below is the one of the last reading.";
     // storage validity and demurrage days that are near, for the containers still at the port
     var due = (d.due && d.due.on && d.due.list) || [], dueBy = {}, dueNos = [];
@@ -9081,7 +9088,7 @@ function renderShip() {
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (d.portFee ? '<th class="sp-feec">Port storage fee</th>' : '') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
@@ -9108,8 +9115,8 @@ function renderShip() {
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td>' + (empty ? 'Empty' : 'Loaded') + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + '</td><td class="sp-mv">' + mv + '</td>' +
-      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b></td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
-      '<td class="nw">' + when + '</td>' + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '</td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
+      '<td class="nw">' + when + '</td>' + (d.portFee ? '<td class="sp-feec">' + feeCell(x.portFee) + '</td>' : '') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
@@ -9152,7 +9159,7 @@ function renderShip() {
   $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Booking date &amp; time</th><th>Status</th><th>Assigned</th><th></th></tr>' + as.map(function(x) {      // update 80: booking after the tractor, chassis under it, no Trip budget column
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
       (hasVal(x.daysStored) ? '<div class="muted sp-out">Days stored: ' + esc(x.daysStored) + '</div>' : '') +
-      (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
+      (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + (x.portFee ? feeCell(x.portFee, true) : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
       '<td class="nw sp-trc"><b>' + esc(x.plate) + '</b>' + (x.chassis ? '<div class="sp-chs">Chassis ' + esc(x.chassis) + '</div>' : '') + '<div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
       '<td class="nw sp-bkc">' + (bkEdit ? bookCell(x, true) : x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
@@ -9494,6 +9501,16 @@ function pvLineForm(r, name) {
 /* Update 100 (MANU: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date and time"):
    a Booker's board is covered by this window while any waiting container has its gate pass and its pre-advise and no booking date & time.
    It has no Close. Each container is booked here (date and time); the board opens when none is left, and locks again when the server lists a new one. */
+// Update 110: the storage fee of the port of one container: the amount so far, its day there, what a day costs now, and when that goes up
+function feeCell(f, named) {
+  if (!f) return '<span class="muted">—</span>';
+  var lead = named ? 'Port storage: ' : '';
+  if (f.day === null) return '<div class="sp-fee muted">' + lead + (f.why === "NODATE" ? 'no YARD DATE in the sheet' : f.why === "NOSIZE" ? 'no container size in the sheet' : 'its storage starts ' + esc(f.since)) + '</div>';
+  var why = f.est ? 'The sheet has no YARD DATE for this container: counted from its storage validity. When the validity was extended, the real fee is higher.' : 'Day 1 is the YARD DATE, ' + f.since;
+  return '<div class="sp-fee ' + (!f.amount ? 'f0' : f.next ? 'f1' : 'f2') + '" title="' + esc(why) + '"><div>' + lead + '<b>' + (f.est && f.amount ? 'about ' : '') + (f.amount ? esc(peso(f.amount)) : 'Free') + '</b></div>' +
+    '<div class="muted">Day ' + f.day + (f.rate ? ' · ' + esc(peso(f.rate)) + ' a day' : '') + '</div>' + (f.est ? '<div class="muted">estimate: no YARD DATE</div>' : '') +
+    (f.next ? '<div class="up">' + esc(peso(f.next.rate)) + ' a day from ' + esc(f.next.on) + '</div>' : '') + '</div>';
+}
 var BKL = { ids: "" };
 function bookLockOff() { var w = $("bkLock"); if (w) w.remove(); BKL.ids = ""; if ($("appView")) $("appView").inert = false; document.documentElement.classList.remove("bk-locked"); }
 function bookLockPaint(lk) {
@@ -9514,6 +9531,7 @@ function bookLockPaint(lk) {
           esc([x.size ? x.size + "'" : "", x.line, x.port, x.client || x.broker, x.consignee].filter(Boolean).join(" · ")) + '</span></div>' +
         '<div class="bl-tags">' + (x.ret ? '<span class="pill warn">EMPTY RETURN</span><span class="pill bad">LCT ' + esc(x.lct) + '</span>' + (x.returnTo ? '<span class="pill info">RETURN TO ' + esc(x.returnTo) + '</span>' : '') + (x.ref ? '<span class="pill off">REF. ' + esc(x.ref) + '</span>' : '')
           : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
+        (x.portFee ? feeCell(x.portFee, true) : '') +
         '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
         '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
