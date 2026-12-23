@@ -14,6 +14,7 @@ vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
 let fails=0; const ok=(c,m)=>{ if(!c){ fails++; console.log('  FAIL: '+m); } else console.log('  ok: '+m); };
@@ -10533,7 +10534,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
-     SHIP_HEADERS.slice(-2).join('|')==='PRE-ADVISE|PRE-ADVISE BY' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     SHIP_HEADERS.slice(-3).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
      'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
   ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
   SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
@@ -10785,6 +10786,53 @@ console.log('— December 23 (step 109): the broker of the Incoming sheet is One
   ok(shipRows_().filter(s=>s.containerNo===O[0]).pop().broker==='KMC', 'INCOMING_BROKER "": the Broker column is the broker, as before');
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
   mlRead_=keepMl; INCOMING_WRITE=K.w; INCOMING_CLIENT=K.c; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 23 (step 110): the storage fee of the port on Booking, in the booker\'s window, and its rates on the Masterlist');
+{ const IID='TESTINCSHEET0000000000000110', K={ w:INCOMING_WRITE, b:INCOMING_BROKER, inc:__props.INCOMING_SHEET_ID, ocl:__props.OCL_SHEET_ID }, P0=PORT_FEE_ON, adm=officeLogin('dispatch','test-pass-1'); PORT_FEE_ON=true;
+  const T=portFeeTable_();
+  const day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; }, mmdd=d=>('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2);
+  // the figures of the photo: [days, 40 ft so far, 20 ft so far]
+  const fee=(n,size)=>portFee_({ portAt:day(1-n), size:size }, T);
+  const PHOTO=[[1,0,0],[5,0,0],[6,1270.63,635.32],[10,6353.15,3176.60],[11,7750.15,3875.45],[15,13338.15,6670.85],[16,23338.15,11670.85],[17,33338.15,16670.85],[28,143338.15,71670.85],[40,263338.15,131670.85]];
+  ok(/var PORT_FEE_ON = true;/.test(fs.readFileSync('../app/Code.gs','utf8')) && PHOTO.every(r=>fee(r[0],'40').amount===r[1] && fee(r[0],'20').amount===r[2] && fee(r[0],'40').day===r[0]), 'as delivered: the fee so far is the Cumulative column of the Storage Table, to the centavo, for 20 and 40 ft (days 1 to 40)');
+  const f10=fee(10,'40'), f3=fee(3,'20'), f20=fee(20,'40');
+  ok(f10.rate===1270.63 && f10.next.rate===1397 && f10.next.on===fmt_(day(1),'MMM d') && f3.amount===0 && f3.next.rate===635.32 && f3.next.on===fmt_(day(3),'MMM d') && f20.rate===10000 && f20.next===null, 'what a day costs now, and the day it goes up');
+  ok(fee(16,'45').amount===23338.15 && portFee_({ portAt:day(-9), size:'' }, T).why==='NOSIZE' && portFee_({ portAt:'', size:'40', storage:'' }, T).why==='NODATE' && fee(-1,'40').why==='AHEAD', '45 ft pays the 40 ft rate; no size, no date and a day ahead say so and give no amount');
+  const es=portFee_({ portAt:'', storage:day(-4), size:'40' }, T);
+  ok(es.est===true && es.day===10 && es.amount===6353.15, 'no YARD DATE: counted from the storage validity (5 days after the YARD DATE), marked as an estimate');
+  // from the sheet to Booking
+  const O=['PRTU1100001','PRTU1100002','PRTU1100003','PRTU1100004'];
+  const IH=['Movement\nType','WB No. ','Container No.','Driver \nName','Driver_id','Booking Date','Booking Time','Storage Time','Out','Storage Validity','Demurrage','Gatepass Remarks','Broker','Port','Consignee','Con. \nSize ','Item \nDescription','Wt.',' Shipping Line','BL No.','YARD DATE','Overstaying'];
+  const r=(no,size,val,yard,out)=>['Hustling','',no,'','','','','',out||'',val,'','','KMC','N','Sample Consignee',size,'Sample goods','12,000.00','Sample Line','PBL'+no.slice(-4),yard,''];
+  const ish=new __Sheet('Incoming - Port to TALA ',[IH, r(O[0],'40',mmdd(day(3)),mmdd(day(-16))), r(O[1],'20',mmdd(day(3)),mmdd(day(-2))), r(O[2],'40HC',mmdd(day(-2)),''), r(O[3],'40',mmdd(day(1)),mmdd(day(-9)),mmdd(day(-1)))]), ib=new __SS([ish]); ib.title='Incoming (made-up)'; __BOOKS[IID]=ib;
+  INCOMING_WRITE='ALL'; __props.INCOMING_SHEET_ID=IID; __props.OCL_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1'];
+  boardIncomingSync(off.token); let v=boardShipments(off.token); const of=n=>v.available.find(x=>x.containerNo===n);
+  ok(of(O[0]).portFee.amount===33338.15 && of(O[0]).portFee.day===17 && !of(O[0]).portFee.est && of(O[1]).portFee.amount===0 && of(O[1]).portFee.day===3 && of(O[2]).portFee.est && of(O[2]).portFee.day===8 && of(O[2]).portFee.amount===3811.89 && !of(O[3]),
+     'Booking: YARD DATE 16 days ago = day 17 = 33,338.15 (the blue cell of the photo); a free one; one without a YARD DATE estimated; one that is out of the port is not listed');
+  const at=v.available.concat(v.assigned).filter(x=>x.portFee && x.portFee.day!==null);
+  ok(v.portFee.n===at.length && v.portFee.total===r2_(at.reduce((s,x)=>s+x.portFee.amount,0)) && v.portFee.est>=1 && v.available.filter(x=>x.kind==='EMPTY').every(x=>!x.portFee), 'the total of all; an empty at Tala has no port storage');
+  // the YARD DATE changed in the sheet; then with a tractor, and out of the port
+  ish.rows[1][20]=mmdd(day(-9)); delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token); v=boardShipments(off.token);
+  ok(of(O[0]).portFee.day===10 && of(O[0]).portFee.amount===6353.15, 'a YARD DATE changed in the sheet counts at the next reading');
+  const row=shipRows_().filter(s=>s.containerNo===O[0]).pop(), sh=tab_(SHIP_SHEET);
+  shipSet_(sh,row.row,{ 'STATUS':'ASSIGNED','PLATE':'NCC 9012','DRIVER':'X','ASSIGNED AT':new Date(),'TRIP':'PORT_TALA','PORT DATE':'' }); delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token); v=boardShipments(off.token);
+  const w=()=>v.assigned.concat(v.done).find(x=>x.containerNo===O[0]);
+  ok(w() && w().portFee && w().portFee.day===10 && !w().portFee.est, 'with a tractor but not out yet: the fee goes on, and its YARD DATE is still taken from the sheet');
+  shipSet_(sh,row.row,{ 'OUT AT':new Date() }); v=boardShipments(off.token);
+  ok(w() && !w().portFee, 'out of the port: no fee any more');
+  // the rates on the Masterlist
+  const m=boardMasterlist(adm.token,'port-storage'), PS=db_().getSheetByName('ML - Port Storage');
+  ok(m.tabs.some(t=>t.name==='Port Storage') && m.tab.k==='port-storage' && m.tab.top===1 && PS.getLastRow()===5 && portFeeTable_().bad==='' && JSON.stringify(portFeeTable_().bands)===JSON.stringify(T.bands), 'the Masterlist has the tab Port Storage with the rates of the photo, and Booking reads them there');
+  boardMasterlist(adm.token,'port-storage'); ok(mlistMeta_().tabs.filter(t=>t.k==='port-storage').length===1, 'opened again: still one tab');
+  PS.getRange(5,4).setValue('12,000.00'); mlistChanged_('ML - Port Storage');
+  ok(portFee_({ portAt:day(-15), size:'40' }, portFeeTable_()).amount===25338.15, 'a rate changed there (12,000.00) counts');
+  PS.getRange(3,1).setValue('8'); mlistChanged_('ML - Port Storage'); let b=portFeeTable_();
+  ok(/do not follow each other/.test(b.bad) && b.bands[3].r40===10000 && boardShipments(off.token).portFee.bad===b.bad, 'days with a hole between them: the rates of the photo count, and Booking says so');
+  PS.getRange(3,1).setValue('6'); PS.getRange(3,3).setValue('abc'); mlistChanged_('ML - Port Storage'); ok(/not complete/.test(portFeeTable_().bad), 'a rate that is not a number: the same');
+  PS.getRange(3,3).setValue(635.32); PS.getRange(5,4).setValue(10000); mlistChanged_('ML - Port Storage'); ok(portFeeTable_().bad==='', 'put right: used again');
+  PORT_FEE_ON=false; v=boardShipments(off.token); ok(v.portFee===null && v.available.every(x=>!x.portFee), 'PORT_FEE_ON = false: no fee'); PORT_FEE_ON=P0;
+  shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(sh, s.row, { 'STATUS':'GONE' }));
+  INCOMING_WRITE=K.w; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

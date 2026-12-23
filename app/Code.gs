@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 109;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 110;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 110, date: "Dec 23, 2026",
+    o: ["Booking shows the port storage fee of every container that is still at the port: the amount so far, its day at the port, and what each more day costs. The booker also sees it in the Booking needed window.",
+        "The rates (20 ft and 40 ft per day) are on the Masterlist, tab Port Storage. A change there counts at once."],
+    d: [] },
   { v: 109, date: "Dec 23, 2026",
     o: ["Every container of the Incoming sheet now has the broker ONE CRYSTAL LOGISTICS OPC. The sheet's column M (OCL's client code, such as KMC) names the client: its name in the Masterlist, else the code. Column O stays the consignee.",
         "OCL, One Crystal Logistics and One Crystal Logistics OPC count as one broker everywhere: the 2C Broker page, rates, billing and the e-wallet. The trip is still billed to the broker."],
@@ -930,6 +934,16 @@ var SHIP_LOADED = "PORT_TALA";
 var SHIP_MAX_ROWS = 400;                  // rows in one upload
 var STORAGE_WARN_ON = true;               // warn the office before the Storage Validity and Demurrage days of the Incoming sheet
 var STORAGE_WARN_DAYS = 2;                // how many days before
+/* Update 110, the storage fee of the port. MANU, December 23, with a photo of the tab "Storage Table": "I want this to be shown on the Booker view for
+   every container, so that the Booker knows what penalties are incurred because the container is still at the port."
+   Day 1 is the YARD DATE of the Incoming sheet: OCL's sheet counts the same way (its STORAGE PENALTY START is always the YARD DATE + 15 days, and
+   day 16 is where the table goes up to the penalty rate). A container without a YARD DATE is counted from its Storage Validity, which is
+   PORT_FEE_VALID_DAYS after the YARD DATE unless it was extended, and is marked as an estimate.
+   The rates are on the Masterlist, tab "Port Storage"; PORT_FEE_BANDS is what that tab starts with, and what counts while it cannot be used. */
+var PORT_FEE_ON = true;                   // false → no storage fee of the port on Booking and in the booker's window
+var PORT_FEE_BANDS = [                    // [first day, last day (0 = and every day after), 20 ft per day, 40 ft per day (45 ft too)]
+  [1, 5, 0, 0], [6, 10, 635.32, 1270.63], [11, 15, 698.85, 1397], [16, 0, 5000, 10000]];
+var PORT_FEE_VALID_DAYS = 5;
 var SHIP_SHEET = "SHIPMENTS";
 var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "DESTINATION", "CONSIGNEE", "CLIENT", "LCT", "REPORT OF",
   "STATUS", "PLATE", "DRIVER", "DISPATCH ID", "ASSIGNED AT", "ASSIGNED BY", "ADDED BY", "FILE", "UPDATED AT", "TRIP",
@@ -937,7 +951,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
   "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
-  "PRE-ADVISE", "PRE-ADVISE BY"];      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
+  "PRE-ADVISE", "PRE-ADVISE BY",      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
+  "PORT DATE"];      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -15920,7 +15935,8 @@ function shipRows_(max) {
       updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
       bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
-      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]) });
+      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]),
+      portAt: v[SHC["PORT DATE"]] instanceof Date ? v[SHC["PORT DATE"]] : "" });      // update 110
   });
   return out;
 }
@@ -15976,9 +15992,10 @@ function bookerLock_(ctx, rows) {
   var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
   var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
   list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
+  var pfee = list.length ? portFeeTable_() : null;      // update 110
   return { n: list.length + back.length, list: list.map(function(s) {
     return { id: s.id, containerNo: s.containerNo, size: s.size, line: s.line, port: portOf_(s.port) || s.port, gatepass: gateDay_(s.gatepass), preadvise: gateDay_(s.preadvise),
-      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl };
+      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl, portFee: atPort_(s) && !(s.outAt instanceof Date) ? portFee_(s, pfee) : null };
   }).concat(back) };
 }
 // The booker's window asks for this alone: the containers left, after a save
@@ -17058,6 +17075,75 @@ function day_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
 // Is the day over? (a container is late once its last day has passed)
 function dayPassed_(v) { return v instanceof Date && Date.now() > v.getTime() + 86400000; }
 
+/* ---- update 110: the storage fee of the port (PORT_FEE_ON) ---- */
+var MLPORT_NAME = "Port Storage", MLPORT_K = "port-storage";
+var MLPORT_HEADERS = ["FROM DAY", "TO DAY", "20 FT PER DAY", "40 FT PER DAY", "NOTE"];
+// The tab "ML - Port Storage" with the rates of MANU's Storage Table, made the first time somebody who may change the Masterlist opens it
+function mlPortReady_() {
+  if (!PORT_FEE_ON) return;
+  var has = function(m) { return m.tabs.some(function(t) { return t.k === MLPORT_K; }); }, m = mlistMeta_();
+  if (!m.tabs.length || has(m)) return;
+  withLock_(function() {
+    var now = mlistMeta_(); if (has(now)) return;
+    var ss = db_(), name = MLIST_PREFIX + MLPORT_NAME, sh = ss.getSheetByName(name);
+    if (!sh) {
+      sh = ss.insertSheet(name);
+      sh.getRange(1, 1, 1, MLPORT_HEADERS.length).setValues([MLPORT_HEADERS]);
+      sh.getRange(2, 1, PORT_FEE_BANDS.length, MLPORT_HEADERS.length).setValues(PORT_FEE_BANDS.map(function(b) {
+        return [b[0], b[1] || "", b[2], b[3], b[2] || b[3] ? (b[1] ? "" : "Every day from day " + b[0] + " on (TO DAY empty)") : "Free days. Day 1 is the YARD DATE of the Incoming sheet"]; }));
+      sh.getRange(2, 3, 200, 2).setNumberFormat("#,##0.00");
+      sh.setFrozenRows(1);
+      mlistWarnTab_(sh);
+    }
+    now.tabs.push({ k: MLPORT_K, name: MLPORT_NAME, sheet: name, src: "", own: true });
+    mlistMetaSave_(now);
+  });
+}
+// → { bands: [{ from, to (0 = no end), r20, r40 }], bad: what is wrong on the Masterlist tab ("" = nothing; the rates of the code count while it is) }, or null when off
+function portFeeTable_() {
+  if (!PORT_FEE_ON) return null;
+  var own = PORT_FEE_BANDS.map(function(b) { return { from: b[0], to: b[1], r20: b[2], r40: b[3] }; }), rows = [], bad = "";
+  try { rows = mlRead_(MLPORT_NAME); } catch (e) {}
+  if (!rows.length) return { bands: own, bad: "" };
+  var num = function(v) { var t = clean_(v).replace(/[₱,\s]|PHP/gi, ""); return t === "" ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; }, out = [];
+  rows.forEach(function(o) {
+    var b = { from: num(o["FROM DAY"]), to: num(o["TO DAY"]) || 0, r20: num(o["20 FT PER DAY"]), r40: num(o["40 FT PER DAY"]) };
+    if (b.from === null && !b.to && b.r20 === null && b.r40 === null) return;      // only a note
+    if (!(b.from >= 1) || isNaN(num(o["TO DAY"])) || (b.to && b.to < b.from) || b.r20 === null || b.r40 === null || isNaN(b.r20) || isNaN(b.r40)) bad = bad || "the row from day " + (clean_(o["FROM DAY"]) || "?") + " is not complete";
+    out.push(b);
+  });
+  out.sort(function(a, b) { return a.from - b.from; });
+  if (!bad) out.forEach(function(b, i) {
+    var n = out[i + 1];
+    if (i === 0 && b.from !== 1) bad = bad || "it does not start at day 1";
+    if (n ? b.to !== n.from - 1 : b.to) bad = bad || (n ? "the days " + b.from + " to " + (b.to || "…") + " and from " + n.from + " do not follow each other" : "the last row must have no TO DAY");
+  });
+  if (!out.length) bad = bad || "it has no rates";
+  return bad ? { bands: own, bad: bad } : { bands: out, bad: "" };
+}
+function portFeeRate_(tb, day, size) {
+  var b = tb.bands.filter(function(x) { return day >= x.from && (!x.to || day <= x.to); })[0];
+  return b ? (size === "20" ? b.r20 : b.r40) : 0;
+}
+// The storage fee of a container at the port today → null (off), or { day: its day at the port (null = no date to count from), amount: the fee so far,
+// rate: today's rate, next: { day, rate, on: "Dec 28" } when the rate goes up, est: counted from the Storage Validity, since, why: "" | NODATE | NOSIZE | AHEAD }
+function portFee_(s, tb) {
+  if (!tb) return null;
+  var est = !(s.portAt instanceof Date), from = est ? null : s.portAt, out = { day: null, amount: 0, rate: 0, next: null, est: est, since: "", why: "" };
+  if (est && s.storage instanceof Date) { from = new Date(s.storage.getTime()); from.setDate(from.getDate() - PORT_FEE_VALID_DAYS); }
+  if (!from) { out.why = "NODATE"; return out; }
+  var day = 1 - daysLeft_(from), size = /^20/.test(s.size) ? "20" : /^4/.test(s.size) ? "40" : "";
+  out.since = fmt_(from, "MMM d");
+  if (!size) { out.why = "NOSIZE"; return out; }
+  if (day < 1) { out.why = "AHEAD"; return out; }
+  out.day = day; out.rate = portFeeRate_(tb, day, size);
+  var c = 0;      // in centavos, so that many days add up exactly
+  tb.bands.forEach(function(b) { var last = b.to ? Math.min(b.to, day) : day; if (last >= b.from) c += (last - b.from + 1) * Math.round((size === "20" ? b.r20 : b.r40) * 100); });
+  out.amount = c / 100;
+  var up = tb.bands.filter(function(b) { return b.from > day && (size === "20" ? b.r20 : b.r40) !== out.rate; })[0];
+  if (up) { var on = new Date(from.getTime()); on.setDate(on.getDate() + up.from - 1); out.next = { day: up.from, rate: size === "20" ? up.r20 : up.r40, on: fmt_(on, "MMM d") }; }
+  return out;
+}
 /* ------------------------------------------------------------------ */
 /* Storage and demurrage warnings. A loaded container of the Incoming  */
 /* sheet that is still at its port (no Out day yet): the office is     */
@@ -17174,7 +17260,7 @@ function incomingRead_(book, plain, opt) {
     var m = up_(raw).match(/^([A-Z]{4})\s*-?\s*(\d{6,7})(?![0-9])/);
     if (!m) { if (/^(LODGED|PART OF)\b/.test(up_(raw))) quiet++; else skipped.push({ row: rn, why: "not a container number" }); continue; }
     var no = m[1] + m[2];
-    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), yard: cell(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
+    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), yard: cell(i, col.yard), portDay: day(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
       remarks: txt_(up_(cell(i, col.remarks)), 60), port: portOf_(INCOMING_PORTS[pt] || pt), portText: txt_(pt, 40), broker: txt_(up_(cell(i, col.broker)), 60),
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
@@ -17353,7 +17439,12 @@ function incomingSync_(who, force) {
       data.rows.forEach(function(g) {
         if (g.off) return;                                                // it has its Out date: it left the port. Or its row is hidden in the sheet.
         var s = open[g.containerNo];
-        if (s && s.state !== "AVAILABLE") { out.busy++; return; }          // with a tractor: left as it is
+        var gPort = g.portDay instanceof Date ? g.portDay : "";      // update 110: no Out date yet, so its YARD DATE is the one of the port
+        if (s && s.state !== "AVAILABLE") {          // with a tractor: left as it is
+          out.busy++;
+          if (gPort && !s.portAt && !(s.outAt instanceof Date) && !(s.yardAt instanceof Date)) { shipSet_(sh, s.row, { "PORT DATE": gPort }); chg++; }
+          return;
+        }
         if (s && s.kind === "EMPTY") { out.skipped.push({ row: g.row, why: "on the yard report as an empty at the Tala yard" }); return; }
         if (!s && past[key(g.containerNo, g.bl)]) { out.moved++; return; }      // the portal already brought it in; the sheet has no Out date for it yet
         waiting[g.containerNo] = true; out.waiting++; out.where[g.containerNo] = g.row;
@@ -17367,7 +17458,7 @@ function incomingSync_(who, force) {
           set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) set("CLIENT", s.client, gClient);      // update 109
           set("CONSIGNEE", s.consignee, g.consignee);
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
-          set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
+          set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over); set("PORT DATE", s.portAt, gPort);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
           if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
@@ -17383,6 +17474,7 @@ function incomingSync_(who, force) {
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = gClient;      // update 90: the OCL sheet's consignee; update 109: the client of the code
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
+        row[SHC["PORT DATE"]] = gPort;      // update 110
         if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
         fresh.push(row);
       });
@@ -17562,7 +17654,8 @@ function boardShipmentsRo_(token) {
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
   var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
-  var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_();
+  var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_(),
+    pfee = portFeeTable_(), feeSum = { n: 0, paying: 0, est: 0, total: 0 };      // update 110
   shipRows_().forEach(function(s) {
     if (!atPort_(s) && (!last || ms(s.addedAt) >= ms(last.addedAt))) last = s;
     var state = shipState_(s, dmap);
@@ -17576,6 +17669,7 @@ function boardShipmentsRo_(token) {
       preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
+    if (state !== "DONE" && atPort_(s) && !(s.outAt instanceof Date)) { base.portFee = portFee_(s, pfee); if (base.portFee && base.portFee.day !== null) { feeSum.n++; feeSum.total += base.portFee.amount; if (base.portFee.amount > 0) feeSum.paying++; if (base.portFee.est) feeSum.est++; } }      // update 110
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
     if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Booking comes first; the form opens with its day and time
@@ -17626,6 +17720,7 @@ function boardShipmentsRo_(token) {
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
+    portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };
@@ -20108,6 +20203,7 @@ function boardMasterlist(token, k, o) {
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
   try { mlistWarnAll_(); } catch (e) {}
+  if (c.ml.edit) { try { mlPortReady_(); } catch (e) { jobProblem_("mlPortReady_", e); } }      // update 110: the tab Port Storage
   if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrReady_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
   if (o.rest) {
     var rest = {}, m = mlistMeta_(), bk = mlCvOn_() ? mlBrokerK_() : "";
