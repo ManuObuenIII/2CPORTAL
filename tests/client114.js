@@ -31,8 +31,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     const cells = id => s.$$eval('#spList tr[data-id="'+id+'"] td', l=>l.map(x=>x.innerText.replace(/\s+/g,' ').trim()));
     const a = await cells('SH-114-1'), n = await cells('SH-114-2'), e = await cells('SH-114-3'), at = phone ? 2 : 5;
     ok(/^Client code: SC1 Client name: SAMPLE CLIENT ONE Sample goods · 85500 kg/.test(a[1]) && !/GATE|From|DEA/.test(a[1]), 'Client: the code, the name, the item, the weight: '+a[1]);
-    ok(/^Gatepass: \w{3} \d+ Storage: \w{3} \d+ EXPIRED STORAGE Demurrage: \w{3} \d+ \(expired\)$/.test(a[4]), 'the gate pass stands above the storage and the demurrage: '+a[4]);
-    ok(/₱[\d,.]+ Day 21 · ₱10,000\.00 a day From: ATI( South Harbor)? 12\/16 UNLOAD$/.test(a[at]), 'the port and the remark stand under the fee: '+a[at]);
+    ok(/^Gatepass: \w{3} \d+ Storage: \w{3} \d+ EXPIRED STORAGE Demurrage: \w{3} \d+ \(expired\) 12\/16 UNLOAD$/.test(a[4]), 'update 116: the gate pass, the storage, the demurrage, then the circle and its note: '+a[4]);
+    ok(/₱[\d,.]+ Day 21 · ₱10,000\.00 a day From: ATI( South Harbor)?$/.test(a[at]), 'the port stands under the fee: '+a[at]);
     ok(/^Client code: XYZ Client name: not in the Masterlist/.test(n[1]) && /^Storage: /.test(n[4]) && /From: MICT$/.test(n[at]), 'a code the Masterlist does not know, no gate pass yet: '+n[1]+' / '+n[4]);
     ok(!/Client/.test(e[1]) && /To: MICT$/.test(e[at]), 'an empty of the yard report: no client lines, the port it goes to: '+e[1]+' / '+e[at]);
     ok(/^PRTU1140001 40' · SAMPLE LINE/.test(a[2]) && /^PRTU1140003 20' · SAMPLE LINE/.test(e[2]) && /^Incoming Loaded Broker: ONE CRYSTAL LOGISTICS OPC$/.test(a[0]) && /^Outgoing Empty$/.test(e[0]) && /^ATI( South Harbor)? → Port to TCSI or warehouse/.test(a[3]) && /Destination$/.test(e[3]), 'update 115: the size and the shipping line under the container number, the condition and the broker under the tag, the trip in its own column: '+a[3]+' / '+e[3]+' / '+a[2]+' / '+a[0]+' / '+e[0]);

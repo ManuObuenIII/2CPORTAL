@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 115;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 116;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 116, date: "Dec 27, 2026",
+    o: ["Booking: the colored circle of the gatepass and its note stand under the gatepass, storage and demurrage dates, no longer under the port storage fee."],
+    d: [] },
   { v: 115, date: "Dec 27, 2026",
     o: ["Booking: in the Available list the condition (Empty or Loaded) and the broker stand under Incoming or Outgoing, and the size and the shipping line under the container number, so the client has more room.",
         "Booking: the column Trip moved here from Planner. Pick Port to TCSI or Port to warehouse, and the warehouse, for each loaded container that waits at a port. Planner shows the trip picked here and asks only for the driver.",

@@ -569,7 +569,7 @@
 .dp-dbl { margin-top:4px; }
     /* the gatepass of a loaded container: the colour the port gave it */
     .gate { display:inline-block; width:10px; height:10px; border-radius:999px; margin-right:5px; background:#cbd5e1; box-shadow:inset 0 0 0 1px rgba(15,23,42,.28); }
-    .gate.RED { background:#dc2626; } .gate.ORANGE { background:#f97316; } .gate.GREEN { background:#16a34a; } .gt-GREEN { color:#166534; } .sp-gate .gate { width:14px; height:14px; vertical-align:-2px; }
+    .gate.RED { background:#dc2626; } .gate.ORANGE { background:#f97316; } .gate.GREEN { background:#16a34a; } .gt-GREEN { color:#166534; } .sp-gate .gate { width:14px; height:14px; vertical-align:-2px; } .sp-gate { margin-top:3px; white-space:normal; max-width:230px; }
     .dp-c + .dp-c { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
     .dp-gate { margin-top:4px; font-weight:700; font-size:12.5px; white-space:nowrap; }
     .dp-over { color:#9a3412; font-size:12.5px; font-weight:700; } .dp-nw { white-space:nowrap; } .dp-book b, .sp-book, .dp-days { white-space:nowrap; } .dp-days b, .sp-days b { color:var(--ink, inherit); }
@@ -2636,7 +2636,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 115;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 116;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -9381,8 +9381,8 @@ function renderShip() {
   $("spBudMany").disabled = !nPick; $("spBudMany").textContent = nPick ? "Set budget for the " + nPick + " ticked" : "Set budget for the ticked";
   /* The list as dispatch reads it. The tag says the transaction: Outgoing (Tala → Destination) or Incoming (Port → Tala).
      Update 114 (MANU's mark-up): Movement became Client: the client code and name, then the item and the weight. The gate pass stands with
-     the storage and demurrage days; where the container comes from (Incoming) or goes to (Outgoing) and the gatepass remark (a red circle = DEA, orange = X-Ray,
-     green = clear) stand under the port storage fee. An empty shows its LCT, a loaded container of the Incoming sheet its storage day. A day that is over is EXPIRED. Update 115 (MANU's mark-ups): the condition (Empty or Loaded) and the broker stand under the tag, the trip has its own column (it was on Planner), the size and the shipping line under the container
+     the storage and demurrage days; where the container comes from (Incoming) or goes to (Outgoing) stands under the port storage fee; the gatepass remark
+     (a red circle = DEA, orange = X-Ray, green = clear) under the dates (update 116). An empty shows its LCT, a loaded container of the Incoming sheet its storage day. A day that is over is EXPIRED. Update 115 (MANU's mark-ups): the condition (Empty or Loaded) and the broker stand under the tag, the trip has its own column (it was on Planner), the size and the shipping line under the container
      number, no columns of their own. The days stored (under the condition) and the booking (under
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
@@ -9394,8 +9394,7 @@ function renderShip() {
     if (empty) way = '<div>To: <b>' + esc(x.drop || "—") + '</b>' + (x.newDepot ? ' <span class="muted">· a CY that is not on the list of return depots yet: it is added when you assign</span>' : '') + '</div>';
     else if (fromSheet(x)) {          // a container of the Incoming sheet: its port and its gatepass remark
       way = (x.needPort ? '<div class="muted">The port is chosen on Dispatch' + (x.port ? ': the sheet says "' + esc(x.port) + '"' : '') + '.</div>'
-          : '<div>From: <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
-        (x.remarks ? '<div class="sp-gate">' + gateDot(x.remarks) + esc(gateRest(x.remarks)) + '</div>' : '');
+          : '<div>From: <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>');
     }
     else if (fromBrk(x)) way = '<div>From: <b>' + esc(x.pickup || x.port || "—") + '</b></div>';      // update 75: from 2C Broker, its gate pass released
     else if (x.ask) way = '<div>Port → Tala or Tala → Warehouse (delivery): chosen on Dispatch</div>';
@@ -9412,6 +9411,7 @@ function renderShip() {
     when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage: ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage: ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
     if (x.gatepass) when = '<div class="sp-gp" title="The gate pass is released: the container shows on the client\'s page">Gatepass: <b>' + esc(x.gatepass) + '</b></div>' + (when === dash ? '' : '<div>' + when + '</div>');      // update 92; its place: update 114
+    if (fromSheet(x) && x.remarks) when = (when === dash ? '' : when) + '<div class="sp-gate">' + gateDot(x.remarks) + esc(gateRest(x.remarks)) + '</div>';      // update 116 (MANU's arrow): under the dates, no longer under the fee
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag">' + tag + '</td><td class="sp-mv">' + mv + '</td>' +
       '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size || x.line ? '<div class="sp-spec">' + (x.size ? esc(x.size) + "'" : '') + (x.size && x.line ? ' · ' : '') + esc(x.line || '') + '</div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
