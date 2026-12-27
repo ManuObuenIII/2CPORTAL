@@ -167,6 +167,7 @@
     .seg { display:inline-flex; background:#fff; border-radius:999px; padding:3px; box-shadow:var(--shadow); flex:none; }
     .seg button { border:0; background:none; border-radius:999px; padding:6px 14px; font:inherit; font-size:12.5px; font-weight:700; color:var(--sub); cursor:pointer; }
     .seg button.on { background:var(--brand2); color:#fff; }
+    .seg button.on .muted { color:inherit; }
     .fl-pills { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px; }
     .fl-pill { display:inline-flex; align-items:center; gap:7px; border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:5px 6px 5px 12px; font:inherit; font-size:12px; font-weight:800; color:var(--sub);
       text-transform:uppercase; letter-spacing:.03em; cursor:pointer; box-shadow:var(--shadow); }
@@ -552,6 +553,7 @@
     #spYardList { max-height:460px; } #spYardList table { white-space:nowrap; } #spYardList th { position:sticky; top:0; background:#fff; z-index:1; } #spYardList td, #spYardList th { font-size:12.5px; }
     #spList td, #spAssigned td, #spDone td, #spPrevList td { vertical-align:top; }
     #spFind { max-width:240px; }
+    #spFeeSeg { flex:0 1 auto; flex-wrap:wrap; border-radius:20px; }
     .rt-form { border:1px solid var(--line); border-radius:12px; padding:4px 12px 12px; margin-bottom:12px; background:#f8fafc; }
     .rf-pick { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; } .rf-pick .rf-pick { margin-top:0; }
     .rf-q { font-size:12.5px; font-weight:800; color:#334155; }
@@ -1313,6 +1315,8 @@
         <div class="row" style="flex-wrap:wrap"><h3 class="grow">Available <span class="muted" id="spCount"></span></h3>
           <div class="seg" id="spSeg"><button data-f="ALL" class="on">All</button><button data-f="EMPTY">Empty returns</button><button data-f="LOADED">Loaded</button></div>
           <div class="seg" id="spSizeSeg" role="group" aria-label="Container size" hidden></div>
+          <div class="seg" id="spBkSeg" role="group" aria-label="Booking" hidden></div>
+          <div class="seg" id="spFeeSeg" role="group" aria-label="Port storage" hidden></div>
           <div class="seg" id="spBudSeg" hidden><button data-b="ALL" class="on">Any budget</button><button data-b="NO">No budget</button><button data-b="YES">Budgeted</button></div>
           <input id="spFind" placeholder="Search container, line, destination" autocomplete="off"></div>
         <p class="sub" id="spLead">The containers of the yard report that wait for a tractor. They are assigned on the <b>Dispatch</b> screen: choose the driver there, then the container. <b>Outgoing</b> is an empty from Tala to a port or a designated CY. <b>Incoming</b> is a loaded container from the port to Tala.</p>
@@ -8939,10 +8943,10 @@ Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) 
 $("csFind").addEventListener("input", function() { CS.find = this.value; renderChassis(); });
 
 /* ---------- shipments: the Tala yard's report, and the containers that are available. They are assigned on the Dispatch form. ---------- */
-var SP = { data: null, busy: false, filter: "ALL", size: "ALL", find: "", file: null, bud: "ALL", picked: {} };
+var SP = { data: null, busy: false, filter: "ALL", size: "ALL", book: "ALL", fee: "ALL", find: "", file: null, bud: "ALL", picked: {} };
 var YR = { data: null, stamp: "", sheet: "", find: "", busy: false };      // every sheet of the yard report that was uploaded last
 function shipClear() {
-  SP.data = null; SP.filter = "ALL"; SP.size = "ALL"; SP.find = ""; SP.file = null;
+  SP.data = null; SP.filter = "ALL"; SP.size = "ALL"; SP.book = "ALL"; SP.fee = "ALL"; SP.find = ""; SP.file = null;
   YR.data = null; YR.stamp = ""; YR.sheet = ""; YR.find = "";
   ["spTiles", "spList", "spOutMsg", "spAssigned", "spDone", "spPrevList", "spPrevSum", "spYardList", "spYardSeg", "spIncLead"].forEach(function(id) { $(id).innerHTML = ""; });
   ["spReport", "spCount", "spAsCount", "spFileMsg", "spPrevMsg", "spIncMsg", "spIncErr", "spYardLead", "spYardTitle", "spYardCount"].forEach(function(id) { $(id).textContent = ""; });
@@ -9142,6 +9146,19 @@ function rowRuns(list) {
   }
   return (a.length === 1 ? "row " : "rows ") + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts.join(""));
 }
+// The filter Booked / Not booked of the Available list: a booking date alone already counts as booked
+function bookFits(x, f) { return f === "ALL" || (f === "YES") === !!x.booking; }
+// The storage filter: BASIC = past the free days, OVER = the highest daily rate of the port, SOON = OVER within the warning days (those of BASIC are in both)
+function feeFits(x, f) {
+  if (f === "ALL") return true;
+  var p = x.portFee; if (!p || p.day === null) return false;
+  return f === "SOON" ? p.tier !== "OVER" && p.overIn <= SP.data.portFee.soonDays : p.tier === f;
+}
+// The kind, size, booking and storage filters together; o = { book: "YES" } puts another choice in the place of the one that is on (for the counts on the buttons)
+function shipFits(x, o) {
+  var f = function(k) { return o && o[k] || SP[k]; };
+  return (f("filter") === "ALL" || x.kind === f("filter")) && (f("size") === "ALL" || String(x.size) === f("size")) && bookFits(x, f("book")) && feeFits(x, f("fee"));
+}
 function renderShip() {
   var d = SP.data; if (!d) return;
   var c = d.counts;
@@ -9153,7 +9170,7 @@ function renderShip() {
   var paOn = !!(d.preadvise && d.preadvise.on), paCan = !!(d.preadvise && d.preadvise.can);      // update 100: PREADVISE_ON in Code.gs, and may this account mark it: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
   $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
-    (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + '</div></div>' : '') +
+    (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + (d.portFee.soonDays === undefined ? '' : '<br>' + d.portFee.basic + ' basic storage · ' + d.portFee.over + ' overstaying' + (d.portFee.soon ? ' · ' + d.portFee.soon + ' more within ' + d.portFee.soonDays + ' days' : '')) + '</div></div>' : '') +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
@@ -9210,15 +9227,31 @@ function renderShip() {
   var sizes = []; d.available.forEach(function(x) { var z = String(x.size || ""); if (z && sizes.indexOf(z) < 0) sizes.push(z); });
   sizes.sort(function(a, b) { return Number(a) - Number(b); });
   if (SP.size !== "ALL" && sizes.indexOf(SP.size) < 0) SP.size = "ALL";
+  var feeOn = !!d.portFee && d.portFee.soonDays !== undefined && d.available.some(function(x) { return !!x.portFee; });
+  if (!feeOn) SP.fee = "ALL";
   $("spSizeSeg").hidden = !sizes.length;
   $("spSizeSeg").innerHTML = ['<button type="button" data-z="ALL"' + (SP.size === "ALL" ? ' class="on"' : '') + '>All sizes</button>'].concat(sizes.map(function(z) {
-    var n = d.available.filter(function(x) { return String(x.size) === z && (SP.filter === "ALL" || x.kind === SP.filter); }).length;
+    var n = d.available.filter(function(x) { return shipFits(x, { size: z }); }).length;
     return '<button type="button" data-z="' + esc(z) + '"' + (SP.size === z ? ' class="on"' : '') + '>' + esc(z) + "' <span class=\"muted\">" + n + '</span></button>';
   })).join("");
   Array.prototype.forEach.call($("spSizeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.size = b.getAttribute("data-z"); renderShip(); }; });
+  // update 112: with or without a booking (typed here, of the Incoming sheet or of the Outgoing tab), counted within the other filters
+  $("spBkSeg").hidden = !d.available.length;
+  $("spBkSeg").innerHTML = [["ALL", "Any booking"], ["YES", "Booked"], ["NO", "Not booked"]].map(function(o) {
+    var n = d.available.filter(function(x) { return shipFits(x, { book: o[0] }); }).length;
+    return '<button type="button" data-k="' + o[0] + '" aria-pressed="' + (SP.book === o[0]) + '"' + (SP.book === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + n + '</span>') + '</button>';
+  }).join("");
+  Array.prototype.forEach.call($("spBkSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.book = b.getAttribute("data-k"); renderShip(); }; });
+  // update 112: the tier of the port storage fee
+  $("spFeeSeg").hidden = !feeOn;
+  $("spFeeSeg").innerHTML = !feeOn ? "" : [["ALL", "Any storage", "Every container"], ["BASIC", "Basic storage", "Past the free days, before the highest daily rate"], ["SOON", "Overstaying soon", "Reaches the highest daily rate within " + d.portFee.soonDays + " days"], ["OVER", "Overstaying", "Pays the highest daily rate of the port"]].map(function(o) {
+    var n = d.available.filter(function(x) { return shipFits(x, { fee: o[0] }); }).length;
+    return '<button type="button" data-s="' + o[0] + '" title="' + esc(o[2]) + '" aria-pressed="' + (SP.fee === o[0]) + '"' + (SP.fee === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + n + '</span>') + '</button>';
+  }).join("");
+  Array.prototype.forEach.call($("spFeeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.fee = b.getAttribute("data-s"); renderShip(); }; });
   var q = SP.find.toUpperCase().replace(/\s+/g, " ").trim();
   var shown = d.available.filter(function(x) {
-    return (SP.filter === "ALL" || x.kind === SP.filter) && (SP.size === "ALL" || String(x.size) === SP.size) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.gatepass ? "GATE PASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
+    return shipFits(x) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.gatepass ? "GATE PASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
   });
   var fromSheet = function(x) { return x.source === "INCOMING"; }, fromBrk = function(x) { return x.source === "BROKER"; };
   $("spCount").textContent = d.available.length ? "· " + (shown.length === d.available.length ? shown.length : shown.length + " of " + d.available.length) : "";
@@ -9270,7 +9303,7 @@ function renderShip() {
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
         (fromBrk(x) ? '<span class="pill info" title="Entered by the broker on 2C Broker; its gate pass is released">2C Broker</span> ' : '') + (canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '')) + '</td></tr>';
-  }).join("") + '</table>' : '<div class="empty">' + (d.available.length ? "Nothing fits the search." : "Nothing is waiting for a tractor. Upload the yard report to list what is available.") + '</div>';
+  }).join("") + '</table>' : '<div class="empty">' + (d.available.length ? "Nothing fits the search and the filters." : "Nothing is waiting for a tractor. Upload the yard report to list what is available.") + '</div>';
   // which tab gives the days stored and the booking, and how many of the empties here it lists
   var og = d.outgoing || null, tabName = og ? '"<b>' + esc(og.tab) + '</b>"' : '';
   $("spOutMsg").hidden = !og;

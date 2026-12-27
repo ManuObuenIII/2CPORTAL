@@ -3471,7 +3471,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- the two screens
     const navs = await q.$$eval('#nav button[data-go]', bs=>bs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')));
-    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
+    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Booked reserved CVs without truck drivers' &&
        (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planner',
        'as delivered one trip at a time is on, and the menu has Planning just before Dispatch');
     const how0 = await qt('#dpFormCard > p.muted');
