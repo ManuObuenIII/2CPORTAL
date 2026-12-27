@@ -373,7 +373,7 @@
     .bar label { margin:0; }
     .note { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:13px; }
     .pb-det { font-size:11px; word-break:break-word; max-width:340px; }
-    .sp-due { margin:6px 0 0; padding-left:18px; color:#431407; } .sp-due li { margin:3px 0; } .sp-due .pill { margin-left:2px; }
+    #spDue > summary { cursor:pointer; } .sp-due { margin:6px 0 0; padding-left:18px; color:#431407; } .sp-due li { margin:3px 0; } .sp-due .pill { margin-left:2px; }
     tr.more td { background:#fafafa; }
     tr.more table th { border-bottom-width:1px; }
     tr.total td { border-top:2px solid var(--line); border-bottom:0; font-weight:800; }
@@ -569,14 +569,15 @@
 .dp-dbl { margin-top:4px; }
     /* the gatepass of a loaded container: the colour the port gave it */
     .gate { display:inline-block; width:10px; height:10px; border-radius:999px; margin-right:5px; background:#cbd5e1; box-shadow:inset 0 0 0 1px rgba(15,23,42,.28); }
-    .gate.RED { background:#dc2626; } .gate.ORANGE { background:#f97316; } .gate.YELLOW { background:#facc15; }
+    .gate.RED { background:#dc2626; } .gate.ORANGE { background:#f97316; } .gate.GREEN { background:#16a34a; } .gt-GREEN { color:#166534; } .sp-gate .gate { width:14px; height:14px; vertical-align:-2px; }
     .dp-c + .dp-c { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
     .dp-gate { margin-top:4px; font-weight:700; font-size:12.5px; white-space:nowrap; }
     .dp-over { color:#9a3412; font-size:12.5px; font-weight:700; } .dp-nw { white-space:nowrap; } .dp-book b, .sp-book, .dp-days { white-space:nowrap; } .dp-days b, .sp-days b { color:var(--ink, inherit); }
     #dispatchList td { vertical-align:top; }
     tr.dp-g1 td { border-bottom-style:dashed; } tr.dp-g1 td:first-child, tr.dp-g2 td:first-child { box-shadow:inset 3px 0 0 #93c5fd; }
     .sp-way { color:var(--sub); font-size:11.5px; margin-top:3px; white-space:nowrap; }
-    .sp-mv div + div { margin-top:2px; } #spList td.sp-mv { min-width:210px; } #spList .sp-spec { margin-top:3px; } #spList .sp-line { white-space:normal; overflow-wrap:anywhere; max-width:190px; }
+    .sp-mv div + div { margin-top:2px; } #spList td.sp-mv { min-width:210px; } #spList .sp-spec { margin-top:3px; } #spList .sp-brk { max-width:200px; } #spList .sp-whto { white-space:normal; max-width:200px; }
+    #spList td.sp-trip .sp-way { margin-top:0; } #spList .pa-dest { margin-top:5px; display:flex; flex-direction:column; gap:5px; } #spList .pa-dest select, #spList .pa-dest input { width:190px; box-sizing:border-box; margin:0; padding:6px 8px; font:inherit; font-size:12.5px; }
     .sb-fees { font-size:13px; margin:8px 0 0; padding:8px 10px; border:1px dashed #fdba74; background:#fff7ed; border-radius:10px; color:#7c2d12; }
     .rt-tbl td.mv-in { border-bottom:1px dashed var(--line); }
 .rt-tbl th { white-space:normal; vertical-align:bottom; } .rt-tbl th.num { min-width:60px; } .rt-tbl .rt-for div + div { margin-top:4px; } .pill.HUSTLING { background:#fee2e2; color:#991b1b; } .pill.BYAHERO { background:#dbeafe; color:#1e40af; }
@@ -989,9 +990,7 @@
     .pa-tbl td { vertical-align:top; }
     .pa-tbl .pa-bk { font-weight:700; white-space:nowrap; }
     .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
-    .pa-tbl .pa-dest { margin-top:4px; display:flex; flex-direction:column; gap:6px; }
-    .pa-tbl .pa-dest select, .pa-tbl .pa-dest input { width:100%; min-width:200px; max-width:300px; box-sizing:border-box; }
-    .pa-tbl .pa-dest input { padding:6px 8px; font:inherit; font-size:13px; margin:0; }
+    .pa-tbl .pa-trip { margin-top:3px; max-width:260px; white-space:normal; } .pa-pick [data-pa="book"] { align-self:flex-start; }
     #plWrap.solo { grid-template-columns:minmax(0,1fr); }
     .pa-hint { font-size:12px; color:var(--sub); }
     .pa-pick { display:flex; flex-direction:column; gap:6px; }
@@ -1309,7 +1308,7 @@
         <p class="sub" id="spIncLead"></p>
         <p class="sub" id="spIncOcl" hidden></p>
         <div class="note" id="spIncErr" hidden></div>
-        <div class="note" id="spDue" hidden></div>
+        <details class="note" id="spDue" hidden></details>
         <div class="muted" id="spIncMsg"></div>
       </div>
       <div class="card" id="spBrkCard" hidden>
@@ -3039,7 +3038,7 @@ function mayDo(fn) { var l = typeof B !== "undefined" && B.data && B.data.blocke
 var VIEW_HIDE = {
   live: ["button.st-time", "[data-budget]"],
   chassis: ["#csFormCard", "#csFreeCard", "#twDepotCard .rt-form", "#twDepots [data-rm]"],
-  plan: ["#dpFormCard", "[data-pl]", ".pa-pick", ".pa-dest"], dispatch: ["#dpFormCard", "#dispatchList button[data-id]", "[data-pl]"],
+  plan: ["#dpFormCard", "[data-pl]", ".pa-pick"], dispatch: ["#dpFormCard", "#dispatchList button[data-id]", "[data-pl]"],
   confirm: ["#ceGo", "[data-ceundo]", "#ceWaitCard input[type=checkbox]"],
   ship: ["#spUpCard", "#spIncRead", "#spClear", "#spBudBar", "#spPickAll", "input[data-pick]", "[data-rm]", "[data-back]", "[data-book]", "[data-pa]", "[data-bud]"],
   preadv: ["#pvAdd", "#pvLineAdd", "#pvMailRun", "#pvMailSet", "[data-pv]", "[data-pvl]"],
@@ -3527,17 +3526,16 @@ function dueTag(days, late, what) {
   return !dueNum(days) ? (late ? gone : '') : days < 0 ? gone : days === 0 ? ' <span class="pill bad">TODAY</span>'
     : ' <span class="pill warn">' + days + (days === 1 ? ' DAY' : ' DAYS') + ' LEFT</span>';
 }
-// The gatepass remark of a loaded container, as dispatch reads it: RED = DEA, ORANGE = Xray, YELLOW = Clear
-var GATE = { RED: "DEA", ORANGE: "Xray", YELLOW: "Clear" }, GATE_WORD = { RED: "DEA", ORANGE: "Xray", YELLOW: "Yellow" };
-function gateKey(v) { v = String(v || "").toUpperCase(); return /\bRED\b|\bDEA\b/.test(v) ? "RED" : /\bORANGE\b|\bX[- ]?RAY\b/.test(v) ? "ORANGE" : /\bYELLOW\b|\bCLEAR(ED)?\b/.test(v) ? "YELLOW" : ""; }
-// "ORANGE" → "ORANGE = Xray". What else the remark says stays behind it; a remark with none of the words is shown as typed.
-function gateText(v) {
-  var k = gateKey(v), t = String(v || "").trim();
-  if (!k) return t;
-  var rest = t.replace(/\b(RED|DEA|ORANGE|X[- ]?RAY|YELLOW|CLEAR(ED)?)\b/gi, " ").replace(/\s+/g, " ").replace(/^[\s=:·,;\/-]+|[\s=:·,;\/-]+$/g, "");
-  return k + " = " + GATE[k] + (/[A-Za-z0-9]/.test(rest) ? " · " + rest : "");
+// The gatepass remark of a loaded container, as dispatch reads it: RED = DEA, ORANGE = X-Ray, GREEN = Clear
+var GATE = { RED: "DEA", ORANGE: "X-Ray", GREEN: "Clear" }, GATE_WORD = GATE;      // update 115 (MANU): clear must be green; a remark YELLOW of before means clear too
+function gateKey(v) { v = String(v || "").toUpperCase(); return /\bRED\b|\bDEA\b/.test(v) ? "RED" : /\bORANGE\b|\bX[- ]?RAY\b/.test(v) ? "ORANGE" : /\b(GREEN|YELLOW)\b|\bCLEAR(ED)?\b/.test(v) ? "GREEN" : ""; }
+// Update 115 (MANU: "no need to say if xray or dea, just the colored circle"): Booking shows the circle, and behind it only what else the remark says
+// ("DEA 12/16 UNLOAD" → a red circle, "12/16 UNLOAD"); a remark with none of the words is shown as typed.
+function gateRest(v) {
+  var t = String(v || "").trim();
+  return gateKey(v) ? t.replace(/\b(RED|DEA|ORANGE|X[- ]?RAY|GREEN|YELLOW|CLEAR(ED)?)\b/gi, " ").replace(/\s+/g, " ").replace(/^[\s=:·,;\/-]+|[\s=:·,;\/-]+$/g, "") : t;
 }
-function gateDot(v) { var k = gateKey(v); return k ? '<i class="gate ' + k + '" title="' + k + ' = ' + GATE[k] + '"></i>' : ''; }
+function gateDot(v) { var k = gateKey(v); return k ? '<i class="gate ' + k + '" title="' + k + ' = ' + GATE[k] + '" role="img" aria-label="' + GATE[k] + '"></i>' : ''; }
 // A weight as dispatch says it: a plain number up to 100 is in tons, a larger one in kilos; anything else stays as typed
 function tons(v) {
   var t = String(v == null ? "" : v).trim(), n = Number(t.replace(/,/g, ""));
@@ -4050,7 +4048,7 @@ function dpCond(c) {
   if (!c.kind) return '';
   if (c.kind === "EMPTY") return '<div class="dp-c"><span class="pill EMPTY">Empty</span>' + dpDays(c) + '</div>';
   var k = gateKey(c.remarks);
-  return '<div class="dp-c"><span class="pill LOADED">Loaded</span>' + (k ? '<div class="dp-gate">' + gateDot(c.remarks) + '– ' + GATE_WORD[k] + '</div>' : c.remarks ? '<div class="muted">– ' + esc(c.remarks) + '</div>' : '') + dpDays(c) + '</div>';
+  return '<div class="dp-c"><span class="pill LOADED">Loaded</span>' + (k ? '<div class="dp-gate gt-' + k + '">' + gateDot(c.remarks) + '– ' + GATE_WORD[k] + '</div>' : c.remarks ? '<div class="muted">– ' + esc(c.remarks) + '</div>' : '') + dpDays(c) + '</div>';
 }
 function dpMove(x) {
   var dbl = x.double, leg = dbl ? '<div class="dp-dbl muted">' + (dbl.leg === 1 ? '1st trip · ' : '2nd trip · ') + esc(dbl.text) + '</div>' : '';
@@ -4222,42 +4220,66 @@ function plAssignDrivers(x, keep, work) {
 function plDest(x) {
   if (!x.destPick) return { v: "-", to: x.drop, tripType: x.tripType, work: x.work, label: x.tripLabel };
   var v = PLT.dest[x.id], l = plDests(x), w;
+  if (v === undefined && x.tripTo) v = x.tripTo;      // update 115: picked on Booking or Planner, kept in SHIPMENTS
   if (v === undefined || (v && v !== "TALA" && v !== "ELSE" && v !== "WH" && !l.some(function(q) { return q.id === v; }))) v = x.dlv ? x.dlv.id : "";
   if (v === "TALA") return { v: v, to: x.drop, tripType: x.tripType, work: x.work, label: x.tripLabel };
   w = l.filter(function(q) { return q.id === v; })[0];
-  return { v: v, to: v === "ELSE" ? String(PLT.destTx[x.id] || "").trim() : w ? w.to : "", tripType: v ? "PORT_WH" : "", work: v ? "BYAHERO" : "", label: v ? "Port → Warehouse (delivery)" : "" };
+  return { v: v, to: v === "ELSE" ? plDestTx(x).trim() : w ? w.to : "", tripType: v ? "PORT_WH" : "", work: v ? "BYAHERO" : "", label: v ? "Port → Warehouse (delivery)" : "" };
 }
+// Still to be picked on Booking: the trip, which warehouse, or the address
+function plDestOpen(d) { return !d.v || d.v === "WH" || (d.v === "ELSE" && !d.to); }
 // The warehouses of the client of a container, the one the client chose first
 function plDests(x) {
-  var l = ((B.data.ship && B.data.ship.whs) || {})[x.wk] || [];
+  var l = ((B.data.ship && B.data.ship.whs) || {})[x.wk] || ((SP.data && SP.data.whs) || {})[x.wk] || [];
   return (x.dlv ? [x.dlv] : []).concat(l.filter(function(q) { return !x.dlv || q.id !== x.dlv.id; }));
 }
 // MANU: "planner should be able to select if the container is port to tcsi or port to warehouse": the trip first, then which warehouse
+// Update 115: it stands on Booking (data-sd), no longer on Planner
 function plDestPick(x, d) {
   var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x), wh = !!d.v && d.v !== "TALA";
-  return '<div class="pa-dest"><select data-pa="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "Port to TCSI or warehouse?", !d.v) + o("TALA", "Port to TCSI", d.v === "TALA") + o("WH", "Port to warehouse", wh) + '</select>' +
-    (wh && l.length ? '<select data-pa="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
+  return '<div class="pa-dest"><select data-sd="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "Port to TCSI or warehouse?", !d.v) + o("TALA", "Port to TCSI", d.v === "TALA") + o("WH", "Port to warehouse", wh) + '</select>' +
+    (wh && l.length ? '<select data-sd="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
       l.map(function(q) { return o(q.id, q.to + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
-    (d.v === "ELSE" ? '<input type="text" data-pa="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(PLT.destTx[x.id] || "") + '">' : '') + '</div>';
+    (d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '') + '</div>';
+}
+function plDestTx(x) { return String(PLT.destTx[x.id] !== undefined ? PLT.destTx[x.id] : x.tripTo === "ELSE" ? x.deliverTo || "" : ""); }
+// Update 115: the choice is kept in the sheet, the same one for Booking and Planner. "Which warehouse?" and an address not typed yet are not kept.
+var PLQ = {};
+async function plDestSave(id) {
+  var both = function() { return dpShipList().concat((SP.data && SP.data.available) || []).filter(function(q) { return q.id === id; }); }, x = both()[0];
+  if (!x || !mayDo("boardShipDest")) return;
+  var v = PLT.dest[id]; if (v === undefined) v = x.tripTo || "";
+  var to = v === "ELSE" ? plDestTx(x).trim() : "";
+  if (v === "WH" || (v === "ELSE" && !to)) return;
+  if (PLQ[id]) { PLQ[id] = 2; return; }      // one save at a time per container: the last choice follows
+  PLQ[id] = 1;
+  try {
+    var r = await call("boardShipDest", B.token, { id: id, v: v, to: to });
+    both().forEach(function(q) { q.tripTo = r.tripTo; q.deliverTo = r.deliverTo; });
+    if (!typing("planList")) renderPlan();      // Planner shows the trip that was picked here
+    if (PLQ[id] === 1) { delete PLT.dest[id]; delete PLT.destTx[id]; toast(r.message); }
+  } catch (e) { delete PLT.dest[id]; if (PLQ[id] === 1) PLQ[id] = 0; fail(e); if (B.tab === "ship" && SP.data) renderShip(); if (B.tab === "plan") renderPlan(); }
+  var more = PLQ[id] === 2; delete PLQ[id];
+  if (more) plDestSave(id);
 }
 // Port to warehouse picked: the warehouse the client chose, or the only one of the client; a client with none: the address is typed
 function plWhFirst(id) {
-  var x = plAssignList().filter(function(q) { return q.id === id; })[0], l = x ? plDests(x) : [];
+  var x = dpShipList().concat((SP.data && SP.data.available) || []).filter(function(q) { return q.id === id; })[0], l = x ? plDests(x) : [];
   return x && x.dlv ? x.dlv.id : l.length === 1 ? l[0].id : l.length ? "WH" : "ELSE";
 }
 function plAssign(p) {
   var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
-  $("plRule").textContent = "The earliest booking first. " + (list.some(function(x) { return x.destPick; }) ? "Pick Port to TCSI or Port to warehouse, and the driver, then press Assign" : "Pick the driver and press Assign") + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") +
+  $("plRule").textContent = "The earliest booking first. " + "Pick the driver and press Assign" + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") + (list.some(function(x) { return x.destPick; }) ? " Port to TCSI or Port to warehouse is picked on Booking, in the column Trip." : "") +
     (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
-  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Trip</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
-    var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "";
+  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
+    var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "", open = plDestOpen(d);
+    var trip = x.destPick ? (open ? '' : esc(dpShort(x.pickup || "Port")) + ' → ' + esc(d.to)) : esc(dpShort(x.pickup || (needPort ? "Port" : ""))) + (x.drop ? ' → ' + esc(dpShort(x.drop)) : '');
     var tag = d.tripType ? kindTag({ work: d.work, workLabel: (B.data.options.work[d.work] || {}).label }) : '';
     return '<tr data-ship="' + esc(x.id) + '"><td class="pa-bk">' + esc(x.booking) + (x.lct ? '<div class="muted">LCT ' + esc(x.lct) + (x.late ? ' (expired)' : '') + '</div>' : '') + '</td>' +
-      '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div></td>' +
-      (x.destPick ? '<td><b>' + esc(x.pickup || "Port") + ' → ' + (d.v ? esc(d.to || "…") : ok && !why ? '' : 'no destination yet') + '</b>' + tag + (ok && !why ? plDestPick(x, d) : '') + '</td>'
-        : '<td><b>' + esc(x.tripLabel || "—") + '</b>' + tag + '<div class="muted">' + esc(x.pickup || (needPort ? "Port" : "")) + (x.drop ? ' → ' + esc(x.drop) : '') + '</div></td>') +
+      '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div>' + (trip ? '<div class="pa-trip">' + trip + '</div>' : '') + (open ? '' : tag) + '</td>' +
       '<td>' + esc(x.line || "—") + (x.client ? '<div class="muted">' + esc(x.client) + '</div>' : '') + '</td>' +
       '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
+        open ? '<div class="pa-pick"><span class="muted">Port to TCSI or Port to warehouse is not picked yet.</span>' + (!$("navShip").hidden ? '<button type="button" class="btn sm plain" data-pa="book">Pick it on Booking</button>' : '') + '</div>' :
         '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
         '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
   }).join("") + '</table></div>'
@@ -4276,9 +4298,7 @@ async function plAssignGo(b) {
   var tr = b.closest("tr[data-ship]"), id = tr ? tr.getAttribute("data-ship") : "", x = dpShipOf(id);
   if (!x || b.disabled) return;
   var drv = tr.querySelector('select[data-pa="driver"]').value, ps = tr.querySelector('select[data-pa="port"]'), port = ps ? ps.value : x.pickup, d = plDest(x);
-  if (!d.v) { toast("Choose Port to TCSI or Port to warehouse for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="dest"]').focus(); return; }
-  if (d.v === "WH") { toast("Choose the warehouse of " + x.containerNo + ".", true); tr.querySelector('select[data-pa="wh"]').focus(); return; }
-  if (d.v === "ELSE" && !d.to) { toast("Type the address where " + x.containerNo + " is delivered.", true); tr.querySelector('input[data-pa="destTx"]').focus(); return; }
+  if (plDestOpen(d)) { toast("Pick Port to TCSI or Port to warehouse for " + x.containerNo + " on Booking first.", true); return; }
   if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
   if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
   var p = { driver: drv, work: d.work, tripType: d.tripType, pickup: port, drop: d.to, drop2: "", containerNo: x.containerNo, containerNo2: "",
@@ -4385,6 +4405,8 @@ async function planAct(b) {
 $("planList").onclick = $("dqList").onclick = function(e) {
   var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
   if (a) { plAssignGo(a); return; }
+  a = e.target.closest ? e.target.closest('button[data-pa="book"]') : null;      // update 115: to the row of this container on Booking, where its trip is picked
+  if (a) { var x = dpShipOf(a.closest("tr[data-ship]").getAttribute("data-ship")); if (x) { SP.filter = SP.size = SP.book = SP.fee = SP.bud = "ALL"; TF.ship = ""; SP.find = $("spFind").value = x.containerNo; go("ship"); } return; }
   var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
 // what is picked on a row of Assign driver stays when the board repaints
 $("planList").addEventListener("change", function(e) {
@@ -4394,14 +4416,19 @@ $("planList").addEventListener("change", function(e) {
     PLT.pick[id] = s.value; renderPlan();
     var ds = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="driver"]'); if (ds) ds.focus();
   } else if (k === "port") PLT.port[id] = s.value;
-  else if (k === "dest" || k === "wh") {      // the kind of trip, and with it the order of the drivers, follows the destination
-    var dv = PLT.dest[id] = k === "dest" && s.value === "WH" ? plWhFirst(id) : s.value; renderPlan();
-    var n = $("planList").querySelector('tr[data-ship="' + id + '"] ' + (dv === "ELSE" ? 'input[data-pa="destTx"]' : 'select[data-pa="' + k + '"]')); if (n) n.focus();
-  }
 });
-$("planList").addEventListener("input", function(e) {      // an address being typed is kept too
-  var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null;
-  if (tr && s.getAttribute("data-pa") === "destTx") PLT.destTx[tr.getAttribute("data-ship")] = s.value;
+// Update 115: the column Trip of Booking
+$("spList").addEventListener("change", function(e) {
+  var s = e.target, k = s.getAttribute("data-sd"), tr = k && s.closest("tr[data-id]"); if (!tr) return;
+  var id = tr.getAttribute("data-id");
+  if (k === "destTx") { PLT.destTx[id] = s.value; plDestSave(id); return; }
+  var dv = PLT.dest[id] = k === "dest" && s.value === "WH" ? plWhFirst(id) : s.value; renderShip();
+  var n = $("spList").querySelector('tr[data-id="' + id + '"] [data-sd="' + (dv === "ELSE" ? "destTx" : k) + '"]'); if (n) n.focus();
+  plDestSave(id);
+});
+$("spList").addEventListener("input", function(e) {
+  var s = e.target, tr = s.getAttribute("data-sd") === "destTx" ? s.closest("tr[data-id]") : null;
+  if (tr) PLT.destTx[tr.getAttribute("data-id")] = s.value;
 });
 
 /* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */
@@ -9292,9 +9319,10 @@ function renderShip() {
     // storage validity and demurrage days that are near, for the containers still at the port
     var due = (d.due && d.due.on && d.due.list) || [], dueBy = {}, dueNos = [];
     due.forEach(function(x) { if (!dueBy[x.containerNo]) { dueBy[x.containerNo] = []; dueNos.push(x.containerNo); } dueBy[x.containerNo].push(x); });
-    $("spDue").hidden = !due.length;
-    $("spDue").innerHTML = due.length ? '<b>⏳ ' + dueNos.length + (dueNos.length === 1 ? ' container' : ' containers') + ' still at the port: the storage validity or the demurrage day is within ' + d.due.days +
-      (d.due.days === 1 ? ' day' : ' days') + ' or has expired.</b><ul class="sp-due">' + dueNos.slice(0, 30).map(function(no) {
+    $("spDue").hidden = !due.length; $("spDue").open = store.get("2c_due_open") === "1";      // update 115 (MANU: "make this collapsible"): closed until it is opened; this browser keeps it
+    $("spDue").ontoggle = function() { store.set("2c_due_open", $("spDue").open ? "1" : "0"); };
+    $("spDue").innerHTML = due.length ? '<summary><b>⏳ ' + dueNos.length + (dueNos.length === 1 ? ' container' : ' containers') + ' still at the port: the storage validity or the demurrage day is within ' + d.due.days +
+      (d.due.days === 1 ? ' day' : ' days') + ' or has expired.</b></summary><ul class="sp-due">' + dueNos.slice(0, 30).map(function(no) {
         var l = dueBy[no];
         return '<li><b>' + esc(no) + '</b> · ' + l.map(function(x) { return esc(x.label + " " + x.day) + dueTag(x.days, false); }).join(" · ") +
           ' · ' + (l[0].state === "AVAILABLE" ? '<span class="muted">no tractor yet</span>' : esc(l[0].plate || "") + (l[0].state === "ASSIGNED" ? ' <span class="muted">(sent, not started)</span>' : ' <span class="muted">(on the way)</span>')) + '</li>'; }).join("") +
@@ -9352,14 +9380,14 @@ function renderShip() {
     : 'Set the trip budget of each container, or tick several and give them the same budget. A container without one keeps the budget of the rate matrix.';
   $("spBudMany").disabled = !nPick; $("spBudMany").textContent = nPick ? "Set budget for the " + nPick + " ticked" : "Set budget for the ticked";
   /* The list as dispatch reads it. The tag says the transaction: Outgoing (Tala → Destination) or Incoming (Port → Tala).
-     Update 114 (MANU's mark-up): Movement became Client: the client code and name, then the broker, the item and the weight. The gate pass stands with
-     the storage and demurrage days; where the container comes from (Incoming) or goes to (Outgoing) and the gatepass remark (RED = DEA, ORANGE = Xray,
-     YELLOW = Clear) stand under the port storage fee. An empty shows its LCT, a loaded container of the Incoming sheet its storage day. A day that is over is EXPIRED. Update 115 (MANU's mark-up): the condition (Empty or Loaded), the size and the shipping line stand under the container number, no columns of their own.
-     The days stored (under them) and the booking (under
+     Update 114 (MANU's mark-up): Movement became Client: the client code and name, then the item and the weight. The gate pass stands with
+     the storage and demurrage days; where the container comes from (Incoming) or goes to (Outgoing) and the gatepass remark (a red circle = DEA, orange = X-Ray,
+     green = clear) stand under the port storage fee. An empty shows its LCT, a loaded container of the Incoming sheet its storage day. A day that is over is EXPIRED. Update 115 (MANU's mark-ups): the condition (Empty or Loaded) and the broker stand under the tag, the trip has its own column (it was on Planner), the size and the shipping line under the container
+     number, no columns of their own. The days stored (under the condition) and the booking (under
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Client</th><th>Container</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + ('<th class="sp-feec">' + (d.portFee ? 'Port storage fee' : 'From / to') + '</th>') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    '<th></th><th>Client</th><th>Container</th><th>Trip</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + ('<th class="sp-feec">' + (d.portFee ? 'Port storage fee' : 'From / to') + '</th>') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv = clientCell(x), way, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
@@ -9367,7 +9395,7 @@ function renderShip() {
     else if (fromSheet(x)) {          // a container of the Incoming sheet: its port and its gatepass remark
       way = (x.needPort ? '<div class="muted">The port is chosen on Dispatch' + (x.port ? ': the sheet says "' + esc(x.port) + '"' : '') + '.</div>'
           : '<div>From: <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
-        (x.remarks ? '<div>' + gateDot(x.remarks) + esc(gateText(x.remarks)) + '</div>' : '');
+        (x.remarks ? '<div class="sp-gate">' + gateDot(x.remarks) + esc(gateRest(x.remarks)) + '</div>' : '');
     }
     else if (fromBrk(x)) way = '<div>From: <b>' + esc(x.pickup || x.port || "—") + '</b></div>';      // update 75: from 2C Broker, its gate pass released
     else if (x.ask) way = '<div>Port → Tala or Tala → Warehouse (delivery): chosen on Dispatch</div>';
@@ -9378,15 +9406,16 @@ function renderShip() {
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
     if (paOn && !empty) mv += paLine(x, paCan);      // update 100: pre-advise
     if (bud && pre && !budCol && x.noRate) mv += '<div><span class="pill warn sp-norate" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span></div>';
-    var tag = empty ? '<span class="pill EMPTY">Outgoing</span><div class="sp-way">Tala → Destination</div>'
-      : incoming ? '<span class="pill LOADED">Incoming</span><div class="sp-way">Port → Tala</div>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
+    var tag = empty ? '<span class="pill EMPTY">Outgoing</span>'
+      : incoming ? '<span class="pill LOADED">Incoming</span>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
+    tag += '<div class="sp-spec">' + (empty ? 'Empty' : 'Loaded') + '</div>' + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + (x.broker ? '<div class="muted sp-brk">Broker: ' + esc(x.broker) + '</div>' : '');
     when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage: ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage: ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
     if (x.gatepass) when = '<div class="sp-gp" title="The gate pass is released: the container shows on the client\'s page">Gatepass: <b>' + esc(x.gatepass) + '</b></div>' + (when === dash ? '' : '<div>' + when + '</div>');      // update 92; its place: update 114
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
-    return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td class="sp-mv">' + mv + '</td>' +
-      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b><div class="sp-spec">' + (empty ? 'Empty' : 'Loaded') + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div>' + (x.line ? '<div class="sp-line">' + esc(x.line) + '</div>' : '') +
-      (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
+    return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag">' + tag + '</td><td class="sp-mv">' + mv + '</td>' +
+      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size || x.line ? '<div class="sp-spec">' + (x.size ? esc(x.size) + "'" : '') + (x.size && x.line ? ' · ' : '') + esc(x.line || '') + '</div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
+      '<td class="sp-trip">' + (empty ? '<div class="sp-way">Tala → Destination</div>' : incoming ? spDest(x) : '<div class="sp-way">' + (x.ask ? 'Chosen on Dispatch' : esc(x.tripLabel || "—")) + '</div>') + '</td>' +
       '<td class="nw">' + when + '</td>' + ('<td class="sp-feec">' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
@@ -9478,14 +9507,21 @@ function budCell(x, edit) {
     : '<span class="pill warn sp-bud">NO BUDGET</span>' + (edit ? '<div><button class="btn sm" data-bud="' + esc(x.id) + '">Set budget</button></div>' : '');
 }
 // Update 100: the pre-advise of a waiting container: the pill with its day, and the button of who may mark it
-// Update 114: the column Client of the Available list: the client code and name, then the broker with the item and the weight. A code the Masterlist
+// Update 114: the column Client of the Available list: the client code and name, then the item and the weight. A code the Masterlist
 // does not know has no name; a container that names only the broker (the empties of the yard report) shows the broker alone.
+// Update 115 (MANU: "Trip column, move to booking tab", "on the available table"): the column Trip: Port to TCSI or Port to warehouse, for a container
+// that waits at a port. It is picked here only; Planner reads it. Whoever may only look reads the choice.
+function spDest(x) {
+  if (!x.destPick) return '<div class="sp-way">Port → Tala</div>';
+  var d = plDest(x);
+  return mayDo("boardShipDest") ? '<b class="nw">' + esc(dpShort(x.pickup || "Port")) + ' →</b>' + plDestPick(x, d) : '<div class="sp-way">' + (d.v && d.v !== "TALA" ? 'Port → Warehouse' + (d.to ? '<div class="sp-whto">' + esc(d.to) + '</div>' : '') : 'Port → Tala') + '</div>';
+}
 function clientCell(x) {
   var code = x.clientCode || "", name = x.clientName === undefined ? x.client || "" : x.clientName, none = '<span class="muted">—</span>', own = x.source === "INCOMING";
   var more = [x.item ? esc(x.item) : '', x.weight ? esc(tons(x.weight)) : '', x.source === "BROKER" && x.bl ? 'BL ' + esc(x.bl) : ''].filter(Boolean).join(" · ");
   return (code || name || own ? '<div class="sp-cl">Client code: ' + (code ? '<b>' + esc(code) + '</b>' : none) + '</div><div class="sp-cl">Client name: ' +
       (name ? '<b>' + esc(name) + '</b>' : code ? '<span class="muted" title="No client has this code on the Client tab of the Masterlist">not in the Masterlist</span>' : none) + '</div>' : '') +
-    (x.broker ? '<div class="muted">Broker: ' + esc(x.broker) + '</div>' : '') + (more ? '<div class="muted">' + more + '</div>' : '');
+    (more ? '<div class="muted">' + more + '</div>' : '');
 }
 function paLine(x, edit) {
   var has = !!x.preadvise;

@@ -1613,16 +1613,16 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /Current state - generated .* · uploaded .* by Dispatcher Ana/.test(await p.textContent('#spReport')) && await p.evaluate(()=>__DB.getSheetByName('SHIPMENTS').rows.length===10),
        'Add to the list saves them: 6 empty returns and 3 loaded are available, and the menu counts 9');
     const tE = (await rowOf(E20a).textContent()).replace(/\s+/g,' '), tCY = (await rowOf(ECY).textContent()).replace(/\s+/g,' '), tATI = (await rowOf(EATI).textContent()).replace(/\s+/g,' '), tL = (await rowOf(L1).textContent()).replace(/\s+/g,' '), t45 = (await rowOf(E45).textContent()).replace(/\s+/g,' ');
-    ok(/^ ?Outgoing ?Tala → Destination ?Empty ?(Client code: .*)?XMPU1000018 ?To: MICT \(Manila International Container Terminal\) ?20' ?SAMPLE LINE A/.test(tE) && /To: ATI South Harbor/.test(tATI) && !/\(Empty\)/.test(tE), 'an empty for MIP is an Outgoing, Tala → Destination, to MICT; one for ATI goes to ATI South Harbor');
+    ok(/^ ?Outgoing ?Empty ?(Client code: .*)?XMPU1000018 ?20' · SAMPLE LINE A ?To: MICT \(Manila International Container Terminal\) ?Tala → Destination/.test(tE) && /To: ATI South Harbor/.test(tATI) && !/\(Empty\)/.test(tE), 'an empty for MIP is an Outgoing, Tala → Destination, to MICT; one for ATI goes to ATI South Harbor');
     ok(/Outgoing/.test(tCY) && /To: ESAFE · a CY that is not on the list of return depots yet/.test(tCY), 'an empty for another place is Outgoing to a designated CY: ' + tCY.slice(0,150));
-    ok(/^ ?Incoming ?Port → Tala ?Loaded ?(Client code: .*)?Consignee: SAMPLE CONSIGNEE ONE · pre-advise: TALA ?XLDU3000018 ?The port is chosen on Dispatch\. ?40' ?SAMPLE LINE B/.test(tL) && !/\(Loaded\)/.test(tL),
+    ok(/^ ?Incoming ?Loaded ?(Client code: .*)?Consignee: SAMPLE CONSIGNEE ONE · pre-advise: TALA ?XLDU3000018 ?40' · SAMPLE LINE B ?The port is chosen on Dispatch\. ?(Port → Tala|[^|]*→ ?Port to TCSI or warehouse\?Port to TCSIPort to warehouse)/.test(tL) && !/\(Loaded\)/.test(tL),
        'a loaded container is Incoming, Port → Tala; its port is chosen on Dispatch');
     ok(/EXPIRED PREADVISE/.test(t45) && !/EXPIRED|PASSED/.test(tE) && !/PASSED/.test(t45) && await p.evaluate(()=>SP.data.available[0].containerNo==='XMPU1000065'), 'the list is in the order of the LCT, and an LCT that is over is marked EXPIRED PREADVISE');
     await p.click('#spSeg button[data-f="EMPTY"]'); const nE = (await p.$$('#spList tr')).length-1;
     await p.click('#spSeg button[data-f="LOADED"]'); const nL = (await p.$$('#spList tr')).length-1;
     await p.click('#spSeg button[data-f="ALL"]'); await p.fill('#spFind','esafe'); const nF = (await p.$$('#spList tr')).length-1, cnt = await p.textContent('#spCount'); await p.fill('#spFind','');
     ok(nE===6 && nL===3 && nF===1 && /1 of 9/.test(cnt), 'the list can show the empty returns only (6), the loaded only (3), or what a search finds');
-    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Client|Container|LCT|From / to|' &&
+    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Client|Container|Trip|LCT|From / to|' &&
        /They are assigned on the Dispatch screen: choose the driver there, then the container\./.test((await p.textContent('#spLead')).replace(/\s+/g,' ')),
        'the list only shows what is available: no plate to choose and no Assign button, and it says the containers are assigned on the Dispatch screen');
     await quiet(); await p.screenshot({path:'shots/b40-shipments-list.png', fullPage:true});
@@ -2024,7 +2024,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const rowOf = async(no)=>((await q.$('#spList tr[data-id]:has-text("'+no+'")')) ? (await q.textContent('#spList tr[data-id]:has-text("'+no+'")')).replace(/\s+/g,' ').trim() : '');
     const r1 = await rowOf(I[0]), r4 = await rowOf(I[3]), r5 = await rowOf(I[4]);
     ok(/4Loaded waiting4 at the port \(Incoming sheet\)/.test(tiles) && /^· 4$/.test(await txt('#spCount')) && /LCT \/ storage/.test(await q.textContent('#spList tr')) &&
-       /^Incoming ?Port → Tala ?Client code: — ?Client name: — ?Broker: SAMPLE BROKER A ?SAMPLE GOODS · 24,000 kg ?INCU4000017 ?Loaded · 40' ?ONE ?From: MICT \(Manila International Container Terminal\) ?ORANGE = Xray ?Storage: [A-Z][a-z]{2} \d+ ?Demurrage: [A-Z][a-z]{2} \d+ ?From: MICT \(Manila International Container Terminal\) ?ORANGE = Xray ?Incoming sheet · row 3$/.test(r1) &&
+       /^Incoming ?Loaded ?Broker: SAMPLE BROKER A ?Client code: — ?Client name: — ?SAMPLE GOODS · 24,000 kg ?INCU4000017 ?40' · ONE ?From: MICT \(Manila International Container Terminal\) ?(Port → Tala|[^|]*→ ?Port to TCSI or warehouse\?Port to TCSIPort to warehouse) ?Storage: [A-Z][a-z]{2} \d+ ?Demurrage: [A-Z][a-z]{2} \d+ ?From: MICT \(Manila International Container Terminal\) ?Incoming sheet · row 3$/.test(r1) &&
        (await q.getAttribute('#spList tr[data-id]:has-text("INCU4000017") td:nth-child(3)','title'))==='BL BL0001',
        'its containers are on the Available list with every detail of the sheet: the port, the storage validity, the demurrage, the gatepass remarks, the broker, the item, the weight and the BL: ' + r1);
     ok(/Storage: [A-Z][a-z]{2} \d+ EXPIRED STORAGE/.test(r4) && !/PASSED/.test(r4) && /The port is chosen on Dispatch: the sheet says "X"\./.test(r5) && !(await rowOf(I[2])) && (await q.$$('#spList [data-rm]')).length===0 && await q.isHidden('#spClear'),
@@ -2917,6 +2917,9 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/no Out date is a container that waits at the port: it is listed below and on the Dispatch form\. A row that is hidden in the sheet is left out\./.test(lead0) && /5 containers in the sheet · 5 wait at the port\. It is read again every 3 minutes while the board is open\.$/.test(msg0),
        'the card of the sheet says that a hidden row is left out; with no hidden row its line is as before');
     ok(/2 containers still at the port/.test(await htxt('#spDue')), 'the two old containers are on the storage note');
+    const dueOpen = ()=>h.isVisible('#spDue ul'); ok(await h.isVisible('#spDue summary') && !(await dueOpen()), 'update 115: the note is one line until it is opened');
+    await h.click('#spDue summary'); await h.waitForTimeout(80); const o1 = await dueOpen(); await h.evaluate(()=>renderShip()); const o2 = await dueOpen(); await h.click('#spDue summary'); await h.waitForTimeout(80); await h.evaluate(()=>renderShip());
+    ok(o1 && o2 && !(await dueOpen()), 'a press opens it, it stays open when the screen repaints, and a press closes it');
     await hQuiet(); await h.screenshot({path:'shots/b93-incoming-row-in-sheet.png', fullPage:true});
 
     // ---- somebody hides the rows of the two old containers in the sheet
@@ -3916,17 +3919,17 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
     const rE0 = await spRow(E[0]), rE1 = await spRow(E[1]), rL0 = await spRow(L[0]), rL1 = await spRow(L[1]), rL2 = await spRow(L[2]), rL3 = await spRow(L[3]);
-    ok(spHead==='|Client|Container|LCT / storage|From / to|', 'the list of Booking has the columns of the mark-up of December 27: tag, Client, Container, LCT / storage, From / to: ' + spHead);
-    ok(new RegExp('^Outgoing ?Tala → Destination \\| [^|]*\\| '+E[0]+' ?Empty · 40\' ?SAMPLE LINE A ?To: MICT \\(Manila International Container Terminal\\) \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M EXPIRED PREADVISE \\| To: MICT \\(Manila International Container Terminal\\) \\| Take off$').test(rE0) &&
-       new RegExp('^Outgoing ?Tala → Destination \\| [^|]*\\| '+E[1]+' ?Empty · 20\' ?SAMPLE LINE A ?To: SAMPLE DEPOT ONE \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M \\| To: SAMPLE DEPOT ONE \\| Take off$').test(rE1),
+    ok(spHead==='|Client|Container|Trip|LCT / storage|From / to|', 'the list of Booking has the columns of the mark-up of December 27: tag, Client, Container, Trip, LCT / storage, From / to: ' + spHead);
+    ok(new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[0]+' ?40\' · SAMPLE LINE A ?To: MICT \\(Manila International Container Terminal\\) \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M EXPIRED PREADVISE \\| To: MICT \\(Manila International Container Terminal\\) \\| Take off$').test(rE0) &&
+       new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[1]+' ?20\' · SAMPLE LINE A ?To: SAMPLE DEPOT ONE \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M \\| To: SAMPLE DEPOT ONE \\| Take off$').test(rE1),
        'an Outgoing is tagged "Outgoing · Tala → Destination", its condition is Empty, and the last column says where the empty is returned to. It shows its LCT, and an LCT that is over says EXPIRED PREADVISE: ' + rE0);
-    ok(new RegExp('^Incoming ?Port → Tala \\| Client code: — ?Client name: — ?Broker: SAMPLE BROKER A ?SAMPLE GOODS · 24,000 kg \\| '+L[0]+' ?Loaded · 40\' ?ONE ?From: MICT \\(Manila International Container Terminal\\) ?ORANGE = Xray \\| Storage: [A-Z][a-z]{2} \\d+ ?Demurrage: [A-Z][a-z]{2} \\d+ \\| From: MICT \\(Manila International Container Terminal\\) ?ORANGE = Xray \\| Incoming sheet · row 2$').test(rL0),
-       'an Incoming is tagged "Incoming · Port → Tala", its condition is Loaded, Client has the code, the name, the broker, the item and the weight, and the last columns the port it is picked up at with the gatepass remark: ' + rL0);
-    ok(/Broker: SAMPLE BROKER B ?SAMPLE PARTS · 22 tons/.test(rL1) && /\| From: ATI South Harbor ?RED = DEA \|/.test(rL1) && /\| Storage: [A-Z][a-z]{2} \d+ EXPIRED STORAGE ?Demurrage: [A-Z][a-z]{2} \d+ \(1 day left\) \|/.test(rL1) && /18,500 kg/.test(rL2) && /YELLOW = Clear/.test(rL2) &&
-       /^Incoming ?Port → Tala \| Client code: — ?Client name: — ?Broker: SAMPLE BROKER B ?SAMPLE PARTS · 9,000 kg \|.*\| From: North Harbor \(MNHPI\) NOT MICT OR ATI SOUTH HARBOR \|/.test(rL3) && (await s.$$('#spList .sp-feec .pill.warn')).length===1,
-       'RED = DEA, ORANGE = Xray, YELLOW = Clear; a weight up to 100 is in tons; a loaded container shows its storage day, and one that is over says EXPIRED STORAGE; one at a port an Incoming trip cannot start from is marked: ' + rL1);
+    ok(new RegExp('^Incoming ?Loaded ?Broker: SAMPLE BROKER A \\| Client code: — ?Client name: — ?SAMPLE GOODS · 24,000 kg \\| '+L[0]+' ?40\' · ONE ?From: MICT \\(Manila International Container Terminal\\) \\| (Port → Tala|[^|]*→ ?Port to TCSI or warehouse\\?Port to TCSIPort to warehouse) ?\\| Storage: [A-Z][a-z]{2} \\d+ ?Demurrage: [A-Z][a-z]{2} \\d+ \\| From: MICT \\(Manila International Container Terminal\\) \\| Incoming sheet · row 2$').test(rL0),
+       'an Incoming is tagged "Incoming · Port → Tala", its condition is Loaded, the broker stands under it, Client has the code, the name, the item and the weight, and the last columns the port it is picked up at with the gatepass remark: ' + rL0);
+    ok(/Broker: SAMPLE BROKER B \|.*SAMPLE PARTS · 22 tons/.test(rL1) && /\| From: ATI South Harbor ?\|/.test(rL1) && /\| Storage: [A-Z][a-z]{2} \d+ EXPIRED STORAGE ?Demurrage: [A-Z][a-z]{2} \d+ \(1 day left\) \|/.test(rL1) && /18,500 kg/.test(rL2) &&
+       /^Incoming ?Loaded ?Broker: SAMPLE BROKER B \| Client code: — ?Client name: — ?SAMPLE PARTS · 9,000 kg \|.*\| From: North Harbor \(MNHPI\) NOT MICT OR ATI SOUTH HARBOR \|/.test(rL3) && (await s.$$('#spList .sp-feec .pill.warn')).length===1,
+       'a weight up to 100 is in tons; a loaded container shows its storage day, and one that is over says EXPIRED STORAGE; one at a port an Incoming trip cannot start from is marked: ' + rL1);
     const spAll = await st('#spList'), dots = await s.$$eval('#spList .sp-feec .gate', gs=>gs.map(g=>g.className.replace('gate ','')).sort().join());
-    ok(!/PASSED|passed|\(Loaded\)|\(Empty\)|Storage until/.test(spAll + (await st('#spDue'))) && dots==='ORANGE,RED,YELLOW' && /or has expired\./.test(await st('#spDue')) && /EXPIRED/.test(await st('#spDue')) &&
+    ok(!/PASSED|passed|\(Loaded\)|\(Empty\)|Storage until/.test(spAll + (await st('#spDue'))) && dots==='GREEN,ORANGE,RED' && /or has expired\./.test(await st('#spDue')) && /EXPIRED/.test(await st('#spDue')) &&
        (await s.getAttribute('#spList tr[data-id]:has-text("'+L[0]+'") td:nth-child(3)','title'))==='BL BL5001',
        'the word is EXPIRED, never "passed"; the Client column says neither Loaded nor Empty; each gatepass has its coloured dot; the BL no. is on the container number');
     await s.fill('#spFind','dea'); const nDea = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','BL5003'); const nBl = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','');
@@ -3977,7 +3980,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(d1.cls==='dp-g1' && d2.cls==='dp-g2' && d2.at===d1.at+1 && d1.c[1]==='NBB 5678PEDRO SANTOS' && d1.c[2]==='EmptyEmpty' &&
        d1.c[3]==='Double Transaction Byahero– Outgoing– SAMPLE DEPOT ONE1st trip · then pick-up loaded from '+C.MICT.toUpperCase() && /^SL: SAMPLE LINE A \+ SAMPLE LINE BNote: LCT /.test(d1.c[4]) && !/EXPIRED/.test(d1.c[4]) &&
        d1.c[5]===E[1]+'Size: 20\''+E[2]+'Size: 20\'2 × 20' &&
-       d2.c[2]==='Loaded– Xray' && d2.c[3]==='Double Transaction Byahero– Incoming– '+C.MICT.toUpperCase()+'2nd trip · after the return to SAMPLE DEPOT ONE' &&
+       d2.c[2]==='Loaded– X-Ray' && d2.c[3]==='Double Transaction Byahero– Incoming– '+C.MICT.toUpperCase()+'2nd trip · after the return to SAMPLE DEPOT ONE' &&
        /^Client: SAMPLE BROKER A · SAMPLE GOODS · 24,000 kgStorage [A-Z][a-z]{2} \d+ · Demurrage [A-Z][a-z]{2} \d+Note: BL BL5001$/.test(d2.c[4]) && new RegExp('^'+L[0]+'Size: 40\'Overstaying: [A-Z][a-z]{2} \\d+$').test(d2.c[5]),
        'a double transaction of two 20-footers and a 40 is two rows that stand together, the first trip above: the two empties in one row marked 2 × 20, then the loaded container with its overstaying day: ' + d1.c[3] + ' / ' + d2.c[5]);
     ok(dCy.c[3]==='Single Transaction Hustling– Outgoing– SAMPLE DEPOT TWO' && (await s.$$('#dispatchList .dp-dbl')).length===2 && (await s.$$('#dispatchList .gate')).length===2 && !/PASSED|passed/.test(await st('#dispatchList')) &&
@@ -4087,15 +4090,15 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: the days stored under the condition, the booking under the LCT, and the line that says which tab is read
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const rE3 = await spRow(E[3]), rE4 = await spRow(E[4]), rE5 = await spRow(E[5]), rE2 = await spRow(E[2]), outMsg = await st('#spOutMsg');
-    ok(new RegExp('^Outgoing ?Tala → Destination \\| [^|]*\\| '+E[3]+' ?Empty · 40\' ?SAMPLE LINE B ?Days stored: 12 ?To: ATI South Harbor \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M ?Booking Sep 9, 8:30 AM \\| To: ATI South Harbor \\| Take off$').test(rE3),
-       'Shipments: an empty shows the days it is stored under its container number and its booking under its LCT, as the Outgoing tab says: ' + rE3);
-    ok(new RegExp('\\| '+E[4]+' ?Empty · [^|]*To: SAMPLE DEPOT TWO \\|').test(rE4) && !/Days stored|Booking/.test(rE4) && / ?Empty · [^|]*Days stored: 5 ?To: /.test(rE5) && !/Booking/.test(rE5) && / ?Empty · [^|]*Days stored: 0 ?To: /.test(rE2) && /\| — ?Booking Oct 8, 6:00 AM \|/.test(rE2),
+    ok(new RegExp('^Outgoing ?Empty ?Days stored: 12[^|]*\\| [^|]*\\| '+E[3]+' ?40\' · SAMPLE LINE B ?To: ATI South Harbor \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M ?Booking Sep 9, 8:30 AM \\| To: ATI South Harbor \\| Take off$').test(rE3),
+       'Shipments: an empty shows the days it is stored under its condition and its booking under its LCT, as the Outgoing tab says: ' + rE3);
+    ok(new RegExp('\\| '+E[4]+'[^|]*To: SAMPLE DEPOT TWO \\|').test(rE4) && !/Days stored|Booking/.test(rE4) && /^Outgoing[^|]*Empty ?Days stored: 5/.test(rE5) && !/Booking/.test(rE5) && /^Outgoing[^|]*Empty ?Days stored: 0/.test(rE2) && /\| — ?Booking Oct 8, 6:00 AM \|/.test(rE2),
        'an empty the tab does not list shows neither; one with days and no booking shows its days; 0 days is shown: ' + rE5);
     ok(outMsg==='Days stored and the booking are read from the tab "Outgoing" of the Movements sheet, by the container number. It lists 5 containers: 5 of the 6 empties that wait here. Open the tab' &&
        /\/d\/TESTMOVEMENTOUT00000000000029\/edit#gid=816$/.test(await s.getAttribute('#spOutMsg a','href')) && (await s.$$('#spList .sp-days')).length===5 && (await s.$$('#spList .sp-book')).length===4,
        'a line under the list says which tab gives the two and how many of the empties it lists, with a link that opens the tab: ' + outMsg);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
-    ok(spHead==='|Client|Container|LCT / booking|From / to|', 'the LCT column of the list is headed "LCT / booking": ' + spHead);
+    ok(spHead==='|Client|Container|Trip|LCT / booking|From / to|', 'the LCT column of the list is headed "LCT / booking": ' + spHead);
     await s.fill('#spFind','sep 9'); const nBook = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','');
     ok(nBook===1, 'the search finds a container by its booking');
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b120-shipments-days-stored-booking.png'});
@@ -6312,7 +6315,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        bkT.some(x=>x.indexOf(G[1])===0 && /KAPPA FOODS/.test(x) && /Released by customs/.test(x) && /step 4 of 5/.test(x)) && !bkT.some(x=>x.indexOf(G[0])===0),
        'each with its BL no., broker and client, consignee, port, ETA and status (step of 5); the one with its gate pass is not there');
     const av = (await s.textContent('#spList tr:has-text("'+G[0]+'")')).replace(/\s+/g,' ');
-    ok(/2C Broker/.test(av) && /Client name: KAPPA FOODS.*Broker: .*KBL7500002/i.test(av) && /MADE-UP GOODS/.test(av) && /Storage/.test(av), 'the container whose gate pass is released waits on the Available list as a loaded container, tagged 2C Broker, with its BL, goods and storage date: ' + av.slice(0,220));
+    ok(/2C Broker/.test(av) && /Broker: SAMPLE BROKER K.*Client name: KAPPA FOODS.*KBL7500002/i.test(av) && /MADE-UP GOODS/.test(av) && /Storage/.test(av), 'the container whose gate pass is released waits on the Available list as a loaded container, tagged 2C Broker, with its BL, goods and storage date: ' + av.slice(0,220));
     await s.locator('#spBrkCard').scrollIntoViewIfNeeded(); await s.screenshot({ path:'shots/b199-shipments-from-brokers.png' });
 
     // ---- 2C Broker on a phone: the Shipments tab
@@ -7114,7 +7117,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await logIn('dispatch','test-pass-1');
     await s.evaluate(()=>go('ship')); await shipReady(3,0);
     const head = await s.$$eval('#spList th', ts=>ts.map(x=>x.textContent.trim()).join('|'));
-    ok(C.col===false && C.ed===true && C.pre===true && head==='|Client|Container|LCT|From / to|Booking date & time|' && (await s.$$('#spList td.sp-budc')).length===0 && await s.isHidden('#spBudBar'),
+    ok(C.col===false && C.ed===true && C.pre===true && head==='|Client|Container|Trip|LCT|From / to|Booking date & time|' && (await s.$$('#spList td.sp-budc')).length===0 && await s.isHidden('#spBudBar'),
        'update 87: the list of Shipments has no Trip budget column, and a column Booking date & time after the LCT: ' + head);
     const mv1 = (await cells('#spList',E[1]))[1];
     ok(await s.isVisible('#spRateTile') && /NOT IN THE RATE MATRIX$/.test(mv1) && (await s.$$('#spList .sp-norate')).length===1, 'a container whose movement is not in the rate matrix keeps its tag, now under Client, and the tile still counts it: ' + mv1);

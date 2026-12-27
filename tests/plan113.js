@@ -30,35 +30,39 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const gone = id => s.waitForFunction(i=>!document.querySelector('#planList tr[data-ship="'+i+'"]') && !loading, id, { timeout:10000 });
   const trip = no => s.evaluate(n=>{ const d=dispatchList_().filter(x=>x.containerNo===n&&x.status!=='CANCELLED').pop(); return d&&{ type:d.tripType, work:d.work, pickup:d.pickup, drop:d.drop, notes:d.notes, dto:tripDto_(d,{}) }; }, no);
 
+  // update 115: the trip is picked on Booking, in the column Trip; Planner reads it
+  const sd = (id,k) => '#spList tr[data-id="'+id+'"] [data-sd="'+k+'"]', idle = () => s.waitForFunction(()=>!Object.keys(PLQ).length);
+  const book = async (id, ...picks) => { await s.evaluate(()=>go('ship')); await s.waitForSelector(sd(id,'dest')); for (const [k,v] of picks) { if (k==='destTx') { await s.fill(sd(id,k),v); await s.press(sd(id,k),'Tab'); } else await s.selectOption(sd(id,k),v); await idle(); }
+    await s.evaluate(()=>go('plan')); await s.waitForSelector(row(id)); };
+  const cell = id => txt(row(id)+'td:nth-child(2)').then(t=>t.replace(/\s+/g,' ').trim());
+
   ok(!(await s.isVisible('#dpFormCard')), 'the form Plan a trip is gone');
   ok(await txt('#plTitle')==='Booked reserved CVs without truck drivers', 'the list is called: '+await txt('#plTitle'));
   const g = await s.evaluate(()=>[$('plWrap').clientWidth, $('plCard').offsetWidth]); ok(g[1]>g[0]-4, 'the list takes the whole width');
   ok((await s.$$eval('#planList tr[data-ship]', l=>l.map(x=>x.getAttribute('data-ship')).join()))==='S1,S2,S3,S4', 'only the booked ones, the earliest first');
-  ok(!(await s.$$eval('#planList tr[data-ship] td:nth-child(3) b', l=>l.some(x=>/Port →/.test(x.textContent)&&!/^Tala|^TCSI/.test(x.textContent)))), 'no row says Port → TCSI');
-  ok(await s.inputValue(row('S1')+'[data-pa=dest]')==='WH' && await s.inputValue(row('S1')+'[data-pa=wh]')==='W2' && /SECOND WAREHOUSE, 2 Sample St, Caloocan/.test(await txt(row('S1')+'td:nth-child(3) b')) && await txt(row('S1')+'.kind').then(t=>/byahero/i.test(t)), 'the warehouse the client chose is filled in, a Byahero delivery');
-  ok(await s.inputValue(row('S2')+'[data-pa=dest]')==='' && !(await s.$(row('S2')+'.kind')), 'no choice of the client: nothing is filled in');
-  ok(!(await s.$(row('S4')+'[data-pa=dest]')) && /MICT/.test(await txt(row('S4')+'td:nth-child(3)')), 'an empty keeps the destination of the yard report');
-  ok(await txt(row('S3')+'[data-pa=dest]').then(t=>/Port to TCSI\s+Port to warehouse/.test(t)), 'the planner chooses Port to TCSI or Port to warehouse');
+  ok((await s.$$eval('#planList th', l=>l.map(x=>x.textContent).join('|')))==='Booking date & time|Container|Line / client|Driver' && !(await s.$('#planList .pa-dest')), 'Planner has no column Trip');
+  ok(/ATI South Harbor → SECOND WAREHOUSE, 2 Sample St, Caloocan/.test(await cell('S1')) && /byahero/i.test(await txt(row('S1')+'.kind')), 'the warehouse the client chose is the trip, a Byahero delivery: '+await cell('S1'));
+  ok(!/→/.test(await cell('S2')) && /not picked yet/.test(await txt(row('S2')+'.pa-pick')) && !(await s.$(row('S2')+'[data-pa=driver]')), 'a trip not picked yet is asked for on Booking, before the driver');
+  ok(/→ MICT/.test(await cell('S4')) && !!(await s.$(row('S4')+'[data-pa=driver]')), 'an empty keeps the destination of the yard report: '+await cell('S4'));
   await s.screenshot({ path:'shots/b290-planner-booked-cvs.png' });
 
-  await s.selectOption(row('S2')+'[data-pa=driver]','PEDRO SANTOS'); await s.click(row('S2')+'[data-pa=go]');
-  ok(/Choose Port to TCSI or Port to warehouse for PDSU1130022/.test(await toasts()), 'Assign without a choice asks for it');
-  await s.selectOption(row('S2')+'[data-pa=dest]','WH'); await s.click(row('S2')+'[data-pa=go]'); ok(/Choose the warehouse of PDSU1130022/.test(await toasts()), 'Port to warehouse, with two warehouses: it asks which one');
-  await s.selectOption(row('S2')+'[data-pa=dest]','TALA');
-  ok(/hustling/i.test(await txt(row('S2')+'.kind')) && await s.inputValue(row('S2')+'[data-pa=driver]')==='PEDRO SANTOS', 'TCSI: a Hustling trip, and the picked driver stays');
+  await s.click(row('S2')+'[data-pa=book]'); await s.waitForSelector(sd('S2','dest'));
+  ok(await s.$$eval('#spList tr[data-id]', l=>l.map(x=>x.getAttribute('data-id')).join())==='S2', 'Pick it on Booking opens Booking at that container'); await s.fill('#spFind','');
+  await book('S2',['dest','WH']); ok(/not picked yet/.test(await txt(row('S2')+'.pa-pick')), 'Port to warehouse without which one: Planner still waits');
+  await book('S2',['dest','TALA']);
+  await s.selectOption(row('S2')+'[data-pa=driver]','PEDRO SANTOS'); await s.evaluate(()=>load(false));
+  ok(/hustling/i.test(await txt(row('S2')+'.kind')) && await s.inputValue(row('S2')+'[data-pa=driver]')==='PEDRO SANTOS', 'TCSI: a Hustling trip, and the picked driver stays: '+await cell('S2'));
   await s.click(row('S2')+'[data-pa=go]'); await gone('S2'); let t = await trip('PDSU1130022');
   ok(t && t.type==='PORT_TALA' && t.work==='HUSTLING', 'to TCSI: '+JSON.stringify(t));
 
   await s.selectOption(row('S1')+'[data-pa=driver]','PEDRO SANTOS'); await s.click(row('S1')+'[data-pa=go]'); await gone('S1'); t = await trip('PDSU1130011');
   ok(t && t.type==='PORT_WH' && t.work==='BYAHERO' && t.drop==='SECOND WAREHOUSE, 2 SAMPLE ST, CALOOCAN' && /SECOND WAREHOUSE/.test(t.dto), 'to the warehouse of the client: '+JSON.stringify(t));
   await s.evaluate(()=>{ const d=dispatchList_().filter(x=>x.containerNo==='PDSU1130011').pop(); boardCancelDispatch(B.token,d.id); return load(false); });
-  await s.waitForSelector(row('S1')); await s.selectOption(row('S1')+'[data-pa=wh]','W1'); await s.selectOption(row('S1')+'[data-pa=driver]','PEDRO SANTOS'); await s.click(row('S1')+'[data-pa=go]'); await gone('S1'); t = await trip('PDSU1130011');
+  await s.waitForSelector(row('S1')); await book('S1',['wh','W1']); await s.selectOption(row('S1')+'[data-pa=driver]','PEDRO SANTOS'); await s.click(row('S1')+'[data-pa=go]'); await gone('S1'); t = await trip('PDSU1130011');
   ok(t && /^MAIN WAREHOUSE/.test(t.drop) && t.dto==='' && /set by the office/.test(t.notes), 'another warehouse than the client chose: the driver is shown only that one');
 
-  await toasts(); await s.selectOption(row('S3')+'[data-pa=dest]','WH'); await s.selectOption(row('S3')+'[data-pa=driver]','PEDRO SANTOS'); await s.click(row('S3')+'[data-pa=go]');
-  ok(/Type the address where PDSU1130033/.test(await toasts()), 'Another address: the address is asked for');
-  await s.fill(row('S3')+'[data-pa=destTx]','9 Typed Road, Pasig'); await s.evaluate(()=>load(false));
-  ok(await s.inputValue(row('S3')+'[data-pa=destTx]')==='9 Typed Road, Pasig' && await s.evaluate(()=>document.activeElement.getAttribute('data-pa')==='destTx'), 'a refresh keeps what is being typed');
+  await toasts(); await book('S3',['dest','WH'],['destTx','9 Typed Road, Pasig']); await s.evaluate(()=>load(false));
+  ok(/→ 9 Typed Road, Pasig/.test(await cell('S3')), 'a typed address is the trip: '+await cell('S3')); await s.selectOption(row('S3')+'[data-pa=driver]','PEDRO SANTOS');
   await s.screenshot({ path:'shots/b291-planner-another-address.png' });
   await s.click(row('S3')+'[data-pa=go]'); await gone('S3'); t = await trip('PDSU1130033');
   ok(t && t.type==='PORT_WH' && t.drop==='9 TYPED ROAD, PASIG', 'the typed address is the destination: '+JSON.stringify(t));
@@ -67,7 +71,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ['PLATE','DRIVER','ASSIGNED AT','TRIP','DISPATCH ID'].forEach(k=>{ if(SHC[k]!==undefined) base[SHC[k]]=''; }); sh.appendRow(base); return load(false); });
   await s.waitForSelector(row('S6')); await s.selectOption(row('S4')+'[data-pa=driver]','JUAN DELA CRUZ');
   ok(/SINGLE TRANSACTION/.test(await txt(row('S4')+'.pa-hint')), 'an empty to the port alone: single transaction'); await s.click(row('S4')+'[data-pa=go]'); await gone('S4');
-  await s.selectOption(row('S6')+'[data-pa=dest]','TALA'); await s.selectOption(row('S6')+'[data-pa=driver]','JUAN DELA CRUZ');
+  await s.evaluate(()=>loadShip(true)); await book('S6',['dest','TALA']); await s.selectOption(row('S6')+'[data-pa=driver]','JUAN DELA CRUZ');
   ok(/DOUBLE TRANSACTION after the return of PDSU1130044/.test(await txt(row('S6')+'.pa-hint')), 'a port trip after it: '+await txt(row('S6')+'.pa-hint'));
   await s.screenshot({ path:'shots/b292-planner-double-detected.png' }); await toasts(); await s.click(row('S6')+'[data-pa=go]'); await gone('S6');
   ok(await s.evaluate(()=>{ const l=dispatchList_(), a=l.find(x=>x.containerNo==='PDSU1130044'), b=l.find(x=>x.containerNo==='PDSU1130066'); return a.pair===b.id&&b.pair===a.id; }), 'saved as one double transaction');

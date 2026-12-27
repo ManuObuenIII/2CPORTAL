@@ -262,7 +262,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
   { v: 115, date: "Dec 27, 2026",
-    o: ["Booking: in the Available list the condition (Empty or Loaded), the size and the shipping line now stand under the container number, so the client has more room.",
+    o: ["Booking: in the Available list the condition (Empty or Loaded) and the broker stand under Incoming or Outgoing, and the size and the shipping line under the container number, so the client has more room.",
+        "Booking: the column Trip moved here from Planner. Pick Port to TCSI or Port to warehouse, and the warehouse, for each loaded container that waits at a port. Planner shows the trip picked here and asks only for the driver.",
+        "Booking: the list of the containers still at the port opens and closes with a tap on its line.",
+        "Booking: the gatepass is a colored circle without words: red is DEA, orange is X-Ray, green is clear.",
         "Booking: the list With a tractor is now called With a driver."],
     d: [] },
   { v: 114, date: "Dec 27, 2026",
@@ -987,7 +990,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
   "PRE-ADVISE", "PRE-ADVISE BY",      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
   "PORT DATE",      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
-  "CLIENT CODE"];      // update 114: the client code as typed in the Incoming sheet; CLIENT is its name in the Masterlist
+  "CLIENT CODE",      // update 114: the client code as typed in the Incoming sheet; CLIENT is its name in the Masterlist
+  "TRIP TO", "DELIVER TO"];      // update 115: where a loaded container of a port goes, picked on Booking or Planner: TCSI, the id of a warehouse of the client, or OTHER; and the address of the last two
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -11717,7 +11721,7 @@ var EDIT_CALLS = {
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
   boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
-  boardShipPreadvise: "ship", boardShipBooking: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
+  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
   boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
@@ -16120,7 +16124,7 @@ function shipRows_(max) {
     var id = clean_(v[SHC["SHIPMENT ID"]]), no = normKey_(v[SHC["CONTAINER NO."]]);
     if (!id || !no) return;
     out.push({ row: start + i, id: id, kind: up_(v[SHC["KIND"]]) === "LOADED" ? "LOADED" : "EMPTY", containerNo: no, size: clean_(v[SHC["SIZE"]]).replace(/\D/g, ""),
-      line: clean_(v[SHC["SHIPPING LINE"]]), dest: clean_(v[SHC["DESTINATION"]]), consignee: clean_(v[SHC["CONSIGNEE"]]), client: clean_(v[SHC["CLIENT"]]), clientCode: up_(v[SHC["CLIENT CODE"]]), lct: v[SHC["LCT"]],
+      line: clean_(v[SHC["SHIPPING LINE"]]), dest: clean_(v[SHC["DESTINATION"]]), consignee: clean_(v[SHC["CONSIGNEE"]]), client: clean_(v[SHC["CLIENT"]]), clientCode: up_(v[SHC["CLIENT CODE"]]), tripTo: clean_(v[SHC["TRIP TO"]]), deliverTo: clean_(v[SHC["DELIVER TO"]]), lct: v[SHC["LCT"]],
       reportOf: clean_(v[SHC["REPORT OF"]]), status: up_(v[SHC["STATUS"]]) || "AVAILABLE", plate: clean_(v[SHC["PLATE"]]), driver: clean_(v[SHC["DRIVER"]]),
       dispatchId: clean_(v[SHC["DISPATCH ID"]]), assignedAt: v[SHC["ASSIGNED AT"]], assignedBy: clean_(v[SHC["ASSIGNED BY"]]), addedAt: v[SHC["ADDED AT"]],
       addedBy: clean_(v[SHC["ADDED BY"]]), file: clean_(v[SHC["FILE"]]), trip: clean_(v[SHC["TRIP"]]),
@@ -16221,6 +16225,46 @@ function boardShipPreadvise(token, p) {
   logBoard_(ctx.name, clear ? "PRE-ADVISE TAKEN OFF" : "PRE-ADVISED", res.no + (clear && res.was ? " · was " + res.was : ""));
   return { ok: true, preadvise: res.day,
     message: clear ? "The pre-advise of " + res.no + " was taken off." : res.no + " is pre-advised." + (BOOKER_LOCK && res.gate && !res.booked ? " Its gate pass is released: the booker is asked for its booking date and time." : "") };
+}
+// Update 115 (MANU: "should be able to select if port to tcsi or port to warehouse"): the trip of a loaded container that waits at a port, picked on Booking
+// or on Planner; both show the same choice. p: { id, v: "" (none) | "TALA" | the id of a warehouse of its client | "ELSE", to: the address typed for ELSE }
+function boardShipDest(token, p) {
+  editNeed_(token, "boardShipDest");
+  var ctx = needOfficeCtx_(token);
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!PLAN_PICK_DEST || !queueOn_()) throw new Error("The destination of a container is not picked here (PLAN_PICK_DEST in Code.gs).");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var id = clean_(p.id), v = clean_(p.v), to = clean_(p.to).slice(0, 160);
+  if (!id) throw new Error("Choose the container.");
+  if (v === "ELSE" && !to) throw new Error("Type the address where the container is delivered.");
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st !== "AVAILABLE") throw new Error(x.containerNo + " already has a driver: its trip is not changed here.");
+    if (shipTrip_(x, master_()).tripType !== "PORT_TALA") throw new Error(x.containerNo + " does not wait at a port, so its destination is not picked here.");
+    if (v && v !== "TALA" && v !== "ELSE") {
+      var dl = dlvMap_()[x.containerNo], key = clientKey_(x.client), w = whRows_().filter(function(q) { return q.id === v && q.status === "ACTIVE" && q.key === key; })[0];
+      if (dl && dl.id === v) to = whTo_(dl.name, dl.address);
+      else if (w) to = whTo_(w.name, w.address, w.city);
+      else throw new Error("That warehouse is not on the list of the client of " + x.containerNo + " any more. Refresh the board.");
+    } else if (v !== "ELSE") to = "";
+    var mark = v === "TALA" ? "TCSI" : v === "ELSE" ? "OTHER" : v;
+    if (mark !== x.tripTo || to !== x.deliverTo) shipSet_(ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), x.row, { "TRIP TO": mark, "DELIVER TO": to });
+    return { no: x.containerNo, mark: mark };
+  });
+  var said = !res.mark ? "no trip chosen" : v === "TALA" ? "Port to TCSI" : "Port to warehouse, " + to;
+  logBoard_(ctx.name, "TRIP PICKED", res.no + " · " + said);
+  return { ok: true, tripTo: v, deliverTo: to, message: res.no + ": " + said + "." };
+}
+// What the lists of Booking and Planner need to pick it. o: the container as the board gets it; whs is filled per client
+function shipDest_(o, x, t, dl, whAll, whs) {
+  if (t.tripType !== "PORT_TALA") return;
+  var wk = clientKey_(x.client);
+  o.destPick = true; o.wk = wk;
+  if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city) }; });
+  if (dl && dl.id) o.dlv = { id: dl.id, to: whTo_(dl.name, dl.address) };
+  if (x.tripTo) { o.tripTo = x.tripTo === "TCSI" ? "TALA" : x.tripTo === "OTHER" ? "ELSE" : x.tripTo; o.deliverTo = x.deliverTo; }
 }
 function boardShipBooking(token, p) {
   editNeed_(token, "boardShipBooking");      // update 111
@@ -17166,12 +17210,7 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       source: x.source, storage: day_(x.storage), storageMs: ms(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage), storageDays: dueDays_(x.storage), demurrageDays: dueDays_(x.demurrage),
       remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "", gatepass: gateDay_(x.gatepass),
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]) });
-    if (pickD && t.tripType === "PORT_TALA") {
-      var wk = clientKey_(x.client), dl = dlvAll[x.containerNo], o113 = out[out.length - 1];
-      o113.destPick = true; o113.wk = wk;
-      if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city) }; });
-      if (dl && dl.id) o113.dlv = { id: dl.id, to: whTo_(dl.name, dl.address) };
-    }
+    if (pickD) shipDest_(out[out.length - 1], x, t, dlvAll[x.containerNo], whAll, whs);      // update 113, 115
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
     var og = outOf_(x.containerNo), bk = shipBooking_(x);
     if (og) { out[out.length - 1].daysStored = og.days; out[out.length - 1].booking = og.booking; out[out.length - 1].bookingMs = og.ms || 0; }
@@ -17870,6 +17909,7 @@ function boardShipmentsRo_(token) {
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
   var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
+  var pickD = PLAN_PICK_DEST && queueOn_(), whs = {}, whAll = pickD && whOn_() ? whRows_().filter(function(w) { return w.status === "ACTIVE"; }) : [];      // update 115
   var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_(),
     pfee = portFeeTable_(), feeSum = { n: 0, paying: 0, est: 0, total: 0, basic: 0, over: 0, soon: 0, soonDays: STORAGE_WARN_DAYS };      // update 110
   shipRows_().forEach(function(s) {
@@ -17902,6 +17942,7 @@ function boardShipmentsRo_(token) {
       if (s.source === "INCOMING") { counts.INCOMING++; base.sheetRow = +where[s.containerNo] || 0; }
       if (s.source === "BROKER") counts.BROKER++;      // update 75: from 2C Broker, its gate pass released      // its row in the Incoming sheet at the last reading
       base.deliverTo = up_(s.dest) || up_(s.consignee);
+      if (pickD) shipDest_(base, s, t, dlvAll[s.containerNo], whAll, whs);      // update 115
       counts[s.budget === "" ? "NOBUDGET" : "BUDGETED"]++;
       if (pre && s.budget === "") { var pq = shipPlanOf_(s, t, bMemo); base.plan = pq.plan; base.noRate = pq.noRate; if (pq.noRate) counts.NORATE++; }      // its budget: the rate matrix (update 70)
       else if (canB && s.budget === "") base.plan = shipBudgetPlan_(s, t, bMemo);      // what the rate matrix would give: offered in "Set budget"
@@ -17933,7 +17974,7 @@ function boardShipmentsRo_(token) {
     return { plate: x.plate, driver: x.driver, work: x.work, workLabel: x.workLabel, status: x.status, waiting: waiting[normPlate_(x.plate)] || 0 };
   });
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
-  return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
+  return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, whs: whs, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
