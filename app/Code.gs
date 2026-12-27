@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 114;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 115;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 115, date: "Dec 27, 2026",
+    o: ["Booking: in the Available list the condition (Empty or Loaded), the size and the shipping line now stand under the container number, so the client has more room.",
+        "Booking: the list With a tractor is now called With a driver."],
+    d: [] },
   { v: 114, date: "Dec 27, 2026",
     o: ["Booking: in the Available list the column Movement is now Client, with the client code and the client name, then the broker, the item and the weight.",
         "Booking: the gate pass day stands with the storage and demurrage days. The port the container comes from and its remark (RED = DEA) stand under the port storage fee. The search also finds the client code and name.",
@@ -17803,7 +17807,7 @@ function boardIncomingSync(token) {
     (st.hidden ? ", " + st.hidden + " in hidden rows" : ""));
   return { ok: true, incoming: incomingInfo_(st), message: st.waiting + " container" + (st.waiting === 1 ? " waits" : "s wait") + " at the port." + (st.added ? " " + st.added + " new." : "") +
     (st.gone ? " " + st.gone + " taken off: no longer in the sheet, hidden there, or out of the port." : "") + (st.hidden ? " " + st.hidden + " hidden row" + (st.hidden === 1 ? " is" : "s are") + " left out." : "") +
-    (st.busy ? " " + st.busy + " with a tractor." : "") + (st.writeError ? " The sheet could not be written: " + st.writeError : "") +
+    (st.busy ? " " + st.busy + " with a driver." : "") + (st.writeError ? " The sheet could not be written: " + st.writeError : "") +
     (st.ocl ? (st.ocl.ok ? " From OCL's sheet: " + st.ocl.added + " row" + (st.ocl.added === 1 ? "" : "s") + " added, " + st.ocl.filled + " empty cell" + (st.ocl.filled === 1 ? "" : "s") + " filled." : " OCL's sheet was not copied: " + st.ocl.error) : "") };      // update 91
 }
 
@@ -18005,7 +18009,7 @@ function boardShipmentsUpload(token, p) {
   });
   res.skipped = skipped.slice(0, 30);
   res.message = (res.added ? res.added + " shipment" + (res.added === 1 ? "" : "s") + " added." : "Nothing new in this file.") +
-    (res.kept ? " " + res.kept + " already on the list." : "") + (res.busy ? " " + res.busy + " already with a tractor." : "") +
+    (res.kept ? " " + res.kept + " already on the list." : "") + (res.busy ? " " + res.busy + " already with a driver." : "") +
     (res.gone ? " " + res.gone + " taken off, no longer in the file." : "") + (skipped.length ? " " + skipped.length + " row" + (skipped.length === 1 ? "" : "s") + " skipped." : "");
   logBoard_(who, "SHIPMENTS UPLOADED", (file || "a file") + " · " + res.added + " added" + (res.kept ? ", " + res.kept + " kept" : "") + (res.gone ? ", " + res.gone + " taken off" : "") + (skipped.length ? ", " + skipped.length + " skipped" : ""));
   return res;
@@ -18117,7 +18121,7 @@ function boardShipmentUnassign(token, id) {
   editNeed_(token, "boardShipmentUnassign");      // update 111
   var who = needOffice_(token, "dispatch"), s = shipRows_().filter(function(x) { return x.id === clean_(id); })[0];
   if (!s) throw new Error("Shipment not found.");
-  if (s.status !== "ASSIGNED") throw new Error("This shipment is not with a tractor.");
+  if (s.status !== "ASSIGNED") throw new Error("This shipment is not with a driver.");
   var d = s.dispatchId ? shipDispatches_()[s.dispatchId] : null;
   if (d && d.status === "ACCEPTED") throw new Error("The driver already started this trip, so it cannot be taken back here.");
   if (d && d.status === "DONE") throw new Error("This trip is done.");

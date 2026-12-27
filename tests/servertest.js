@@ -2213,13 +2213,13 @@ console.log('— available shipments from the Tala yard report: upload, a plate 
      !getInbox(s2.token,'NBB 5678').dispatch.some(x=>x.containerNo===T1), 'taking a 2 × 20 back cancels its dispatch and frees both containers');
   const dE2=shipRow(E2)[SC('DISPATCH ID')], cx=boardCancelDispatch(off.token,dE2);
   ok(cx.ok && cx.freed===1 && av(E2) && shipRow(E2)[SC('STATUS')]==='AVAILABLE', 'a dispatch cancelled on the Dispatch screen frees its shipment too');
-  throws(()=>boardShipmentUnassign(off.token,av(E2).id),/not with a tractor/,'a shipment that waits cannot be taken back');
+  throws(()=>boardShipmentUnassign(off.token,av(E2).id),/not with a driver/,'a shipment that waits cannot be taken back');
 
   // the next report: the list follows the file
   const n0=rows('SHIPMENTS').length;
   up=boardShipmentsUpload(off.token,{rows:[ {kind:'EMPTY',containerNo:E1,size:'40',line:'SINOTRANS',dest:'MIP',client:'OCL'}, {kind:'EMPTY',containerNo:E2,size:'40',line:'WANHAI',dest:'ATI',client:'OCL',lct:'2026-12-07 08:00'},
     {kind:'EMPTY',containerNo:T1,size:'20',line:'SINOTRANS',dest:'ESAFE',client:'OCL',lct:'2026-12-05 09:00'}, {kind:'EMPTY',containerNo:cno('TALU',100009),size:'40',line:'SITC',dest:'PIER16',client:'OCL'} ],kinds:['EMPTY'],file:'next.xlsx',reportOf:'Current state - generated 12/02/2026 08:00:00 AM'});
-  ok(up.added===1 && up.kept===2 && up.busy===1 && up.gone===2 && rows('SHIPMENTS').length===n0+1 && /1 shipment added\. 2 already on the list\. 1 already with a tractor\. 2 taken off, no longer in the file\./.test(up.message), 'a newer report adds what is new and takes off what waited and is no longer in it: '+up.message);
+  ok(up.added===1 && up.kept===2 && up.busy===1 && up.gone===2 && rows('SHIPMENTS').length===n0+1 && /1 shipment added\. 2 already on the list\. 1 already with a driver\. 2 taken off, no longer in the file\./.test(up.message), 'a newer report adds what is new and takes off what waited and is no longer in it: '+up.message);
   ok(av(E2).drop===ATI && shipRow(E2)[SC('FILE')]==='next.xlsx' && !av(E3) && !av(T2) && shipRow(E3)[SC('STATUS')]==='GONE' && shipRow(T2)[SC('STATUS')]==='GONE' && as(E1) && as(E1).state==='ASSIGNED' && shipRow(E1)[SC('FILE')]===FILE && as(T3) && av(L2),
      'a waiting row follows what the new report says, an assigned one is left alone, and the loaded ones stay because that sheet was not in the file');
   up=boardShipmentsUpload(off.token,{rows:[{kind:'EMPTY',containerNo:E3,size:'45',line:'WANHAI',dest:'ATI'}],kinds:['EMPTY'],file:'again.xlsx',sync:false});
