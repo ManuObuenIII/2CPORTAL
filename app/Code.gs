@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 111;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 113;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 113, date: "Dec 27, 2026",
+    o: ["Planner: the form Plan a trip is removed. The screen is the list of booked reserved CVs without truck drivers, the earliest booking first.",
+        "Planner detects single and double transactions by itself: TCSI to a port or CY, then a trip from a port to TCSI or a warehouse, is a double transaction. Any other trip is single. It is checked again when the order changes or a trip is cancelled.",
+        "Once a driver is assigned the trip moves to Dispatch: the line of each driver is there now, and Dispatched trips has the tabs All, Started and Not yet started.",
+        "Planner: a loaded container at the port is no longer always Port → TCSI. The planner picks Port to TCSI or Port to warehouse in the row, and for a warehouse which one: a warehouse of its client (the one the client chose on 2C Shipper is already filled in) or another address."],
+    d: [] },
   { v: 111, date: "Dec 27, 2026",
     o: ["Users, Screens: an Admin now gives each screen of an office account No, View or Edit. View can look but not change anything: the buttons are gone and the portal refuses the change.",
         "Edit on Masterlist lets the account change its lists, whatever its account type. Accounts whose screens were chosen before keep what they had until an Admin saves them again."],
@@ -657,6 +663,15 @@ var PHOTO_CAMERA_FIRST = true;            // update 74: a photo button opens the
 // Planning opens on Assign driver, the containers waiting with a booking date & time (earliest first), each with a driver to pick; the trips with a
 // driver are on the tab Driver assigned (the plan per driver). false = no such tab, the tab is called Plan again.
 var PLAN_ASSIGN_TAB = true;
+// update 113 (MANU, Dec 27, a marked picture of Planner): "Remove. Not need" across the form Plan a trip; "Planner - Booked Reserved CVs without Truck
+// Drivers"; "Should not be Port > TCSI" at the column Trip, and on the card: the planner picks the destination.
+var PLAN_FORM = false;                    // true = the form Plan a trip is on Planner again (double transactions, 2x20, a container that is not on the list)
+var PLAN_PICK_DEST = true;                // Assign driver: a loaded container at a port has a list of destinations, the warehouses of its client (the one the client
+                                          // chose on 2C Shipper is filled in), TCSI, or another address typed there. false = always Port → TCSI, as before
+var PLAN_TO_DISPATCH = true;              // "Once driver is assigned from Planner. Then moves to Dispatch": Planner holds only the containers without a driver; the line of each
+                                          // driver (order, show now, cancel) and the statuses of the started trips are on Dispatch. false = on the tabs of Planner, as before
+var DOUBLE_DETECT = true;                 // "the system must detect if the trips are single or double": in the line of a driver, TCSI → port or CY directly followed by
+                                          // port → TCSI or port → warehouse is a double transaction, any other trip is single (dblSync_). false = nobody says, as before
 var PLAN_HISTORY_DAYS = 3;                // update 74: Planning also lists the trips started (with the driver's statuses), done and cancelled in the last days; 0 = only the plan
 var BUDGET_CONFIRM_ON = true;             // a trip budget that Disbursements released is confirmed by its driver in the app, with the amount received. false = nobody is asked
 var BUDGET_CONFIRM_START = "";            // "" = the budgets recorded after this version is first opened (kept in Script Property BUDGET_CONFIRM_START). Or a day: "2026-12-09"
@@ -1773,8 +1788,9 @@ function dlvWhen_(when) {
   return d;
 }
 // The warehouse the client chose, on a delivery trip of the driver (memo: one reading per call)
+var DLV_OFFICE_NOTE = "Deliver to the address of this trip (set by the office)";      // update 113: the planner sent it elsewhere than the client chose
 function tripDto_(d, memo) {
-  if (!whOn_() || !d || !d.containerNo || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].drop !== "WAREHOUSE") return "";
+  if (!whOn_() || !d || !d.containerNo || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].drop !== "WAREHOUSE" || clean_(d.notes).indexOf(DLV_OFFICE_NOTE) > -1) return "";
   if (!memo.map) memo.map = dlvMap_();
   return dlvText_(memo.map[normKey_(d.containerNo)]);
 }
@@ -10193,7 +10209,7 @@ function dispatchObj_(r, row) {
     notes: clean_(r[DC["NOTES"]]), status: up_(r[DC["STATUS"]]) || "ASSIGNED", createdBy: clean_(r[DC["CREATED BY"]]),
     tripId: clean_(r[DC["TRIP ID"]]), alert: clean_(r[DC["DRIVER ALERT"]]), client: up_(r[DC["CLIENT"]]), pair: clean_(r[DC["DOUBLE WITH"]]), createdMs: ts instanceof Date ? ts.getTime() : 0,
     createdAt: ts instanceof Date ? fmt_(ts, "MMM d, h:mm a") : clean_(ts),
-    order: planOrder_(r[DC["PLAN ORDER"]]), shownMs: sh instanceof Date ? sh.getTime() : (clean_(sh) ? 1 : 0), shownAt: when_(sh),
+    order: planOrder_(r[DC["PLAN ORDER"]]), shownMs: sh instanceof Date ? sh.getTime() : (clean_(sh) ? 1 : 0), shownAt: when_(sh), acceptedMs: ms_(r[DC["ACCEPTED AT"]]),
     budgetAsked: Number(num_(r[DC["BUDGET ASKED"]])) || 0, budgetSaid: /^(YES|NO)$/.test(up_(r[DC["DRIVER BUDGET"]])) ? up_(r[DC["DRIVER BUDGET"]]) : "",
     tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]), updatedMs: ms_(r[DC["UPDATED AT"]]) };
 }
@@ -10230,6 +10246,8 @@ function dispatchDone_(tripId) {
 // DOUBLE WITH on the return: the dispatch id of its pick-up. Empty = nobody said, and the portal looks at the trip before (roundTripLeg2_).
 function hustleReturnType_(type, pickup) { return type === "TALA_PORT" || (type === "EMPTY_RETURN" && isTala_(pickup)); }
 function hustlePickType_(type) { var t = TRIP_TYPES[type]; return !!t && t.pickup === "PORT" && t.drop === "TALA"; }
+// The second trip of a double transaction: from a port to the yard, or (update 113, MANU: "next trip is port to TCSI/warehouse") to a warehouse
+function dblPickType_(type) { return hustlePickType_(type) || (DOUBLE_DETECT && type === "PORT_WH"); }
 function dblOff_(v) { return /^(NO|NONE|OWN|ALONE)$/i.test(clean_(v)); }
 // What a dispatch is paired with → null, { leg: 1, other, pick, client } for the return, or
 // { leg: 2, other, trip (of the return, "" until it starts), waiting, dest, two20, client } for the pick-up
@@ -10237,13 +10255,13 @@ function doubleOf_(d, list) {
   var p = clean_(d && d.pair), o = null;
   if (!p || dblOff_(p)) return null;
   (list || dispatchList_()).forEach(function(x) { if (x.id === p) o = x; });
-  if (hustlePickType_(d.tripType)) {
+  if (dblPickType_(d.tripType)) {
     if (!o) return { leg: 2, other: null, trip: p, waiting: false, dest: "", two20: false, client: "" };      // a return the driver started with no dispatch
     if (o.status === "CANCELLED" || !hustleReturnType_(o.tripType, o.pickup)) return null;
     return { leg: 2, other: o, trip: o.tripId || "", waiting: o.status === "ASSIGNED", dest: o.drop, two20: !!o.containerNo2, client: o.client };
   }
   if (hustleReturnType_(d.tripType, d.pickup)) {
-    if (!o || o.status === "CANCELLED" || !hustlePickType_(o.tripType)) return null;
+    if (!o || o.status === "CANCELLED" || !dblPickType_(o.tripType)) return null;
     return { leg: 1, other: o, pick: o.pickup, client: o.client };
   }
   return null;
@@ -10257,7 +10275,7 @@ function doubleSays_(d, list) {
 // A dispatched Hustling pick-up at the moment the driver starts it → null (nobody said: the portal looks at the trip before), { own: true }
 // (sent as a trip on its own), { wait: true, dest } (its return has not started yet) or { trip } (the second leg of that return)
 function doubleStart_(disp) {
-  if (!disp || !hustlePickType_(disp.tripType) || !clean_(disp.pair)) return null;
+  if (!disp || !dblPickType_(disp.tripType) || !clean_(disp.pair)) return null;
   if (dblOff_(disp.pair)) return { own: true };
   var x = doubleOf_(disp);
   if (!x) return null;
@@ -10271,7 +10289,7 @@ function doubleStart_(disp) {
 function openReturn_(name, plate, list, lt) {
   var np = normPlate_(plate), taken = {}, cutoff = Date.now() - 5 * 86400000, w = null;
   var mine = function(d) { return d.driver ? (d.driver === name || sameName_(d.driver, name)) : (!!np && normPlate_(d.plate) === np); };
-  list.forEach(function(d) { if (d.status !== "CANCELLED" && hustlePickType_(d.tripType) && d.pair && !dblOff_(d.pair)) taken[d.pair] = true; });
+  list.forEach(function(d) { if (d.status !== "CANCELLED" && dblPickType_(d.tripType) && d.pair && !dblOff_(d.pair)) taken[d.pair] = true; });
   if (lt && lt.tripId && hustleReturnType_(lt.tripType, lt.pickup) && !!name && (lt.driver === name || sameName_(lt.driver, name))) {
     var ltWork = TRUCK_WORK[lt.work] ? lt.work : tripWork_("", lt.tripType);
     var done = lt.status === S.DROPPED, running = !done && QUIET_STATUSES.indexOf(lt.status) < 0;
@@ -10337,6 +10355,40 @@ function tripQueue_(name, plate, list, lt) {
   else if (out.auto) { out.shown = [out.head]; out.why = out.state; }
   return out;
 }
+// Update 113 (MANU: "the planner doesnt need to select single or double transaction, the system must detect if the trips are single or double"):
+// the trips that wait for a driver are read in their order. A return of an empty (TCSI → port or CY) whose next trip starts at a port is a double
+// transaction with it; so is the return the driver is on (or has just finished) with the first trip of the line. Every other trip is single. Called when
+// a trip is planned, moved or cancelled. A pick-up marked NO (a trip on its own) stays so. → the ids of the trips that are in a double now. Never throws.
+function dblSync_(name, plate) {
+  var out = {};
+  if (!DOUBLE_DETECT || !queueOn_()) return out;
+  try {
+    withLock_(function() {
+      var list = dispatchList_(), q = tripQueue_(clean_(name), plate, list, null), line = [], want = {}, prev = null, byId = {};
+      list.forEach(function(d) { byId[d.id] = d; });
+      q.items.forEach(function(d) { line.push(d); if (d.ride) line.push(d.ride); });
+      line.forEach(function(d) { want[d.id] = dblOff_(d.pair) ? d.pair : ""; });
+      q.cont.forEach(function(d) { out[d.id] = true; });
+      if (!q.cont.length && line.length && clean_(plate)) {
+        var lt = latestOf_(plate); if (lt) lt.ms = new Date(lt.timestamp).getTime();
+        var open = openReturn_(clean_(name), plate, list, lt);
+        if (open && open.state !== "WAITING") prev = { id: open.id };
+      }
+      line.forEach(function(d) {
+        if (prev && dblPickType_(d.tripType) && !dblOff_(d.pair)) { want[d.id] = prev.id; if (byId[prev.id]) want[prev.id] = d.id; out[d.id] = out[prev.id] = true; prev = null; return; }
+        prev = hustleReturnType_(d.tripType, d.pickup) ? d : null;
+      });
+      for (var id in want) if (byId[id] && clean_(byId[id].pair) !== want[id]) dispatchMark_(byId[id].row, { "DOUBLE WITH": want[id] });
+    });
+  } catch (e) { try { Logger.log("Single or double: " + e.message); } catch (e2) {} }
+  return out;
+}
+// Was the budget of this second trip of a double asked together with its return? Not when it joined a return that had started already: it has its own then.
+function dblBudgetIn_(d, x) {
+  if (!x || x.leg !== 2) return false;
+  if (!DOUBLE_DETECT || !queueOn_() || !x.other || x.other.status === "ASSIGNED" || !x.other.acceptedMs) return true;
+  return !!d.shownMs && d.shownMs <= x.other.acceptedMs;
+}
 // The rows the driver is shown now: the trip, and the pick-up loaded that goes with it
 function queueShownRows_(q) { var rows = []; q.shown.forEach(function(d) { rows.push(d); if (d.ride) rows.push(d.ride); }); return rows; }
 // A trip of the version before was told to the driver when it was sent: it is not told a second time
@@ -10364,7 +10416,7 @@ function queueTell_(name, plate, lt) {
       [d, pick].forEach(function(x) { if (x) { out.told.push(x.id); try { tab_(DISPATCH_SHEET).getRange(x.row, DC["DRIVER ALERT"] + 1).setValue(out.alert); } catch (e) {} } });
     };
     q.shown.forEach(function(d) {
-      var ride = d.ride || null, second = q.why === "CONT" || (d.pair && !dblOff_(d.pair) && hustlePickType_(d.tripType) && !!doubleOf_(d, list));
+      var ride = d.ride || null, second = q.why === "CONT" || (d.pair && !dblOff_(d.pair) && dblPickType_(d.tripType) && !!doubleOf_(d, list));
       if (!d.shownMs && queueUntold_(d)) say(d, ride && queueUntold_(ride) ? ride : null, !ride && !!second);
       else if (ride && !ride.shownMs && queueUntold_(ride)) say(ride, null, true);      // a pick-up loaded added to a return the driver already sees
     });
@@ -10399,7 +10451,7 @@ function planBoard_(dAll, ft, m) {
     if (!groups[k]) { groups[k] = who; order.push(k); }
   });
   var brief = function(d) {
-    return { id: d.id, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
+    return { id: d.id, tripLabel: d.tripLabel, back: hustleReturnType_(d.tripType, d.pickup), work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
       size: d.size, shippingLine: d.shippingLine, notes: d.notes, createdAt: d.createdAt, createdBy: d.createdBy, shownAt: d.shownMs ? d.shownAt : "", alert: d.alert };
   };
   var drivers = order.map(function(k) {
@@ -10419,7 +10471,7 @@ function planBoard_(dAll, ft, m) {
       cont: cont, items: q.items.map(item) };
   });
   dAll.forEach(function(d) { delete d.ride; });
-  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON };
+  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, move: !!PLAN_TO_DISPATCH && !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, detect: !!DOUBLE_DETECT, form: !!PLAN_FORM || !PLAN_ASSIGN_TAB || !SHIPMENTS_ON };
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): the trips the drivers started, with
 // every status sent after the start, and the trips done and cancelled in the last PLAN_HISTORY_DAYS days, newest first
@@ -10466,6 +10518,7 @@ function planChange_(who, id, how) {
     return { ok: true, driver: own.driver, plate: own.plate, pos: arr.indexOf(it) + 1, of: arr.length, id: it.id, busy: q.cont.length > 0,
       what: it.tripLabel + " · " + it.pickup + " → " + it.drop + (it.containerNo ? " · " + it.containerNo : "") };
   });
+  dblSync_(res.driver, res.plate);
   var tell = queueTell_(res.driver, res.plate);
   res.told = tell.told.length > 0; res.alert = tell.alert; res.chat = tell.chat;
   res.shown = !!tell.q && tell.q.shown.some(function(x) { return x.id === res.id; });
@@ -10512,7 +10565,7 @@ function inboxItems_(name, plate, list) {
   var ask = BUDGET_ASK_AT_START && rows.length > 0, disb = ask && DISB_ON ? disbRows_(BUDGET_TAIL_ROWS) : [], useMemo = {}, dlvMemo = {};
   return rows.map(function(d) {
     var x = d.pair ? doubleOf_(d, list) : null, dn = doubleSays_(d, list), o = x ? x.other : null;
-    return { budget: ask ? startBudget_(name, d, x && x.leg === 1 ? o : null, disb, !!(x && x.leg === 2)) : null, id: d.id, tripType: d.tripType, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
+    return { budget: ask ? startBudget_(name, d, x && x.leg === 1 ? o : null, disb, dblBudgetIn_(d, x)) : null, id: d.id, tripType: d.tripType, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
              size: d.size, shippingLine: d.shippingLine, emptyReturnTo: d.emptyReturnTo, notes: [dn, d.notes].filter(Boolean).join(" · "), note: d.notes, createdAt: d.createdAt, createdBy: d.createdBy, ms: d.createdMs, double: !!dn,
              part: x ? x.leg : 0, pair: o ? pairBrief_(o, x.leg === 1, useMemo) : null, pairState: !x ? "" : !o ? "DONE" : o.status === "ASSIGNED" ? "WAITING" : o.status === "ACCEPTED" ? "RUNNING" : "DONE",
              pairDest: x && x.leg === 2 ? x.dest : "", dto: tripDto_(d, dlvMemo),      // update 73: the warehouse the client chose (a delivery)
@@ -12181,7 +12234,7 @@ function boardDataRo_(token) {
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
     sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
-    ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
+    ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
     bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
     padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
@@ -12325,6 +12378,7 @@ function dispatchCreate_(who, d, o) {
   // SHIP_DETAILS_LOCKED: what the list says of a chosen container stands, whatever the form sent
   var listLine = s0 ? up_(s0.line) : "", listClient = s0 ? shipPayer_(s0) : "", lockS = SHIP_DETAILS_LOCKED && !!s0 && !!clean_(d.shipId);
   var line0 = (lockS && listLine) || up_(d.shippingLine) || listLine, client0 = txt_((lockS && listClient) || up_(d.client) || listClient || up_(d.clientElse), 80);
+  if (d.elsewhere === true && type.drop === "WAREHOUSE") notes0 = DLV_OFFICE_NOTE + (notes0 ? " · " + notes0 : "");      // update 113: not the warehouse the client chose (tripDto_)
   var row = { tripType: d.tripType, work: work, pickup: up_(d.pickup), drop: type.drop === "TALA" ? TALA_YARD_NAME : up_(d.drop), drop2: type.drop === "WAREHOUSE" ? up_(d.drop2) : "",
     containerNo: normKey_(d.containerNo), containerNo2: two20 ? normKey_(d.containerNo2) : "", size: two20 ? "20" : (clean_(d.size).replace(/\D/g, "") || (s0 ? s0.size : "")), notes: notes0.slice(0, 300),
     shippingLine: line0, emptyReturnTo: type.drop === "WAREHOUSE" ? up_(d.emptyReturnTo) : "" };
@@ -12363,6 +12417,7 @@ function dispatchCreate_(who, d, o) {
   }
   res.double = !!dbl || (!!pairWith && pairWith !== "NO");
   if (o.quiet) { res.sent = row; return res; }
+  if (dblSync_(driver, plate)[res.id]) res.double = true;      // update 113: single or double, from the trips of the driver
   // One trip at a time: the trip joins the line of the driver. The driver is told when it shows: now if it is the next one and the driver is free, later if not.
   if (queueOn_()) {
     var tell = queueTell_(driver, plate), tq = tell.q, mineIds = [res.id].concat(pick ? [pick.id] : []);
@@ -12396,13 +12451,13 @@ function boardCancelDispatch(token, id) {
     var left = "";      // the other trip of a double transaction stays with the driver, as a trip on its own
     if (d.pair && !dblOff_(d.pair)) {
       var other = dispatchById_(d.pair);
-      if (other && clean_(other.pair) === d.id) { dispatchMark_(other.row, { "DOUBLE WITH": "" }); if (other.status === "ASSIGNED" || other.status === "ACCEPTED") left = hustlePickType_(other.tripType) ? "PICKUP" : "RETURN"; }
+      if (other && clean_(other.pair) === d.id) { dispatchMark_(other.row, { "DOUBLE WITH": "" }); if (other.status === "ASSIGNED" || other.status === "ACCEPTED") left = dblPickType_(other.tripType) ? "PICKUP" : "RETURN"; }
     }
     return { ok: true, freed: shipFree_(d.id), left: left, own: queueOn_() ? queueOwner_(d, master_()) : null,      // a shipment that was assigned through it is available again
       message: "Cancelled." + (left === "PICKUP" ? " Its pick-up loaded stays with the driver, as a trip on its own." : left === "RETURN" ? " Its return stays with the driver, as a return only." : "") };
   });
   logBoard_(who, "DISPATCH CANCELLED", clean_(id));
-  if (queueOn_() && res.own) { try { queueTell_(res.own.driver, res.own.plate); } catch (e) {} delete res.own; }
+  if (queueOn_() && res.own) { try { dblSync_(res.own.driver, res.own.plate); queueTell_(res.own.driver, res.own.plate); } catch (e) {} delete res.own; }
   if (res.freed) incomingTell_();
   return res;
 }
@@ -14829,11 +14884,12 @@ function planBudget_(d, o) {
   var setOwn = setBudgetOf_(d), setOther = o ? setBudgetOf_(o) : null;      // what the encoder set on Booking for its containers comes first
   if (setOwn !== null && (!o || setOther !== null)) return r2_(setOwn + (setOther || 0));
   try {
-    var rates = billRates_(), two = !!d.containerNo2, own = setOwn !== null ? setOwn : moveValue_(rates, d.client, d.pickup, d.drop, "budget", two, d.work, d.size, !!o);
+    var wh = !!o && !hustlePickType_(o.tripType);      // update 113: the second trip is a delivery to a warehouse, with the budget of its own movement
+    var rates = billRates_(), two = !!d.containerNo2, own = setOwn !== null ? setOwn : moveValue_(rates, d.client, d.pickup, d.drop, "budget", two, d.work, d.size, !!o && !wh);
     if (!o) return r2_(own || 0);
-    var typed = setOwn === null && setOther === null ? comboBudgets_(rates, d.client, d.drop, two, o.pickup)[0] : null;
+    var typed = setOwn === null && setOther === null && !wh ? comboBudgets_(rates, d.client, d.drop, two, o.pickup)[0] : null;
     if (typed) return r2_(typed.budget);
-    var pb = setOther !== null ? setOther : two ? HUSTLING_2X20_PICKUP_BUDGET : moveValue_(rates, o.client || d.client, o.pickup, TALA_YARD_NAME, "budget", false, d.work || "HUSTLING");
+    var pb = setOther !== null ? setOther : wh ? moveValue_(rates, o.client || d.client, o.pickup, o.drop, "budget", false, o.work, o.size) : two ? HUSTLING_2X20_PICKUP_BUDGET : moveValue_(rates, o.client || d.client, o.pickup, TALA_YARD_NAME, "budget", false, d.work || "HUSTLING");
     return r2_((own || 0) + (pb || 0));
   } catch (e) { return r2_((setOwn || 0) + (setOther || 0)); }
 }
@@ -14871,7 +14927,7 @@ function startBudget_(name, d, o, rows, sentOnly) {
 // were still open are confirmed with their amounts. NO: they stay open (the driver can confirm them later), and the office hears of it.
 function budgetAtStart_(name, plate, disp, yes, at) {
   var list = dispatchList_(), x = disp.pair ? doubleOf_(disp, list) : null;
-  var b = startBudget_(name, disp, x && x.leg === 1 ? x.other : null, null, !!(x && x.leg === 2));
+  var b = startBudget_(name, disp, x && x.leg === 1 ? x.other : null, null, dblBudgetIn_(disp, x));
   if (!b) return;
   if (yes && b.kind === "SENT") disbRows_(BUDGET_TAIL_ROWS).forEach(function(d) { if (b.ids.indexOf(d.id) > -1 && d.got === "") budgetMark_(d, d.amount, "at the start of the trip"); });
   if (yes) budgetPlanDisb_(name, plate, disp, NEW_BUDGET_ON_TOP ? b.plan || 0 : (b.kind === "PLAN" ? b.amount : 0), "at the start of the trip");
@@ -14897,7 +14953,7 @@ function budgetLock_(name, tripId, ctx) {
     else got += d.amount;                      // from before the rule, or the confirmation is off: counted as released
   });
   list.forEach(function(d) { if (d.tripId === tripId && d.status !== "CANCELLED") D = d; });
-  var x = D && D.pair ? doubleOf_(D, list) : null, leg2 = !!(x && x.leg === 2), prepMemo = null;
+  var x = D && D.pair ? doubleOf_(D, list) : null, leg2 = dblBudgetIn_(D, x), prepMemo = null;
   var prep = function() { if (prepMemo === null) prepMemo = D && !leg2 ? r2_(planBudget_(D, x && x.leg === 1 ? x.other : null) || 0) : 0; return prepMemo; };
   // plan: the budget of the trip (Shipments, else the rate matrix) · released: the new budgets released (Disbursements) · planGot / planOpen: the part
   // of the plan the driver said yes to / that is still to answer · relOpen: the released budgets not confirmed yet
@@ -17083,6 +17139,8 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
   if (!SHIPMENTS_ON || !sh || sh.getLastRow() < 2) return { n: 0, list: out };
   (dlist || []).forEach(function(d) { dmap[d.id] = d; });
   var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, pre = shipBudgetPre_(), pmemo = {}, dlvAll = whOn_() ? dlvMap_() : {};
+  // update 113: the warehouses of each client, once per client: { its key: [{ id, to: "NAME, ADDRESS, CITY" }] }, for the destination on Planner
+  var pickD = PLAN_PICK_DEST && queueOn_(), whs = {}, whAll = pickD && whOn_() ? whRows_().filter(function(w) { return w.status === "ACTIVE"; }) : [];
   (rows || shipRows_()).forEach(function(x) {
     if (shipState_(x, dmap) !== "AVAILABLE") return;
     var t = shipTrip_(x, m);
@@ -17092,14 +17150,21 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       source: x.source, storage: day_(x.storage), storageMs: ms(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage), storageDays: dueDays_(x.storage), demurrageDays: dueDays_(x.demurrage),
       remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "", gatepass: gateDay_(x.gatepass),
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]) });
+    if (pickD && t.tripType === "PORT_TALA") {
+      var wk = clientKey_(x.client), dl = dlvAll[x.containerNo], o113 = out[out.length - 1];
+      o113.destPick = true; o113.wk = wk;
+      if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city) }; });
+      if (dl && dl.id) o113.dlv = { id: dl.id, to: whTo_(dl.name, dl.address) };
+    }
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
     var og = outOf_(x.containerNo), bk = shipBooking_(x);
     if (og) { out[out.length - 1].daysStored = og.days; out[out.length - 1].booking = og.booking; out[out.length - 1].bookingMs = og.ms || 0; }
     if (bk) { out[out.length - 1].booking = bk; out[out.length - 1].bookingMs = x.bookingAt.getTime(); }      // update 87: the booking typed on Booking comes first
   });
   out.sort(function(a, b) { return (a.lctMs || a.storageMs || 9e15) - (b.lctMs || b.storageMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
-  return { n: out.length, list: out.slice(0, SHIP_MAX_ROWS) };
+  return { n: out.length, list: out.slice(0, SHIP_MAX_ROWS), whs: whs };
 }
+function whTo_(name, address, city) { return [name, address, city].map(clean_).filter(Boolean).join(", "); }
 // The containers of a dispatched trip, each with what the yard report or the Incoming sheet says about it → [{ containerNo, size, kind:
 // EMPTY | LOADED, line, lct, late, storage, storageLate, demurrage, demurrageLate, remarks, broker, item, weight, overstay, source }],
 // with days (days stored) and booking when the Outgoing tab of the Movements sheet lists the container.
@@ -19078,7 +19143,7 @@ function doubleReturns_() {
   var m = {};
   try {
     var list = dispatchList_(3000);
-    list.forEach(function(d) { if (!d.tripId || !d.pair) return; var x = doubleOf_(d, list); if (x && x.leg === 1) m[d.tripId] = true; });
+    list.forEach(function(d) { if (!d.tripId || !d.pair) return; var x = doubleOf_(d, list); if (x && x.leg === 1 && hustlePickType_(x.other.tripType)) m[d.tripId] = true; });      // a return followed by a delivery to a warehouse is paid trip by trip
   } catch (e) {}
   return m;
 }

@@ -981,6 +981,11 @@
     .pa-tbl td { vertical-align:top; }
     .pa-tbl .pa-bk { font-weight:700; white-space:nowrap; }
     .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
+    .pa-tbl .pa-dest { margin-top:4px; display:flex; flex-direction:column; gap:6px; }
+    .pa-tbl .pa-dest select, .pa-tbl .pa-dest input { width:100%; min-width:200px; max-width:300px; box-sizing:border-box; }
+    .pa-tbl .pa-dest input { padding:6px 8px; font:inherit; font-size:13px; margin:0; }
+    #plWrap.solo { grid-template-columns:minmax(0,1fr); }
+    .pa-hint { font-size:12px; color:var(--sub); }
     .pa-pick { display:flex; flex-direction:column; gap:6px; }
     .pa-go { display:flex; gap:6px; align-items:center; }
     /* Budget planning (update 76) */
@@ -1100,7 +1105,7 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
-      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Match containers to drivers for the day, in order</small></span><i class="n" id="nPlan" hidden></i></button>
+      <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
       <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
@@ -1203,7 +1208,7 @@
       <div class="cols3" id="plWrap">
         <div id="plFormSlot"></div>
         <div class="card" id="plCard">
-          <div class="row"><h3 class="grow">Plan per driver</h3><span class="muted" id="plCount"></span></div>
+          <div class="row"><h3 class="grow" id="plTitle">Plan per driver</h3><span class="muted" id="plCount"></span></div>
           <p class="muted" id="plRule" style="margin:-4px 0 10px"></p>
           <div class="pl-tabs" id="plTabs" hidden></div>
           <div id="planList"></div>
@@ -2620,7 +2625,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 111;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 113;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2984,7 +2989,7 @@ function mayDo(fn) { var l = typeof B !== "undefined" && B.data && B.data.blocke
 var VIEW_HIDE = {
   live: ["button.st-time", "[data-budget]"],
   chassis: ["#csFormCard", "#csFreeCard", "#twDepotCard .rt-form", "#twDepots [data-rm]"],
-  plan: ["#dpFormCard", "[data-pl]", ".pa-pick"], dispatch: ["#dpFormCard", "#dispatchList button[data-id]"],
+  plan: ["#dpFormCard", "[data-pl]", ".pa-pick", ".pa-dest"], dispatch: ["#dpFormCard", "#dispatchList button[data-id]", "[data-pl]"],
   confirm: ["#ceGo", "[data-ceundo]", "#ceWaitCard input[type=checkbox]"],
   ship: ["#spUpCard", "#spIncRead", "#spClear", "#spBudBar", "#spPickAll", "input[data-pick]", "[data-rm]", "[data-back]", "[data-book]", "[data-pa]", "[data-bud]"],
   preadv: ["#pvAdd", "#pvLineAdd", "#pvMailRun", "#pvMailSet", "[data-pv]", "[data-pvl]"],
@@ -3104,7 +3109,7 @@ function render() {
   $("dpAlertNote").textContent = d.plan ? (viaChat ? "When a trip shows, its details are written to the driver in the chat (Dispatch)" + (viaMail ? ", and sent by email." : ".") : viaMail ? "When a trip shows, its details are sent to the driver by email." : "")
     : viaChat ? "The details of the trip are also written to the driver in the chat (Dispatch)" + (viaMail ? ", and sent by email." : ".") : viaMail ? "The details of the trip are also sent to the driver by email." : "";
   renderFlags();      // update 74: what drivers report (budget not received, wrong container)
-  renderLive(); renderDispatch(); renderPlan(); renderPods(); renderThreads(); renderTala(); fbContacts();
+  renderLive(); renderDispatch(); if (!(document.activeElement && document.activeElement.getAttribute("data-pa") === "destTx")) renderPlan(); renderPods(); renderThreads(); renderTala(); fbContacts();
   // Do not redraw a list while someone is typing in it (the board refreshes every minute)
   if (!typing("sosList") && !typing("maintList")) renderSos();
   if (!typing("caList")) renderCa();
@@ -4040,18 +4045,29 @@ function kindTag(x) { return x && x.workLabel ? ' <span class="kind ' + esc(x.wo
 // update 73: the status of a dispatched trip, as its pill says it, for the counters above the list
 var DPF = "ALL";
 function dpKey(x) { return x.plan && x.status === "ASSIGNED" && !x.plan.shown ? "PLANNED" : x.status; }
-function dpKeyWord(k) { return k === "PLANNED" ? "Planned" : k === "ASSIGNED" ? (stWords() ? "Not yet started" : B.data.plan ? "Shown to driver" : "Assigned") : k === "ACCEPTED" ? "Started" : k === "DONE" ? "Done" : k === "CANCELLED" ? "Cancelled" : k; }
+function dpKeyWord(k) { return k === "NOTYET" ? "Not yet started" : k === "PLANNED" ? "Planned" : k === "ASSIGNED" ? (stWords() ? "Not yet started" : B.data.plan ? "Shown to driver" : "Assigned") : k === "ACCEPTED" ? "Started" : k === "DONE" ? "Done" : k === "CANCELLED" ? "Cancelled" : k; }
+// The latest status of a started or finished trip, with the ones before it folded under it
+function dpSteps(h) {
+  if (!h || !h.now) return "";
+  var st = h.steps || [];
+  return '<div><b>' + esc(h.now) + '</b></div><div class="muted">since ' + esc(h.nowAt) + '</div>' +
+    (st.length > 1 ? '<details class="dp-steps"><summary>All statuses</summary>' + st.map(function(q) { return '<div>' + esc(q.s) + ' · ' + esc(q.at) + '</div>'; }).join("") + '</details>' : '');
+}
 function renderDispatch() {
   var all = B.data.dispatch, order = ["PLANNED", "ASSIGNED", "ACCEPTED", "DONE", "CANCELLED"], counts = {};
   all.forEach(function(x) { var k = dpKey(x); counts[k] = (counts[k] || 0) + 1; });
   var keys = order.filter(function(k) { return counts[k]; }).concat(Object.keys(counts).filter(function(k) { return order.indexOf(k) < 0; }).sort());
-  if (DPF !== "ALL" && !counts[DPF]) DPF = "ALL";
-  $("dpPills").hidden = !all.length;
+  // update 113 (MANU: "1. ALL 2. Started 3. Not yet started"): three tabs, always there. Not yet started holds the planned trips too
+  var three = !!(B.data.plan && B.data.plan.move), fits = function(x, f) { return f === "ALL" || (f === "NOTYET" ? x.status === "ASSIGNED" : dpKey(x) === f); };
+  if (three) { keys = ["ACCEPTED", "NOTYET"]; counts.ACCEPTED = counts.ACCEPTED || 0; counts.NOTYET = (counts.PLANNED || 0) + (counts.ASSIGNED || 0); }
+  if (DPF !== "ALL" && (three ? keys.indexOf(DPF) < 0 : !counts[DPF])) DPF = "ALL";
+  $("dpPills").hidden = !three && !all.length;
   $("dpPills").innerHTML = [["ALL", "All", all.length]].concat(keys.map(function(k) { return [k, dpKeyWord(k), counts[k]]; })).map(function(q) {
-    return '<button type="button" class="fl-pill' + (q[0] === "CANCELLED" ? "" : q[0] === "ASSIGNED" ? " warn" : "") + (q[0] === DPF ? " on" : "") + '" data-f="' + esc(q[0]) + '" aria-pressed="' + (q[0] === DPF) + '">' + esc(q[1]) + '<i>' + q[2] + '</i></button>';
+    return '<button type="button" class="fl-pill' + (q[0] === "CANCELLED" ? "" : q[0] === "ASSIGNED" || q[0] === "NOTYET" ? " warn" : "") + (q[0] === DPF ? " on" : "") + '" data-f="' + esc(q[0]) + '" aria-pressed="' + (q[0] === DPF) + '">' + esc(q[1]) + '<i>' + q[2] + '</i></button>';
   }).join("");
   Array.prototype.forEach.call($("dpPills").querySelectorAll("button"), function(b) { b.onclick = function() { var f = b.getAttribute("data-f"); DPF = f === DPF ? "ALL" : f; renderDispatch(); }; });
-  var list = DPF === "ALL" ? all : all.filter(function(x) { return dpKey(x) === DPF; });
+  var list = all.filter(function(x) { return fits(x, DPF); }), hist = {};
+  if (three && B.data.plan.hist) ["started", "done"].forEach(function(k) { B.data.plan.hist[k].forEach(function(h) { hist[h.id] = h; }); });      // the statuses the driver sent
   var onlyHere = B.data.options.officeOnly || [];
   $("dpStartNote").textContent = !B.data.options.driverStarts ? "Drivers do not start trips themselves: every trip is assigned here. " :
     onlyHere.length ? "Drivers do not start these themselves, they are assigned here: " + onlyHere.join(", ") + ". " : "";
@@ -4073,7 +4089,7 @@ function renderDispatch() {
         '<td>' + dpCargo(x).map(dpCond).join("") + '</td><td>' + dpMove(x) + '</td><td>' + dpRoute(x) + '</td><td class="nw">' + dpBoxes(x) + '</td><td>' +
         (x.plan && x.status === "ASSIGNED" ? (x.plan.shown ? '<span class="pill warn">' + (stWords() ? 'NOT YET STARTED' : 'SHOWN TO DRIVER') + '</span>' + (x.shownAt ? '<div class="muted">' + (stWords() ? 'the driver sees it ' : '') + 'since ' + esc(x.shownAt) + '</div>' : '')
             : '<span class="pill off">PLANNED</span><div class="muted">trip ' + x.plan.pos + ' of ' + x.plan.of + ' in line</div>')
-          : '<span class="pill ' + (DP_PILL[x.status] || "off") + '">' + esc((stWords() && x.status === "ASSIGNED" ? "NOT YET STARTED" : DP_WORD[x.status]) || x.status) + '</span>') +
+          : '<span class="pill ' + (DP_PILL[x.status] || "off") + '">' + esc((stWords() && x.status === "ASSIGNED" ? "NOT YET STARTED" : DP_WORD[x.status]) || x.status) + '</span>' + dpSteps(hist[x.id])) +
         (x.alert && !/^(planned|sending)$/i.test(x.alert) ? '<div class="muted">Phone alert: ' + esc(x.alert) + '</div>' : '') + '</td>' +
         '<td>' + (x.status === "ASSIGNED" && can("dispatch") ? '<button class="btn sm ghost" data-id="' + esc(x.id) + '">Cancel</button>' : '') + '</td></tr>';
     }).join("") + '</table>' : '<div class="empty">' + (all.length ? 'No trip is ' + esc(dpKeyWord(DPF).toLowerCase()) + ' now.' : 'No dispatched trips yet.') + '</div>';
@@ -4104,6 +4120,9 @@ function planLayout(on) {
   var card = $("dpFormCard"), slot = $("plFormSlot"), home = $("dpWrap");
   if (on && card.parentNode !== slot) slot.appendChild(card);
   if (!on && card.parentNode !== home) home.insertBefore(card, home.firstChild);
+  var form = !on || !B.data || !B.data.plan || B.data.plan.form !== false;      // update 113 (MANU: "Remove. Not need"): no form on Planner (PLAN_FORM in Code.gs)
+  card.hidden = !can("dispatch") || !form;
+  $("plWrap").classList.toggle("solo", !form);
   $("dpFormTitle").textContent = on ? "Plan a trip" : "New dispatch";
   $("dpGo").textContent = on ? "Add to the plan" : "Send to driver";
   $("dpHowNote").textContent = on ? "The trip joins the line of its driver, who sees one trip at a time and starts it on the Status tab: there is nothing to accept. "
@@ -4113,16 +4132,17 @@ function planLayout(on) {
 }
 // What the board says after a trip is added to the plan
 function planSaid(r, pl, driver) {
-  var what = r.pickId ? "Double transaction planned as one trip (the return, then the pick-up loaded from " + r.pickup + ")" : r.double ? "Planned as the pick-up of a double transaction" : "Planned";
+  var what = r.pickId ? "Double transaction planned as one trip (the return, then the pick-up loaded from " + r.pickup + ")" : r.double ? "Double transaction: planned right after the return of the empty" : "Planned";
   if (pl.shown) return what + ", and shown to " + driver + " now.";
   return what + ": trip " + pl.pos + " of " + pl.of + " in the line of " + driver + ". The driver sees it " + (pl.pos > 1 ? "after the trip" + (pl.pos > 2 ? "s" : "") + " before it, " : "") + plWhen(pl.shows) + ".";
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): tabs above the plan
 // update 96 (MANU: "add subtab for assign driver, show trips with booking date and time then the trips with driver assigned show on different tab"):
 // Assign driver comes first and the screen opens on it; the plan per driver is the tab Driver assigned
-var PLT = { tab: "", pick: {}, port: {} };
+var PLT = { tab: "", pick: {}, port: {}, dest: {}, destTx: {} };
 function plTabs(p) {
   var h = p && p.hist, a = !!(p && p.assign), el = $("plTabs");
+  if (p && p.move) { el.hidden = true; PLT.tab = "assign"; return; }      // update 113: the trips with a driver are on Dispatch
   el.hidden = !h && !a;
   if (!PLT.tab) PLT.tab = a ? "assign" : "plan";
   if ((!a && PLT.tab === "assign") || (!h && /^(started|done|cancelled)$/.test(PLT.tab))) PLT.tab = "plan";
@@ -4139,44 +4159,85 @@ function plAssignList() {
     return (a.bookingMs || 9e15) - (b.bookingMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
 }
 // The drivers for a container: those whose tractor does its kind of trip first, then the others
-function plAssignDrivers(x, keep) {
-  var d = B.data, works = d.options.work || {}, kind = x.work || "", inLine = {};
+function plAssignDrivers(x, keep, work) {
+  var d = B.data, works = d.options.work || {}, kind = work || "", inLine = {};
   if (d.plan) d.plan.drivers.forEach(function(g) { inLine[String(g.driver).toUpperCase()] = g.items.length + g.cont.length; });
   var opt = function(v) { var q = inLine[String(v.name).toUpperCase()] || 0; return '<option value="' + esc(v.name) + '"' + (v.name === keep ? ' selected' : '') + '>' + esc(v.name) + (v.plate ? ' · ' + esc(v.plate) : ' · no tractor') + (q ? ' · ' + q + ' planned' : '') + '</option>'; };
   var mine = d.drivers.filter(function(v) { return kind && dpTruckWork(v) === kind; }), rest = d.drivers.filter(function(v) { return mine.indexOf(v) < 0; });
   return '<option value="">Choose a driver…</option>' + (mine.length && works[kind] ? '<optgroup label="With a ' + esc(works[kind].label) + ' tractor">' + mine.map(opt).join("") + '</optgroup>' + (rest.length ? '<optgroup label="Other drivers">' + rest.map(opt).join("") + '</optgroup>' : '')
     : d.drivers.map(opt).join(""));
 }
+// update 113 (MANU: "Should not be Port > TCSI", then "Planner picks the destination"): where a loaded container of a port goes.
+// → { v: the choice of the list, "" = none yet, to, tripType, work, label }
+function plDest(x) {
+  if (!x.destPick) return { v: "-", to: x.drop, tripType: x.tripType, work: x.work, label: x.tripLabel };
+  var v = PLT.dest[x.id], l = plDests(x), w;
+  if (v === undefined || (v && v !== "TALA" && v !== "ELSE" && v !== "WH" && !l.some(function(q) { return q.id === v; }))) v = x.dlv ? x.dlv.id : "";
+  if (v === "TALA") return { v: v, to: x.drop, tripType: x.tripType, work: x.work, label: x.tripLabel };
+  w = l.filter(function(q) { return q.id === v; })[0];
+  return { v: v, to: v === "ELSE" ? String(PLT.destTx[x.id] || "").trim() : w ? w.to : "", tripType: v ? "PORT_WH" : "", work: v ? "BYAHERO" : "", label: v ? "Port → Warehouse (delivery)" : "" };
+}
+// The warehouses of the client of a container, the one the client chose first
+function plDests(x) {
+  var l = ((B.data.ship && B.data.ship.whs) || {})[x.wk] || [];
+  return (x.dlv ? [x.dlv] : []).concat(l.filter(function(q) { return !x.dlv || q.id !== x.dlv.id; }));
+}
+// MANU: "planner should be able to select if the container is port to tcsi or port to warehouse": the trip first, then which warehouse
+function plDestPick(x, d) {
+  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x), wh = !!d.v && d.v !== "TALA";
+  return '<div class="pa-dest"><select data-pa="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "Port to TCSI or warehouse?", !d.v) + o("TALA", "Port to TCSI", d.v === "TALA") + o("WH", "Port to warehouse", wh) + '</select>' +
+    (wh && l.length ? '<select data-pa="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
+      l.map(function(q) { return o(q.id, q.to + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
+    (d.v === "ELSE" ? '<input type="text" data-pa="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(PLT.destTx[x.id] || "") + '">' : '') + '</div>';
+}
+// Port to warehouse picked: the warehouse the client chose, or the only one of the client; a client with none: the address is typed
+function plWhFirst(id) {
+  var x = plAssignList().filter(function(q) { return q.id === id; })[0], l = x ? plDests(x) : [];
+  return x && x.dlv ? x.dlv.id : l.length === 1 ? l[0].id : l.length ? "WH" : "ELSE";
+}
 function plAssign(p) {
-  var list = plAssignList(), ok = can("dispatch"), all = dpShipList().length, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
-  $("plRule").textContent = "Containers waiting for a tractor that have a booking date and time, the earliest booking first. Pick the driver and press Assign: the trip joins that driver's line and moves to the tab Driver assigned." +
+  var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
+  $("plRule").textContent = "The earliest booking first. " + (list.some(function(x) { return x.destPick; }) ? "Pick Port to TCSI or Port to warehouse, and the driver, then press Assign" : "Pick the driver and press Assign") + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") +
     (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
   $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Trip</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
-    var nob = dpNoBudget(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? "Choose its trip with the Plan a trip form." : nob ? "No trip budget yet: set it on Booking first." : "";
+    var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "";
+    var tag = d.tripType ? kindTag({ work: d.work, workLabel: (B.data.options.work[d.work] || {}).label }) : '';
     return '<tr data-ship="' + esc(x.id) + '"><td class="pa-bk">' + esc(x.booking) + (x.lct ? '<div class="muted">LCT ' + esc(x.lct) + (x.late ? ' (expired)' : '') + '</div>' : '') + '</td>' +
       '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div></td>' +
-      '<td><b>' + esc(x.tripLabel || "—") + '</b>' + (x.tripType ? kindTag({ work: x.work, workLabel: (B.data.options.work[x.work] || {}).label }) : '') +
-        '<div class="muted">' + esc(x.pickup || (needPort ? "Port" : "")) + (x.drop ? ' → ' + esc(x.drop) : '') + '</div></td>' +
+      (x.destPick ? '<td><b>' + esc(x.pickup || "Port") + ' → ' + (d.v ? esc(d.to || "…") : ok && !why ? '' : 'no destination yet') + '</b>' + tag + (ok && !why ? plDestPick(x, d) : '') + '</td>'
+        : '<td><b>' + esc(x.tripLabel || "—") + '</b>' + tag + '<div class="muted">' + esc(x.pickup || (needPort ? "Port" : "")) + (x.drop ? ' → ' + esc(x.drop) : '') + '</div></td>') +
       '<td>' + esc(x.line || "—") + (x.client ? '<div class="muted">' + esc(x.client) + '</div>' : '') + '</td>' +
       '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
         '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
-        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "") + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div></div>') + '</td></tr>';
+        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
   }).join("") + '</table></div>'
-    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking, or plan the trip with the form." : "No container waits for a tractor now.") + '</div>';
+    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking" + (form ? ", or plan the trip with the form." : ".") : "No container waits for a tractor now.") + '</div>';
 }
-// Assign: the same trip the Plan a trip form makes for a container picked from the list
+// update 113 (MANU: "the system must detect if the trips are single or double"): what this trip will be in the line of the picked driver
+function plHint(x, d, driver, p) {
+  if (!p.detect || !driver || !d.tripType) return "";
+  var up = String(driver).toUpperCase(), g = p.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], last = g && g.items.length ? g.items[g.items.length - 1] : null;
+  var o = (B.data.drivers.filter(function(v) { return v.name === driver; })[0] || {}).openReturn, back = null;
+  if (/^PORT_/.test(d.tripType)) back = last ? (last.back && !last.pick ? last : null) : (!g || !g.cont.length) && o && o.state !== "WAITING" ? { drop: o.dest } : null;
+  return '<div class="pa-hint">' + (back ? '<span class="pill info">DOUBLE TRANSACTION</span> after the return' + (back.containerNo ? ' of ' + esc(back.containerNo) : '') + (back.drop ? ' to ' + esc(back.drop) : '') : '<span class="pill off">SINGLE TRANSACTION</span>') + '</div>';
+}
+// Assign: the trip of a container of the list, to the destination picked in its row
 async function plAssignGo(b) {
   var tr = b.closest("tr[data-ship]"), id = tr ? tr.getAttribute("data-ship") : "", x = dpShipOf(id);
   if (!x || b.disabled) return;
-  var drv = tr.querySelector('select[data-pa="driver"]').value, ps = tr.querySelector('select[data-pa="port"]'), port = ps ? ps.value : x.pickup;
+  var drv = tr.querySelector('select[data-pa="driver"]').value, ps = tr.querySelector('select[data-pa="port"]'), port = ps ? ps.value : x.pickup, d = plDest(x);
+  if (!d.v) { toast("Choose Port to TCSI or Port to warehouse for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="dest"]').focus(); return; }
+  if (d.v === "WH") { toast("Choose the warehouse of " + x.containerNo + ".", true); tr.querySelector('select[data-pa="wh"]').focus(); return; }
+  if (d.v === "ELSE" && !d.to) { toast("Type the address where " + x.containerNo + " is delivered.", true); tr.querySelector('input[data-pa="destTx"]').focus(); return; }
   if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
   if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
-  var p = { driver: drv, work: x.work, tripType: x.tripType, pickup: port, drop: x.drop, drop2: "", containerNo: x.containerNo, containerNo2: "",
-    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", notes: "", client: x.bill || x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id };
+  var p = { driver: drv, work: d.work, tripType: d.tripType, pickup: port, drop: d.to, drop2: "", containerNo: x.containerNo, containerNo2: "",
+    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", client: x.bill || x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id,
+    notes: "", elsewhere: d.tripType === "PORT_WH" && !!x.dlv && d.v !== x.dlv.id };      // elsewhere: not the warehouse the client chose, so the driver is not shown that one
   b.disabled = true;
   try {
     var r = await call("boardCreateDispatch", B.token, p), pl = r.plan && r.plan.on ? r.plan : null;
-    delete PLT.pick[id]; delete PLT.port[id];
+    delete PLT.pick[id]; delete PLT.port[id]; delete PLT.dest[id]; delete PLT.destTx[id];
     toast(r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : "")), !!r.warning);
     await load(false); if (!typing("dpFormCard")) dpShipOptions();
     if (SP.data) loadShip(true);
@@ -4199,17 +4260,9 @@ function plHist(p) {
   }).join("") : '<div class="empty">' + (k === "started" ? "No trip is running." : k === "done" ? "No trip ended in the last " + h.days + " days." : "No trip was cancelled in the last " + h.days + " days.") + '</div>';
 }
 $("plTabs").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-plt]") : null; if (!b) return; PLT.tab = b.getAttribute("data-plt"); renderPlan(); };
-function renderPlan() {
-  var p = B.data.plan, ok = can("dispatch");
-  plTabs(p);
-  if (!p) { $("planList").innerHTML = ""; $("dqList").innerHTML = ""; $("plRule").textContent = $("plCount").textContent = $("dqRule").textContent = $("dqCount").textContent = ""; return; }
-  var trips = 0, seen = 0;
-  p.drivers.forEach(function(g) { trips += g.items.length + g.cont.length; seen += g.cont.length + g.items.filter(function(x) { return x.shown; }).length; });
-  $("plRule").textContent = plRule(p.shows) + " Set the order of a driver's trips with ▲ and ▼.";
-  $("plCount").textContent = p.drivers.length ? p.drivers.length + " driver" + (p.drivers.length === 1 ? "" : "s") + " · " + trips + " trip" + (trips === 1 ? "" : "s") + " planned" : "";
-  if (PLT.tab === "assign" && p.assign) plAssign(p); else
-  if (PLT.tab !== "plan" && p.hist) plHist(p); else
-  $("planList").innerHTML = p.drivers.length ? p.drivers.map(function(g) {
+// The line of each driver: on the tab Driver assigned of Planner, or (update 113) on Dispatch
+function plLines(p, ok) {
+  return p.drivers.length ? p.drivers.map(function(g) {
     var n = g.items.length;
     return '<div class="pl-drv" data-drv="' + esc(g.driver || g.plate) + '"><div class="pl-head"><b>' + esc(g.driver || "No driver named") + '</b><span class="muted">' + esc(g.plate || "no tractor") + '</span>' +
       '<span class="pl-now">Now: ' + plNow(g) + '</span><span class="muted">' + n + ' in line</span></div>' +
@@ -4221,7 +4274,7 @@ function renderPlan() {
           : i === 0 && !g.cont.length ? (sw ? '<span class="pill off">PLANNED</span><div class="muted">Next: shows ' : '<span class="pill warn">NEXT</span><div class="muted">Shows ') + plWhen(p.shows) + '</div>'
           : '<span class="pill off">' + (sw ? 'PLANNED' : 'WAITS') + '</span><div class="muted">' + (i === 0 ? 'After the double transaction' : 'After trip ' + i) + (x.shownAt ? ' · the driver saw it ' + esc(x.shownAt) : '') + '</div>';
         return '<li class="pl-item' + (x.shown ? ' shown' : '') + '" data-id="' + esc(x.id) + '"><span class="pl-no">' + (i + 1) + '</span>' +
-          '<div class="pl-body"><b>' + esc(plName(x)) + '</b>' + kindTag(x) +
+          '<div class="pl-body"><b>' + esc(plName(x)) + '</b>' + kindTag(x) + (p.detect && !x.pick ? ' <span class="pill off">SINGLE</span>' : '') +
           (x.pick ? '<div>1 · Return the empty: ' + plRoute(x) + plBox(x) + '</div><div>2 · Pick-up loaded: ' + plRoute(x.pick) + plBox(x.pick) + '</div>'
             : '<div>' + plRoute(x) + plBox(x) + (x.shippingLine ? ' · ' + esc(x.shippingLine) : '') + '</div>') +
           (x.notes ? '<div>Note: ' + esc(x.notes) + '</div>' : '') +
@@ -4232,10 +4285,28 @@ function renderPlan() {
             (x.shown ? '' : '<button class="btn sm plain" data-pl="now">Show to driver now</button>') +
             '<button class="btn sm ghost" data-pl="cancel">Cancel</button></div>' : '') + '</li>';
       }).join("") + '</ol></div>';
-  }).join("") : '<div class="empty">No trip is planned. Plan the trips of the day with the form: each driver gets them one at a time, in the order shown here.</div>';
+  }).join("") : '<div class="empty">No trip is planned. ' + (p.form === false ? 'Give the booked containers their drivers on the tab Assign driver' : 'Plan the trips of the day with the form') + ': each driver gets them one at a time, in the order shown here.</div>';
+}
+function renderPlan() {
+  var p = B.data.plan, ok = can("dispatch");
+  plTabs(p);
+  $("plTitle").textContent = p && p.assign && PLT.tab === "assign" ? "Booked reserved CVs without truck drivers" : "Plan per driver";
+  if (!p) { $("planList").innerHTML = ""; $("dqList").innerHTML = ""; $("plRule").textContent = $("plCount").textContent = $("dqRule").textContent = $("dqCount").textContent = ""; return; }
+  var trips = 0, seen = 0;
+  p.drivers.forEach(function(g) { trips += g.items.length + g.cont.length; seen += g.cont.length + g.items.filter(function(x) { return x.shown; }).length; });
+  $("plRule").textContent = plRule(p.shows) + " Set the order of a driver's trips with ▲ and ▼.";
+  $("plCount").textContent = p.drivers.length ? p.drivers.length + " driver" + (p.drivers.length === 1 ? "" : "s") + " · " + trips + " trip" + (trips === 1 ? "" : "s") + " planned" : "";
+  if (PLT.tab === "assign" && p.assign) plAssign(p); else
+  if (PLT.tab !== "plan" && p.hist) plHist(p); else
+  $("planList").innerHTML = plLines(p, ok);
   // Dispatch: what each driver sees now
   $("dqRule").textContent = plRule(p.shows) + (ok ? " “Show the next trip now” shows it whatever the driver is doing. The order is set on the Planner screen." : "");
   $("dqCount").textContent = p.drivers.length ? seen + " shown · " + (trips - seen) + " waiting" : "";
+  if (p.move) {      // update 113 (MANU: "Once driver is assigned from Planner. Then moves to Dispatch")
+    $("dqRule").textContent = plRule(p.shows) + (ok ? " Set the order of a driver's trips with ▲ and ▼." : "");
+    $("dqList").innerHTML = p.drivers.length ? plLines(p, ok) : '<div class="empty">No trip waits for a driver. Assign the drivers on the Planner screen.</div>';
+    return;
+  }
   $("dqList").innerHTML = p.drivers.length ? '<table><tr><th>Driver</th><th>Now</th><th>On the driver\'s phone</th><th>Waiting in line</th><th></th></tr>' + p.drivers.map(function(g) {
     var see = g.cont.concat(g.items.filter(function(x) { return x.shown; })), wait = g.items.filter(function(x) { return !x.shown; }), next = wait[0];
     return '<tr data-drv="' + esc(g.driver || g.plate) + '" data-id="' + esc(next ? next.id : "") + '"><td><b>' + esc(g.driver || "No driver named") + '</b><div class="muted">' + esc(g.plate || "no tractor") + '</div></td>' +
@@ -4269,7 +4340,18 @@ $("planList").onclick = $("dqList").onclick = function(e) {
 $("planList").addEventListener("change", function(e) {
   var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null; if (!tr) return;
   var id = tr.getAttribute("data-ship"), k = s.getAttribute("data-pa");
-  if (k === "driver") PLT.pick[id] = s.value; else if (k === "port") PLT.port[id] = s.value;
+  if (k === "driver") {
+    PLT.pick[id] = s.value; renderPlan();
+    var ds = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="driver"]'); if (ds) ds.focus();
+  } else if (k === "port") PLT.port[id] = s.value;
+  else if (k === "dest" || k === "wh") {      // the kind of trip, and with it the order of the drivers, follows the destination
+    var dv = PLT.dest[id] = k === "dest" && s.value === "WH" ? plWhFirst(id) : s.value; renderPlan();
+    var n = $("planList").querySelector('tr[data-ship="' + id + '"] ' + (dv === "ELSE" ? 'input[data-pa="destTx"]' : 'select[data-pa="' + k + '"]')); if (n) n.focus();
+  }
+});
+$("planList").addEventListener("input", function(e) {      // an address being typed is kept too
+  var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null;
+  if (tr && s.getAttribute("data-pa") === "destTx") PLT.destTx[tr.getAttribute("data-ship")] = s.value;
 });
 
 /* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */

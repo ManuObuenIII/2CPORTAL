@@ -14,6 +14,7 @@ vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
 PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
@@ -10883,6 +10884,66 @@ console.log('— December 23 (step 110): the storage fee of the port on Booking,
   PORT_FEE_ON=false; v=boardShipments(off.token); ok(v.portFee===null && v.available.every(x=>!x.portFee), 'PORT_FEE_ON = false: no fee'); PORT_FEE_ON=P0;
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(sh, s.row, { 'STATUS':'GONE' }));
   INCOMING_WRITE=K.w; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 27 (step 113): the system detects single and double transactions from the trips of a driver');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); __mailQuota=100; };
+  const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), mrow=n=>mpw.rows.find(r=>r[0]===n);
+  mrow('JUAN DELA CRUZ')[pc]='000000'; mrow('PEDRO SANTOS')[pc]='000000';
+  __props.INCOMING_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1']; __mailQuota=100;
+  const adm=officeLogin('dispatch','test-pass-1'), grd=officeLogin('guard1','test-pass-4'), d1=loginUser('2C-0001','000000'), d2=loginUser('2C-0002','000000'), P1='NAA 1234', P2='NBB 5678', TALA=TALA_YARD_NAME, MICT=PORTS[0], ATI=PORTS[1];
+  const DCn=n=>rows('DISPATCH')[0].indexOf(n), drow=id=>rows('DISPATCH').find(r=>r[DCn('DISPATCH ID')]===id), cell=(id,n)=>drow(id)[DCn(n)];
+  const chat=name=>rows('DRIVER CHAT').slice(1).filter(r=>r[1]===name&&r[9]==='DEPT:DISPATCH'), mails=to=>__mail.filter(m=>m.to===to&&/bagong byahe/.test(m.subj));
+  let q=0; const tap=(d,pl,st,x)=>recordStatus(Object.assign({token:d.token,plate:pl,status:st,qid:'dd'+(++q)+'-'+Date.now(),lat:14.6,lon:120.97,at:new Date().toISOString()},x||{}));
+  const fields=(st,cont)=>Object.assign({sealNo:'SL113',receivedBy:'Rod Santos',noPhotoReason:'Sira ang camera',emptyReturnTo:TALA}, st==='Container Out'?{containerNo:cont||'MSKU1234565',size:'40',forceContainer:true,containerPhotoUrl:'https://drive.google.com/file/d/TESTCONTAINERPHOTO/view'}:{});
+  const now=(d,pl)=>getLatestStatus(d.token,pl).status, free=(d,pl)=>getLatestStatus(d.token,pl).allowed.indexOf('On The Way Pickup')>-1;
+  // the taps of a phone until the tractor says st
+  const until=(d,pl,st,cont)=>{ for(let i=0;i<16&&now(d,pl)!==st;i++){ const a=getLatestStatus(d.token,pl).allowed[0]; tap(d,pl,a,fields(a,cont)); } return now(d,pl)===st; };
+  const start=(d,pl,id)=>tap(d,pl,'On The Way Pickup',{dispatchId:id});
+  const inbox=(d,pl)=>getInbox(d.token,pl).dispatch, ids=(d,pl)=>inbox(d,pl).map(x=>x.id).join();
+  const clear=(d,pl)=>{ dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm.token,x.id)); if(!free(d,pl)) until(d,pl,'Container Dropped'); return free(d,pl); };
+  const plan=name=>(boardData(adm.token).plan.drivers.filter(x=>x.driver===name)[0]||null);
+  const send=(driver,type,from,to,cont,extra)=>boardCreateDispatch(adm.token,Object.assign({driver:driver,work:'HUSTLING',tripType:type,pickup:from,drop:to,containerNo:cont,size:'40'},extra||{}));
+  const K113={ q:TRIP_QUEUE, c:DISPATCH_CHAT, s:DRIVER_STARTS_TRIPS, b:SHIP_BUDGET_REQUIRED };
+  TRIP_QUEUE=true; DISPATCH_CHAT=true; DRIVER_STARTS_TRIPS=false; SHIP_BUDGET_REQUIRED=false; workClear_();
+  ok(/var DOUBLE_DETECT = true;/.test(fs.readFileSync('../app/Code.gs','utf8')) && /var PLAN_TO_DISPATCH = true;/.test(fs.readFileSync('../app/Code.gs','utf8')) && APP_CHANGES.some(c=>c.v===113), 'as delivered: detection on, the trips with a driver are on Dispatch');
+  ok(clear(d1,P1) && clear(d2,P2), '(the two tractors are free and no trip waits)'); DOUBLE_DETECT=true;
+  const J='JUAN DELA CRUZ', by={ work:'BYAHERO' }, WHS='SAMPLE WAREHOUSE, VALENZUELA', pair=id=>cell(id,'DOUBLE WITH'), drop=()=>dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm.token,x.id));
+  // single: port -> warehouse, port -> TCSI, TCSI -> port, each alone or after a trip that is not a return
+  let a=send(J,'PORT_WH',MICT,WHS,'TGHU4000042',by), b=send(J,'PORT_TALA',MICT,TALA,'EMCU5002106'), c=send(J,'TALA_PORT',TALA,ATI,'OOLU3000037');
+  ok(!a.double && !b.double && !c.double && !pair(a.id) && !pair(b.id) && !pair(c.id) && plan(J).items.length===3, 'port to warehouse, port to TCSI, TCSI to port: three single transactions');
+  // the next trip after the return is port -> warehouse: double
+  let d=send(J,'PORT_WH',MICT,WHS,'MSKU1234565',by);
+  ok(d.double && pair(d.id)===c.id && pair(c.id)===d.id && plan(J).items.length===3 && plan(J).items[2].pick.id===d.id, 'TCSI to port, then port to warehouse: a double transaction, one place in the line');
+  // the order changes: the return comes before the port -> TCSI? it moves up with its pick-up, nothing else changes
+  boardPlanMove(adm.token,c.id,-1); ok(plan(J).items[1].id===c.id && plan(J).items[1].pick.id===d.id && !pair(b.id), 'the order changes: the double stays together');
+  // the pick-up is cancelled: the return takes the next trip that starts at a port
+  boardCancelDispatch(adm.token,d.id);
+  ok(pair(c.id)===b.id && pair(b.id)===c.id, 'the pick-up is cancelled: the port to TCSI trip that follows the return is now its second trip');
+  boardCancelDispatch(adm.token,c.id); ok(!pair(b.id) && plan(J).items.length===2, 'the return is cancelled: the other is single again');
+  drop();
+  // to a designated CY, and two returns in a row
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); const a2=send(J,'TALA_PORT',TALA,ATI,'OOLU3000037'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042');
+  ok(!pair(a.id) && pair(a2.id)===b.id && b.double, 'two returns, then a port trip: only the return right before it is the double'); drop();
+  const depot=(getInitialAppData().returnDepots||master_().returnDepots||[])[0];
+  if (depot) { a=send(J,'EMPTY_RETURN',TALA,depot,'EMCU5002106'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042'); ok(b.double && pair(a.id)===b.id, 'TCSI to a designated CY ('+depot+'), then port to TCSI: double'); drop(); }
+  // on the phone, and the start
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); b=send(J,'PORT_WH',ATI,WHS,'TGHU4000042',by); let ib=inbox(d1,P1);
+  ok(ib.length===2 && ib[0].part===1 && ib[1].id===b.id && ib[1].part===2 && ib[1].drop===WHS && cell(b.id,'SHOWN TO DRIVER') instanceof Date && /DOUBLE TRANSACTION/.test(chat(J).slice(-1)[0][4]), 'the phone has one double transaction with two parts, and the driver is told of the second one: '+chat(J).slice(-1)[0][4].replace(/\n/g,' / ').slice(0,200));
+  start(d1,P1,a.id); until(d1,P1,'Container Dropped','EMCU5002106');
+  ok(ids(d1,P1)===b.id, 'after the return the warehouse trip is next'); start(d1,P1,b.id);
+  ok(cell(b.id,'STATUS')==='ACCEPTED' && pair(b.id)===a.id, 'and it starts; the two stay a double'); until(d1,P1,'Container Dropped','TGHU4000042'); 
+  // planned while the return is under way
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); start(d1,P1,a.id); until(d1,P1,'On The Way Drop','EMCU5002106'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042'); c=send(J,'PORT_TALA',MICT,TALA,'OOLU3000037');
+  ok(b.double && pair(b.id)===a.id && !c.double && !pair(c.id) && b.plan.cont, 'a port trip planned while the driver is on the return: double; the one after it is single');
+  // budgets
+  const D=x=>dispatchById_(x); 
+  ok(dblBudgetIn_(D(b.id),doubleOf_(D(b.id)))===false && dblBudgetIn_(D(a.id),doubleOf_(D(a.id)))===false, 'it joined a return that had started: its budget is asked on its own');
+  DOUBLE_DETECT=false; drop(); a=send(J,'PORT_WH',MICT,WHS,'MSKU1234565',by); ok(!a.double && !pair(a.id), 'DOUBLE_DETECT = false: nobody says, as before');
+  drop(); until(d1,P1,'Container Dropped'); TRIP_QUEUE=K113.q; DISPATCH_CHAT=K113.c; DRIVER_STARTS_TRIPS=K113.s; SHIP_BUDGET_REQUIRED=K113.b; restore();
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
