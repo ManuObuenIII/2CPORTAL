@@ -553,6 +553,11 @@
     #spYardList { max-height:460px; } #spYardList table { white-space:nowrap; } #spYardList th { position:sticky; top:0; background:#fff; z-index:1; } #spYardList td, #spYardList th { font-size:12.5px; }
     #spList td, #spAssigned td, #spDone td, #spPrevList td { vertical-align:top; }
     #spFind { max-width:240px; }
+    .tile.tap { cursor:pointer; transition:box-shadow .15s, transform .12s; }
+    .tile.tap:hover { box-shadow:0 0 0 2px var(--line), var(--shadow); }
+    .tile.tap:focus-visible { outline:3px solid var(--brand2); outline-offset:2px; }
+    .tile.tap.on, body.fb .tile.tap.on { box-shadow:0 0 0 2px var(--brand2), var(--shadow); }
+    .tf-note { margin:0 0 10px; }
     #spFeeSeg { flex:0 1 auto; flex-wrap:wrap; border-radius:20px; }
     .rt-form { border:1px solid var(--line); border-radius:12px; padding:4px 12px 12px; margin-bottom:12px; background:#f8fafc; }
     .rf-pick { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; } .rf-pick .rf-pick { margin-top:0; }
@@ -2894,6 +2899,44 @@ function fitTiles() {
     b.style.whiteSpace = "";
   }
 }
+/* ---------- update 112: the counters on top of a screen are buttons ----------
+   MANU: "make all counters clickable to filter". A press shows only what the counter counts, a second press shows everything again.
+   TF: the counter that is on, per screen, for a list that has no filter button of its own for it. */
+var TF = {};
+function tfGo(scr, key, render) { return function(on) { TF[scr] = on ? key : ""; render(); }; }
+function tapShow(id) {      // brings the list into view when it is not
+  var el = $(id), bar = document.querySelector("header"); if (!el) return;
+  el = el.closest(".card") || el;
+  if (!el.offsetParent) return;
+  var top = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().bottom : 0, y = el.getBoundingClientRect().top;
+  if (y < top || y > innerHeight * .55) window.scrollTo({ top: Math.max(0, y + scrollY - top - 12), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+// defs: [the first words of the counter, is it on, what a press does (true = filter, false = show everything), the id of its list, true = say above the list what is shown]
+function tapTiles(id, defs) {
+  var box = $(id);
+  Array.prototype.forEach.call(document.querySelectorAll('.tf-note[data-for="' + id + '"]'), function(n) { n.remove(); });
+  Array.prototype.forEach.call(box.children, function(t, i) {
+    var num = t.querySelector("b"), text = t.textContent.slice(num ? num.textContent.length : 0).trim(), d = defs.filter(function(x) { return text.indexOf(x[0]) === 0; })[0];
+    if (!d || !d[2]) return;
+    var press = function() {
+      var keep = document.activeElement === t;
+      d[2](!d[1]);
+      if (keep && box.children[i]) box.children[i].focus({ preventScroll: true });
+      if (!d[1]) tapShow(d[3]);
+    };
+    t.classList.add("tap"); t.classList.toggle("on", !!d[1]);
+    t.setAttribute("role", "button"); t.tabIndex = 0; t.setAttribute("aria-pressed", d[1] ? "true" : "false");
+    t.onclick = press;
+    t.onkeydown = function(e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(); } };
+  });
+  // the way back stands above the list, also when the counter itself is gone because it fell to 0
+  var on = defs.filter(function(x) { return x[1] && x[4] && $(x[3]); }), d = on.filter(function(x) { return Array.prototype.some.call(box.children, function(t) { return t.classList.contains("on") && t.textContent.indexOf(x[0]) > -1; }); })[0] || on[0];
+  if (!d) return;
+  var n = document.createElement("button");
+  n.type = "button"; n.className = "btn sm plain tf-note"; n.setAttribute("data-for", id); n.textContent = "✕ Only: " + d[0]; n.title = "Show everything again";
+  n.onclick = function() { d[2](false); };
+  $(d[3]).parentNode.insertBefore(n, $(d[3]));
+}
 var fitWait = 0;
 function fitSoon() { if (fitWait) return; fitWait = requestAnimationFrame(function() { fitWait = 0; fitTiles(); }); }
 if (window.MutationObserver) new MutationObserver(fitSoon).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:["hidden"] });
@@ -4471,6 +4514,7 @@ function tripsShown() {
     if (co && t.drop !== co) return false;
     if (ty && t.tripLabel !== ty) return false;
     if (wk && t.workLabel !== wk) return false;
+    if (TF.trips && !tripHas(t, TF.trips)) return false;
     if (words.length) {
       if (!t._hay) { t._hay = [t.containerNo, t.plate, t.driver, t.drop, t.drop2, t.pickup, t.emptyReturnTo, t.tripLabel, t.workLabel, t.shippingLine, t.tripDate, t.day, t.size ? t.size + "FT" : ""].join(" | ").toUpperCase(); t._loose = t._hay.replace(/[^A-Z0-9|]/g, ""); }
       for (var i = 0; i < words.length; i++) { var w = words[i], lo = w.replace(/[^A-Z0-9]/g, ""); if (t._hay.indexOf(w) < 0 && (!lo || t._loose.indexOf(lo) < 0)) return false; }
@@ -4478,11 +4522,15 @@ function tripsShown() {
     return true;
   });
 }
+// The trips a money counter adds up
+var TP_HAS = { budget: "Budget received", diesel: "Diesel", fixed: "Fixed expenses", total: "Expenses", toll: "Toll", diff: "Abono (+) or sobra" };
+function tripHas(t, k) { return k === "total" ? t.total > 0 || t.diesel > 0 && TP.data.diesel === false : k === "diff" ? !!t.diff : t[k] > 0; }
 function tripFilterText() {
   var a = [], q = $("tpSearch").value.trim();
   if (q) a.push('Search: "' + q + '"');
   [["tpPlate", "Tractor"], ["tpDriver", "Driver"], ["tpCons", "Consignee"], ["tpType", "Trip type"], ["tpWork", "Trips"]].forEach(function(x) { if ($(x[0]).value) a.push(x[1] + ": " + $(x[0]).value); });
   if (TP.dupOnly) a.push("Sent twice only");
+  if (TF.trips) a.push("With " + TP_HAS[TF.trips].toLowerCase());
   return a.join(" · ");
 }
 // The budget of a trip, payroll move or report as its two lines: the budget of the trip and the new budget released on top of it (step 57)
@@ -4505,6 +4553,8 @@ function renderTrips() {
     '<div class="tile"><b>' + peso(sum.total) + '</b><span class="sub">' + (fx ? 'Liquidated expenses' : 'Expenses') + ' (toll included)</span></div>' +
     '<div class="tile"><b>' + peso(sum.toll) + '</b><span class="sub">Toll (in expenses)</span></div>' +
     '<div class="tile"><b>' + peso(sum.diff) + '</b><span class="sub">Abono (+) or sobra (−)</span></div>';
+  var tpT = function(words, k) { return [words, TF.trips === k, tfGo("trips", k, function() { TP.shown = 120; renderTrips(); }), "reportList", true]; };
+  tapTiles("tpTiles", [["Trips", false, function() { $("tpClear").onclick(); }, "reportList"], ["Tractors used", false, function() { $("tpClear").onclick(); }, "reportList"], tpT("Budget received", "budget"), tpT("Diesel", "diesel"), tpT("Fixed expenses", "fixed"), tpT("Liquidated expenses", "total"), tpT("Expenses", "total"), tpT("Toll", "toll"), tpT("Abono (+) or sobra", "diff")]);
   var f = tripFilterText();
   $("tpActive").textContent = (f ? "Filtered by " + f : "") + (d.truncated ? (f ? " · " : "") + "Showing the newest " + d.max + " trips. Choose a shorter date range for older ones." : "");
   $("tpDup").hidden = !d.dups; $("tpDup").textContent = (TP.dupOnly ? "✓ " : "⚠ ") + "Sent twice · " + d.dups; $("tpDup").className = "btn sm " + (TP.dupOnly ? "" : "plain");
@@ -4536,7 +4586,7 @@ function renderTrips() {
   $("tpFrom").onchange = $("tpTo").onchange = function() { if ($("tpFrom").value && $("tpTo").value) loadTripList(); };
   $("tpMore").onclick = function() { TP.shown += 200; renderTrips(); };
   $("tpDup").onclick = function() { TP.dupOnly = !TP.dupOnly; again(); };
-  $("tpClear").onclick = function() { $("tpSearch").value = ""; ["tpPlate", "tpDriver", "tpCons", "tpType", "tpWork"].forEach(function(id) { $(id).value = ""; }); TP.dupOnly = false; again(); };
+  $("tpClear").onclick = function() { $("tpSearch").value = ""; ["tpPlate", "tpDriver", "tpCons", "tpType", "tpWork"].forEach(function(id) { $(id).value = ""; }); TP.dupOnly = false; TF.trips = ""; again(); };
   $("tpCsv").onclick = function() {
     var d = TP.data; if (!d || !TP.list.length) return;
     var dz = d.diesel !== false;      // without the Diesel column (TRIP_DIESEL = false) an older report's diesel is in the liquidated expenses
@@ -6345,9 +6395,12 @@ function renderPayroll() {
     '<div class="tile"><b>' + peso(t.net) + '</b><span class="sub">Net pay, all drivers</span></div>' +
     '<div class="tile"><b>' + peso(t.paid) + '</b><span class="sub">Marked paid</span></div>' +
     '<div class="tile' + (t.open > 0 ? " alert" : "") + '"><b>' + peso(t.open) + '</b><span class="sub">Still to pay</span></div>';
+  var pyF = TF.payroll, pyOn = function(r) { return pyF === "paid" ? !!r.paid : pyF === "open" ? !r.paid : pyF === "moves" ? r.count > 0 : true; }, pyT = function(words, k) { return [words, pyF === k, tfGo("payroll", k, renderPayroll), "pyList", true]; };
+  tapTiles("pyTiles", [["Drivers", false, tfGo("payroll", "", renderPayroll), "pyList"], ["Net pay", false, tfGo("payroll", "", renderPayroll), "pyList"], pyT("Moves", "moves"), pyT("Marked paid", "paid"), pyT("Still to pay", "open")]);
   var h = '<table><tr><th>Driver</th><th class="num">Moves</th><th class="num">Pay for moves</th><th class="num">Received budget</th><th class="num">Excess budget</th><th class="num">Abono</th><th class="num">Cash advance</th><th class="num">Adjustment</th><th class="num">Net pay</th><th>Status</th><th></th></tr>';
   var amt = function(v, minus) { return v ? (minus ? peso(-v) : peso(v)) : "—"; };
   w.rows.forEach(function(r, i) {
+    if (!pyOn(r)) return;
     h += '<tr><td><b>' + esc(r.driver) + '</b><div class="muted">' + esc(r.idNo) + '</div>' +
       (r.unrated ? '<span class="pill warn">' + r.unrated + ' move' + (r.unrated === 1 ? '' : 's') + ' with no rate</span>' : '') +
       (r.missingReports ? '<div class="muted">' + r.missingReports + ' trip report' + (r.missingReports === 1 ? '' : 's') + ' missing</div>' : '') +
@@ -6381,7 +6434,7 @@ function renderPayroll() {
           '<td>' + (m.reported ? 'sent' : '<span class="pill warn">missing</span>') + '</td></tr>';
       }).join("") + '</table>' : '<span class="muted">No moves in this week. The row is here because of a cash advance or an adjustment.</span>') + '</td></tr>';
   });
-  h += '<tr class="total"><td>Total</td><td class="num">' + t.moves + '</td><td class="num">' + peso(t.gross) + '</td><td class="num">' + amt(t.budgetReceived) + '</td><td class="num">' + amt(t.excessBudget, true) + '</td><td class="num">' + amt(t.abono) + '</td><td class="num">' + peso(-t.cashAdvance) +
+  h += '<tr class="total"><td>Total' + (pyF ? ', all drivers' : '') + '</td><td class="num">' + t.moves + '</td><td class="num">' + peso(t.gross) + '</td><td class="num">' + amt(t.budgetReceived) + '</td><td class="num">' + amt(t.excessBudget, true) + '</td><td class="num">' + amt(t.abono) + '</td><td class="num">' + peso(-t.cashAdvance) +
     '</td><td class="num">' + (t.adjustment ? peso(t.adjustment) : '—') + '</td><td class="num">' + peso(t.net) + '</td><td colspan="2"></td></tr></table>';
   $("pyList").innerHTML = w.rows.length ? h : '<div class="empty">Nothing to pay in this week: no finished moves, cash advances or adjustments.</div>';
   $("pyQuiet").textContent = w.quiet.length ? "No moves in this week: " + w.quiet.join(", ") + "." : "";
@@ -6518,7 +6571,11 @@ function eirPill(e) {
       (e.penalty === "" || e.penalty == null ? "" : " " + cePenalty(e.penalty, e.penaltyNote))
     : '<span class="pill warn" title="Dispatch has not confirmed the EIR of this trip yet (Confirm trips)">EIR NOT CONFIRMED</span>';
 }
-function ceShown() { return CE.data ? CE.data.waiting.filter(ceHit) : []; }
+function ceShown() {
+  if (!CE.data) return [];
+  var most = CE.data.waiting.reduce(function(a, t) { return Math.max(a, t.days); }, 0);
+  return CE.data.waiting.filter(function(t) { return ceHit(t) && (TF.confirm !== "longest" || t.days === most); });
+}
 // update 74 ("only the receiver can confirm receipt"): a trip whose papers an office account received is confirmed by that account only
 function ceMay(t) { return t.mine !== false; }
 function ceSelInfo() {
@@ -6533,7 +6590,7 @@ function renderConfirm() {
   d.waiting.forEach(function(t) { if (ceMay(t)) have[t.tripId] = true; if (t.days > oldest) oldest = t.days; per[t.driver] = 1; });
   Object.keys(CE.sel).forEach(function(id) { if (!have[id]) delete CE.sel[id]; });
   d.done.forEach(function(x) { if (x.status === "CONFIRMED" && x.penalty !== "") pens++; });
-  var wait = ceShown(), done = d.done.filter(ceHit), note = [];
+  var wait = ceShown(), done = d.done.filter(function(x) { return ceHit(x) && (TF.confirm !== "penalty" || x.status === "CONFIRMED" && x.penalty !== ""); }), note = [];
   $("ceLabel").textContent = "Trips finished from " + d.start + " on, in the last " + d.days + " days";
   if (d.hold) note.push("The pay of a trip waits for this: a trip counts in Payroll only once its EIR is confirmed here.");
   if (d.sheet) note.push("A confirmation goes to the Incoming sheet at once: the Out date, the YARD DATE, and who confirmed.");
@@ -6543,6 +6600,8 @@ function renderConfirm() {
     '<div class="tile"><b>' + Object.keys(per).length + '</b><span class="sub">Drivers with a trip waiting</span></div>' +
     '<div class="tile' + (oldest >= 3 ? " alert" : "") + '"><b>' + (d.waitingCount ? oldest + (oldest === 1 ? " day" : " days") : "—") + '</b><span class="sub">Longest wait</span></div>' +
     '<div class="tile"><b>' + pens + '</b><span class="sub">With a penalty, of the last ' + d.done.length + ' confirmed</span></div>';
+  var ceT = tfGo("confirm", "", renderConfirm);
+  tapTiles("ceTiles", [["Trips waiting", false, ceT, "ceWait"], ["Drivers with", false, ceT, "ceWait"], ["Longest wait", TF.confirm === "longest", tfGo("confirm", "longest", renderConfirm), "ceWait", true], ["With a penalty", TF.confirm === "penalty", tfGo("confirm", "penalty", renderConfirm), "ceDone", true]]);
   $("ceCount").textContent = d.waitingCount ? "· " + d.waitingCount + (wait.length !== d.waiting.length ? " · " + wait.length + " shown" : "") + (d.waitingCount > d.waiting.length ? " · the " + d.waiting.length + " that wait longest are listed" : "") : "";
   $("ceWait").innerHTML = wait.length ? '<table><tr><th></th><th>Finished</th><th class="num">Days</th><th>Container</th><th>Trip</th><th>Tractor</th><th>From the driver</th><th></th></tr>' + wait.map(function(t) {
     var may = ceMay(t);
@@ -6557,7 +6616,7 @@ function renderConfirm() {
         (t.reported ? '' : '<div class="muted">no trip report yet</div>') + '</td>' +
       '<td class="nw"><button class="btn sm plain" data-det="' + esc(t.tripId) + '">Details</button></td></tr>';
   }).join("") + '</table>'
-    : '<div class="empty">' + (d.waiting.length ? "No waiting trip matches the search." : "No finished trip is waiting for its EIR.") + '</div>';
+    : '<div class="empty">' + (d.waiting.length ? "No waiting trip matches" + (CE.find || !TF.confirm ? " the search." : ".") : "No finished trip is waiting for its EIR.") + '</div>';
   $("ceDoneCount").textContent = d.done.length ? "· " + d.done.length + (done.length !== d.done.length ? " · " + done.length + " shown" : "") : "";
   $("ceDone").innerHTML = done.length ? '<table><tr><th>Confirmed</th><th>Container</th><th>Trip</th><th>Tractor</th><th>EIR no.</th><th>Penalty</th><th>Note</th><th></th></tr>' + done.map(function(x) {
     var off = x.status !== "CONFIRMED";
@@ -6568,7 +6627,7 @@ function renderConfirm() {
       '<td class="nw">' + (off ? '<span class="pill off">UNDONE</span><div class="muted">' + esc(x.undoneBy) + (x.undoneAt ? " · " + esc(x.undoneAt) : "") + '</div>'
         : '<button class="btn sm ghost" data-ceundo="' + esc(x.tripId) + '">Undo</button>') + '</td></tr>';
   }).join("") + '</table>'
-    : '<div class="empty">' + (d.done.length ? "No confirmation matches the search." : "Nothing confirmed yet. A row appears when a trip is confirmed above.") + '</div>';
+    : '<div class="empty">' + (d.done.length ? "No confirmation matches" + (CE.find || !TF.confirm ? " the search." : ".") : "Nothing confirmed yet. A row appears when a trip is confirmed above.") + '</div>';
   ceSelInfo();
 }
 // items = [{ tripId, eirNo, penalty, penaltyNote, note }]
@@ -6671,6 +6730,7 @@ function renderPor() {
   var wait = d.waiting.filter(porHit), rows = d.rows.filter(porHit), per = {}, oldest = 0;
   d.waiting.forEach(function(t) { per[t.driver] = (per[t.driver] || 0) + 1; if (t.days > oldest) oldest = t.days; });
   var names = Object.keys(per).sort(function(a, b) { return per[b] - per[a] || (a < b ? -1 : 1); });
+  if (TF.por === "oldest") wait = wait.filter(function(t) { return t.days === oldest; });
   $("prLabel").textContent = "Trips finished " + (d.start ? "from " + isoDay(d.start) + ", " : "") + "in the last " + d.days + " days";
   $("prNote").hidden = !d.hold;
   $("prNote").textContent = d.hold ? "Pay hold is on (POR_PAY_HOLD): a move with no Proof of Return is left out of the driver's pay. It is paid in the week its papers come back." : "";
@@ -6679,6 +6739,8 @@ function renderPor() {
     '<div class="tile"><b>' + names.length + '</b><span class="sub">Drivers with documents out</span></div>' +
     '<div class="tile' + (oldest >= 7 ? " alert" : "") + '"><b>' + (d.waitingCount ? oldest + (oldest === 1 ? " day" : " days") : "—") + '</b><span class="sub">Oldest trip waiting</span></div>' +
     '<div class="tile"><b>' + d.rows.length + '</b><span class="sub">Hand-overs recorded</span></div>';
+  var prT = tfGo("por", "", renderPor);
+  tapTiles("prTiles", [["Trips waiting", false, prT, "prWait"], ["Drivers with", false, prT, "prWait"], ["Oldest trip", TF.por === "oldest", tfGo("por", "oldest", renderPor), "prWait", true], ["Hand-overs", false, prT, "prList"]]);
   $("prPer").textContent = names.length ? "Per driver: " + names.map(function(n) { return n + " " + per[n]; }).join(" · ") +
     (d.waitingCount > d.waiting.length ? ". Showing the oldest " + d.waiting.length + " of " + d.waitingCount + "." : "") : "";
   $("prWait").innerHTML = wait.length ? '<table><tr><th>Finished</th><th class="num">Days</th><th>Driver</th><th>Tractor</th><th>Container</th><th>Trip</th><th>Delivered to</th>' + (d.eir ? '<th>Still owed</th>' : '') + '</tr>' +
@@ -7441,6 +7503,8 @@ function renderBplan() {
     '<div class="tile"><b>' + toTr.length + '</b>Approved, to transfer<span class="dl">' + esc(peso(bpSum(toTr, "total"))) + '</span></div>' +
     '<div class="tile"><b>' + L.toGive.length + '</b>To give to dispatch<span class="dl">' + esc(peso(bpSum(L.toGive, "budget"))) + '</span></div>' +
     '<div class="tile' + (L.balance < 0 ? ' alert' : '') + '"><b>' + esc(peso(L.balance)) + '</b>With the planner<span class="dl">received from Finance less given to dispatch</span></div>';
+  var bpT = function(words, k, tab) { return [words, TF.bplan === k && BP.tab === tab, function(on) { TF.bplan = on ? k : ""; BP.tab = tab; BP.act = BP.actFor = ""; renderBplan(); }, "bpBody", k !== "give"]; };
+  tapTiles("bpTiles", [bpT("To request", "free", "c"), bpT("Waiting for Finance", "REQUESTED", "r"), bpT("Approved, to transfer", "APPROVED", "r"), ["To give to dispatch", BP.tab === "d", function(on) { TF.bplan = ""; if (on) BP.tab = "d"; renderBplan(); }, "bpBody"], ["With the planner", false, function() { TF.bplan = ""; BP.tab = "d"; renderBplan(); }, "bpBody"]]);
   var cnt = { c: free.length, r: toAp.length + toTr.length, d: L.toGive.length };
   $("bpTabs").innerHTML = tabs.map(function(t) { return '<button type="button" data-bpt="' + t[0] + '"' + (BP.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + (cnt[t[0]] ? ' <i>' + cnt[t[0]] + '</i>' : '') + '</button>'; }).join("");
   $("bpAt").textContent = "as of " + d.at;
@@ -7460,7 +7524,7 @@ function bpConts(d) {
 }
 function bpShown(d) {
   var q = BP.q.trim().toUpperCase();
-  return d.containers.filter(function(x) { return !q || [x.containerNo, x.client, x.route, x.trip, x.line, x.req, x.driver].join(" ").toUpperCase().indexOf(q) > -1; });
+  return d.containers.filter(function(x) { return (TF.bplan !== "free" || !x.req) && (!q || [x.containerNo, x.client, x.route, x.trip, x.line, x.req, x.driver].join(" ").toUpperCase().indexOf(q) > -1); });
 }
 function bpConList(d) {
   var list = bpShown(d);
@@ -7484,7 +7548,8 @@ function bpReqs(d) {
     : d.fin ? "Step 3: approve each request (or say why not), then mark it transferred once the money is sent to the planner. It then shows on the planner's Disbursement tab."
     : "Each request waits for Finance: approved, then transferred. A request Finance has not answered can be cancelled.";
   if (!d.requests.length) return '<p class="sub">' + esc(help) + '</p><div class="empty">No budget request yet.' + (d.plan ? ' Tick containers on the Containers tab and send them to Finance.' : '') + '</div>';
-  return '<p class="sub">' + esc(help) + '</p>' + d.requests.map(function(g) {
+  var reqs = d.requests.filter(function(g) { return ["REQUESTED", "APPROVED"].indexOf(TF.bplan) < 0 || g.status === TF.bplan; });
+  return '<p class="sub">' + esc(help) + '</p>' + (reqs.length ? '' : '<div class="empty">No request here right now.</div>') + reqs.map(function(g) {
     var open = BP.actFor === g.id ? BP.act : "", acts = '<button class="btn sm plain" data-bpa="pdf" data-req="' + esc(g.id) + '">PDF</button>';
     if (g.status === "REQUESTED" && d.fin && !open) acts += '<button class="btn sm good" data-bpa="ok" data-req="' + esc(g.id) + '">Approve</button><button class="btn sm plain" data-bpa="no" data-req="' + esc(g.id) + '">Not approved…</button>';
     if (g.status === "REQUESTED" && d.plan && !open) acts += '<button class="btn sm plain" data-bpa="cancel" data-req="' + esc(g.id) + '">Cancel request</button>';
@@ -7552,7 +7617,7 @@ function bpGiveSum() {
   if ($("bpGive")) $("bpGive").disabled = !pick.length;
   if ($("bpGAll")) $("bpGAll").checked = !!L.toGive.length && pick.length === L.toGive.length;
 }
-$("bpTabs").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-bpt]") : null; if (!b) return; BP.tab = b.getAttribute("data-bpt"); BP.act = BP.actFor = ""; renderBplan(); };
+$("bpTabs").onclick = function(e) { var b = e.target.closest ? e.target.closest("button[data-bpt]") : null; if (!b) return; BP.tab = b.getAttribute("data-bpt"); TF.bplan = ""; BP.act = BP.actFor = ""; renderBplan(); };
 $("bpRefresh").onclick = function() { loadBplan(); };
 $("bpBody").addEventListener("input", function(e) {
   if (e.target.id !== "bpQ") return;
@@ -7645,7 +7710,7 @@ function billClear() {
   ["blTiles", "blUnList", "blRdList", "blStList", "blNbList", "blClients", "blFClient"].forEach(function(id) { $(id).innerHTML = ""; });
   ["blUnCount", "blUnNote", "blSel", "blRdCount", "blStCount", "blNbCount"].forEach(function(id) { $(id).textContent = ""; });
   $("blSkipRow").hidden = true; $("blSkipNote").value = ""; $("blNbCard").hidden = true; $("blAll").checked = false;
-  mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); preadvClear(); bellClear(); chassisClear(); scoreClear(); hoursClear(); upkeepClear(); usersClear(); confirmClear();
+  TF = {}; mgmtClear(); ratesClear(); truckWorkClear(); shipClear(); preadvClear(); bellClear(); chassisClear(); scoreClear(); hoursClear(); upkeepClear(); usersClear(); confirmClear();
 }
 async function loadBilling(quietly) {
   if (BL.busy || !B.token) return;
@@ -7684,6 +7749,8 @@ function renderBilling() {
     '<div class="tile"><b>' + esc(peso(t.ready)) + '</b>Ready for billing<span class="dl">' + countOf(t.readyCount, "move", "moves") + '</span></div>' +
     '<div class="tile' + (t.overdueCount ? ' alert' : '') + '"><b>' + esc(peso(t.receivable)) + '</b>Billed, not yet paid<span class="dl">' + countOf(t.open, "statement", "statements") + (t.overdueCount ? " · " + esc(peso(t.overdue)) + " overdue" : "") + '</span></div>' +
     '<div class="tile"><b>' + esc(peso(t.paid30)) + '</b>Collected in the last 30 days</div>';
+  var blT = function(words, k) { return [words, TF.billing === k, function(on) { TF.billing = on ? k : ""; renderBilling(); renderStatements(); }, "blStList", true]; };
+  tapTiles("blTiles", [["Moves not yet billed", false, function() { BL.fClient = ""; renderUnbilled(); }, "blUnList"], ["Ready for billing", false, function() {}, "blRdList"], blT("Billed, not yet paid", "open"), blT("Collected in the last 30 days", "paid")]);
   d.unbilled.forEach(function(x) { have[x.id] = true; });
   Object.keys(BL.edit).forEach(function(id) { if (!have[id]) delete BL.edit[id]; });
   Object.keys(BL.sel).forEach(function(id) { if (!have[id]) delete BL.sel[id]; });
@@ -7741,10 +7808,10 @@ function renderReady() {
   }).join("") : '<div class="empty">No move is waiting for a statement.</div>';
 }
 function renderStatements() {
-  var d = BL.data;
-  $("blStCount").textContent = d.statements.length ? "· " + d.statements.length : "";
+  var d = BL.data, k = TF.billing, list = d.statements.filter(function(x) { return k === "open" ? !x.paid : k === "paid" ? x.paid && x.paidMs >= Date.now() - 30 * 86400000 : true; });
+  $("blStCount").textContent = d.statements.length ? "· " + (k ? list.length + " of " : "") + d.statements.length : "";
   $("blStCsv").disabled = !d.statements.length;
-  $("blStList").innerHTML = d.statements.length ? '<table><tr><th>Statement no.</th><th>Client</th><th>Date</th><th>Moves</th><th class="num">Total</th><th>Due</th><th>Status</th><th></th></tr>' + d.statements.map(function(x) {
+  $("blStList").innerHTML = list.length ? '<table><tr><th>Statement no.</th><th>Client</th><th>Date</th><th>Moves</th><th class="num">Total</th><th>Due</th><th>Status</th><th></th></tr>' + list.map(function(x) {
     var no = esc(x.no), acts = '<button class="btn sm plain" data-spdf="' + no + '">PDF</button><button class="btn sm plain" data-sopen="' + no + '">' + (BL.open === x.no ? "Hide moves" : "Moves") + '</button>';
     if (x.paid) acts += '<button class="btn sm plain" data-sunpaid="' + no + '">Take paid mark off</button>';
     else if (BL.payNo === x.no) acts += '<input type="date" data-pdate max="' + esc(d.today) + '" value="' + esc(d.today) + '" aria-label="Date paid"><input data-pref maxlength="30" autocomplete="off" placeholder="Reference no. (optional)" aria-label="Reference no.">' +
@@ -8025,7 +8092,7 @@ async function loadHours() {
   HRS.busy = false;
   if (HRS.again) { HRS.again = false; loadHours(); }
 }
-function hoursShown() { var q = HRS.find.trim().toUpperCase(); return HRS.data.drivers.filter(function(x) { return !q || (x.name + " " + x.plate).toUpperCase().indexOf(q) > -1; }); }
+function hoursShown() { var q = HRS.find.trim().toUpperCase(); var most = HRS.data.drivers.reduce(function(a, x) { return Math.max(a, x.longest || 0); }, 0); return HRS.data.drivers.filter(function(x) { return (TF.hours !== "drove" || x.driveTotal > 0) && (TF.hours !== "longest" || x.longest === most) && (!q || (x.name + " " + x.plate).toUpperCase().indexOf(q) > -1); }); }
 function renderHours() {
   var d = HRS.data; if (!d) return;
   if (!d.on) { $("hrLabel").textContent = "Driving hours are switched off (HOURS_ON in Code.gs)."; $("hrTiles").innerHTML = $("hrList").innerHTML = ""; return; }
@@ -8034,6 +8101,8 @@ function renderHours() {
   var act = d.drivers.filter(function(x) { return x.driveTotal > 0; }), sum = act.reduce(function(t, x) { return t + x.driveTotal; }, 0), top = d.drivers.slice().sort(function(a, b) { return b.longest - a.longest; })[0];
   $("hrTiles").innerHTML = '<div class="tile"><b>' + hrTx(sum) + '</b>Hours driven</div><div class="tile"><b>' + act.length + ' of ' + d.drivers.length + '</b>Drivers who drove</div>' +
     '<div class="tile"><b>' + (act.length ? hrTx(Math.round(sum / act.length)) : "—") + '</b>Average per driver</div><div class="tile"><b>' + (top && top.longest ? hrTx(top.longest) : "—") + '</b>Longest day' + (top && top.longest ? ' · ' + esc(top.name) : '') + '</div>';
+  var hrT = function(words, k) { return [words, TF.hours === k, tfGo("hours", k, renderHours), "hrList", true]; };
+  tapTiles("hrTiles", [["Hours driven", false, tfGo("hours", "", renderHours), "hrList"], hrT("Drivers who drove", "drove")].concat(top && top.longest ? [hrT("Longest day", "longest")] : []));
   var rows = hoursShown();
   $("hrCount").textContent = "· " + (rows.length === d.drivers.length ? rows.length : rows.length + " of " + d.drivers.length);
   $("hrList").innerHTML = rows.length ? '<table><tr><th>Driver</th><th>Tractor</th>' + d.days.map(function(x) { return '<th class="num' + (x.today ? ' on' : '') + '">' + esc(x.label) + '</th>'; }).join("") + '<th class="num">Driving, week</th><th class="num">At stops, week</th><th class="num">Trips</th></tr>' +
@@ -8066,19 +8135,22 @@ async function loadUpkeep() {
   catch (e) { $("ukLabel").textContent = ""; fail(e); }
   UPK.busy = false;
 }
-function upkeepShown() { var q = UPK.find.trim().toUpperCase(); return UPK.data.items.filter(function(x) { return (!UPK.kind || x.kind === UPK.kind) && (!q || (x.who + " " + x.what + " " + x.no).toUpperCase().indexOf(q) > -1); }); }
+function upkeepShown() { var q = UPK.find.trim().toUpperCase(); return UPK.data.items.filter(function(x) { return (!UPK.kind || x.kind === UPK.kind) && (!TF.upkeep || (TF.upkeep === "SOON" ? x.stage === "SOON" || x.stage === "URGENT" : x.stage === TF.upkeep)) && (!q || (x.who + " " + x.what + " " + x.no).toUpperCase().indexOf(q) > -1); }); }
 function renderUpkeep() {
   var d = UPK.data; if (!d) return;
   if (!d.on) { $("ukLabel").textContent = "Fleet upkeep is switched off (UPKEEP_ON in Code.gs)."; ["ukTiles", "ukList", "ukPms", "ukNotes"].forEach(function(id) { $(id).innerHTML = ""; }); return; }
   var c = d.counts, rows = upkeepShown(), pill = { EXPIRED: "bad", URGENT: "warn", SOON: "warn", OK: "ok" };
   $("ukLabel").textContent = "Read " + d.built;
   $("ukTiles").innerHTML = '<div class="tile"><b>' + c.expired + '</b>Expired</div><div class="tile"><b>' + (c.urgent + c.soon) + '</b>To renew within ' + d.warnDays + ' days</div><div class="tile"><b>' + c.ok + '</b>In order</div><div class="tile"><b>' + c.pms + '</b>Tractors with overdue PMS</div>';
+  var ukT = function(words, k) { return [words, TF.upkeep === k, function(on) { TF.upkeep = on ? k : ""; UPK.kind = ""; renderUpkeep(); }, "ukList", true]; };
+  tapTiles("ukTiles", [ukT("Expired", "EXPIRED"), ukT("To renew within", "SOON"), ukT("In order", "OK"), ["Tractors with overdue PMS", TF.upkeepPms === "1", tfGo("upkeepPms", "1", renderUpkeep), "ukPms", true]]);
   Array.prototype.forEach.call(document.querySelectorAll("#ukKind button"), function(b) { b.classList.toggle("on", b.getAttribute("data-k") === UPK.kind); });
   $("ukCount").textContent = "· " + (rows.length === d.items.length ? rows.length : rows.length + " of " + d.items.length);
   $("ukList").innerHTML = rows.length ? '<table><tr><th>Driver or tractor</th><th>Paper</th><th>Number</th><th>Expires</th><th>Status</th></tr>' + rows.map(function(x) {
     return '<tr><td class="nw"><b>' + esc(x.who) + '</b></td><td>' + esc(x.what) + (x.file ? ' · <a target="_blank" rel="noopener" href="' + esc(x.file) + '">Open</a>' : '') + '</td><td>' + (x.no ? esc(x.no) : '<span class="muted">—</span>') + '</td><td class="nw">' + esc(x.date) + '</td><td class="nw"><span class="pill ' + pill[x.stage] + '">' + esc(x.word) + '</span></td></tr>';
   }).join("") + '</table>' : '<div class="empty">' + (d.items.length ? "Nothing matches." : "No paper with an expiry date. Fill in the DOCUMENTS tab of DATABASE 2C, or LICENSE EXPIRY in MANPOWER.") + '</div>';
-  $("ukPms").innerHTML = d.pms.length ? '<table><tr><th>Tractor</th><th>PMS</th><th>Next</th><th>Documents</th></tr>' + d.pms.map(function(x) {
+  var pms = d.pms.filter(function(x) { return !TF.upkeepPms || x.overdue > 0; });
+  $("ukPms").innerHTML = pms.length ? '<table><tr><th>Tractor</th><th>PMS</th><th>Next</th><th>Documents</th></tr>' + pms.map(function(x) {
     return '<tr><td class="nw"><b>' + esc(x.plate) + '</b></td><td class="nw">' + (x.overdue > 0 ? '<span class="pill bad">' + x.overdue + ' overdue</span>' : '<span class="pill ok">In order</span>') + '</td><td>' + (x.next ? esc(x.next) : '<span class="muted">—</span>') + '</td><td>' + (x.docAlert ? esc(x.docAlert) : '<span class="muted">—</span>') + '</td></tr>';
   }).join("") + '</table>' : '<div class="empty">No PMS to show.</div>';
   $("ukNotes").innerHTML = d.notes.map(function(n) { return '<p class="muted">' + esc(n) + '</p>'; }).join("");
@@ -8436,7 +8508,7 @@ async function loadScore() {
 }
 function scShown() {
   var d = SCD.data, q = SCD.find.trim().toUpperCase(), k = SCD.sort, dir = SCD.up ? 1 : -1;
-  var rows = d.drivers.filter(function(x) { return !q || (x.name + " " + x.plate + " " + x.idNo).toUpperCase().indexOf(q) > -1; });
+  var rows = d.drivers.filter(function(x) { return !TF.score || x[TF.score] > 0; }).filter(function(x) { return !q || (x.name + " " + x.plate + " " + x.idNo).toUpperCase().indexOf(q) > -1; });
   return rows.slice().sort(function(a, b) {
     if (k === "name") return (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) * (SCD.up ? 1 : -1);
     var x = a[k] === "" ? null : Number(a[k]), y = b[k] === "" ? null : Number(b[k]);
@@ -8454,6 +8526,8 @@ function renderScore() {
   $("scTiles").innerHTML = '<div class="tile"><b>' + f.moves + '</b>Moves</div><div class="tile"><b>' + f.active + ' of ' + f.drivers + '</b>Drivers with a move</div>' +
     '<div class="tile"><b>' + (f.avgMoves === "" ? "—" : f.avgMoves) + '</b>Moves per driver</div><div class="tile"><b>' + scH(f.avgTurn) + '</b>Turnaround</div>' +
     '<div class="tile"><b>' + f.missing + '</b>Trip reports missing</div><div class="tile"><b>' + f.repairs + '</b>Repair requests</div>';
+  var scT = function(words, k) { return [words, TF.score === k, tfGo("score", k, renderScore), "scList", true]; };
+  tapTiles("scTiles", [["Moves per driver"], scT("Drivers with a move", "moves"), ["Moves", false, tfGo("score", "", renderScore), "scList"], scT("Trip reports missing", "missing"), scT("Repair requests", "repairs")]);
   var rows = scShown();
   $("scCount").textContent = "· " + (rows.length === d.drivers.length ? rows.length : rows.length + " of " + d.drivers.length);
   var th = function(k, label, num) { return '<th data-k="' + k + '" class="' + (num ? "num" : "") + (SCD.sort === k ? " on" : "") + '">' + label + (SCD.sort === k ? (SCD.up ? " ▲" : " ▼") : "") + '</th>'; };
@@ -8541,6 +8615,8 @@ function renderUsers() {
   var withMail = function(list) { return list.filter(function(u) { return u.email; }).length; };
   $("usTiles").innerHTML = '<div class="tile"><b>' + d.office.length + '</b>Office accounts</div><div class="tile"><b>' + d.drivers.length + '</b>Drivers</div>' +
     '<div class="tile"><b>' + noMail + '</b>Without an email address</div>' + (d.quota >= 0 ? '<div class="tile"><b>' + d.quota + '</b>Emails that can still be sent today</div>' : '');
+  var usT = function(words, k) { return [words, US.filter === k, function(on) { US.filter = on ? k : "ALL"; US.find = $("usFind").value = ""; renderUsers(); }, "usCard"]; };
+  tapTiles("usTiles", [usT("Office accounts", "OFFICE"), usT("Drivers", "DRIVER"), usT("Without an email", "NOMAIL")]);
   $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, a checker the link of 2C Checker, and everyone else the link of this board. No password is in the email.' +
     (d.screens && d.screens.can ? ' "Screens" chooses which screens of this board an office account may open, and if it can only view each one or also edit it.' : '');
   $("usBulk").hidden = false;
@@ -8819,11 +8895,14 @@ function renderChassis() {
   $("csTiles").innerHTML = '<div class="tile"><b>' + c.inUse + '</b>In use</div><div class="tile"><b>' + c.onTrip + '</b>On a trip now</div>' +
     '<div class="tile"><b>' + c.standing + '</b>Standing ' + d.idleDays + ' days or more</div><div class="tile"><b>' + c.repair + '</b>In repair</div>' +
     (c.unknown ? '<div class="tile"><b>' + c.unknown + '</b>Typed by drivers, not on the list</div>' : '');
+  var csT = function(words, k) { return [words, CS.filter === k, function(on) { CS.filter = on ? k : "ALL"; CS.find = $("csFind").value = ""; renderChassis(); }, "csList", k === "USE"]; };
+  tapTiles("csTiles", [csT("In use", "USE"), csT("On a trip now", "TRIP"), csT("Standing", "STAND"), csT("In repair", "REPAIR"), ["Typed by drivers", false, function() {}, "csUnknownCard"]]);
   $("csLead").textContent = d.list.length ? (d.canEdit ? "Match the tractor of each chassis in its row" + (d.setDriver ? ", the driver of that tractor, and what the tractor is assigned for (Byahero or Hustling)" : " and what the tractor is assigned for (Byahero or Hustling)") + ". The driver then sees this chassis in the app and does not type it. " +
       (d.setDriver ? "A driver picked here is written to TRUCK ASSIGN, the same list the admin site keeps. " : "") : "") + "On a trip and Standing come from the trips of the last " + d.days + " days. Read " + d.checked + "."
     : (d.canEdit ? "No chassis on the list yet. Add them below, one at a time or all at once. Drivers then choose the number in the app instead of typing it." : "No chassis on the list yet. An account that may dispatch adds them here.");
   Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-f") === CS.filter); });
   var q = CS.find.trim().toUpperCase(), shown = d.list.filter(function(x) {
+    if (CS.filter === "USE" && x.status !== "ACTIVE") return false;
     if (CS.filter === "TRIP" && !(x.status === "ACTIVE" && x.seen && x.seen.onTrip)) return false;
     if (CS.filter === "STAND" && !x.standing) return false;
     if (CS.filter === "REPAIR" && x.status !== "REPAIR") return false;
@@ -9152,12 +9231,12 @@ function bookFits(x, f) { return f === "ALL" || (f === "YES") === !!x.booking; }
 function feeFits(x, f) {
   if (f === "ALL") return true;
   var p = x.portFee; if (!p || p.day === null) return false;
-  return f === "SOON" ? p.tier !== "OVER" && p.overIn <= SP.data.portFee.soonDays : p.tier === f;
+  return f === "PAY" ? p.amount > 0 : f === "SOON" ? p.tier !== "OVER" && p.overIn <= SP.data.portFee.soonDays : p.tier === f;
 }
 // The kind, size, booking and storage filters together; o = { book: "YES" } puts another choice in the place of the one that is on (for the counts on the buttons)
 function shipFits(x, o) {
   var f = function(k) { return o && o[k] || SP[k]; };
-  return (f("filter") === "ALL" || x.kind === f("filter")) && (f("size") === "ALL" || String(x.size) === f("size")) && bookFits(x, f("book")) && feeFits(x, f("fee"));
+  return (f("filter") === "ALL" || x.kind === f("filter")) && (f("size") === "ALL" || String(x.size) === f("size")) && bookFits(x, f("book")) && feeFits(x, f("fee")) && (TF.ship !== "NORATE" || !!x.noRate);
 }
 function renderShip() {
   var d = SP.data; if (!d) return;
@@ -9173,6 +9252,12 @@ function renderShip() {
     (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + (d.portFee.soonDays === undefined ? '' : '<br>' + d.portFee.basic + ' basic storage · ' + d.portFee.over + ' overstaying' + (d.portFee.soon ? ' · ' + d.portFee.soon + ' more within ' + d.portFee.soonDays + ' days' : '')) + '</div></div>' : '') +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
+  // a counter shows only its own containers: the other filters of the screen go back to all
+  var spT = function(words, is, set, list, note) { return [words, is, function(on) { SP.filter = SP.size = SP.book = SP.fee = SP.bud = "ALL"; SP.find = $("spFind").value = ""; TF.ship = ""; if (on) set(); renderShip(); }, list, note]; };
+  tapTiles("spTiles", [spT("Empty returns waiting", SP.filter === "EMPTY", function() { SP.filter = "EMPTY"; }, "spList"), spT("Loaded waiting", SP.filter === "LOADED", function() { SP.filter = "LOADED"; }, "spList"),
+    spT("Sent, not started", TF.ship === "ASSIGNED", function() { TF.ship = "ASSIGNED"; }, "spAssigned", true), spT("On the way", TF.ship === "RUNNING", function() { TF.ship = "RUNNING"; }, "spAssigned", true),
+    spT("Port storage so far", SP.fee === "PAY", function() { SP.fee = "PAY"; }, "spList"), spT("Waiting, not in the rate matrix", TF.ship === "NORATE", function() { TF.ship = "NORATE"; }, "spList", true),
+    spT("Waiting containers budgeted", SP.bud === "NO", function() { SP.bud = "NO"; }, "spList")]);
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
   $("spBudSeg").hidden = !bud || pre; $("spBudBar").hidden = !(canBud || (bud && pre && budCol)); $("spBudMany").hidden = pre;
   if (!bud || pre) SP.bud = "ALL";
@@ -9227,7 +9312,7 @@ function renderShip() {
   var sizes = []; d.available.forEach(function(x) { var z = String(x.size || ""); if (z && sizes.indexOf(z) < 0) sizes.push(z); });
   sizes.sort(function(a, b) { return Number(a) - Number(b); });
   if (SP.size !== "ALL" && sizes.indexOf(SP.size) < 0) SP.size = "ALL";
-  var feeOn = !!d.portFee && d.portFee.soonDays !== undefined && d.available.some(function(x) { return !!x.portFee; });
+  var feeOn = !!d.portFee && d.portFee.soonDays !== undefined && d.available.concat(d.assigned).some(function(x) { return !!x.portFee; });
   if (!feeOn) SP.fee = "ALL";
   $("spSizeSeg").hidden = !sizes.length;
   $("spSizeSeg").innerHTML = ['<button type="button" data-z="ALL"' + (SP.size === "ALL" ? ' class="on"' : '') + '>All sizes</button>'].concat(sizes.map(function(z) {
@@ -9244,7 +9329,7 @@ function renderShip() {
   Array.prototype.forEach.call($("spBkSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.book = b.getAttribute("data-k"); renderShip(); }; });
   // update 112: the tier of the port storage fee
   $("spFeeSeg").hidden = !feeOn;
-  $("spFeeSeg").innerHTML = !feeOn ? "" : [["ALL", "Any storage", "Every container"], ["BASIC", "Basic storage", "Past the free days, before the highest daily rate"], ["SOON", "Overstaying soon", "Reaches the highest daily rate within " + d.portFee.soonDays + " days"], ["OVER", "Overstaying", "Pays the highest daily rate of the port"]].map(function(o) {
+  $("spFeeSeg").innerHTML = !feeOn ? "" : [["ALL", "Any storage", "Every container"]].concat(SP.fee === "PAY" ? [["PAY", "Past the free days", "Pays storage already"]] : [], [["BASIC", "Basic storage", "Past the free days, before the highest daily rate"], ["SOON", "Overstaying soon", "Reaches the highest daily rate within " + d.portFee.soonDays + " days"], ["OVER", "Overstaying", "Pays the highest daily rate of the port"]]).map(function(o) {
     var n = d.available.filter(function(x) { return shipFits(x, { fee: o[0] }); }).length;
     return '<button type="button" data-s="' + o[0] + '" title="' + esc(o[2]) + '" aria-pressed="' + (SP.fee === o[0]) + '"' + (SP.fee === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + n + '</span>') + '</button>';
   }).join("");
@@ -9336,8 +9421,8 @@ function renderShip() {
       try { var r = await call("boardShipmentsRemove", B.token, [b.getAttribute("data-rm")]); toast(r.message); await shipChanged(); } catch (e) { fail(e); await loadShip(true); }
     };
   });
-  var as = d.assigned;
-  $("spAsCount").textContent = as.length ? "· " + as.length : "";
+  var as = d.assigned.filter(function(x) { return feeFits(x, SP.fee) && (["ASSIGNED", "RUNNING"].indexOf(TF.ship) < 0 || x.state === TF.ship); });      // update 112: the storage filter and the counters work on this list too
+  $("spAsCount").textContent = d.assigned.length ? "· " + (as.length === d.assigned.length ? as.length : as.length + " of " + d.assigned.length) : "";
   $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Booking date &amp; time</th><th>Status</th><th>Assigned</th><th></th></tr>' + as.map(function(x) {      // update 80: booking after the tractor, chassis under it, no Trip budget column
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
       (hasVal(x.daysStored) ? '<div class="muted sp-out">Days stored: ' + esc(x.daysStored) + '</div>' : '') +
@@ -9348,7 +9433,7 @@ function renderShip() {
       '<td><span class="pill ' + (x.state === "RUNNING" ? "info" : "warn") + '">' + (x.state === "RUNNING" ? "ON THE WAY" : "SENT TO THE DRIVER") + '</span>' + (x.outAt ? '<div class="muted">out of the port ' + esc(x.outAt) + '</div>' : '') + '</td>' +
       '<td>' + esc(x.assignedAt) + '<div class="muted">' + esc(x.assignedBy) + '</div></td>' +
       '<td class="nw">' + (x.state === "ASSIGNED" && canD ? '<button class="btn sm ghost" data-back="' + esc(x.id) + '">Take back</button>' : '') + '</td></tr>';
-  }).join("") + '</table>' : '<div class="empty">No shipment is with a tractor right now.</div>';
+  }).join("") + '</table>' : (d.assigned.length ? '<div class="empty">No container with a tractor fits the filter.</div>' : '<div class="empty">No shipment is with a tractor right now.</div>');
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-book]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-book")); if (x) shipBookForm(x); }; });
   Array.prototype.forEach.call($("spAssigned").querySelectorAll("[data-back]"), function(b) {
@@ -9429,6 +9514,7 @@ function pvWeb(x) { var r = pvRule(x); return !!r && r.how === "PORTAL" && !x.ch
 function pvTodo0(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
 function pvIn(x, f) {
   return f === "TODO" ? pvTodo(x) : f === "WEB" ? pvWeb(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
+    f === "UNBOOKED" ? x.state === "LCT" && !x.noBook : f === "BOOKED" ? x.state === "BOOKED" :
     f === "DONE" ? x.state === "RETURNED" || x.state === "OFF" : x.state !== "RETURNED" && x.state !== "OFF";
 }
 function pvRule(x) { return ((PV.data && PV.data.lines) || []).filter(function(r) { return r.line === x.rule; })[0] || null; }
@@ -9483,7 +9569,9 @@ function renderPreadv() {
   badge("nPreadv", d.can.act ? todo : un); menuCount();
   $("pvTiles").innerHTML = [[todo, "To do now", todo > 0], [n("PHOTOS"), "Waiting for photos"], [n("ASKED"), "Waiting for the line"], [un, "With an LCT, not booked", un > 0], [d.items.filter(function(x) { return x.state === "BOOKED"; }).length, "Return booked"]]
     .map(function(t) { return '<div class="tile' + (t[2] ? ' alert' : '') + '"><b>' + t[0] + '</b>' + t[1] + '</div>'; }).join("");
-  $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]]
+  var pvT = function(words, k) { return [words, PV.filter === k, function(on) { PV.filter = on ? k : "ALL"; PV.find = $("pvFind").value = ""; renderPreadv(); }, "pvCard"]; };
+  tapTiles("pvTiles", [pvT("To do now", "TODO"), pvT("Waiting for photos", "PHOTOS"), pvT("Waiting for the line", "ASKED"), pvT("With an LCT, not booked", "UNBOOKED"), pvT("Return booked", "BOOKED")]);
+  $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]].concat(PV.filter === "UNBOOKED" ? [["UNBOOKED", "LCT, not booked"]] : PV.filter === "BOOKED" ? [["BOOKED", "Return booked"]] : [])
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
   $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
       d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
@@ -10507,13 +10595,15 @@ function rdCard(x) {
 }
 function renderRider() {
   var d = RD.data; if (!d) return;
-  var q = $("rdFind").value.trim().toUpperCase(), list = RD.view === "done" ? d.done : d.todo;
+  var q = $("rdFind").value.trim().toUpperCase(), list = RD.view === "done" ? d.done : TF.rider === "ready" ? d.todo.filter(function(x) { return x.step === 2; }) : d.todo;
   var shown = list.filter(function(x) { return !q || [x.plate, x.driver, x.containers.join(" "), x.port, x.client, x.id].join(" ").toUpperCase().indexOf(q) > -1; });
   $("rdLabel").textContent = "Trips to a port, last " + d.days + " days · updated " + d.at;
   $("rdTiles").innerHTML =
     '<div class="tile"><b>' + d.counts.todo + '</b><span class="sub">Trucks to meet before the port</span></div>' +
     '<div class="tile"><b>' + d.counts.ready + '</b><span class="sub">Gate pass and budget handed, waiting for gate in</span></div>' +
     '<div class="tile"><b>' + d.counts.done + '</b><span class="sub">Gated in</span></div>';
+  var rdT = function(words, view, k) { return [words, RD.view === view && (TF.rider || "") === k && (view === "done" || !!k), function(on) { RD.view = on ? view : "todo"; TF.rider = on ? k : ""; $("rdFind").value = ""; renderRider(); }, "rdList", !!k]; };
+  tapTiles("rdTiles", [rdT("Trucks to meet", "todo", ""), rdT("Gate pass and budget handed", "todo", "ready"), rdT("Gated in", "done", "")]);
   $("rdNtodo").textContent = d.counts.todo; $("rdNdone").textContent = d.counts.done;
   Array.prototype.forEach.call(document.querySelectorAll("#rdTabs [data-rdt]"), function(t) { t.classList.toggle("on", t.getAttribute("data-rdt") === RD.view); });
   $("rdSub").textContent = RD.view === "done" ? "Trucks that entered the port, the newest first." :
@@ -10546,7 +10636,7 @@ $("rdRefresh").onclick = function() { loadRider(); };
 $("rdFind").addEventListener("input", function() { renderRider(); });
 document.querySelector('[data-tab="rider"]').addEventListener("click", function(e) {
   var t = e.target.closest ? e.target.closest("[data-rdt]") : null;
-  if (t) { RD.view = t.getAttribute("data-rdt"); renderRider(); return; }
+  if (t) { RD.view = t.getAttribute("data-rdt"); TF.rider = ""; renderRider(); return; }
   var b = e.target.closest ? e.target.closest("button[data-rd]") : null;
   if (!b || b.disabled || !RD.data) return;
   var id = b.getAttribute("data-id"), x = RD.data.todo.concat(RD.data.done).filter(function(y) { return y.id === id; })[0];
@@ -10581,6 +10671,8 @@ function renderCyard() {
     '<div class="tile"><b>' + d.counts.inYard + '</b>In the yard' + (d.counts.booked ? '<span class="dl">' + d.counts.booked + ' booked out</span>' : '') + '</div>' +
     '<div class="tile"><b>' + d.counts.out + '</b>Out, last ' + d.days + ' days</div>' +
     (d.counts.report ? '<div class="tile"><b>' + d.counts.report + '</b>On the yard report, not checked in</div>' : '');
+  var cyT = function(view) { return function() { $("cyFind").value = ""; YD.view = view; renderCyard(); }; };
+  tapTiles("cyTiles", [["Arriving", !!d.dash && YD.view === "in", cyT("in"), d.dash ? "cyDashCard" : "cyArrCard"], ["In the yard", !!d.dash && YD.view === "out", cyT("out"), d.dash ? "cyDashCard" : "cyInCard"], ["Out, last", false, cyT(YD.view), "cyOut"], ["On the yard report", false, cyT("in"), d.dash ? "cyDashCard" : "cyRepCard"]]);
   var lift = function(k, what) { return d.canLift ? '<button class="btn sm" data-yd="' + k + '">' + what + '</button>' : ''; };
   var arr = d.arriving.filter(hit).map(function(x) {
     var k = d.arriving.indexOf(x);
@@ -10917,13 +11009,15 @@ function renderAccts() {
   d.wallets.forEach(function(w) { stopped += w.stopped; held += w.balance; });
   $("paTiles").innerHTML = paTile(d.pending.length, "Payments to check", d.pending.length > 0) +
     (d.wallet ? paTile(peso(held), "In the e-wallets") + paTile(stopped, "Containers that cannot leave the yard", stopped > 0) : "") + (d.clientLogin ? paTile(d.users.length, "Client log-ins") : "");
+  var paT = tfGo("accts", "", renderAccts);
+  tapTiles("paTiles", [["Payments to check", false, paT, "paPending"], ["In the e-wallets", false, paT, "paWal"], ["Containers that cannot leave", TF.accts === "stopped", tfGo("accts", "stopped", renderAccts), "paWal", true], ["Client log-ins", false, paT, "paUsers"]]);
   $("paPending").innerHTML = paTable(["Sent", "Broker", "For", "Amount", "Reference no.", "Proof", ""], d.pending.map(function(p) {
     return '<tr><td class="nw">' + esc(p.sentAt) + '</td><td>' + esc(p.broker) + '</td><td>' + paFor(p) + '</td><td class="nw"><b>' + peso(p.amount) + '</b></td><td class="nw">' + esc(p.ref) + '</td>' +
       '<td class="nw">' + (p.proof ? '<a href="' + esc(p.proof) + '" target="_blank" rel="noopener">Open the proof</a>' : '—') + '</td>' +
       '<td class="nw"><button class="btn sm" data-pa="ok:' + esc(p.id) + '">' + (PA.armed === "ok:" + p.id ? "Press again to confirm" : "Confirm") + '</button> <button class="btn sm plain" data-pa="no:' + esc(p.id) + '">Reject</button></td></tr>';
   }), "No payment waits. Brokers send them from the tracking page.");
   $("paWalCard").hidden = !d.wallet;
-  if (d.wallet) $("paWal").innerHTML = paTable(["Broker", "Deposits", "CY charges paid", "Balance", "In the yard now", "Booking", "Waiting"], d.wallets.map(function(w) {
+  if (d.wallet) $("paWal").innerHTML = paTable(["Broker", "Deposits", "CY charges paid", "Balance", "In the yard now", "Booking", "Waiting"], d.wallets.filter(function(w) { return TF.accts !== "stopped" || w.stopped > 0; }).map(function(w) {
     return '<tr><td>' + esc(w.broker) + '</td><td class="nw">' + peso(w.deposits) + '</td><td class="nw">' + peso(w.charged) + '</td><td class="nw"><b>' + peso(w.balance) + '</b></td>' +
       '<td class="nw">' + w.inYard + (w.inYard ? ' · ' + peso(w.running) + ' so far' : '') + '</td><td>' + (d.stop && w.stopped ? '<span class="pill bad">' + w.stopped + ' cannot leave</span>' : '<span class="pill ok">OK</span>') + '</td>' +
       '<td class="nw">' + (w.pending ? peso(w.pending) : '—') + '</td></tr>';
@@ -11049,6 +11143,7 @@ function renderTrack() {
   var d = TT.data; if (!d) return;
   var q = $("ttFind").value.trim().toUpperCase(), qk = q.replace(/[^A-Z0-9]/g, "");
   var rows = d.list.filter(function(x) {
+    if (TF.track && !(TF.track === "NOLINK" ? !x.clientLink && !x.brokerLink : TF.track === "DONE" ? x.done : TF.track === "SCHED" ? x.stage === 0 : !x.done && x.stage !== 0)) return false;
     if (!q) return true;
     var t = [x.containerNo, x.containerNo2, x.client, x.broker, x.from, x.to, x.to2, x.plate, x.words].join(" ").toUpperCase();
     return t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1);
@@ -11059,9 +11154,11 @@ function renderTrack() {
   $("ttFind").placeholder = cont ? "Search container, client, broker, place or tractor" : "Search a broker, client or email";
   $("ttAccNo").hidden = !!d.accounts;
   ttAccRender();
-  $("ttLabel").textContent = "· updated " + d.at + (d.more ? " · the latest " + d.list.length + " are listed" : "") + (q ? " · " + rows.length + " shown" : "");
+  $("ttLabel").textContent = "· updated " + d.at + (d.more ? " · the latest " + d.list.length + " are listed" : "") + (q || TF.track ? " · " + rows.length + " shown" : "");
   $("ttTiles").innerHTML = '<div class="tile"><b>' + d.counts.moving + '</b>Moving</div><div class="tile"><b>' + d.counts.scheduled + '</b>Scheduled</div><div class="tile"><b>' + d.counts.done + '</b>Done</div>' +
     '<div class="tile' + (d.counts.noLink ? ' alert' : '') + '" id="ttNoLink"><b>' + d.counts.noLink + '</b>Not on any link yet</div>';
+  var ttT = function(words, k) { return [words, TF.track === k, tfGo("track", k, renderTrack), "ttList", true]; };
+  tapTiles("ttTiles", [ttT("Moving", "MOVING"), ttT("Scheduled", "SCHED"), ttT("Done", "DONE"), ttT("Not on any link", "NOLINK")]);
   $("ttList").innerHTML = rows.length ? '<table><tr><th>Container</th><th>Client · broker</th><th>From → to</th><th>Where it is now</th><th>Last update</th><th>On a link</th></tr>' + rows.map(function(x) {
     var k = d.list.indexOf(x), open = TT.open === x.key;
     return '<tr data-tt="' + k + '"><td><button type="button" class="tt-no" data-ttno="' + k + '" title="Its updates">' + esc(x.containerNo || "No container no. yet") + (x.containerNo2 ? ' + ' + esc(x.containerNo2) : '') + '</button>' +
@@ -11072,7 +11169,7 @@ function renderTrack() {
       '<td class="nw">' + esc(x.at) + '</td>' +
       '<td>' + (x.clientLink || x.brokerLink ? '<span class="tt-on">' + [x.clientLink ? 'Client' : '', x.brokerLink ? 'Broker' : ''].filter(Boolean).join(' · ') + '</span>' : '<span class="tt-off">No link</span>') + '</td></tr>' +
       (open ? '<tr class="tt-steps"><td colspan="6">' + (x.steps || []).map(function(st) { return '<div><b>' + esc(st.at) + '</b> · ' + esc(st.words) + '</div>'; }).join("") + '</td></tr>' : '');
-  }).join("") + '</table>' : '<div class="empty">' + (q ? 'No container matches.' : 'No container in the last ' + d.days + ' days.') + '</div>';
+  }).join("") + '</table>' : '<div class="empty">' + (q || TF.track ? 'No container matches.' : 'No container in the last ' + d.days + ' days.') + '</div>';
   $("ttLinksCard").hidden = !d.billing;
   var k = d.calc || { on: false };      // the 2C calculator (December 12): brokers and their clients, and the broker sign-in
   $("ttCalc").hidden = !k.on;
@@ -11301,8 +11398,10 @@ function renderFuel() {
     '<div class="tile"><b>' + peso(t.cost) + '</b><span class="sub">Fuel cost (estimate)</span></div>' +
     '<div class="tile"><b>' + num(f.median) + '</b><span class="sub">Middle km per liter</span></div>' +
     '<div class="tile' + (flagged ? " alert" : "") + '"><b>' + flagged + '</b><span class="sub">Tractors to look at</span></div>';
-  $("fuList").innerHTML = f.rows.length ? '<table><tr><th>Tractor</th><th>Driver</th><th class="num">Fills</th><th class="num">Gate liters</th><th class="num">Road liters</th><th class="num">Km</th><th class="num">Km per liter</th><th class="num">Cost</th><th class="num">Cost per km</th><th class="num">Last odometer</th><th>Last fill</th><th>Look at</th></tr>' +
-    f.rows.map(function(r) {
+  var fuRows = f.rows.filter(function(r) { return TF.fuel === "look" ? r.flags.length : TF.fuel === "road" ? r.roadLiters > 0 : true; }), fuT = function(words, k) { return [words, TF.fuel === k, tfGo("fuel", k, renderFuel), "fuList", true]; };
+  tapTiles("fuTiles", [["Tractors fuelled", false, tfGo("fuel", "", renderFuel), "fuList"], fuT("Liters bought on the road", "road"), fuT("Tractors to look at", "look")]);
+  $("fuList").innerHTML = f.rows.length && !fuRows.length ? '<div class="empty">No tractor here right now.</div>' : f.rows.length ? '<table><tr><th>Tractor</th><th>Driver</th><th class="num">Fills</th><th class="num">Gate liters</th><th class="num">Road liters</th><th class="num">Km</th><th class="num">Km per liter</th><th class="num">Cost</th><th class="num">Cost per km</th><th class="num">Last odometer</th><th>Last fill</th><th>Look at</th></tr>' +
+    fuRows.map(function(r) {
       return '<tr' + (r.flags.length ? ' class="idle"' : '') + '><td><b>' + esc(r.plate) + '</b></td><td>' + esc(r.driver) + '</td><td class="num">' + r.fills + '</td><td class="num">' + num(r.liters) + '</td><td class="num">' + (r.roadLiters ? num(r.roadLiters) : '—') +
         '</td><td class="num">' + (r.km ? num(r.km, 0) : '—') + '</td><td class="num"><b>' + num(r.kmPerL) + '</b></td><td class="num">' + peso(r.cost) + '</td><td class="num">' + (r.costPerKm === "" ? '—' : peso(r.costPerKm)) +
         '</td><td class="num">' + num(r.lastOdo, 0) + '</td><td>' + esc(r.lastFill) + '</td><td>' + r.flags.map(function(x) { return '<span class="pill ' + (/CHECK|NOT MOVING/.test(x) ? "warn" : "bad") + '">' + esc(x) + '</span>'; }).join(" ") + '</td></tr>';
@@ -11344,6 +11443,8 @@ function renderWait() {
     '<div class="tile"><b>' + (rows.length ? r2(total / rows.length) + " h" : "—") + '</b><span class="sub">Average at the consignee</span></div>' +
     '<div class="tile' + (overN ? " alert" : "") + '"><b>' + overN + '</b><span class="sub">Over ' + free + ' free hours</span></div>' +
     '<div class="tile' + (overN ? " alert" : "") + '"><b>' + r2(overH) + ' h</b><span class="sub">Hours past the free time</span></div>';
+  var wtOver = function(words) { return [words, TF.wait === "over", tfGo("wait", "over", renderWait), "wtList", words === "Over"]; }, wtRows = TF.wait === "over" ? rows.filter(function(x) { return x.over > 0; }) : rows;
+  tapTiles("wtTiles", [["Deliveries", false, tfGo("wait", "", renderWait), "wtList"], wtOver("Over"), wtOver("Hours past the free time")]);
   $("wtCons").innerHTML = cons.length ? '<table><tr><th>Consignee</th><th class="num">Deliveries</th><th class="num">Average</th><th class="num">Longest</th><th class="num">Over free time</th><th class="num">Hours over</th></tr>' +
     cons.map(function(c) {
       return '<tr><td><b>' + esc(c.name) + '</b></td><td class="num">' + c.n + '</td><td class="num">' + r2(c.sum / c.n) + ' h</td><td class="num">' + r2(c.max) + ' h</td><td class="num">' +
@@ -11353,7 +11454,7 @@ function renderWait() {
     w.pickups.map(function(p) { return '<tr><td><b>' + esc(p.place) + '</b></td><td class="num">' + p.trips + '</td><td class="num">' + hours(p.avg) + '</td><td class="num">' + hours(p.max) + '</td></tr>'; }).join("") +
     '</table><p class="muted">From "At Pickup" to "Container Out".</p>' : '<div class="empty">No pickups in the last ' + w.days + ' days.</div>';
   $("wtList").innerHTML = rows.length ? '<table><tr><th>Date</th><th>Consignee</th><th>Tractor</th><th>Driver</th><th>Container</th><th>Arrived</th><th>Unloading start</th><th>Unloading end</th><th class="num">Queue</th><th class="num">Unloading</th><th class="num">Total</th><th class="num">Over free time</th><th>Received by</th></tr>' +
-    rows.map(function(x) {
+    wtRows.map(function(x) {
       var r = x.r;
       return '<tr' + (x.over > 0 ? ' class="idle"' : '') + '><td>' + esc(r.date) + '</td><td><b>' + esc(r.consignee) + '</b></td><td>' + esc(r.plate) + '</td><td>' + esc(r.driver) + '</td><td>' + esc(r.containerNo) + (r.size ? " · " + esc(r.size) + "'" : "") +
         '</td><td>' + esc(r.arrived) + '</td><td>' + esc(r.start || "—") + '</td><td>' + esc(r.end) + '</td><td class="num">' + hours(r.queue) + '</td><td class="num">' + hours(r.unload) + '</td><td class="num"><b>' + hours(r.hours) +
