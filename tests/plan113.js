@@ -31,7 +31,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const trip = no => s.evaluate(n=>{ const d=dispatchList_().filter(x=>x.containerNo===n&&x.status!=='CANCELLED').pop(); return d&&{ type:d.tripType, work:d.work, pickup:d.pickup, drop:d.drop, notes:d.notes, dto:tripDto_(d,{}) }; }, no);
 
   // update 115: the trip is picked on Booking, in the column Trip; Planner reads it
-  const sd = (id,k) => '#spList tr[data-id="'+id+'"] [data-sd="'+k+'"]', idle = () => s.waitForFunction(()=>!Object.keys(PLQ).length);
+  const sd = (id,k) => k==='dest' ? '#spList tr[data-id="'+id+'"] [data-sd="dest"]' : '#spList tr[data-of="'+id+'"] [data-sd="'+k+'"]', idle = () => s.waitForFunction(()=>!Object.keys(PLQ).length);
   const book = async (id, ...picks) => { await s.evaluate(()=>go('ship')); await s.waitForSelector(sd(id,'dest')); for (const [k,v] of picks) { if (k==='destTx') { await s.fill(sd(id,k),v); await s.press(sd(id,k),'Tab'); } else await s.selectOption(sd(id,k),v); await idle(); }
     await s.evaluate(()=>go('plan')); await s.waitForSelector(row(id)); };
   const cell = id => txt(row(id)+'td:nth-child(2)').then(t=>t.replace(/\s+/g,' ').trim());

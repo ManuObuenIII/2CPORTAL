@@ -577,7 +577,8 @@
     tr.dp-g1 td { border-bottom-style:dashed; } tr.dp-g1 td:first-child, tr.dp-g2 td:first-child { box-shadow:inset 3px 0 0 #93c5fd; }
     .sp-way { color:var(--sub); font-size:11.5px; margin-top:3px; white-space:nowrap; }
     .sp-mv div + div { margin-top:2px; } #spList td.sp-mv { min-width:210px; } #spList .sp-spec { margin-top:3px; } #spList .sp-brk { max-width:200px; } #spList .sp-whto { white-space:normal; max-width:200px; }
-    #spList td.sp-trip .sp-way { margin-top:0; } #spList .pa-dest { margin-top:5px; display:flex; flex-direction:column; gap:5px; } #spList .pa-dest select, #spList .pa-dest input { width:190px; box-sizing:border-box; margin:0; padding:6px 8px; font:inherit; font-size:12.5px; }
+    #spList td.sp-trip .sp-way { margin-top:0; } #spList .sp-go { display:flex; align-items:center; gap:7px; white-space:nowrap; } #spList .sp-go select { width:148px; } #spList .sp-go select, #spList .sp-adr select, #spList .sp-adr input { box-sizing:border-box; margin:0; padding:6px 8px; font:inherit; font-size:12.5px; }
+    #spList tr.sp-r1 > td:not([rowspan]) { border-bottom:0; padding-bottom:4px; } #spList tr.sp-r1 { height:1px; } #spList tr.sp-r2 td { padding-top:0; } #spList .sp-adr { display:flex; flex-direction:column; gap:5px; } #spList .sp-adr select, #spList .sp-adr input { width:100%; }
     .sb-fees { font-size:13px; margin:8px 0 0; padding:8px 10px; border:1px dashed #fdba74; background:#fff7ed; border-radius:10px; color:#7c2d12; }
     .rt-tbl td.mv-in { border-bottom:1px dashed var(--line); }
 .rt-tbl th { white-space:normal; vertical-align:bottom; } .rt-tbl th.num { min-width:60px; } .rt-tbl .rt-for div + div { margin-top:4px; } .pill.HUSTLING { background:#fee2e2; color:#991b1b; } .pill.BYAHERO { background:#dbeafe; color:#1e40af; }
@@ -793,6 +794,7 @@
       .bell-btn:hover, .gc-fab:hover { transform:scale(1.06); }
       .drawer button[data-go]:hover .ic, .drawer a.dr-link:hover .ic { transform:scale(1.08); }
       :where(tr:hover) > td { background-color:rgba(215,25,32,.03); }
+      #spList tr.sp-r1:hover + tr.sp-r2 > td { background-color:rgba(215,25,32,.03); }
     }
 
     /* a phone: the name of the board on one line, the two buttons of the header on a line of their own */
@@ -2636,7 +2638,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 116;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 117;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4235,12 +4237,18 @@ function plDests(x) {
 }
 // MANU: "planner should be able to select if the container is port to tcsi or port to warehouse": the trip first, then which warehouse
 // Update 115: it stands on Booking (data-sd), no longer on Planner
+// Update 117 (MANU: "ATI - choose whether port/tcsi", "address should fill column 2 to column 3"): the choice stands beside the port, on one line
 function plDestPick(x, d) {
-  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x), wh = !!d.v && d.v !== "TALA";
-  return '<div class="pa-dest"><select data-sd="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "Port to TCSI or warehouse?", !d.v) + o("TALA", "Port to TCSI", d.v === "TALA") + o("WH", "Port to warehouse", wh) + '</select>' +
-    (wh && l.length ? '<select data-sd="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
+  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+  return '<select data-sd="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "TCSI or warehouse?", !d.v) + o("TALA", "TCSI", d.v === "TALA") + o("WH", "Warehouse", !!d.v && d.v !== "TALA") + '</select>';
+}
+// The warehouse, or an address that is typed: a line of its own under Container and Trip; "" = the trip has none
+function plDestAdr(x, d) {
+  if (!d.v || d.v === "TALA") return "";
+  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x);
+  return (l.length ? '<select data-sd="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
       l.map(function(q) { return o(q.id, q.to + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
-    (d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '') + '</div>';
+    (d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '');
 }
 function plDestTx(x) { return String(PLT.destTx[x.id] !== undefined ? PLT.destTx[x.id] : x.tripTo === "ELSE" ? x.deliverTo || "" : ""); }
 // Update 115: the choice is kept in the sheet, the same one for Booking and Planner. "Which warehouse?" and an address not typed yet are not kept.
@@ -4417,18 +4425,18 @@ $("planList").addEventListener("change", function(e) {
     var ds = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="driver"]'); if (ds) ds.focus();
   } else if (k === "port") PLT.port[id] = s.value;
 });
-// Update 115: the column Trip of Booking
+// Update 115: the column Trip of Booking; update 117: the address stands in the line under it
+function spRowId(s) { var tr = s.closest("tr[data-id], tr[data-of]"); return tr ? tr.getAttribute("data-id") || tr.getAttribute("data-of") : ""; }
 $("spList").addEventListener("change", function(e) {
-  var s = e.target, k = s.getAttribute("data-sd"), tr = k && s.closest("tr[data-id]"); if (!tr) return;
-  var id = tr.getAttribute("data-id");
+  var s = e.target, k = s.getAttribute("data-sd"), id = k && spRowId(s); if (!id) return;
   if (k === "destTx") { PLT.destTx[id] = s.value; plDestSave(id); return; }
   var dv = PLT.dest[id] = k === "dest" && s.value === "WH" ? plWhFirst(id) : s.value; renderShip();
-  var n = $("spList").querySelector('tr[data-id="' + id + '"] [data-sd="' + (dv === "ELSE" ? "destTx" : k) + '"]'); if (n) n.focus();
+  k = dv === "ELSE" ? "destTx" : k;
+  var n = $("spList").querySelector('tr[data-id="' + id + '"] [data-sd="' + k + '"], tr[data-of="' + id + '"] [data-sd="' + k + '"]'); if (n) n.focus();
   plDestSave(id);
 });
 $("spList").addEventListener("input", function(e) {
-  var s = e.target, tr = s.getAttribute("data-sd") === "destTx" ? s.closest("tr[data-id]") : null;
-  if (tr) PLT.destTx[tr.getAttribute("data-id")] = s.value;
+  if (e.target.getAttribute("data-sd") === "destTx") PLT.destTx[spRowId(e.target)] = e.target.value;
 });
 
 /* ---------- update 74: what drivers report, in a pop-up that stays until it is answered ---------- */
@@ -9413,14 +9421,15 @@ function renderShip() {
     if (x.gatepass) when = '<div class="sp-gp" title="The gate pass is released: the container shows on the client\'s page">Gatepass: <b>' + esc(x.gatepass) + '</b></div>' + (when === dash ? '' : '<div>' + when + '</div>');      // update 92; its place: update 114
     if (fromSheet(x) && x.remarks) when = (when === dash ? '' : when) + '<div class="sp-gate">' + gateDot(x.remarks) + esc(gateRest(x.remarks)) + '</div>';      // update 116 (MANU's arrow): under the dates, no longer under the fee
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
-    return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag">' + tag + '</td><td class="sp-mv">' + mv + '</td>' +
+    var adr = !empty && incoming ? spAdr(x) : "", rs = adr ? ' rowspan="2"' : '';      // update 117: the address has a line under Container and Trip, the other cells stand beside both lines
+    return '<tr data-id="' + esc(x.id) + '"' + (adr ? ' class="sp-r1"' : '') + '>' + (canBud ? '<td class="sp-pick"' + rs + '><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag"' + rs + '>' + tag + '</td><td class="sp-mv"' + rs + '>' + mv + '</td>' +
       '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size || x.line ? '<div class="sp-spec">' + (x.size ? esc(x.size) + "'" : '') + (x.size && x.line ? ' · ' : '') + esc(x.line || '') + '</div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
       '<td class="sp-trip">' + (empty ? '<div class="sp-way">Tala → Destination</div>' : incoming ? spDest(x) : '<div class="sp-way">' + (x.ask ? 'Chosen on Dispatch' : esc(x.tripLabel || "—")) + '</div>') + '</td>' +
-      '<td class="nw">' + when + '</td>' + ('<td class="sp-feec">' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
-      '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
+      '<td class="nw"' + rs + '>' + when + '</td>' + ('<td class="sp-feec"' + rs + '>' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc"' + rs + '>' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc"' + rs + '>' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="nw"' + rs + '>' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
-        (fromBrk(x) ? '<span class="pill info" title="Entered by the broker on 2C Broker; its gate pass is released">2C Broker</span> ' : '') + (canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '')) + '</td></tr>';
+        (fromBrk(x) ? '<span class="pill info" title="Entered by the broker on 2C Broker; its gate pass is released">2C Broker</span> ' : '') + (canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '')) + '</td></tr>' + (adr ? '<tr class="sp-r2" data-of="' + esc(x.id) + '"><td colspan="2"><div class="sp-adr">' + adr + '</div></td></tr>' : '');
   }).join("") + '</table>' : '<div class="empty">' + (d.available.length ? "Nothing fits the search and the filters." : "Nothing is waiting for a tractor. Upload the yard report to list what is available.") + '</div>';
   // which tab gives the days stored and the booking, and how many of the empties here it lists
   var og = d.outgoing || null, tabName = og ? '"<b>' + esc(og.tab) + '</b>"' : '';
@@ -9514,7 +9523,12 @@ function budCell(x, edit) {
 function spDest(x) {
   if (!x.destPick) return '<div class="sp-way">Port → Tala</div>';
   var d = plDest(x);
-  return mayDo("boardShipDest") ? '<b class="nw">' + esc(dpShort(x.pickup || "Port")) + ' →</b>' + plDestPick(x, d) : '<div class="sp-way">' + (d.v && d.v !== "TALA" ? 'Port → Warehouse' + (d.to ? '<div class="sp-whto">' + esc(d.to) + '</div>' : '') : 'Port → Tala') + '</div>';
+  return '<div class="sp-go"><b class="nw">' + esc(dpShort(x.pickup || "Port")) + ' →</b>' + (mayDo("boardShipDest") ? plDestPick(x, d) : '<span>' + (!d.v ? '—' : d.v === "TALA" ? 'Tala' : 'Warehouse') + '</span>') + '</div>';
+}
+function spAdr(x) {
+  if (!x.destPick) return "";
+  var d = plDest(x);
+  return mayDo("boardShipDest") ? plDestAdr(x, d) : d.v && d.v !== "TALA" && d.to ? esc(d.to) : "";
 }
 function clientCell(x) {
   var code = x.clientCode || "", name = x.clientName === undefined ? x.client || "" : x.clientName, none = '<span class="muted">—</span>', own = x.source === "INCOMING";

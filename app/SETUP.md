@@ -350,6 +350,8 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
 
 239. **The gatepass circle beside its dates (update 116).** Asked on December 27 with an arrow on a picture of Booking: the colored circle and its note (such as 12/16 UNLOAD, or PRIORITY) stand under Gatepass, Storage and Demurrage. Under the port storage fee only the port is left.
 
+240. **The port and the choice on one line (update 117).** Asked on December 27: "ATI - choose whether port/tcsi", "address should fill column 2 to column 3". In the column Trip of Booking the port and the choice stand on one line, **ATI → TCSI** or **Warehouse** (the short words of Port to TCSI and Port to warehouse); the warehouse or the typed address is a line under it, as wide as the columns Container and Trip together.
+
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
 ## If an older version is already deployed (update steps)
@@ -853,6 +855,7 @@ From this version on, the apps show the version with dots: 102 is **1.0.2**, 101
 114. Client code and name on Booking, the gate pass with the storage days, the port and its remark under the port storage fee (item 237). Nothing is run and there is no new permission.
 115. The Booking list as on the mark-ups, Port to TCSI or Port to warehouse on Booking, the closed list of the containers at the port, With a driver, X-Ray (item 238). Nothing is run and there is no new permission.
 116. The gatepass circle under the dates on Booking (item 239). Nothing is run and there is no new permission.
+117. The port and the choice on one line, the wide address on Booking (item 240). Nothing is run and there is no new permission.
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
     - **Check it.** Board, Booking: press **Read the sheet now**, and compare one container with the Storage Table: today minus its YARD DATE, plus 1, is its day. Then open **Masterlist** once as an Admin: the tab **Port Storage** has the rates.
 
