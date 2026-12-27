@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 111;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 112;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 112, date: "Dec 27, 2026",
+    o: ["Booking: the Available list has a new filter, Booked or Not booked, with the number of containers in each. It works together with Empty returns / Loaded, the size and the search.",
+        "Booking: a storage filter with counts: Basic storage (past the free days), Overstaying soon and Overstaying (the highest daily rate of the port). The tile Port storage so far counts them too."],
+    d: [] },
   { v: 111, date: "Dec 27, 2026",
     o: ["Users, Screens: an Admin now gives each screen of an office account No, View or Edit. View can look but not change anything: the buttons are gone and the portal refuses the change.",
         "Edit on Masterlist lets the account change its lists, whatever its account type. Accounts whose screens were chosen before keep what they had until an Admin saves them again."],
@@ -17257,7 +17261,7 @@ function portFeeRate_(tb, day, size) {
   return b ? (size === "20" ? b.r20 : b.r40) : 0;
 }
 // The storage fee of a container at the port today → null (off), or { day: its day at the port (null = no date to count from), amount: the fee so far,
-// rate: today's rate, next: { day, rate, on: "Dec 28" } when the rate goes up, est: counted from the Storage Validity, since, why: "" | NODATE | NOSIZE | AHEAD }
+// rate: today's rate, next: { day, rate, on: "Dec 28" } when the rate goes up, tier: FREE | BASIC | OVER (the last row of the table: overstaying), overIn: days until OVER, est: counted from the Storage Validity, since, why: "" | NODATE | NOSIZE | AHEAD }
 function portFee_(s, tb) {
   if (!tb) return null;
   var est = !(s.portAt instanceof Date), from = est ? null : s.portAt, out = { day: null, amount: 0, rate: 0, next: null, est: est, since: "", why: "" };
@@ -17272,6 +17276,8 @@ function portFee_(s, tb) {
   tb.bands.forEach(function(b) { var last = b.to ? Math.min(b.to, day) : day; if (last >= b.from) c += (last - b.from + 1) * Math.round((size === "20" ? b.r20 : b.r40) * 100); });
   out.amount = c / 100;
   var up = tb.bands.filter(function(b) { return b.from > day && (size === "20" ? b.r20 : b.r40) !== out.rate; })[0];
+  var top = tb.bands[tb.bands.length - 1].from;      // update 112: the storage filter of Booking
+  out.tier = !out.amount ? "FREE" : day >= top ? "OVER" : "BASIC"; out.overIn = Math.max(0, top - day);
   if (up) { var on = new Date(from.getTime()); on.setDate(on.getDate() + up.from - 1); out.next = { day: up.from, rate: size === "20" ? up.r20 : up.r40, on: fmt_(on, "MMM d") }; }
   return out;
 }
@@ -17787,7 +17793,7 @@ function boardShipmentsRo_(token) {
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
   var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
   var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_(),
-    pfee = portFeeTable_(), feeSum = { n: 0, paying: 0, est: 0, total: 0 };      // update 110
+    pfee = portFeeTable_(), feeSum = { n: 0, paying: 0, est: 0, total: 0, basic: 0, over: 0, soon: 0, soonDays: STORAGE_WARN_DAYS };      // update 110
   shipRows_().forEach(function(s) {
     if (!atPort_(s) && (!last || ms(s.addedAt) >= ms(last.addedAt))) last = s;
     var state = shipState_(s, dmap);
@@ -17801,7 +17807,7 @@ function boardShipmentsRo_(token) {
       preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
-    if (state !== "DONE" && atPort_(s) && !(s.outAt instanceof Date)) { base.portFee = portFee_(s, pfee); if (base.portFee && base.portFee.day !== null) { feeSum.n++; feeSum.total += base.portFee.amount; if (base.portFee.amount > 0) feeSum.paying++; if (base.portFee.est) feeSum.est++; } }      // update 110
+    if (state !== "DONE" && atPort_(s) && !(s.outAt instanceof Date)) { base.portFee = portFee_(s, pfee); if (base.portFee && base.portFee.day !== null) { feeSum.n++; feeSum.total += base.portFee.amount; if (base.portFee.amount > 0) feeSum.paying++; if (base.portFee.est) feeSum.est++; if (base.portFee.tier === "OVER") feeSum.over++; else { if (base.portFee.tier === "BASIC") feeSum.basic++; if (base.portFee.overIn <= STORAGE_WARN_DAYS) feeSum.soon++; } } }      // update 110
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
     if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Booking comes first; the form opens with its day and time
@@ -17852,7 +17858,7 @@ function boardShipmentsRo_(token) {
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
-    portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), bad: pfee.bad } : null,      // update 110
+    portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), basic: feeSum.basic, over: feeSum.over, soon: feeSum.soon, soonDays: feeSum.soonDays, bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };
