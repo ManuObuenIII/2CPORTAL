@@ -22,3 +22,4 @@ node onego108.js | tail -1
 node live108.js | tail -1
 node radio107.js | tail -1
 node port110.js | tail -1
+node view111.js | tail -1

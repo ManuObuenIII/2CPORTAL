@@ -8542,7 +8542,7 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   ok(dPl.indexOf('plan')>-1 && dPl.indexOf('payroll')<0 && dHr.indexOf('payroll')>-1 && dHr.indexOf('plan')<0 && dGd.indexOf('payroll')<0 && dGd.indexOf('live')>-1 && dGd.indexOf('users')<0 && ub.office.find(x=>x.user==='dispatch').admin===true,
      'what each account type gives is marked (a dispatcher Planning, HR Payroll, Security neither)');
   throws(()=>boardUserScreens(hr.token,{user:'planner1',screens:['live']}), /cannot do this/, 'an account without Users cannot choose screens');
-  throws(()=>boardUserScreens(adm.token,{user:'hr1',screens:[]}), /Tick at least one screen/, 'at least one screen');
+  throws(()=>boardUserScreens(adm.token,{user:'hr1',screens:[]}), /at least one screen View or Edit/, 'at least one screen');
   throws(()=>boardUserScreens(adm.token,{user:'nobody9',screens:['live']}), /not in the USERNAME tab/, 'only an office account');
   const s1=boardUserScreens(adm.token,{user:'hr1',screens:['payroll','live','ship','nonsense','live']});
   ok(s1.ok && s1.screens.join()==='live,ship,payroll' && rows('USER SCREENS').length===2 && rows('USER SCREENS')[1][0]==='hr1' && rows('USER SCREENS')[1][1]==='live, ship, payroll' && /can open 3 screens/.test(s1.message),
@@ -8577,6 +8577,56 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
   ok(officeCtx_(pl.token).screens===undefined || officeCtx_(pl.token).screens===null, 'USER_SCREENS = false: the rows are not read');
   ok(boardUsers(adm.token).screens===null && boardData(pl.token).screens===null && officeCtx_(pl.token).perms.indexOf('repairs')>-1, 'and the account types decide, as before');
   USER_SCREENS=true; uscrMemo_=null;
+  // ---- update 111 (MANU: "in user, per screen, add option if user can view or edit")
+  { const wipe=()=>{ const t=tab('USER SCREENS'); if(t) t.rows.length=1; uscrMemo_=null; Object.keys(__cache).forEach(k=>{ if(/^2c_uscr/.test(k)) delete __cache[k]; }); };
+    const set=(u,screens,view)=>boardUserScreens(adm.token,{user:u,screens,view}), VO=/^View only/, no=(t,fn)=>boardData(t).blocked.indexOf(fn)>-1;
+    wipe();
+    const l=boardUsers(adm.token).screens.list, ed=k=>l.find(x=>x.k===k).edit;
+    ok(ed('payroll')&&ed('mlist')&&ed('live')&&!ed('fuel')&&!ed('check')&&ed('stats')&&!ed('log')&&!ed('trips'), 'step 111: reports have no Edit, the other screens do');
+    ok(boardData(pl.token).blocked===null, 'an account without a row: its account type decides, as before');
+    const v1=set('hr1',['payroll','ca','fuel'],['payroll','ca','fuel']);
+    ok(v1.view.join()==='ca,payroll' && /3 screens, 2 of them view only/.test(v1.message) && rows('USER SCREENS')[1][4]==='ca, payroll', 'View is kept beside the screens; a report is not counted as view only');
+    ok(ofu('hr1').view.join()==='ca,payroll' && boardData(hr.token).viewOnly.join()==='ca,payroll' && boardPayroll(hr.token,0) && true, 'HR opens Payroll with View');
+    [['boardPayrollMark',{}],['boardPayrollMarkAll',0],['boardPayrollReleaseAll',0],['boardDecideCA','x'],['boardDecideWithdrawal','x']].forEach(a=>throws(()=>eval(a[0])(hr.token,a[1]), VO, a[0]+' is refused with View'));
+    ok(no(hr.token,'boardDecideCA') && no(hr.token,'boardDisbAdd') && no(hr.token,'boardMasterlistSave'), 'and the board knows which buttons to hide');
+    set('hr1',['payroll','ca'],['payroll']);
+    throws(()=>boardPayrollMark(hr.token,{}), VO, 'Cash advance Edit does not open Payroll for changes');
+    let ca=''; try { boardDecideCA(hr.token,'no-such-request','DENIED',0,''); } catch(e) { ca=e.message; }
+    ok(!VO.test(ca) && !no(hr.token,'boardDecideCA'), 'Cash advance with Edit passes the check: '+ca);
+    // an operation or dispatcher account: Edit on Masterlist
+    set('planner1',['live','dispatch','mlist'],['mlist']);
+    ok(mlistCan_(officeCtx_(pl.token)).edit===false, 'Masterlist View: a dispatcher only reads it');
+    throws(()=>boardMasterlistSave(pl.token,{}), VO, 'and cannot save it');
+    set('planner1',['live','dispatch','mlist'],[]);
+    ok(mlistCan_(officeCtx_(pl.token)).edit===true && officeCtx_(pl.token).perms.indexOf('money')<0, 'Masterlist Edit: a dispatcher may change it, without the money rights');
+    // dispatch: view only, and Truck assignment for an account without the dispatch rights
+    set('planner1',['dispatch','plan','chassis'],['dispatch','plan','chassis']);
+    ['boardCreateDispatch','boardCancelDispatch','boardPlanMove','boardChassisSave','boardDepotSave','boardTruckWorkSet'].forEach(f=>throws(()=>eval(f)(pl.token,{}), VO, f+' is refused with View'));
+    ok(boardChassis(pl.token).canEdit===false, 'the chassis list comes without its form');
+    set('guard1',['chassis'],[]);
+    ok(boardChassis(gd.token).canEdit===true && !no(gd.token,'boardChassisSave') && no(gd.token,'boardCreateDispatch'), 'Security with Edit on Truck assignment changes it, and still cannot dispatch');
+    throws(()=>boardCreateDispatch(gd.token,{}), /cannot open this screen/, 'a trip is refused to it');
+    // Fleet: the times
+    set('guard1',['live'],['live']); ok(no(gd.token,'boardSetStatusTime'), 'Fleet View: the times cannot be changed');
+    set('guard1',['live'],[]); ok(!no(gd.token,'boardSetStatusTime') && no(gd.token,'boardDisbAdd'), 'Fleet Edit: the times can, a budget cannot be sent');
+    // an Admin keeps Users with Edit
+    const a1=set('dispatch',['live','users'],['live','users']); ok(a1.view.join()==='live' && !no(adm.token,'boardUserScreens'), 'an Admin cannot lock itself out of Users');
+    // rows from before update 111 (no fifth column): nothing changes for them
+    wipe(); tab('USER SCREENS').rows.push(['planner1','live, dispatch, mlist',new Date(),'ADMIN']); uscrMemo_=null;
+    const o=officeCtx_(pl.token);
+    ok(o.oldRow && o.perms.indexOf('dispatch')>-1 && o.perms.indexOf('masters')<0 && ofu('planner1').view.join()==='mlist' && !no(pl.token,'boardCreateDispatch') && !no(pl.token,'boardSetStatusTime'), 'a row saved before: the dispatcher keeps dispatching and Masterlist stays View');
+    throws(()=>boardMasterlistSave(pl.token,{}), /cannot|View only/, 'as before, it cannot change the Masterlist');
+    wipe(); tab('USER SCREENS').rows.push(['guard1','live, chassis',new Date(),'ADMIN']); uscrMemo_=null;
+    ok(no(gd.token,'boardChassisSave') && no(gd.token,'boardSetStatusTime') && boardChassis(gd.token).canEdit===false, 'a row saved before gives Security no new right');
+    wipe();
+    // every function of the board that changes something checks Edit first
+    const src=require('fs').readFileSync(require('path').join(__dirname,'..','app','Code.gs'),'utf8');
+    const miss=Object.keys(EDIT_CALLS).filter(f=>{ const i=src.indexOf('\nfunction '+f+'('); return i<0 || !/^[^\n]*\n?[^\n]*(editNeed_|needEdit_)\(/.test(src.slice(i+1,i+600)); });
+    ok(miss.length===0, 'every function of EDIT_CALLS starts with the check'+(miss.length?': '+miss.join(', '):''));
+    const free=['boardResetPassword','boardReadReceipt','boardOpsPreview'], look=/^board\w*(Save|Add|Remove|Void|Set|Undo|Cancel|Create\w*|Paid|Unpaid|Release|Decide\w*|Request|Upload|Assign|Unassign|Mark|MarkAll|ReleaseAll|Import|Sync|Pay|Deposit|Start|End)$/;
+    const names=(src.match(/\nfunction (board\w+)\(token/g)||[]).map(x=>x.replace(/^\nfunction |\(token$/g,'')).filter(f=>look.test(f) && !EDIT_CALLS[f] && free.indexOf(f)<0 && !/Chat|Radio|Seen/.test(f));
+    ok(names.length===0, 'no function that changes something was forgotten'+(names.length?': '+names.join(', '):''));
+  }
   const t0=tab('USER SCREENS'); if(t0) t0.rows.length=1; uscrMemo_=null; Object.keys(__cache).forEach(k=>{ if(/^2c_uscr/.test(k)) delete __cache[k]; });
 
   // put back
