@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 113;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 114;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 114, date: "Dec 27, 2026",
+    o: ["Booking: in the Available list the column Movement is now Client, with the client code and the client name, then the broker, the item and the weight.",
+        "Booking: the gate pass day stands with the storage and demurrage days. The port the container comes from and its remark (RED = DEA) stand under the port storage fee. The search also finds the client code and name.",
+        "The Incoming sheet is called Dispatching sheet on every screen of the board."],
+    d: [] },
   { v: 113, date: "Dec 27, 2026",
     o: ["Planner: the form Plan a trip is removed. The screen is the list of booked reserved CVs without truck drivers, the earliest booking first.",
         "Planner detects single and double transactions by itself: TCSI to a port or CY, then a trip from a port to TCSI or a warehouse, is a double transaction. Any other trip is single. It is checked again when the order changes or a trip is cancelled.",
@@ -610,6 +615,7 @@ var PLAN_DETAILS_LOCKED = true;           // the container no., size and shippin
 var SEAL_NO_REQUIRED = true;              // a loaded container needs its seal no. at Container Out; an empty one has none. false → the seal no. is optional for both
 var BUDGET_ASK_AT_START = true;           // at "Simulan ang byahe" the driver answers yes or no: was the budget of this trip received? The pop-up cannot be put aside
 var BUDGET_LOCKED = true;                 // the budget received on a trip report is not typed when the portal knows the budget of the trip: it is what the driver confirmed
+var SHOWN_WORDS = [["Incoming sheet", "Dispatching sheet"]];      // update 114: words the board shows in place of others (MANU: Dispatching Sheet, not "Incoming Sheet"). The sheets keep the first one. Needs PLACE_SHORT.
 var PLACE_SHORT = true;                   // the apps, the PDFs and the messages show the short name of a place: TCSI for the yard, MICT for the long name of the port.
                                           // Only what is shown changes: the rows of the sheets keep their names. false → every name is shown as it is kept
 var YARD_SHORT = "TCSI";                  // the short name of the yard (TALA_YARD_NAME). Typed as a place it is read as the yard
@@ -976,7 +982,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
   "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
   "PRE-ADVISE", "PRE-ADVISE BY",      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
-  "PORT DATE"];      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
+  "PORT DATE",      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
+  "CLIENT CODE"];      // update 114: the client code as typed in the Incoming sheet; CLIENT is its name in the Masterlist
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -3531,7 +3538,7 @@ function placeShorts_() {
   out.sort(function(a, b) { return b.long.length - a.long.length; });
   return (shortMemo_ = out);
 }
-function shortCfg_() { return PLACE_SHORT ? { yard: YARD_SHORT, list: placeShorts_().map(function(x) { return [x.long, x.short]; }) } : null; }
+function shortCfg_() { return PLACE_SHORT ? { yard: YARD_SHORT, list: placeShorts_().map(function(x) { return [x.long, x.short]; }), words: SHOWN_WORDS || [] } : null; }
 // A text as it is shown: every long name by its short name, and the word Tala of the portal's own texts by the short name of the yard.
 // TALA in capitals changes only where it stands as a place: beside an arrow or the word "to", or as a whole cell of a table.
 function short_(v) {
@@ -16109,7 +16116,7 @@ function shipRows_(max) {
     var id = clean_(v[SHC["SHIPMENT ID"]]), no = normKey_(v[SHC["CONTAINER NO."]]);
     if (!id || !no) return;
     out.push({ row: start + i, id: id, kind: up_(v[SHC["KIND"]]) === "LOADED" ? "LOADED" : "EMPTY", containerNo: no, size: clean_(v[SHC["SIZE"]]).replace(/\D/g, ""),
-      line: clean_(v[SHC["SHIPPING LINE"]]), dest: clean_(v[SHC["DESTINATION"]]), consignee: clean_(v[SHC["CONSIGNEE"]]), client: clean_(v[SHC["CLIENT"]]), lct: v[SHC["LCT"]],
+      line: clean_(v[SHC["SHIPPING LINE"]]), dest: clean_(v[SHC["DESTINATION"]]), consignee: clean_(v[SHC["CONSIGNEE"]]), client: clean_(v[SHC["CLIENT"]]), clientCode: up_(v[SHC["CLIENT CODE"]]), lct: v[SHC["LCT"]],
       reportOf: clean_(v[SHC["REPORT OF"]]), status: up_(v[SHC["STATUS"]]) || "AVAILABLE", plate: clean_(v[SHC["PLATE"]]), driver: clean_(v[SHC["DRIVER"]]),
       dispatchId: clean_(v[SHC["DISPATCH ID"]]), assignedAt: v[SHC["ASSIGNED AT"]], assignedBy: clean_(v[SHC["ASSIGNED BY"]]), addedAt: v[SHC["ADDED AT"]],
       addedBy: clean_(v[SHC["ADDED BY"]]), file: clean_(v[SHC["FILE"]]), trip: clean_(v[SHC["TRIP"]]),
@@ -17654,11 +17661,12 @@ function incomingSync_(who, force) {
         var port = g.port || g.portText;
         // update 109: with INCOMING_BROKER the broker is always that one, and the sheet's column names the client
         var gBroker = clean_(INCOMING_BROKER) ? brokerSameName_(INCOMING_BROKER) : g.broker, gClient = (clean_(INCOMING_BROKER) ? incomingClientOf_(g.broker, cmemo) : "") || up_(INCOMING_CLIENT);
+        var gCode = clean_(INCOMING_BROKER) ? up_(g.broker) : "";      // update 114
         if (s) {                                                          // still waiting: the sheet may say something new about it
           var f = {}, set = function(k, cur, v) { if (!same(cur, v)) f[k] = v; };
           if (s.source !== "INCOMING") { f["SOURCE"] = "INCOMING"; f["FILE"] = "Incoming sheet"; }
           set("SIZE", s.size, g.size); set("SHIPPING LINE", up_(s.line), g.line); set("PORT", s.port, port); set("STORAGE VALIDITY", s.storage, g.storage); set("DEMURRAGE", s.demurrage, g.demurrage);
-          set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) set("CLIENT", s.client, gClient);      // update 109
+          set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) { set("CLIENT", s.client, gClient); set("CLIENT CODE", s.clientCode, gCode); }      // update 109, 114
           set("CONSIGNEE", s.consignee, g.consignee);
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over); set("PORT DATE", s.portAt, gPort);
@@ -17674,7 +17682,7 @@ function incomingSync_(who, force) {
         row[SHC["SHIPPING LINE"]] = g.line; row[SHC["STATUS"]] = "AVAILABLE"; row[SHC["ADDED BY"]] = clean_(who) || "Incoming sheet"; row[SHC["FILE"]] = "Incoming sheet"; row[SHC["UPDATED AT"]] = now;
         row[SHC["SOURCE"]] = "INCOMING"; row[SHC["PORT"]] = port; row[SHC["STORAGE VALIDITY"]] = g.storage; row[SHC["DEMURRAGE"]] = g.demurrage; row[SHC["REMARKS"]] = g.remarks;
         row[SHC["BROKER"]] = gBroker; row[SHC["ITEM"]] = g.item; row[SHC["WEIGHT"]] = g.weight; row[SHC["BL NO."]] = g.bl; row[SHC["OVERSTAYING"]] = g.over;
-        row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = gClient;      // update 90: the OCL sheet's consignee; update 109: the client of the code
+        row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = gClient; row[SHC["CLIENT CODE"]] = gCode;      // update 90: the OCL sheet's consignee; update 109: the client of the code
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
         row[SHC["PORT DATE"]] = gPort;      // update 110
@@ -17850,7 +17858,7 @@ function boardYardReport(token) {
 function boardShipments() { var a = arguments; return oneGo_("ship", function() { return boardShipmentsRo_.apply(null, a); }); }
 function boardShipmentsRo_(token) {
   screenNeed_(token, "ship");      // update 73: the screens an Admin chose
-  var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
+  var ctx0 = needOfficeCtx_(token), canD = ctx0.perms.indexOf("dispatch") > -1, canB = shipBudgetOn_() && ctx0.perms.indexOf("budget") > -1, bMemo = {}, clMemo = {}, pre = shipBudgetPre_(), dlvAll = whOn_() ? dlvMap_() : {};
   var canK = ctx0.perms.indexOf("book") > -1;      // update 100: a booker
   if (!canD && !canB && !canK) throw new Error("Your account (" + ctx0.account + ") cannot do this. Ask an Admin.");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
@@ -17884,6 +17892,7 @@ function boardShipmentsRo_(token) {
       var t = shipTrip_(s, m);
       counts[s.kind]++;
       if (og && s.kind === "EMPTY") outHit++;
+      var cw = shipClient_(s, clMemo); base.clientCode = cw.code; base.clientName = cw.name;      // update 114
       base.tripLabel = t.label; base.work = t.work; base.workLabel = t.workLabel; base.flow = t.flow; base.pickup = t.pickup; base.drop = t.drop;
       base.newDepot = !!t.newDepot; base.needPort = !!t.needPort; base.ask = !!t.ask; base.problem = t.needPort || t.ask ? "" : (t.problem || "");
       if (s.source === "INCOMING") { counts.INCOMING++; base.sheetRow = +where[s.containerNo] || 0; }
@@ -18271,6 +18280,26 @@ function incomingClientOf_(code, memo) {
     }); } catch (e) {}
   }
   return memo.ml[clientKey_(code)] || code;
+}
+// Update 114: { code, name } of the client of a container, for Booking. The code is the one of the Incoming sheet; a row without it (read before this
+// update, or from another source) takes the code(s) the Masterlist has for the name. name "" = the Masterlist has no client with that code.
+// The broker written as the client (OCL on the yard report) is not a client.
+function shipClient_(s, memo) {
+  var who = up_(s.client), code = up_(s.clientCode);
+  if (!who || (clean_(INCOMING_BROKER) && clientKey_(who) === clientKey_(INCOMING_BROKER))) return { code: code, name: "" };
+  if (code && code !== who) return { code: code, name: who };
+  if (!memo.codes) {
+    memo.codes = {}; memo.known = {};
+    try { mlRead_("Client").forEach(function(o) {
+      var k = clientKey_(mlGet_(o, [/^CLIENT NAME$/, /^NAME$/])), c = up_(mlGet_(o, [/^CLIENT CODE$/, /^CODE$/]));
+      if (!k) return;
+      memo.known[k] = true; memo.codes[k] = memo.codes[k] || [];
+      if (c && memo.codes[k].indexOf(c) < 0) memo.codes[k].push(c);
+    }); } catch (e) {}
+  }
+  var key = clientKey_(who);
+  if (memo.known[key]) return { code: code || memo.codes[key].join(" / "), name: who };
+  return s.source === "INCOMING" && clean_(INCOMING_BROKER) ? { code: code || who, name: "" } : { code: code, name: who };
 }
 function anyKey_(k) { return !k || k === "ALL" || k === "ANY"; }
 function akaList_(v) { return clean_(v).split(/[;,\n]+/).map(function(a) { return up_(a); }).filter(Boolean); }

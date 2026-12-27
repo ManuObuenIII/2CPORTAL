@@ -30,7 +30,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await s.evaluate(()=>{ const t=officeLogin('dispatch','test-pass-1').token, d=new Date(Date.now()+86400000), iso=fmt_(d,'yyyy-MM-dd'); ['SH-110-1','SH-110-2'].forEach(id=>boardShipBooking(t,{ id:id, day:iso, time:'09:00' })); return load(false,true); });
   await s.waitForFunction(()=>!document.getElementById('bkLock'), null, {timeout:10000});
   await s.evaluate(()=>go('ship')); await s.waitForSelector('#spList tr[data-id="SH-110-1"]');
-  const cell = async n => (await read('#spList tr[data-id="SH-110-'+n+'"] '+(phone?'.sp-feeph':'td.sp-feec')))[0].replace('Port storage: ','').replace(/^Port storage: /,''), l = []; for (let i=1;i<6;i++) l.push(await cell(i));
+  const cell = async n => (await read('#spList tr[data-id="SH-110-'+n+'"] '+(phone?'.sp-feeph':'td.sp-feec .sp-fee')))[0].replace('Port storage: ','').replace(/^Port storage: /,''), l = []; for (let i=1;i<6;i++) l.push(await cell(i));
   ok(/₱33,338\.15 Day 17/.test(l[0]) && /₱1,905\.96/.test(l[1]) && /^Free Day 3 ₱1,270\.63 a day from/.test(l[2]) && /^about ₱3,811\.89 Day 8 .*estimate: no YARD DATE/.test(l[3]) && /no YARD DATE/.test(l[4]), 'the booker\'s Booking screen, every container at the port: '+l.join(' | '));
   const tile = (await read('#spFeeTile'))[0];
   ok(/₱39,056\.00/.test(tile) && /3 of 4 at the port past the free days · 1 estimated/.test(tile), 'the total on top: '+tile);

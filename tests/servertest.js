@@ -10585,7 +10585,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
-     SHIP_HEADERS.slice(-3).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     SHIP_HEADERS.slice(-4).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
      'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
   ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
   SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
@@ -10829,10 +10829,17 @@ console.log('— December 23 (step 109): the broker of the Incoming sheet is One
   ok(of(O[0]).client==='KIM CHUNG' && of(O[2]).client==='SANJAY BAGHANI' && of(O[1]).client==='PVM', 'the Broker column (M) names the client: the Masterlist client of the code (KMC, one of SB/SJ), else the code itself (a code of another broker is not taken)');
   ok(of(O[0]).consignee==='Sample Consignee Inc.' && of(O[1]).consignee==='Other Consignee Corp.', 'the consignee comes from the Consignee column (O)');
   ok(O.every(n=>of(n).bill==='ONE CRYSTAL LOGISTICS OPC') && shipPayer_(shipRows_().filter(s=>s.containerNo===O[0]).pop())==='ONE CRYSTAL LOGISTICS OPC', 'the trip is billed to the broker (the client of the trip on Dispatch), as the movements and rates are by broker');
+  // update 114: the client code and name on Booking
+  const cc=n=>{ const x=of(n); return x.clientCode+'|'+x.clientName; };
+  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-1 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
+  { const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'MM', 'CLIENT CODE':'MM' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'JY' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'MX' }]:kc(src);
+    const c=(client,code,source)=>{ const r=shipClient_({ client, clientCode:code, source }, {}); return r.code+'|'+r.name; };
+    ok(c('MM','MM','INCOMING')==='MM|MM' && c('JAMES YAO','MX','INCOMING')==='MX|JAMES YAO' && c('JAMES YAO','','INCOMING')==='JY / MX|JAMES YAO' && c('ING','','INCOMING')==='ING|' && c('OCL','','')==='|' && c('SOMEONE','','')==='|SOMEONE' && c('','','')==='|',
+       'a name that is its own code, a client with two codes, a row read before update 114, an unknown code, the broker as the client, a name the Masterlist does not have, no client'); mlRead_=kc; }
   // a container read before update 109 (the code as the broker) is corrected at the next reading
   const s1=shipRows_().filter(s=>s.containerNo===O[0]).pop(); shipSet_(tab_(SHIP_SHEET), s1.row, { 'BROKER':'KMC', 'CLIENT':'OCL' }); delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
   const s2=shipRows_().filter(s=>s.containerNo===O[0]).pop();
-  ok(s2.broker==='ONE CRYSTAL LOGISTICS OPC' && s2.client==='KIM CHUNG', 'a container listed before (KMC as broker, OCL as client) is put right at the next reading');
+  ok(s2.broker==='ONE CRYSTAL LOGISTICS OPC' && s2.client==='KIM CHUNG' && s2.clientCode==='KMC', 'a container listed before (KMC as broker, OCL as client) is put right at the next reading');
   INCOMING_BROKER=''; delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
   ok(shipRows_().filter(s=>s.containerNo===O[0]).pop().broker==='KMC', 'INCOMING_BROKER "": the Broker column is the broker, as before');
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));

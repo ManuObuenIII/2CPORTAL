@@ -464,7 +464,8 @@
     /* update 110: the storage fee of the port */
     .sp-fee { white-space:nowrap; } .sp-fee b { font-size:15px; font-variant-numeric:tabular-nums; } .sp-fee .muted { font-size:12px; }
     .sp-fee.f1 b { color:#b45309; } .sp-fee.f2 b { color:#b91c1c; } .sp-fee.f0 b { color:#166534; } .sp-fee .up { font-size:12px; font-weight:600; color:#b91c1c; }
-    .sp-feeph { display:none; } @media (max-width:760px) { #spList .sp-feec { display:none; } #spList .sp-feeph { display:block; } }      /* on a phone the fee stands under the container number, in view with it */
+    .sp-from { white-space:normal; min-width:130px; max-width:230px; } .sp-from div + div { margin-top:2px; } .sp-fee + .sp-from { margin-top:4px; } .sp-gp { color:#166534; }
+    .sp-feeph, .sp-wayph { display:none; } @media (max-width:760px) { #spList .sp-feec { display:none; } #spList .sp-feeph, #spList .sp-wayph { display:block; } }      /* on a phone the fee stands under the container number, in view with it */
     #bkLock .sp-fee { white-space:normal; margin:0 0 8px; }
     /* update 100: pre-advise on Booking, and the booker's lock */
     .sp-pa { margin-top:4px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .sp-pa .btn { margin:0; }
@@ -2385,7 +2386,7 @@ setTimeout(pbSend, 15000);
 var $ = function(id) { return document.getElementById(id); };
 /* ---------- short names of places (PLACE_SHORT on the server): TCSI for the yard, MICT for the long name of the port ---------- */
 /* Only what is shown changes. The board keeps and sends the names as the sheets keep them.                                       */
-var SHORT = { on: false, yard: "", list: [], back: {}, obs: null, key: "" };
+var SHORT = { on: false, yard: "", list: [], words: [], back: {}, obs: null, key: "" };
 var SHORT_LISTS = { dlPickup: 1, dlDrop: 1, dlDepots: 1 };                       // the suggestion lists of the Dispatch form
 var SHORT_FIELDS = ["dpPickup", "dpDrop", "dpDrop2", "dpEmpty"];                   // its fields: they show the short name and hand over the kept one
 function shortSetup(cfg) {
@@ -2396,6 +2397,7 @@ function shortSetup(cfg) {
     SHORT.back[String(x[1]).toUpperCase()] = x[0];
     return { re: new RegExp(String(x[0]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"), "gi"), short: x[1] };
   }) : [];
+  SHORT.words = on ? (cfg.words || []).map(function(x) { return { re: new RegExp(String(x[0]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), to: x[1] }; }) : [];      // update 114: SHOWN_WORDS
   if (!on) { if (SHORT.obs) { SHORT.obs.disconnect(); SHORT.obs = null; } return; }
   SHORT_FIELDS.forEach(shortField);
   if (!SHORT.obs && window.MutationObserver) {
@@ -2417,6 +2419,7 @@ function shortText(v) {
   if (!SHORT.on || v === null || v === undefined || v === "") return v;
   var t = String(v), y = SHORT.yard;
   for (var i = 0; i < SHORT.list.length; i++) { SHORT.list[i].re.lastIndex = 0; t = t.replace(SHORT.list[i].re, SHORT.list[i].short); }
+  SHORT.words.forEach(function(w) { t = t.replace(w.re, w.to); });
   if (!y) return t;
   return t.replace(/\bTala\b/g, y)
     .replace(/((?:→|->|\bto)\s*)TALA(?=\s*(?:$|[·,.;:()\n]|→|->))/g, "$1" + y)
@@ -2634,7 +2637,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 113;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 114;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -9336,7 +9339,7 @@ function renderShip() {
   Array.prototype.forEach.call($("spFeeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.fee = b.getAttribute("data-s"); renderShip(); }; });
   var q = SP.find.toUpperCase().replace(/\s+/g, " ").trim();
   var shown = d.available.filter(function(x) {
-    return shipFits(x) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.gatepass ? "GATE PASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
+    return shipFits(x) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.client, x.clientCode, x.clientName, x.gatepass ? "GATE PASS GATEPASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
   });
   var fromSheet = function(x) { return x.source === "INCOMING"; }, fromBrk = function(x) { return x.source === "BROKER"; };
   $("spCount").textContent = d.available.length ? "· " + (shown.length === d.available.length ? shown.length : shown.length + " of " + d.available.length) : "";
@@ -9349,41 +9352,40 @@ function renderShip() {
     : 'Set the trip budget of each container, or tick several and give them the same budget. A container without one keeps the budget of the rate matrix.';
   $("spBudMany").disabled = !nPick; $("spBudMany").textContent = nPick ? "Set budget for the " + nPick + " ticked" : "Set budget for the ticked";
   /* The list as dispatch reads it. The tag says the transaction: Outgoing (Tala → Destination) or Incoming (Port → Tala). Condition = Empty or Loaded.
-     Movement: an Outgoing has one line, the destination the empty is returned to; an Incoming has three: the port the container is picked up at,
-     the gatepass remark (RED = DEA, ORANGE = Xray, YELLOW = Clear) with the weight, and the broker with the item. An empty shows its LCT, a loaded
-     container of the Incoming sheet its storage day. A day that is over is EXPIRED. The days stored (under the condition) and the booking (under
+     Update 114 (MANU's mark-up): Movement became Client: the client code and name, then the broker, the item and the weight. The gate pass stands with
+     the storage and demurrage days; where the container comes from (Incoming) or goes to (Outgoing) and the gatepass remark (RED = DEA, ORANGE = Xray,
+     YELLOW = Clear) stand under the port storage fee. An empty shows its LCT, a loaded container of the Incoming sheet its storage day. A day that is over is EXPIRED. The days stored (under the condition) and the booking (under
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (d.portFee ? '<th class="sp-feec">Port storage fee</th>' : '') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
-    var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv, when;
+    '<th></th><th>Condition</th><th>Client</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + ('<th class="sp-feec">' + (d.portFee ? 'Port storage fee' : 'From / to') + '</th>') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv = clientCell(x), way, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
-    if (empty) mv = '<div>to <b>' + esc(x.drop || "—") + '</b>' + (x.newDepot ? ' <span class="muted">· a CY that is not on the list of return depots yet: it is added when you assign</span>' : '') + '</div>';
-    else if (fromSheet(x)) {          // a container of the Incoming sheet: its port, its gatepass and weight, its broker and item
-      var gate = [x.gatepass ? '<span class="pill ok sp-gp" title="The gate pass is released: the container shows on the client\'s page">GATE PASS ' + esc(x.gatepass) + '</span>' : '',      // update 92
-        x.remarks ? gateDot(x.remarks) + esc(gateText(x.remarks)) : '', esc(tons(x.weight))].filter(Boolean).join(" · ");
-      var who = [x.broker ? 'Broker: <b>' + esc(x.broker) + '</b>' : '', esc(x.item || "")].filter(Boolean).join(" · ");
-      mv = (x.needPort ? '<div class="muted">The port is chosen on Dispatch' + (x.port ? ': the sheet says "' + esc(x.port) + '"' : '') + '.</div>'
-          : '<div>from <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
-        (gate ? '<div>' + gate + '</div>' : '') + (who ? '<div>' + who + '</div>' : '');
+    if (empty) way = '<div>To: <b>' + esc(x.drop || "—") + '</b>' + (x.newDepot ? ' <span class="muted">· a CY that is not on the list of return depots yet: it is added when you assign</span>' : '') + '</div>';
+    else if (fromSheet(x)) {          // a container of the Incoming sheet: its port and its gatepass remark
+      way = (x.needPort ? '<div class="muted">The port is chosen on Dispatch' + (x.port ? ': the sheet says "' + esc(x.port) + '"' : '') + '.</div>'
+          : '<div>From: <b>' + esc(x.pickup) + '</b>' + (inPorts.length && !inPorts.some(function(p) { return samePlace(p, x.pickup); }) ? ' <span class="pill warn" title="An Incoming trip starts at ' + esc(inNames) + '">NOT ' + esc(inNames.toUpperCase()) + '</span>' : '') + '</div>') +
+        (x.remarks ? '<div>' + gateDot(x.remarks) + esc(gateText(x.remarks)) + '</div>' : '');
     }
-    else if (fromBrk(x)) mv = '<div>from <b>' + esc(x.pickup || x.port || "—") + '</b></div><div>Broker: <b>' + esc(x.broker || "—") + '</b>' + (x.bl ? ' · BL ' + esc(x.bl) : '') + (x.item ? ' · ' + esc(x.item) : '') + '</div>' + about;      // update 75: from 2C Broker, its gate pass released
-    else if (x.ask) mv = '<div>Port → Tala or Tala → Warehouse (delivery): chosen on Dispatch</div>' + about;
-    else if (x.needPort) mv = '<div class="muted">The port is chosen on Dispatch.</div>' + about;
-    else if (incoming) mv = '<div>from <b>' + esc(x.pickup || "—") + '</b></div>' + about;
-    else mv = '<div>' + esc(x.tripLabel) + '</div><div class="muted">to ' + esc(x.drop || "—") + '</div>';
+    else if (fromBrk(x)) way = '<div>From: <b>' + esc(x.pickup || x.port || "—") + '</b></div>';      // update 75: from 2C Broker, its gate pass released
+    else if (x.ask) way = '<div>Port → Tala or Tala → Warehouse (delivery): chosen on Dispatch</div>';
+    else if (x.needPort) way = '<div class="muted">The port is chosen on Dispatch.</div>';
+    else if (incoming) way = '<div>From: <b>' + esc(x.pickup || "—") + '</b></div>';
+    else way = '<div>' + esc(x.tripLabel) + '</div><div>To: <b>' + esc(x.drop || "—") + '</b></div>';
+    if (!fromSheet(x)) mv += about;
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
     if (paOn && !empty) mv += paLine(x, paCan);      // update 100: pre-advise
     if (bud && pre && !budCol && x.noRate) mv += '<div><span class="pill warn sp-norate" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span></div>';
     var tag = empty ? '<span class="pill EMPTY">Outgoing</span><div class="sp-way">Tala → Destination</div>'
       : incoming ? '<span class="pill LOADED">Incoming</span><div class="sp-way">Port → Tala</div>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
-    when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
-    if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
+    when = x.lct ? esc(x.lct) + (x.late ? dueTag(null, true, empty ? "PREADVISE" : "") : '') : (fromSheet(x) || fromBrk(x)) && x.storage ? 'Storage: ' + esc(x.storage) + dueTag(x.storageDays, x.storageLate, "STORAGE") : dash;
+    if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage: ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
+    if (x.gatepass) when = '<div class="sp-gp" title="The gate pass is released: the container shows on the client\'s page">Gatepass: <b>' + esc(x.gatepass) + '</b></div>' + (when === dash ? '' : '<div>' + when + '</div>');      // update 92; its place: update 114
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td>' + (empty ? 'Empty' : 'Loaded') + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + '</td><td class="sp-mv">' + mv + '</td>' +
-      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '</td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
-      '<td class="nw">' + when + '</td>' + (d.portFee ? '<td class="sp-feec">' + feeCell(x.portFee) + '</td>' : '') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
+      '<td class="nw">' + when + '</td>' + ('<td class="sp-feec">' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
@@ -9474,6 +9476,15 @@ function budCell(x, edit) {
     : '<span class="pill warn sp-bud">NO BUDGET</span>' + (edit ? '<div><button class="btn sm" data-bud="' + esc(x.id) + '">Set budget</button></div>' : '');
 }
 // Update 100: the pre-advise of a waiting container: the pill with its day, and the button of who may mark it
+// Update 114: the column Client of the Available list: the client code and name, then the broker with the item and the weight. A code the Masterlist
+// does not know has no name; a container that names only the broker (the empties of the yard report) shows the broker alone.
+function clientCell(x) {
+  var code = x.clientCode || "", name = x.clientName === undefined ? x.client || "" : x.clientName, none = '<span class="muted">—</span>', own = x.source === "INCOMING";
+  var more = [x.item ? esc(x.item) : '', x.weight ? esc(tons(x.weight)) : '', x.source === "BROKER" && x.bl ? 'BL ' + esc(x.bl) : ''].filter(Boolean).join(" · ");
+  return (code || name || own ? '<div class="sp-cl">Client code: ' + (code ? '<b>' + esc(code) + '</b>' : none) + '</div><div class="sp-cl">Client name: ' +
+      (name ? '<b>' + esc(name) + '</b>' : code ? '<span class="muted" title="No client has this code on the Client tab of the Masterlist">not in the Masterlist</span>' : none) + '</div>' : '') +
+    (x.broker ? '<div class="muted">Broker: ' + esc(x.broker) + '</div>' : '') + (more ? '<div class="muted">' + more + '</div>' : '');
+}
 function paLine(x, edit) {
   var has = !!x.preadvise;
   if (!has && !edit) return '';
