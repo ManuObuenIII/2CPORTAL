@@ -131,6 +131,8 @@ if (!window.__step101) { PREADV_ON = false; }
 if (!window.__step105) { MLIST_READY_SECS = 0; }
 //   __step106    update step 106 (December 23): the Incoming sheet read behind the screen (INCOMING_BACKGROUND). Older checks expect it read by the refresh itself.
 if (!window.__step106) { INCOMING_BACKGROUND = false; }
+//   __step110    update step 110 (December 23): the storage fee of the port on Booking and in the booker's window, and the Masterlist tab Port Storage.
+if (!window.__step110) { PORT_FEE_ON = false; }
 //   __step109    update step 109 (December 23): every container of the Incoming sheet has the broker INCOMING_BROKER (One Crystal Logistics OPC), its column names the client.
 if (!window.__step109) { INCOMING_BROKER = ""; }
 //   __step103    update step 103 (December 22): the automatic emails of the Pre-adviser screen

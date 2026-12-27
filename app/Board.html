@@ -452,11 +452,19 @@
     .us-link { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid rgba(15,23,42,.07); } .us-link:first-child { border-top:0; }
     .us-link .muted { display:block; font-size:12px; word-break:break-all; }
     #usList tr.us-scr-row td { background:#f8fafc; } .us-scr { padding:4px 2px 2px; } .us-scr-gs { display:flex; flex-wrap:wrap; gap:8px 26px; margin:8px 0 10px; }
-    .us-scr-g b { display:block; font-size:11px; letter-spacing:.06em; color:#64748b; margin-bottom:3px; } .us-scr-g label { display:flex; align-items:center; gap:6px; margin:3px 0; font-weight:500; cursor:pointer; }
-    .us-scr-g label.def::after { content:"·"; color:#94a3b8; } .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
+    .us-scr-g b { display:block; font-size:11px; letter-spacing:.06em; color:#64748b; margin-bottom:3px; } .us-lv { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:4px 0; font-weight:500; }
+    .us-lv-s { display:inline-flex; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; background:#fff; } .us-lv-s button { border:0; border-left:1px solid #e2e8f0; background:none; color:#64748b; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+    .us-lv-s button:first-child { border-left:0; } .us-lv-s button.on { background:#e2e8f0; color:#334155; } .us-lv-s button.on[data-lv="v"] { background:#dbeafe; color:#1e40af; } .us-lv-s button.on[data-lv="e"] { background:#15803d; color:#fff; } .us-lv-s button:disabled { cursor:default; opacity:.45; } .us-lv-s button.on:disabled { opacity:1; }
+    .us-lv-s button { box-sizing:border-box; width:48px; padding:5px 0; } .us-lv-s.two { margin-right:48px; } @media (max-width:700px) { .us-scr { position:sticky; left:4px; width:calc(100vw - 84px); } .us-scr-g { width:100%; } } #viewBar { display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:10px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:13.5px; } #viewBar[hidden] { display:none; }
+    .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
+    /* update 110: the storage fee of the port */
+    .sp-fee { white-space:nowrap; } .sp-fee b { font-size:15px; font-variant-numeric:tabular-nums; } .sp-fee .muted { font-size:12px; }
+    .sp-fee.f1 b { color:#b45309; } .sp-fee.f2 b { color:#b91c1c; } .sp-fee.f0 b { color:#166534; } .sp-fee .up { font-size:12px; font-weight:600; color:#b91c1c; }
+    .sp-feeph { display:none; } @media (max-width:760px) { #spList .sp-feec { display:none; } #spList .sp-feeph { display:block; } }      /* on a phone the fee stands under the container number, in view with it */
+    #bkLock .sp-fee { white-space:normal; margin:0 0 8px; }
     /* update 100: pre-advise on Booking, and the booker's lock */
     .sp-pa { margin-top:4px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .sp-pa .btn { margin:0; }
     #bkLock { position:fixed; inset:0; z-index:380; background:rgba(15,23,42,.72); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow-y:auto; }
@@ -1170,6 +1178,7 @@
   <aside class="fb-contacts fb-only" id="fbContacts" aria-label="Drivers"><div class="fbc-head"><b class="grow">Drivers</b><span id="fbcN"></span></div><div id="fbcList"></div></aside>
   <div class="page">
     <div class="oldapp" id="oldAppBar" hidden></div>
+    <div id="viewBar" role="note" hidden><b>View only</b><span>You can look at this screen but not change anything. An Admin can give Edit on the Users screen.</span></div>
     <div data-tab="live">
       <div class="fl-bar">
         <input type="search" id="flSearch" placeholder="Search plate, driver, container, destination or status" autocomplete="off" spellcheck="false" aria-label="Search the fleet">
@@ -1434,7 +1443,7 @@
         <div class="card"><h3>Staff today <span class="muted" id="dtBoardCount"></span></h3>
           <p class="sub">Everyone in the USERNAME tab who is not an Admin. A shift starts with a selfie and the phone's location, and ends with End duty.</p>
           <div class="scroll" id="dtBoard"></div></div>
-        <div class="card"><h3>Give a task</h3>
+        <div class="card" id="tkCard"><h3>Give a task</h3>
           <div class="tf-grid">
             <div><label for="tkTo">For</label><select id="tkTo"></select></div>
             <div><label for="tkDue">Due date (optional)</label><input type="date" id="tkDue"></div>
@@ -2173,6 +2182,7 @@ function saveChip(d, ok) {
 }
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
+  if (!mayDo(fn)) return Promise.reject(new Error("View only: your account can look at this but not change it. Ask an Admin for Edit on the Users screen."));
   if (typeof KEEP !== "undefined" && B.token) {
     if (KEEP.reads[fn] && keepOn()) return keepCall2(fn, args);
     if (!KEEP.pure.test(fn)) keepStale();
@@ -2610,7 +2620,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 109;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 111;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2889,7 +2899,7 @@ function go(tab) {
   var gsec = b.closest ? b.closest(".dr-sec") : null; if (gsec && gsec.classList.contains("shut")) navOpen(gsec.getAttribute("data-sec"), true, false);
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== B.tab; });
   $("sbIcon").textContent = b.querySelector(".ic").textContent; $("sbTitle").textContent = b.querySelector(".tx b").textContent; $("sbDesc").textContent = b.querySelector(".tx small").textContent;
-  menu(false); menuCount();
+  menu(false); menuCount(); viewBar();
   if (B.tab === "map") mapReady().then(function() { setTimeout(function() { if (B.map) { B.map.invalidateSize(); if (!B.fitted) fitMap(); } }, 80); });
   if (B.tab === "week") loadWeek();
   if (B.tab === "log") loadLog();
@@ -2968,7 +2978,49 @@ document.getElementById("nav").addEventListener("click", function(e) {
 });
 // What this account may do comes from its account type in the USERNAME tab (BOARD_ROLES in Code.gs). The server checks it again on every action.
 function can(p) { return !!(B.data && B.data.perms && B.data.perms.indexOf(p) > -1); }
+// update 111: View or Edit per screen (Users). mayDo: false for what this account may not change (the server refuses it as well)
+function mayDo(fn) { var l = typeof B !== "undefined" && B.data && B.data.blocked; return !l || l.indexOf(fn) < 0; }
+// What a screen has for changing things: hidden when the account may only view the screen. Screens the server already draws without them have an empty list.
+var VIEW_HIDE = {
+  live: ["button.st-time", "[data-budget]"],
+  chassis: ["#csFormCard", "#csFreeCard", "#twDepotCard .rt-form", "#twDepots [data-rm]"],
+  plan: ["#dpFormCard", "[data-pl]", ".pa-pick"], dispatch: ["#dpFormCard", "#dispatchList button[data-id]"],
+  confirm: ["#ceGo", "[data-ceundo]", "#ceWaitCard input[type=checkbox]"],
+  ship: ["#spUpCard", "#spIncRead", "#spClear", "#spBudBar", "#spPickAll", "input[data-pick]", "[data-rm]", "[data-back]", "[data-book]", "[data-pa]", "[data-bud]"],
+  preadv: ["#pvAdd", "#pvLineAdd", "#pvMailRun", "#pvMailSet", "[data-pv]", "[data-pvl]"],
+  track: ["#ttAddB", "#ttAddC", "[data-tta]", "[data-ttlink]"],
+  yard: ["#cyAdd", "#cyRatesSave", "[data-yd]"], rider: ["[data-rd=undo]"],
+  sos: ["#sosList button[data-row]", "#maintList select", "#maintList [data-save]", "#maintList input", "[data-mm]"],
+  duty: ["#dtStart", "#dtEnd", "#dtNoteIn", "label[for=dtNoteIn]", "#tkCard", "#dtTasks .acts"],
+  bplan: ["#bpSend", "#bpGive", "[data-bpa=ok]", "[data-bpa=no]", "[data-bpa=tr]", "[data-bpa=cancel]", "[data-bpa=takeback]"],
+  ca: ["[data-ok]", "[data-no]", "input[data-a]", "input[data-n]"],
+  payroll: ["#pyAll", "#pyRelAll", "[data-adj]", "[data-rel]", "[data-pay]", "[data-undo]", "[data-wsend]", "[data-wrej]"],
+  disb: ["#dbFormCard", "#fdBox", "[data-void]", "[data-fvoid]", "[data-rev]"],
+  billing: ["#blReady", "#blSkip", "#blAll", "[data-soa]", "[data-undo]", "[data-spay]", "[data-svoid]", "[data-sunpaid]"],
+  accts: ["#paAddLogin", "#paDeposit", "[data-pa]"], mgmt: ["#mgFormCard", "[data-mvoid]"],
+  rates: ["#rtClientAdd", "#rtRateAdd", "#rtHustleAdd", "#rtHsSave", "#rtSalSave", "#rtSetSave", "[data-cedit]", "[data-ctrack]", "[data-rdel]", "[data-redit]", "[data-mdel]", "[data-medit]"],
+  mlist: [], users: [".us-save", ".us-send", "#usBulk", ".us-scr-btn"],
+  stats: ["#odSend", "#odSched", "#owSend", "#owSched", "#owMoney"]
+};
+// What stays to be read, but can no longer be pressed or typed in
+var VIEW_STILL = { yard: ["#cyDash [data-cyk]", "#cyRates input"], rider: [".rd-step"], track: ["[data-ttty]"], users: [".us-mail"], bplan: ["[data-bpc]", "[data-bpg]"], rates: ["input:not(#mvFind)", "textarea"] };
+// Rules in a style sheet, so that lists drawn later follow them too
+function viewRules() {
+  var on = !!(B.data && B.data.screens), look = on ? B.data.viewOnly || [] : [], st = $("viewCss");
+  var pick = function(map) { return [].concat.apply([], look.map(function(k) { return (map[k] || []).map(function(q) { return '[data-tab="' + k + '"] ' + q; }); })); };
+  var hide = pick(VIEW_HIDE), still = pick(VIEW_STILL);
+  if (on && !mayDo("boardDisbAdd")) hide.push("[data-budget]");
+  if (on && !mayDo("boardResendRepair")) hide.push("[data-mm]");
+  if (!st) { st = document.createElement("style"); st.id = "viewCss"; document.head.appendChild(st); }
+  st.textContent = (hide.length ? hide.join(",") + "{display:none !important}" : "") + (still.length ? still.join(",") + "{pointer-events:none}" : "");
+  viewBar();
+}
+function viewBar() {
+  var bar = $("viewBar"), look = B.data && B.data.screens ? B.data.viewOnly || [] : [];
+  bar.hidden = look.indexOf(B.tab) < 0 || !VIEW_HIDE[B.tab];
+}
 function applyPerms() {
+  viewRules();
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ydh]"), function(b) { b.hidden = false; b.removeAttribute("data-ydh"); });      // hidden for a checker before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ush]"), function(b) { b.hidden = false; b.removeAttribute("data-ush"); });      // hidden by the chosen screens before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-perm]"), function(b) { b.hidden = !can(b.getAttribute("data-perm")); });
@@ -3239,7 +3291,7 @@ function renderLive() {
   $("flCards").innerHTML = shown.length ? shown.map(function(x) { return fleetCard(x, now, phones[x.driver] || ""); }).join("") : none;
   // the list: a column for each status of a trip with the time of that update (FLEET_TIMES). The four of a delivery show when a listed tractor has one.
   var cols = !d.fleetTimes ? [] : STEP_COLS.filter(function(c) { return !c[2] || shown.some(function(x) { return x.steps && x.steps.list.some(function(q) { return q.s === c[0]; }); }); });
-  var edit = !!d.timeEdit && can("dispatch");
+  var edit = !!d.timeEdit && (B.data.screens ? mayDo("boardSetStatusTime") : can("dispatch"));      // update 111: Edit on Fleet is enough
   var budCol = shown.some(function(x) { return x.active && x.budget; });
   $("liveTable").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver</th><th>Status</th><th>Container</th><th>Going to</th>' + (budCol ? '<th class="num">Budget received</th>' : '') +
     cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th></tr>' +
@@ -7814,8 +7866,9 @@ function truckWorkClear() {
   $("tdName").value = $("tdNotes").value = "";
 }
 async function loadTruckWork(quietly) {
-  $("twMoveCard").hidden = $("twDepotCard").hidden = !can("dispatch");
-  if (TW.busy || !B.token || !can("dispatch")) return;
+  var may = can("dispatch") || (!!B.data.screens && mayDo("boardDepotSave"));      // update 111: Edit on Truck assignment is enough
+  $("twMoveCard").hidden = $("twDepotCard").hidden = !may;
+  if (TW.busy || !B.token || !may) return;
   TW.busy = true;
   try { TW.data = await call("boardTruckWork", B.token); softly(quietly === "live" ? 1 : 2, renderTruckWork); }
   catch (e) { if (!quietly) fail(e); }
@@ -8368,12 +8421,12 @@ $("scCsv").onclick = function() {
 };
 
 /* ---------- users: everyone who can log in (office accounts and drivers), their email address, and "Email link" ---------- */
-var US = { data: null, busy: false, filter: "ALL", find: "", typed: {}, note: {}, run: null, scrKey: "", scrSel: [] };
+var US = { data: null, busy: false, filter: "ALL", find: "", typed: {}, note: {}, run: null, scrKey: "", scrLv: {} };
 var US_MAIL_RE = /^[A-Za-z0-9][^\s@,;:<>()\[\]"'\\]*@[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}$/;
 var US_FROM = { "typed here": "Typed on this screen", "USERNAME tab": "From the USERNAME tab", "the username": "The username is an email address", "MANPOWER": "From the MANPOWER tab" };
 function usersClear() {
   if (US.run) US.run.stop = true;
-  US.data = null; US.filter = "ALL"; US.find = ""; US.typed = {}; US.note = {}; US.run = null; US.scrKey = ""; US.scrSel = [];
+  US.data = null; US.filter = "ALL"; US.find = ""; US.typed = {}; US.note = {}; US.run = null; US.scrKey = ""; US.scrLv = {};
   ["usTiles", "usList", "usLinks", "usAsk"].forEach(function(id) { $(id).innerHTML = ""; });
   ["usCount", "usLead", "usBulkMsg"].forEach(function(id) { $(id).textContent = ""; });
   $("usFind").value = ""; $("usAsk").hidden = true; $("usBulk").hidden = true; $("usLinksCard").hidden = true;
@@ -8403,7 +8456,7 @@ function renderUsers() {
   $("usTiles").innerHTML = '<div class="tile"><b>' + d.office.length + '</b>Office accounts</div><div class="tile"><b>' + d.drivers.length + '</b>Drivers</div>' +
     '<div class="tile"><b>' + noMail + '</b>Without an email address</div>' + (d.quota >= 0 ? '<div class="tile"><b>' + d.quota + '</b>Emails that can still be sent today</div>' : '');
   $("usLead").textContent = 'Everyone who can log in: the office accounts of the USERNAME tab and the active drivers of the MANPOWER tab. "Email link" sends a driver the link of the driver app, a checker the link of 2C Checker, and everyone else the link of this board. No password is in the email.' +
-    (d.screens && d.screens.can ? ' "Screens" chooses which screens of this board an office account may open.' : '');
+    (d.screens && d.screens.can ? ' "Screens" chooses which screens of this board an office account may open, and if it can only view each one or also edit it.' : '');
   $("usBulk").hidden = false;
   $("usAllDrivers").textContent = "Email the link to all drivers (" + withMail(d.drivers) + ")";
   $("usAllOffice").textContent = "Email the link to all office accounts (" + withMail(d.office) + ")";
@@ -8420,7 +8473,7 @@ function renderUsers() {
   var act = document.activeElement, focusKey = act && act.classList && act.classList.contains("us-mail") ? act.closest("tr").getAttribute("data-k") : "", caret = focusKey ? act.selectionStart : 0;
   $("usList").innerHTML = shown.length ? '<table><tr><th>User</th><th>Link they get</th><th>Email address</th><th></th></tr>' + shown.map(function(u) {
     var k = usKey(u), v = usField(u), t = String(v).trim(), n = US.note[k];
-    var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account) + (d.screens ? ' · <span class="us-scr-tag">' + (u.screens ? '<b>' + u.screens.length + ' screen' + (u.screens.length === 1 ? '' : 's') + ' chosen</b>' : 'screens of its account type') + '</span>' : '')
+    var under = u.kind === "office" ? 'Username ' + esc(u.user) + ' · ' + esc(u.account) + (d.screens ? ' · <span class="us-scr-tag">' + (u.screens ? '<b>' + u.screens.length + ' screen' + (u.screens.length === 1 ? '' : 's') + ' chosen</b>' + ((u.view || []).length ? ', ' + u.view.length + ' view only' : '') : 'screens of its account type') + '</span>' : '')
       : esc(u.idNo || "No id-number") + ' · ' + esc(u.plate || "no tractor") + ' · ' + (u.lastLogin ? 'last log-in ' + esc(u.lastLogin) : 'has not logged in yet');
     return '<tr data-k="' + esc(k) + '"><td><b>' + (u.kind === "driver" ? who(u.name) : esc(u.name)) + '</b><span class="muted">' + under + '</span></td>' +
       '<td class="nw">' + (u.kind === "driver" ? '<span class="pill ok">DRIVER APP</span>' : u.app === "checker" && d.links.checker ? '<span class="pill warn">CHECKER APP</span>' : u.app === "rider" && d.links.rider ? '<span class="pill ok">RIDER APP</span>' : '<span class="pill info">OFFICE BOARD</span>') + '</td>' +
@@ -8450,42 +8503,61 @@ function renderUsers() {
 }
 // update 73: the screens an office account may open (MANU: "on the users tab, admin should be able to select what tabs a user can access")
 var US_GROUPS = ["OPERATION", "CONTAINER YARD", "FINANCE", "POD", "REPORTS", "SETUP", "ANALYTICS"];      // the groups of the menu (update 75)
+// update 111 (MANU: "in user, per screen, add option if user can view or edit"): No, View or Edit per screen. US.scrLv: the key of a screen → "v" or "e"
+function usScrLevels(u, sc) {
+  var l = u.screens || u.defScreens || [], v = (u.screens ? u.view : u.defView) || [], out = {};
+  sc.list.forEach(function(x) { if (l.indexOf(x.k) > -1) out[x.k] = !x.edit || v.indexOf(x.k) > -1 ? "v" : "e"; });
+  if (u.admin) out.users = "e";
+  return out;
+}
+function usScrCount(sc) {
+  var on = sc.list.filter(function(x) { return US.scrLv[x.k]; }), look = on.filter(function(x) { return x.edit && US.scrLv[x.k] === "v"; });
+  return on.length + " screen" + (on.length === 1 ? "" : "s") + ", " + look.length + " view only";
+}
 function usScrPanel(u, sc) {
-  var sel = US.scrSel;
+  var lv = US.scrLv, may = [["", "No"], ["v", "View"], ["e", "Edit"]];
   return '<tr class="us-scr-row" data-sk="' + esc(usKey(u)) + '"><td colspan="4"><div class="us-scr"><b>Screens ' + esc(u.name) + ' may open</b>' +
-    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' A dot marks what the account type gives. A ticked Finance screen also gives the money rights, and Budget planning the rights of the budget planner (an account of Finance keeps its own); Planner, Dispatch, Confirm trips and Booking the dispatch rights (which Truck assignment needs for its changes); SOS &amp; repairs the repair rights; Track and trace the broker and client accounts.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
+    '<p class="muted">' + (u.screens ? 'Chosen here.' : 'Now: the screens of its account type (' + esc(u.account) + ').') + ' <b>No</b>: the screen is not in the menu. <b>View</b>: can look, cannot change anything. <b>Edit</b>: can look and change. Reports have nothing to change, so they have no Edit.</p>' +
+    '<p class="muted">Edit on a Finance screen gives the money rights, and Edit on Masterlist the right to change its lists. On Booking, Pre-adviser and Budget planning, Edit does what the account type may do there: a booker types bookings only. On Analytics, Edit sends the Viber summaries, for an account that also has Check.' + (u.admin ? ' An Admin always keeps Users.' : '') + '</p>' +
     '<div class="us-scr-gs">' + US_GROUPS.map(function(g) {
       var items = sc.list.filter(function(x) { return x.group === g; }); if (!items.length) return '';
       return '<div class="us-scr-g"><b>' + g + '</b>' + items.map(function(x) {
         var lock = u.admin && x.k === "users";
-        return '<label' + (u.defScreens.indexOf(x.k) > -1 ? ' class="def"' : '') + '><input type="checkbox" data-sk="' + x.k + '"' + (sel.indexOf(x.k) > -1 || lock ? ' checked' : '') + (lock ? ' disabled' : '') + '> ' + esc(x.name) + '</label>';
+        return '<div class="us-lv" role="group" aria-label="' + esc(x.name) + '"><span>' + esc(x.name) + '</span><span class="us-lv-s' + (x.edit ? '' : ' two') + '" data-lk="' + x.k + '">' + may.map(function(m) {
+          var on = (lv[x.k] || "") === m[0];
+          return m[0] === "e" && !x.edit ? '' : '<button type="button" data-lv="' + m[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '"' + (lock ? ' disabled' : '') + '>' + m[1] + '</button>';
+        }).join('') + '</span></div>';
       }).join('') + '</div>';
     }).join('') + '</div><div class="us-scr-foot"><button class="btn sm us-scr-save">Save</button>' + (u.screens ? '<button class="btn sm plain us-scr-def">As the account type</button>' : '') +
-    '<button class="btn sm ghost us-scr-x">Close</button><span class="muted us-scr-n">' + sel.length + ' ticked</span></div></div></td></tr>';
+    '<button class="btn sm ghost us-scr-all" data-all="v">Set all chosen to View</button><button class="btn sm ghost us-scr-all" data-all="e">Set all chosen to Edit</button>' +
+    '<button class="btn sm ghost us-scr-x">Close</button><span class="muted us-scr-n">' + usScrCount(sc) + '</span></div></div></td></tr>';
 }
 async function usScrSave(k, back) {
   var u = usByKey(k); if (!u) return;
-  if (!back && !US.scrSel.length) return toast("Tick at least one screen.", true);
+  var keys = Object.keys(US.scrLv).filter(function(x) { return US.scrLv[x]; });
+  if (!back && !keys.length) return toast("Give at least one screen View or Edit.", true);
   try {
-    var r = await call("boardUserScreens", B.token, { user: u.user, screens: back ? null : US.scrSel });
-    u.screens = r.screens; US.scrKey = ""; usNote(k, back ? "Screens of the account type" : "Screens saved"); toast(r.message);
+    var r = await call("boardUserScreens", B.token, { user: u.user, screens: back ? null : keys, view: back ? [] : keys.filter(function(x) { return US.scrLv[x] === "v"; }) });
+    u.screens = r.screens; u.view = r.view; US.scrKey = ""; usNote(k, back ? "Screens of the account type" : "Screens saved"); toast(r.message);
   } catch (e) { fail(e); }
   renderUsers();
 }
 $("usList").addEventListener("click", function(e) {
-  var b = e.target && e.target.closest ? e.target.closest("button.us-scr-btn, button.us-scr-save, button.us-scr-def, button.us-scr-x") : null; if (!b) return;
-  var tr = b.closest("tr"), k = tr.getAttribute("data-k") || tr.getAttribute("data-sk"), u = usByKey(k); if (!u) return;
-  if (b.classList.contains("us-scr-btn")) {
-    if (US.scrKey === k) US.scrKey = ""; else { US.scrKey = k; US.scrSel = (u.screens || u.defScreens || []).slice(); if (u.admin && US.scrSel.indexOf("users") < 0) US.scrSel.push("users"); }
+  var b = e.target && e.target.closest ? e.target.closest("button.us-scr-btn, button.us-scr-save, button.us-scr-def, button.us-scr-x, button.us-scr-all, button[data-lv]") : null; if (!b) return;
+  var tr = b.closest("tr"), k = tr.getAttribute("data-k") || tr.getAttribute("data-sk"), u = usByKey(k), sc = US.data && US.data.screens; if (!u || !sc) return;
+  if (b.hasAttribute("data-lv")) {
+    var box = b.closest("[data-lk]");
+    US.scrLv[box.getAttribute("data-lk")] = b.getAttribute("data-lv");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-lv]"), function(x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    tr.querySelector(".us-scr-n").textContent = usScrCount(sc);
+  } else if (b.classList.contains("us-scr-all")) {
+    sc.list.forEach(function(x) { if (US.scrLv[x.k] && x.edit && !(u.admin && x.k === "users")) US.scrLv[x.k] = b.getAttribute("data-all"); });
+    renderUsers();
+  } else if (b.classList.contains("us-scr-btn")) {
+    if (US.scrKey === k) US.scrKey = ""; else { US.scrKey = k; US.scrLv = usScrLevels(u, sc); }
     renderUsers();
   } else if (b.classList.contains("us-scr-x")) { US.scrKey = ""; renderUsers(); }
   else usScrSave(k, b.classList.contains("us-scr-def"));
-});
-$("usList").addEventListener("change", function(e) {
-  var i = e.target; if (!i || i.type !== "checkbox" || !i.getAttribute("data-sk")) return;
-  var key = i.getAttribute("data-sk"), at = US.scrSel.indexOf(key);
-  if (i.checked && at < 0) US.scrSel.push(key); if (!i.checked && at > -1) US.scrSel.splice(at, 1);
-  var n = i.closest("tr").querySelector(".us-scr-n"); if (n) n.textContent = US.scrSel.length + " ticked";
 });
 // One email. A typed address that is not saved yet is sent to, and kept by the server, so it is there next time.
 async function usSendOne(u) {
@@ -8999,6 +9071,7 @@ function renderShip() {
   var paOn = !!(d.preadvise && d.preadvise.on), paCan = !!(d.preadvise && d.preadvise.can);      // update 100: PREADVISE_ON in Code.gs, and may this account mark it: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
   $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
+    (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + '</div></div>' : '') +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
@@ -9027,6 +9100,7 @@ function renderShip() {
         (inc.write === "ALL" ? (inc.when === "CONFIRMED" ? 'the <b>Out</b> date and the <b>YARD DATE</b> once dispatch confirmed the trip on <b>Confirm trips</b> (EIR received), and '
           : 'the <b>Out</b> date when the driver saves Container Out at the port, the <b>YARD DATE</b> when the container is dropped at Tala, and ') : '') +
         'its own columns at the end (status, tractor, driver' + (inc.when === "CONFIRMED" ? ', the confirmation' : '') + '). A cell that already has something is never changed.');
+    if (d.portFee && d.portFee.bad) $("spIncLead").innerHTML += ' <b style="color:#b91c1c">The tab Port Storage of the Masterlist cannot be used (' + esc(d.portFee.bad) + '), so the port storage fees use the rates it started with.</b>';      // update 110
     $("spIncErr").hidden = inc.ok; $("spIncErr").textContent = inc.ok ? "" : inc.error + " The list below is the one of the last reading.";
     // storage validity and demurrage days that are near, for the containers still at the port
     var due = (d.due && d.due.on && d.due.list) || [], dueBy = {}, dueNos = [];
@@ -9081,7 +9155,7 @@ function renderShip() {
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    '<th></th><th>Condition</th><th>Movement</th><th>Container</th><th>Size</th><th>Shipping Line</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + (d.portFee ? '<th class="sp-feec">Port storage fee</th>' : '') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
@@ -9108,8 +9182,8 @@ function renderShip() {
     if (fromSheet(x) && x.demurrage) when += '<div class="muted">Demurrage ' + esc(x.demurrage + dueTxt(x.demurrageDays, x.demurrageLate)) + '</div>';
     if (x.booking && !bkEdit) when += '<div class="sp-book">Booking ' + esc(x.booking) + '</div>';
     return '<tr data-id="' + esc(x.id) + '">' + (canBud ? '<td class="sp-pick"><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td>' + tag + '</td><td>' + (empty ? 'Empty' : 'Loaded') + (hasVal(x.daysStored) ? '<div class="sp-days muted">Days stored: <b>' + esc(x.daysStored) + '</b></div>' : '') + '</td><td class="sp-mv">' + mv + '</td>' +
-      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b></td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
-      '<td class="nw">' + when + '</td>' + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '</td><td class="nw">' + (x.size ? esc(x.size) + "'" : dash) + '</td><td>' + (x.line ? esc(x.line) : dash) + '</td>' +
+      '<td class="nw">' + when + '</td>' + (d.portFee ? '<td class="sp-feec">' + feeCell(x.portFee) + '</td>' : '') + (bkEdit ? '<td class="sp-bkc">' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc">' + budCell(x, canBud) + '</td>' : '') +
       '<td class="nw">' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
@@ -9152,7 +9226,7 @@ function renderShip() {
   $("spAssigned").innerHTML = as.length ? '<table><tr><th>Container</th><th>Trip</th><th>Tractor</th><th>Booking date &amp; time</th><th>Status</th><th>Assigned</th><th></th></tr>' + as.map(function(x) {      // update 80: booking after the tractor, chassis under it, no Trip budget column
     return '<tr><td class="nw"><b>' + esc(x.containerNo) + '</b>' + (x.two20 ? ' <span class="pill info">2 × 20</span>' : x.size ? ' · ' + esc(x.size) + "'" : '') + '<div class="muted">' + esc(x.line) + '</div>' +
       (hasVal(x.daysStored) ? '<div class="muted sp-out">Days stored: ' + esc(x.daysStored) + '</div>' : '') +
-      (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + '</td>' +
+      (x.dto ? '<div class="sp-dto">📍 ' + esc(x.dto) + '</div>' : '') + (x.portFee ? feeCell(x.portFee, true) : '') + '</td>' +
       '<td>' + esc(x.tripLabel) + kindTag(x) + (x.double ? ' <span class="pill info">Double transaction</span>' : '') + (x.route ? '<div class="muted">' + esc(x.route) + '</div>' : '') + '</td>' +
       '<td class="nw sp-trc"><b>' + esc(x.plate) + '</b>' + (x.chassis ? '<div class="sp-chs">Chassis ' + esc(x.chassis) + '</div>' : '') + '<div class="muted">' + esc(x.driver || "no driver in TRUCK ASSIGN") + '</div></td>' +
       '<td class="nw sp-bkc">' + (bkEdit ? bookCell(x, true) : x.booking ? esc(x.booking) : '<span class="muted">—</span>') + '</td>' +
@@ -9494,6 +9568,16 @@ function pvLineForm(r, name) {
 /* Update 100 (MANU: "when a container has gatepass and pre-advise, pop-up to booker and lock screen until booker uploads booking date and time"):
    a Booker's board is covered by this window while any waiting container has its gate pass and its pre-advise and no booking date & time.
    It has no Close. Each container is booked here (date and time); the board opens when none is left, and locks again when the server lists a new one. */
+// Update 110: the storage fee of the port of one container: the amount so far, its day there, what a day costs now, and when that goes up
+function feeCell(f, named) {
+  if (!f) return '<span class="muted">—</span>';
+  var lead = named ? 'Port storage: ' : '';
+  if (f.day === null) return '<div class="sp-fee muted">' + lead + (f.why === "NODATE" ? 'no YARD DATE in the sheet' : f.why === "NOSIZE" ? 'no container size in the sheet' : 'its storage starts ' + esc(f.since)) + '</div>';
+  var why = f.est ? 'The sheet has no YARD DATE for this container: counted from its storage validity. When the validity was extended, the real fee is higher.' : 'Day 1 is the YARD DATE, ' + f.since;
+  return '<div class="sp-fee ' + (!f.amount ? 'f0' : f.next ? 'f1' : 'f2') + '" title="' + esc(why) + '"><div>' + lead + '<b>' + (f.est && f.amount ? 'about ' : '') + (f.amount ? esc(peso(f.amount)) : 'Free') + '</b></div>' +
+    '<div class="muted">Day ' + f.day + (f.rate ? ' · ' + esc(peso(f.rate)) + ' a day' : '') + '</div>' + (f.est ? '<div class="muted">estimate: no YARD DATE</div>' : '') +
+    (f.next ? '<div class="up">' + esc(peso(f.next.rate)) + ' a day from ' + esc(f.next.on) + '</div>' : '') + '</div>';
+}
 var BKL = { ids: "" };
 function bookLockOff() { var w = $("bkLock"); if (w) w.remove(); BKL.ids = ""; if ($("appView")) $("appView").inert = false; document.documentElement.classList.remove("bk-locked"); }
 function bookLockPaint(lk) {
@@ -9514,6 +9598,7 @@ function bookLockPaint(lk) {
           esc([x.size ? x.size + "'" : "", x.line, x.port, x.client || x.broker, x.consignee].filter(Boolean).join(" · ")) + '</span></div>' +
         '<div class="bl-tags">' + (x.ret ? '<span class="pill warn">EMPTY RETURN</span><span class="pill bad">LCT ' + esc(x.lct) + '</span>' + (x.returnTo ? '<span class="pill info">RETURN TO ' + esc(x.returnTo) + '</span>' : '') + (x.ref ? '<span class="pill off">REF. ' + esc(x.ref) + '</span>' : '')
           : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
+        (x.portFee ? feeCell(x.portFee, true) : '') +
         '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
         '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';

@@ -6066,12 +6066,14 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const prow = '#usList tr[data-k="office|planner1"]';
     ok(/screens of its account type/.test(await st(prow)) && await s.isVisible(prow+' .us-scr-btn') && /Screens/.test(await st('#usLead')), 'each office account says whose screens it has, with a Screens button');
     await s.click(prow+' .us-scr-btn'); await s.waitForSelector('#usList tr.us-scr-row');
-    const ticks = await s.$$eval('#usList tr.us-scr-row input[data-sk]', a=>a.filter(x=>x.checked).map(x=>x.getAttribute('data-sk')));
-    ok(ticks.indexOf('plan')>-1 && ticks.indexOf('payroll')<0 && ticks.indexOf('users')<0 && (await s.$$('#usList tr.us-scr-row label.def')).length===ticks.length, 'Screens opens with what the account type gives ticked (a dispatcher: Planning, not Payroll or Users)');
-    for (const k of ticks) if (['live','dispatch'].indexOf(k)<0) await s.uncheck('#usList tr.us-scr-row input[data-sk="'+k+'"]');
-    await s.check('#usList tr.us-scr-row input[data-sk="trips"]').catch(()=>{});
-    await s.check('#usList tr.us-scr-row input[data-sk="billing"]');
-    ok(/4 ticked/.test(await st('#usList .us-scr-n')), 'the count follows the ticks');
+    const lvOf = () => s.$$eval('#usList tr.us-scr-row [data-lk]', a=>a.map(x=>[x.getAttribute('data-lk'), (x.querySelector('button.on')||{getAttribute(){return '?';}}).getAttribute('data-lv')]).filter(x=>x[1]));
+    const setLv = (k, v) => s.click('#usList tr.us-scr-row [data-lk="'+k+'"] button[data-lv="'+v+'"]');
+    const ticks = (await lvOf()).map(x=>x[0]);
+    ok(ticks.indexOf('plan')>-1 && ticks.indexOf('payroll')<0 && ticks.indexOf('users')<0, 'Screens opens with what the account type gives (a dispatcher: Planning, not Payroll or Users)');
+    for (const k of ticks) if (['live','dispatch'].indexOf(k)<0) await setLv(k, '');
+    await setLv('trips', 'v');
+    await setLv('billing', 'e');
+    ok(/4 screens, 0 view only/.test(await st('#usList .us-scr-n')), 'the count follows the choice');
     await s.screenshot({ path:'shots/b187-users-screens-of-a-user.png' });
     await s.click('#usList .us-scr-save'); await s.waitForFunction(()=>!document.querySelector('#usList tr.us-scr-row'));
     await s.waitForTimeout(200);
@@ -6538,9 +6540,9 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/₱3,600\.00 · PLANNER BEN/.test(fd) && /from Budget planning · BRL-/.test(fd) && /ref 0099887766/.test(fd), 'Disbursements: a fund received by PLANNER BEN, from Budget planning: ' + fd.slice(0,140));
     await s.evaluate(()=>go('users')); await s.waitForFunction(()=>US.data && !US.busy);
     await s.click('#usList tr[data-k="office|budget1"] .us-scr-btn'); await s.waitForSelector('#usList tr.us-scr-row');
-    const gs = await s.$$eval('#usList tr.us-scr-row .us-scr-g', gs=>gs.map(g=>g.querySelector('b').textContent + ':' + [...g.querySelectorAll('input')].map(i=>i.getAttribute('data-sk')).join('/')));
+    const gs = await s.$$eval('#usList tr.us-scr-row .us-scr-g', gs=>gs.map(g=>g.querySelector('b').textContent + ':' + [...g.querySelectorAll('[data-lk]')].map(i=>i.getAttribute('data-lk')).join('/')));
     ok(gs.map(g=>g.split(':')[0]).join(',')==='OPERATION,CONTAINER YARD,FINANCE,POD,REPORTS,SETUP,ANALYTICS' && /^FINANCE:bplan\/ca\//.test(gs.find(g=>/^FINANCE/.test(g))||'') &&
-       (await s.$eval('#usList tr.us-scr-row label:has(input[data-sk="bplan"])', l=>l.classList.contains('def'))), 'Users: the screens are in the groups of the menu; Budget planning is first under Finance, marked as what a budget planner\'s account type gives');
+       (await s.$eval('#usList tr.us-scr-row [data-lk="bplan"] button.on', l=>l.getAttribute('data-lv')==='e')), 'Users: the screens are in the groups of the menu; Budget planning is first under Finance, Edit as a budget planner\'s account type gives');
     // a phone: Budget planning of an Admin
     await s.setViewportSize({ width:390, height:844 }); await openBp(); await s.click('#bpTabs [data-bpt="r"]'); await s.waitForTimeout(200);
     await noToast(); await s.screenshot({ path:'shots/b210-bplan-phone.png' });

@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 109;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 111;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,14 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 111, date: "Dec 27, 2026",
+    o: ["Users, Screens: an Admin now gives each screen of an office account No, View or Edit. View can look but not change anything: the buttons are gone and the portal refuses the change.",
+        "Edit on Masterlist lets the account change its lists, whatever its account type. Accounts whose screens were chosen before keep what they had until an Admin saves them again."],
+    d: [] },
+  { v: 110, date: "Dec 23, 2026",
+    o: ["Booking shows the port storage fee of every container that is still at the port: the amount so far, its day at the port, and what each more day costs. The booker also sees it in the Booking needed window.",
+        "The rates (20 ft and 40 ft per day) are on the Masterlist, tab Port Storage. A change there counts at once."],
+    d: [] },
   { v: 109, date: "Dec 23, 2026",
     o: ["Every container of the Incoming sheet now has the broker ONE CRYSTAL LOGISTICS OPC. The sheet's column M (OCL's client code, such as KMC) names the client: its name in the Masterlist, else the code. Column O stays the consignee.",
         "OCL, One Crystal Logistics and One Crystal Logistics OPC count as one broker everywhere: the 2C Broker page, rates, billing and the e-wallet. The trip is still billed to the broker."],
@@ -930,6 +938,16 @@ var SHIP_LOADED = "PORT_TALA";
 var SHIP_MAX_ROWS = 400;                  // rows in one upload
 var STORAGE_WARN_ON = true;               // warn the office before the Storage Validity and Demurrage days of the Incoming sheet
 var STORAGE_WARN_DAYS = 2;                // how many days before
+/* Update 110, the storage fee of the port. MANU, December 23, with a photo of the tab "Storage Table": "I want this to be shown on the Booker view for
+   every container, so that the Booker knows what penalties are incurred because the container is still at the port."
+   Day 1 is the YARD DATE of the Incoming sheet: OCL's sheet counts the same way (its STORAGE PENALTY START is always the YARD DATE + 15 days, and
+   day 16 is where the table goes up to the penalty rate). A container without a YARD DATE is counted from its Storage Validity, which is
+   PORT_FEE_VALID_DAYS after the YARD DATE unless it was extended, and is marked as an estimate.
+   The rates are on the Masterlist, tab "Port Storage"; PORT_FEE_BANDS is what that tab starts with, and what counts while it cannot be used. */
+var PORT_FEE_ON = true;                   // false → no storage fee of the port on Booking and in the booker's window
+var PORT_FEE_BANDS = [                    // [first day, last day (0 = and every day after), 20 ft per day, 40 ft per day (45 ft too)]
+  [1, 5, 0, 0], [6, 10, 635.32, 1270.63], [11, 15, 698.85, 1397], [16, 0, 5000, 10000]];
+var PORT_FEE_VALID_DAYS = 5;
 var SHIP_SHEET = "SHIPMENTS";
 var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "DESTINATION", "CONSIGNEE", "CLIENT", "LCT", "REPORT OF",
   "STATUS", "PLATE", "DRIVER", "DISPATCH ID", "ASSIGNED AT", "ASSIGNED BY", "ADDED BY", "FILE", "UPDATED AT", "TRIP",
@@ -937,7 +955,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "TRIP BUDGET", "FIXED EXPENSES", "BUDGET BY", "BUDGET AT",
   "BOOKING AT", "BOOKING BY", "BOOKING SET AT",      // update 87: the booking date & time typed on Booking
   "GATE PASS",      // update 92: the day the gate pass was released (the Gatepass column of the Incoming sheet, or the broker's last step on 2C Broker)
-  "PRE-ADVISE", "PRE-ADVISE BY"];      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
+  "PRE-ADVISE", "PRE-ADVISE BY",      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
+  "PORT DATE"];      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -4107,6 +4126,7 @@ function readContainerPhoto(p) {
 // Update 82 (MANU 2026-12-17 "seal number is taken by camera and read"): the checker's photo of the seal. The photo is saved and read with the same
 // reader as the container photo. p = { photo, containerNo, expect (the seal known so far) } → { ok, seal, photoUrl, match (true/false/null), reason }
 function boardYardSeal(token, p) {
+  editNeed_(token, "boardYardSeal");      // update 111
   needOfficeCtx_(token, "yard");
   p = p || {};
   if (!(p.photo && p.photo.data)) throw new Error("Take a photo of the seal.");
@@ -4685,6 +4705,7 @@ function mekanikoSync_(force) {
 }
 // Board button "Send to MyMekaniko" on a request that did not go through
 function boardResendRepair(token, id) {
+  editNeed_(token, "boardResendRepair");      // update 111
   var who = needOffice_(token, "repairs");
   if (!mekanikoOn_()) throw new Error("MyMekaniko is not connected yet: add MYMEKANIKO_KEY in Script Properties.");
   var sh = tab_(MAINT_SHEET);
@@ -5191,6 +5212,7 @@ function userEmailSet_(ctx, u, email) {
   });
 }
 function boardUserEmail(token, p) {
+  editNeed_(token, "boardUserEmail");      // update 111
   var ctx = needOfficeCtx_(token, "users");
   if (!USERS_ON) throw new Error("The Users screen is switched off (USERS_ON in Code.gs).");
   var u = userOf_(p), email = clean_((p || {}).email);
@@ -5242,6 +5264,7 @@ function linkMail_(u, url) {
     office + (phone ? " · " + phone : "") };
 }
 function boardUserSendLink(token, p) {
+  editNeed_(token, "boardUserSendLink");      // update 111
   var ctx = needOfficeCtx_(token, "users");
   if (!USERS_ON) throw new Error("The Users screen is switched off (USERS_ON in Code.gs).");
   var u = userOf_(p), typed = clean_((p || {}).email), to = typed || u.email, links = appLinks_(), url = u.kind === "driver" ? links.driver : u.app === "checker" && links.checker ? links.checker : u.app === "rider" && links.rider ? links.rider : links.office;
@@ -6396,6 +6419,7 @@ function boardRider(token) {
 }
 // One step of the rider: what = "gatepass" | "budget" (amount) | "gatein" | "undo"
 function boardRiderMark(token, p) {
+  editNeed_(token, "boardRiderMark");      // update 111
   var ctx = officeCtx_(token);
   if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
   if (!ridCanMark_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
@@ -6551,6 +6575,7 @@ function ydSelected_(token, p) {
 //   IN: containerNo, size, trip (the trip or "D:"+dispatch id that brought it, "" when typed by hand), force (the number is right even if its check digit is not);
 //   OUT: id (the row of the container), trip (the trip that takes it out, "" when none) }
 function boardYardLift(token, p) {
+  editNeed_(token, "boardYardLift");      // update 111
   var ctx = needOfficeCtx_(token, "yard");
   if (!CY_ON) throw new Error("The container yard is turned off (CY_ON in Code.gs).");
   p = p || {};
@@ -6634,6 +6659,7 @@ function boardYardLift(token, p) {
 }
 // Takes back the last lift of a row: a lift-on puts the container back in the yard, a lift-off takes it off the list (kept as CANCELLED)
 function boardYardUndo(token, id) {
+  editNeed_(token, "boardYardUndo");      // update 111
   var ctx = needOfficeCtx_(token, "yard");
   if (!CY_ON) throw new Error("The container yard is turned off (CY_ON in Code.gs).");
   id = clean_(id);
@@ -6659,6 +6685,7 @@ function boardYardUndo(token, id) {
 }
 // The office types the CY rate matrix: p = { "20": { FIRST, STORAGE, LOLO, CONTROL, BOOKING }, "40": {…} }
 function boardCyRatesSet(token, p) {
+  editNeed_(token, "boardCyRatesSet");      // update 111
   var ctx = needOfficeCtx_(token, "money");
   if (!CY_ON) throw new Error("The container yard is turned off (CY_ON in Code.gs).");
   p = p || {};
@@ -6961,6 +6988,7 @@ function statementPaid_(who, no, date, ref) {
 // Confirm (ok = true) or reject a payment a broker sent. A confirmed payment of a statement marks the statement paid on Billing; a confirmed deposit
 // goes into the e-wallet. A rejection needs a reason, which the broker reads.
 function boardPaymentCheck(token, id, ok, note) {
+  editNeed_(token, "boardPaymentCheck");      // update 111
   var ctx = needOfficeCtx_(token, "money");
   if (!acctOn_()) throw new Error("The accounts of brokers and clients are turned off.");
   note = txt_(note, 200);
@@ -6979,6 +7007,7 @@ function boardPaymentCheck(token, id, ok, note) {
 }
 // A deposit paid at the office (cash, a check): it goes into the e-wallet at once. p = { broker, amount, ref, note }
 function boardWalletDeposit(token, p) {
+  editNeed_(token, "boardWalletDeposit");      // update 111
   var ctx = needOfficeCtx_(token, "money");
   if (!WALLET_ON) throw new Error("The e-wallet is turned off (WALLET_ON in Code.gs).");
   p = p || {};
@@ -7001,6 +7030,7 @@ function boardWalletDeposit(token, p) {
 }
 // The log-ins of clients. p = { action: ADD | RESET | REMOVE, email, client }. ADD and RESET answer the password to give the client, once.
 function boardClientLogin(token, p) {
+  editNeed_(token, "boardClientLogin");      // update 111
   var ctx = acctCtx_(token);
   if (!CLIENT_LOGIN || !TRACK_ON) throw new Error("The client log-in is turned off (CLIENT_LOGIN in Code.gs).");
   p = p || {};
@@ -7065,6 +7095,7 @@ function acctMail_(to, as, name, temp, reset) {
 function brokerAcctOn_() { return !!(TRACK_ON && brokerLoginOn_() && BROKER_OWN_PASSWORD); }
 // p = { action: ADD | RESET | REMOVE, broker (a brokerage of the calculator), email } → { temp (shown once), emailed, message }
 function boardBrokerLogin(token, p) {
+  editNeed_(token, "boardBrokerLogin");      // update 111
   var ctx = acctCtx_(token);
   if (!brokerAcctOn_()) throw new Error("Broker accounts are turned off (BROKER_LOGIN, BROKER_OWN_PASSWORD in Code.gs).");
   p = p || {};
@@ -7095,6 +7126,7 @@ function boardBrokerLogin(token, p) {
 }
 // A user that a broker or a client added: p = { action: RESET | REMOVE, email }
 function boardTeamLogin(token, p) {
+  editNeed_(token, "boardTeamLogin");      // update 111
   var ctx = acctCtx_(token);
   if (!PORTAL_TEAM) throw new Error("The users of the accounts are turned off (PORTAL_TEAM in Code.gs).");
   p = p || {};
@@ -7215,6 +7247,7 @@ function trackKeyNew_() {
 // Rates → Clients: make the link of a client ("make"), make a new one so that the old one stops ("new"), or turn it off ("off").
 // kind "BROKER": the same for the link that shows the containers of this name as a broker. Anything else is the link for a client.
 function boardClientTrack(token, name, action, kind) {
+  editNeed_(token, "boardClientTrack");      // update 111
   var who = needBilling_(token), act = clean_(action).toLowerCase(), broker = up_(kind) === "BROKER";
   if (!TRACK_ON) throw new Error("Tracking links are switched off (TRACK_ON).");
   if (["make", "new", "off"].indexOf(act) < 0) throw new Error("Choose what to do with the link.");
@@ -8824,7 +8857,7 @@ function boardChassis(token) {
   var unknown = Object.keys(lastOf).filter(function(k) { return !known[k]; }).map(function(k) { var sn = seenOf(k); sn.no = sn.typed; return sn; });
   unknown.sort(function(a, b) { return b.ms - a.ms; });
   var use = list.filter(function(x) { return x.status === "ACTIVE"; });
-  var canEdit = ctx.perms.indexOf("dispatch") > -1;
+  var canEdit = canEdit_(ctx, "boardChassisSave", "dispatch");
   return { on: true, canEdit: canEdit, days: CHASSIS_DAYS, idleDays: CHASSIS_IDLE_DAYS, statuses: CHASSIS_STATUS, list: list, unknown: unknown.slice(0, 60), tractors: tractors,
     // MANU 2026-12-20: this screen is the truck assignment: the driver and what the tractor is assigned for (Byahero or Hustling) are set here too
     setDriver: canEdit && TRUCK_ASSIGN_ON_BOARD, drivers: canEdit && TRUCK_ASSIGN_ON_BOARD ? truckAssignDrivers_(m) : [],
@@ -8850,7 +8883,7 @@ function truckAssignDrivers_(m) {
 // Adds one row to the admin's TRUCK ASSIGN tab: ASSIGN (driver, plate) or REMOVE (the driver it had, plate). Replaying the log then gives:
 // the tractor's former driver has no tractor, and the new driver leaves the tractor they had before.
 function boardTruckDriverSave(token, plate, driver) {
-  var who = needOffice_(token, "dispatch");
+  var who = needEdit_(token, "boardTruckDriverSave", "dispatch").name;
   if (!TRUCK_ASSIGN_ON_BOARD) throw new Error("The driver of a tractor is set on the admin site (TRUCK_ASSIGN_ON_BOARD is off).");
   var m = master_(), k = normPlate_(plate), t = chassisTractors_(m).filter(function(x) { return normPlate_(x.plate) === k; })[0];
   if (!k || !t) throw new Error("Tractor " + up_(plate).slice(0, 20) + " is not in the PLATE tab or in TRUCK ASSIGN.");
@@ -8885,7 +8918,7 @@ function boardTruckDriverSave(token, plate, driver) {
 // Update 79: p.tractor = the plate no. of the tractor it is assigned to ("" = none; left out = kept as it is). A tractor has one chassis:
 // the chassis it had before loses it. p.tractorOnly: only the tractor changes (the pick in the row of the list).
 function boardChassisSave(token, p) {
-  var who = needOffice_(token, "dispatch");
+  var who = needEdit_(token, "boardChassisSave", "dispatch").name;
   if (!CHASSIS_ON) throw new Error("The chassis list is switched off (CHASSIS_ON).");
   p = p || {};
   var setTr = p.tractor !== undefined && p.tractor !== null && !clean_(p.many), tractor = "";
@@ -8958,7 +8991,7 @@ function chassisTractorSave_(who, no, tractor) {
   return res;
 }
 function boardChassisRemove(token, row, no) {
-  var who = needOffice_(token, "dispatch"), want = up_(no);
+  var who = needEdit_(token, "boardChassisRemove", "dispatch").name, want = up_(no);
   withLock_(function() {
     var sh = tab_(CHASSIS_SHEET), hit = null;
     chassisRows_().forEach(function(r) { if (r.row === Number(row) && r.no === want) hit = r; });
@@ -10444,8 +10477,8 @@ function planChange_(who, id, how) {
     : "Now trip " + res.pos + " of " + res.of + " for " + name + "." + (res.told ? " The trip that is first now was shown to the driver: " + [res.alert, res.chat].filter(Boolean).join(", ") + "." : "");
   return res;
 }
-function boardPlanMove(token, id, dir) { return planChange_(needOffice_(token, "dispatch"), id, Number(dir) < 0 ? "UP" : "DOWN"); }
-function boardPlanShow(token, id) { return planChange_(needOffice_(token, "dispatch"), id, "NOW"); }
+function boardPlanMove(token, id, dir) { editNeed_(token, "boardPlanMove"); return planChange_(needOffice_(token, "dispatch"), id, Number(dir) < 0 ? "UP" : "DOWN"); }
+function boardPlanShow(token, id) { editNeed_(token, "boardPlanShow"); return planChange_(needOffice_(token, "dispatch"), id, "NOW"); }
 
 // The phone asks this every couple of minutes: trips waiting for me + unread chat from the office
 // A trip the office sent is the driver's trip: nothing is accepted, the first status tap starts it.
@@ -11571,8 +11604,9 @@ function officeCtx_(token) {
   }
   var u = officeRoles_()[id.toLowerCase()];
   if (!u) throw new Error("Session expired. Log in again.");
-  var base = permsFor_(u.accounts, u.user), sc = uscrOf_(u.user, u.accounts);      // update 73: the screens an Admin chose for this account (USER SCREENS), or null
-  return { user: u.user, name: u.nick || u.user, account: u.accounts.join(" + ") || "No account type", accounts: u.accounts, perms: sc ? uscrPerms_(base, sc) : base, screens: sc };
+  var base = permsFor_(u.accounts, u.user), row = uscrRow_(u.user, u.accounts, base);      // update 73: the screens an Admin chose for this account (USER SCREENS), or null; update 111: which of them it may only view
+  return { user: u.user, name: u.nick || u.user, account: u.accounts.join(" + ") || "No account type", accounts: u.accounts, perms: row ? row.perms : base,
+    screens: row ? row.screens : null, view: row ? row.view : [], edits: row ? row.edits : base, oldRow: !!(row && row.old) };
 }
 function needOfficeCtx_(token, perm) {
   var c = officeCtx_(token);
@@ -11589,8 +11623,8 @@ function needOffice_(token, perm) { return needOfficeCtx_(token, perm).name; }
 // Only an ADMIN account changes the screens. false = the account types alone, as in the versions before.
 var USER_SCREENS = true;
 var USCR_SHEET = "USER SCREENS";
-var USCR_HEADERS = ["USERNAME", "SCREENS", "UPDATED AT", "UPDATED BY"];
-var USCR_CACHE = "2c_uscr_v1";
+var USCR_HEADERS = ["USERNAME", "SCREENS", "UPDATED AT", "UPDATED BY", "VIEW ONLY"];      // VIEW ONLY (update 111): the screens of SCREENS that the account may look at but not change, "none" when it may change all; empty = a row from before update 111
+var USCR_CACHE = "2c_uscr_v2";
 // key (the data-go of the menu), name, group of the menu, what it needs ("a|b": the first the account has, else a)
 var BOARD_SCREENS = [
   ["stats", "Analytics", "ANALYTICS", ""], ["live", "Fleet", "OPERATION", ""], ["map", "Live map", "OPERATION", ""], ["chassis", "Truck assignment", "OPERATION", ""],
@@ -11606,43 +11640,114 @@ var BOARD_SCREENS = [
   ["users", "Users", "SETUP", "users"], ["check", "Check", "SETUP", "check"], ["log", "Activity log", "SETUP", "check"]
 ];
 var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "yard", "accounts", "bplan", "finance", "masters", "preadv", "rider"];      // the rights that come from the screens when an account has a row
+// update 111 (MANU: "in user, per screen, add option if user can view or edit"): what changes something, and the screens it belongs to. An account with a row in
+// USER SCREENS may run it only when it has Edit on one of those screens; "*" = a pop-up of every screen. After "|": rights that must also come from a screen
+// with Edit. Every function of the board that changes something must be here and start with editNeed_ (or needEdit_): servertest.js checks it.
+var EDIT_CALLS = {
+  boardSetStatusTime: "live", boardDisbAdd: "live disb|money", boardBudgetSent: "*|dispatch,money", boardContainerAnswer: "*|dispatch",
+  boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
+  boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
+  boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
+  boardShipPreadvise: "ship", boardShipBooking: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
+  boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
+  boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
+  boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
+  boardAckSos: "sos", boardSetMaintenance: "sos", boardResendRepair: "sos",
+  boardDutyStart: "duty", boardDutyEnd: "duty", boardTaskAdd: "duty", boardTaskSet: "duty",
+  boardBudgetRequest: "bplan", boardBudgetCancel: "bplan", boardBudgetDecide: "bplan", boardBudgetTransferred: "bplan", boardBudgetRelease: "bplan", boardBudgetReleaseVoid: "bplan",
+  boardDecideCA: "ca", boardCaCheck: "ca", boardPayrollMark: "payroll", boardPayrollMarkAll: "payroll", boardPayrollReleaseAll: "payroll", boardDecideWithdrawal: "payroll",
+  boardDisbVoid: "disb", boardFundAdd: "disb", boardFundVoid: "disb",
+  boardBillingReady: "billing", boardBillingSkip: "billing", boardBillingUndo: "billing", boardBillNow: "billing", boardStatementPaid: "billing", boardStatementUnpaid: "billing", boardStatementVoid: "billing",
+  boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
+  boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
+  boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
+  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
+};
+// Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
+var EDIT_GRANTS = ["boardSetStatusTime", "boardTruckDriverSave", "boardChassisSave", "boardChassisRemove", "boardTruckWorkSet", "boardDepotSave", "boardDepotRemove"];
 var uscrMemo_ = null;
 function uscrKeys_() { return BOARD_SCREENS.map(function(s) { return s[0]; }); }
-// username (lower case) → the keys of its screens, from USER SCREENS
+// The screens on which something can be changed; on the others Edit would say nothing (reports, lists)
+function uscrEditKeys_() {
+  var out = {};
+  Object.keys(EDIT_CALLS).forEach(function(fn) { EDIT_CALLS[fn].split("|")[0].split(" ").forEach(function(k) { if (k !== "*") out[k] = true; }); });
+  return uscrKeys_().filter(function(k) { return out[k]; });
+}
+// username (lower case) → { s: the keys of its screens, v: those it may only view, o: 1 = a row from before update 111 }, from USER SCREENS
 function uscrMap_() {
   if (uscrMemo_) return uscrMemo_;
   var cache = null, hit = null;
   try { cache = CacheService.getScriptCache(); hit = cache.get(USCR_CACHE); } catch (e) {}
   if (hit) { try { return (uscrMemo_ = JSON.parse(hit)); } catch (e) {} }
-  var map = {}, sh = tab_(USCR_SHEET), keys = uscrKeys_();
-  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function(v) {
-    var u = String(v[0] || "").trim().toLowerCase();
-    if (!u) return;
-    map[u] = String(v[1] || "").split(/[\s,]+/).map(function(k) { k = k.trim().toLowerCase(); return k === "work" ? "chassis" : k; }).filter(function(k, i, a) { return keys.indexOf(k) > -1 && a.indexOf(k) === i; });
+  var map = {}, sh = tab_(USCR_SHEET), keys = uscrKeys_(), w = sh ? Math.min(USCR_HEADERS.length, sh.getLastColumn()) : 0;
+  var part = function(v) { return String(v || "").split(/[\s,]+/).map(function(k) { k = k.trim().toLowerCase(); return k === "work" ? "chassis" : k; }).filter(function(k, i, a) { return keys.indexOf(k) > -1 && a.indexOf(k) === i; }); };
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues().forEach(function(v) {
+    var u = String(v[0] || "").trim().toLowerCase(), l = part(v[1]);
+    if (u) map[u] = { s: l, v: part(v[4]).filter(function(k) { return l.indexOf(k) > -1; }), o: String(v[4] || "").trim() ? 0 : 1 };
   });
   try { if (cache) cache.put(USCR_CACHE, JSON.stringify(map), 300); } catch (e) {}
   return (uscrMemo_ = map);
 }
-// The screens chosen for a username, or null (its account type decides)
-function uscrOf_(user, accounts) {
+// The row of a username, or null (its account type decides): { screens, view (only looking), perms (what it may read and do), edits (the rights of its screens with Edit), old }
+function uscrRow_(user, accounts, base) {
   if (!USER_SCREENS || !user) return null;
-  var l = uscrMap_()[String(user).toLowerCase()];
-  if (!l) return null;
-  l = l.slice();
-  if ((accounts || []).some(function(a) { return up_(a) === "ADMIN"; }) && l.indexOf("users") < 0) l.push("users");
-  return l;
+  var r = uscrMap_()[String(user).toLowerCase()];
+  if (!r) return null;
+  var l = r.s.slice(), view = r.v.slice(), perms;
+  if ((accounts || []).some(function(a) { return up_(a) === "ADMIN"; })) { if (l.indexOf("users") < 0) l.push("users"); view = view.filter(function(k) { return k !== "users"; }); }
+  if (r.o) { perms = uscrPerms_(base, l, [], true); view = uscrOnlyLook_(l, perms); }      // from before update 111: what the row gave stays as it was
+  else perms = uscrPerms_(base, l, view);
+  return { screens: l, view: view, perms: perms, edits: uscrPerms_(base, l.filter(function(k) { return view.indexOf(k) < 0; }), [], !!r.o), old: !!r.o };
 }
-// The rights of an account that has a row: the chat of its account type, and what its screens need
-function uscrPerms_(base, screens) {
+// The rights of an account that has a row: the chat of its account type, and what its screens need. view = the screens it may only look at
+function uscrPerms_(base, screens, view, old) {
   var out = {};
   base.forEach(function(p) { if (USCR_PERMS.indexOf(p) < 0) out[p] = true; });
   BOARD_SCREENS.forEach(function(s) {
     if (screens.indexOf(s[0]) < 0 || !s[3]) return;
+    var look = (view || []).indexOf(s[0]) > -1;
+    if (look && (s[0] === "dispatch" || s[0] === "sos")) return;      // their lists are open to everyone: looking needs no right
     var alts = s[3].split("|"), have = alts.filter(function(p) { return base.indexOf(p) > -1; })[0];
+    if (!look && !old && s[0] === "mlist") have = "masters";             // Edit on Masterlist: a dispatcher may only read it
+    if (!look && !old && s[0] === "rider" && have === "money") have = "rider";      // the money rights only look at Rider
     out[have || alts[0]] = true;
   });
   return Object.keys(out);
 }
+// Of these screens, the ones an account with these rights can open but not change
+function uscrOnlyLook_(screens, perms) {
+  var has = function() { return Array.prototype.some.call(arguments, function(p) { return perms.indexOf(p) > -1; }); };
+  var able = { live: has("dispatch", "money"), chassis: has("dispatch"), dispatch: has("dispatch"), sos: has("repairs"), rider: has("rider", "dispatch"), mlist: has("masters"), track: has("accounts", "money") };
+  return screens.filter(function(k) { return able[k] === false; });
+}
+// Why this account may not run a function that changes something, or "" when nothing here is against it (its rights are looked at by the function itself)
+function editBlock_(ctx, fn) {
+  if (!ctx || !ctx.screens) return "";
+  var e = String(EDIT_CALLS[fn] || "").split("|"), on = e[0].split(" "), need = e[1] ? e[1].split(",") : [];
+  if (!e[0]) return "";
+  if ((fn === "boardShipBooking" || fn === "boardPreadvBook") && bookerOf_(ctx) && ctx.view.indexOf("ship") < 0) return "";      // update 100: a locked booker types the booking in the window, whatever screens were chosen
+  if (e[0] !== "*" && !on.some(function(k) { return ctx.screens.indexOf(k) > -1 && ctx.view.indexOf(k) < 0; }))
+    return on.some(function(k) { return ctx.screens.indexOf(k) > -1; }) ? "View only: your account can look at this screen but not change it. Ask an Admin for Edit on the Users screen."
+      : "Your account cannot open this screen. Ask an Admin to add it on the Users screen.";
+  if (need.length && !need.some(function(p) { return ctx.edits.indexOf(p) > -1; })) return "Your account (" + ctx.account + ") cannot do this. Ask an Admin.";
+  return "";
+}
+// The first line of every function of the board that changes something
+function editNeed_(token, fn) {
+  if (!USER_SCREENS) return;
+  var why = editBlock_(officeCtx_(token), fn);
+  if (why) throw new Error(why);
+}
+// The same, with the right the function needs; the functions of EDIT_GRANTS need only Edit on their screen. → who is asking
+function needEdit_(token, fn, perm) {
+  editNeed_(token, fn);
+  var c = officeCtx_(token);
+  if (!(c.screens && !c.oldRow && EDIT_GRANTS.indexOf(fn) > -1) && c.perms.indexOf(perm) < 0) throw new Error("Your account (" + c.account + ") cannot do this. Ask an Admin.");
+  return c;
+}
+function canEdit_(ctx, fn, perm) { return !editBlock_(ctx, fn) && (ctx.perms.indexOf(perm) > -1 || !!(ctx.screens && !ctx.oldRow && EDIT_GRANTS.indexOf(fn) > -1)); }
+// What the board is told: the functions this account may not run (their buttons are hidden). null = its account type decides
+function editBlocked_(ctx) { return USER_SCREENS && ctx.screens ? Object.keys(EDIT_CALLS).filter(function(fn) { return !!editBlock_(ctx, fn) || (EDIT_GRANTS.indexOf(fn) > -1 && !canEdit_(ctx, fn, "dispatch")); }) : null; }
 // The screens an account type gives (what the menu shows without a row)
 function uscrDefault_(perms) {
   if (CY_ON && perms.indexOf("yard") > -1 && perms.every(function(p) { return p === "yard" || p === "chat"; })) return ["yard"];      // a checker: the container yard only
@@ -11665,40 +11770,44 @@ function uscrCan_(ctx) { return !!(USER_SCREENS && ctx && (ctx.accounts || []).s
 // What the Users screen shows: the screens, and who has which
 function uscrBoard_(ctx, office) {
   if (!USER_SCREENS) return null;
-  var map = uscrMap_(), roles = officeRoles_();
+  var map = uscrMap_(), roles = officeRoles_(), edits = uscrEditKeys_();
   (office || []).forEach(function(u) {
     var r = roles[String(u.user).toLowerCase()] || { accounts: [] }, base = permsFor_(r.accounts, u.user);
-    u.screens = uscrOf_(u.user, r.accounts);
-    u.defScreens = uscrDefault_(base);
+    var row = uscrRow_(u.user, r.accounts, base);
+    u.screens = row ? row.screens : null; u.view = row ? row.view : [];
+    u.defScreens = uscrDefault_(base); u.defView = uscrOnlyLook_(u.defScreens, base);
     u.admin = r.accounts.some(function(a) { return up_(a) === "ADMIN"; });
   });
-  return { can: uscrCan_(ctx), list: BOARD_SCREENS.map(function(s) { return { k: s[0], name: s[1], group: s[2], needs: s[3].split("|")[0] }; }), chosen: Object.keys(map).length };
+  return { can: uscrCan_(ctx), list: BOARD_SCREENS.map(function(s) { return { k: s[0], name: s[1], group: s[2], needs: s[3].split("|")[0], edit: edits.indexOf(s[0]) > -1 }; }), chosen: Object.keys(map).length };
 }
-// An Admin saves the screens of an office account (screens: the keys), or puts it back to its account type (screens: null)
+// An Admin saves the screens of an office account (screens: the keys, view: those of them it may only look at), or puts it back to its account type (screens: null)
 function boardUserScreens(token, p) {
+  editNeed_(token, "boardUserScreens");      // update 111
   var ctx = needOfficeCtx_(token, "users");
   if (!USER_SCREENS) throw new Error("Choosing the screens of a user is turned off (USER_SCREENS in Code.gs).");
   if (!uscrCan_(ctx)) throw new Error("Only an Admin account chooses the screens of a user.");
   p = p || {};
   var u = userOf_({ kind: "office", id: p.user }), r = officeRoles_()[u.user.toLowerCase()] || { accounts: [] }, keys = uscrKeys_(), back = p.screens == null;
   var list = back ? null : [].concat(p.screens).map(function(k) { return String(k || "").trim().toLowerCase(); }).filter(function(k, i, a) { return keys.indexOf(k) > -1 && a.indexOf(k) === i; });
-  if (list && !list.length) throw new Error("Tick at least one screen.");
+  if (list && !list.length) throw new Error("Give at least one screen View or Edit.");
   var admin = r.accounts.some(function(a) { return up_(a) === "ADMIN"; });
   if (list && admin && list.indexOf("users") < 0) list.push("users");      // an Admin always keeps Users
   list = list && keys.filter(function(k) { return list.indexOf(k) > -1; });      // in the order of the menu
+  var able = uscrEditKeys_(), asked = [].concat(p.view || []).map(function(k) { return String(k || "").trim().toLowerCase(); });
+  var view = !list ? [] : list.filter(function(k) { return able.indexOf(k) > -1 && asked.indexOf(k) > -1 && !(admin && k === "users"); });      // update 111: a report has nothing to change
   withLock_(function() {
     var sh = ownSheet_(USCR_SHEET, USCR_HEADERS, "#1d4ed8"), at = 0, n = sh.getLastRow() - 1;
     if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach(function(v, i) { if (!at && clean_(v[0]).toLowerCase() === u.user.toLowerCase()) at = i + 2; });
     if (back) { if (at) sh.deleteRow(at); }
     else {
-      var row = [textCell_(u.user), list.join(", "), new Date(), textCell_(ctx.name)];
-      if (at) sh.getRange(at, 1, 1, 4).setValues([row]); else sh.appendRow(row);
+      var row = [textCell_(u.user), list.join(", "), new Date(), textCell_(ctx.name), view.join(", ") || "none"];
+      if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     }
     uscrMemo_ = null;
     try { CacheService.getScriptCache().remove(USCR_CACHE); } catch (e) {}
   });
-  logBoard_(ctx.name, "USER SCREENS", u.name + ": " + (back ? "as the account type (" + u.account + ")" : list.length + " screens: " + list.join(", ")));
-  return { ok: true, user: u.user, screens: list, message: back ? u.name + " now has the screens of the account type (" + u.account + ")." : "Saved: " + u.name + " can open " + list.length + " screen" + (list.length === 1 ? "" : "s") + ". It applies at the next refresh of the board." };
+  logBoard_(ctx.name, "USER SCREENS", u.name + ": " + (back ? "as the account type (" + u.account + ")" : list.length + " screens: " + list.map(function(k) { return k + (view.indexOf(k) > -1 ? " (view)" : ""); }).join(", ")));
+  return { ok: true, user: u.user, screens: list, view: view, message: back ? u.name + " now has the screens of the account type (" + u.account + ")." : "Saved: " + u.name + " can open " + list.length + " screen" + (list.length === 1 ? "" : "s") + (view.length ? ", " + view.length + " of them view only" : "") + ". It applies at the next refresh of the board." };
 }
 // The broker and client accounts (Track and trace, Portal accounts): the money rights, or Track and trace given on the Users screen ("accounts")
 function acctCtx_(token) {
@@ -11862,7 +11971,7 @@ function stepOut_(v, row) {
 // Called by the board (Fleet): the time of one status update, corrected.
 // p = { row, plate, status, tripId, at: "yyyy-MM-ddTHH:mm" in the time of the spreadsheet, note }
 function boardSetStatusTime(token, p) {
-  var who = needOffice_(token, "dispatch");
+  var who = needEdit_(token, "boardSetStatusTime", "dispatch").name;
   p = p || {};
   if (!FLEET_TIMES || !STATUS_TIME_EDIT) throw new Error("Correcting the time of a status update is switched off (STATUS_TIME_EDIT).");
   var at = zoneDate_(p.at), status = clean_(p.status), plate = clean_(p.plate), pk = normPlate_(plate), row = Number(p.row) || 0, note = clean_(p.note).slice(0, 120);
@@ -11954,7 +12063,7 @@ function boardReady_(token, read) {
   if (!secs || !LIVE_ON) return read();
   var t0 = Date.now(), ctx = officeCtx_(token), cache = null;      // an expired log-in is refused here, as before
   try { cache = CacheService.getScriptCache(); } catch (e) { return read(); }
-  var key = "2c_bready_" + readyKey_(JSON.stringify([ctx.user, ctx.name, ctx.perms, ctx.screens || null, APP_BUILD])), marks = JSON.stringify(liveMarks_());
+  var key = "2c_bready_" + readyKey_(JSON.stringify([ctx.user, ctx.name, ctx.perms, ctx.screens || null, ctx.view || [], APP_BUILD])), marks = JSON.stringify(liveMarks_());
   try {
     var head = JSON.parse(cache.get(key) || "null");
     if (head && head.m === marks && Date.now() - head.at < secs * 1000 && head.n > 0) {
@@ -12068,7 +12177,7 @@ function boardDataRo_(token) {
         driver: c.driver > -1 ? clean_(tv[i][c.driver]) : "", plate: c.plate > -1 ? clean_(tv[i][c.plate]) : "" });
   }
   lap("chat");
-  var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
+  var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
     sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
@@ -12130,6 +12239,7 @@ function boardChats(token) {
 //       doubleWith: on an Incoming Hustling trip: the return it goes with (the id the board got as the driver's open return), or "NO" = a trip on its own }
 // A container number that waits on the list of available shipments is taken off it whether it was picked or typed.
 function boardCreateDispatch(token, d) {
+  editNeed_(token, "boardCreateDispatch");      // update 111
   return dispatchCreate_(needOffice_(token, "dispatch"), d || {}, null);
 }
 // o is given inside the server only: { pair: what goes in DOUBLE WITH, quiet: true = the caller sends the driver's alert }
@@ -12276,6 +12386,7 @@ function dispatchCreate_(who, d, o) {
   return res;
 }
 function boardCancelDispatch(token, id) {
+  editNeed_(token, "boardCancelDispatch");      // update 111
   var who = needOffice_(token, "dispatch");
   var res = withLock_(function() {
     var d = dispatchById_(id);
@@ -12404,6 +12515,7 @@ function caKnownGcash_(driver) {
    With a key: the reading kept for that photo is compared again, after the amount or the number was changed.
    → { driver, asked, gcash, known, reader, needPhoto, read: { amount, date, time, ref, numbers, key } | null, checks, bad, expired } */
 function boardCaCheck(token, p) {
+  editNeed_(token, "boardCaCheck");      // update 111
   needOffice_(token, "money");
   p = p || {};
   var rq = caFind_(p.id), v = rq.v, asked = Number(v[5]) || 0, mine = gcash_(v[12]);
@@ -12426,6 +12538,7 @@ function boardCaCheck(token, p) {
    Without pay (a board page opened before the update): approved as before, with nothing about how it was given.
    → { ok } · or { ok: false, differs: [what the photo says otherwise], checks } until the office approves anyway */
 function boardDecideCA(token, id, approve, amount, note, pay) {
+  editNeed_(token, "boardDecideCA");      // update 111
   var who = needOffice_(token, "money");
   var rq = caFind_(id), v0 = rq.v, driver = clean_(v0[2]), asked = Number(v0[5]) || 0;
   if ((up_(v0[7]) || "PENDING") !== "PENDING") throw new Error("This request was already " + up_(v0[7]).toLowerCase() + ".");
@@ -12499,6 +12612,7 @@ function getMyCaProof(token, id) {
   return caProof_(rq.v, false);
 }
 function boardSetMaintenance(token, id, status, note) {
+  editNeed_(token, "boardSetMaintenance");      // update 111
   var who = needOffice_(token, "repairs"), st = up_(status);
   if (["NEW", "IN PROGRESS", "DONE"].indexOf(st) < 0) throw new Error("Unknown status.");
   var res = withLock_(function() {
@@ -12518,6 +12632,7 @@ function boardSetMaintenance(token, id, status, note) {
   return res;
 }
 function boardAckSos(token, row, ms) {
+  editNeed_(token, "boardAckSos");      // update 111
   var who = needOffice_(token, "repairs");
   return withLock_(function() {
     var sh = tab_(SOS_SHEET), r = Number(row);
@@ -12924,6 +13039,7 @@ function boardPayrollRo_(token, weeksAgo) {
 }
 // action: RELEASED (the payslip is final: the driver's wallet opens) · PAID (keeps what was paid) · OPEN (undo) · ADJUST (add or subtract an amount, with a note)
 function boardPayrollMark(token, weeksAgo, driver, action, adjustment, note) {
+  editNeed_(token, "boardPayrollMark");      // update 111
   var who = needOffice_(token, "money"), act = up_(action), name = clean_(driver);
   if (act === "RELEASE") act = "RELEASED";
   if (["PAID", "OPEN", "ADJUST", "RELEASED"].indexOf(act) < 0) throw new Error("Unknown action.");
@@ -12937,6 +13053,7 @@ function boardPayrollMark(token, weeksAgo, driver, action, adjustment, note) {
   });
 }
 function boardPayrollMarkAll(token, weeksAgo) {
+  editNeed_(token, "boardPayrollMarkAll");      // update 111
   var who = needOffice_(token, "money");
   return withLock_(function() {
     var ss = db_(), wk = payrollWeek_(ss, weeksAgo), n = 0;
@@ -12947,6 +13064,7 @@ function boardPayrollMarkAll(token, weeksAgo) {
 }
 // Releases the payslip of every driver of the week that is not released or paid yet
 function boardPayrollReleaseAll(token, weeksAgo) {
+  editNeed_(token, "boardPayrollReleaseAll");      // update 111
   var who = needOffice_(token, "money");
   return withLock_(function() {
     var ss = db_(), wk = payrollWeek_(ss, weeksAgo), n = 0;
@@ -13107,6 +13225,7 @@ function porOnly_(h) { return POR_ON && POR_RECEIVER_ONLY && h && h.receiverUser
 function porMay_(h, ctx) { var u = porOnly_(h); return !u || (!!ctx && !!ctx.user && ctx.user.toLowerCase() === u.toLowerCase()); }
 // items = [{ tripId, eirNo, penalty (pesos; "" = none; 0 = the amount is not known yet), penaltyNote, note }] → the EIR of each trip was received: the trips are confirmed
 function boardConfirmEir(token, items) {
+  editNeed_(token, "boardConfirmEir");      // update 111
   var ctxCf = needOfficeCtx_(token, "dispatch"), who = ctxCf.name, porCf = POR_ON && POR_RECEIVER_ONLY ? porTrips_() : {};
   if (!eirOn_()) throw new Error("The confirmation by dispatch is turned off (EIR_CONFIRM_ON in Code.gs).");
   items = (Array.isArray(items) ? items : [items]).filter(function(x) { return x && clean_(x.tripId); }).slice(0, 100);
@@ -13151,6 +13270,7 @@ function boardConfirmEir(token, items) {
 }
 // A confirmation made by mistake is taken back: the trip waits for its EIR again. Not once the payslip it was paid in is released.
 function boardConfirmUndo(token, tripId) {
+  editNeed_(token, "boardConfirmUndo");      // update 111
   var who = needOffice_(token, "dispatch"), id = clean_(tripId);
   if (!eirOn_()) throw new Error("The confirmation by dispatch is turned off (EIR_CONFIRM_ON in Code.gs).");
   if (!id) throw new Error("Choose a trip.");
@@ -13196,6 +13316,7 @@ function wdOut_(r) {
 }
 // send = true: the office has sent the GCash (ref = its reference number) · false: rejected (note = why, the driver sees it)
 function boardDecideWithdrawal(token, id, send, ref, note) {
+  editNeed_(token, "boardDecideWithdrawal");      // update 111
   var who = needOffice_(token, "money");
   if (!send && clean_(note).length < 3) throw new Error("Say why, so the driver knows.");
   var res = withLock_(function() {
@@ -13858,6 +13979,7 @@ function dutyBrief_(ctx) {
 }
 // p = { note, photo: "data:image/jpeg;base64,…", takenMs (photo time on the phone, 0 = unknown), lat, lng, acc, gpsError }
 function boardDutyStart(token, p) {
+  editNeed_(token, "boardDutyStart");      // update 111
   var ctx = officeCtx_(token);
   dutyCan_(ctx);
   p = p || {};
@@ -13888,6 +14010,7 @@ function boardDutyStart(token, p) {
   });
 }
 function boardDutyEnd(token, note) {
+  editNeed_(token, "boardDutyEnd");      // update 111
   var ctx = officeCtx_(token);
   dutyCan_(ctx);
   var key = dutyKey_(ctx.user), n = clean_(note).replace(/\s+/g, " ").slice(0, 200);
@@ -13902,6 +14025,7 @@ function boardDutyEnd(token, note) {
 }
 // f = { to: a username or "ALL", task, due: "yyyy-MM-dd" (optional) }
 function boardTaskAdd(token, f) {
+  editNeed_(token, "boardTaskAdd");      // update 111
   var ctx = officeCtx_(token);
   if (!DUTY_ON) throw new Error("Duty and tasks are turned off.");
   if (!dutyManager_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot give tasks. Ask an Admin.");
@@ -13922,6 +14046,7 @@ function boardTaskAdd(token, f) {
 }
 // action: "done" or "reopen" (the person the task is for, or a manager) · "cancel" (a manager)
 function boardTaskSet(token, id, action, note) {
+  editNeed_(token, "boardTaskSet");      // update 111
   var ctx = officeCtx_(token), mgr = dutyManager_(ctx), key = dutyKey_(ctx.user);
   if (!DUTY_ON) throw new Error("Duty and tasks are turned off.");
   action = clean_(action).toLowerCase();
@@ -14395,6 +14520,7 @@ function boardOpsPreview(token, kind, arg) {
   return { label: b.label, text: parts.join("\n\n— — —\n\n"), parts: parts.length, counts: b.counts };
 }
 function boardOpsSend(token, kind, arg) {
+  editNeed_(token, "boardOpsSend");      // update 111
   var who = needOffice_(token, "check");
   if (!(prop_("VIBER_AUTH_TOKEN") && prop_("VIBER_SENDER_ID"))) throw new Error("Viber is not set up yet. Add VIBER_AUTH_TOKEN and VIBER_SENDER_ID in the Script Properties.");
   var r = sendOps_(kind === "weekly" ? "weekly" : "daily", arg, who);
@@ -14402,6 +14528,7 @@ function boardOpsSend(token, kind, arg) {
   return { message: r.message, status: opsStatus_() };
 }
 function boardOpsSchedule(token, kind, on) {
+  editNeed_(token, "boardOpsSchedule");      // update 111
   var who = needOffice_(token, "check"), weekly = kind === "weekly";
   if (kind === "money") {
     setProp_("WEEKLY_SUMMARY_MONEY", on ? "ON" : "OFF");
@@ -15083,6 +15210,7 @@ function disbTellDriver_(driver, text, photoUrl, who) {
 //   of the transaction (BUDGET_GCASH_PHOTO). Left out (the Disbursements form, a page from before): as before, nothing is asked for.
 //   sameRef true = the reference number is already on another entry and the office said this is another payment
 function boardDisbAdd(token, p) {
+  editNeed_(token, "boardDisbAdd");      // update 111
   var who = needDisb_(token);
   p = p || {};
   var now = new Date(), name = up_(p.name).slice(0, 80), purpose = up_(p.purpose), amt = moneyAmount_(p.amount);
@@ -15127,6 +15255,7 @@ function boardDisbAdd(token, p) {
 }
 // Marks an entry VOID: it stays in the tab and in the list, and no longer counts. An entry Payroll wrote follows the paid mark.
 function boardDisbVoid(token, id, note) {
+  editNeed_(token, "boardDisbVoid");      // update 111
   var who = needDisb_(token), why = clean_(note);
   if (why.length < 3) throw new Error("Say why this entry is wrong.");
   return withLock_(function() {
@@ -15142,6 +15271,7 @@ function boardDisbVoid(token, id, note) {
 }
 // p = { date, by (who holds the money), amount, from, ref, notes, photo, sameRef }
 function boardFundAdd(token, p) {
+  editNeed_(token, "boardFundAdd");      // update 111
   var who = needDisb_(token);
   p = p || {};
   var now = new Date(), amt = moneyAmount_(p.amount), date = moneyDay_(p.date, now), by = up_(p.by).slice(0, 80) || up_(who), ref = refClean_(p.ref);
@@ -15157,6 +15287,7 @@ function boardFundAdd(token, p) {
   return { ok: true, id: id, message: "Recorded " + pesoText_(amt) + " received by " + by + ".", warn: ph.warn };
 }
 function boardFundVoid(token, id, note) {
+  editNeed_(token, "boardFundVoid");      // update 111
   var who = needDisb_(token), why = clean_(note);
   if (why.length < 3) throw new Error("Say why this entry is wrong.");
   return withLock_(function() {
@@ -15362,7 +15493,7 @@ function bpLedger_(rows, shipNow, voids) {
 function bpDispatchers_() {
   var roles = officeRoles_(), out = [];
   Object.keys(roles).forEach(function(k) {
-    var u = roles[k], base = permsFor_(u.accounts, u.user), sc = uscrOf_(u.user, u.accounts), p = sc ? uscrPerms_(base, sc) : base;
+    var u = roles[k], base = permsFor_(u.accounts, u.user), row = uscrRow_(u.user, u.accounts, base), p = row ? row.edits : base;
     if (p.indexOf("dispatch") > -1) { var n = up_(u.nick || u.user); if (n && out.indexOf(n) < 0) out.push(n); }
   });
   return out.sort();
@@ -15399,6 +15530,7 @@ function bpBoard_(c) {
 function boardBudgetPlan(token) { return bpData_(bpCtx_(token)); }
 // Step 2: the budget request. p = { ids: [shipment ids], note }
 function boardBudgetRequest(token, p) {
+  editNeed_(token, "boardBudgetRequest");      // update 111
   var c = bpCtx_(token, "plan"), who = bpWho_(c);
   p = p || {};
   var seen = {}, ids = (Array.isArray(p.ids) ? p.ids : []).map(function(x) { return clean_(x); }).filter(function(id) { if (!id || seen[id]) return false; seen[id] = 1; return true; });
@@ -15439,6 +15571,7 @@ function bpReqRows_(id, want) {
   return rows;
 }
 function boardBudgetCancel(token, id) {
+  editNeed_(token, "boardBudgetCancel");      // update 111
   var c = bpCtx_(token, "plan"), who = bpWho_(c);
   var rows = withLock_(function() { var rs = bpReqRows_(id, "REQUESTED"), sh = tab_(BP_SHEET), now = new Date(); rs.forEach(function(r) { bpSet_(sh, r.row, { STATUS: "CANCELLED", "STATUS AT": now }); }); return rs; });
   logBoard_(who, "BUDGET REQUEST CANCELLED", rows[0].req);
@@ -15446,6 +15579,7 @@ function boardBudgetCancel(token, id) {
 }
 // Finance: approve (ok = true) or not (ok = false, with the reason the planner reads)
 function boardBudgetDecide(token, id, ok, reason) {
+  editNeed_(token, "boardBudgetDecide");      // update 111
   var c = bpCtx_(token, "fin"), who = bpWho_(c), why = clean_(reason);
   if (!ok && why.length < 3) throw new Error("Type why the request is not approved: the planner reads it.");
   var rows = withLock_(function() {
@@ -15460,6 +15594,7 @@ function boardBudgetDecide(token, id, ok, reason) {
 }
 // Finance: the money of an approved request was sent to the planner. p = { how: BANK|GCASH|CASH|CHECK, ref, date (yyyy-MM-dd), photo }
 function boardBudgetTransferred(token, id, p) {
+  editNeed_(token, "boardBudgetTransferred");      // update 111
   var c = bpCtx_(token, "fin"), who = bpWho_(c);
   p = p || {};
   var how = up_(p.how), ref = refClean_(p.ref), now = new Date(), day = moneyDay_(p.date, now);
@@ -15480,6 +15615,7 @@ function boardBudgetTransferred(token, id, p) {
 // Step 4: the planner gives the budget of chosen containers to a dispatcher. p = { keys: ["request id|shipment id"], to, how, ref, note }
 // It is recorded as a fund received by that dispatcher on Disbursements (FROM "Budget planning …"), so dispatch sends the trip budgets from it as before.
 function boardBudgetRelease(token, p) {
+  editNeed_(token, "boardBudgetRelease");      // update 111
   var c = bpCtx_(token, "plan"), who = bpWho_(c);
   p = p || {};
   var keys = (Array.isArray(p.keys) ? p.keys : []).map(function(x) { return clean_(x); }).filter(Boolean), to = up_(p.to), how = up_(p.how), ref = refClean_(p.ref);
@@ -15509,6 +15645,7 @@ function boardBudgetRelease(token, p) {
 }
 // A release given by mistake: back to "to give out", and its fund received on Disbursements is made void. why: the reason, kept with the fund.
 function boardBudgetReleaseVoid(token, rid, note) {
+  editNeed_(token, "boardBudgetReleaseVoid");      // update 111
   var c = bpCtx_(token, "plan"), who = bpWho_(c), why = clean_(note);
   if (why.length < 3) throw new Error("Say why the budget is taken back.");
   var res = withLock_(function() {
@@ -15920,7 +16057,8 @@ function shipRows_(max) {
       updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
       bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
-      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]) });
+      gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]),
+      portAt: v[SHC["PORT DATE"]] instanceof Date ? v[SHC["PORT DATE"]] : "" });      // update 110
   });
   return out;
 }
@@ -15969,6 +16107,7 @@ function bookerDueOf_(s, dmap) {
 // → null (no lock for this account) or { n, list: [{ id, containerNo, size, line, port, gatepass, preadvise, client, consignee, broker, bl }] }, the oldest gate pass first
 function bookerLock_(ctx, rows) {
   if (!BOOKER_LOCK || !bookerOf_(ctx)) return null;
+  if (ctx.view && ctx.view.indexOf("ship") > -1) return null;      // update 111: Booking is view only for this account: nothing it could type
   var port = PREADVISE_ON && SHIPMENTS_ON, back = [];
   try { back = readOnce_(padvLockList_); } catch (e) { jobProblem_("bookerLock_", e); }      // update 101: the returns with an LCT
   if (!port) return back.length ? { n: back.length, list: back } : null;
@@ -15976,15 +16115,17 @@ function bookerLock_(ctx, rows) {
   var dmap = shipDispatches_(), ms = function(v) { return v instanceof Date ? v.getTime() : 9e15; };
   var list = (rows || shipRows_()).filter(function(s) { return bookerDueOf_(s, dmap); });
   list.sort(function(a, b) { return ms(a.gatepass) - ms(b.gatepass) || ms(a.preadvise) - ms(b.preadvise) || (a.containerNo < b.containerNo ? -1 : 1); });
+  var pfee = list.length ? portFeeTable_() : null;      // update 110
   return { n: list.length + back.length, list: list.map(function(s) {
     return { id: s.id, containerNo: s.containerNo, size: s.size, line: s.line, port: portOf_(s.port) || s.port, gatepass: gateDay_(s.gatepass), preadvise: gateDay_(s.preadvise),
-      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl };
+      client: s.client, consignee: s.consignee, broker: s.broker, bl: s.bl, portFee: atPort_(s) && !(s.outAt instanceof Date) ? portFee_(s, pfee) : null };
   }).concat(back) };
 }
 // The booker's window asks for this alone: the containers left, after a save
 function boardBookerLock(token) { var a = arguments; return readOnce_(function() { var ctx = officeCtx_(a[0]); return bookerLock_(ctx, null) || { n: 0, list: [] }; }); }
 // Pre-advised: { id } marks it today, { id, clear: true } takes the mark off. Dispatch, a booker or an encoder.
 function boardShipPreadvise(token, p) {
+  editNeed_(token, "boardShipPreadvise");      // update 111
   var ctx = needOfficeCtx_(token);
   if (!PREADVISE_ON) throw new Error("Pre-advise is turned off (PREADVISE_ON in Code.gs).");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
@@ -16010,6 +16151,7 @@ function boardShipPreadvise(token, p) {
     message: clear ? "The pre-advise of " + res.no + " was taken off." : res.no + " is pre-advised." + (BOOKER_LOCK && res.gate && !res.booked ? " Its gate pass is released: the booker is asked for its booking date and time." : "") };
 }
 function boardShipBooking(token, p) {
+  editNeed_(token, "boardShipBooking");      // update 111
   var ctx = needOfficeCtx_(token);
   if (!bookerOf_(ctx)) screenNeed_(token, "ship");      // update 100: a locked booker types the booking in the window, whatever screens were chosen
   if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
@@ -16284,6 +16426,7 @@ function padvFind_(no) {
    check { note }: a person has to look at it · checked: done
    line { line }: the shipping line of a container that has none, or a wrong one · undo: the last step back · off: taken off the list · on: put back */
 function boardPreadvAct(token, p) {
+  editNeed_(token, "boardPreadvAct");      // update 111
   p = p || {};
   var ctx = padvNeed_(token, "act"), act = clean_(p.act), no = normKey_(p.no), who = ctx.name, log = "", msg = "";
   if (!/^[A-Z]{4}\d{6,7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits.");
@@ -16365,6 +16508,7 @@ function padvShipBook_(x, at, by) {
 }
 // The return booking of a container with an LCT. p = { no, day, time } or { no, clear: true }. The booker, dispatch or the pre-adviser.
 function boardPreadvBook(token, p) {
+  editNeed_(token, "boardPreadvBook");      // update 111
   p = p || {};
   var ctx = padvNeed_(token, "book", true), no = normKey_(p.no), clear = p.clear === true, msg = "";
   withLock_(function() {
@@ -16385,6 +16529,7 @@ function boardPreadvBook(token, p) {
 }
 // The settings of one shipping line. p = { was (its name before; "" = a new line), line, other, gate, photo, how, to, note, on }
 function boardPreadvLine(token, p) {
+  editNeed_(token, "boardPreadvLine");      // update 111
   p = p || {};
   var ctx = padvNeed_(token, "line"), was = up_(p.was), line = txt_(up_(p.line), 40), how = up_(p.how), to = txt_(p.to, 600), note = txt_(p.note, 300);
   if (!normKey_(line)) throw new Error("Type the name of the shipping line.");
@@ -16706,6 +16851,7 @@ function padvMailEndTest_(from) {
 }
 /* p.do: "set" { mode, test, cc } (Admin) · "run" (Check now) · "send" { no } (Email the request, by hand) */
 function boardPreadvMail(token, p) {
+  editNeed_(token, "boardPreadvMail");      // update 111
   p = p || {};
   var ctx = padvNeed_(token, "act"), m = padvMail_(), what = clean_(p.do);
   if (!PREADV_MAIL) throw new Error("The automatic emails are turned off (PREADV_MAIL in Code.gs).");
@@ -16734,6 +16880,7 @@ function boardPreadvMail(token, p) {
 /* The photos of an empty, kept on its row: they go with the email, and Cowork takes them for the website of the line.
    p = { no, photo: dataURL } adds one, { no, del: link } takes one off. */
 function boardPreadvPhoto(token, p) {
+  editNeed_(token, "boardPreadvPhoto");      // update 111
   p = p || {};
   var ctx = padvNeed_(token, "act"), no = normKey_(p.no), x = readOnce_(function() { return padvFind_(no); }), url = "", list = [];
   if (x.state === "OFF" || x.state === "RETURNED") throw new Error(no + " is finished.");
@@ -16804,6 +16951,7 @@ function shipFixedOf_(x, st, dmap, memo) {
    p = { ids: [shipment ids], budget, fixed: the part of it that is fixed expenses (empty = none), clear: true = take the budget off }
    A container that waits, or is sent and not started, can be set; its trip, when it has one, takes the new figures. */
 function boardShipBudget(token, p) {
+  editNeed_(token, "boardShipBudget");      // update 111
   var who = needOffice_(token, "budget");
   if (!shipBudgetOn_()) throw new Error("The trip budget on Booking is turned off (SHIP_BUDGET_ON in Code.gs).");
   if (SHIP_BUDGET_PREFILL) throw new Error("The trip budget comes from the rate matrix, so it is not set on Booking. Dispatch adds more with Send budget (SHIP_BUDGET_PREFILL in Code.gs).");
@@ -17058,6 +17206,75 @@ function day_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
 // Is the day over? (a container is late once its last day has passed)
 function dayPassed_(v) { return v instanceof Date && Date.now() > v.getTime() + 86400000; }
 
+/* ---- update 110: the storage fee of the port (PORT_FEE_ON) ---- */
+var MLPORT_NAME = "Port Storage", MLPORT_K = "port-storage";
+var MLPORT_HEADERS = ["FROM DAY", "TO DAY", "20 FT PER DAY", "40 FT PER DAY", "NOTE"];
+// The tab "ML - Port Storage" with the rates of MANU's Storage Table, made the first time somebody who may change the Masterlist opens it
+function mlPortReady_() {
+  if (!PORT_FEE_ON) return;
+  var has = function(m) { return m.tabs.some(function(t) { return t.k === MLPORT_K; }); }, m = mlistMeta_();
+  if (!m.tabs.length || has(m)) return;
+  withLock_(function() {
+    var now = mlistMeta_(); if (has(now)) return;
+    var ss = db_(), name = MLIST_PREFIX + MLPORT_NAME, sh = ss.getSheetByName(name);
+    if (!sh) {
+      sh = ss.insertSheet(name);
+      sh.getRange(1, 1, 1, MLPORT_HEADERS.length).setValues([MLPORT_HEADERS]);
+      sh.getRange(2, 1, PORT_FEE_BANDS.length, MLPORT_HEADERS.length).setValues(PORT_FEE_BANDS.map(function(b) {
+        return [b[0], b[1] || "", b[2], b[3], b[2] || b[3] ? (b[1] ? "" : "Every day from day " + b[0] + " on (TO DAY empty)") : "Free days. Day 1 is the YARD DATE of the Incoming sheet"]; }));
+      sh.getRange(2, 3, 200, 2).setNumberFormat("#,##0.00");
+      sh.setFrozenRows(1);
+      mlistWarnTab_(sh);
+    }
+    now.tabs.push({ k: MLPORT_K, name: MLPORT_NAME, sheet: name, src: "", own: true });
+    mlistMetaSave_(now);
+  });
+}
+// → { bands: [{ from, to (0 = no end), r20, r40 }], bad: what is wrong on the Masterlist tab ("" = nothing; the rates of the code count while it is) }, or null when off
+function portFeeTable_() {
+  if (!PORT_FEE_ON) return null;
+  var own = PORT_FEE_BANDS.map(function(b) { return { from: b[0], to: b[1], r20: b[2], r40: b[3] }; }), rows = [], bad = "";
+  try { rows = mlRead_(MLPORT_NAME); } catch (e) {}
+  if (!rows.length) return { bands: own, bad: "" };
+  var num = function(v) { var t = clean_(v).replace(/[₱,\s]|PHP/gi, ""); return t === "" ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; }, out = [];
+  rows.forEach(function(o) {
+    var b = { from: num(o["FROM DAY"]), to: num(o["TO DAY"]) || 0, r20: num(o["20 FT PER DAY"]), r40: num(o["40 FT PER DAY"]) };
+    if (b.from === null && !b.to && b.r20 === null && b.r40 === null) return;      // only a note
+    if (!(b.from >= 1) || isNaN(num(o["TO DAY"])) || (b.to && b.to < b.from) || b.r20 === null || b.r40 === null || isNaN(b.r20) || isNaN(b.r40)) bad = bad || "the row from day " + (clean_(o["FROM DAY"]) || "?") + " is not complete";
+    out.push(b);
+  });
+  out.sort(function(a, b) { return a.from - b.from; });
+  if (!bad) out.forEach(function(b, i) {
+    var n = out[i + 1];
+    if (i === 0 && b.from !== 1) bad = bad || "it does not start at day 1";
+    if (n ? b.to !== n.from - 1 : b.to) bad = bad || (n ? "the days " + b.from + " to " + (b.to || "…") + " and from " + n.from + " do not follow each other" : "the last row must have no TO DAY");
+  });
+  if (!out.length) bad = bad || "it has no rates";
+  return bad ? { bands: own, bad: bad } : { bands: out, bad: "" };
+}
+function portFeeRate_(tb, day, size) {
+  var b = tb.bands.filter(function(x) { return day >= x.from && (!x.to || day <= x.to); })[0];
+  return b ? (size === "20" ? b.r20 : b.r40) : 0;
+}
+// The storage fee of a container at the port today → null (off), or { day: its day at the port (null = no date to count from), amount: the fee so far,
+// rate: today's rate, next: { day, rate, on: "Dec 28" } when the rate goes up, est: counted from the Storage Validity, since, why: "" | NODATE | NOSIZE | AHEAD }
+function portFee_(s, tb) {
+  if (!tb) return null;
+  var est = !(s.portAt instanceof Date), from = est ? null : s.portAt, out = { day: null, amount: 0, rate: 0, next: null, est: est, since: "", why: "" };
+  if (est && s.storage instanceof Date) { from = new Date(s.storage.getTime()); from.setDate(from.getDate() - PORT_FEE_VALID_DAYS); }
+  if (!from) { out.why = "NODATE"; return out; }
+  var day = 1 - daysLeft_(from), size = /^20/.test(s.size) ? "20" : /^4/.test(s.size) ? "40" : "";
+  out.since = fmt_(from, "MMM d");
+  if (!size) { out.why = "NOSIZE"; return out; }
+  if (day < 1) { out.why = "AHEAD"; return out; }
+  out.day = day; out.rate = portFeeRate_(tb, day, size);
+  var c = 0;      // in centavos, so that many days add up exactly
+  tb.bands.forEach(function(b) { var last = b.to ? Math.min(b.to, day) : day; if (last >= b.from) c += (last - b.from + 1) * Math.round((size === "20" ? b.r20 : b.r40) * 100); });
+  out.amount = c / 100;
+  var up = tb.bands.filter(function(b) { return b.from > day && (size === "20" ? b.r20 : b.r40) !== out.rate; })[0];
+  if (up) { var on = new Date(from.getTime()); on.setDate(on.getDate() + up.from - 1); out.next = { day: up.from, rate: size === "20" ? up.r20 : up.r40, on: fmt_(on, "MMM d") }; }
+  return out;
+}
 /* ------------------------------------------------------------------ */
 /* Storage and demurrage warnings. A loaded container of the Incoming  */
 /* sheet that is still at its port (no Out day yet): the office is     */
@@ -17174,7 +17391,7 @@ function incomingRead_(book, plain, opt) {
     var m = up_(raw).match(/^([A-Z]{4})\s*-?\s*(\d{6,7})(?![0-9])/);
     if (!m) { if (/^(LODGED|PART OF)\b/.test(up_(raw))) quiet++; else skipped.push({ row: rn, why: "not a container number" }); continue; }
     var no = m[1] + m[2];
-    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), yard: cell(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
+    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), yard: cell(i, col.yard), portDay: day(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
       remarks: txt_(up_(cell(i, col.remarks)), 60), port: portOf_(INCOMING_PORTS[pt] || pt), portText: txt_(pt, 40), broker: txt_(up_(cell(i, col.broker)), 60),
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
@@ -17353,7 +17570,12 @@ function incomingSync_(who, force) {
       data.rows.forEach(function(g) {
         if (g.off) return;                                                // it has its Out date: it left the port. Or its row is hidden in the sheet.
         var s = open[g.containerNo];
-        if (s && s.state !== "AVAILABLE") { out.busy++; return; }          // with a tractor: left as it is
+        var gPort = g.portDay instanceof Date ? g.portDay : "";      // update 110: no Out date yet, so its YARD DATE is the one of the port
+        if (s && s.state !== "AVAILABLE") {          // with a tractor: left as it is
+          out.busy++;
+          if (gPort && !s.portAt && !(s.outAt instanceof Date) && !(s.yardAt instanceof Date)) { shipSet_(sh, s.row, { "PORT DATE": gPort }); chg++; }
+          return;
+        }
         if (s && s.kind === "EMPTY") { out.skipped.push({ row: g.row, why: "on the yard report as an empty at the Tala yard" }); return; }
         if (!s && past[key(g.containerNo, g.bl)]) { out.moved++; return; }      // the portal already brought it in; the sheet has no Out date for it yet
         waiting[g.containerNo] = true; out.waiting++; out.where[g.containerNo] = g.row;
@@ -17367,7 +17589,7 @@ function incomingSync_(who, force) {
           set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) set("CLIENT", s.client, gClient);      // update 109
           set("CONSIGNEE", s.consignee, g.consignee);
           if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
-          set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over);
+          set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over); set("PORT DATE", s.portAt, gPort);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
           if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
           if (s.status !== "AVAILABLE") { f["STATUS"] = "AVAILABLE"; f["PLATE"] = f["DRIVER"] = f["DISPATCH ID"] = f["ASSIGNED AT"] = f["ASSIGNED BY"] = f["TRIP"] = f["OUT AT"] = f["YARD AT"] = ""; }
@@ -17383,6 +17605,7 @@ function incomingSync_(who, force) {
         row[SHC["CONSIGNEE"]] = g.consignee; row[SHC["CLIENT"]] = gClient;      // update 90: the OCL sheet's consignee; update 109: the client of the code
         if (g.booking) { row[SHC["BOOKING AT"]] = g.booking; row[SHC["BOOKING BY"]] = "Incoming sheet"; }
         row[SHC["GATE PASS"]] = g.gatepass || "";      // update 92
+        row[SHC["PORT DATE"]] = gPort;      // update 110
         if (PREADVISE_ON && g.preadvise) { row[SHC["PRE-ADVISE"]] = g.preadvise; row[SHC["PRE-ADVISE BY"]] = "Incoming sheet"; }      // update 100
         fresh.push(row);
       });
@@ -17491,6 +17714,7 @@ function incomingNote_(s) {
 }
 // The button "Read the sheet now" of the Booking screen
 function boardIncomingSync(token) {
+  editNeed_(token, "boardIncomingSync");      // update 111
   var who = needOffice_(token, "dispatch");
   if (!incomingOn_()) throw new Error("The Incoming sheet is switched off (INCOMING_ON and INCOMING_SHEET_ID in Code.gs).");
   var st = incomingSync_(who, true);
@@ -17562,7 +17786,8 @@ function boardShipmentsRo_(token) {
   var m = master_(), dmap = shipDispatches_(), waiting = {}, now = Date.now(), dlist = Object.keys(dmap).map(function(k) { return dmap[k]; });
   Object.keys(dmap).forEach(function(id) { var d = dmap[id]; if (d.status === "ASSIGNED") { var k = normPlate_(d.plate); if (k) waiting[k] = (waiting[k] || 0) + 1; } });
   var avail = [], assigned = [], done = [], due = [], counts = { EMPTY: 0, LOADED: 0, ASSIGNED: 0, RUNNING: 0, DONE: 0, INCOMING: 0, BROKER: 0, BUDGETED: 0, NOBUDGET: 0, NORATE: 0 }, last = null, outHit = 0;
-  var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_();
+  var ms = function(v) { return v instanceof Date ? v.getTime() : 0; }, where = (inc && inc.where) || {}, eirOn = eirOn_(),
+    pfee = portFeeTable_(), feeSum = { n: 0, paying: 0, est: 0, total: 0 };      // update 110
   shipRows_().forEach(function(s) {
     if (!atPort_(s) && (!last || ms(s.addedAt) >= ms(last.addedAt))) last = s;
     var state = shipState_(s, dmap);
@@ -17576,6 +17801,7 @@ function boardShipmentsRo_(token) {
       preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
+    if (state !== "DONE" && atPort_(s) && !(s.outAt instanceof Date)) { base.portFee = portFee_(s, pfee); if (base.portFee && base.portFee.day !== null) { feeSum.n++; feeSum.total += base.portFee.amount; if (base.portFee.amount > 0) feeSum.paying++; if (base.portFee.est) feeSum.est++; } }      // update 110
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
     if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Booking comes first; the form opens with its day and time
@@ -17626,6 +17852,7 @@ function boardShipmentsRo_(token) {
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
+    portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),
     outgoing: (function() { var o = outInfo_(); if (o) { o.hit = outHit; o.empties = counts.EMPTY; } return o; })() };
@@ -17633,6 +17860,7 @@ function boardShipmentsRo_(token) {
 // The rows read from the yard's report (the board reads the Excel file). kinds: the sheets the file had (EMPTY, LOADED), so that an upload
 // with an empty sheet still says "none of that kind is available now". sync: take off the unassigned rows that are no longer in the file.
 function boardShipmentsUpload(token, p) {
+  editNeed_(token, "boardShipmentsUpload");      // update 111
   var who = needOffice_(token, "dispatch");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   p = p || {};
@@ -17707,6 +17935,7 @@ function boardShipmentsUpload(token, p) {
 // opts.pair (on unless false): two 20-foot empties for the same place on the same tractor go as one 2 × 20 trip.
 // opts.double (on unless false): an empty going out and a loaded coming in on the same tractor go as one double transaction.
 function boardShipmentsAssign(token, picks, opts) {
+  editNeed_(token, "boardShipmentsAssign");      // update 111
   var who = needOffice_(token, "dispatch");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   picks = (Array.isArray(picks) ? picks : []).filter(function(x) { return x && clean_(x.id) && clean_(x.plate); });
@@ -17804,6 +18033,7 @@ function shipDepot_(name, who) {
 }
 // Take a shipment back from a driver who has not started it. Its dispatch is cancelled; a 2 × 20 frees both containers.
 function boardShipmentUnassign(token, id) {
+  editNeed_(token, "boardShipmentUnassign");      // update 111
   var who = needOffice_(token, "dispatch"), s = shipRows_().filter(function(x) { return x.id === clean_(id); })[0];
   if (!s) throw new Error("Shipment not found.");
   if (s.status !== "ASSIGNED") throw new Error("This shipment is not with a tractor.");
@@ -17817,6 +18047,7 @@ function boardShipmentUnassign(token, id) {
 }
 // Take shipments that are still available off the list. ids: a list, or "ALL" with a kind ("EMPTY", "LOADED" or "" for both).
 function boardShipmentsRemove(token, ids, kind) {
+  editNeed_(token, "boardShipmentsRemove");      // update 111
   var who = needOffice_(token, "dispatch"), all = ids === "ALL", want = {}, fromSheet = 0;
   if (!all) (Array.isArray(ids) ? ids : [ids]).forEach(function(x) { want[clean_(x)] = true; });
   kind = up_(kind);
@@ -17840,7 +18071,8 @@ function boardShipmentsRemove(token, ids, kind) {
 /* ---- the Truck assignment screen of the board ---- */
 function boardTruckWork(token) {
   screenNeed_(token, "chassis");      // update 73: the screens an Admin chose (MANU 2026-12-20: the depots are on Truck assignment, the former Chassis screen)
-  needOffice_(token, "dispatch");
+  var wc = officeCtx_(token);
+  if (!canEdit_(wc, "boardDepotSave", "dispatch")) needOffice_(token, "dispatch");
   var ss = db_(), m = master_(), rows = {}, list = [], seen = {}, counts = {};
   workRows_().forEach(function(r) { rows[r.key] = r; });
   var push = function(plate, key, status) {
@@ -17864,7 +18096,7 @@ function boardTruckWork(token) {
     sheetCys: cys.length, sheetTab: pl ? pl.tab : "", sheetUrl: pl ? moveSheetUrl_(pl.gid) : "" };
 }
 function boardTruckWorkSet(token, plate, work) {
-  var who = needOffice_(token, "dispatch");
+  var who = needEdit_(token, "boardTruckWorkSet", "dispatch").name;
   plate = txt_(up_(plate), 20); work = up_(work);
   var k = normPlate_(plate);
   if (!k) throw new Error("Choose the tractor.");
@@ -17889,7 +18121,7 @@ function boardTruckWorkSet(token, plate, work) {
 }
 // d = { name, notes }: a new depot, or new notes for one already listed
 function boardDepotSave(token, d) {
-  var who = needOffice_(token, "dispatch");
+  var who = needEdit_(token, "boardDepotSave", "dispatch").name;
   d = d || {};
   var name = txt_(up_(d.name), 80), notes = txt_(d.notes, 160);
   if (normKey_(name).length < 2) throw new Error("Type the name of the depot.");
@@ -17907,7 +18139,7 @@ function boardDepotSave(token, d) {
   return res;
 }
 function boardDepotRemove(token, row, name) {
-  var who = needOffice_(token, "dispatch"), want = up_(name);
+  var who = needEdit_(token, "boardDepotRemove", "dispatch").name, want = up_(name);
   withLock_(function() {
     var sh = tab_(DEPOT_SHEET), hit = null;
     depotRows_().forEach(function(r) { if (r.row === Number(row) && r.name === want) hit = r; });
@@ -18639,6 +18871,7 @@ function moveSetsOnly_(d) {
 }
 // p = { row, sig, broker, source, dest, size, salary, expenses, budget, rate, wait }: a new row of the sheet, or (row and sig given) a changed one
 function boardMoveSave(token, p) {
+  editNeed_(token, "boardMoveSave");      // update 111
   var who = needBilling_(token);
   if (!moveSheetOn_()) throw new Error("The Movements sheet is not in use (MOVEMENT_SHEET_ID is empty or OFF).");
   p = p || {};
@@ -18688,6 +18921,7 @@ function boardMovesRead(token) {
   return boardRates(token);
 }
 function boardMoveRemove(token, row, sig) {
+  editNeed_(token, "boardMoveRemove");      // update 111
   var who = needBilling_(token);
   if (!moveSheetOn_()) throw new Error("The Movements sheet is not in use (MOVEMENT_SHEET_ID is empty or OFF).");
   var cur = withLock_(function() {
@@ -18985,6 +19219,7 @@ function boardBillingRo_(token) {
 }
 // items = [{ id (trip id), client, rate, waiting, other, otherNote }] → the moves become READY for a statement
 function boardBillingReady(token, items) {
+  editNeed_(token, "boardBillingReady");      // update 111
   var who = needBilling_(token);
   items = (items || []).slice(0, 300);
   if (!items.length) throw new Error("Tick the moves first.");
@@ -19016,6 +19251,7 @@ function boardBillingReady(token, items) {
 }
 // Moves that are never billed (a repositioning, a move for the company itself). They leave the unbilled list.
 function boardBillingSkip(token, ids, note) {
+  editNeed_(token, "boardBillingSkip");      // update 111
   var who = needBilling_(token), why = clean_(note);
   ids = (ids || []).slice(0, 300);
   if (!ids.length) throw new Error("Tick the moves first.");
@@ -19038,6 +19274,7 @@ function boardBillingSkip(token, ids, note) {
 }
 // Takes a READY or NO BILL row back: the move is unbilled again
 function boardBillingUndo(token, id) {
+  editNeed_(token, "boardBillingUndo");      // update 111
   var who = needBilling_(token);
   return withLock_(function() {
     var b = billIndex_(billRows_()).live[clean_(id)];
@@ -19085,6 +19322,7 @@ function statementPdf_(x, who) {
 }
 // Puts every READY move of one client (or only the ticked ones) on a new statement of account, and makes its PDF
 function boardBillNow(token, client, ids) {
+  editNeed_(token, "boardBillNow");      // update 111
   var who = needBilling_(token), ck = clientKey_(client), want = null;
   if (!ck) throw new Error("Choose the client.");
   if (ids && ids.length) { want = {}; ids.forEach(function(x) { want[clean_(x)] = true; }); }
@@ -19119,6 +19357,7 @@ function boardStatementPdf(token, no) {
 }
 // p = { date ("yyyy-MM-dd", empty = today), ref }. The whole statement is paid; part payments are not kept here.
 function boardStatementPaid(token, no, p) {
+  editNeed_(token, "boardStatementPaid");      // update 111
   var who = needBilling_(token);
   p = p || {};
   var now = new Date(), date = moneyDay_(p.date, now), ref = refClean_(p.ref);
@@ -19127,6 +19366,7 @@ function boardStatementPaid(token, no, p) {
   return { ok: true, message: "Statement " + x.no + " is marked as paid: " + pesoText_(x.total) + "." };
 }
 function boardStatementUnpaid(token, no) {
+  editNeed_(token, "boardStatementUnpaid");      // update 111
   var who = needBilling_(token);
   var x = withLock_(function() {
     var d = statementData_(no), rows = billRows_().filter(function(b) { return b.soa === d.no && b.status === "PAID"; }), sh = tab_(BILL_SHEET);
@@ -19139,6 +19379,7 @@ function boardStatementUnpaid(token, no) {
 }
 // A statement made by mistake: its moves go back to the unbilled list, with what was typed for them
 function boardStatementVoid(token, no, note) {
+  editNeed_(token, "boardStatementVoid");      // update 111
   var who = needBilling_(token), why = clean_(note);
   if (why.length < 3) throw new Error("Say why this statement is wrong.");
   var x = withLock_(function() {
@@ -19199,6 +19440,7 @@ function salaryGrid_(ss, sal) {
 // Saves one line of the salary matrix. p = { key: "work|type" as the Rates screen got it, a20, a40, a45, any }: an amount, "" to clear it,
 // left out to keep it. The first amount ever saved makes the SALARY MATRIX tab (ROUTE | 20 | 40 | 45). Rows are never deleted.
 function boardSalarySave(token, p) {
+  editNeed_(token, "boardSalarySave");      // update 111
   var who = needBilling_(token);
   p = p || {};
   var key = clean_(p.key), bar = key.indexOf("|"), work = bar < 0 ? "" : key.slice(0, bar), type = bar < 0 ? key : key.slice(bar + 1), want = {}, said = [];
@@ -19286,6 +19528,7 @@ function hustlingMoves_() {
 }
 // Adds the ones that are not in the list yet. Rows that are there are never changed.
 function boardHustlingMovesAdd(token) {
+  editNeed_(token, "boardHustlingMovesAdd");      // update 111
   var who = needBilling_(token);
   var added = withLock_(function() {
     var sh = ownSheet_(RATE_SHEET, RATE_HEADERS, "#1e40af"), todo = hustlingMoves_().filter(function(m) { return !m.have; });
@@ -19298,6 +19541,7 @@ function boardHustlingMovesAdd(token) {
 }
 // c = { was (the name before the change, empty for a new client), name, aka, address, tin, terms, contact, fee (false = no management fee), notes }
 function boardClientSave(token, c) {
+  editNeed_(token, "boardClientSave");      // update 111
   var who = needBilling_(token);
   c = c || {};
   var name = txt_(up_(c.name), 80), key = clientKey_(name), was = clientKey_(c.was), terms = clean_(c.terms) === "" ? "" : Math.floor(Number(num_(c.terms)));
@@ -19334,6 +19578,7 @@ function boardClientSave(token, c) {
 // One movement. r = { row + sig (to change a row; without them a new row), client, source, dest, size ("2X20FT" = two 20-footers in one trip; else one
 // container, 20ft or 40ft), r20, r40, r45, two, wait, salary, budget, notes }. Of a 2×20 movement r20 is what the trip is billed; r40, r45, two and wait are not kept.
 function boardRateSave(token, r) {
+  editNeed_(token, "boardRateSave");      // update 111
   var who = needBilling_(token);
   r = r || {};
   var n = function(v) { var x = num_(v); if (x === "") return ""; x = r2_(x); if (x < 0 || x > BILLING_MAX_AMOUNT) throw new Error("Check the amounts: " + v + " is not an amount."); return x; };
@@ -19410,6 +19655,7 @@ function boardRateSave(token, r) {
   return res;
 }
 function boardRateRemove(token, row, sig) {
+  editNeed_(token, "boardRateRemove");      // update 111
   var who = needBilling_(token);
   var cur = withLock_(function() {
     var x = tabRates_().filter(function(q) { return q.row === Number(row) && rateSig_(q.client, q.type, q.source, q.dest, q.two20, q.work, comboOf_(q)) === clean_(sig); })[0];
@@ -19422,6 +19668,7 @@ function boardRateRemove(token, row, sig) {
 }
 // p = { fee, feeStart, free, payNote, leg2 }: only what is given is changed
 function boardRatesSet(token, p) {
+  editNeed_(token, "boardRatesSet");      // update 111
   var who = needBilling_(token), done = [];
   p = p || {};
   if (p.fee !== undefined && clean_(p.fee) !== "") {
@@ -19541,6 +19788,7 @@ function boardMgmtFeeRo_(token, from, to) {
 }
 // p = { date, amount, period (what it pays for, in words), method, ref, notes, sameRef }
 function boardMgmtPay(token, p) {
+  editNeed_(token, "boardMgmtPay");      // update 111
   var who = needMgmt_(token);
   p = p || {};
   var now = new Date(), amt = moneyAmount_(p.amount), date = moneyDay_(p.date, now), method = up_(p.method), ref = refClean_(p.ref);
@@ -19560,6 +19808,7 @@ function boardMgmtPay(token, p) {
     (res.disb ? " It is also in Disbursements." : method === "DEDUCTION" ? " A deduction takes no cash, so nothing was added to Disbursements." : "") };
 }
 function boardMgmtVoid(token, id, note) {
+  editNeed_(token, "boardMgmtVoid");      // update 111
   var who = needMgmt_(token), why = clean_(note);
   if (why.length < 3) throw new Error("Say why this payment is wrong.");
   return withLock_(function() {
@@ -19799,7 +20048,7 @@ function reportWrongContainer(token, p) {
 }
 // The board: the flags that wait for the office, the budgets that wait for their driver, and the answers of the last day
 function flagsBoard_(ctx) {
-  var can = function(x) { return ctx.perms.indexOf(x) > -1; }, day = Date.now() - 86400000;
+  var can = function(x) { return (ctx.edits || ctx.perms).indexOf(x) > -1; }, day = Date.now() - 86400000;
   var mayB = flagOn_("BUDGET") && (can("dispatch") || can("money")), mayC = flagOn_("CONTAINER") && can("dispatch");
   if (!mayB && !mayC) return null;
   var list = flagRows_().filter(function(f) { return (f.kind === "BUDGET" ? mayB : f.kind === "CONTAINER" ? mayC : false) && (flagLive_(f) || f.byMs > day || f.closedMs > day); }).reverse();
@@ -19810,7 +20059,8 @@ function flagsBoard_(ctx) {
 // The board: "Budget sent". p = { amount, method: CASH | GCASH, ref, note, record: write it into Disbursements as a new trip budget (money accounts),
 //   reverse: void the earlier trip budget entries of this trip that the driver did not receive (money accounts) }
 function boardBudgetSent(token, id, p) {
-  var ctx = officeCtx_(token), who = ctx.name, money = ctx.perms.indexOf("money") > -1 && DISB_ON;
+  editNeed_(token, "boardBudgetSent");      // update 111
+  var ctx = officeCtx_(token), who = ctx.name, money = (ctx.edits || ctx.perms).indexOf("money") > -1 && DISB_ON;
   if (!(ctx.perms.indexOf("dispatch") > -1 || money)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
   if (!flagOn_("BUDGET")) throw new Error("The budget follow-up is off (BUDGET_NOT_RECEIVED in Code.gs).");
   p = p || {};
@@ -19850,6 +20100,7 @@ function boardBudgetSent(token, id, p) {
 }
 // The board: the answer to a wrong container. how: SWAP | USE | OK
 function boardContainerAnswer(token, id, how, note) {
+  editNeed_(token, "boardContainerAnswer");      // update 111
   var who = needOffice_(token, "dispatch");
   if (!flagOn_("CONTAINER")) throw new Error("The wrong container report is off (WRONG_CONTAINER in Code.gs).");
   how = up_(how);
@@ -19988,7 +20239,7 @@ function mlLogins_() {
   if (on) { mlLoginMemo_ = out; try { var t = JSON.stringify({ g: stamp, l: out }); if (t.length < 90000) cache.put(key, t, 300); } catch (e) {} }
   return out;
 }
-function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1, imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
+function mlistCan_(c) { return { see: c.perms.indexOf("masters") > -1 || c.perms.indexOf("dispatch") > -1, edit: c.perms.indexOf("masters") > -1 && !editBlock_(c, "boardMasterlistSave"), imp: !MLIST_EDIT_ON_BOARD && c.perms.indexOf("check") > -1 }; }
 // The warning on an "ML - " tab of DATABASE 2C when somebody types in it in the spreadsheet (once per tab; a warning, so the portal can still write)
 function mlistWarnTab_(sh) {
   if (!MLIST_EDIT_ON_BOARD || !sh || !sh.protect) return false;
@@ -20108,6 +20359,7 @@ function boardMasterlist(token, k, o) {
     message = "Imported from the Google Sheet: " + r.done.length + " tabs.";
   }
   try { mlistWarnAll_(); } catch (e) {}
+  if (c.ml.edit) { try { mlPortReady_(); } catch (e) { jobProblem_("mlPortReady_", e); } }      // update 110: the tab Port Storage
   if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrReady_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
   if (o.rest) {
     var rest = {}, m = mlistMeta_(), bk = mlCvOn_() ? mlBrokerK_() : "";
@@ -20125,6 +20377,7 @@ function mlistVal_(v) {
 function mlistA1_(r, c) { var s = ""; for (var n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s + r; }
 // Saves the changed cells. p = { k, edits: [{ r, c, v, old }] }: old = what the cell showed when it was opened; a cell that shows something else now is not written
 function boardMasterlistSave(token, p) {
+  editNeed_(token, "boardMasterlistSave");      // update 111
   var c = mlistCtx_(token, "edit");
   p = p || {};
   var k = clean_(p.k), edits = Array.isArray(p.edits) ? p.edits : [];
@@ -20162,6 +20415,7 @@ function boardMasterlistSave(token, p) {
 function mlistSig_(row) { return row.map(function(x) { return clean_(x); }).join("\u0001"); }
 // Rows: p = { k, op: "insert", after: r } (an empty row under row r) or { k, op: "delete", rows: [{ r, sig }] } (sig = mlistSig_ of what was shown)
 function boardMasterlistRows(token, p) {
+  editNeed_(token, "boardMasterlistRows");      // update 111
   var c = mlistCtx_(token, "edit");
   p = p || {};
   var k = clean_(p.k), op = clean_(p.op), msg = "";
@@ -20194,6 +20448,7 @@ function boardMasterlistRows(token, p) {
 }
 // Import again (an Admin): the tab k is copied from the Google Sheet over the system's copy; tabs that are new in the sheet are added
 function boardMasterlistImport(token, k) {
+  editNeed_(token, "boardMasterlistImport");      // update 111
   mlistCtx_(token);
   if (MLIST_EDIT_ON_BOARD) throw new Error("The Masterlist is edited on the board now; it is not imported from the Google Sheet any more.");
   var c = mlistCtx_(token, "import"), m = mlistMeta_(), t = m.tabs.filter(function(x) { return x.k === clean_(k); })[0];
@@ -20443,6 +20698,7 @@ function mlClientView_(c) {
 }
 // The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
 function boardMlAddrSave(token, a) {
+  editNeed_(token, "boardMlAddrSave");      // update 111
   var c = mlistCtx_(token, "edit");
   if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
   a = a || {};
@@ -20471,6 +20727,7 @@ function boardMlAddrSave(token, a) {
   var d = mlistData_(c, mlCvClientK_(), msg); d.savedAddr = id; return d;
 }
 function boardMlAddrRemove(token, id) {
+  editNeed_(token, "boardMlAddrRemove");      // update 111
   var c = mlistCtx_(token, "edit"); id = clean_(id);
   if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
   var msg = withLock_(function() {
