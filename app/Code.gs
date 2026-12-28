@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 123;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 124;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 124, date: "Dec 28, 2026",
+    o: ["Masterlist: new tab Travel Times. For TCSI, each port and each CY: the minutes from TCSI, the minutes on to the port, and the waiting time. Each client address has the minutes from the port, the waiting time and the minutes to TCSI. They are filled in as estimates: correct them where you know better.",
+        "Fleet: every container of a row shows its ETA under Drop-off, worked out from those times and the last status of the driver.",
+        "Fleet, Import: the line says when the truck can be at the port. Containers booked before that time are greyed; Show all imports opens them again."],
+    d: [] },
   { v: 123, date: "Dec 28, 2026",
     o: ["Once a container is delivered, the portal decides where its empty goes. With a pre-advise: straight to that port or CY. With none: back to TCSI, and the planner approves the drop on Fleet. The driver is told by chat.",
         "The Status on Fleet says what was decided, how many empties at TCSI can go out, and how many slots are free (the number of slots is typed on Container yard).",
@@ -1080,6 +1085,13 @@ var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "em
 var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
 var FLEET_WORK = true;                     // update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"; "assign containers for return, assign import delivery containers, both drop down under container column"): planned on the rows of Fleet. false = in the menu, as before
 var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pre-advice, then it automatically should be returned to where it should be returned. If it has no pre-advice, then grounding to TCSI should have an approval. The driver should be informed to go back to TCSI"): false = the planner says it each time
+var TRAVEL_ON = true;                      // update 124 (MANU: "how long is the travel from TCSI to the port, TCSI to the designated container yards … the waiting time on each container yard", "add this also to all the addresses", "on the fleet, add the ETA"): false = no travel times, no ETA
+var TRAVEL_TRUCK_FACTOR = 1.5;             // Google Maps gives the driving time of a car; a trailer truck takes about this much longer
+var TRAVEL_FILL_SECS = 50;                 // the timer fills empty travel times for this long each run, at most (Google Maps is asked one place at a time)
+var TRAVEL_FILL_ASKS = 80;                 // … and asks Google Maps this many route questions each run, at most (Google answers 1,000 a day for the whole portal)
+var TRAVEL_MAX_MIN = 480;                  // an answer of Google Maps longer than this is not believed (a name it took for another place): the estimate is written
+var BOOKING_GRACE_MIN = 60;                // Fleet, Import: a container booked up to this long before the truck can be at the port is still offered
+var TRAVEL_DEF = { tcsiPort: 90, tcsiWait: 60, portWait: 180, cyWait: 240, whWait: 120, whPort: 120, perKm: 3 };      // minutes used while a cell is empty; perKm: a trailer at 20 km/h
 var ADDR_TYPED = false;                    // update 123 (MANU: "remove option to add another address. Because the address should be pre-filled before the container is picked up"): true = "Another address…" can be typed again when the trip of a container is chosen
 var FLEET_LEAN = true;                     // update 123 (MANU: "Pick up is where the container is picked up. The source. And then drop off is where it is delivered", "the drop off should show the address", "remove the GPS column. And the last update column", "make this on the way pick up to dropped vertically collapsible"): false = the Fleet table of update 122
 var PLANNER_ONLY = true;                   // update 122 (MANU: "only planner can change the container"): the containers of a tractor are assigned and cancelled only by an account with Planner on Edit (Users), or an Admin. false = every account with the dispatch right
@@ -11667,6 +11679,7 @@ function portalTick(e) {
   try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
   try { var pm = padvMailRun_("TIMER"); if (pm) c += " " + pm; } catch (e) { c += " Pre-advice emails failed: " + e.message; jobProblem_("padvMailRun_", e); }      // update 103
   try { var br = backRun_(); if (br) c += " " + br + " empty return(s) decided."; } catch (e) { jobProblem_("backRun_", e); }      // update 123
+  try { var tf = travelFill_(TRAVEL_FILL_SECS); if (tf) c += " " + tf + " travel time(s) filled."; } catch (e) { jobProblem_("travelFill_", e); }      // update 124
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
   return a + " " + b + " " + c + " " + d + (n ? " " + n : "");
@@ -12276,6 +12289,7 @@ function boardDataRo_(token) {
       trip: active ? (ft.trip[pk] || null) : null, pending: pend ? pend.n : 0, pendingLast: pend ? pend.last : "", work: workOf_(plate),
       budget: active && ft.trip[pk] ? fleetBudget_(clean_(v[1]), ft.trip[pk].tripId, budCtx) : null, waitBud: active ? null : fleetWaitBud_(clean_(v[1]), budCtx),
       steps: ft.steps[pk] && (active || now - ft.steps[pk].lastMs < FLEET_TIMES_HOURS * 3600000) ? ft.steps[pk] : null,
+      endAt: TRAVEL_ON && whMap && !active && status === S.DROPPED && ft.trip[pk] ? tripEnd_(ft.trip[pk]) : "",      // update 124: where the truck stands after its last trip
       bareDone: !active && status === S.DROPPED && !!(ft.trip[pk] && ft.trip[pk].bare) });       // a run of the version before, arrived at the port with no container
   });
   for (var k in m.assign) if (!seen[k]) live.push({ plate: m.assign[k].plate, driver: up_(m.assign[k].driver), photo: faceOf[normKey_(m.assign[k].driver)] || "", status: "", cargo: "BARE", containerNo: "",
@@ -12332,6 +12346,8 @@ function boardDataRo_(token) {
   if (plan) delete plan.byId;
   if (plan && whMap) plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { q.dropTo = shown(q.drop); if (q.pick) q.pick.dropTo = shown(q.pick.drop); }); });
   if (plan && AUTO_BACK && PLAN_MOUNTED && CY_PICK && SHIPMENTS_ON && can("dispatch")) { try { plan.tcsi = Object.assign(tcsiRoom_(shipAll), { outs: cyOuts_(m, dAll, shipOffer).list.length }); } catch (e) {} }      // update 123
+  var travel = null;
+  if (TRAVEL_ON && whMap && plan) { try { travel = travelBoard_(live, plan, drivers, m, shipOffer.list); } catch (e) { travel = null; } }      // update 124
   lap("dispatch");
   var myDepts = chatDeptsOf_(ctx), chats = boardThreads_(ctx, knownName, now);
   // The last rows only: the portal writes its rows at the end, and the tab holds every move the yard ever reported.
@@ -12347,7 +12363,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -12467,6 +12483,244 @@ function backRun_(plate) {
   });
   return n;
 }
+/* ---- Update 124 (MANU, December 28: "how long is the travel from TCSI to the port, TCSI to the designated container yards … and also the waiting
+   time on each container yard before it is unloaded, so that we can compute how long is the turnaround until the truck goes back to the port", "if the
+   return is the port, then there's no travel time", "add this also to all the addresses … the travel time from the port to their warehouses, and the
+   waiting time", "Can you pre-fill that?", "on the fleet, add the ETA"): travel and waiting times in the Masterlist, the ETA of each leg on Fleet ----
+   Masterlist tab Travel Times: one row for TCSI (its waiting time), one for each port and each CY: TCSI TO PLACE MIN, PLACE TO PORT MIN (a port: 0),
+   WAITING MIN (before the empty is unloaded there). ML - Client Addresses: PORT TO WH MIN, WAITING MIN, WH TO TCSI MIN. A cell that is empty counts
+   with an estimate (TRAVEL_DEF, or the km at TRAVEL_DEF.perKm minutes per km). The timer fills empty cells from Google Maps (travelFill_). */
+var MLTRAVEL_NAME = "Travel Times", MLTRAVEL_K = "travel-times";
+var MLTRAVEL_HEADERS = ["PLACE", "TYPE", "CITY", "TCSI TO PLACE MIN", "PLACE TO PORT MIN", "WAITING MIN", "KM FROM PORT", "NOTE"];
+var TRAVEL_NOTE = "Estimate: type the real minutes";
+var travelMemo_ = null, travelWhMemo_ = null;
+function mlTravelName_() { return (MLIST_PREFIX + MLTRAVEL_NAME).slice(0, 99); }
+function travelKm_(km) { return Math.max(15, Math.round(Number(km) * TRAVEL_DEF.perKm / 5) * 5); }
+// The rows the tab starts with: TCSI, the ports and the CYs of the Movements sheet (with their km from the port), then the return depots it does not name
+function travelSeed_() {
+  var D = TRAVEL_DEF, rows = [["TCSI", "YARD", "", "", "", D.tcsiWait, "", "Waiting = the time at TCSI to drop an empty and load the next one. " + TRAVEL_NOTE]], seen = {}, pl = null;
+  try { pl = (moveMemo_ || moveSheetData_()).places; } catch (e) {}
+  var add = function(name, type, city, km) {
+    name = clean_(name); var k = type === "PORT" ? "P:" + up_(portOf_(name) || name) : "C:" + clientKey_(name);
+    if (!name || seen[k] || isTala_(name)) return; seen[k] = true;
+    var has = km !== "" && km != null && isFinite(Number(km));
+    rows.push([name, type, clean_(city), "", type === "PORT" ? 0 : "", type === "PORT" ? D.portWait : D.cyWait, has ? Number(km) : "", TRAVEL_NOTE]);
+  };
+  ((pl && pl.rows) || []).forEach(function(x) { add(x.name, x.kind === "PORT" ? "PORT" : "CY", x.city, x.km); });
+  incomingPorts_().forEach(function(p) { add(p, "PORT", "Manila", ""); });
+  try { (master_().returnDepots || []).forEach(function(d) { if (!portOf_(d)) add(d, "CY", "", ""); }); } catch (e) {}
+  return rows;
+}
+// The tab is made the first time (by the timer, or when someone who may edit opens the Masterlist) → true when it was made now
+function mlTravelReady_() {
+  if (!TRAVEL_ON || !MLIST_ON) return false;
+  var has = function(m) { return m.tabs.some(function(t) { return t.k === MLTRAVEL_K; }); }, m = mlistMeta_(), made = false;
+  if (!m.tabs.length || has(m)) return false;
+  withLock_(function() {
+    var now = mlistMeta_(); if (has(now)) return;
+    var ss = db_(), name = mlTravelName_(), sh = ss.getSheetByName(name);
+    if (!sh) {
+      var rows = travelSeed_();
+      sh = ss.insertSheet(name);
+      sh.getRange(1, 1, 1, MLTRAVEL_HEADERS.length).setValues([MLTRAVEL_HEADERS]);
+      sh.getRange(2, 1, rows.length, MLTRAVEL_HEADERS.length).setValues(rows);
+      sh.setFrozenRows(1);
+      mlistWarnTab_(sh);
+      made = true;
+    }
+    now.tabs.push({ k: MLTRAVEL_K, name: MLTRAVEL_NAME, sheet: name, src: "", own: true });
+    mlistMetaSave_(now);
+  });
+  return made;
+}
+// The tab as the portal counts with it → { tcsi: { w }, port: { NAME: { k: "P", a, b, w } }, cy: { key: { k: "C", a, b, w } }, any }
+// a = minutes TCSI ↔ the place, b = minutes the place ↔ the port, w = minutes of waiting there
+function travelTab_() {
+  if (travelMemo_) return travelMemo_;
+  var D = TRAVEL_DEF, out = { tcsi: { w: D.tcsiWait }, port: {}, cy: {}, any: false }, rows = [];
+  var n = function(v) { var t = clean_(v).replace(/[,\s]/g, ""); return /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : null; };
+  try { rows = mlRead_(MLTRAVEL_NAME); } catch (e) {}
+  rows.forEach(function(o) {
+    var name = clean_(o["PLACE"]), type = up_(o["TYPE"]), a = n(o["TCSI TO PLACE MIN"]), b = n(o["PLACE TO PORT MIN"]), w = n(o["WAITING MIN"]), km = n(o["KM FROM PORT"]);
+    if (!name) return;
+    out.any = true;
+    if (isTala_(name) || type === "YARD") { if (w != null) out.tcsi.w = w; return; }
+    var p = portOf_(name);
+    if (p || type === "PORT") out.port[up_(p || name)] = { k: "P", id: "P:" + up_(p || name), a: a != null ? a : D.tcsiPort, b: 0, w: w != null ? w : D.portWait };
+    else out.cy[clientKey_(name)] = { k: "C", id: "C:" + clientKey_(name), a: a != null ? a : D.tcsiPort, b: b != null ? b : km != null ? travelKm_(km) : 60, w: w != null ? w : D.cyWait };
+  });
+  return (travelMemo_ = out);
+}
+// The times of one client address (a row of ML - Client Addresses, or {}) → { k: "W", p: port ↔ warehouse, w: waiting, t: warehouse ↔ TCSI, est: some are estimates }
+function travelWhOf_(a) {
+  var D = TRAVEL_DEF, num = function(v) { return v === "" || v == null || !isFinite(Number(v)) ? null : Math.round(Number(v)); }, p = num(a.tPort), w = num(a.wait), t = num(a.tTcsi), est = false;
+  if (p == null) { est = true; p = num(a.pod) > 0 ? travelKm_(num(a.pod)) : D.whPort; }
+  if (t == null) { est = true; t = p + 30; }
+  if (w == null) { est = true; w = D.whWait; }
+  return { k: "W", p: p, w: w, t: t, est: est };
+}
+// "NAME, ADDRESS, CITY" of each client address (as a trip names it) → its times. The addresses of the Masterlist, and the warehouses of 2C Shipper
+// that are not there; one that was removed still answers for the trips that go there.
+function travelWh_() {
+  if (travelWhMemo_) return travelWhMemo_;
+  var out = {}, byId = {}, put = function(w, e) { [whTo_(w.name, w.address, w.city), whTo_(w.name, w.address)].forEach(function(x) { if (clean_(x) && !out[up_(x)]) out[up_(x)] = e; }); }, ml = [], wh = [];
+  try { ml = mlAddrRows_(); } catch (e) {}
+  try { wh = whRows_(); } catch (e) {}
+  ["ACTIVE", "REMOVED"].forEach(function(st) {
+    ml.forEach(function(a) { if (a.status !== st) return; var e = travelWhOf_(a); e.id = "W:" + a.id; if (!byId[a.id]) byId[a.id] = e; put(a, e); });
+    wh.forEach(function(w) { if (w.status !== st) return; var e = byId[w.id]; if (!e) { e = travelWhOf_({}); e.id = "W:" + w.id; } put(w, e); });
+  });
+  return (travelWhMemo_ = out);
+}
+// What a place is and its times → { k: "T" (TCSI) | "P" (port) | "C" (CY) | "W" (warehouse), … } or null for a place the portal does not know
+function travelPlace_(name) {
+  var t = clean_(name); if (!t) return null;
+  var T = travelTab_(), D = TRAVEL_DEF;
+  if (isTala_(t)) return { k: "T", id: "T", w: T.tcsi.w };
+  var p = portOf_(t);
+  if (p) return T.port[up_(p)] || { k: "P", id: "P:" + up_(p), a: D.tcsiPort, b: 0, w: D.portWait };
+  var c = T.cy[clientKey_(t)];
+  if (c) return c;
+  var w = travelWh_()[up_(t)];
+  if (w) return w;
+  return depotPlace_(t) ? { k: "C", id: "C:" + clientKey_(t), a: D.tcsiPort, b: 60, w: D.cyWait } : null;      // a CY the tab does not list yet
+}
+// The place where a trip ends: the return of the empty for a delivery, else the drop
+function tripEnd_(t) { var ty = TRIP_TYPES[t.tripType]; return ty && ty.drop === "WAREHOUSE" && clean_(t.emptyReturnTo) ? t.emptyReturnTo : t.drop; }
+function tzOffMin_() { var m = /^([+-])(\d\d):?(\d\d)$/.exec(fmt_(new Date(), "Z")); return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 480; }      // minutes ahead of UTC (Manila: 480)
+/* For the board: the times of every place the Fleet rows and the lists of the planner name →
+   { on, at: { NAME: times or 0 (a place with no travel time) }, tcsi, grace: minutes, off: minutes ahead of UTC, auto: the portal decides the empty return } */
+function travelBoard_(live, plan, drivers, m, ships) {
+  var at = {}, add = function(n) { var t = clean_(n), k = up_(t); if (!t || at[k] !== undefined) return; at[k] = travelPlace_(t) || 0; };
+  live.forEach(function(x) { add(x.drop); add(x.endAt); if (x.trip) { add(x.trip.pickup); add(x.trip.drop); add(x.trip.emptyReturnTo); } });
+  plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { add(q.pickup); add(q.drop); if (q.pick) { add(q.pick.pickup); add(q.pick.drop); } }); });
+  drivers.forEach(function(v) { if (v.mount) { add(v.mount.planned); add(v.mount.fixed === "?" ? "" : v.mount.fixed); add(v.mount.to); } });
+  (ships || []).forEach(function(q) { add(q.pickup); add(q.drop); });
+  PORTS.forEach(add); (m.returnDepots || []).forEach(add); add(TALA_YARD_NAME);
+  return { on: true, at: at, tcsi: travelPlace_(TALA_YARD_NAME), grace: BOOKING_GRACE_MIN, off: tzOffMin_(), auto: !!(AUTO_BACK && CY_PICK && PLAN_MOUNTED), est: !travelTab_().any };
+}
+// Where TCSI is, for Google Maps: the Script Property TCSI_ADDRESS, else the pin of the yard in DESTINATIONS, else the district
+function travelTcsiQ_() {
+  var a = clean_(prop_("TCSI_ADDRESS")); if (a) return a;
+  try { var ll = trackPlaceLL_(TALA_YARD_NAME, loadPlaces_()); if (ll) return ll.lat + "," + ll.lon; } catch (e) {}
+  return "Tala, Caloocan City, Metro Manila, Philippines";
+}
+// The waiting times of the trips already driven → { place key: minutes (the middle one) }. Warehouse: At Drop to Unloading End. Port or CY: the arrival to Container Dropped.
+function travelPastWaits_() {
+  var st = tab_(STATUS_SHEET), last = st ? tabLast_(st, STATUS_SHEET) : 0, by = {}, out = {};
+  if (last < 2) return out;
+  var start = Math.max(2, last - 3000), trips = {};
+  rowsOf_(st, STATUS_SHEET, start, last, Math.min(STATUS_HEADERS.length, tabCols_(st, STATUS_SHEET))).forEach(function(v, i) {
+    if (!(v[0] instanceof Date)) return;
+    var t = rowToTrip_(v, start + i); if (!t.tripId) return;
+    var o = trips[t.tripId] || (trips[t.tripId] = { drop: t.drop, back: t.emptyReturnTo, type: t.tripType, at: {} });
+    o.at[t.status] = v[0].getTime(); if (t.emptyReturnTo) o.back = t.emptyReturnTo;
+  });
+  var put = function(place, a, b) { var mn = (b - a) / 60000; if (!place || !(a > 0) || !(b > a) || mn < 5 || mn > 1440) return; var k = isTala_(place) ? "T" : portOf_(place) ? "P:" + up_(portOf_(place)) : up_(place); (by[k] = by[k] || []).push(Math.round(mn)); };
+  Object.keys(trips).forEach(function(id) {
+    var o = trips[id], wh = TRIP_TYPES[o.type] && TRIP_TYPES[o.type].drop === "WAREHOUSE";
+    if (wh) { put(o.drop, o.at[S.AT_DROP], o.at[S.UNLOAD_END]); put(o.back, o.at[S.AT_EMPTY], o.at[S.DROPPED]); }
+    else put(o.drop, o.at[S.AT_DROP], o.at[S.DROPPED]);
+  });
+  Object.keys(by).forEach(function(k) { var l = by[k].sort(function(a, b) { return a - b; }); out[k] = Math.max(5, Math.round(l[Math.floor((l.length - 1) / 2)] / 5) * 5); });
+  return out;
+}
+/* Empty cells are filled: the travel times by Google Maps (the driving time of a car × TRAVEL_TRUCK_FACTOR, in steps of 5 minutes), the waiting
+   times from the trips already driven, else from TRAVEL_DEF. A cell someone typed is never changed. A place Google finds no road to gets the
+   estimate, so it is asked once. Google answers 1,000 route questions a day for the whole portal, so one run asks TRAVEL_FILL_ASKS at most and stops
+   when Google refuses; the rest waits for the next run. Google is asked before the lock is taken (nobody waits for it); under the lock each cell is
+   written only when it is still empty. → how many cells were filled */
+function travelCells_() {      // the tab Travel Times as it is in the sheet now → { sh, c: { HEADING: index }, v } or null
+  var e = null; try { e = mlistEntry_(MLTRAVEL_K); } catch (x) { return null; }
+  var sh = e.sh, last = sh.getLastRow(); if (last < 2) return null;
+  var head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(up_), c = {};
+  MLTRAVEL_HEADERS.forEach(function(h) { c[h] = head.indexOf(h); });
+  if (c["PLACE"] < 0 || c["TCSI TO PLACE MIN"] < 0 || c["PLACE TO PORT MIN"] < 0 || c["WAITING MIN"] < 0) return null;      // someone renamed the headings: left alone
+  return { sh: sh, c: c, v: sh.getRange(2, 1, last - 1, head.length).getValues() };
+}
+function travelAddrCells_() {      // the three time columns of ML - Client Addresses as they are in the sheet now → { sh, at, ids, v } or null
+  var sh = db_().getSheetByName(mlAddrName_()), at = MLADDR_BASE.length + MLADDR_MONEY.length + 1;
+  if (!sh || sh.getLastRow() < 2 || sh.getMaxColumns() < MLADDR_HEADERS.length) return null;
+  var n = sh.getLastRow() - 1;
+  return { sh: sh, at: at, ids: sh.getRange(2, 1, n, 1).getValues().map(function(r) { return clean_(r[0]); }), v: sh.getRange(2, at, n, MLADDR_TIME.length).getValues() };
+}
+// The tab follows the ports and CYs of the portal: one that came later (a CY added to the Movements sheet) gets its row at the end → how many rows
+function travelRowsAdd_() {
+  var T = travelCells_(); if (!T) return 0;
+  var key = function(name, type) { return isTala_(name) || type === "YARD" ? "T" : type === "PORT" || portOf_(name) ? "P:" + up_(portOf_(name) || name) : "C:" + clientKey_(name); }, have = {};
+  T.v.forEach(function(row) { var n = clean_(row[T.c["PLACE"]]); if (n) have[key(n, T.c["TYPE"] > -1 ? up_(row[T.c["TYPE"]]) : "")] = true; });
+  var add = travelSeed_().filter(function(row) { return !have[key(row[0], row[1])]; });
+  if (!add.length) return 0;
+  withLock_(function() {
+    var now = travelCells_(); if (!now) return;
+    var width = Math.max(1, now.sh.getLastColumn()), rows = add.map(function(seed) { var row = []; for (var i = 0; i < width; i++) row.push(""); MLTRAVEL_HEADERS.forEach(function(h, j) { if (now.c[h] > -1) row[now.c[h]] = seed[j]; }); return row; });
+    now.sh.getRange(now.sh.getLastRow() + 1, 1, rows.length, width).setValues(rows);
+  }, true);
+  mlistChanged_(mlTravelName_());
+  return add.length;
+}
+function travelFill_(secs, asks) {
+  if (!TRAVEL_ON || !MLIST_ON || !mlistMeta_().tabs.length) return 0;
+  if (!mlTravelReady_()) { try { travelRowsAdd_(); } catch (e1) { jobProblem_("travelRowsAdd_", e1); } }
+  try { if (mlCvOn_()) mlAddrReady_(); } catch (e0) {}
+  var until = Date.now() + Math.max(5, Number(secs) || TRAVEL_FILL_SECS) * 1000, left = Math.max(1, Number(asks) || TRAVEL_FILL_ASKS), stop = typeof Maps === "undefined", D = TRAVEL_DEF, tcsi = "", past = null, jobs = [];
+  var ph = function(t) { return /philippines/i.test(t) ? t : t + ", Philippines"; }, places = null;
+  var pin = function(name) { try { places = places || loadPlaces_(); var ll = trackPlaceLL_(name, places); return ll ? ll.lat + "," + ll.lon : ""; } catch (e) { return ""; } };      // the exact point of a place in DESTINATIONS
+  var pastOf = function(k) { if (!past) { try { past = travelPastWaits_(); } catch (e) { past = {}; } } return past[k] || 0; };
+  var ask = function(from, to) {      // → minutes, 0 = Google finds no road, null = not asked (no time or questions left, or Google refused)
+    if (stop || left < 1 || Date.now() > until) { stop = true; return null; }
+    left--;
+    try {
+      var d = Maps.newDirectionFinder().setOrigin(from).setDestination(to).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections(), rt = d && d.routes && d.routes[0], leg = rt && rt.legs && rt.legs[0];
+      var mn = leg && leg.duration && leg.duration.value > 0 ? Math.max(5, Math.ceil(leg.duration.value / 60 * TRAVEL_TRUCK_FACTOR / 5) * 5) : 0;
+      return mn > TRAVEL_MAX_MIN ? 0 : mn;
+    } catch (e) { stop = true; return null; }
+  };
+  var empty = function(v) { return clean_(v) === ""; };
+  // 1. what is empty, and what goes into it
+  var T = travelCells_();
+  if (T) T.v.forEach(function(row) {
+    var c = T.c, name = clean_(row[c["PLACE"]]), type = c["TYPE"] > -1 ? up_(row[c["TYPE"]]) : "", city = c["CITY"] > -1 ? clean_(row[c["CITY"]]) : "";
+    if (!name) return;
+    var yard = isTala_(name) || type === "YARD", port = !yard && (type === "PORT" || !!portOf_(name)), key = up_(name), km = c["KM FROM PORT"] > -1 ? Number(row[c["KM FROM PORT"]]) : 0;
+    if (empty(row[c["WAITING MIN"]])) jobs.push({ t: "T", id: key, h: "WAITING MIN", v: pastOf(yard ? "T" : port ? "P:" + up_(portOf_(name) || name) : key) || (yard ? D.tcsiWait : port ? D.portWait : D.cyWait) });
+    if (yard) return;
+    if (port && empty(row[c["PLACE TO PORT MIN"]])) jobs.push({ t: "T", id: key, h: "PLACE TO PORT MIN", v: 0 });
+    var needA = empty(row[c["TCSI TO PLACE MIN"]]), needB = !port && empty(row[c["PLACE TO PORT MIN"]]);
+    if (!needA && !needB) return;
+    var q = pin(name) || (port ? ph((portOf_(name) || name) + ", Manila") : ph([name, city].filter(Boolean).join(", ")));
+    if (needA) { tcsi = tcsi || travelTcsiQ_(); var a = ask(tcsi, q); if (a != null) jobs.push({ t: "T", id: key, h: "TCSI TO PLACE MIN", v: a || D.tcsiPort }); }
+    if (needB) { var b = ask(q, CALC_ORIGIN); if (b != null) jobs.push({ t: "T", id: key, h: "PLACE TO PORT MIN", v: b || (km > 0 ? travelKm_(km) : 60) }); }
+  });
+  var list = [];
+  try { list = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE" && (a.tPort === "" || a.wait === "" || a.tTcsi === ""); }); } catch (e2) {}
+  if (list.length && !travelAddrCells_()) list = [];      // the tab has no room for the three times (yet)
+  list.forEach(function(a) {
+    var full = [a.address, a.city].filter(Boolean).join(", "), p = a.tPort;
+    if (a.wait === "") jobs.push({ t: "A", id: a.id, j: 1, v: pastOf(up_(whTo_(a.name, a.address, a.city))) || pastOf(up_(whTo_(a.name, a.address))) || D.whWait });
+    if (full.replace(/\s/g, "").length < 5) return;
+    if (a.tPort === "") { p = ask(CALC_ORIGIN, ph(full)); if (p != null) { p = p || (a.pod > 0 ? travelKm_(a.pod) : D.whPort); jobs.push({ t: "A", id: a.id, j: 0, v: p }); } }
+    if (a.tTcsi === "") { tcsi = tcsi || travelTcsiQ_(); var t = ask(ph(full), tcsi); if (t != null) jobs.push({ t: "A", id: a.id, j: 2, v: t || ((Number(p) > 0 ? Number(p) : D.whPort) + 30) }); }
+  });
+  if (!jobs.length) return 0;
+  // 2. written, each cell only when it is still empty
+  var n = 0, nt = 0, na = 0;
+  withLock_(function() {
+    var T2 = jobs.some(function(j) { return j.t === "T"; }) ? travelCells_() : null, A2 = jobs.some(function(j) { return j.t === "A"; }) ? travelAddrCells_() : null, rowT = {}, rowA = {};
+    if (T2) T2.v.forEach(function(row, i) { var k = up_(row[T2.c["PLACE"]]); if (k && rowT[k] === undefined) rowT[k] = i; });
+    if (A2) A2.ids.forEach(function(id, i) { if (id && rowA[id] === undefined) rowA[id] = i; });
+    jobs.forEach(function(j) {
+      if (j.t === "T") { var i = T2 ? rowT[j.id] : undefined, col = T2 ? T2.c[j.h] : -1; if (i === undefined || col < 0 || !empty(T2.v[i][col])) return; T2.v[i][col] = j.v; T2.sh.getRange(i + 2, col + 1).setValue(j.v); nt++; }
+      else { var k = A2 ? rowA[j.id] : undefined; if (k === undefined || !empty(A2.v[k][j.j])) return; A2.v[k][j.j] = j.v; A2.sh.getRange(k + 2, A2.at + j.j).setValue(j.v); na++; }
+    });
+  }, true);
+  if (nt) mlistChanged_(mlTravelName_());
+  if (na) mlistChanged_(mlAddrName_());
+  if (nt + na) liveBump_("o");      // open boards read the new times
+  return nt + na;
+}
+// Run from the editor: fills the empty travel and waiting times now (up to 5 minutes and 400 route questions of the 1,000 Google answers a day). Run it again until it says 0.
+function fillTravelTimes(e) { editorOnly_(e); var n = travelFill_(290, 400); return n + " travel and waiting time(s) filled." + (n ? " Run it again until it says 0." : ""); }
 // update 123: what Fleet shows for a place: a warehouse of a client as "Warehouse 1, town, province" (update 120), any other place as it is.
 // → a function of the place. The names of a client are worked out only when one of its warehouses is shown.
 function whShortFn_() {
@@ -19273,7 +19527,7 @@ function movePlacesRead_(ss) {
   }
   if (at < 0) return out;
   var find = function(re) { for (var j = 0; j < h.length; j++) if (re.test(h[j])) return j; return -1; };
-  var col = { type: find(/^TYPE$/), name: find(/^NAME$|^PLACE$|^PORT( OR CY)?$|^CY$|^DEPOT$/), city: find(/CITY|LOCATION/), fee: find(/CASH CONTROL/), expenses: find(/^EXPENSES?$/), parking: find(/PARKING/), additional: find(/ADDITIONAL/) };
+  var col = { type: find(/^TYPE$/), name: find(/^NAME$|^PLACE$|^PORT( OR CY)?$|^CY$|^DEPOT$/), city: find(/CITY|LOCATION/), fee: find(/CASH CONTROL/), expenses: find(/^EXPENSES?$/), parking: find(/PARKING/), additional: find(/ADDITIONAL/), km: find(/DISTANCE/) };
   if (col.name < 0) for (var j = col.type + 1; j < h.length && col.name < 0; j++) if (!h[j]) col.name = j;      // the name stands in the column after Type, which has no heading
   if (col.name < 0) return out;
   out.head = at + 1;
@@ -19287,7 +19541,8 @@ function movePlacesRead_(ss) {
     Object.keys(label).forEach(function(f) { if (noteAt(col[f])) said.push(label[f] + ": " + noteAt(col[f])); });
     var right = v.slice(lastHead + 1).map(function(x) { return clean_(x).replace(/\s+/g, " "); }).filter(Boolean).join(" ");
     if (right) said.push(right);
-    out.rows.push({ row: at + 2 + k, kind: kind, name: name, city: col.city > -1 ? txt_(v[col.city], 40) : "", fee: a(col.fee), expenses: a(col.expenses), parking: a(col.parking), additional: a(col.additional),
+    var kmv = col.km > -1 ? Number(String(v[col.km]).replace(/[^0-9.]/g, "")) : NaN;      // update 124: "Distance from MICT"
+    out.rows.push({ row: at + 2 + k, kind: kind, name: name, city: col.city > -1 ? txt_(v[col.city], 40) : "", km: col.km > -1 && clean_(v[col.km]) !== "" && isFinite(kmv) ? kmv : "", fee: a(col.fee), expenses: a(col.expenses), parking: a(col.parking), additional: a(col.additional),
       note: txt_(said.join(" · "), 240) });
   });
   return out;
@@ -20876,7 +21131,7 @@ function mlistKey_(name) { return clean_(name).toLowerCase().replace(/[^a-z0-9]+
 function mlistMeta_() { try { var m = JSON.parse(prop_(MLIST_META_KEY) || "null"); if (m && Array.isArray(m.tabs)) return m; } catch (e) {} return { tabs: [] }; }
 function mlistMetaSave_(m) { propSet_(MLIST_META_KEY, JSON.stringify(m)); mlistChanged_(); }
 // name = the one tab of DATABASE 2C that was written; none = every tab of the Masterlist
-function mlistChanged_(name) { mlReadMemo_ = {}; mlDrop_(name); try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
+function mlistChanged_(name) { mlReadMemo_ = {}; travelMemo_ = null; travelWhMemo_ = null; mlDrop_(name); try { CacheService.getScriptCache().remove(MASTER_CACHE_KEY); } catch (e) {} }
 
 /* ---- update 105 (MANU: "masterlists respond so long"): the tabs of the Masterlist kept ready ----
    One opening of the Masterlist read the Client, Broker and address tabs several times over, and every tap of a driver made an open Masterlist read
@@ -21076,6 +21331,7 @@ function boardMasterlist(token, k, o) {
   }
   try { mlistWarnAll_(); } catch (e) {}
   if (c.ml.edit) { try { mlPortReady_(); } catch (e) { jobProblem_("mlPortReady_", e); } }      // update 110: the tab Port Storage
+  if (c.ml.edit) { try { mlTravelReady_(); } catch (e) { jobProblem_("mlTravelReady_", e); } }      // update 124: the tab Travel Times
   if (mlCvOn_() && mlistMeta_().tabs.length) { try { mlAddrReady_(); } catch (e) {} try { if (c.ml.edit) mlClientEmailCol_(); } catch (e) {} }
   if (o.rest) {
     var rest = {}, m = mlistMeta_(), bk = mlCvOn_() ? mlBrokerK_() : "";
@@ -21260,7 +21516,8 @@ var MLADDR_BASE = ["ADDRESS ID", "CLIENT CODE", "CLIENT NAME", "BROKER CODE", "N
 // has its own distance from the port and its expenses; the client's profile no longer shows them (MLADDR_MONEY_ON = false → as before)
 var MLADDR_MONEY_ON = true;
 var MLADDR_MONEY = ["POD KM", "WH CASH", "DRIVER RATE", "BASIC RATE", "VARIABLE RATE", "FUEL SURCHARGE", "RATE", "RATE NOTE"];
-var MLADDR_HEADERS = MLADDR_BASE.concat(MLADDR_MONEY);
+var MLADDR_TIME = ["PORT TO WH MIN", "WAITING MIN", "WH TO TCSI MIN"];      // update 124: travel time port to warehouse, waiting before unloading, travel time warehouse to TCSI
+var MLADDR_HEADERS = MLADDR_BASE.concat(MLADDR_MONEY, MLADDR_TIME);
 var MLADDR_MAX = 50;                        // addresses of one client
 
 function mlCvOn_() { return !!(MLIST_ON && MLIST_CLIENT_VIEW); }
@@ -21285,7 +21542,7 @@ function mlAddrSheet_() {
     mlistWarnTab_(sh);
   } else if (sh.getLastColumn() < MLADDR_HEADERS.length) {      // a tab made before December 21: the columns of the expenses are added at the end
     if (sh.getMaxColumns() < MLADDR_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), MLADDR_HEADERS.length - sh.getMaxColumns());
-    sh.getRange(1, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([MLADDR_MONEY]);
+    sh.getRange(1, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length + MLADDR_TIME.length).setValues([MLADDR_MONEY.concat(MLADDR_TIME)]);      // update 124: and the three of the travel time
   }
   var m = mlistMeta_();
   if (m.tabs.length && !m.tabs.some(function(t) { return t.k === MLADDR_K; })) { m.tabs.push({ k: MLADDR_K, name: MLADDR_NAME, sheet: name, src: "", own: true }); mlistMetaSave_(m); }
@@ -21293,7 +21550,7 @@ function mlAddrSheet_() {
     try {
       var cl = mlClientRows_(), now = new Date(), rows = whRows_().filter(function(w) { return w.status === "ACTIVE"; }).map(function(w) {
         var c = mlClientFor_(cl, w.client);
-        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"].concat(MLADDR_MONEY.map(function() { return ""; }));
+        return [w.id, c ? c.code : "", c ? c.name : w.client, c ? c.broker : "", w.name, w.address, w.city, w.contact, textCell_(w.phone), w.notes, "ACTIVE", "2C Shipper", now, "copied from 2C Shipper"].concat(MLADDR_MONEY.concat(MLADDR_TIME).map(function() { return ""; }));
       });
       if (rows.length) sh.getRange(2, 1, rows.length, MLADDR_HEADERS.length).setValues(rows);
     } catch (e) {}
@@ -21310,7 +21567,7 @@ function mlAddrRows_() {
     var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
       contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
-      pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]) });
+      pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]), tPort: n(22), wait: n(23), tTcsi: n(24) });
   });
   return out;
 }
@@ -21352,6 +21609,7 @@ function mlClientFor_(rows, who, emails) {
 }
 function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by };
   if (MLADDR_MONEY_ON) { o.pod = a.pod; o.whCash = a.whCash; o.driver = a.driver; o.basic = a.basic; o.variable = a.variable; o.fuel = a.fuel; o.rate = a.rate; o.rateNote = a.rateNote; }
+  if (TRAVEL_ON) { o.tPort = a.tPort; o.wait = a.wait; o.tTcsi = a.tTcsi; }
   return o; }
 // MANU 2026-12-20 "on client details add email addresses": a column Email Addresses at the end of the Client tab (several, one per line or
 // separated by commas), added the first time the screen opens. An email there can be given a 2C Shipper log-in from the client's details.
@@ -21410,7 +21668,7 @@ function mlClientView_(c) {
   var logins = mlLogins_();
   var canLogin = !!(c && CLIENT_LOGIN && TRACK_ON && (c.perms.indexOf("money") > -1 || c.perms.indexOf("accounts") > -1));
   return { cols: col, brokers: brokers, broker: mlBrokerTab_(), addrs: addrs, unlinked: unlinked, max: MLADDR_MAX, shipper: whOn_(), logins: logins, canLogin: canLogin,
-    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
+    proposals: !!(c && c.ml && c.ml.edit && propSheetId_()), money: MLADDR_MONEY_ON, travel: !!TRAVEL_ON, moneyCols: MLADDR_MONEY_ON ? mlClientMoneyCols_(all, top) : [] };
 }
 // The board adds or changes an address of a client. a = { id ("" = new), code, client, broker, name, address, city, contact, phone, notes }
 function boardMlAddrSave(token, a) {
@@ -21422,6 +21680,8 @@ function boardMlAddrSave(token, a) {
   if (!client) throw new Error("Open a client first.");
   var o = whClean_({ id: id, name: clean_(a.name) || "Address", address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes });
   var money = MLADDR_MONEY_ON ? mlAddrMoney_(a) : null;
+  var times = TRAVEL_ON && (a.tPort !== undefined || a.wait !== undefined || a.tTcsi !== undefined) ? [a.tPort, a.wait, a.tTcsi].map(function(v) {      // update 124: minutes, empty = not typed
+    var t = String(v == null ? "" : v).replace(/[,\s]|min(ute)?s?/gi, ""); if (t === "") return ""; var x = Number(t); if (!isFinite(x) || x < 0 || x > 6000) throw new Error("Type the minutes as a number (for example 90)."); return Math.round(x); }) : null;
   var msg = withLock_(function() {
     var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
     var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
@@ -21430,10 +21690,11 @@ function boardMlAddrSave(token, a) {
       if (!hit) throw new Error("This address was not found. Refresh.");
       sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
       if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]);
+      if (times) sh.getRange(hit.row, MLADDR_BASE.length + MLADDR_MONEY.length + 1, 1, MLADDR_TIME.length).setValues([times]);
     } else {
       if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
       id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })));
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })).concat(times || MLADDR_TIME.map(function() { return ""; })));
     }
     mlAddrToShipper_(id, client, o, false, c.name);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";

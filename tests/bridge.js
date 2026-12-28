@@ -144,5 +144,6 @@ if (!window.__step103) { PREADV_MAIL = false; }
 if (!window.__step120) { BOOKING_EMPTIES = true; PREADV_LCT_LOCK = true; }
 //   __step121    update step 121 (December 28): the empty on the driver's trailer below a planned import (PLAN_MOUNTED).
 if (!window.__step121) { PLAN_MOUNTED = false; }
+if (!window.__step124) { TRAVEL_ON = false; }      // update step 124: travel and waiting times, the ETA on Fleet
 if (!window.__step123) { AUTO_BACK = false; FLEET_LEAN = false; ADDR_TYPED = true; }      // update step 123: the portal decides where the empty goes
 if (!window.__step122) { FLEET_WORK = false; PLANNER_ONLY = false; }      // update step 122: the planner works on Fleet

@@ -966,6 +966,9 @@
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
   .st-v > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .st-k { color:var(--sub); font-size:12.5px; } .fp-skip { border:0; background:none; font:inherit; color:var(--brand2); text-decoration:underline; cursor:pointer; padding:0; display:block; }
+  .fl-eta { display:block; font-size:12px; font-weight:700; color:#1d4ed8; margin-top:1px; } .fl-eta.ok { color:#15803d; } .fl-eta.late { color:#b91c1c; } .fl-eta.none { color:var(--sub); font-weight:400; }
+  .fp-eta { font-size:12.5px; padding:5px 0 3px; } .fp-eta b { color:#1d4ed8; } .fl-etas { font-size:12.5px; margin:6px 0 0; } .fl-etas > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .fl-etas .fl-eta { display:inline; }
+  .mlc-unit.min i { right:11px; } .mlc-unit.min input { padding-right:40px; text-align:right; }
   .fl-bk { margin-top:6px; font-size:12.5px; line-height:1.35; min-width:150px; max-width:230px; } .fl-bk b { color:#1d4ed8; } .fl-bk.warn b { color:#b45309; } .fl-bk.ok b { color:#047857; }
   .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
     .fp select { width:100%; min-width:0; padding:6px 8px; font-size:13px; } .fp-t { font-size:12.5px; padding:5px 0 3px; } .fp-x { border:0; background:none; color:#b91c1c; cursor:pointer; font:inherit; font-weight:700; padding:2px 6px; } .fc .fp, #flCards .fp { min-width:0; max-width:none; }
@@ -2665,7 +2668,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 123;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 124;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3049,15 +3052,120 @@ function flBackNote(x) {
 }
 function flTrips(v) { var P = B.data.plan, up = v.name.toUpperCase(), g = P ? P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0] : null; return g ? g.cont.concat(g.items) : []; }
 // update 123 (MANU: "Pick up is where the container is picked up. The source. And then drop off is where it is delivered"): every container of the row
-function flLegs(x) {
+// update 124: each leg also carries the places as the trips name them (a, b) for the travel times. A leg with hid is not shown: it is the return the
+// portal will decide for an empty (pre-advised: that port or CY, else TCSI), or what is picked in the list Return and not assigned yet (f)
+function flLegs(x, f) {
   var out = [], d = B.data, v = d.plan ? flPlanDriver(x) : null, m = v && d.plan.mounted ? v.mount || null : null, both = function(q) { return q.containerNo + (q.containerNo2 ? " + " + q.containerNo2 : ""); };
-  if (x.containerNo || x.from || x.to || x.drop) out.push({ no: x.containerNo + (x.trip && x.trip.containerNo2 ? " + " + x.trip.containerNo2 : ""), from: x.from || (x.trip ? x.trip.pickup : ""), to: x.to || x.drop });
-  var back = m ? (m.fixed && m.fixed !== "?" ? m.fixed : m.planned) : "";
-  if (back) out.push({ no: m.no + " empty", from: x.to || x.drop, to: back });
-  if (v) flTrips(v).forEach(function(q) { out.push({ no: both(q) || q.tripLabel, from: q.pickup, to: q.dropTo || q.drop }); if (q.pick) out.push({ no: both(q.pick), from: q.pick.pickup, to: q.pick.dropTo || q.pick.drop }); });
+  var drop = x.trip ? x.trip.drop : x.drop, T = d.travel && d.travel.on ? d.travel : null;
+  if (x.containerNo || x.from || x.to || x.drop) out.push({ k: "now", no: x.containerNo + (x.trip && x.trip.containerNo2 ? " + " + x.trip.containerNo2 : ""), from: x.from || (x.trip ? x.trip.pickup : ""), to: x.to || x.drop, a: x.trip ? x.trip.pickup : "", b: drop });
+  var set = m && m.fixed && m.fixed !== "?" ? m.fixed : "", back = m ? set || m.planned : "", hid = false;
+  if (T && m && !set && f && f.ret !== undefined && (f.ret === "" || /^m:/.test(f.ret))) { back = f.ret.slice(2); hid = true; }
+  if (T && m && !back) { back = m.ok && m.to ? m.to : T.auto ? "TCSI" : ""; hid = true; }
+  if (back) out.push({ k: "mt", hid: hid, no: m.no + " empty", from: x.to || x.drop, to: back, a: drop, b: back });
+  if (v) flTrips(v).forEach(function(q) { out.push({ k: "q", no: both(q) || q.tripLabel, from: q.pickup, to: q.dropTo || q.drop, a: q.pickup, b: q.drop }); if (q.pick) out.push({ k: "q", no: both(q.pick), from: q.pick.pickup, to: q.pick.dropTo || q.pick.drop, a: q.pick.pickup, b: q.pick.drop }); });
+  if (T && f && /^s:/.test(f.ret || "")) { var e = dpShipOf(f.ret.slice(2)); if (e) out.push({ k: "q", hid: true, no: e.containerNo, from: e.pickup, to: e.drop, a: e.pickup, b: e.drop }); }
   return out;
 }
-function flLegCell(l, k) { return l.map(function(q) { return '<div class="fl-leg">' + (l.length > 1 ? '<span class="fl-lk">' + esc(q.no) + '</span>' : '') + (q[k] ? esc(/\b(TALA|TCSI)\b/i.test(q[k]) ? "TCSI" : dpShort(q[k])) : '<span class="muted">—</span>') + '</div>'; }).join(""); }
+function flPlaceName(t) { return /\b(TALA|TCSI)\b/i.test(t || "") ? "TCSI" : dpShort(t); }
+function flLegCell(l, k) { return l.map(function(q) { return '<div class="fl-leg">' + (l.length > 1 ? '<span class="fl-lk">' + esc(q.no) + '</span>' : '') + (q[k] ? esc(flPlaceName(q[k])) : '<span class="muted">—</span>') + (k === "to" ? flEtaLine(q) : '') + '</div>'; }).join(""); }
+/* update 124 (MANU, December 28: "on the fleet, add the ETA, for example, from port to warehouse, this is the ETA. From warehouse to TCSI, this is
+   the ETA. From TCSI to the return, this is the ETA", "if the return is the port, then there's no travel time"): when each container of a row
+   arrives. The minutes are those of the Masterlist (the tab Travel Times, and the three times of each client address); the clock starts at the last
+   status of the driver. A place where the truck drops and picks up counts its waiting once. */
+var TV_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function tvNow() { return (B.data && B.data.nowMs) || Date.now(); }
+// a time in the time zone of the portal: "4:30 AM", with the day when it is not today. An estimate is rounded to 5 minutes
+function tvAt(ms, exact) {
+  var off = (Number((B.data.travel || {}).off) || 0) * 60000, d = new Date((exact ? ms : Math.round(ms / 300000) * 300000) + off), n = new Date(tvNow() + off), h = d.getUTCHours(), m = d.getUTCMinutes();
+  var same = d.getUTCFullYear() === n.getUTCFullYear() && d.getUTCMonth() === n.getUTCMonth() && d.getUTCDate() === n.getUTCDate();
+  return (same ? "" : TV_MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", ") + (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + " " + (h < 12 ? "AM" : "PM");
+}
+// the times of a place: { k: T (TCSI) | P (port) | C (CY) | W (warehouse), id, … } or null
+function tvOf(name) {
+  var T = B.data.travel, k = String(name || "").replace(/\s+/g, " ").trim().toUpperCase(); if (!T || !k) return null;
+  return T.at[k] || (/\b(TALA|TCSI)\b/.test(k) ? T.tcsi : null) || null;
+}
+// minutes on the road from place a to place b, null = not known
+function tvGo(a, b) {
+  if (!a || !b) return null;
+  if (a.id === b.id) return 0;
+  var k = a.k + b.k, one = function(t) { return a.k === t ? a : b; };
+  if (k === "TP" || k === "PT") return one("P").a;
+  if (k === "TC" || k === "CT") return one("C").a;
+  if (k === "TW" || k === "WT") return one("W").t;
+  if (k === "PP") return 0;                                   // MANU: "if the return is the port, then there's no travel time"
+  if (k === "PC" || k === "CP") return one("C").b;
+  if (k === "PW" || k === "WP") return one("W").p;
+  if (k === "CC") return Math.min(a.a + b.a, a.b + b.b);      // no time of its own: by way of TCSI or of the port, whichever is shorter
+  if (k === "CW" || k === "WC") return Math.min(one("W").p + one("C").b, one("W").t + one("C").a);
+  if (k === "WW") return Math.min(a.p + b.p, a.t + b.t);
+  return null;
+}
+// Sets on each leg: arr (it arrived, the time of the status), or eta and late, or none (a place with no travel time: nothing is known from there on).
+// → { cur: { ms: when the truck is free after the last leg, arr: when it arrived there, e: the place, name }, why } or null when the travel times are off
+function flEta(x, legs) {
+  var T = B.data.travel; if (!T || !T.on) return null;
+  var now = tvNow(), MIN = 60000, S = {}, cur = null, why = "", tcsi = T.tcsi || { k: "T", id: "T", w: 60 };
+  var on = !!(x.active && x.trip), list = on && x.steps && x.steps.tripId === x.trip.tripId ? x.steps.list || [] : [];
+  list.forEach(function(s) { if ((s.dropNo || 1) === 1 && S[s.s] === undefined) S[s.s] = s.ms; });
+  if (on && !list.length && x.status && x.statusMs) S[x.status] = x.statusMs;
+  var first = function(l) { for (var i = 0; i < l.length; i++) if (S[l[i]]) return S[l[i]]; return 0; };
+  var start = function() { var e = x.endAt ? tvOf(x.endAt) : null; return { ms: now, arr: now, e: e || tcsi, name: e ? flPlaceName(x.endAt) : "TCSI", waited: !!e }; };      // not on a trip: where the last one ended, else TCSI
+  legs.forEach(function(l) {
+    l.eta = 0; l.arr = 0; l.late = false; l.none = "";
+    if (why) return;
+    var A = tvOf(l.a), Z = tvOf(l.b), go;
+    if (l.k === "now") {
+      if (!on) return;                                        // the trip is over
+      if (x.trip.drop2) { why = "a trip with two drops"; return; }
+      if (!Z) { why = l.none = flPlaceName(l.to || l.b); return; }
+      l.arr = first(["At Drop", "Unloading Start", "Unloading End", "On The Way Empty Return", "At Empty Return", "Container Dropped"]);
+      if (!l.arr) {
+        go = tvGo(A, Z); if (go == null) { why = l.none = flPlaceName(l.from || l.a) || "the pickup"; return; }
+        var dep = first(["On The Way Drop", "Container Out"]), g0 = tvGo(tcsi, A) || 0;
+        l.eta = dep ? dep + go * MIN : S["At Pickup"] ? Math.max(S["At Pickup"] + A.w * MIN, now) + go * MIN : (S["On The Way Pickup"] ? Math.max(S["On The Way Pickup"] + g0 * MIN, now) : now + g0 * MIN) + (A.w + go) * MIN;
+        l.late = l.eta < now - 15 * MIN;
+      }
+      var tZ = l.arr || Math.max(l.eta, now), left = Z.k === "W" ? first(["On The Way Empty Return", "At Empty Return", "Container Dropped"]) : 0;
+      cur = { ms: left || Math.max(Z.k === "W" && S["Unloading End"] ? S["Unloading End"] : tZ + Z.w * MIN, now), arr: tZ, e: Z, name: flPlaceName(l.to || l.b), waited: true };
+      return;
+    }
+    if (l.k === "mt") {
+      if (!Z) { why = l.none = flPlaceName(l.to || l.b); return; }
+      l.arr = on ? first(["At Empty Return", "Container Dropped"]) : 0;
+      if (!l.arr) {
+        if (!cur) cur = start();
+        go = tvGo(cur.e, Z); if (go == null) { why = l.none = flPlaceName(l.to || l.b); return; }
+        l.eta = cur.ms + go * MIN; l.late = l.eta < now - 15 * MIN;
+      }
+      var tR = l.arr || Math.max(l.eta, now);
+      cur = { ms: Math.max(tR + Z.w * MIN, now), arr: tR, e: Z, name: flPlaceName(l.to || l.b), waited: true };
+      return;
+    }
+    if (!A || !Z) { why = l.none = flPlaceName(!A ? l.from || l.a : l.to || l.b) || "a place"; return; }
+    if (!cur) cur = start();
+    var g1 = tvGo(cur.e, A); go = tvGo(A, Z);
+    if (g1 == null || go == null) { why = l.none = flPlaceName(l.to || l.b); return; }
+    l.eta = cur.ms + (g1 + (A.id === cur.e.id && cur.waited ? 0 : A.w) + go) * MIN;
+    cur = { ms: l.eta + Z.w * MIN, arr: l.eta, e: Z, name: flPlaceName(l.to || l.b), waited: true };
+  });
+  if (!cur && !why) cur = start();
+  return { cur: why ? null : cur, why: why };
+}
+function flEtaLine(q) {
+  if (q.arr) return '<span class="fl-eta ok">Arrived ' + esc(tvAt(q.arr, true)) + '</span>';
+  if (q.eta) return '<span class="fl-eta' + (q.late ? ' late' : '') + '"' + (q.late ? ' title="This time has passed and the driver has not sent the arrival yet"' : '') + '>ETA ' + esc(tvAt(q.eta)) + (q.late ? ' · late' : '') + '</span>';
+  if (q.none) return '<span class="fl-eta none" title="The Masterlist has no travel time for ' + esc(q.none) + '">No ETA: no travel time</span>';
+  return '';
+}
+// the legs of a row as they are shown, with their ETA
+function flLegsShown(x) { var all = flLegs(x); flEta(x, all); return all.filter(function(l) { return !l.hid; }); }
+// on a card (phone): one line for each leg that has a time
+function flEtaCard(x) {
+  if (!B.data.fleetLean || !B.data.travel) return "";
+  var l = flLegsShown(x).filter(function(q) { return q.arr || q.eta || q.none; });
+  return l.length ? '<div class="fl-etas">' + l.map(function(q) { return '<div><span>' + esc(q.no) + ' <span class="muted">to ' + esc(flPlaceName(q.to)) + '</span></span>' + flEtaLine(q) + '</div>'; }).join("") + '</div>' : '';
+}
 // update 123 (MANU: "make this on the way pick up to dropped vertically collapsible"): one column; a tap opens the times of the trip as a list
 var FLT = { all: false, row: {} };
 try { FLT.all = localStorage.getItem("2c_fleet_times") === "1"; } catch (e) {}
@@ -3112,19 +3220,30 @@ function flPlan(x, inTable) {
   }
   // Import
   var ti = flTaken("imp", x.plate), is = plAssignList().filter(function(q) { return q.kind !== "EMPTY" && !ti[q.id]; });
+  // update 124 (MANU: "check the time and what containers can be picked up on that time frame"): when the truck can be at the port after what it
+  // carries and what is planned; an import booked before that (less the grace) is greyed. "Show all imports" opens them again for this row
+  var TV = B.data.travel && B.data.travel.on && may ? B.data.travel : null, E = TV ? flEta(x, flLegs(x, f)) : null, nEarly = 0;
+  var portAt = function(name) { var p = E && E.cur ? tvOf(name) : null, g = p ? tvGo(E.cur.e, p) : null; return g == null ? 0 : E.cur.e.k === "P" ? E.cur.arr : E.cur.ms + g * 60000; };      // a truck whose last stop is a port is at the port when it arrives there
+  var early = function(q) { var at = q.bookingMs ? portAt(q.pickup) : 0; return !!at && (/\d:\d\d/.test(q.booking || "") ? q.bookingMs : q.bookingMs + 86340000) + (Number(TV.grace) || 0) * 60000 < at; };
+  var whyOf = function(q, d) { return !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : ""; };
+  if (E && !f.all) is = is.filter(function(q) { return whyOf(q, plDest(q)) || !early(q); }).concat(is.filter(function(q) { return !whyOf(q, plDest(q)) && early(q); }));      // the ones the truck can make come first
   var il = opt("", is.length ? (imp.length ? "Add another import…" : "Import to pick up at port…") : "No booked import", !f.imp) + is.map(function(q) {
-    var d = plDest(q), why = !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : "";
-    return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", why || dpShort(q.pickup) + " → " + (tcsi(d.to) ? "TCSI" : lean ? (d.v && d.v !== "ELSE" ? whShort(q, { id: d.v, to: d.to }) : d.to) : dpShort(q.client || d.to)), q.booking].filter(Boolean).join(" · "), f.imp === q.id, !!why); }).join("");
+    var d = plDest(q), why = whyOf(q, d), soon = !why && early(q), off = soon && !f.all && f.imp !== q.id;
+    if (soon) nEarly++;
+    return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", why || dpShort(q.pickup) + " → " + (tcsi(d.to) ? "TCSI" : lean ? (d.v && d.v !== "ELSE" ? whShort(q, { id: d.v, to: d.to }) : d.to) : dpShort(q.client || d.to)), q.booking, soon ? "booked before the truck can be there" : ""].filter(Boolean).join(" · "), f.imp === q.id, !!why || off); }).join("");
+  var p0 = E ? portAt(((o.incomingPorts || []).concat(o.ports || []))[0]) : 0;
+  var etaLine = !E ? '' : p0 ? '<div class="fp-eta">Can be at the port ' + (p0 <= tvNow() + 60000 ? '<b>now</b>' : 'about <b>' + esc(tvAt(p0)) + '</b>') + ' <span class="muted">from ' + esc(E.cur.name) + '</span></div>' : E.why ? '<div class="fp-eta muted">When it can be at the port is not known: no travel time for ' + esc(E.why) + '.</div>' : '';
+  if (nEarly) etaLine += '<div class="fp-t muted">' + nEarly + (nEarly === 1 ? ' import is' : ' imports are') + ' booked before that' + (f.all ? '' : ' and greyed') + '. <button type="button" class="fp-skip" data-fp="' + (f.all ? 'intime' : 'all') + '">' + (f.all ? 'Grey them again' : 'Show all imports') + '</button></div>';
   if (!may && !ret && !imp.length) return "";
   var sel = function(k, h, lbl) { return may && h ? '<select data-fps="' + k + '" aria-label="' + lbl + ' for ' + esc(v.name) + '">' + h + '</select>' : ''; };
-  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + (wait && may ? (imp.length ? '' : '<div class="fp-t muted">After the CY checker gives the empty <button type="button" class="fp-skip" data-fp="skip">Import with no empty</button></div>') : sel("imp", il, "Import container")) + '</div></div>' +
-    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> ' : '') + (may && (f.ret !== undefined || f.imp || f.skip) ? '<button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
+  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + (wait && may ? (imp.length ? '' : '<div class="fp-t muted">After the CY checker gives the empty <button type="button" class="fp-skip" data-fp="skip">Import with no empty</button></div>') : (may ? etaLine : '') + sel("imp", il, "Import container")) + '</div></div>' +
+    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> ' : '') + (may && (f.ret !== undefined || f.imp || f.skip || f.all) ? '<button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
 }
 function flPlanChange(e) {
   var s = e.target.closest ? e.target.closest("select[data-fps]") : null; if (!s) return;
   var p = s.closest(".fp").getAttribute("data-plate"), k = s.getAttribute("data-fps"), f = FLP[p] = FLP[p] || {}, v = flPlanDriver({ plate: p }), was = v && v.mount && v.mount.planned ? "m:" + v.mount.planned : "";
   if (k === "ret" ? s.value.toUpperCase() === was.toUpperCase() : !s.value) delete f[k]; else f[k] = s.value;
-  if (f.ret === undefined && !f.imp && !f.skip) delete FLP[p];
+  if (f.ret === undefined && !f.imp && !f.skip && !f.all) delete FLP[p];
   s.blur(); renderLive();
 }
 async function flPlanClick(e) {
@@ -3132,6 +3251,7 @@ async function flPlanClick(e) {
   var box = b.closest(".fp"), plate = box.getAttribute("data-plate"), drv = box.getAttribute("data-drv"), no = box.getAttribute("data-no"), what = b.getAttribute("data-fp"), f = FLP[plate] || {};
   if (what === "clear") { delete FLP[plate]; renderLive(); return; }
   if (what === "skip") { (FLP[plate] = FLP[plate] || {}).skip = true; renderLive(); return; }
+  if (what === "all" || what === "intime") { (FLP[plate] = FLP[plate] || {}).all = what === "all"; if (what === "intime" && FLP[plate].ret === undefined && !FLP[plate].imp && !FLP[plate].skip) delete FLP[plate]; renderLive(); return; }
   if (what === "cancel" && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Cancel the trip?"; return; }
   b.disabled = true;
   try {
@@ -3445,7 +3565,7 @@ function fleetCard(x, now, phone) {
         : x.driver && phone ? '<a class="btn sm ghost" data-sms="1" href="sms:' + esc(phone.replace(/[^0-9+]/g, "")) + '">✉️ SMS</a>' : '') +
       (phone ? '<a class="btn sm plain" href="tel:' + esc(phone.replace(/[^0-9+]/g, "")) + '">📞 Call</a>' : '') +
       (x.driver && canBudget() ? '<button class="btn sm plain" data-budget="' + esc(x.driver) + '">💸 Send budget</button>' : '') + '</div>' +
-    flBackNote(x) + flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
+    flBackNote(x) + flEtaCard(x) + flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
 }
 // The columns of the times: [status, heading, only when a listed trip has it]
 var STEP_COLS = [["On The Way Pickup", "OTW pickup"], ["At Pickup", "At pickup"], ["Container Out", "Container out"], ["On The Way Drop", "OTW drop"], ["At Drop", "At drop"],
@@ -3516,7 +3636,7 @@ function renderLive() {
     cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th>') + '</tr>' +
     shown.map(function(x, i) {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
-      var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegs(x) : null;
+      var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegsShown(x) : null;
       return '<tr class="click' + (x.idle ? " idle" : "") + (x.steps && x.steps.done ? " st-done" : "") + '" data-p="' + esc(x.plate) + '"><td><b>' + esc(x.plate) + '</b> ' + workTag(x) + '</td><td>' + who(x.driver) + '</td>' +
         '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flBackNote(x) + '</td>' +
         '<td class="fl-cont">' + esc(x.containerNo) + (x.trip && x.trip.containerNo2 ? ' + ' + esc(x.trip.containerNo2) : '') + (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container" data-stop>📷</a>' : '') +
@@ -6112,7 +6232,7 @@ function mlCvClientForm() {
     (can && al.length < (cv.max || 50) ? '<button type="button" class="btn sm" data-mladdr="">+ Add address</button>' : '') + '</div><div id="mlcAddrNew"></div>';
   ad += al.length ? al.map(function(a) {
     return '<div class="mlc-card" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
-      '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') + (cv.money ? mlCvAddrMoney(a) : '') +
+      '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') + (cv.money ? mlCvAddrMoney(a) : '') + (cv.travel ? mlCvAddrTime(a) : '') +
       (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (a.saving ? '<span class="mlc-tag wait">SAVING…</span>' : can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
     : '<div class="muted">No address yet' + (cv.cols.addr && !cv.money ? ' (besides the Delivery Address above)' : '') + '.</div>';
   ad += '</div>';
@@ -6142,13 +6262,23 @@ function mlCvAddrMoney(a) {
   var det = [a.basic !== "" && a.basic != null ? "base " + p(a.basic) : "", a.variable !== "" && a.variable != null ? p(a.variable) + "/km" : "", a.fuel !== "" && a.fuel != null ? "fuel surcharge " + p(a.fuel) : ""].filter(Boolean);
   return '<small class="mlc-money">' + (bits.length ? esc(bits.join(" · ")) : 'No distance or expenses yet') + '</small>' + (det.length ? '<small>' + esc(det.join(" · ")) + '</small>' : '') + (a.rateNote ? '<small class="muted">' + esc(a.rateNote) + '</small>' : '');
 }
+// update 124 (MANU: "add this also to all the addresses … the travel time from the port to their warehouses, and the waiting time"): the three times of an address
+function mlCvAddrTime(a) {
+  var has = function(v) { return v !== "" && v != null; }, bits = [has(a.tPort) ? "Port to here " + num(a.tPort) + " min" : "", has(a.wait) ? "waiting " + num(a.wait) + " min" : "", has(a.tTcsi) ? "to TCSI " + num(a.tTcsi) + " min" : ""].filter(Boolean);
+  return '<small class="mlc-time">' + (bits.length ? esc(bits.join(" · ")) : 'No travel time yet: the portal fills in an estimate') + '</small>';
+}
+function mlCvAddrTimeForm(v) {
+  var g = function(k, lab, val) { return '<div><label>' + lab + '</label><span class="mlc-unit min"><input data-ak="' + k + '" data-kind="min" type="text" inputmode="numeric" placeholder="estimate" value="' + esc(val === "" || val == null ? "" : String(val)) + '"><i>min</i></span></div>'; };
+  return '<div class="wide mlc-sub"><b>Travel and waiting time</b><span class="muted"> · in minutes, for the ETA on Fleet. Left empty, the portal fills in an estimate (Google Maps); a number typed here is kept.</span></div>' +
+    g("tPort", "Port to this address", v.tPort) + g("wait", "Waiting time there", v.wait) + g("tTcsi", "This address to TCSI", v.tTcsi);
+}
 function mlCvAddrForm(id, typed) {
   var c = mlCvClients().filter(function(x) { return x.r === ML.cv.r; })[0]; if (!c) return;
   var a = id ? (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0] : null, v = typed ? Object.assign({}, a || {}, typed) : a || {};
   var host = a ? document.querySelector('.mlc-card[data-aid="' + id.replace(/"/g, "") + '"]') : $("mlcAddrNew"); if (!host) return;
   var f = function(k, lab, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><label>' + lab + '</label><input data-ak="' + k + '" value="' + esc(val || "") + '"></div>'; };
   var html = '<div class="mlc-addr" data-open="1" data-for="' + esc(id || "") + '">' + f("name", "Name", v.name || (a ? "" : "Warehouse " + (mlCvAddrsOf(c).length + 1))) + f("address", "Address", v.address, true) + f("city", "City or municipality", v.city) +
-    f("contact", "Contact person", v.contact) + f("phone", "Contact number", v.phone) + f("notes", "Notes", v.notes, true) + (ML.data.cv.money ? mlCvAddrMoneyForm(v) : '') +
+    f("contact", "Contact person", v.contact) + f("phone", "Contact number", v.phone) + f("notes", "Notes", v.notes, true) + (ML.data.cv.money ? mlCvAddrMoneyForm(v) : '') + (ML.data.cv.travel ? mlCvAddrTimeForm(v) : '') +
     '<div class="wide mlc-acts"><button type="button" class="btn sm" data-mladdrsave="' + esc(id || "") + '">Save address</button><button type="button" class="btn sm plain" data-mladdrx="1">Cancel</button></div></div>';
   if (a) { host.outerHTML = html; } else host.innerHTML = html;
   var first = document.querySelector('.mlc-addr[data-open] input[data-ak="address"]'); if (first) first.focus();
@@ -6264,6 +6394,9 @@ function mlCvClick(e) {
     if (o.address.replace(/\s/g, "").length < 5) return toast("Type the address.", true);
     var bad = []; ["pod", "whCash", "driver", "basic", "variable"].forEach(function(k) { if (o[k] != null && o[k] !== "" && !(mlNum(o[k]) != null && Number(mlNum(o[k])) >= 0)) bad.push(k); });
     if (bad.length) return toast("Type the distance and the amounts as numbers (for example 1500).", true);
+    var mins = ["tPort", "wait", "tTcsi"], minOf = function(v) { return String(v).replace(/[,\s]|min(ute)?s?/gi, ""); };      // update 124
+    if (mins.some(function(k) { return o[k] != null && o[k] !== "" && !/^\d{1,4}$/.test(minOf(o[k])); })) return toast("Type the travel and waiting times in minutes (for example 90).", true);
+    mins.forEach(function(k) { if (o[k] != null && o[k] !== "") o[k] = Number(minOf(o[k])); });
     ["pod", "whCash", "driver", "basic", "variable"].forEach(function(k) { if (o[k] != null && o[k] !== "") o[k] = mlNum(o[k]); });
     try { var wr = JSON.parse(box.getAttribute("data-rate") || "null"); if (wr && Number(o.pod) === Number(wr.pod) && Number(o.basic) === Number(wr.basic) && Number(o.variable) === Number(wr.variable)) o.rateNote = wr.note; } catch (e) {}
     if (mlFast()) return mlAddrFast("boardMlAddrSave", o, o);

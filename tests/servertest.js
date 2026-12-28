@@ -16,6 +16,7 @@ vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
 PLANNER_ONLY=false; AUTO_BACK=false; FLEET_LEAN=false; ADDR_TYPED=true;      // update 122: the older blocks plan with every dispatch account; fleet122.js checks who is the planner
+TRAVEL_ON=false;      // update 124: the older blocks count the tabs of the Masterlist; the block "step 124" turns it on
 BOOKING_EMPTIES=true; PREADV_LCT_LOCK=true;      // update 120: the older blocks check the empties on Booking and their lock; the block "step 120" turns it on
 PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
@@ -3904,7 +3905,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','importMasterlist','installTriggers',
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','fillTravelTimes','importMasterlist','installTriggers',
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob','allowPreadviceEmail'].sort();
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
@@ -9653,7 +9654,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
     v=boardMasterlist(adm.token,'client'); const alphaR=tab('ML - Client').rows.findIndex(r=>r[1]==='Test Client Alpha')+1;
     let d=boardMlAddrSave(adm.token,{id:'',client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',pod:'42',whCash:'1,500',driver:'3500',basic:'5000',variable:'300',rateNote:'42 km by Google Maps from Manila Port'});
     let ar=tab('ML - Client Addresses').rows.find(r=>r[0]===d.savedAddr);
-    ok(tab('ML - Client Addresses').rows[0].slice(14).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
+    ok(tab('ML - Client Addresses').rows[0].slice(14,22).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
        'the address keeps its distance and expenses in ML - Client Addresses (POD KM … RATE); the rate is worked out again on save: ' + ar.slice(14).join('|'));
     const pa=d.cv.addrs.find(a=>a.id===d.savedAddr); ok(pa.pod===42 && pa.rate===13460 && pa.whCash===1500, 'the board gets them with the address');
     throws(()=>boardMlAddrSave(adm.token,{id:d.savedAddr,client:'Test Client Alpha',code:'TCA',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',whCash:'lots'}), /as numbers/, 'an amount that is not a number is refused');
@@ -10958,6 +10959,98 @@ console.log('— December 27 (step 113): the system detects single and double tr
   ok(dblBudgetIn_(D(b.id),doubleOf_(D(b.id)))===false && dblBudgetIn_(D(a.id),doubleOf_(D(a.id)))===false, 'it joined a return that had started: its budget is asked on its own');
   DOUBLE_DETECT=false; drop(); a=send(J,'PORT_WH',MICT,WHS,'MSKU1234565',by); ok(!a.double && !pair(a.id), 'DOUBLE_DETECT = false: nobody says, as before');
   drop(); until(d1,P1,'Container Dropped'); TRIP_QUEUE=K113.q; DISPATCH_CHAT=K113.c; DRIVER_STARTS_TRIPS=K113.s; SHIP_BUDGET_REQUIRED=K113.b; restore();
+}
+console.log('— December 28 (step 124): travel and waiting times in the Masterlist, filled in by Google Maps and from the trips driven');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); mlistChanged_(); };
+  const src=fs.readFileSync('../app/Code.gs','utf8'), adm=officeLogin('dispatch','test-pass-1'), K={ lean:FLEET_LEAN, work:FLEET_WORK };
+  ok(/var TRAVEL_ON = true;/.test(src) && /var TRAVEL_TRUCK_FACTOR = 1\.5;/.test(src) && /var BOOKING_GRACE_MIN = 60;/.test(src), 'as delivered: the travel times are on, a truck takes 1.5 times the driving time of Google Maps, a booking has an hour of grace');
+  let m=boardMasterlist(adm.token,'penalty');
+  ok(!m.tabs.some(t=>t.k==='travel-times') && !tab('ML - Travel Times'), 'TRAVEL_ON = false: the Masterlist has no tab Travel Times');
+  TRAVEL_ON=true;
+  m=boardMasterlist(adm.token,'travel-times'); const TT=()=>tab('ML - Travel Times'), row=n=>TT().rows.find(r=>r[0]===n), MICT=PORTS[0], ATI=PORTS[1], CY='PRLI MANILA DEPOT';
+  ok(m.tab.k==='travel-times' && m.tabs.some(t=>t.name==='Travel Times') && TT().rows[0].join('|')==='PLACE|TYPE|CITY|TCSI TO PLACE MIN|PLACE TO PORT MIN|WAITING MIN|KM FROM PORT|NOTE', 'opened by someone who may edit: the tab Travel Times is made, with its headings');
+  ok(row('TCSI')[1]==='YARD' && row('TCSI')[5]===60 && row(MICT)[1]==='PORT' && row(MICT)[4]===0 && row(MICT)[5]===180 && row(ATI) && row(CY)[1]==='CY' && row(CY)[5]===240 && row(CY)[3]==='' && row(CY)[4]==='',
+     'its rows: TCSI (waiting 60), each port (to the port 0, waiting 180), each CY (waiting 240); the travel times are empty until they are filled');
+  boardMasterlist(adm.token,'travel-times'); ok(mlistMeta_().tabs.filter(t=>t.k==='travel-times').length===1 && TT().rows.length===7, 'opened again: still one tab, the same rows');
+  // while a cell is empty the portal counts with an estimate
+  let p=travelPlace_(MICT), c=travelPlace_(CY), t=travelPlace_(TALA_YARD_NAME);
+  ok(t.k==='T' && t.id==='T' && t.w===60 && p.k==='P' && p.a===90 && p.b===0 && p.w===180 && c.k==='C' && c.a===90 && c.b===60 && c.w===240 && travelPlace_('ATI')===travelPlace_(ATI) && travelPlace_('SOMEWHERE ELSE')===null,
+     'an empty cell counts with an estimate: TCSI to a port or a CY 90 minutes, a CY to the port 60; a place that is no port, CY, TCSI or address has no times');
+  // Google Maps fills the tab (a stand-in for the Maps service, as in mock.js: __mapsMin = the minutes of a route, __mapsFail = Google refuses)
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f,
+    getDirections:()=>{ if (__mapsFail) throw new Error('Service invoked too many times for one day: route.'); __mapsAsked.push(q.o+' → '+q.d); const mn=typeof __mapsMin==='function' ? __mapsMin(q.o,q.d) : __mapsMin||0; return mn||__mapsKm ? { routes:[{ legs:[{ distance:{ value:Math.round((__mapsKm||0)*1000) }, duration:{ value:Math.round(mn*60) } }] }] } : { routes:[] }; } }; return f; } };
+  __mapsAsked.length=0; __mapsMin=(o,d)=>/Tala, Caloocan/.test(o) ? 41 : 22; __mapsKm=10;
+  row(ATI)[3]=75;      // typed by the office
+  mlistChanged_('ML - Travel Times'); let n=travelFill_(30);
+  ok(row(MICT)[3]===65 && row(ATI)[3]===75 && row(CY)[3]===65 && row(CY)[4]===35 && row('TCSI')[3]==='' && row('TCSI')[4]==='', 'the fill: 41 minutes by Google become 65 for a truck (× 1.5, up to the next 5), 22 become 35; what the office typed (75) is kept; TCSI has no travel time of its own');
+  ok(__mapsAsked.some(q=>/^Tala, Caloocan City, Metro Manila, Philippines → MICT \(Manila International Container Terminal\), Manila, Philippines$/.test(q)) && __mapsAsked.some(q=>/^PRLI MANILA DEPOT, Philippines → Manila Port, Manila, Philippines$/.test(q)) && !__mapsAsked.some(q=>/ATI South Harbor/.test(q)),
+     'Google is asked TCSI to the place and the place to the port, and nothing for a cell that is filled');
+  p=travelPlace_(MICT); c=travelPlace_(CY);
+  ok(p.a===65 && c.a===65 && c.b===35 && travelPlace_(ATI).a===75, 'and the portal counts with the filled times');
+  const asked=__mapsAsked.length; n=travelFill_(30); ok(__mapsAsked.length===asked || mlAddrRows_().some(a=>a.status==='ACTIVE'), 'a second run asks nothing more for the tab');
+  // the three times of each client address
+  const AD=()=>tab('ML - Client Addresses'), ah=AD().rows[0];
+  ok(ah.length===25 && ah.slice(22).join('|')==='PORT TO WH MIN|WAITING MIN|WH TO TCSI MIN' && ah.slice(14,22).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE', 'ML - Client Addresses has three more columns at the end: PORT TO WH MIN, WAITING MIN, WH TO TCSI MIN');
+  m=boardMasterlist(adm.token,'client'); const cl=m.cv.addrs.find(a=>a.status!=='REMOVED')||null, c0=mlClientRows_()[0];
+  let d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba' }); const id=d.savedAddr, ar=()=>AD().rows.find(r=>r[0]===id);
+  ok(d.cv.travel===true && ar() && ar()[22]==='' && ar()[23]==='' && ar()[24]==='', 'a new address has no times yet');
+  let w=travelWh_()[up_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba'))];
+  ok(w && w.k==='W' && w.id==='W:'+id && w.p===120 && w.w===120 && w.t===150 && w.est===true, 'until they are filled the portal counts 120 minutes from the port, 120 of waiting and 150 to TCSI');
+  __mapsAsked.length=0; __mapsMin=(o,dd)=>/^Manila Port/.test(o) ? 100 : 130; n=travelFill_(30);
+  ok(ar()[22]===150 && ar()[23]===120 && ar()[24]===195 && n>=3 && __mapsAsked.some(q=>q==='Manila Port, Manila, Philippines → 88 Sample Road, Calamba, Laguna, Calamba, Philippines') && __mapsAsked.some(q=>/^88 Sample Road, Calamba, Laguna, Calamba, Philippines → Tala, Caloocan/.test(q)),
+     'the fill: port to the address 100 minutes by Google = 150, the address to TCSI 130 = 195, waiting 120 (no trip there yet)');
+  w=travelWh_()[up_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba'))]; ok(w.p===150 && w.w===120 && w.t===195 && w.est===false && travelPlace_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba')).p===150, 'and the portal counts with them');
+  // typed on the address form
+  d=boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba', tPort:'140', wait:'90 min', tTcsi:'' });
+  ok(ar()[22]===140 && ar()[23]===90 && ar()[24]==='' && d.cv.addrs.find(a=>a.id===id).tPort===140 && d.cv.addrs.find(a=>a.id===id).wait===90, 'typed on the address form: 140 and 90 are saved, an emptied field is empty again');
+  throws(()=>boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba', tPort:'two hours' }),/Type the minutes as a number/,'a time that is not a number is refused');
+  d=boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH 2', address:'88 Sample Road, Calamba, Laguna', city:'Calamba' });
+  ok(ar()[4]==='Travel WH 2' && ar()[22]===140 && ar()[23]===90, 'a save that does not send the times (an older page) leaves them as they are');
+  n=travelFill_(30); ok(ar()[22]===140 && ar()[23]===90 && ar()[24]===195, 'the next fill takes only the empty cell (to TCSI), the typed ones stay');
+  // Google finds no road, answers nonsense, or refuses
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'No Road WH', address:'1 Island Road, Somewhere', city:'' }); const id2=d.savedAddr, ar2=()=>AD().rows.find(r=>r[0]===id2);
+  __mapsMin=0; __mapsKm=0; n=travelFill_(30);
+  ok(ar2()[22]===120 && ar2()[23]===120 && ar2()[24]===150, 'Google finds no road: the estimate is written (120, 150), so the address is asked once');
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Far WH', address:'5 Far Road, Elsewhere', city:'' }); const id3=d.savedAddr, ar3=()=>AD().rows.find(r=>r[0]===id3);
+  __mapsMin=900; n=travelFill_(30); ok(ar3()[22]===120 && ar3()[24]===150, 'an answer of more than 8 hours is not believed: the estimate is written');
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Later WH', address:'9 Later Road, Pasig', city:'Pasig' }); const id4=d.savedAddr, ar4=()=>AD().rows.find(r=>r[0]===id4);
+  __mapsFail=true; __mapsAsked.length=0; n=travelFill_(30);
+  ok(ar4()[22]==='' && ar4()[24]==='' && ar4()[23]===120 && __mapsAsked.length===0, 'Google refuses (the questions of the day are used up): the travel times stay empty for the next run, the waiting time is filled');
+  __mapsFail=false; __mapsMin=30; __mapsAsked.length=0; n=travelFill_(30, 1);
+  ok(__mapsAsked.length===1 && ar4()[22]===45 && ar4()[24]==='', 'a run asks no more questions than it is allowed (here 1): the rest waits');
+  n=travelFill_(30); ok(ar4()[24]===45, 'and is filled by the next run');
+  // the waiting time of the trips already driven
+  const st=tab_(STATUS_SHEET), WHT=whTo_('Travel WH 2','88 Sample Road, Calamba, Laguna','Calamba'), H=3600000, t0=Date.now()-30*H;
+  const step=(id,type,drop,back,status,ms)=>{ const r=STATUS_HEADERS.map(()=>''); r[SC['TIMESTAMP']]=new Date(ms); r[SC['PLATE']]='NAA 1234'; r[SC['DRIVER']]='JUAN DELA CRUZ'; r[SC['STATUS']]=status; r[SC['TRIP ID']]=id; r[SC['TRIP TYPE']]=type; r[SC['PICKUP']]=MICT; r[SC['DROP / CONSIGNEE']]=drop; r[SC['EMPTY RETURN TO']]=back; r[SC['CONTAINER NO.']]='TRVU1240001'; st.appendRow(r); };
+  [['TW1',95],['TW2',125],['TW3',300]].forEach(([tid,mn],i)=>{ const b=t0+i*8*H; step(tid,'PORT_WH',WHT,'',S.AT_DROP,b); step(tid,'PORT_WH',WHT,CY,S.UNLOAD_END,b+mn*60000); step(tid,'PORT_WH',WHT,CY,S.AT_EMPTY,b+mn*60000+H); step(tid,'PORT_WH',WHT,CY,S.DROPPED,b+mn*60000+H+50*60000); });
+  const pw=travelPastWaits_();
+  ok(pw[up_(WHT)]===125 && pw[up_(CY)]===50, 'three trips to the address waited 95, 125 and 300 minutes from At Drop to Unloading End: the middle one counts (125); the CY: 50 minutes from the arrival to Container Dropped');
+  ar()[23]=''; row(CY)[5]=''; mlistChanged_(); n=travelFill_(30);
+  ok(ar()[23]===125 && row(CY)[5]===50, 'an empty waiting time is filled from those trips');
+  // the board gets the times of the places on Fleet
+  const Q0=TRIP_QUEUE; TRIP_QUEUE=true; FLEET_WORK=true; FLEET_LEAN=true; let bd=boardData(adm.token);
+  ok(bd.travel && bd.travel.on && bd.travel.grace===60 && bd.travel.tcsi.k==='T' && bd.travel.at[up_(MICT)].k==='P' && bd.travel.at[up_(CY)].b===35 && bd.travel.at[up_(TALA_YARD_NAME)].id==='T' && typeof bd.travel.off==='number' && bd.travel.off===-new Date().getTimezoneOffset(),
+     'the board gets the times of the ports, the CYs and TCSI, the grace of a booking and the time zone of the portal');
+  FLEET_LEAN=false; bd=boardData(adm.token); ok(bd.travel===null, 'without the lean Fleet table of update 123 the board gets none');
+  FLEET_LEAN=true; TRAVEL_ON=false; bd=boardData(adm.token); ok(bd.travel===null && travelFill_(30)===0, 'TRAVEL_ON = false: no times for the board, and the timer fills nothing');
+  TRAVEL_ON=true;
+  // the timer and the editor
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Timer WH', address:'3 Timer Road, Taguig', city:'Taguig' }); const id5=d.savedAddr, ar5=()=>AD().rows.find(r=>r[0]===id5);
+  __mapsMin=20; const tick=portalTick();
+  ok(ar5()[22]===30 && ar5()[24]===30 && /3 travel time\(s\) filled\./.test(tick), 'the timer of every 30 minutes fills what is empty: '+String(tick).slice(-60));
+  ok(/^0 travel and waiting time\(s\) filled\.$/.test(fillTravelTimes()), 'fillTravelTimes from the editor: nothing left to fill');
+  __webCall=true; try { throws(()=>fillTravelTimes(),/runs from the Apps Script editor only/,'the web page cannot run it'); } finally { __webCall=false; }
+  // a CY that came later gets its row
+  { const T0=TT(), at=T0.rows.findIndex(r=>r[0]==='ESAFE'); T0.rows.splice(at,1); mlistChanged_(); __mapsMin=10; n=travelFill_(30); const e=row('ESAFE');
+    ok(T0.rows.filter(r=>r[0]==='ESAFE').length===1 && e[1]==='CY' && e[5]===240 && e[3]===15 && e[4]===15 && T0.rows.filter(r=>r[0]==='TCSI').length===1 && T0.rows.filter(r=>r[0]===MICT).length===1, 'a CY of the portal that has no row yet (one added later to the Movements sheet) gets its row at the next run, filled in; no row is doubled');
+    n=travelFill_(30); ok(T0.rows.filter(r=>r[0]==='ESAFE').length===1, 'and only once'); }
+  // a tab whose headings were renamed is left alone
+  TT().rows[0][3]='MINUTES FROM YARD'; row(MICT)[5]=''; mlistChanged_(); n=travelFill_(30); ok(row(MICT)[5]==='', 'someone renamed a heading of the tab: the fill leaves the tab alone');
+  delete global.Maps; __mapsMin=0; __mapsKm=0; __mapsAsked.length=0; FLEET_LEAN=K.lean; FLEET_WORK=K.work; TRIP_QUEUE=Q0; TRAVEL_ON=false; restore();
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
