@@ -460,6 +460,9 @@
     .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
+    .sp-nth { color:#1d4ed8; font-weight:700; font-size:12.5px; } .sp-left { font-size:12.5px; font-weight:600; color:#1d4ed8; } .sp-left.soon { color:#b45309; } .sp-left.gone { color:#b91c1c; }
+    .sp-lct { min-width:172px; max-width:200px; } #spList .sp-bkc { min-width:128px; } .sp-rmk { min-width:178px; font-size:13px; } .sp-rmk > div { margin-bottom:5px; } .sp-rmk span:not(.pill) { display:block; font-size:12px; } .rk-ext b { color:#dc2626; } .rk-ok { color:#15803d; } .rk-re { color:#1d4ed8; } .rk-up { color:#9a3412; font-weight:600; } .sp-rmk a.pill, .sp-rmk span.pill { white-space:nowrap; }
+    .ak-list { max-height:38vh; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:12px; padding:4px 12px 10px; } .ak-list h4 { margin:10px 0 4px; font-size:13px; } .ak-row { display:flex; gap:10px; align-items:flex-start; padding:6px 0; margin:0; font-weight:400; cursor:pointer; } .ak-row input { width:auto; margin-top:3px; } .ak-row small { display:block; color:var(--sub); }
     .bk-tabs { margin-top:10px; padding:9px 12px; border-radius:10px; background:#ecfdf5; color:#065f46; font-size:13px; } .bk-tabs.bad { background:#fff7ed; color:#9a3412; } .bk-tabs .btn { margin-left:6px; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
     /* update 110: the storage fee of the port */
@@ -579,7 +582,7 @@
     #dispatchList td { vertical-align:top; }
     tr.dp-g1 td { border-bottom-style:dashed; } tr.dp-g1 td:first-child, tr.dp-g2 td:first-child { box-shadow:inset 3px 0 0 #93c5fd; }
     .sp-way { color:var(--sub); font-size:11.5px; margin-top:3px; white-space:nowrap; }
-    .sp-mv div + div { margin-top:2px; } #spList td.sp-mv { min-width:210px; } #spList .sp-spec { margin-top:3px; } #spList .sp-brk { max-width:200px; } #spList .sp-whto { white-space:normal; max-width:200px; }
+    .sp-mv div + div { margin-top:2px; } #spList td.sp-mv { min-width:150px; } #spList .sp-spec { margin-top:3px; } #spList .sp-brk { max-width:200px; } #spList .sp-whto { white-space:normal; max-width:200px; }
     #spList td.sp-trip .sp-way { margin-top:0; } #spList .sp-go { display:flex; align-items:center; gap:7px; white-space:nowrap; } #spList .sp-go select { width:148px; } #spList .sp-go select, #spList .sp-adr select, #spList .sp-adr input { box-sizing:border-box; margin:0; padding:6px 8px; font:inherit; font-size:12.5px; }
     #spList tr.sp-r1 > td:not([rowspan]) { border-bottom:0; padding-bottom:4px; } #spList tr.sp-r1 { height:1px; } #spList tr.sp-r2 td { padding-top:0; } #spList .sp-adr { display:flex; flex-direction:column; gap:5px; } #spList .sp-adr select, #spList .sp-adr input { width:100%; }
     .sb-fees { font-size:13px; margin:8px 0 0; padding:8px 10px; border:1px dashed #fdba74; background:#fff7ed; border-radius:10px; color:#7c2d12; }
@@ -1120,7 +1123,7 @@
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
-      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Yard report: the empties and loaded that are available</small></span><i class="n" id="nShip" hidden></i></button>
+      <button data-go="ship" data-perm="dispatch" id="navShip"><span class="ic">🚢</span><span class="tx"><b>Booking</b><small>Loaded containers: storage, booking, trip</small></span><i class="n" id="nShip" hidden></i></button>
       <button data-go="preadv" id="navPreadv" hidden><span class="ic">📨</span><span class="tx"><b>Pre-adviser</b><small>Empties to pre-advise: photos, request, follow-up, LCT, return booking</small></span><i class="n" id="nPreadv" hidden></i></button>
       <button data-go="track" id="navTrack" hidden><span class="ic">🔎</span><span class="tx"><b>Track and trace</b><small>Where each container is · tracking links of clients and brokers</small></span></button>
       <button data-go="rider" id="navRider" hidden><span class="ic">🏍️</span><span class="tx"><b>Rider</b><small>Gate pass and budget to the driver before the port · gate in</small></span><i class="n" id="nRider" hidden></i></button>
@@ -1327,6 +1330,8 @@
           <div class="seg" id="spSizeSeg" role="group" aria-label="Container size" hidden></div>
           <div class="seg" id="spBkSeg" role="group" aria-label="Booking" hidden></div>
           <div class="seg" id="spFeeSeg" role="group" aria-label="Port storage" hidden></div>
+          <div class="seg" id="spDueSeg" role="group" aria-label="Storage and demurrage day" hidden></div>
+          <button type="button" class="btn sm" id="spAsk" hidden></button>
           <div class="seg" id="spBudSeg" hidden><button data-b="ALL" class="on">Any budget</button><button data-b="NO">No budget</button><button data-b="YES">Budgeted</button></div>
           <input id="spFind" placeholder="Search container, line, destination" autocomplete="off"></div>
         <p class="sub" id="spLead">The containers of the yard report that wait for a tractor. They are assigned on the <b>Dispatch</b> screen: choose the driver there, then the container. <b>Outgoing</b> is an empty from Tala to a port or a designated CY. <b>Incoming</b> is a loaded container from the port to Tala.</p>
@@ -2642,7 +2647,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 119;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 120;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4246,12 +4251,17 @@ function plDestPick(x, d) {
   var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; };
   return '<select data-sd="dest" aria-label="Trip of ' + esc(x.containerNo) + '">' + o("", "TCSI or warehouse?", !d.v) + o("TALA", "TCSI", d.v === "TALA") + o("WH", "Warehouse", !!d.v && d.v !== "TALA") + '</select>';
 }
+// Update 120: "Warehouse 1, town, province"; the full address shows when the mouse rests on the field, and goes to the driver as before
+function whShort(x, q) {
+  var l = ((B.data.ship && B.data.ship.whs) || {})[x.wk] || ((SP.data && SP.data.whs) || {})[x.wk] || [], w = l.filter(function(k) { return k.id === q.id; })[0];
+  return (w && w.short) || q.to;
+}
 // The warehouse, or an address that is typed: a line of its own under Container and Trip; "" = the trip has none
 function plDestAdr(x, d) {
   if (!d.v || d.v === "TALA") return "";
   var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x);
-  return (l.length ? '<select data-sd="wh" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
-      l.map(function(q) { return o(q.id, q.to + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
+  return (l.length ? '<select data-sd="wh" title="' + esc(d.to || "") + '" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
+      l.map(function(q) { return o(q.id, whShort(x, q) + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
     (d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '');
 }
 function plDestTx(x) { return String(PLT.destTx[x.id] !== undefined ? PLT.destTx[x.id] : x.tripTo === "ELSE" ? x.deliverTo || "" : ""); }
@@ -4424,7 +4434,7 @@ $("planList").onclick = $("dqList").onclick = function(e) {
   var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
   if (a) { plAssignGo(a); return; }
   a = e.target.closest ? e.target.closest('button[data-pa="book"]') : null;      // update 115: to the row of this container on Booking, where its trip is picked
-  if (a) { var x = dpShipOf(a.closest("tr[data-ship]").getAttribute("data-ship")); if (x) { SP.filter = SP.size = SP.book = SP.fee = SP.bud = "ALL"; TF.ship = ""; SP.find = $("spFind").value = x.containerNo; go("ship"); } return; }
+  if (a) { var x = dpShipOf(a.closest("tr[data-ship]").getAttribute("data-ship")); if (x) { SP.filter = SP.size = SP.book = SP.fee = SP.due = SP.bud = "ALL"; TF.ship = ""; SP.find = $("spFind").value = x.containerNo; go("ship"); } return; }
   var b = e.target.closest ? e.target.closest("button[data-pl]") : null; if (b) planAct(b); };
 // what is picked on a row of Assign driver stays when the board repaints
 $("planList").addEventListener("change", function(e) {
@@ -9070,7 +9080,7 @@ Array.prototype.forEach.call($("csSeg").querySelectorAll("button"), function(b) 
 $("csFind").addEventListener("input", function() { CS.find = this.value; renderChassis(); });
 
 /* ---------- shipments: the Tala yard's report, and the containers that are available. They are assigned on the Dispatch form. ---------- */
-var SP = { data: null, busy: false, filter: "ALL", size: "ALL", book: "ALL", fee: "ALL", find: "", file: null, bud: "ALL", picked: {} };
+var SP = { data: null, busy: false, filter: "ALL", size: "ALL", book: "ALL", fee: "ALL", due: "ALL", find: "", file: null, bud: "ALL", picked: {} };
 var YR = { data: null, stamp: "", sheet: "", find: "", busy: false };      // every sheet of the yard report that was uploaded last
 function shipClear() {
   SP.data = null; SP.filter = "ALL"; SP.size = "ALL"; SP.book = "ALL"; SP.fee = "ALL"; SP.find = ""; SP.file = null;
@@ -9281,13 +9291,21 @@ function feeFits(x, f) {
   var p = x.portFee; if (!p || p.day === null) return false;
   return f === "PAY" ? p.amount > 0 : f === "SOON" ? p.tier !== "OVER" && p.overIn <= SP.data.portFee.soonDays : p.tier === f;
 }
+// Update 120: the storage or the demurrage day: GONE = one of them has passed, SOON = the first of them ends within 24 hours (today or tomorrow)
+function dueFits(x, f) {
+  if (f === "ALL") return true;
+  var r = x.rmk, l = r ? [r.sLeft, r.dLeft].filter(function(n) { return typeof n === "number"; }) : [], m = l.length ? Math.min.apply(null, l) : null;
+  return m !== null && (f === "GONE" ? m < 0 : f === "SOON" ? m === 0 || m === 1 : m <= 1);
+}
 // The kind, size, booking and storage filters together; o = { book: "YES" } puts another choice in the place of the one that is on (for the counts on the buttons)
 function shipFits(x, o) {
   var f = function(k) { return o && o[k] || SP[k]; };
-  return (f("filter") === "ALL" || x.kind === f("filter")) && (f("size") === "ALL" || String(x.size) === f("size")) && bookFits(x, f("book")) && feeFits(x, f("fee")) && (TF.ship !== "NORATE" || !!x.noRate);
+  return (f("filter") === "ALL" || x.kind === f("filter")) && (f("size") === "ALL" || String(x.size) === f("size")) && bookFits(x, f("book")) && feeFits(x, f("fee")) && dueFits(x, f("due")) && (TF.ship !== "NORATE" || !!x.noRate);
 }
 function renderShip() {
   var d = SP.data; if (!d) return;
+  if (d.empties === false) { d = Object.assign({}, d, { available: d.available.filter(function(x) { return x.kind !== "EMPTY"; }) }); SP.filter = "ALL"; }      // update 120 (MANU: "empty return is not part of booking. its part of pre adviser")
+  $("spSeg").hidden = d.empties === false;
   var c = d.counts;
   var inc = d.incoming || null;
   var bud = d.budget && d.budget.on ? d.budget : null, canBud = !!(bud && bud.can), canD = d.canDispatch !== false;      // the trip budget the encoder sets per container
@@ -9295,17 +9313,17 @@ function renderShip() {
   var budCol = !!bud && bud.column !== false;      // update 87: no Trip budget column while the rate matrix gives the budget (SHIP_BUDGET_COLUMN)
   var bkEdit = d.bookingEdit === true;      // update 87
   var paOn = !!(d.preadvise && d.preadvise.on), paCan = !!(d.preadvise && d.preadvise.can);      // update 100: PREADVISE_ON in Code.gs, and may this account mark it: the booking date & time is typed here, in a column of its own (SHIP_BOOKING_EDIT)
-  $("spTiles").innerHTML = '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div><div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
+  $("spTiles").innerHTML = (d.empties === false ? '' : '<div class="tile"><b>' + c.EMPTY + '</b>Empty returns waiting</div>') + '<div class="tile"><b>' + c.LOADED + '</b>Loaded waiting' + (inc ? '<div class="sp-det">' + (c.INCOMING || 0) + ' at the port (Incoming sheet)</div>' : '') + '</div>' +
     '<div class="tile"><b>' + c.ASSIGNED + '</b>Sent, not started</div><div class="tile"><b>' + c.RUNNING + '</b>On the way</div>' +
     (d.portFee && d.portFee.n ? '<div class="tile' + (d.portFee.paying ? ' alert' : '') + '" id="spFeeTile"><b>' + esc(peso(d.portFee.total)) + '</b>Port storage so far<div class="sp-det">' + d.portFee.paying + ' of ' + d.portFee.n + ' at the port past the free days' + (d.portFee.est ? ' · ' + d.portFee.est + ' estimated' : '') + (d.portFee.soonDays === undefined ? '' : '<br>' + d.portFee.basic + ' basic storage · ' + d.portFee.over + ' overstaying' + (d.portFee.soon ? ' · ' + d.portFee.soon + ' more within ' + d.portFee.soonDays + ' days' : '')) + '</div></div>' : '') +
     (bud && pre ? (c.NORATE ? '<div class="tile alert" id="spRateTile"><b>' + c.NORATE + '</b>Waiting, not in the rate matrix</div>' : '')
       : bud ? '<div class="tile' + (c.NOBUDGET ? ' alert' : '') + '" id="spBudTile"><b>' + (c.BUDGETED || 0) + ' of ' + ((c.BUDGETED || 0) + (c.NOBUDGET || 0)) + '</b>Waiting containers budgeted</div>' : '');
   // a counter shows only its own containers: the other filters of the screen go back to all
-  var spT = function(words, is, set, list, note) { return [words, is, function(on) { SP.filter = SP.size = SP.book = SP.fee = SP.bud = "ALL"; SP.find = $("spFind").value = ""; TF.ship = ""; if (on) set(); renderShip(); }, list, note]; };
-  tapTiles("spTiles", [spT("Empty returns waiting", SP.filter === "EMPTY", function() { SP.filter = "EMPTY"; }, "spList"), spT("Loaded waiting", SP.filter === "LOADED", function() { SP.filter = "LOADED"; }, "spList"),
+  var spT = function(words, is, set, list, note) { return [words, is, function(on) { SP.filter = SP.size = SP.book = SP.fee = SP.due = SP.bud = "ALL"; SP.find = $("spFind").value = ""; TF.ship = ""; if (on) set(); renderShip(); }, list, note]; };
+  tapTiles("spTiles", (d.empties === false ? [] : [spT("Empty returns waiting", SP.filter === "EMPTY", function() { SP.filter = "EMPTY"; }, "spList")]).concat([spT("Loaded waiting", SP.filter === "LOADED", function() { SP.filter = "LOADED"; }, "spList"),
     spT("Sent, not started", TF.ship === "ASSIGNED", function() { TF.ship = "ASSIGNED"; }, "spAssigned", true), spT("On the way", TF.ship === "RUNNING", function() { TF.ship = "RUNNING"; }, "spAssigned", true),
     spT("Port storage so far", SP.fee === "PAY", function() { SP.fee = "PAY"; }, "spList"), spT("Waiting, not in the rate matrix", TF.ship === "NORATE", function() { TF.ship = "NORATE"; }, "spList", true),
-    spT("Waiting containers budgeted", SP.bud === "NO", function() { SP.bud = "NO"; }, "spList")]);
+    spT("Waiting containers budgeted", SP.bud === "NO", function() { SP.bud = "NO"; }, "spList")]));
   $("spUpCard").hidden = !canD; $("spIncRead").hidden = !canD;
   $("spBudSeg").hidden = !bud || pre; $("spBudBar").hidden = !(canBud || (bud && pre && budCol)); $("spBudMany").hidden = pre;
   if (!bud || pre) SP.bud = "ALL";
@@ -9383,6 +9401,18 @@ function renderShip() {
     return '<button type="button" data-s="' + o[0] + '" title="' + esc(o[2]) + '" aria-pressed="' + (SP.fee === o[0]) + '"' + (SP.fee === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + n + '</span>') + '</button>';
   }).join("");
   Array.prototype.forEach.call($("spFeeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.fee = b.getAttribute("data-s"); renderShip(); }; });
+  if (d.empties === false) $("spLead").innerHTML = 'The loaded containers of the <b>Incoming sheet</b> that wait at the port, and the loaded ones of the yard report. Type their booking here; the driver is picked on <b>Planner</b>. The empty returns are on <b>Pre-adviser</b>.';
+  // update 120 (MANU: "add filter for expired and 24 hrs from storage/demurrage expiration"), and the request to the broker
+  var dueN = function(k) { return d.available.filter(function(x) { return shipFits(x, { due: k }); }).length; }, dueOn = d.available.some(function(x) { return x.rmk && (x.rmk.sLeft !== null || x.rmk.dLeft !== null); });
+  if (!dueOn) SP.due = "ALL";
+  $("spDueSeg").hidden = !dueOn;
+  $("spDueSeg").innerHTML = !dueOn ? "" : [["ALL", "Any validity", "Every container"], ["GONE", "Expired", "The storage or the demurrage day has passed"], ["SOON", "Within 24 hours", "The storage or the demurrage ends today or tomorrow"]].map(function(o) {
+    return '<button type="button" data-d="' + o[0] + '" title="' + esc(o[2]) + '" aria-pressed="' + (SP.due === o[0]) + '"' + (SP.due === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + dueN(o[0]) + '</span>') + '</button>'; }).join("");
+  Array.prototype.forEach.call($("spDueSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.due = b.getAttribute("data-d"); renderShip(); }; });
+  var askL = d.available.filter(function(x) { return shipFits(x) && dueFits(x, "ASK"); });
+  $("spAsk").hidden = !(d.askExt && dueOn && mayDo("boardStorageAsk")); $("spAsk").disabled = !askL.length;
+  $("spAsk").textContent = "✉ Request storage extension" + (askL.length ? " (" + askL.length + ")" : "");
+  $("spAsk").onclick = function() { shipAskForm(askL); };
   var q = SP.find.toUpperCase().replace(/\s+/g, " ").trim();
   var shown = d.available.filter(function(x) {
     return shipFits(x) && (SP.bud === "ALL" || (SP.bud === "YES") === budSet(x)) && (!q || [x.containerNo, x.line, x.dest, x.consignee, x.drop, x.tripLabel, x.flow, x.pickup, x.port, x.remarks, x.broker, x.item, x.bl, x.storage, x.booking, x.client, x.clientCode, x.clientName, x.gatepass ? "GATE PASS GATEPASS" : ""].join(" ").toUpperCase().indexOf(q) > -1);
@@ -9405,7 +9435,7 @@ function renderShip() {
      the LCT) are what the Outgoing tab of the Movements sheet says about the container. */
   var dash = '<span class="muted">—</span>', inPorts = (B.data && B.data.options && B.data.options.incomingPorts) || [], inNames = inPorts.map(dpShort).join(" or ");
   $("spList").innerHTML = shown.length ? '<table><tr>' + (canBud ? '<th class="sp-pick"><input type="checkbox" id="spPickAll" aria-label="Tick all that are shown"' + (shown.every(function(x) { return SP.picked[x.id]; }) ? ' checked' : '') + '></th>' : '') +
-    '<th></th><th>Client</th><th>Container</th><th>Trip</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + ('<th class="sp-feec">' + (d.portFee ? 'Port storage fee' : 'From / to') + '</th>') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th></th></tr>' + shown.map(function(x) {
+    '<th></th><th>Client</th><th>Container</th><th>Trip</th><th>' + (inc ? 'LCT / storage' : 'LCT') + (!bkEdit && d.outgoing && d.outgoing.booking ? ' / booking' : '') + '</th>' + ('<th class="sp-feec">' + (d.portFee ? 'Port storage fee' : 'From / to') + '</th>') + (bkEdit ? '<th>Booking date &amp; time</th>' : '') + (budCol ? '<th>Trip budget</th>' : '') + '<th>Remarks</th></tr>' + shown.map(function(x) {
     var empty = x.kind === "EMPTY", incoming = !empty && !!x.flow && !x.ask, mv = clientCell(x), way, when;
     var about = (x.consignee || x.dest ? '<div class="muted">' + (x.consignee ? 'Consignee: ' + esc(x.consignee) : '') + (x.consignee && x.dest ? ' · ' : '') + (x.dest ? 'pre-advise: ' + esc(x.dest) : '') + '</div>' : '') +
       (x.dto ? '<div class="sp-dto">📍 Client\'s warehouse: ' + esc(x.dto) + '</div>' : '');      // update 73: chosen by the client on 2C Shipper
@@ -9435,8 +9465,8 @@ function renderShip() {
     return '<tr data-id="' + esc(x.id) + '"' + (adr ? ' class="sp-r1"' : '') + '>' + (canBud ? '<td class="sp-pick"' + rs + '><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag"' + rs + '>' + tag + '</td><td class="sp-mv"' + rs + '>' + mv + '</td>' +
       '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size || x.line ? '<div class="sp-spec">' + (x.size ? esc(x.size) + "'" : '') + (x.size && x.line ? ' · ' : '') + esc(x.line || '') + '</div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
       '<td class="sp-trip">' + (empty ? '<div class="sp-way">Tala → Destination</div>' : incoming ? spDest(x) : '<div class="sp-way">' + (x.ask ? 'Chosen on Dispatch' : esc(x.tripLabel || "—")) + '</div>') + '</td>' +
-      '<td class="nw"' + rs + '>' + when + '</td>' + ('<td class="sp-feec"' + rs + '>' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc"' + rs + '>' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc"' + rs + '>' + budCell(x, canBud) + '</td>' : '') +
-      '<td class="nw"' + rs + '>' + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
+      '<td class="sp-lct"' + rs + '>' + when + '</td>' + ('<td class="sp-feec"' + rs + '>' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc"' + rs + '>' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc"' + rs + '>' + budCell(x, canBud) + '</td>' : '') +
+      '<td class="sp-rmk"' + rs + '>' + spRemark(x) + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
         : '<span class="pill info" title="It leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet</span>') :
         (fromBrk(x) ? '<span class="pill info" title="Entered by the broker on 2C Broker; its gate pass is released">2C Broker</span> ' : '') + (canD ? '<button class="btn sm plain" data-rm="' + esc(x.id) + '">Take off</button>' : '')) + '</td></tr>' + (adr ? '<tr class="sp-r2" data-of="' + esc(x.id) + '"><td colspan="2"><div class="sp-adr">' + adr + '</div></td></tr>' : '');
@@ -9538,7 +9568,7 @@ function spDest(x) {
 function spAdr(x) {
   if (!x.destPick) return "";
   var d = plDest(x);
-  return mayDo("boardShipDest") ? plDestAdr(x, d) : d.v && d.v !== "TALA" && d.to ? esc(d.to) : "";
+  return mayDo("boardShipDest") ? plDestAdr(x, d) : d.v && d.v !== "TALA" && d.to ? esc(whShort(x, { id: d.v, to: d.to })) : "";
 }
 function clientCell(x) {
   var code = x.clientCode || "", name = x.clientName === undefined ? x.client || "" : x.clientName, none = '<span class="muted">—</span>', own = x.source === "INCOMING";
@@ -9918,9 +9948,61 @@ function bookLockPaint(lk) {
 }
 // Update 87: the booking date & time of a container, in a column of its own. The office types it (shipBookForm); while none is typed, the booking of
 // the Outgoing tab of the Movements sheet shows, and says so.
+// Update 120: the column Remarks (MANU's pictures: "For Extension = 12 days", "Extended = 15 days", "Rebooked", "Update client delayed booking")
+function nth(n) { var t = n % 100; return n + (t > 10 && t < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
+function spRemark(x) {
+  var r = x.rmk, l = []; if (!r) return "";
+  var days = function(n) { return n + (n === 1 ? " day" : " days"); }, late = r.sLeft !== null && r.sLeft < 0 ? -r.sLeft : 0, need = r.toBook > 0 ? r.toBook : 0;
+  if (late || need) l.push('<div class="rk-ext"><b>For Extension = ' + days(late || need) + '</b>' + (late && need > late ? '<span class="muted">' + days(need) + ' up to the booking</span>' : !late ? '<span class="muted">the booking is after the storage day</span>' : '') + (r.asked ? '<span class="muted">asked ' + esc(r.asked) + '</span>' : '') + '</div>');
+  else if (r.sLeft !== null && x.booking) l.push('<div class="rk-ok">Storage is valid for the booking</div>');
+  if (r.extended) l.push('<div class="rk-ok"><b>Extended = ' + days(r.extended) + '</b></div>');
+  if (r.prev.length) l.push('<div class="rk-re"><b>Rebooked</b>' + r.prev.map(function(p, i) { return '<span>' + nth(i + 1) + ' booking: ' + esc(p) + '</span>'; }).join("") + '</div>');
+  if (r.shift) l.push('<div class="rk-up">Update client: ' + (r.shift === "DELAYED" ? 'delayed' : 'advanced') + ' booking</div>');
+  return l.join("");
+}
+// The hours from now to the booking (MANU: "Time Booked - Current Time", "Time : 52 hours")
+function bookLeft(x) {
+  var r = x.rmk; if (!r || !r.atMs || !r.timed || !x.bookingTyped) return "";
+  var h = (r.atMs - Date.now()) / 3600000, n = Math.floor(Math.abs(h));
+  return '<div class="sp-left' + (h < 0 ? ' gone' : h < 24 ? ' soon' : '') + '">' + (h < 0 ? 'Time passed' + (n ? ': ' + n + (n === 1 ? ' hour' : ' hours') + ' ago' : '') : 'Time: ' + (n ? n + (n === 1 ? ' hour' : ' hours') : 'less than 1 hour')) + '</div>';
+}
+// One email to the broker for the storage of many containers: with a booking, then without one
+async function shipAskForm(list) {
+  if (!list.length) return;
+  var by = {}, names = [];
+  list.forEach(function(x) { var b = x.broker || "No broker"; if (!by[b]) { by[b] = []; names.push(b); } by[b].push(x); });
+  names.sort(function(a, b) { return by[b].length - by[a].length; });
+  var row = function(x) { var r = x.rmk || {}; return '<label class="ak-row"><input type="checkbox" data-ak="' + esc(x.id) + '"' + (r.asked ? '' : ' checked') + '><span><b>' + esc(x.containerNo) + '</b> <span class="muted">' + esc([x.size ? x.size + "'" : "", x.clientName || x.client].filter(Boolean).join(" · ")) + '</span><small>' +
+      esc([x.storage ? "Storage " + x.storage : "", x.demurrage ? "Demurrage " + x.demurrage : "", x.booking ? "Booking " + x.booking : ""].filter(Boolean).join(" · ")) + (r.asked ? ' · <b>asked ' + esc(r.asked) + '</b>' : '') + '</small></span></label>'; };
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>✉ Request storage extension</b><div class="muted">One email to the broker with every ticked container.</div></div><button class="btn sm plain" id="akClose">Close</button></div>' +
+    (names.length > 1 ? '<label for="akBr">Broker</label><select id="akBr">' + names.map(function(n, i) { return '<option value="' + i + '">' + esc(n) + ' (' + by[n].length + ')</option>'; }).join("") + '</select>' : '<p style="margin:10px 0 0">Broker: <b>' + esc(names[0]) + '</b></p>') +
+    '<label for="akTo">Email of the broker</label><input id="akTo" autocomplete="off" placeholder="name@company.com, another@company.com"><div id="akList" class="ak-list"></div>' +
+    '<div class="grid2"><div><label for="akWhy">Reason <span class="muted">(optional)</span></label><input id="akWhy" maxlength="300" autocomplete="off"></div><div><label for="akUntil">Extend until <span class="muted">(without a booking)</span></label><input type="date" id="akUntil"></div></div>' +
+    '<div class="row" style="margin-top:12px"><span class="muted grow" id="akMsg" role="status"></span><button class="btn" id="akSend">Send the request</button></div>');
+  var q = function(s) { return el.querySelector(s); }, cur = names[0], mails = {}, touched = false;
+  var fill = function() {
+    var l = by[cur], a = l.filter(function(x) { return !!x.booking; }), b = l.filter(function(x) { return !x.booking; });
+    q("#akList").innerHTML = (a.length ? '<h4>With booking · ' + a.length + '</h4>' + a.map(row).join("") : '') + (b.length ? '<h4>Without booking · ' + b.length + '</h4>' + b.map(row).join("") : '');
+    q("#akTo").value = mails[cur] || ""; touched = false;
+  };
+  fill();
+  q("#akClose").onclick = closeModal; q("#akTo").oninput = function() { touched = true; q("#akMsg").textContent = ""; };
+  if (q("#akBr")) q("#akBr").onchange = function() { cur = names[Number(this.value)]; fill(); };
+  q("#akSend").onclick = async function() {
+    var ids = Array.prototype.map.call(el.querySelectorAll("[data-ak]:checked"), function(c) { return c.getAttribute("data-ak"); }), b = this, sent = cur;
+    if (!q("#akTo").value.trim()) { q("#akMsg").textContent = "Type the email address of the broker."; q("#akTo").focus(); return; }
+    if (!ids.length) { q("#akMsg").textContent = "Tick at least one container."; return; }
+    b.disabled = true; q("#akMsg").textContent = "Sending…";
+    try {
+      var r = await call("boardStorageAsk", B.token, { broker: sent === "No broker" ? "" : sent, to: q("#akTo").value, ids: ids, reason: q("#akWhy").value, until: q("#akUntil").value });
+      toast(r.message); closeModal(); await shipChanged();
+    } catch (e) { b.disabled = false; q("#akMsg").textContent = ""; fail(e); }
+  };
+  try { var m = await call("boardStorageMail", B.token, names); mails = m.to; if (el.isConnected && !touched) q("#akTo").value = mails[cur] || ""; } catch (e) {}
+}
 function bookCell(x, edit) {
-  var has = !!x.booking;
-  return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div><div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + (x.bookingFile ? ' · <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">TABS file</a>' : '') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
+  var has = !!x.booking, nb = has && x.rmk ? x.rmk.prev.length : 0;
+  return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div>' + (nb ? '<div class="sp-nth">' + nth(nb + 1) + ' booking</div>' : '') + bookLeft(x) + '<div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + (x.bookingFile ? ' · <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">TABS file</a>' : '') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
     (edit ? '<button class="btn sm plain" data-book="' + esc(x.id) + '">' + (has ? 'Change' : 'Set booking') + '</button>' : '');
 }
 function tabsWhen(r) {
@@ -10066,7 +10148,7 @@ function renderYard() {
 $("spYardFind").oninput = function() { YR.find = this.value; renderYard(); };
 $("spFind").oninput = function() { SP.find = this.value; renderShip(); };
 $("spClear").onclick = async function() {
-  var b = this, kind = SP.filter === "ALL" ? "" : SP.filter;
+  var b = this, kind = SP.data && SP.data.empties === false ? "LOADED" : SP.filter === "ALL" ? "" : SP.filter;
   if (!pressTwice(b, "Press again: take off every " + (kind === "EMPTY" ? "empty return " : kind === "LOADED" ? "loaded one " : "shipment ") + "that waits")) return;
   b.disabled = true;
   try { var r = await call("boardShipmentsRemove", B.token, "ALL", kind); toast(r.message); await shipChanged(); } catch (e) { fail(e); }

@@ -15,6 +15,7 @@ vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
+BOOKING_EMPTIES=true; PREADV_LCT_LOCK=true;      // update 120: the older blocks check the empties on Booking and their lock; the block "step 120" turns it on
 PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
@@ -10585,7 +10586,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
-     SHIP_HEADERS.slice(-7).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE|TRIP TO|DELIVER TO|BOOKING FILE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     SHIP_HEADERS.slice(-10).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE|TRIP TO|DELIVER TO|BOOKING FILE|BOOKING LOG|FIRST STORAGE|EXTENSION ASKED' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
      'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
   ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
   SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
@@ -10831,7 +10832,12 @@ console.log('— December 23 (step 109): the broker of the Incoming sheet is One
   ok(O.every(n=>of(n).bill==='ONE CRYSTAL LOGISTICS OPC') && shipPayer_(shipRows_().filter(s=>s.containerNo===O[0]).pop())==='ONE CRYSTAL LOGISTICS OPC', 'the trip is billed to the broker (the client of the trip on Dispatch), as the movements and rates are by broker');
   // update 114: the client code and name on Booking
   const cc=n=>{ const x=of(n); return x.clientCode+'|'+x.clientName; };
-  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-4 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
+  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-7 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
+  // update 120: a later storage day and another booking in the sheet
+  { const X=O[1], xr=ish.rows.find(q=>q[2]===X), sy=()=>{ delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token); return boardShipments(off.token).available.find(x=>x.containerNo===X); };
+    xr[5]=mmdd(day(1)); xr[6]='8:00 AM'; let g=sy(); ok(g.rmk && g.rmk.prev.length===0 && !g.rmk.extended && g.booking, 'update 120: the first booking of the sheet is no rebooking: '+g.booking);
+    xr[9]=mmdd(day(9)); xr[5]=mmdd(day(4)); const was=g.booking; g=sy(); ok(g.rmk.extended===7 && g.rmk.prev.join()===was && g.rmk.shift==='DELAYED' && g.rmk.toBook===-5, 'a later storage day in the sheet shows Extended with its days, another booking keeps the one before: '+JSON.stringify(g.rmk));
+    xr[9]=mmdd(day(12)); g=sy(); ok(g.rmk.extended===10 && g.rmk.prev.length===1, 'extended twice: the days count from the first storage day; nothing is kept twice'); }
   { const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'MM', 'CLIENT CODE':'MM' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'JY' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'MX' }]:kc(src);
     const c=(client,code,source)=>{ const r=shipClient_({ client, clientCode:code, source }, {}); return r.code+'|'+r.name; };
     ok(c('MM','MM','INCOMING')==='MM|MM' && c('JAMES YAO','MX','INCOMING')==='MX|JAMES YAO' && c('JAMES YAO','','INCOMING')==='JY / MX|JAMES YAO' && c('ING','','INCOMING')==='ING|' && c('OCL','','')==='|' && c('SOMEONE','','')==='|SOMEONE' && c('','','')==='|',

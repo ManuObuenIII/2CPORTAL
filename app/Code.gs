@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 119;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 120;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 120, date: "Dec 28, 2026",
+    o: ["Booking: the last column is Remarks: For Extension and Extended with their days, Rebooked with the bookings of before, and when to update the client of a delayed or advanced booking.",
+        "Booking: the booking date & time shows the hours left, and 2nd booking, 3rd booking when it was changed.",
+        "Booking: filter the containers whose storage or demurrage is expired or ends within 24 hours, and email the broker one request for the extension of all of them, those with a booking first.",
+        "Booking: the addresses of a client are named Warehouse 1, Warehouse 2 and so on, with the town and the province.",
+        "The empty returns are no longer on Booking: the pre-adviser has them on Pre-adviser, with their LCT and return booking. The board of the booker is not locked for them any more."],
+    d: [] },
   { v: 119, date: "Dec 28, 2026",
     o: ["Booking: the window Booking date & time has Upload from TABS: a screenshot or a PDF of the email, or a pasted one. The date and the time are read from it, you check them and press Save. It is kept as a PDF with the booking.",
         "Planner: the 3rd column shows the client, the item, and the barangay, municipality and province of the delivery. The shipping line is not shown there any more.",
@@ -1008,7 +1015,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "PORT DATE",      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
   "CLIENT CODE",      // update 114: the client code as typed in the Incoming sheet; CLIENT is its name in the Masterlist
   "TRIP TO", "DELIVER TO",
-  "BOOKING FILE"];      // update 119: the PDF of the TABS screenshot or email the booking was read from. TRIP TO, DELIVER TO: update 115: where a loaded container of a port goes, picked on Booking or Planner: TCSI, the id of a warehouse of the client, or OTHER; and the address of the last two
+  "BOOKING FILE",
+  "BOOKING LOG", "FIRST STORAGE", "EXTENSION ASKED"];      // update 120: the bookings of before, the storage day before its first extension, when the broker was asked for one. BOOKING FILE, update 119: the PDF of the TABS screenshot or email the booking was read from. TRIP TO, DELIVER TO: update 115: where a loaded container of a port goes, picked on Booking or Planner: TCSI, the id of a warehouse of the client, or OTHER; and the address of the last two
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -1049,6 +1057,8 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
    none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
    false = no window, as before. */
 var PREADVISE_ON = true;
+var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "empty return is not part of booking. its part of pre adviser"): true = the empties of the yard report are on Booking too, as before
+var STORAGE_ASK = true;                    // update 120 (MANU: "add a button to send mass request for storage extension, should be emailed to broker"): the button on Booking
 var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
 var PREADVISE_BUTTON = false;              // update 118 (MANU, December 28: "remove the pre advise button here"): no button Pre-advised on Booking; a mark already made and the column of the sheet still count. true = the button is back
 var BOOKER_LOCK = true;
@@ -1062,7 +1072,7 @@ var BOOKER_LOCK = true;
    time, before the LCT, are typed. "Return place needs no booking", ticked with the LCT, leaves it out. BOOKER_LOCK = false turns off both locks.
    PREADV_LOCK_YARD: true = an LCT that only the yard report gives locks the booker too; false = it shows on the tab and locks nobody. */
 var PREADV_ON = true;
-var PREADV_LCT_LOCK = true;
+var PREADV_LCT_LOCK = false;               // update 120: false, the pre-adviser books the returns, so they do not lock the booker
 var PREADV_LOCK_YARD = false;
 var PREADV_DAYS = 45;                     // containers that came out of the port, or became empty, in the last days
 var PREADV_FOLLOW_DAYS = 3;               // a request without an answer for this many days shows in red
@@ -1739,6 +1749,34 @@ function whRows_() {
 function whPlace_(w) {
   var last = w.cityCode ? clean_(String(w.address).split(",").pop()) : "";
   return [w.barangay, w.city, up_(last) !== up_(w.city) ? last : ""].map(clean_).filter(Boolean).join(", ");
+}
+/* Update 120 (MANU: "address should be warehouse 1 or warehouse 2 so and so forth, on selection make it warehouse 1, town and province"): the name on Booking.
+   The number is the one in the name ("Address 2"), else the next free one. An address typed as one line: its town and province are found in it. */
+function whTown_(w) {
+  var parts = String(w.address || "").split(",").map(clean_).filter(Boolean), key = function(s) { return up_(s).replace(/\bCITY OF\b|\bCITY\b|\(.*?\)|\bPROVINCE\b|\d{4}/g, " ").replace(/[^A-Z0-9]+/g, " ").trim(); }, town = clean_(w.city), prov = "";
+  if (w.cityCode) { prov = parts[parts.length - 1] || ""; }
+  else {
+    try {
+      var L = placesList_(), pk = {}, pn = {}, last = parts.slice(-3).map(key);
+      L.provinces.forEach(function(p) { pk[key(p[1])] = p[0]; pn[p[0]] = key(p[1]) === "METRO MANILA" ? "Metro Manila" : p[1]; });
+      var pp = last.map(function(x) { return pk[x]; }).filter(Boolean).pop() || "", near = (town ? [key(town)] : []).concat(parts.map(key).reverse());
+      near.some(function(x) {
+        var c = x && L.cities.filter(function(q) { return key(q[1]) === x && (!pp || q[2] === pp); });
+        if (!c || !c.length) return false;
+        town = town || c[0][1]; if (pp || c.length === 1) prov = pn[c[0][2]] || ""; return true;
+      });
+      if (!prov && pp) prov = pn[pp];
+    } catch (e) {}
+    if (!town && !prov) return parts.slice(-2).join(", ");
+  }
+  return [town, up_(prov) !== up_(town) ? prov : ""].filter(Boolean).join(", ");
+}
+function whNames_(l) {
+  var used = {}, out = {}, n = 0;
+  l.forEach(function(w) { var m = /^(?:ADDRESS|WAREHOUSE|WH)\s*#?\s*(\d{1,2})$/i.exec(w.name); if (m && +m[1] && !used[+m[1]]) { used[+m[1]] = 1; out[w.id] = +m[1]; } });
+  l.forEach(function(w) { if (!out[w.id]) { do { n++; } while (used[n]); used[n] = 1; out[w.id] = n; } });
+  var res = {}; l.forEach(function(w) { var t = whTown_(w); res[w.id] = "Warehouse " + out[w.id] + (t ? ", " + t : ""); });
+  return res;
 }
 function whOfClient_(name) { var k = clientKey_(name); return whRows_().filter(function(w) { return w.key === k && w.status === "ACTIVE"; }); }
 function whPub_(w) { return { id: w.id, name: w.name, address: w.address, city: w.city, contact: w.contact, phone: w.phone, notes: w.notes, cityCode: w.cityCode || "", barangay: w.barangay || "", line: w.line || "" }; }
@@ -11745,7 +11783,7 @@ var EDIT_CALLS = {
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
   boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
-  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
+  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
   boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
@@ -12278,7 +12316,7 @@ function boardDataRo_(token) {
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
     sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
-    ship: { on: SHIPMENTS_ON, available: shipOffer.n, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
+    ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
     bookLock: bookerLock_(ctx, shipAll.length ? shipAll : null),      // update 100
     padv: PREADV_ON && padvCan_(ctx, "book") ? { on: true } : null,      // update 101
@@ -16156,7 +16194,7 @@ function shipRows_(max) {
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
       updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
-      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "", bookingFile: clean_(v[SHC["BOOKING FILE"]]),
+      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "", bookingFile: clean_(v[SHC["BOOKING FILE"]]), bookingLog: clean_(v[SHC["BOOKING LOG"]]), storage0: v[SHC["FIRST STORAGE"]] || "", extAsked: v[SHC["EXTENSION ASKED"]] || "",
       gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]),
       portAt: v[SHC["PORT DATE"]] instanceof Date ? v[SHC["PORT DATE"]] : "" });      // update 110
   });
@@ -16179,6 +16217,38 @@ function shipBookCell_(v) {
 }
 // The typed booking of a shipment as the screens show it: "Dec 20, 2:30 PM", or "Dec 20" when no time was typed (kept as midnight), "" = none.
 // The same words as the booking of the Outgoing tab (outBooking_).
+/* Update 120 (MANU: "when booking date and time is changed, show there previous booking date and show 2nd booking, then if changed again 3rd booking"):
+   the bookings of before stay in BOOKING LOG, one per line, the oldest first. → the new text of the column, or null when the booking does not change */
+function bookLog_(s, at) {
+  var was = s.bookingAt instanceof Date ? s.bookingAt : null;
+  if (!was || (at instanceof Date && at.getTime() === was.getTime())) return null;
+  var l = bookPrev_(s), line = "was " + fmt_(was, "yyyy-MM-dd HH:mm");
+  if (l.length && l[l.length - 1].getTime() === was.getTime()) return null;
+  return (s.bookingLog ? s.bookingLog.split("\n") : []).concat([line]).slice(-12).join("\n");
+}
+function bookPrev_(s) {
+  var out = [];
+  String(s.bookingLog || "").split("\n").forEach(function(x) { var m = x.match(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/); if (m) out.push(new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])); });
+  return out;
+}
+// What the column Remarks of Booking is made of, for a loaded container at a port
+function shipRemark_(s) {
+  var prev = bookPrev_(s), at = s.bookingAt instanceof Date ? s.bookingAt : null, o = { prev: prev.map(function(d) { return shipBooking_({ bookingAt: d }); }), left: null, sLeft: daysLeft_(s.storage), dLeft: daysLeft_(s.demurrage) };
+  if (at) { o.atMs = at.getTime(); o.timed = fmt_(at, "HH:mm") !== "00:00"; }
+  var gap = function(a, b) { var x = new Date(a.getTime()), y = new Date(b.getTime()); x.setHours(0, 0, 0, 0); y.setHours(0, 0, 0, 0); return Math.round((x.getTime() - y.getTime()) / 86400000); };
+  if (s.storage instanceof Date) {
+    if (at) o.toBook = gap(at, s.storage);
+    if (s.storage0 instanceof Date && gap(s.storage, s.storage0) > 0) o.extended = gap(s.storage, s.storage0);
+  }
+  // the delivery against what the client was told: the booking of before, else the day of the remark ("12/16 UNLOAD")
+  var told = prev.length ? prev[prev.length - 1] : null, m = !told && /UNLOAD|DELIVER/i.test(s.remarks) ? String(s.remarks).match(/\b(\d{1,2})\/(\d{1,2})\b/) : null, by = !!told;
+  if (at && m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) {
+    [-1, 0, 1].forEach(function(k) { var d = new Date(at.getFullYear() + k, +m[1] - 1, +m[2]); if (!told || Math.abs(d - at) < Math.abs(told - at)) told = d; });
+  }
+  if (at && told) { var g = by ? at.getTime() - told.getTime() : gap(at, told); o.shift = g > 0 ? "DELAYED" : g < 0 ? "ADVANCED" : ""; }
+  if (s.extAsked instanceof Date) o.asked = when_(s.extAsked);
+  return o;
+}
 function shipBooking_(s) {
   var d = SHIP_BOOKING_EDIT && s && s.bookingAt instanceof Date ? s.bookingAt : null;
   if (!d) return "";
@@ -16286,7 +16356,7 @@ function shipDest_(o, x, t, dl, whAll, whs) {
   if (t.tripType !== "PORT_TALA") return;
   var wk = clientKey_(x.client);
   o.destPick = true; o.wk = wk;
-  if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city), place: whPlace_(w) }; });
+  if (wk && !whs[wk]) { var own = whAll.filter(function(w) { return w.key === wk; }), nm = whNames_(own); whs[wk] = own.map(function(w) { return { short: nm[w.id], id: w.id, to: whTo_(w.name, w.address, w.city), place: whPlace_(w) }; }); }
   if (dl && dl.id) o.dlv = { id: dl.id, to: whTo_(dl.name, dl.address), place: dl.place || "" };
   if (x.tripTo) { o.tripTo = x.tripTo === "TCSI" ? "TALA" : x.tripTo === "OTHER" ? "ELSE" : x.tripTo; o.deliverTo = x.deliverTo; }
 }
@@ -16320,9 +16390,10 @@ function boardShipBooking(token, p) {
     var was = shipBooking_(x), sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490");      // a tab of the version before gets its three new columns here
     var f = { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() };
     if (kept || clear) f["BOOKING FILE"] = kept;
+    var lg = bookLog_(x, at); if (lg !== null) f["BOOKING LOG"] = x.bookingLog = lg;      // update 120
     shipSet_(sh, x.row, f);
     x.bookingAt = at;
-    return { no: x.containerNo, was: was, now: shipBooking_(x), tab: clear ? ((outOf_(x.containerNo) || {}).booking || "") : "" };
+    return { no: x.containerNo, was: was, now: shipBooking_(x), n: bookPrev_(x).length + 1, shift: clear ? "" : shipRemark_(x).shift || "", tab: clear ? ((outOf_(x.containerNo) || {}).booking || "") : "" };
   }); } catch (e) {
     if (kept) try { DriveApp.getFileById(fileId_(kept)).setTrashed(true); } catch (e2) {}      // the booking was not saved: its file is not kept either
     throw e;
@@ -16331,7 +16402,73 @@ function boardShipBooking(token, p) {
   logBoard_(ctx.name, clear ? "BOOKING TAKEN OFF" : "BOOKING SET", res.no + (clear ? (res.was ? " · was " + res.was : "") : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "") + (kept ? " · with the TABS file" : "")));
   return { ok: true, booking: clear ? res.tab : res.now, file: kept,
     message: clear ? "The typed booking of " + res.no + " was taken off." + (res.tab ? " It shows the booking of the Outgoing tab again: " + res.tab + "." : "")
-      : "Booking of " + res.no + ": " + res.now + "." + (kept ? " The TABS file is kept as a PDF." : "") };
+      : "Booking of " + res.no + ": " + res.now + "." + (kept ? " The TABS file is kept as a PDF." : "") + (res.n > 1 && res.shift ? " It is the " + nth_(res.n) + " booking, " + res.shift.toLowerCase() + ": update the client." : "") };
+}
+function nth_(n) { var t = n % 100; return n + (t > 10 && t < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
+/* ---- Update 120: one request to the broker for the extension of the storage of many containers ----
+   MANU: "add filter for expired and 24 hrs from storage/demurrage expiration then add a button to send mass request for storage extension, should be
+   emailed to broker"; on the picture: "1. With Booking 2. Without Booking". Nothing goes out by itself: a person checks the list and the address, then sends. */
+function extMail_() { try { return JSON.parse(propGet_("STORAGE_ASK_MAIL") || "{}") || {}; } catch (e) { return {}; } }
+// The address of a broker: the one used the last time, else the accounts of that broker on 2C Broker
+function extMailOf_(broker, kept, memo) {
+  var k = clientKey_(broker);
+  if (kept[k]) return kept[k];
+  if (!memo.l) { memo.l = []; try { memo.l = bpwRows_().filter(function(x) { return x.status === "ACTIVE"; }).map(function(x) { return { k: clientKey_(x.broker), e: x.email }; }); } catch (e) {}
+    try { if (PORTAL_TEAM) teamRows_().forEach(function(t) { if (t.status === "ACTIVE" && t.kind === "BROKER") memo.l.push({ k: clientKey_(t.account), e: t.email }); }); } catch (e) {} }
+  return memo.l.filter(function(x) { return k && x.k === k; }).map(function(x) { return x.e; }).filter(function(e, i, a) { return a.indexOf(e) === i; }).slice(0, 5).join(", ");
+}
+function extNeed_(token) {
+  var ctx = needOfficeCtx_(token);
+  screenNeed_(token, "ship");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!STORAGE_ASK) throw new Error("The request for a storage extension is turned off (STORAGE_ASK in Code.gs).");
+  return ctx;
+}
+// The addresses for the window: { brokers: [name] } → { to: { name: "a@b.c, d@e.f" } }
+function boardStorageMail(token, brokers) {
+  extNeed_(token);
+  var kept = extMail_(), memo = {}, to = {};
+  (Array.isArray(brokers) ? brokers : []).slice(0, 40).forEach(function(b) { to[String(b)] = extMailOf_(b, kept, memo); });
+  return { to: to };
+}
+// p = { broker, to, ids, reason, until ("2026-12-31": for those without a booking) }: one email
+function boardStorageAsk(token, p) {
+  editNeed_(token, "boardStorageAsk");
+  var ctx = extNeed_(token);
+  p = p || {};
+  var ids = {}, reason = txt_(p.reason, 300), um = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean_(p.until)), until = um ? new Date(+um[1], +um[2] - 1, +um[3]) : null, broker = txt_(p.broker, 80);
+  var to = String(p.to || "").split(/[\s,;]+/).filter(Boolean).map(function(e) { return e.toLowerCase(); }).filter(function(e, i, a) { return a.indexOf(e) === i; });
+  (Array.isArray(p.ids) ? p.ids : []).slice(0, 200).forEach(function(x) { ids[clean_(x)] = 1; });
+  if (!Object.keys(ids).length) throw new Error("Tick at least one container.");
+  if (!to.length) throw new Error("Type the email address of the broker.");
+  if (to.length > 10) throw new Error("Up to 10 addresses.");
+  var bad = to.filter(function(e) { return !isEmail_(e); })[0]; if (bad) throw new Error("This email address is not complete: " + bad);
+  if (until && daysLeft_(until) < 0) throw new Error("The day of the extension has passed. Check the date.");
+  if (mailQuota_() === 0) throw new Error("Google sends no more emails from this account today. Try again tomorrow.");
+  var dmap = shipDispatches_(), list = shipRows_().filter(function(s) { return ids[s.id] && s.kind === "LOADED" && atPort_(s) && shipState_(s, dmap) === "AVAILABLE" && clientKey_(s.broker) === clientKey_(broker); });
+  if (!list.length) throw new Error("These containers no longer wait at the port. Refresh the board.");
+  var day = function(v) { var n = daysLeft_(v); return v instanceof Date ? fmt_(v, "MMM d, yyyy") + (n < 0 ? " (expired)" : n === 0 ? " (today)" : "") : ""; };
+  var part = function(l, title) {
+    return !l.length ? "" : title + " (" + l.length + ")\n" + l.map(function(s, i) {
+      var end = s.bookingAt instanceof Date ? s.bookingAt : until;
+      return "\n" + (i + 1) + ". " + s.containerNo + [s.size ? s.size + "'" : "", s.line, s.bl ? "BL " + s.bl : "", portOf_(s.port) || s.port].filter(Boolean).map(function(x) { return " · " + x; }).join("") +
+        "\n   Client: " + (s.client || s.consignee || "-") + (s.storage instanceof Date ? "\n   Storage: " + day(s.storage) : "") + (s.demurrage instanceof Date ? "\n   Demurrage: " + day(s.demurrage) : "") +
+        (s.bookingAt instanceof Date ? "\n   Booking: " + shipBooking_(s) : "") + (end ? "\n   Please extend until: " + fmt_(end, "MMM d, yyyy") : "");
+    }).join("\n") + "\n\n";
+  };
+  var yes = list.filter(function(s) { return s.bookingAt instanceof Date; }), no = list.filter(function(s) { return !(s.bookingAt instanceof Date); });
+  var subject = "Request for storage extension: " + list.length + (list.length === 1 ? " container" : " containers") + " (2C Trucking)";
+  var body = "Good day" + (broker ? " " + broker : "") + ",\n\nPlease request the extension of the storage and the demurrage of " + (list.length === 1 ? "this container" : "these containers") + ".\n\n" +
+    part(yes, "WITH BOOKING") + part(no, "WITHOUT BOOKING") + (reason ? "Reason: " + reason + "\n\n" : "") + "Please send the new gate pass or the new validity once it is extended.\n\nThank you,\n" + ctx.name + "\n2C Trucking";
+  MailApp.sendEmail(to.join(","), short_(subject), short_(body), isEmail_(ctx.user) ? { replyTo: ctx.user } : {});
+  var now = new Date();
+  withLock_(function() {
+    var sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490"), at = {}; shipRows_().forEach(function(s) { at[s.id] = s.row; });
+    list.forEach(function(s) { if (at[s.id]) shipSet_(sh, at[s.id], { "EXTENSION ASKED": now }); });
+    var kept = extMail_(); kept[clientKey_(broker)] = to.join(", "); propSet_("STORAGE_ASK_MAIL", JSON.stringify(kept));
+  });
+  logBoard_(ctx.name, "STORAGE EXTENSION ASKED", (broker || "Broker") + " · " + to.join(", ") + " · " + list.map(function(s) { return s.containerNo; }).join(", ") + (reason ? " · " + reason : ""));
+  return { ok: true, n: list.length, message: "The request for " + list.length + (list.length === 1 ? " container" : " containers") + " was emailed to " + to.join(", ") + "." };
 }
 /* ---- Update 119: the booking read from TABS (the terminal appointment booking system of the port) ----
    MANU: "add option to upload tabs screenshot or email to get booking date and time. convert screenshot to pdf". The person uploads or pastes a screenshot,
@@ -17838,7 +17975,8 @@ function incomingSync_(who, force) {
           set("SIZE", s.size, g.size); set("SHIPPING LINE", up_(s.line), g.line); set("PORT", s.port, port); set("STORAGE VALIDITY", s.storage, g.storage); set("DEMURRAGE", s.demurrage, g.demurrage);
           set("REMARKS", s.remarks, g.remarks); set("BROKER", s.broker, gBroker); if (gClient) { set("CLIENT", s.client, gClient); set("CLIENT CODE", s.clientCode, gCode); }      // update 109, 114
           set("CONSIGNEE", s.consignee, g.consignee);
-          if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) f["BOOKING BY"] = "Incoming sheet"; }      // the office's own typing wins
+          if (g.booking && (!s.bookingBy || s.bookingBy === "Incoming sheet")) { set("BOOKING AT", s.bookingAt, g.booking); if (f["BOOKING AT"]) { f["BOOKING BY"] = "Incoming sheet"; var lg = bookLog_(s, g.booking); if (lg !== null) f["BOOKING LOG"] = lg; } }      // the office's own typing wins; update 120: the booking of before is kept
+          if (f["STORAGE VALIDITY"] instanceof Date && s.storage instanceof Date && f["STORAGE VALIDITY"] > s.storage && !(s.storage0 instanceof Date)) f["FIRST STORAGE"] = s.storage;      // update 120: a later storage day in the sheet = extended
           set("ITEM", s.item, g.item); set("WEIGHT", s.weight, g.weight); set("BL NO.", s.bl, g.bl); set("OVERSTAYING", s.over, g.over); set("PORT DATE", s.portAt, gPort);
           if (g.gatepass) set("GATE PASS", s.gatepass, g.gatepass);      // update 92: a gate pass, once in the sheet, is not taken back by an empty cell
           if (PREADVISE_ON && g.preadvise && !s.preadvise) { f["PRE-ADVISE"] = g.preadvise; f["PRE-ADVISE BY"] = "Incoming sheet"; }      // update 100: a mark made on Booking is kept
@@ -18059,6 +18197,7 @@ function boardShipmentsRo_(token) {
       base.bookingTab = base.booking || ""; base.booking = shipBooking_(s); base.bookingTyped = true; base.bookingBy = s.bookingBy; base.bookingFile = s.bookingFile;
       base.bookingDay = fmt_(s.bookingAt, "yyyy-MM-dd"); base.bookingTime = fmt_(s.bookingAt, "HH:mm") === "00:00" ? "" : fmt_(s.bookingAt, "HH:mm");
     }
+    if (state === "AVAILABLE" && s.kind === "LOADED" && atPort_(s)) base.rmk = shipRemark_(s);      // update 120
     if (state === "AVAILABLE") {
       var t = shipTrip_(s, m);
       counts[s.kind]++;
@@ -18104,7 +18243,7 @@ function boardShipmentsRo_(token) {
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, whs: whs, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK), button: !!PREADVISE_BUTTON },      // update 100: who marks a container pre-advised
-    bookingEdit: SHIP_BOOKING_EDIT, tabsRead: !!TABS_READ,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
+    bookingEdit: SHIP_BOOKING_EDIT, tabsRead: !!TABS_READ, empties: !!BOOKING_EMPTIES || !PREADV_ON, askExt: STORAGE_ASK && (canD || canK),      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), basic: feeSum.basic, over: feeSum.over, soon: feeSum.soon, soonDays: feeSum.soonDays, bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),

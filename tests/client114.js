@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
     await s.evaluate(()=>go('ship')); await s.waitForSelector('#spList tr[data-id="SH-114-1"]');
     const head = await s.$$eval('#spList th', l=>l.map(x=>x.textContent).join('|'));
-    ok(head==='|Client|Container|Trip|LCT / storage|Port storage fee|Booking date & time|' || head==='|Client|Container|Trip|LCT|Port storage fee|Booking date & time|', 'the headings: '+head);
+    ok(head==='|Client|Container|Trip|LCT / storage|Port storage fee|Booking date & time|Remarks' || head==='|Client|Container|Trip|LCT|Port storage fee|Booking date & time|Remarks', 'the headings: '+head);
     const cells = id => s.$$eval('#spList tr[data-id="'+id+'"] td', l=>l.map(x=>x.innerText.replace(/\s+/g,' ').trim()));
     const a = await cells('SH-114-1'), n = await cells('SH-114-2'), e = await cells('SH-114-3'), at = phone ? 2 : 5;
     ok(/^Client code: SC1 Client name: SAMPLE CLIENT ONE Sample goods · 85500 kg/.test(a[1]) && !/GATE|From|DEA/.test(a[1]), 'Client: the code, the name, the item, the weight: '+a[1]);
@@ -57,7 +57,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(!errs.some(x=>!/not on the list of the client/.test(x)), 'no other server error'); errs.length=0;
     ok((await s.textContent('#spAsCard h3')).trim()==='With a driver' && /No shipment is with a driver right now/.test(await s.textContent('#spAssigned')), 'update 115: the second list is called With a driver');
     const said = await s.evaluate(()=>{ const t=[...document.querySelectorAll('body *')].filter(x=>!/^(SCRIPT|STYLE)$/.test(x.tagName)); return { old:t.filter(x=>[...x.childNodes].some(k=>k.nodeType===3&&/Incoming sheet/i.test(k.nodeValue))||/Incoming sheet/i.test(x.title||'')).length, tag:document.querySelector('#spList tr[data-id="SH-114-1"] td:last-child').textContent, card:document.querySelector('#spIncRead').closest('.row').textContent, kept:SP.data.available[0].source }; });
-    ok(said.old===0 && /^Dispatching sheet/.test(said.tag) && /^Dispatching sheet/.test(said.card) && said.kept==='INCOMING', 'the board says Dispatching sheet, nowhere Incoming sheet: '+JSON.stringify(said));
+    ok(said.old===0 && /Dispatching sheet$/.test(said.tag) && /^Dispatching sheet/.test(said.card) && said.kept==='INCOMING', 'the board says Dispatching sheet, nowhere Incoming sheet: '+JSON.stringify(said));
     ok(/Dispatching sheet cannot/.test(await s.evaluate(async()=>{ toast('The Incoming sheet cannot be opened.', true); await new Promise(r=>setTimeout(r,50)); return document.querySelector('#toasts').textContent; })), 'a message of the server too');
     ok(!(await s.$('#spList [data-pa]')) && !/pre-advised/i.test(await s.innerText('#spList')), 'update 118: no button Pre-advised');
     ok(await s.evaluate(async()=>{ const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS); boardShipPreadvise(B.token,{ id:'SH-114-1' }); await loadShip(true); return true; }) && await s.$$eval('#spList [data-pa]', l=>l.map(x=>x.textContent+x.getAttribute('data-pa')).join())==='UndoSH-114-1' && await s.$$eval('#spList .sp-pad', l=>l.length)===1, 'a container marked before still shows PRE-ADVISED, with Undo');

@@ -140,3 +140,5 @@ if (!window.__step110) { PORT_FEE_ON = false; }
 if (!window.__step109) { INCOMING_BROKER = ""; }
 //   __step103    update step 103 (December 22): the automatic emails of the Pre-adviser screen
 if (!window.__step103) { PREADV_MAIL = false; }
+//   __step120    update step 120 (December 28): the empty returns are off Booking (BOOKING_EMPTIES) and do not lock the booker (PREADV_LCT_LOCK).
+if (!window.__step120) { BOOKING_EMPTIES = true; PREADV_LCT_LOCK = true; }
