@@ -262,8 +262,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
   { v: 122, date: "Dec 28, 2026",
-    o: ["Planner and Dispatch are no longer in the menu. Open Fleet: the tabs Fleet, Planner and Dispatch are on top, and work as before.",
-        "The number beside Fleet in the menu now counts the tractors with no update, the trips in line and the trips a driver has not started."],
+    o: ["Planner and Dispatch are no longer in the menu: the planning is done on Fleet. Each tractor has two lists under its container, Return and Import, and the button Assign.",
+        "Return: where the empty on the trailer goes, or an empty of TCSI to take out. Import: the loaded container to pick up at the port. Every container shows its status, its pick-up and its drop-off.",
+        "Fleet table: new column Pick-up, and Going to is now Drop-off. Only the planner (Planner with Edit on Users, or an Admin) can change the containers.",
+        "Fleet opens as a table for the planner. The button Trip list on Fleet has the trips in line, started, done and cancelled."],
     d: [] },
   { v: 121, date: "Dec 28, 2026",
     o: ["Planner, Assign driver: pick a driver and the empty container on that driver's trailer shows below the planned import, with its pre-advise.",
@@ -1069,7 +1071,8 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
 var PREADVISE_ON = true;
 var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "empty return is not part of booking. its part of pre adviser"): true = the empties of the yard report are on Booking too, as before
 var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
-var FLEET_WORK = true;                     // update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"): tabs on top of Fleet in place of the two menu screens. false = in the menu, as before
+var FLEET_WORK = true;                     // update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"; "assign containers for return, assign import delivery containers, both drop down under container column"): planned on the rows of Fleet. false = in the menu, as before
+var PLANNER_ONLY = true;                   // update 122 (MANU: "only planner can change the container"): the containers of a tractor are assigned and cancelled only by an account with Planner on Edit (Users), or an Admin. false = every account with the dispatch right
 var CY_PICK = true;                        // update 121 (MANU, on a card: "CY Controller picks it"): Planner approves the grounding at TCSI, Container yard gives the driver an outgoing empty, then Planner assigns the import. false = no such steps
 var STORAGE_ASK = true;                    // update 120 (MANU: "add a button to send mass request for storage extension, should be emailed to broker"): the button on Booking
 var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
@@ -12330,7 +12333,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -12436,8 +12439,15 @@ function planBackTell_(back, who) {
   logBoard_(who, "EMPTY RETURN PLANNED", back.no + " · " + back.driver + " · to " + back.to);
   return dispatchChat_(back.driver, "Ibalik ang empty na " + back.no + " sa " + back.to + "." + (CY_PICK && isTala_(back.to) ? " Pagdating doon, itanong sa CY Controller ang empty na ilalabas mo." : ""), who);
 }
+// The planner: Edit on Planner in the screens an Admin chose for the account; without such a choice, an Admin account
+function planner_(ctx) {
+  if (!PLANNER_ONLY) return true;
+  if (ctx.perms.indexOf("dispatch") < 0) return false;
+  return ctx.screens ? ctx.screens.indexOf("plan") > -1 && (ctx.view || []).indexOf("plan") < 0 : (ctx.accounts || []).some(function(a) { return up_(a) === "ADMIN"; });
+}
+function plannerNeed_(token) { var c = officeCtx_(token); if (c.perms.indexOf("dispatch") > -1 && !planner_(c)) throw new Error("Only the planner can change the containers of a tractor. An Admin gives an account Planner with Edit on the Users screen."); }
 function boardPlanAssign(token, p) {
-  editNeed_(token, "boardPlanAssign");
+  editNeed_(token, "boardPlanAssign"); plannerNeed_(token);
   var who = needOffice_(token, "dispatch"), m = master_(), back = null, res;
   p = p || {};
   var trip = p.trip || {}, plate = up_(trip.plate) || plateFor_(clean_(trip.driver), m);
@@ -12450,19 +12460,23 @@ function boardPlanAssign(token, p) {
 /* Update 121 (MANU, December 28, the PDF "Empty return & double transaction" and the card "CY Controller picks it"): the Planner approves the grounding of an
    empty at TCSI with no import yet; the CY Controller gives the driver a grounded empty that has a return booking; the Planner then assigns the import. */
 function boardPlanGround(token, p) {
-  editNeed_(token, "boardPlanGround");
+  editNeed_(token, "boardPlanGround"); plannerNeed_(token);
   var who = needOffice_(token, "dispatch"), m = master_(), msg;
   p = p || {};
-  if (!PLAN_MOUNTED || !CY_PICK) throw new Error("This step is turned off (CY_PICK in Code.gs).");
+  var to = clean_(p.to) || TALA_YARD_NAME, yard = isTala_(placeIn_(to));      // update 122: also a port or a CY, from the row of the tractor on Fleet
+  if (!PLAN_MOUNTED || (yard && !CY_PICK)) throw new Error("This step is turned off (PLAN_MOUNTED, CY_PICK in Code.gs).");
   withLock_(function() {
-    var back = planBack_({ no: p.no, to: TALA_YARD_NAME }, up_(p.plate) || plateFor_(clean_(p.driver), m), m, dispatchList_(300));
+    var back = planBack_({ no: p.no, to: p.undo === true ? TALA_YARD_NAME : to }, up_(p.plate) || plateFor_(clean_(p.driver), m), m, dispatchList_(300));
     if (p.undo === true) {
       if (back.out) throw new Error("The CY Controller already gave this driver " + back.out.no + ". It is taken back on Container yard first.");
-      if (!isTala_(back.was)) throw new Error("The grounding of " + back.no + " is not approved. Refresh the board.");
-      planBackSet_(back, ""); logBoard_(who, "GROUNDING TAKEN BACK", back.no + " · " + back.driver);
+      if (!clean_(back.was)) throw new Error("The return of " + back.no + " is not set. Refresh the board.");
+      planBackSet_(back, ""); logBoard_(who, "EMPTY RETURN TAKEN BACK", back.no + " · " + back.driver + " · was " + back.was);
       dispatchChat_(back.driver, "Hintayin muna ang bagong utos kung saan ibabalik ang empty na " + back.no + ".", who);
-      msg = "The grounding of " + back.no + " is taken back.";
-    } else { planBackSet_(back, back.to); planBackTell_(back, who); msg = back.no + " is approved for grounding at TCSI. The CY Controller now picks the outgoing empty of " + back.driver + "."; }
+      msg = isTala_(back.was) ? "The grounding of " + back.no + " is taken back." : "The return of " + back.no + " is taken back.";
+    } else {
+      planBackSet_(back, back.to); planBackTell_(back, who);
+      msg = yard ? back.no + " is approved for grounding at TCSI. The CY Controller now picks the outgoing empty of " + back.driver + "." : back.no + " returns to " + back.to + ".";
+    }
   });
   return { ok: true, message: msg };
 }
@@ -12534,7 +12548,7 @@ function boardCyPick(token, p) {
   return { ok: true, id: res.id, message: o.no + " to " + o.to + " is with " + w.driver + ". The Planner sees it and assigns the import." };
 }
 function boardCreateDispatch(token, d) {
-  editNeed_(token, "boardCreateDispatch");      // update 111
+  editNeed_(token, "boardCreateDispatch"); plannerNeed_(token);      // update 111
   return dispatchCreate_(needOffice_(token, "dispatch"), d || {}, null);
 }
 // o is given inside the server only: { pair: what goes in DOUBLE WITH, quiet: true = the caller sends the driver's alert }
@@ -12683,7 +12697,7 @@ function dispatchCreate_(who, d, o) {
   return res;
 }
 function boardCancelDispatch(token, id) {
-  editNeed_(token, "boardCancelDispatch");      // update 111
+  editNeed_(token, "boardCancelDispatch"); plannerNeed_(token);      // update 111
   return cancelDispatch_(needOffice_(token, "dispatch"), id);
 }
 function cancelDispatch_(who, id) {      // also the outgoing empty that the CY Controller takes back (update 121)
@@ -18489,7 +18503,7 @@ function boardShipmentsUpload(token, p) {
 // opts.pair (on unless false): two 20-foot empties for the same place on the same tractor go as one 2 × 20 trip.
 // opts.double (on unless false): an empty going out and a loaded coming in on the same tractor go as one double transaction.
 function boardShipmentsAssign(token, picks, opts) {
-  editNeed_(token, "boardShipmentsAssign");      // update 111
+  editNeed_(token, "boardShipmentsAssign"); plannerNeed_(token);      // update 111
   var who = needOffice_(token, "dispatch");
   if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
   picks = (Array.isArray(picks) ? picks : []).filter(function(x) { return x && clean_(x.id) && clean_(x.plate); });

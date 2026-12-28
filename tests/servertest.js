@@ -15,6 +15,7 @@ vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
+PLANNER_ONLY=false;      // update 122: the older blocks plan with every dispatch account; fleet122.js checks who is the planner
 BOOKING_EMPTIES=true; PREADV_LCT_LOCK=true;      // update 120: the older blocks check the empties on Booking and their lock; the block "step 120" turns it on
 PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on

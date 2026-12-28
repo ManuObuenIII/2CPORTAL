@@ -961,6 +961,8 @@
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
     /* update 99: 2C Rider and the Rider screen */
+    .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
+    .fp select { width:100%; min-width:0; padding:6px 8px; font-size:13px; } .fp-t { font-size:12.5px; padding:5px 0 3px; } .fp-x { border:0; background:none; color:#b91c1c; cursor:pointer; font:inherit; font-weight:700; padding:2px 6px; } .fc .fp, #flCards .fp { min-width:0; max-width:none; }
     #nav button.in-fleet { display:none !important; } #flTabs { margin:0 0 12px; }
     .rd-tabs { display:flex; gap:8px; margin:0 0 8px; flex-wrap:wrap; }
     .rd-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
@@ -1204,11 +1206,12 @@
   <div class="page">
     <div class="oldapp" id="oldAppBar" hidden></div>
     <div id="viewBar" role="note" hidden><b>View only</b><span>You can look at this screen but not change anything. An Admin can give Edit on the Users screen.</span></div>
-    <div class="rd-tabs" id="flTabs" role="group" aria-label="Fleet, Planner and Dispatch" hidden></div>
+    <div class="rd-tabs" id="flTabs" hidden><button type="button" class="btn sm plain">‹ Back to Fleet</button></div>
     <div data-tab="live">
       <div class="fl-bar">
         <input type="search" id="flSearch" placeholder="Search plate, driver, container, destination or status" autocomplete="off" spellcheck="false" aria-label="Search the fleet">
         <span class="muted" id="flCount"></span>
+        <button type="button" class="btn sm plain" id="flTrips" hidden>Trip list</button>
         <div class="seg" id="flView"><button data-v="cards" class="on">Cards</button><button data-v="table">Table</button></div>
       </div>
       <div class="fl-pills" id="flPills"></div>
@@ -3012,25 +3015,97 @@ $("menuBtn").onclick = function() { menu(true); };
 $("menuClose").onclick = $("menuBg").onclick = function() { menu(false); };
 document.addEventListener("keydown", function(e) { if (e.key === "Escape") { menu(false); if (NB.open) bellClose(); } });
 // the number on the section bar: what is waiting on the other screens
-/* Update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"): FLEET_WORK in Code.gs. Planner and Dispatch
-   keep their screens and their rights (Users), but are opened by the tabs on top of Fleet. An account without Fleet still has them in the menu. */
-var FLT = ["live", "plan", "dispatch"];
+/* Update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"): FLEET_WORK in Code.gs. The planning is on the
+   rows of Fleet (flPlan); the lists of Dispatch open from the button Trip list of Fleet. An account without Fleet still has both screens in the menu. */
 function fleetTabs() {
-  var q = function(k) { return document.querySelector('#nav button[data-go="' + k + '"]'); }, bs = FLT.map(q), on = !!(B.data && B.data.fleetWork) && !bs[0].hidden, open = FLT.indexOf(B.tab) > -1;
-  bs.forEach(function(b, i) { if (i) b.classList.toggle("in-fleet", on); });
-  var l = bs.filter(function(b) { return !b.hidden; }); $("flTabs").hidden = !on || !open || l.length < 2;
+  var q = function(k) { return document.querySelector('#nav button[data-go="' + k + '"]'); }, live = q("live"), dp = q("dispatch"), on = !!(B.data && B.data.fleetWork) && !live.hidden, inside = B.tab === "plan" || B.tab === "dispatch";
+  $("navPlan").classList.toggle("in-fleet", on); dp.classList.toggle("in-fleet", on);
+  $("flTabs").hidden = !on || !inside; $("flTrips").hidden = !on || dp.hidden;
   if (!on) return;
-  var n = B.flN || {}, sum = 0;
-  l.forEach(function(b) { sum += n[b.getAttribute("data-go")] || 0; });
-  badge("nLive", sum); $("nPlan").hidden = $("nDispatch").hidden = true;
-  $("flTabs").innerHTML = l.map(function(b) { var k = b.getAttribute("data-go"); return '<button type="button" class="cy-dt' + (k === B.tab ? ' on' : '') + '" data-flt="' + k + '" aria-pressed="' + (k === B.tab) + '">' + esc(b.querySelector(".tx b").textContent) + (n[k] ? ' <b>' + n[k] + '</b>' : '') + '</button>'; }).join("");
-  if (open) { bs.forEach(function(b, i) { b.classList.toggle("on", !i); }); $("sbIcon").textContent = bs[0].querySelector(".ic").textContent; $("sbTitle").textContent = "Fleet"; }
+  $("flTrips").innerHTML = "Trip list" + (B.flN ? ' <b>' + B.flN + '</b>' : ''); $("nPlan").hidden = $("nDispatch").hidden = true;
+  if (inside) { live.classList.add("on"); $("sbIcon").textContent = live.querySelector(".ic").textContent; $("sbTitle").textContent = "Fleet"; $("sbDesc").textContent = "Trip list"; }
 }
-$("flTabs").onclick = function(e) { var b = e.target.closest("button[data-flt]"); if (b) go(b.getAttribute("data-flt")); };
+$("flTabs").onclick = function(e) { if (e.target.closest("button")) go("live"); };
+$("flTrips").onclick = function() { go("dispatch"); };
+/* The planner on Fleet (MANU, December 28: "assign containers for return", "assign import delivery containers, pick-up at port", "both drop down under container
+   column", "just 1 row"): under the container of a tractor, what is planned already, the lists Return and Import, and Assign once something is picked. */
+var FLP = {};      // plate → { ret, imp } picked and not sent yet
+function flPlanOn() { return !!(B.data && B.data.fleetWork && B.data.planner && B.data.plan && B.data.plan.assign) && can("dispatch") && mayDo("boardCreateDispatch"); }      // may change; the others see the containers and their status
+function flPlanDriver(x) { var l = B.data.drivers.filter(function(v) { return v.plate && v.plate === x.plate; }); return l.filter(function(v) { return v.name === x.driver; })[0] || l[0] || null; }
+function flTaken(k, plate) { var o = {}; for (var p in FLP) if (p !== plate && FLP[p][k]) o[FLP[p][k]] = 1; return o; }
+function flPlan(x) {
+  if (!B.data.fleetWork || !B.data.plan) return "";
+  var v = flPlanDriver(x), may = flPlanOn(); if (!v) return "";
+  var P = B.data.plan, up = v.name.toUpperCase(), g = P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], m = P.mounted ? v.mount || null : null, f = FLP[x.plate] || {}, o = B.data.options;
+  var opt = function(val, t, on, off) { return '<option value="' + esc(val) + '"' + (on ? ' selected' : '') + (off ? ' disabled' : '') + '>' + esc(t) + '</option>'; }, tcsi = function(t) { return /\b(TALA|TCSI)\b/i.test(t || ""); };
+  var trips = []; if (g) g.cont.concat(g.items).forEach(function(q) { trips.push(q); if (q.pick) trips.push(Object.assign({ shown: q.shown }, q.pick)); });
+  var pill = function(c, t) { return '<span class="pill ' + c + '">' + t + '</span>'; };
+  var line = function(q) { return '<div class="fp-t"><b>' + esc(q.containerNo || q.tripLabel) + '</b> <span class="muted">' + esc(dpShort(q.pickup)) + ' → ' + esc(dpShort(q.drop)) + '</span> ' + pill(q.shown ? "warn" : "off", q.shown ? "NOT YET STARTED" : "PLANNED") + (!may ? '' : ' <button type="button" class="fp-x" data-fp="cancel" data-id="' + esc(q.id) + '" title="Cancel this trip" aria-label="Cancel the trip of ' + esc(q.containerNo) + '">✕</button>') + '</div>'; };
+  var back = trips.filter(function(q) { return q.back; }), imp = trips.filter(function(q) { return !q.back; });
+  // Return
+  var ret = back.map(line).join(""), rl = "";
+  if (m && m.fixed) ret = '<div class="fp-t"><b>' + esc(m.no) + '</b> <span class="muted">to ' + esc(dpShort(m.fixed)) + '</span> ' + pill("info", "ON THE WAY") + '</div>' + ret;
+  else if (m && m.out) ret = '<div class="fp-t"><b>' + esc(m.no) + '</b> <span class="muted">to TCSI</span> ' + pill("info", "TO GROUND") + '</div>' + ret;
+  else if (m && !m.sent) ret = '<div class="fp-t muted">' + esc(m.no) + ': its delivery was not sent from the board</div>' + ret;
+  else if (m) {
+    var same = function(p, q) { return String(p).toUpperCase() === String(q).toUpperCase(); }, cur = f.ret !== undefined ? f.ret : m.planned ? "m:" + m.planned : "", ports = [], cys = [], add = function(l, t) { if (t && !tcsi(t) && !ports.concat(cys).some(function(q) { return same(q, t); })) l.push(t); };
+    if (m.ok) { (o.incomingPorts || o.ports || []).forEach(function(t) { add(ports, t); }); if (m.to) add(plMountPort(m) ? ports : cys, m.to); (o.returnDepots || []).forEach(function(t) { add(cys, t); }); }
+    if (m.planned) add(cys, m.planned);
+    var one = function(t) { return opt("m:" + t, m.no + " → " + dpShort(t) + (m.ok && same(t, m.to) ? " (pre-advised)" : ""), same(cur, "m:" + t)); }, tv = tcsi(m.planned) ? m.planned : o.tala || "TALA";
+    rl = opt("", m.planned ? "Take the return back" : "Return " + m.no + " to…", !cur) + (ports.length ? '<optgroup label="Port">' + ports.map(one).join("") + '</optgroup>' : '') + (cys.length ? '<optgroup label="CY">' + cys.map(one).join("") + '</optgroup>' : '') +
+      '<optgroup label="' + (m.ok ? 'Yard' : 'No Preadvise') + '">' + opt("m:" + tv, m.no + " → TCSI" + (P.cyPick && !m.ok ? " (approve grounding)" : ""), same(cur, "m:" + tv)) + '</optgroup>';
+    ret += '<div class="fp-t"><b>' + esc(m.no) + '</b>' + (m.planned ? ' <span class="muted">to ' + esc(tcsi(m.planned) ? "TCSI" : dpShort(m.planned)) + '</span>' : '') + ' ' + (P.cyPick && tcsi(m.planned) ? pill("info", "WAITS FOR CY CONTROLLER") : m.planned ? pill("info", "TO RETURN") : m.ok ? pill("ok", "AVAILABLE") : pill("warn", "NO PREADVISE")) + (m.soon ? ' <span class="muted">still loaded</span>' : '') + '</div>';
+  }
+  if (!m) {
+    var tk = flTaken("ret", x.plate), es = plAssignList().filter(function(q) { return q.kind === "EMPTY" && q.tripType && q.drop && !q.late && !tk["s:" + q.id]; });
+    rl = opt("", es.length ? (back.length ? "Add another return…" : "Container to return…") : "No booked empty at TCSI", !f.ret) + es.map(function(q) { return opt("s:" + q.id, [q.containerNo, q.size ? q.size + "'" : "", "to " + dpShort(q.drop), q.booking].filter(Boolean).join(" · "), f.ret === "s:" + q.id); }).join("");
+  }
+  // Import
+  var ti = flTaken("imp", x.plate), is = plAssignList().filter(function(q) { return q.kind !== "EMPTY" && !ti[q.id]; });
+  var il = opt("", is.length ? (imp.length ? "Add another import…" : "Import to pick up at port…") : "No booked import", !f.imp) + is.map(function(q) {
+    var d = plDest(q), why = !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : "";
+    return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", why || dpShort(q.pickup) + " → " + (tcsi(d.to) ? "TCSI" : dpShort(q.client || d.to)), q.booking].filter(Boolean).join(" · "), f.imp === q.id, !!why); }).join("");
+  if (!may && !ret && !imp.length) return "";
+  var sel = function(k, h, lbl) { return may && h ? '<select data-fps="' + k + '" aria-label="' + lbl + ' for ' + esc(v.name) + '">' + h + '</select>' : ''; };
+  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("imp", il, "Import container") + '</div></div>' +
+    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> <button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
+}
+function flPlanChange(e) {
+  var s = e.target.closest ? e.target.closest("select[data-fps]") : null; if (!s) return;
+  var p = s.closest(".fp").getAttribute("data-plate"), k = s.getAttribute("data-fps"), f = FLP[p] = FLP[p] || {}, v = flPlanDriver({ plate: p }), was = v && v.mount && v.mount.planned ? "m:" + v.mount.planned : "";
+  if (k === "ret" ? s.value.toUpperCase() === was.toUpperCase() : !s.value) delete f[k]; else f[k] = s.value;
+  if (f.ret === undefined && !f.imp) delete FLP[p];
+  s.blur(); renderLive();
+}
+async function flPlanClick(e) {
+  var b = e.target.closest ? e.target.closest("button[data-fp]") : null; if (!b || b.disabled) return;
+  var box = b.closest(".fp"), plate = box.getAttribute("data-plate"), drv = box.getAttribute("data-drv"), no = box.getAttribute("data-no"), what = b.getAttribute("data-fp"), f = FLP[plate] || {};
+  if (what === "clear") { delete FLP[plate]; renderLive(); return; }
+  if (what === "cancel" && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Cancel the trip?"; return; }
+  b.disabled = true;
+  try {
+    if (what === "cancel") { var c = await call("boardCancelDispatch", B.token, b.getAttribute("data-id")); toast(c.message || "Cancelled."); }
+    else {
+      var said = [], send = async function(id) {
+        var x = dpShipOf(id); if (!x) throw new Error("This container is no longer available. Refresh the board and choose another one.");
+        var r = await call("boardCreateDispatch", B.token, plTripOf(x, drv, x.pickup, plate)); said.push(x.containerNo + " is with " + drv + (r.double ? " (double transaction)" : "") + "." + (r.warning ? " " + r.warning : ""));
+      };
+      if (f.ret !== undefined) {      // the return first: the import goes after it
+        if (/^s:/.test(f.ret)) await send(f.ret.slice(2));
+        else said.push((await call("boardPlanGround", B.token, { driver: drv, plate: plate, no: no, to: f.ret.slice(2), undo: !f.ret })).message);
+        delete f.ret;
+      }
+      if (f.imp) { await send(f.imp); delete f.imp; }
+      delete FLP[plate]; toast(said.join(" "));
+    }
+  } catch (er) { fail(er); b.disabled = false; }
+  await load(false); if (SP.data) loadShip(true);
+}
+["liveTable", "flCards"].forEach(function(id) { $(id).addEventListener("change", flPlanChange); $(id).addEventListener("click", flPlanClick); });
 function menuCount() {
   var n = 0;
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) {
-    var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden && b.getAttribute("data-go") !== B.tab && !(b.getAttribute("data-go") === "live" && !$("flTabs").hidden)) n += Number(i.textContent) || 0;
+    var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden && b.getAttribute("data-go") !== B.tab) n += Number(i.textContent) || 0;
   });
   $("sbCount").hidden = !n; $("sbCount").textContent = n;
   navCounts();
@@ -3206,7 +3281,7 @@ function render() {
   var planned = 0; if (d.plan) d.plan.drivers.forEach(function(g) { g.items.forEach(function(x) { if (!x.shown) planned++; }); });
   badge("nPlan", planned);
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
-  B.flN = { live: Number($("nLive").textContent) || 0, plan: planned, dispatch: Number($("nDispatch").textContent) || 0 }; fleetTabs();
+  B.flN = Number($("nDispatch").textContent) || 0; fleetTabs();
   badge("nShip", (d.ship && d.ship.available) || 0);
   badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
   if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet
@@ -3305,7 +3380,7 @@ function fleetCard(x, now, phone) {
     '<div class="fc-status"><span class="fc-st" title="' + esc(statusText(x) || "No update yet") + '">' + esc(statusText(x) || "No update yet") + '</span>' +
       (x.lat == null ? '<span class="fc-nogps">NO GPS</span>' : '<button class="fc-map" data-map="' + esc(x.plate) + '">📍 MAP · ' + elapsed(x.locMs, now) + '</button>') + '</div>' +
     (x.active ? '<div class="fc-dest">' + (t.tripLabel ? '<span class="fc-k">' + esc(t.tripLabel) + (t.workLabel ? ' · ' + esc(t.workLabel) + ' trip' : '') + '</span>' : '') +
-        '<span class="fc-k">' + (two ? '1st drop' + (leg2 ? '' : ' · <span class="now">now</span>') : 'Destination') + '</span>' + esc(dest || "—") +
+        '<span class="fc-k">' + (two ? '1st drop' + (leg2 ? '' : ' · <span class="now">now</span>') : B.data.fleetWork ? 'Drop-off' : 'Destination') + '</span>' + esc(dest || "—") +
         (two ? '<span class="fc-k">2nd drop' + (leg2 ? ' · <span class="now">now</span>' : '') + '</span>' + esc(t.drop2) : '') +
         (t.pickup || t.emptyReturnTo ? '<span class="fc-k">' + [t.pickup ? "From " + esc(t.pickup) : "", t.emptyReturnTo ? "Empty to " + esc(t.emptyReturnTo) : ""].filter(Boolean).join(" · ") + '</span>' : '') +
         (x.containerNo ? '<span class="fc-k">' + (t.containerNo2 ? 'Containers · 2 × 20' : 'Container') + '</span>' + esc(x.containerNo) + (t.containerNo2 ? ' + ' + esc(t.containerNo2) : '') + (t.shippingLine ? ' · ' + esc(t.shippingLine) : '') +
@@ -3318,7 +3393,7 @@ function fleetCard(x, now, phone) {
         : x.driver && phone ? '<a class="btn sm ghost" data-sms="1" href="sms:' + esc(phone.replace(/[^0-9+]/g, "")) + '">✉️ SMS</a>' : '') +
       (phone ? '<a class="btn sm plain" href="tel:' + esc(phone.replace(/[^0-9+]/g, "")) + '">📞 Call</a>' : '') +
       (x.driver && canBudget() ? '<button class="btn sm plain" data-budget="' + esc(x.driver) + '">💸 Send budget</button>' : '') + '</div>' +
-    '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
+    flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
 }
 // The columns of the times: [status, heading, only when a listed trip has it]
 var STEP_COLS = [["On The Way Pickup", "OTW pickup"], ["At Pickup", "At pickup"], ["Container Out", "Container out"], ["On The Way Drop", "OTW drop"], ["At Drop", "At drop"],
@@ -3358,6 +3433,7 @@ function stepTimeEdit(x, st) {
 }
 function renderLive() {
   var d = B.data, now = d.nowMs, F = B.fleet;
+  if (!F.set && d.fleetWork) F.view = flPlanOn() && window.innerWidth > 700 ? "table" : "cards";      // update 122: the planner works in the table
   var list = d.live.slice().sort(function(a, b) { return (b.idle - a.idle) || (b.active - a.active) || (flowAt(a.status) - flowAt(b.status)) || (b.statusMs - a.statusMs); });
   var phones = {}; d.drivers.forEach(function(p) { if (p.contact) phones[p.name] = String(p.contact); });
   // pills: all, the ones that need a look, on a trip, then each status that has tractors
@@ -3378,12 +3454,12 @@ function renderLive() {
   Array.prototype.forEach.call($("flView").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-v") === F.view); });
   $("flCards").hidden = F.view !== "cards"; $("liveTableCard").hidden = F.view !== "table";
   var none = '<div class="empty">' + (words.length ? 'No tractor matches "' + esc(F.q.trim()) + '"' + (F.filter !== "ALL" ? " in this status. Try All units." : ".") : "No tractor in this status.") + '</div>';
-  $("flCards").innerHTML = shown.length ? shown.map(function(x) { return fleetCard(x, now, phones[x.driver] || ""); }).join("") : none;
+  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("flCards").contains(document.activeElement))) $("flCards").innerHTML = shown.length ? shown.map(function(x) { return fleetCard(x, now, phones[x.driver] || ""); }).join("") : none;
   // the list: a column for each status of a trip with the time of that update (FLEET_TIMES). The four of a delivery show when a listed tractor has one.
   var cols = !d.fleetTimes ? [] : STEP_COLS.filter(function(c) { return !c[2] || shown.some(function(x) { return x.steps && x.steps.list.some(function(q) { return q.s === c[0]; }); }); });
   var edit = !!d.timeEdit && (B.data.screens ? mayDo("boardSetStatusTime") : can("dispatch"));      // update 111: Edit on Fleet is enough
   var budCol = shown.some(function(x) { return x.active && x.budget; });
-  $("liveTable").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver</th><th>Status</th><th>Container</th><th>Going to</th>' + (budCol ? '<th class="num">Budget received</th>' : '') +
+  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver</th><th>Status</th><th>Container</th>' + (d.fleetWork ? '<th>Pick-up</th><th>Drop-off</th>' : '<th>Going to</th>') + (budCol ? '<th class="num">Budget received</th>' : '') +
     cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th></tr>' +
     shown.map(function(x, i) {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
@@ -3391,7 +3467,7 @@ function renderLive() {
       return '<tr class="click' + (x.idle ? " idle" : "") + (x.steps && x.steps.done ? " st-done" : "") + '" data-p="' + esc(x.plate) + '"><td><b>' + esc(x.plate) + '</b> ' + workTag(x) + '</td><td>' + who(x.driver) + '</td>' +
         '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + '</td>' +
         '<td class="fl-cont">' + esc(x.containerNo) + (x.trip && x.trip.containerNo2 ? ' + ' + esc(x.trip.containerNo2) : '') + (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container" data-stop>📷</a>' : '') +
-          (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + '</td><td class="fl-to">' + esc(x.drop) + '</td>' +
+          (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x) + '</td>' + (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>' +
         (budCol ? '<td class="num fl-bud">' + (x.active && x.budget ? (Number(x.budget.received) > 0 ? peso(x.budget.received) : '<span class="muted">—</span>') +
           (Number(x.budget.open) > 0 ? '<div class="muted">' + peso(x.budget.open) + ' to confirm</div>' : '') : '<span class="muted">—</span>') + '</td>' : '') +
         cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join("") +
@@ -3420,7 +3496,7 @@ function renderLive() {
 }
 $("flSearch").oninput = function() { B.fleet.q = this.value; if (B.data) renderLive(); };
 $("flSearch").addEventListener("keydown", function(e) { if (e.key === "Escape") { this.value = ""; B.fleet.q = ""; if (B.data) renderLive(); } });
-Array.prototype.forEach.call($("flView").querySelectorAll("button"), function(b) { b.onclick = function() { B.fleet.view = b.getAttribute("data-v"); if (B.data) renderLive(); }; });
+Array.prototype.forEach.call($("flView").querySelectorAll("button"), function(b) { b.onclick = function() { B.fleet.view = b.getAttribute("data-v"); B.fleet.set = true; if (B.data) renderLive(); }; });
 // The list beside the map: click a status to see its plates and show only those tractors on the map
 function renderMapSide(list) {
   var groups = {}, order = [];
@@ -4175,7 +4251,7 @@ function renderDispatch() {
             : '<span class="pill off">PLANNED</span><div class="muted">trip ' + x.plan.pos + ' of ' + x.plan.of + ' in line</div>')
           : '<span class="pill ' + (DP_PILL[x.status] || "off") + '">' + esc((stWords() && x.status === "ASSIGNED" ? "NOT YET STARTED" : DP_WORD[x.status]) || x.status) + '</span>' + dpSteps(hist[x.id])) +
         (x.alert && !/^(planned|sending)$/i.test(x.alert) ? '<div class="muted">Phone alert: ' + esc(x.alert) + '</div>' : '') + '</td>' +
-        '<td>' + (x.status === "ASSIGNED" && can("dispatch") ? '<button class="btn sm ghost" data-id="' + esc(x.id) + '">Cancel</button>' : '') + '</td></tr>';
+        '<td>' + (x.status === "ASSIGNED" && can("dispatch") && B.data.planner !== false ? '<button class="btn sm ghost" data-id="' + esc(x.id) + '">Cancel</button>' : '') + '</td></tr>';
     }).join("") + '</table>' : '<div class="empty">' + (all.length ? 'No trip is ' + esc(dpKeyWord(DPF).toLowerCase()) + ' now.' : 'No dispatched trips yet.') + '</div>';
   Array.prototype.forEach.call($("dispatchList").querySelectorAll("button"), function(b) {
     b.onclick = async function() { b.disabled = true; try { var r = await call("boardCancelDispatch", B.token, b.getAttribute("data-id")); toast((r.message || "Cancelled.") + (r.freed ? (r.freed === 1 ? " Its container is" : " Its " + r.freed + " containers are") + " on the Available list again." : "")); await load(false); if (!typing("dpFormCard")) dpShipOptions(); if (SP.data) loadShip(true); } catch (e) { fail(e); b.disabled = false; } };
@@ -4399,6 +4475,13 @@ function plHint(x, d, driver, p) {
   return '<div class="pa-hint">' + (back ? '<span class="pill info">DOUBLE TRANSACTION</span> after the return' + (back.containerNo ? ' of ' + esc(back.containerNo) : '') + (back.drop ? ' to ' + esc(back.drop) : '') : '<span class="pill off">SINGLE TRANSACTION</span>') + '</div>';
 }
 // Assign: the trip of a container of the list, to the destination picked in its row
+// The trip of a container of the list for a driver, to the destination picked for it
+function plTripOf(x, drv, port, plate) {
+  var d = plDest(x);
+  return { driver: drv, plate: plate || "", work: d.work, tripType: d.tripType, pickup: port, drop: d.to, drop2: "", containerNo: x.containerNo, containerNo2: "",
+    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", client: x.bill || x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id,
+    notes: "", elsewhere: d.tripType === "PORT_WH" && !!x.dlv && d.v !== x.dlv.id };      // elsewhere: not the warehouse the client chose, so the driver is not shown that one
+}
 async function plGroundGo(b) {
   if (b.disabled) return; b.disabled = true;
   try { var r = await call("boardPlanGround", B.token, { driver: b.getAttribute("data-drv"), plate: b.getAttribute("data-plate"), no: b.getAttribute("data-no"), undo: b.getAttribute("data-pg") === "undo" }); toast(r.message); await load(false); }
@@ -4411,9 +4494,7 @@ async function plAssignGo(b) {
   if (plDestOpen(d)) { toast("Pick Port to TCSI or Port to warehouse for " + x.containerNo + " on Booking first.", true); return; }
   if (!drv) { toast("Choose the driver for " + x.containerNo + ".", true); tr.querySelector('select[data-pa="driver"]').focus(); return; }
   if (!port) { toast("Choose the port where " + x.containerNo + " is picked up.", true); ps.focus(); return; }
-  var p = { driver: drv, work: d.work, tripType: d.tripType, pickup: port, drop: d.to, drop2: "", containerNo: x.containerNo, containerNo2: "",
-    size: /^(20|40|45)$/.test(x.size) ? x.size : "", shippingLine: x.line || "", emptyReturnTo: "", client: x.bill || x.client || (B.data.brokerClient && x.broker) || "", shipId: x.id,
-    notes: "", elsewhere: d.tripType === "PORT_WH" && !!x.dlv && d.v !== x.dlv.id };      // elsewhere: not the warehouse the client chose, so the driver is not shown that one
+  var p = plTripOf(x, drv, port);
   b.disabled = true;
   try {
     var mt = B.data.plan && B.data.plan.mounted ? plMountPick(tr, drv) : null;      // update 121
@@ -4464,7 +4545,7 @@ function plLines(p, ok) {
           (ok ? '<div class="pl-act"><button class="btn sm plain pl-ord" data-pl="up" title="One place earlier" aria-label="One place earlier"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
             '<button class="btn sm plain pl-ord" data-pl="down" title="One place later" aria-label="One place later"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>' +
             (x.shown ? '' : '<button class="btn sm plain" data-pl="now">Show to driver now</button>') +
-            '<button class="btn sm ghost" data-pl="cancel">Cancel</button></div>' : '') + '</li>';
+            (B.data.planner === false ? '' : '<button class="btn sm ghost" data-pl="cancel">Cancel</button>') + '</div>' : '') + '</li>';
       }).join("") + '</ol></div>';
   }).join("") : '<div class="empty">No trip is planned. ' + (p.form === false ? 'Give the booked containers their drivers on the tab Assign driver' : 'Plan the trips of the day with the form') + ': each driver gets them one at a time, in the order shown here.</div>';
 }
