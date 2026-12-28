@@ -10585,7 +10585,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
-     SHIP_HEADERS.slice(-6).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE|TRIP TO|DELIVER TO' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     SHIP_HEADERS.slice(-7).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE|TRIP TO|DELIVER TO|BOOKING FILE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
      'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
   ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
   SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
@@ -10831,7 +10831,7 @@ console.log('— December 23 (step 109): the broker of the Incoming sheet is One
   ok(O.every(n=>of(n).bill==='ONE CRYSTAL LOGISTICS OPC') && shipPayer_(shipRows_().filter(s=>s.containerNo===O[0]).pop())==='ONE CRYSTAL LOGISTICS OPC', 'the trip is billed to the broker (the client of the trip on Dispatch), as the movements and rates are by broker');
   // update 114: the client code and name on Booking
   const cc=n=>{ const x=of(n); return x.clientCode+'|'+x.clientName; };
-  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-3 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
+  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-4 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
   { const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'MM', 'CLIENT CODE':'MM' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'JY' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'MX' }]:kc(src);
     const c=(client,code,source)=>{ const r=shipClient_({ client, clientCode:code, source }, {}); return r.code+'|'+r.name; };
     ok(c('MM','MM','INCOMING')==='MM|MM' && c('JAMES YAO','MX','INCOMING')==='MX|JAMES YAO' && c('JAMES YAO','','INCOMING')==='JY / MX|JAMES YAO' && c('ING','','INCOMING')==='ING|' && c('OCL','','')==='|' && c('SOMEONE','','')==='|SOMEONE' && c('','','')==='|',

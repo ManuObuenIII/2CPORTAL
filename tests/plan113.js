@@ -40,7 +40,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   ok(await txt('#plTitle')==='Booked reserved CVs without truck drivers', 'the list is called: '+await txt('#plTitle'));
   const g = await s.evaluate(()=>[$('plWrap').clientWidth, $('plCard').offsetWidth]); ok(g[1]>g[0]-4, 'the list takes the whole width');
   ok((await s.$$eval('#planList tr[data-ship]', l=>l.map(x=>x.getAttribute('data-ship')).join()))==='S1,S2,S3,S4', 'only the booked ones, the earliest first');
-  ok((await s.$$eval('#planList th', l=>l.map(x=>x.textContent).join('|')))==='Booking date & time|Container|Line / client|Driver' && !(await s.$('#planList .pa-dest')), 'Planner has no column Trip');
+  ok((await s.$$eval('#planList th', l=>l.map(x=>x.textContent).join('|')))==='Booking date & time|Container|Client|Driver' && !(await s.$('#planList .pa-dest')), 'Planner has no column Trip');
   ok(/ATI South Harbor → SECOND WAREHOUSE, 2 Sample St, Caloocan/.test(await cell('S1')) && /byahero/i.test(await txt(row('S1')+'.kind')), 'the warehouse the client chose is the trip, a Byahero delivery: '+await cell('S1'));
   ok(!/→/.test(await cell('S2')) && /not picked yet/.test(await txt(row('S2')+'.pa-pick')) && !(await s.$(row('S2')+'[data-pa=driver]')), 'a trip not picked yet is asked for on Booking, before the driver');
   ok(/→ MICT/.test(await cell('S4')) && !!(await s.$(row('S4')+'[data-pa=driver]')), 'an empty keeps the destination of the yard report: '+await cell('S4'));

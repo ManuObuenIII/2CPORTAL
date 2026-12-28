@@ -460,6 +460,7 @@
     .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
+    .bk-tabs { margin-top:10px; padding:9px 12px; border-radius:10px; background:#ecfdf5; color:#065f46; font-size:13px; } .bk-tabs.bad { background:#fff7ed; color:#9a3412; } .bk-tabs .btn { margin-left:6px; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
     /* update 110: the storage fee of the port */
     .sp-fee { white-space:nowrap; } .sp-fee b { font-size:15px; font-variant-numeric:tabular-nums; } .sp-fee .muted { font-size:12px; }
@@ -483,6 +484,8 @@
     #bkLock .bl-foot { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; } #bkLock .bl-foot .grow { flex:1; color:#64748b; font-size:12.5px; }
     @media (max-width:520px) { #bkLock .bl-row { grid-template-columns:1fr 1fr; } #bkLock .bl-row .bl-save { grid-column:1 / -1; } #bkLock { padding:10px 6px; } #bkLock .bl-box { padding:16px 12px; } }
     /* update 101: Pre-adviser */
+    .pv-top { flex-wrap:wrap; align-items:flex-start; } .pv-sl { flex:1 1 320px; display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+    .pv-sl button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px; font:inherit; font-size:12.5px; font-weight:700; color:var(--sub); cursor:pointer; } .pv-sl button b { color:var(--ink); margin-left:3px; } .pv-sl button.on { background:var(--brand2); border-color:var(--brand2); color:#fff; } .pv-sl button.on b { color:#fff; }
     #pvFind { width:240px; max-width:100%; } .pv-seg { flex-wrap:wrap; border-radius:14px; margin:4px 0 12px; } #pvList { display:grid; gap:10px; }
     .pv-item { border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; } .pv-item.red { border-color:#fca5a5; background:#fff7f7; }
     .pv-head { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; } .pv-no { font-size:15.5px; letter-spacing:.3px; margin-right:4px; } .pv-meta { font-size:12.5px; margin-top:3px; overflow-wrap:anywhere; }
@@ -989,7 +992,7 @@
     .pl-tabs button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
     .pl-tabs button.on { background:#b91c1c; color:#fff; border-color:#b91c1c; }
     /* update 96: Assign driver on Planner */
-    .pa-tbl td { vertical-align:top; }
+    .pa-tbl td { vertical-align:top; } .pa-tbl .pa-cl { max-width:280px; min-width:150px; overflow-wrap:anywhere; } .pa-cl div { margin-top:2px; }
     .pa-tbl .pa-bk { font-weight:700; white-space:nowrap; }
     .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
     .pa-tbl .pa-trip { margin-top:3px; max-width:260px; white-space:normal; } .pa-pick [data-pa="book"] { align-self:flex-start; }
@@ -2034,7 +2037,8 @@
 
     <div data-tab="preadv" hidden>
       <div class="tiles" id="pvTiles"></div>
-      <div class="card" id="pvCard"><div class="row cs-top"><h3 class="grow">Containers <span class="muted" id="pvCount"></span></h3>
+      <div class="card" id="pvCard"><div class="row cs-top pv-top"><h3>Containers <span class="muted" id="pvCount"></span></h3>
+          <div class="pv-sl" id="pvLineSeg" role="group" aria-label="Shipping line"></div>
           <input id="pvFind" type="search" placeholder="Search container, line, client" aria-label="Search the containers"><button class="btn sm" id="pvAdd" hidden>+ Add a container</button></div>
         <p class="sub" id="pvLead"></p>
         <div class="seg pv-seg" id="pvSeg"></div>
@@ -2638,7 +2642,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 118;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 119;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4279,19 +4283,25 @@ function plAssign(p) {
   var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
   $("plRule").textContent = "The earliest booking first. " + "Pick the driver and press Assign" + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") + (list.some(function(x) { return x.destPick; }) ? " Port to TCSI or Port to warehouse is picked on Booking, in the column Trip." : "") +
     (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
-  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Line / client</th><th>Driver</th></tr>' + list.map(function(x) {
+  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Client</th><th>Driver</th></tr>' + list.map(function(x) {
     var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "", open = plDestOpen(d);
     var trip = x.destPick ? (open ? '' : esc(dpShort(x.pickup || "Port")) + ' → ' + esc(d.to)) : esc(dpShort(x.pickup || (needPort ? "Port" : ""))) + (x.drop ? ' → ' + esc(dpShort(x.drop)) : '');
     var tag = d.tripType ? kindTag({ work: d.work, workLabel: (B.data.options.work[d.work] || {}).label }) : '';
     return '<tr data-ship="' + esc(x.id) + '"><td class="pa-bk">' + esc(x.booking) + (x.lct ? '<div class="muted">LCT ' + esc(x.lct) + (x.late ? ' (expired)' : '') + '</div>' : '') + '</td>' +
       '<td class="nw"><b>' + esc(x.containerNo) + '</b><div class="muted">' + (x.kind === "EMPTY" ? "Empty" : "Loaded") + (x.size ? ' · ' + esc(x.size) + "'" : '') + '</div>' + (trip ? '<div class="pa-trip">' + trip + '</div>' : '') + (open ? '' : tag) + '</td>' +
-      '<td>' + esc(x.line || "—") + (x.client ? '<div class="muted">' + esc(x.client) + '</div>' : '') + '</td>' +
+      '<td class="pa-cl">' + plClient(x, d) + '</td>' +
       '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
         open ? '<div class="pa-pick"><span class="muted">Port to TCSI or Port to warehouse is not picked yet.</span>' + (!$("navShip").hidden ? '<button type="button" class="btn sm plain" data-pa="book">Pick it on Booking</button>' : '') + '</div>' :
         '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
         '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
   }).join("") + '</table></div>'
     : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking" + (form ? ", or plan the trip with the form." : ".") : "No container waits for a tractor now.") + '</div>';
+}
+// update 119 (MANU: "First Line is Client Name, 2nd Line is Item Description, 3rd Line is Barangay, Municipality, Province", "shipping line is not needed")
+function plClient(x, d) {
+  var l = plDests(x), w = l.filter(function(q) { return q.id === d.v; })[0] || (x.destPick && (!d.v || d.v === "WH") && l.length === 1 ? l[0] : null);
+  var place = w ? w.place || w.to : d.v === "ELSE" ? d.to : d.v === "TALA" ? dpShort(d.to || "") : "";
+  return '<b>' + esc(x.client || x.consignee || "—") + '</b>' + (x.item ? '<div>' + esc(x.item) + '</div>' : '') + (place ? '<div class="muted">' + esc(place) + '</div>' : '');
 }
 // update 113 (MANU: "the system must detect if the trips are single or double"): what this trip will be in the line of the picked driver
 function plHint(x, d, driver, p) {
@@ -9555,8 +9565,8 @@ var PV_STATE = { NORULE: ["No settings for its line", "bad"], NOTEMPTY: ["Not em
   LCT: ["With LCT", "ok"], EXPIRED: ["LCT passed", "bad"], BOOKED: ["Return booked", "ok"], RETURNED: ["Returned", "off"], OFF: ["Taken off", "off"] };
 var PV_HOW = { PORTAL: "Website of the line", EMAIL: "Email", MESSAGE: "Message (Viber)", CRO: "Follow the CRO" };
 function preadvClear() {
-  PV.data = null; PV.filter = ""; PV.find = "";
-  ["pvTiles", "pvSeg", "pvList", "pvLines"].forEach(function(id) { $(id).innerHTML = ""; });
+  PV.data = null; PV.filter = ""; PV.find = ""; PV.line = "";
+  ["pvTiles", "pvSeg", "pvLineSeg", "pvList", "pvLines"].forEach(function(id) { $(id).innerHTML = ""; });
   ["pvCount", "pvLead", "pvLineCount", "pvMailText"].forEach(function(id) { $(id).textContent = ""; });
   $("pvFind").value = ""; $("pvMailCard").hidden = true; badge("nPreadv", 0);
 }
@@ -9581,6 +9591,7 @@ function pvIn(x, f) {
     f === "UNBOOKED" ? x.state === "LCT" && !x.noBook : f === "BOOKED" ? x.state === "BOOKED" :
     f === "DONE" ? x.state === "RETURNED" || x.state === "OFF" : x.state !== "RETURNED" && x.state !== "OFF";
 }
+function pvSl(x) { return String(x.rule || x.line || "").trim().toUpperCase() || "NO LINE"; }      // update 119: a line under one name, also when the sheet writes it in another way
 function pvRule(x) { return ((PV.data && PV.data.lines) || []).filter(function(r) { return r.line === x.rule; })[0] || null; }
 function pvUrl(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(u || "") ? u : ""; }
 // The next step in one sentence
@@ -9633,7 +9644,7 @@ function renderPreadv() {
   badge("nPreadv", d.can.act ? todo : un); menuCount();
   $("pvTiles").innerHTML = [[todo, "To do now", todo > 0], [n("PHOTOS"), "Waiting for photos"], [n("ASKED"), "Waiting for the line"], [un, "With an LCT, not booked", un > 0], [d.items.filter(function(x) { return x.state === "BOOKED"; }).length, "Return booked"]]
     .map(function(t) { return '<div class="tile' + (t[2] ? ' alert' : '') + '"><b>' + t[0] + '</b>' + t[1] + '</div>'; }).join("");
-  var pvT = function(words, k) { return [words, PV.filter === k, function(on) { PV.filter = on ? k : "ALL"; PV.find = $("pvFind").value = ""; renderPreadv(); }, "pvCard"]; };
+  var pvT = function(words, k) { return [words, PV.filter === k, function(on) { PV.filter = on ? k : "ALL"; PV.line = ""; PV.find = $("pvFind").value = ""; renderPreadv(); }, "pvCard"]; };
   tapTiles("pvTiles", [pvT("To do now", "TODO"), pvT("Waiting for photos", "PHOTOS"), pvT("Waiting for the line", "ASKED"), pvT("With an LCT, not booked", "UNBOOKED"), pvT("Return booked", "BOOKED")]);
   $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]].concat(PV.filter === "UNBOOKED" ? [["UNBOOKED", "LCT, not booked"]] : PV.filter === "BOOKED" ? [["BOOKED", "Return booked"]] : [])
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
@@ -9641,8 +9652,13 @@ function renderPreadv() {
       d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
     (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
   $("pvAdd").hidden = !d.can.act;
+  // update 119 (MANU: "SL with count"): the shipping lines of the chosen list, each with its containers; pressing one shows only that line
+  var sl = {}; d.items.forEach(function(x) { if (pvIn(x, PV.filter)) sl[pvSl(x)] = (sl[pvSl(x)] || 0) + 1; });
+  if (PV.line && !sl[PV.line]) PV.line = "";
+  $("pvLineSeg").innerHTML = Object.keys(sl).sort(function(a, b) { return sl[b] - sl[a] || (a < b ? -1 : 1); }).map(function(k) {
+    return '<button type="button" data-sl="' + esc(k) + '" aria-pressed="' + (PV.line === k) + '"' + (PV.line === k ? ' class="on"' : '') + '>' + esc(k) + ' <b>' + sl[k] + '</b></button>'; }).join("");
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
-    return pvIn(x, PV.filter) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
+    return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
   });
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
@@ -9664,6 +9680,7 @@ function renderPreadv() {
   }).join("") + '</table>';
 }
 $("pvSeg").onclick = function(e) { var b = e.target.closest("button[data-f]"); if (b) { PV.filter = b.getAttribute("data-f"); renderPreadv(); } };
+$("pvLineSeg").onclick = function(e) { var b = e.target.closest("button[data-sl]"), k = b && b.getAttribute("data-sl"); if (b) { PV.line = PV.line === k ? "" : k; renderPreadv(); } };
 $("pvFind").oninput = function() { PV.find = this.value; renderPreadv(); };
 $("pvAdd").onclick = function() { pvAddForm(); };
 $("pvLineAdd").onclick = function() { pvLineForm(null, ""); };
@@ -9903,29 +9920,68 @@ function bookLockPaint(lk) {
 // the Outgoing tab of the Movements sheet shows, and says so.
 function bookCell(x, edit) {
   var has = !!x.booking;
-  return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div><div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
+  return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div><div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + (x.bookingFile ? ' · <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">TABS file</a>' : '') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
     (edit ? '<button class="btn sm plain" data-book="' + esc(x.id) + '">' + (has ? 'Change' : 'Set booking') + '</button>' : '');
 }
+function tabsWhen(r) {
+  var t = function(v) { var h = +v.slice(0, 2); return (h % 12 || 12) + ":" + v.slice(3) + (h < 12 ? " AM" : " PM"); }, d = r.day.split("-");
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d[1] - 1] + " " + (+d[2]) + ", " + d[0] + (r.time ? ", " + t(r.time) + (r.until ? " to " + t(r.until) : "") : "");
+}
+function fileB64(f) { return new Promise(function(ok, no) { var r = new FileReader(); r.onload = function() { ok(String(r.result).split(",")[1] || ""); }; r.onerror = function() { no(new Error("The file could not be opened.")); }; r.readAsDataURL(f); }); }
 // The window: the booking date, and the time when there is one. A typed booking comes before the one of the Outgoing tab; taking it off brings that one back.
 function shipBookForm(x) {
-  var typed = !!x.bookingTyped, tabSays = typed ? (x.bookingTab || "") : (x.booking || "");
+  var typed = !!x.bookingTyped, tabSays = typed ? (x.bookingTab || "") : (x.booking || ""), tabs = !!(SP.data && SP.data.tabsRead), tf = null, reading = 0;
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>📅 Booking date &amp; time</b><div class="muted" id="bkWho">' +
       esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + " · " + (x.kind === "EMPTY" ? "Outgoing" : "Incoming") + (x.line ? " · " + esc(x.line) : "") + '</div></div><button class="btn sm plain" id="bkClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
     '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
-      : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + '</p>' +
-    '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="bkMsg"></span>' + (typed ? '<button class="btn sm plain" id="bkOff">Take the booking off</button>' : '') + '<button class="btn" id="bkSave">' + (typed ? 'Save the change' : 'Save') + '</button></div>');
+      : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + (tabs ? ' With TABS: upload a screenshot or a PDF of the email, or copy it and paste it here (Ctrl+V).' : '') + (x.bookingFile ? ' <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">Open the TABS file</a>' : '') + '</p>' +
+    '<div class="bk-tabs" id="bkTabsMsg" role="status" hidden></div>' +
+    '<div class="row" style="margin-top:12px;flex-wrap:wrap">' + (tabs ? '<input type="file" id="bkTabsIn" accept="image/*,application/pdf,.pdf" hidden><button class="btn sm plain" id="bkTabs">📎 Upload from TABS</button>' : '') + '<span class="muted grow" id="bkMsg"></span>' + (typed ? '<button class="btn sm plain" id="bkOff">Take the booking off</button>' : '') + '<button class="btn" id="bkSave">' + (typed ? 'Save the change' : 'Save') + '</button></div>');
   var send = async function(b, p) {
     b.disabled = true; el.querySelector("#bkMsg").textContent = "Saving…";
     try { var r = await call("boardShipBooking", B.token, p); toast(r.message); closeModal(); await shipChanged(); }
     catch (e) { el.querySelector("#bkMsg").textContent = ""; b.disabled = false; fail(e); }
   };
+  // update 119: a TABS screenshot, PDF or email text: read, offered in the two fields, kept as a PDF at Save
+  var tabsRead = async function(f, label) {
+    var n = ++reading, box = el.querySelector("#bkTabsMsg"), say = function(t, bad) { box.hidden = false; box.className = "bk-tabs" + (bad ? " bad" : ""); box.innerHTML = t; }, save = el.querySelector("#bkSave");
+    tf = null; save.disabled = true; el.querySelector("#bkMsg").textContent = ""; say("Reading " + esc(label) + "…");
+    try {
+      var r = await call("boardTabsRead", B.token, { no: x.containerNo, file: f });
+      if (n !== reading || !el.isConnected) return;
+      if (r.other) { say(esc(r.check), true); save.disabled = false; return; }
+      tf = f;
+      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").value = r.time; }
+      say((r.found ? "<b>Read from TABS: " + esc(tabsWhen(r)) + ".</b> Check it, then press Save. " : "") + esc(r.check) + ' <button type="button" class="btn sm plain" id="bkTabsX">Remove the file</button>', !r.found || !!r.check);
+      el.querySelector("#bkTabsX").onclick = function() { tf = null; box.hidden = true; };
+    } catch (e) { if (n !== reading || !el.isConnected) return; say(esc((e && e.message) || "It could not be read."), true); }
+    save.disabled = false;
+  };
+  var tabsPick = async function(file) {
+    if (!file) return;
+    var pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    if (!pdf && !/^image\//.test(file.type || "")) { toast("Choose a screenshot or a PDF from TABS.", true); return; }
+    if (pdf && file.size > 5 * 1024 * 1024) { toast("The PDF is too big: up to 5 MB.", true); return; }
+    try { tabsRead(pdf ? { data: "data:application/pdf;base64," + (await fileB64(file)), name: file.name || "" } : { data: await photoData(file, 2200), name: file.name || "" }, pdf ? "the PDF" : "the screenshot"); }
+    catch (e) { fail(e); }
+  };
+  if (tabs) {
+    el.querySelector("#bkTabs").onclick = function() { el.querySelector("#bkTabsIn").value = ""; el.querySelector("#bkTabsIn").click(); };
+    el.querySelector("#bkTabsIn").onchange = function() { tabsPick(this.files && this.files[0]); };
+    var onPaste = function(e) {
+      if (!el.isConnected || !el.querySelector("#bkTabs")) { document.removeEventListener("paste", onPaste); return; }
+      var c = e.clipboardData, img = c && Array.prototype.filter.call(c.files || [], function(q) { return /^image\/|pdf$/.test(q.type); })[0], t = c ? c.getData("text/plain") : "";
+      if (img) { e.preventDefault(); tabsPick(img); } else if (t && t.trim().length > 25) { e.preventDefault(); tabsRead({ text: t.slice(0, 20000) }, "the text"); }
+    };
+    document.addEventListener("paste", onPaste);
+  }
   el.querySelector("#bkClose").onclick = closeModal;
   el.querySelector("#bkSave").onclick = function() {
     var day = el.querySelector("#bkDay").value, time = el.querySelector("#bkTime").value;
     if (!day) { el.querySelector("#bkMsg").textContent = "Choose the booking date."; el.querySelector("#bkDay").focus(); return; }
-    send(this, { id: x.id, day: day, time: time });
+    send(this, { id: x.id, no: x.containerNo, day: day, time: time, file: tf });
   };
   ["bkDay", "bkTime"].forEach(function(id) {
     el.querySelector("#" + id).onkeydown = function(e) { if (e.key === "Enter") el.querySelector("#bkSave").click(); };

@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 118;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 119;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 119, date: "Dec 28, 2026",
+    o: ["Booking: the window Booking date & time has Upload from TABS: a screenshot or a PDF of the email, or a pasted one. The date and the time are read from it, you check them and press Save. It is kept as a PDF with the booking.",
+        "Planner: the 3rd column shows the client, the item, and the barangay, municipality and province of the delivery. The shipping line is not shown there any more.",
+        "Pre-adviser: the shipping lines stand beside Containers, each with its number of containers. Press one to see only that line."],
+    d: [] },
   { v: 118, date: "Dec 28, 2026",
     o: ["Booking: the button Pre-advised is gone from the Available list. A container that was marked before still shows PRE-ADVISED.",
         "Booking: the size filters show a dash before the count: 20' - 4.",
@@ -1002,7 +1007,8 @@ var SHIP_HEADERS = ["ADDED AT", "SHIPMENT ID", "KIND", "CONTAINER NO.", "SIZE", 
   "PRE-ADVISE", "PRE-ADVISE BY",      // update 100: the day the container was pre-advised (the Pre-advise column of the Incoming sheet, or marked on Booking), and who marked it
   "PORT DATE",      // update 110: the day the container came into the yard of the port (YARD DATE of the Incoming sheet while it waits there): day 1 of the storage
   "CLIENT CODE",      // update 114: the client code as typed in the Incoming sheet; CLIENT is its name in the Masterlist
-  "TRIP TO", "DELIVER TO"];      // update 115: where a loaded container of a port goes, picked on Booking or Planner: TCSI, the id of a warehouse of the client, or OTHER; and the address of the last two
+  "TRIP TO", "DELIVER TO",
+  "BOOKING FILE"];      // update 119: the PDF of the TABS screenshot or email the booking was read from. TRIP TO, DELIVER TO: update 115: where a loaded container of a port goes, picked on Booking or Planner: TCSI, the id of a warehouse of the client, or OTHER; and the address of the last two
 var SHC = {}; SHIP_HEADERS.forEach(function(h, i) { SHC[h] = i; });
 /* The trip budget of a shipment (December 10, 2026). An encoder sets the trip budget of every incoming and outgoing container on the
    Booking screen, with the fixed expenses that are part of it, and the container is tagged BUDGETED there, on the Dispatch form and on
@@ -1043,6 +1049,7 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
    none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
    false = no window, as before. */
 var PREADVISE_ON = true;
+var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
 var PREADVISE_BUTTON = false;              // update 118 (MANU, December 28: "remove the pre advise button here"): no button Pre-advised on Booking; a mark already made and the column of the sheet still count. true = the button is back
 var BOOKER_LOCK = true;
 /* Update 101 (MANU, December 22: "We need to add a new tab. This is for the pre-advisor", "there are different portals, so we'll have to set up different
@@ -1728,6 +1735,11 @@ function whRows_() {
   });
   return out;
 }
+// Update 119: where a warehouse is: "Barangay, City or municipality, Province". The province is the last part of an address picked in the form.
+function whPlace_(w) {
+  var last = w.cityCode ? clean_(String(w.address).split(",").pop()) : "";
+  return [w.barangay, w.city, up_(last) !== up_(w.city) ? last : ""].map(clean_).filter(Boolean).join(", ");
+}
 function whOfClient_(name) { var k = clientKey_(name); return whRows_().filter(function(w) { return w.key === k && w.status === "ACTIVE"; }); }
 function whPub_(w) { return { id: w.id, name: w.name, address: w.address, city: w.city, contact: w.contact, phone: w.phone, notes: w.notes, cityCode: w.cityCode || "", barangay: w.barangay || "", line: w.line || "" }; }
 function shipperWarehouses(token) {
@@ -1793,7 +1805,7 @@ function dlvMap_() {
     if (!k || !(v[0] instanceof Date) || v[0].getTime() < since) return;
     var id = clean_(v[3]), w = whs[id];
     if (!id) { delete out[k]; return; }
-    out[k] = { containerNo: k, client: clean_(v[2]), id: id, name: w ? w.name : clean_(v[4]), address: w ? [w.address, w.city].filter(Boolean).join(", ") : clean_(v[5]),
+    out[k] = { containerNo: k, client: clean_(v[2]), id: id, name: w ? w.name : clean_(v[4]), address: w ? [w.address, w.city].filter(Boolean).join(", ") : clean_(v[5]), place: w ? whPlace_(w) : "",
       contact: w ? [w.contact, w.phone].filter(Boolean).join(" ") : clean_(v[6]).replace(/^'/, ""), notes: w ? w.notes : clean_(v[7]), at: when_(v[0]), by: clean_(v[8]),
       on: SHIPPER_DELIVERY_TIME && v[9] instanceof Date ? v[9] : null };
   });
@@ -11733,7 +11745,7 @@ var EDIT_CALLS = {
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
   boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
-  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
+  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
   boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
@@ -11810,7 +11822,7 @@ function editBlock_(ctx, fn) {
   if (!ctx || !ctx.screens) return "";
   var e = String(EDIT_CALLS[fn] || "").split("|"), on = e[0].split(" "), need = e[1] ? e[1].split(",") : [];
   if (!e[0]) return "";
-  if ((fn === "boardShipBooking" || fn === "boardPreadvBook") && bookerOf_(ctx) && ctx.view.indexOf("ship") < 0) return "";      // update 100: a locked booker types the booking in the window, whatever screens were chosen
+  if ((fn === "boardShipBooking" || fn === "boardTabsRead" || fn === "boardPreadvBook") && bookerOf_(ctx) && ctx.view.indexOf("ship") < 0) return "";      // update 100: a locked booker types the booking in the window, whatever screens were chosen
   if (e[0] !== "*" && !on.some(function(k) { return ctx.screens.indexOf(k) > -1 && ctx.view.indexOf(k) < 0; }))
     return on.some(function(k) { return ctx.screens.indexOf(k) > -1; }) ? "View only: your account can look at this screen but not change it. Ask an Admin for Edit on the Users screen."
       : "Your account cannot open this screen. Ask an Admin to add it on the Users screen.";
@@ -16144,7 +16156,7 @@ function shipRows_(max) {
       remarks: clean_(v[SHC["REMARKS"]]), broker: clean_(v[SHC["BROKER"]]), item: clean_(v[SHC["ITEM"]]), weight: clean_(v[SHC["WEIGHT"]]), bl: clean_(v[SHC["BL NO."]]),
       updatedAt: v[SHC["UPDATED AT"]] || "", outAt: v[SHC["OUT AT"]] || "", yardAt: v[SHC["YARD AT"]] || "", over: v[SHC["OVERSTAYING"]] || "",
       budget: setMoney_(v[SHC["TRIP BUDGET"]]), fixed: setMoney_(v[SHC["FIXED EXPENSES"]]), budgetBy: clean_(v[SHC["BUDGET BY"]]), budgetAt: v[SHC["BUDGET AT"]] || "",
-      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "",
+      bookingAt: shipBookCell_(v[SHC["BOOKING AT"]]), bookingBy: clean_(v[SHC["BOOKING BY"]]), bookingSetAt: v[SHC["BOOKING SET AT"]] || "", bookingFile: clean_(v[SHC["BOOKING FILE"]]),
       gatepass: shipGate_(v[SHC["GATE PASS"]]), preadvise: shipGate_(v[SHC["PRE-ADVISE"]]), preadviseBy: clean_(v[SHC["PRE-ADVISE BY"]]),
       portAt: v[SHC["PORT DATE"]] instanceof Date ? v[SHC["PORT DATE"]] : "" });      // update 110
   });
@@ -16274,8 +16286,8 @@ function shipDest_(o, x, t, dl, whAll, whs) {
   if (t.tripType !== "PORT_TALA") return;
   var wk = clientKey_(x.client);
   o.destPick = true; o.wk = wk;
-  if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city) }; });
-  if (dl && dl.id) o.dlv = { id: dl.id, to: whTo_(dl.name, dl.address) };
+  if (wk && !whs[wk]) whs[wk] = whAll.filter(function(w) { return w.key === wk; }).map(function(w) { return { id: w.id, to: whTo_(w.name, w.address, w.city), place: whPlace_(w) }; });
+  if (dl && dl.id) o.dlv = { id: dl.id, to: whTo_(dl.name, dl.address), place: dl.place || "" };
   if (x.tripTo) { o.tripTo = x.tripTo === "TCSI" ? "TALA" : x.tripTo === "OTHER" ? "ELSE" : x.tripTo; o.deliverTo = x.deliverTo; }
 }
 function boardShipBooking(token, p) {
@@ -16299,21 +16311,124 @@ function boardShipBooking(token, p) {
     if (off < -SHIP_BOOKING_BACK_DAYS - 1) throw new Error("That booking date is more than " + SHIP_BOOKING_BACK_DAYS + " days ago. Check the year and the month.");
     if (off > SHIP_BOOKING_AHEAD_DAYS) throw new Error("That booking date is more than a year from now. Check the year and the month.");
   }
-  var res = withLock_(function() {
+  var kept = !clear && TABS_READ && p.file ? tabsKeep_(p.file, p.no) : "", res;      // update 119: the TABS screenshot or email, as a PDF
+  try { res = withLock_(function() {
     var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
     if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
     if (st === "DONE") throw new Error(x.containerNo + " is already done. Its booking is not changed any more.");
     if (clear && !(x.bookingAt instanceof Date)) return { no: x.containerNo, was: "", none: true };
     var was = shipBooking_(x), sh = ownSheet_(SHIP_SHEET, SHIP_HEADERS, "#0e7490");      // a tab of the version before gets its three new columns here
-    shipSet_(sh, x.row, { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() });
+    var f = { "BOOKING AT": at, "BOOKING BY": clear ? "" : ctx.name, "BOOKING SET AT": clear ? "" : new Date() };
+    if (kept || clear) f["BOOKING FILE"] = kept;
+    shipSet_(sh, x.row, f);
     x.bookingAt = at;
     return { no: x.containerNo, was: was, now: shipBooking_(x), tab: clear ? ((outOf_(x.containerNo) || {}).booking || "") : "" };
-  });
+  }); } catch (e) {
+    if (kept) try { DriveApp.getFileById(fileId_(kept)).setTrashed(true); } catch (e2) {}      // the booking was not saved: its file is not kept either
+    throw e;
+  }
   if (res.none) return { ok: true, booking: "", message: res.no + " has no typed booking to take off." };
-  logBoard_(ctx.name, clear ? "BOOKING TAKEN OFF" : "BOOKING SET", res.no + (clear ? (res.was ? " · was " + res.was : "") : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "")));
-  return { ok: true, booking: clear ? res.tab : res.now,
+  logBoard_(ctx.name, clear ? "BOOKING TAKEN OFF" : "BOOKING SET", res.no + (clear ? (res.was ? " · was " + res.was : "") : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "") + (kept ? " · with the TABS file" : "")));
+  return { ok: true, booking: clear ? res.tab : res.now, file: kept,
     message: clear ? "The typed booking of " + res.no + " was taken off." + (res.tab ? " It shows the booking of the Outgoing tab again: " + res.tab + "." : "")
-      : "Booking of " + res.no + ": " + res.now + "." };
+      : "Booking of " + res.no + ": " + res.now + "." + (kept ? " The TABS file is kept as a PDF." : "") };
+}
+/* ---- Update 119: the booking read from TABS (the terminal appointment booking system of the port) ----
+   MANU: "add option to upload tabs screenshot or email to get booking date and time. convert screenshot to pdf". The person uploads or pastes a screenshot,
+   a PDF of the email or the text of the email; Google Drive reads the text; the date and the time are offered in the window and saved only with Save.
+   f: { data: a data URL, type, name } or { text } */
+function tabsFile_(f) {
+  f = f || {};
+  var text = String(f.text || "").slice(0, 20000), data = String(f.data || ""), m = data.match(/^data:([^;,]+);base64,(.+)$/);
+  if (!data && text.trim()) return { text: text };
+  if (!m || !/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/i.test(m[1])) throw new Error("Choose a screenshot (JPG or PNG) or a PDF from TABS.");
+  if (m[2].length > 7 * 1024 * 1024) throw new Error("The file is too big. Use a file of up to 5 MB, or a screenshot of the booking.");
+  return { data: data, type: m[1].toLowerCase() };
+}
+// Keeps it as a PDF in the upload folder → its link
+function tabsKeep_(f, no) {
+  var t = tabsFile_(f), label = "TABS_" + (normKey_(no) || "BOOKING");
+  if (t.data) return saveImage_({ data: t.data, type: t.type }, label);
+  var html = '<html><body style="font:12px Arial,sans-serif"><h3>TABS booking ' + normKey_(no) + '</h3><pre style="white-space:pre-wrap;font:12px Arial,sans-serif">' +
+    t.text.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</pre></body></html>', name = label + "_" + fmt_(new Date(), "yyyyMMdd_HHmmss");
+  return monthFolder_().createFile(htmlPdf_(html, name).setName(name + ".pdf")).getUrl();
+}
+// Reads it, saves nothing → { found, day, time, until, check: what the person must look at, other: the container the file is about when it is not this one }
+function boardTabsRead(token, p) {
+  editNeed_(token, "boardTabsRead");
+  var ctx = needOfficeCtx_(token);
+  if (!bookerOf_(ctx)) screenNeed_(token, "ship");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  if (!TABS_READ) throw new Error("The TABS reader is turned off (TABS_READ in Code.gs). Type the booking date and time.");
+  p = p || {};
+  var f = tabsFile_(p.file), text = f.text;
+  if (!text) {
+    try { text = ocrText_({ data: f.data, type: f.type }); }
+    catch (e) {
+      try { Logger.log("TABS reader: " + (e && e.message || e)); } catch (e2) {}
+      return { ok: true, found: false, check: "The file could not be read just now. Type the date and the time: the file is still kept with the booking." };
+    }
+  }
+  return tabsFromText_(text, p.no, Date.now());
+}
+/* The booking in the text of a TABS screen or email. Every date is looked at with its time; the words before it, and the container number on its line, say
+   which one is the booking. A day such as 06/01 that can be read in two ways, or a second date that fits as well, is said, never hidden. */
+function tabsFromText_(text, no, now) {
+  no = normKey_(no);
+  var T = up_(String(text || "").replace(/\|/g, " ").replace(/\s*\n\s*/g, " | ")), out = { ok: true, found: false, day: "", time: "", until: "", check: "", other: "" };
+  if (!T) { out.check = "Nothing could be read from it. Type the date and the time."; return out; }
+  var nos = (T.match(/\b[A-Z]{3}[UJZ][\s\-]?\d{6}[\s\-]?\d\b/g) || []).map(normKey_).filter(function(v, i, a) { return a.indexOf(v) === i; }), mine = !!no && normKey_(T).indexOf(no) > -1;
+  if (no && !mine && nos.length) { out.other = nos[0]; out.check = "This file is about " + nos.slice(0, 3).join(", ") + ", not " + no + ". Nothing was filled in."; return out; }
+  var MN = "(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*", hits = [], m;
+  var add = function(m, y, ways) {
+    if (hits.some(function(h) { return m.index < h.end && m.index + m[0].length > h.at; })) return;
+    y = y ? (+y < 100 ? 2000 + +y : +y) : 0;
+    var days = [], Y = new Date(now).getFullYear();
+    ways.forEach(function(w) { (y ? [y] : [Y, Y + 1]).forEach(function(yy) {
+      var d = new Date(yy, w[0] - 1, w[1]), off = (d.getTime() - now) / 86400000;
+      if (d.getMonth() === w[0] - 1 && d.getDate() === w[1] && off > -31 && off < 90 && !days.some(function(q) { return q.getTime() === d.getTime(); })) days.push(d);
+    }); });
+    days.sort(function(a, b) { return Math.abs(a - now) - Math.abs(b - now); });
+    hits.push({ at: m.index, end: m.index + m[0].length, days: days });
+  };
+  var each = function(re, fn) { while ((m = re.exec(T))) fn(m); };
+  each(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/g, function(m) { add(m, m[1], [[+m[2], +m[3]]]); });
+  each(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d{2}|\d{2})(?!\d)/g, function(m) { add(m, m[3], [[+m[2], +m[1]], [+m[1], +m[2]]]); });
+  each(new RegExp("\\b(\\d{1,2})(?:ST|ND|RD|TH)?[\\s\\-\\/.]*" + MN + "[\\s\\-\\/.,]*(20\\d{2})?\\b", "g"), function(m) { add(m, m[3], [[PADV_MON.indexOf(m[2]) + 1, +m[1]]]); });
+  each(new RegExp("\\b" + MN + "\\.?[\\s\\-\\/]*(\\d{1,2})(?!\\d|\\s*:)(?:ST|ND|RD|TH)?(?:[\\s\\-\\/.,]+(20\\d{2}))?", "g"), function(m) { add(m, m[3], [[PADV_MON.indexOf(m[1]) + 1, +m[2]]]); });
+  hits.sort(function(a, b) { return a.at - b.at; });
+  // the times of a piece of text, in order: { t: "HH:mm", sure: said with AM or PM, or as 24 hours }
+  var times = function(s) {
+    var l = [], re = /\b(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*([AP])\.?\s?M\b|\b(\d{1,2}):(\d{2})(?::\d{2})?\b|\b([01]\d|2[0-3])([0-5]\d)\s*H(?:RS?|OURS?)?\b|\b12\s*(?:NN|NOON)\b/g, q;
+    while ((q = re.exec(s))) {
+      var h = q[1] ? +q[1] % 12 + (q[3] === "P" ? 12 : 0) : q[4] ? +q[4] : q[6] ? +q[6] : 12, mi = +(q[2] || q[5] || q[7] || 0);
+      if (h > 23 || mi > 59 || (q[1] && (+q[1] < 1 || +q[1] > 12))) continue;
+      l.push({ t: ("0" + h).slice(-2) + ":" + ("0" + mi).slice(-2), ap: !!q[3], sure: !q[4] || +q[4] > 12 || +q[4] === 0 || q[4].charAt(0) === "0" });
+    }
+    // "8:00 - 10:00 AM": the word after the range is for both
+    if (l.length > 1 && l[1].ap && !l[0].ap && !(+l[0].t.slice(0, 2) > 12)) { var a = +l[0].t.slice(0, 2), b = +l[1].t.slice(0, 2); if (b >= 12 && a < 12 && a + 12 < b + (b === 12 ? 0 : 1)) l[0].t = (a + 12) + l[0].t.slice(2); l[0].sure = true; }
+    return l;
+  };
+  var YES = /APPOINT|BOOK|SLOT|SCHED|\bZONE\b|WINDOW|PICK\s*-?\s*UP|GATE|ARRIV|TIME\s*FRAME|DELIVERY/, NOT = /\bSENT\b|RECEIVED|PRINT|CREATED|ISSUED|SUBMITTED|REQUESTED|GENERATED|\bETA\b|STORAGE|EXPIR|VALID|FREE\s*TIME|LAST\s*FREE|DISCHARG|DEMURRAGE|BOOKED\s+(ON|AT)\b|UPDATED|\bPAID\b|PAYMENT/;
+  hits.forEach(function(h, i) {
+    var from = i ? hits[i - 1].end : 0, next = i + 1 < hits.length ? hits[i + 1].at : T.length, before = T.slice(Math.max(from, h.at - 45), h.at), after = T.slice(h.end, Math.min(next, h.end + 70));
+    var l = times(after); if (!l.length) { l = times(T.slice(Math.max(from, h.at - 25), h.at)).slice(-2); }
+    h.t = l[0] || null; h.until = l[1] && /-|–|—|\bTO\b|\bUNTIL\b/.test(after) && l[1].t > l[0].t ? l[1].t : "";
+    var a = T.lastIndexOf("|", h.at) + 1, z = T.indexOf("|", h.end); if (z < 0) z = T.length;
+    var near = before.split("|").slice(-2).join("|");      // the words of its own line and of the one above
+    h.score = (YES.test(near) ? 3 : 0) - (NOT.test(near) ? 5 : 0) - (/\(?\d+\s+(MINUTE|HOUR|DAY)S?\s+AGO/.test(after) ? 5 : 0) - (/(MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*,\s*$/.test(before) && /^[\s,]*AT\b/.test(after) ? 3 : 0) +
+      (mine && normKey_(T.slice(a, z)).indexOf(no) > -1 ? (nos.length > 1 ? 6 : 1) : 0) + (h.t ? 1 : 0) - (h.days.length && h.days[0].getTime() < now - 86400000 ? 1 : 0);
+  });
+  var ok = hits.filter(function(h) { return h.days.length; }).sort(function(a, b) { return b.score - a.score || a.at - b.at; }), h = ok[0], says = [];
+  if (!h || h.score < -2) { out.check = "No booking date was found in it. Type the date and the time: the file is still kept with the booking."; return out; }
+  var key = function(q) { return q.days[0].getTime() + (q.t ? q.t.t : ""); };
+  out.found = true; out.day = fmt_(h.days[0], "yyyy-MM-dd"); out.time = h.t ? h.t.t : ""; out.until = h.until;
+  if (h.days.length > 1) says.push("The day can also be read as " + fmt_(h.days[1], "MMM d, yyyy") + ".");
+  if (!h.t) says.push("No time was found: type it."); else if (!h.t.sure) says.push("The time does not say AM or PM.");
+  if (ok.some(function(q) { return q !== h && q.score === h.score && key(q) !== key(h); })) says.push("It has more than one date: look if this is the booking.");
+  if (no && !mine) says.push("The container number was not seen in it.");
+  out.check = says.join(" ");
+  return out;
 }
 /* ------------------------------------------------------------------ */
 /* The Pre-adviser tab (update 101, PREADV_ON)                         */
@@ -17941,7 +18056,7 @@ function boardShipmentsRo_(token) {
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
     if (state !== "DONE" && shipBooking_(s)) {      // update 87: the booking typed on Booking comes first; the form opens with its day and time
-      base.bookingTab = base.booking || ""; base.booking = shipBooking_(s); base.bookingTyped = true; base.bookingBy = s.bookingBy;
+      base.bookingTab = base.booking || ""; base.booking = shipBooking_(s); base.bookingTyped = true; base.bookingBy = s.bookingBy; base.bookingFile = s.bookingFile;
       base.bookingDay = fmt_(s.bookingAt, "yyyy-MM-dd"); base.bookingTime = fmt_(s.bookingAt, "HH:mm") === "00:00" ? "" : fmt_(s.bookingAt, "HH:mm");
     }
     if (state === "AVAILABLE") {
@@ -17989,7 +18104,7 @@ function boardShipmentsRo_(token) {
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, whs: whs, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK), button: !!PREADVISE_BUTTON },      // update 100: who marks a container pre-advised
-    bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
+    bookingEdit: SHIP_BOOKING_EDIT, tabsRead: !!TABS_READ,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), basic: feeSum.basic, over: feeSum.over, soon: feeSum.soon, soonDays: feeSum.soonDays, bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
     report: last ? { of: last.reportOf, file: last.file, at: when_(last.addedAt), by: last.addedBy } : null, incoming: incomingInfo_(inc), incomingDue: incomingDue_(inc), yard: yardStamp_(), brokers: bsBoard_(),
