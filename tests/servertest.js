@@ -11000,6 +11000,7 @@ console.log('— December 28 (step 124): travel and waiting times in the Masterl
   ok(d.cv.travel===true && ar() && ar()[22]==='' && ar()[23]==='' && ar()[24]==='', 'a new address has no times yet');
   let w=travelWh_()[up_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba'))];
   ok(w && w.k==='W' && w.id==='W:'+id && w.p===120 && w.w===120 && w.t===150 && w.est===true, 'until they are filled the portal counts 120 minutes from the port, 120 of waiting and 150 to TCSI');
+  ar()[14]=50; mlistChanged_('ML - Client Addresses');      // POD KM: 50 km from the port (update 125 holds the answer of Google Maps against it)
   __mapsAsked.length=0; __mapsMin=(o,dd)=>/^Manila Port/.test(o) ? 100 : 130; n=travelFill_(30);
   ok(ar()[22]===150 && ar()[23]===120 && ar()[24]===195 && n>=3 && __mapsAsked.some(q=>q==='Manila Port, Manila, Philippines → 88 Sample Road, Calamba, Laguna, Calamba, Philippines') && __mapsAsked.some(q=>/^88 Sample Road, Calamba, Laguna, Calamba, Philippines → Tala, Caloocan/.test(q)),
      'the fill: port to the address 100 minutes by Google = 150, the address to TCSI 130 = 195, waiting 120 (no trip there yet)');
@@ -11031,6 +11032,13 @@ console.log('— December 28 (step 124): travel and waiting times in the Masterl
   ok(pw[up_(WHT)]===125 && pw[up_(CY)]===50, 'three trips to the address waited 95, 125 and 300 minutes from At Drop to Unloading End: the middle one counts (125); the CY: 50 minutes from the arrival to Container Dropped');
   ar()[23]=''; row(CY)[5]=''; mlistChanged_(); n=travelFill_(30);
   ok(ar()[23]===125 && row(CY)[5]===50, 'an empty waiting time is filled from those trips');
+  { const W2=whTo_('Travel WH 9','1 Short Road, Binan, Laguna','Binan'), b=t0+40*H;      // two trips only, and one tapped in a row
+    step('TW8','PORT_WH',W2,'',S.AT_DROP,b); step('TW8','PORT_WH',W2,'',S.UNLOAD_END,b+200*60000); step('TW9','PORT_WH',W2,'',S.AT_DROP,b+9*H); step('TW9','PORT_WH',W2,'',S.UNLOAD_END,b+9*H+210*60000);
+    ok(travelPastWaits_()[up_(W2)]===undefined, 'a place with only two trips gives no waiting time yet (the 120 minutes stay)');
+    [['TW10',4],['TW11',6],['TW12',9]].forEach(([tid,mn],i)=>{ const c=b+(20+i*5)*H; step(tid,'PORT_WH',W2,'',S.AT_DROP,c); step(tid,'PORT_WH',W2,'',S.UNLOAD_END,c+mn*60000); });
+    ok(travelPastWaits_()[up_(W2)]===undefined, 'trips whose At Drop and Unloading End were tapped a few minutes apart are not counted');
+    step('TW13','PORT_WH',W2,'',S.AT_DROP,b+60*H); step('TW13','PORT_WH',W2,'',S.UNLOAD_END,b+60*H+180*60000);
+    ok(travelPastWaits_()[up_(W2)]===200, 'with a third real trip the middle one counts (180, 200, 210: 200)'); }
   // the board gets the times of the places on Fleet
   const Q0=TRIP_QUEUE; TRIP_QUEUE=true; FLEET_WORK=true; FLEET_LEAN=true; let bd=boardData(adm.token);
   ok(bd.travel && bd.travel.on && bd.travel.grace===60 && bd.travel.tcsi.k==='T' && bd.travel.at[up_(MICT)].k==='P' && bd.travel.at[up_(CY)].b===35 && bd.travel.at[up_(TALA_YARD_NAME)].id==='T' && typeof bd.travel.off==='number' && bd.travel.off===-new Date().getTimezoneOffset(),
@@ -11051,6 +11059,67 @@ console.log('— December 28 (step 124): travel and waiting times in the Masterl
   // a tab whose headings were renamed is left alone
   TT().rows[0][3]='MINUTES FROM YARD'; row(MICT)[5]=''; mlistChanged_(); n=travelFill_(30); ok(row(MICT)[5]==='', 'someone renamed a heading of the tab: the fill leaves the tab alone');
   delete global.Maps; __mapsMin=0; __mapsKm=0; __mapsAsked.length=0; FLEET_LEAN=K.lean; FLEET_WORK=K.work; TRIP_QUEUE=Q0; TRAVEL_ON=false; restore();
+}
+console.log('— December 28 (step 125): an answer of Google Maps is held against the km of the sheets; the first fill is corrected once');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); mlistChanged_(); };
+  const src=fs.readFileSync('../app/Code.gs','utf8'), adm=officeLogin('dispatch','test-pass-1');
+  ok(/var TRAVEL_CY_MAX = 240;/.test(src) && /var TRAVEL_KM_FAST = 1;/.test(src) && /var TRAVEL_KM_SLOW = 6;/.test(src) && /var TRAVEL_VIA_MORE = 60;/.test(src) && /var TRAVEL_MAX_MIN = 480;/.test(src),
+     'as delivered: with the km, between 1 and 6 minutes for each km (an hour is always allowed); a CY with no km at most 240 minutes from the port; from TCSI at most an hour longer than by way of the port');
+  ok(travelKmOk_(45,10) && travelKmOk_(60,2) && !travelKmOk_(225,24) && travelKmOk_(25,20) && !travelKmOk_(30,40) && travelKmOk_(230,54.2) && travelKmOk_(75,58.1) && travelKmOk_(900,400) && !travelKmOk_(2500,400),
+     'held against the km: 45 minutes for 10 km, an hour for 2 km, 25 minutes for 20 km and 15 hours for 400 km can be; 225 minutes for 24 km and 30 minutes for 40 km cannot');
+  TRAVEL_ON=true; boardMasterlist(adm.token,'travel-times'); boardMasterlist(adm.token,'client');
+  const TT=()=>tab('ML - Travel Times'), row=n=>TT().rows.find(r=>r[0]===n), MICT=PORTS[0];
+  const add=(name,city,km,a,b,note)=>TT().rows.push([name,'CY',city,a,b,240,km,note===undefined?TRAVEL_NOTE:note]);
+  const AD=()=>tab('ML - Client Addresses'), arow=id=>AD().rows.find(r=>r[0]===id), c0=mlClientRows_()[0];
+  const addr=(id,address,km,p,t)=>{ const r=MLADDR_HEADERS.map(()=>''); r[0]=id; r[1]=c0.code; r[2]=c0.name; r[3]=c0.broker; r[4]=id+' WH'; r[5]=address; r[6]='Sample City'; r[10]='ACTIVE'; r[14]=km; r[22]=p===undefined?'':p; r[23]=120; r[24]=t===undefined?'':t; AD().rows.push(r); };
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f,
+    getDirections:()=>{ __mapsAsked.push(q.o+' → '+q.d); const mn=__mapsMin(q.o,q.d); return mn ? { routes:[{ legs:[{ duration:{ value:Math.round(mn*60) } }] }] } : { routes:[] }; } }; return f; } };
+  // what Google Maps says for a car, by the name in the question: [to or from the port, to or from TCSI]
+  const car={ 'FAR BOX':[150,140], 'FAST BOX':[20,40], 'GOOD BOX':[30,40], 'NO KM BOX':[200,190], 'LONG WAY':[100,200], 'VIA BOX':[100,170], 'OLD FAR':[150,140], 'OLD FAST':[20,40], 'OLD NOKM':[200,190], 'OLD GOOD':[30,40], 'OLD LONG':[153,163], 'OLD NEAR':[15,30],
+    'FAR TOWN ROAD':[600,590], 'WRONG PLACE STREET':[300,280], 'NO ROAD ISLAND':[0,0], 'PAST FAR TOWN':[600,590], 'TYPED FAR TOWN':[600,590], 'NEAR LANE':[10,30] };
+  __mapsMin=(o,d)=>{ const tc=/Tala, Caloocan/.test(o)||/Tala, Caloocan/.test(d), k=Object.keys(car).find(k=>String(o).indexOf(k)===0||String(d).indexOf(k)===0); return k ? car[k][tc?1:0] : /Tala, Caloocan/.test(o) ? 50 : 20; };
+  const asked=n=>__mapsAsked.filter(x=>x.indexOf(n)>=0).length;
+  add('FAR BOX','Bulacan',24,'',''); add('FAST BOX','Manila',40,'',''); add('GOOD BOX','Navotas',10,'',''); add('NO KM BOX','','','',''); add('LONG WAY','Laguna',50,'',''); add('VIA BOX','Laguna',50,'','');
+  addr('AD-FAR','FAR TOWN ROAD 1',400); addr('AD-WRONG','WRONG PLACE STREET 2',20); addr('AD-NONE','NO ROAD ISLAND 3',400);
+  mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; master_(); const mKept=__cache[MASTER_CACHE_KEY]; let n=travelFill_(60);
+  ok(row(MICT)[3]===75, 'TCSI to the port: 50 minutes by car, 75 for a truck');
+  ok(row('GOOD BOX')[4]===45 && row('GOOD BOX')[3]===60 && row('GOOD BOX')[7]===TRAVEL_NOTE && asked('GOOD BOX')===2, 'a CY Google Maps knows (45 minutes for the 10 km of the sheet): its answers are written, as before');
+  ok(row('FAR BOX')[4]===70 && row('FAR BOX')[3]===75 && row('FAR BOX')[7]===TRAVEL_NOTE_KM && asked('FAR BOX')===1,
+     'Google Maps answers 225 minutes for a CY the sheet puts at 24 km: not believed. To the port: 3 minutes for each km (70); from TCSI: the longer of the way to the port (75) and that; the note says so; the way from TCSI is not asked');
+  ok(row('FAST BOX')[4]===120 && row('FAST BOX')[3]===120 && row('FAST BOX')[7]===TRAVEL_NOTE_KM && asked('FAST BOX')===1, 'Google Maps answers 30 minutes for a CY at 40 km (faster than 60 km/h): not believed either, 120 minutes from the km');
+  ok(row('NO KM BOX')[4]===60 && row('NO KM BOX')[3]===75 && row('NO KM BOX')[7]===TRAVEL_NOTE_NONE, 'a CY with no km: an answer of more than 240 minutes is not believed, the estimate of 60 minutes is written');
+  ok(row('LONG WAY')[4]===150 && row('LONG WAY')[3]===150 && row('LONG WAY')[7]===TRAVEL_NOTE && asked('LONG WAY')===2, 'the way to the port fits the km (150 minutes for 50 km) but the way from TCSI (300) is more than an hour longer than by way of the port (75 + 150): the way to the port is taken for it');
+  ok(row('VIA BOX')[4]===150 && row('VIA BOX')[3]===255 && asked('VIA BOX')===2, 'a way from TCSI of 255 minutes is believed for that CY: it is less than an hour longer than by way of the port');
+  // the addresses: held against POD KM
+  ok(arow('AD-FAR')[22]===900 && arow('AD-FAR')[24]===885 && asked('FAR TOWN ROAD')===2, 'an address 400 km from the port: 15 hours for a truck are believed (version 1.2.4 stopped at 8 hours and wrote 20 hours from the km)');
+  ok(arow('AD-WRONG')[22]===60 && arow('AD-WRONG')[24]===90 && asked('WRONG PLACE STREET')===1, 'Google Maps answers 450 minutes for an address at 20 km: not believed, 60 minutes from the km, and to TCSI 30 more without asking');
+  ok(arow('AD-NONE')[22]===1200 && arow('AD-NONE')[24]===1230 && asked('NO ROAD ISLAND')===1, 'no road at all to an address at 400 km: 3 minutes for each km, as before');
+  ok(__props.TRAVEL_FIX==='125' && mKept!==undefined && __cache[MASTER_CACHE_KEY]===mKept, 'the fill leaves the kept lists of the board alone (they were built again after every fill)');
+  // once: what version 1.2.4 wrote
+  delete __props.TRAVEL_FIX; propsStale_();
+  add('OLD FAR','Bulacan',24,210,225); add('OLD FAST','Manila',40,60,30,'Checked by Ana'); add('OLD NOKM','','',285,300); add('OLD GOOD','Navotas',10,60,45); add('OLD LONG','Laguna',54.2,245,230); add('OLD NEAR','Manila',20,50,25);
+  addr('AD-OLD','PAST FAR TOWN 4',400,1200,1230); addr('AD-TYPED','TYPED FAR TOWN 5',400,1300,1330); addr('AD-NEAR','NEAR LANE 6',18,55,90);
+  row('GOOD BOX')[4]=500;      // typed by the office before the correction ran: it cannot be right for 10 km
+  mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; n=travelFill_(60);
+  ok(row('OLD FAR')[4]===70 && row('OLD FAR')[3]===75 && row('OLD FAR')[7]===TRAVEL_NOTE_KM, 'once: the 225 and 210 minutes the first fill wrote for a CY at 24 km are replaced (70 from the km, 75 from TCSI)');
+  ok(row('OLD FAST')[4]===120 && row('OLD FAST')[3]===120 && row('OLD FAST')[7]==='Checked by Ana', '30 minutes for a CY at 40 km too; a note someone wrote stays');
+  ok(row('OLD NOKM')[4]===60 && row('OLD NOKM')[3]===75 && row('OLD NOKM')[7]===TRAVEL_NOTE_NONE, 'a CY with no km and 300 minutes: the estimates');
+  ok(row('OLD GOOD')[4]===45 && row('OLD GOOD')[3]===60 && asked('OLD GOOD')===0 && row('OLD NEAR')[4]===25 && row('OLD NEAR')[3]===50 && asked('OLD NEAR')===0, 'minutes that fit the km are not touched and not asked again (45 for 10 km; 25 for 20 km, an expressway)');
+  ok(row('OLD LONG')[4]===230 && row('OLD LONG')[3]===245 && asked('OLD LONG')===0, '245 minutes from TCSI to a CY that is 230 from the port can be: left as it is');
+  ok(row('GOOD BOX')[4]===45 && __props.TRAVEL_FIX==='125', 'this one time a number that cannot be right is replaced whoever wrote it');
+  ok(arow('AD-OLD')[22]===900 && arow('AD-OLD')[24]===885 && asked('PAST FAR TOWN')===2, 'once: an address at 400 km that got 1,200 minutes from the 8 hours\' limit is asked again: 900 and 885');
+  ok(arow('AD-TYPED')[22]===1300 && arow('AD-TYPED')[24]===1330 && asked('TYPED FAR TOWN')===0 && arow('AD-NEAR')[22]===55 && arow('AD-NEAR')[24]===90 && asked('NEAR LANE')===0 && arow('AD-NONE')[22]===1200, 'a number that is not exactly 3 minutes for each km, or under 8 hours, is left alone (and a place with no road keeps its estimate)');
+  row('GOOD BOX')[4]=500; row('OLD FAR')[3]=400; arow('AD-OLD')[22]=1200; mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; n=travelFill_(60);
+  ok(row('GOOD BOX')[4]===500 && row('OLD FAR')[3]===400 && arow('AD-OLD')[22]===1200 && n===0 && __mapsAsked.length===0, 'after that one time a typed number is never changed, whatever it is');
+  // the timer: only in the time its run has left
+  { add('TICK BOX','Manila',5,'',''); mlistChanged_('ML - Travel Times'); const U=TICK_FILL_UNTIL; TICK_FILL_UNTIL=0; let tk=portalTick();
+    ok(row('TICK BOX')[4]==='' && !/travel time\(s\) filled/.test(tk), 'a run of the timer that is already long leaves the fill to the next run (Google stops a run after 6 minutes)');
+    TICK_FILL_UNTIL=U; tk=portalTick(); ok(U===280 && row('TICK BOX')[4]===30 && row('TICK BOX')[3]===75 && /2 travel time\(s\) filled/.test(tk), 'the next run fills it: '+String(tk).slice(-50)); }
+  delete global.Maps; __mapsMin=0; __mapsAsked.length=0; TRAVEL_ON=false; restore();
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

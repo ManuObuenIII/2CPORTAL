@@ -965,6 +965,7 @@
   .sp-noadr { color:#b45309; font-size:12.5px; }
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
+  th.st-grp { border-bottom:1px solid var(--line); padding-bottom:3px; } tr.st-hr th { padding-top:3px; } .st-none { text-transform:none; letter-spacing:0; font-weight:400; color:var(--sub); margin-left:12px; font-size:12.5px; }
   .st-v > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .st-k { color:var(--sub); font-size:12.5px; } .fp-skip { border:0; background:none; font:inherit; color:var(--brand2); text-decoration:underline; cursor:pointer; padding:0; display:block; }
   .fl-eta { display:block; font-size:12px; font-weight:700; color:#1d4ed8; margin-top:1px; } .fl-eta.ok { color:#15803d; } .fl-eta.late { color:#b91c1c; } .fl-eta.none { color:var(--sub); font-weight:400; }
   .fp-eta { font-size:12.5px; padding:5px 0 3px; } .fp-eta b { color:#1d4ed8; } .fl-etas { font-size:12.5px; margin:6px 0 0; } .fl-etas > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .fl-etas .fl-eta { display:inline; }
@@ -2668,7 +2669,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 124;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 125;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3159,17 +3160,19 @@ function flEtaLine(q) {
   return '';
 }
 // the legs of a row as they are shown, with their ETA
-function flLegsShown(x) { var all = flLegs(x); flEta(x, all); return all.filter(function(l) { return !l.hid; }); }
+function flLegsShown(x) { var all = flLegs(x); try { flEta(x, all); } catch (e) {} return all.filter(function(l) { return !l.hid; }); }      // the ETA can never break the table
 // on a card (phone): one line for each leg that has a time
 function flEtaCard(x) {
   if (!B.data.fleetLean || !B.data.travel) return "";
   var l = flLegsShown(x).filter(function(q) { return q.arr || q.eta || q.none; });
   return l.length ? '<div class="fl-etas">' + l.map(function(q) { return '<div><span>' + esc(q.no) + ' <span class="muted">to ' + esc(flPlaceName(q.to)) + '</span></span>' + flEtaLine(q) + '</div>'; }).join("") + '</div>' : '';
 }
-// update 123 (MANU: "make this on the way pick up to dropped vertically collapsible"): one column; a tap opens the times of the trip as a list
+// update 123 (MANU: "make this on the way pick up to dropped vertically collapsible"): one column; a tap on a row opens the times of that trip as a list
+// update 125 (MANU: "when I click the times, it is not uncollapsing. So it doesn't show anything"): the heading Times opens the columns again, one for each
+// status as before the fold, also when no trip has a time yet (then every cell is a dash and the heading says so)
 var FLT = { all: false, row: {} };
 try { FLT.all = localStorage.getItem("2c_fleet_times") === "1"; } catch (e) {}
-function flTimesOpen(p) { return FLT.row[p] !== undefined ? FLT.row[p] : FLT.all; }
+function flTimesOpen(p) { return !!FLT.row[p]; }
 function flTimes(x, edit, today) {
   var l = x.steps ? STEP_COLS.filter(function(c) { return x.steps.list.some(function(q) { return q.s === c[0]; }); }) : [];
   if (!l.length) return '<span class="muted">—</span>';
@@ -3222,7 +3225,8 @@ function flPlan(x, inTable) {
   var ti = flTaken("imp", x.plate), is = plAssignList().filter(function(q) { return q.kind !== "EMPTY" && !ti[q.id]; });
   // update 124 (MANU: "check the time and what containers can be picked up on that time frame"): when the truck can be at the port after what it
   // carries and what is planned; an import booked before that (less the grace) is greyed. "Show all imports" opens them again for this row
-  var TV = B.data.travel && B.data.travel.on && may ? B.data.travel : null, E = TV ? flEta(x, flLegs(x, f)) : null, nEarly = 0;
+  var TV = B.data.travel && B.data.travel.on && may ? B.data.travel : null, E = null, nEarly = 0;
+  if (TV) { try { E = flEta(x, flLegs(x, f)); } catch (eE) { E = null; } }
   var portAt = function(name) { var p = E && E.cur ? tvOf(name) : null, g = p ? tvGo(E.cur.e, p) : null; return g == null ? 0 : E.cur.e.k === "P" ? E.cur.arr : E.cur.ms + g * 60000; };      // a truck whose last stop is a port is at the port when it arrives there
   var early = function(q) { var at = q.bookingMs ? portAt(q.pickup) : 0; return !!at && (/\d:\d\d/.test(q.booking || "") ? q.bookingMs : q.bookingMs + 86340000) + (Number(TV.grace) || 0) * 60000 < at; };
   var whyOf = function(q, d) { return !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : ""; };
@@ -3631,9 +3635,14 @@ function renderLive() {
   var cols = !d.fleetTimes ? [] : STEP_COLS.filter(function(c) { return !c[2] || shown.some(function(x) { return x.steps && x.steps.list.some(function(q) { return q.s === c[0]; }); }); });
   var edit = !!d.timeEdit && (B.data.screens ? mayDo("boardSetStatusTime") : can("dispatch"));      // update 111: Edit on Fleet is enough
   var budCol = shown.some(function(x) { return x.active && x.budget; }), lean = !!d.fleetLean;
-  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver</th><th>Status</th><th>Container</th>' + (d.fleetWork ? '<th>Pick-up</th><th>Drop-off</th>' : '<th>Going to</th>') + (budCol ? '<th class="num">Budget received</th>' : '') +
-    (lean ? (d.fleetTimes ? '<th class="st-h"><button type="button" class="st-fold" id="stAll" aria-expanded="' + FLT.all + '" title="Open or close the times of every trip">' + (FLT.all ? '▾' : '▸') + ' Times</button></th>' : '') :
-    cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th>') + '</tr>' +
+  // update 125: the heading Times opens a column for each status (two heading rows: Times over its columns); folded, it is one column
+  var stOpen = lean && !!d.fleetTimes && FLT.all, rs = stOpen ? ' rowspan="2"' : '', stAny = shown.some(function(x) { return x.steps && x.steps.list.length; });
+  var stHead = function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; };
+  var stCells = function(x) { return cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join(""); };
+  var stBtn = '<button type="button" class="st-fold" id="stAll" aria-expanded="' + stOpen + '" title="' + (stOpen ? 'Fold the times into one column' : 'Show a column for each time of a trip') + '">' + (stOpen ? '▾' : '▸') + ' Times</button>';
+  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th' + rs + '>Tractor</th><th' + rs + '>Driver</th><th' + rs + '>Status</th><th' + rs + '>Container</th>' + (d.fleetWork ? '<th' + rs + '>Pick-up</th><th' + rs + '>Drop-off</th>' : '<th' + rs + '>Going to</th>') + (budCol ? '<th class="num"' + rs + '>Budget received</th>' : '') +
+    (lean ? (!d.fleetTimes ? '' : stOpen ? '<th class="st-h st-grp" colspan="' + cols.length + '">' + stBtn + (stAny ? '' : '<span class="st-none" id="stNone">No trip in progress, so there are no times yet.</span>') + '</th></tr><tr class="st-hr">' + cols.map(stHead).join("") : '<th class="st-h">' + stBtn + '</th>') :
+    cols.map(stHead).join("") + '<th>Last update</th><th>GPS</th>') + '</tr>' +
     shown.map(function(x, i) {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
       var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegsShown(x) : null;
@@ -3643,7 +3652,7 @@ function renderLive() {
           (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x, true) + '</td>' + (lean ? '<td class="fl-from">' + flLegCell(legs, "from") + '</td><td class="fl-to">' + flLegCell(legs, "to") + '</td>' : (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>') +
         (budCol ? '<td class="num fl-bud">' + (x.active && x.budget ? (Number(x.budget.received) > 0 ? peso(x.budget.received) : '<span class="muted">—</span>') +
           (Number(x.budget.open) > 0 ? '<div class="muted">' + peso(x.budget.open) + ' to confirm</div>' : '') : '<span class="muted">—</span>') + '</td>' : '') +
-        (lean ? (d.fleetTimes ? '<td class="st-c st-one">' + flTimes(x, edit, d.today) + '</td>' : '') : cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join("") +
+        (lean ? (!d.fleetTimes ? '' : stOpen ? stCells(x) : '<td class="st-c st-one">' + flTimes(x, edit, d.today) + '</td>') : stCells(x) +
         '<td>' + ago(x.statusMs, now) + '</td><td>' + (x.lat == null ? '<span class="muted">—</span>' : ago(x.locMs, now)) + '</td>') + '</tr>';
     }).join("") + '</table>' : none;
   Array.prototype.forEach.call($("liveTable").querySelectorAll("tr.click"), function(tr) {

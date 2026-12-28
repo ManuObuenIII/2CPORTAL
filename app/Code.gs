@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 124;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 125;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 125, date: "Dec 28, 2026",
+    o: ["Fleet: a click on Times opens a column for each time of a trip again (OTW pickup to Dropped). A second click folds them into one column. With no trip in progress the columns are empty, and the heading says so.",
+        "Masterlist, travel times: the minutes of Google Maps are now held against the km of your sheets (a CY: the km from the port; an address: POD KM). Where they cannot be right, the minutes are worked out from the km. The few places the first fill got wrong are corrected by themselves, one time.",
+        "A waiting time is taken from past trips only when at least three trips went to that place."],
+    d: [] },
   { v: 124, date: "Dec 28, 2026",
     o: ["Masterlist: new tab Travel Times. For TCSI, each port and each CY: the minutes from TCSI, the minutes on to the port, and the waiting time. Each client address has the minutes from the port, the waiting time and the minutes to TCSI. They are filled in as estimates: correct them where you know better.",
         "Fleet: every container of a row shows its ETA under Drop-off, worked out from those times and the last status of the driver.",
@@ -1088,8 +1093,15 @@ var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pr
 var TRAVEL_ON = true;                      // update 124 (MANU: "how long is the travel from TCSI to the port, TCSI to the designated container yards … the waiting time on each container yard", "add this also to all the addresses", "on the fleet, add the ETA"): false = no travel times, no ETA
 var TRAVEL_TRUCK_FACTOR = 1.5;             // Google Maps gives the driving time of a car; a trailer truck takes about this much longer
 var TRAVEL_FILL_SECS = 50;                 // the timer fills empty travel times for this long each run, at most (Google Maps is asked one place at a time)
+var TICK_FILL_UNTIL = 280;                 // update 125: … and only while the run of the timer is younger than this many seconds (some runs take 5 minutes for the other checks; Google stops a run at 6)
 var TRAVEL_FILL_ASKS = 80;                 // … and asks Google Maps this many route questions each run, at most (Google answers 1,000 a day for the whole portal)
-var TRAVEL_MAX_MIN = 480;                  // an answer of Google Maps longer than this is not believed (a name it took for another place): the estimate is written
+var TRAVEL_MAX_MIN = 480;                  // an answer of Google Maps longer than this is not believed for a place the sheets have no km for (a name it took for another place): the estimate is written
+var TRAVEL_CY_MAX = 240;                   // update 125: a CY with no km in the Movements sheet that is further than this many minutes from the port is not believed (Google Maps took another place of that name)
+var TRAVEL_KM_FAST = 1;                    // … and with the km (of the Movements sheet for a CY, POD KM for an address): an answer of less than this many minutes per km (faster than 60 km/h from door to door) …
+var TRAVEL_KM_SLOW = 6;                    // … or of more than this many minutes per km (slower than 10 km/h; an hour is always allowed) is not believed either: the time is then worked out from the km
+var TRAVEL_VIA_MORE = 60;                  // … and the way from TCSI to a CY is believed when it is at most this many minutes longer than by way of the port
+var TRAVEL_PAST_TRIPS = 3;                 // a waiting time is taken from the trips driven only when at least this many went to the place …
+var TRAVEL_PAST_MIN = 15;                  // … and a trip whose two statuses are less than this many minutes apart is not counted (tapped one after the other)
 var BOOKING_GRACE_MIN = 60;                // Fleet, Import: a container booked up to this long before the truck can be at the port is still offered
 var TRAVEL_DEF = { tcsiPort: 90, tcsiWait: 60, portWait: 180, cyWait: 240, whWait: 120, whPort: 120, perKm: 3 };      // minutes used while a cell is empty; perKm: a trailer at 20 km/h
 var ADDR_TYPED = false;                    // update 123 (MANU: "remove option to add another address. Because the address should be pre-filled before the container is picked up"): true = "Another address…" can be typed again when the trip of a container is chosen
@@ -11666,6 +11678,7 @@ function archiveOldRows(e) {
 /* ------------------------------------------------------------------ */
 function portalTick(e) {
   editorOnly_(e);
+  var tick0 = Date.now();
   try { propSet_("TICK_AT", String(Date.now())); } catch (x) {}
   var a, b, c, d;
   try { d = mekanikoSync_(true); } catch (e) { d = "MyMekaniko check failed: " + e.message; jobProblem_("mekanikoSync_", e); }
@@ -11679,7 +11692,10 @@ function portalTick(e) {
   try { var cm = clientMailRun_("TIMER"); if (cm) c += " " + cm; } catch (e) { jobProblem_("clientMailRun_", e); }      // December 20: lodged / gate pass emails
   try { var pm = padvMailRun_("TIMER"); if (pm) c += " " + pm; } catch (e) { c += " Pre-advice emails failed: " + e.message; jobProblem_("padvMailRun_", e); }      // update 103
   try { var br = backRun_(); if (br) c += " " + br + " empty return(s) decided."; } catch (e) { jobProblem_("backRun_", e); }      // update 123
-  try { var tf = travelFill_(TRAVEL_FILL_SECS); if (tf) c += " " + tf + " travel time(s) filled."; } catch (e) { jobProblem_("travelFill_", e); }      // update 124
+  try {      // update 124. update 125: only in the time this run has left (Google stops a run after 6 minutes, and the checks above come first)
+    var room = TICK_FILL_UNTIL - (Date.now() - tick0) / 1000, tf = room >= 20 ? travelFill_(Math.min(TRAVEL_FILL_SECS, room - 10)) : 0;
+    if (tf) c += " " + tf + " travel time(s) filled.";
+  } catch (e) { jobProblem_("travelFill_", e); }
   var n = "";
   try { n = dailySummaryTick_(); } catch (e) { n = "Daily summary failed: " + e.message; jobProblem_("dailySummaryTick_", e); }
   return a + " " + b + " " + c + " " + d + (n ? " " + n : "");
@@ -12493,6 +12509,12 @@ function backRun_(plate) {
 var MLTRAVEL_NAME = "Travel Times", MLTRAVEL_K = "travel-times";
 var MLTRAVEL_HEADERS = ["PLACE", "TYPE", "CITY", "TCSI TO PLACE MIN", "PLACE TO PORT MIN", "WAITING MIN", "KM FROM PORT", "NOTE"];
 var TRAVEL_NOTE = "Estimate: type the real minutes";
+var TRAVEL_NOTE_KM = "The answer of Google Maps does not fit the km: the minutes are worked out from the km. Type the real minutes";
+var TRAVEL_NOTE_NONE = "Google Maps has no answer that can be right for this place. Estimate: type the real minutes";
+// Can a truck take mn minutes for km kilometres? (update 125: an answer of Google Maps is held against the km of the Movements sheet)
+function travelKmOk_(mn, km) { return mn >= km * TRAVEL_KM_FAST && mn <= Math.max(60, km * TRAVEL_KM_SLOW); }
+// The times changed, not the lists: the kept copy of master_() stays (mlistChanged_ would have every board build it again)
+function travelChanged_(name) { mlReadMemo_ = {}; travelMemo_ = null; travelWhMemo_ = null; mlDrop_(name); }
 var travelMemo_ = null, travelWhMemo_ = null;
 function mlTravelName_() { return (MLIST_PREFIX + MLTRAVEL_NAME).slice(0, 99); }
 function travelKm_(km) { return Math.max(15, Math.round(Number(km) * TRAVEL_DEF.perKm / 5) * 5); }
@@ -12606,6 +12628,7 @@ function travelTcsiQ_() {
   return "Tala, Caloocan City, Metro Manila, Philippines";
 }
 // The waiting times of the trips already driven → { place key: minutes (the middle one) }. Warehouse: At Drop to Unloading End. Port or CY: the arrival to Container Dropped.
+// Only a place with TRAVEL_PAST_TRIPS trips or more, each of TRAVEL_PAST_MIN minutes or more: a driver who taps two statuses one after the other says nothing about the waiting.
 function travelPastWaits_() {
   var st = tab_(STATUS_SHEET), last = st ? tabLast_(st, STATUS_SHEET) : 0, by = {}, out = {};
   if (last < 2) return out;
@@ -12616,13 +12639,13 @@ function travelPastWaits_() {
     var o = trips[t.tripId] || (trips[t.tripId] = { drop: t.drop, back: t.emptyReturnTo, type: t.tripType, at: {} });
     o.at[t.status] = v[0].getTime(); if (t.emptyReturnTo) o.back = t.emptyReturnTo;
   });
-  var put = function(place, a, b) { var mn = (b - a) / 60000; if (!place || !(a > 0) || !(b > a) || mn < 5 || mn > 1440) return; var k = isTala_(place) ? "T" : portOf_(place) ? "P:" + up_(portOf_(place)) : up_(place); (by[k] = by[k] || []).push(Math.round(mn)); };
+  var put = function(place, a, b) { var mn = (b - a) / 60000; if (!place || !(a > 0) || !(b > a) || mn < TRAVEL_PAST_MIN || mn > 1440) return; var k = isTala_(place) ? "T" : portOf_(place) ? "P:" + up_(portOf_(place)) : up_(place); (by[k] = by[k] || []).push(Math.round(mn)); };
   Object.keys(trips).forEach(function(id) {
     var o = trips[id], wh = TRIP_TYPES[o.type] && TRIP_TYPES[o.type].drop === "WAREHOUSE";
     if (wh) { put(o.drop, o.at[S.AT_DROP], o.at[S.UNLOAD_END]); put(o.back, o.at[S.AT_EMPTY], o.at[S.DROPPED]); }
     else put(o.drop, o.at[S.AT_DROP], o.at[S.DROPPED]);
   });
-  Object.keys(by).forEach(function(k) { var l = by[k].sort(function(a, b) { return a - b; }); out[k] = Math.max(5, Math.round(l[Math.floor((l.length - 1) / 2)] / 5) * 5); });
+  Object.keys(by).forEach(function(k) { var l = by[k].sort(function(a, b) { return a - b; }); if (l.length < TRAVEL_PAST_TRIPS) return; out[k] = Math.max(5, Math.round(l[Math.floor((l.length - 1) / 2)] / 5) * 5); });      // one or two trips say too little
   return out;
 }
 /* Empty cells are filled: the travel times by Google Maps (the driving time of a car × TRAVEL_TRUCK_FACTOR, in steps of 5 minutes), the waiting
@@ -12659,63 +12682,139 @@ function travelRowsAdd_() {
   mlistChanged_(mlTravelName_());
   return add.length;
 }
+/* update 125, once: the first fill (version 1.2.4) believed every answer of Google Maps of up to 8 hours and none above. For a CY it does not know,
+   Google Maps answers for another place of that name, or for the middle of the town or the province: the minutes of a CY that cannot be right for the
+   km of the Movements sheet (travelKmOk_; with no km: over TRAVEL_CY_MAX) are emptied here. An address further than about 160 km got 3 minutes for
+   each km instead of the answer of Google Maps (its truck time is over 8 hours): those are emptied too. The fill that follows writes them again with
+   the new rules. Done one time (Script Property TRAVEL_FIX): after it a number in the Masterlist is never changed again. → how many places were emptied */
+function travelFixOnce_() {
+  if (clean_(prop_("TRAVEL_FIX")) === "125") return 0;
+  var n = 0, na = 0, T0 = travelCells_(), num = function(v) { var t = clean_(v).replace(/[,\s]/g, ""); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+  if (T0) withLock_(function() {
+    var T = travelCells_(); if (!T) return;
+    var c = T.c, P = 0, kind = function(row) { var name = clean_(row[c["PLACE"]]), type = c["TYPE"] > -1 ? up_(row[c["TYPE"]]) : ""; return !name ? "" : isTala_(name) || type === "YARD" ? "T" : type === "PORT" || portOf_(name) ? "P" : "C"; };
+    T.v.forEach(function(row) { if (!P && kind(row) === "P") P = num(row[c["TCSI TO PLACE MIN"]]) || 0; });      // TCSI to the port, as the fill counts it
+    P = P || TRAVEL_DEF.tcsiPort;
+    T.v.forEach(function(row, i) {
+      if (kind(row) !== "C") return;
+      var a = num(row[c["TCSI TO PLACE MIN"]]), b = num(row[c["PLACE TO PORT MIN"]]), km = c["KM FROM PORT"] > -1 ? num(row[c["KM FROM PORT"]]) || 0 : 0;
+      var badB = b != null && (km > 0 ? !travelKmOk_(b, km) : b > TRAVEL_CY_MAX), badA = a != null && (badB || a > P + (b || 0) + TRAVEL_VIA_MORE);
+      if (badB) T.sh.getRange(i + 2, c["PLACE TO PORT MIN"] + 1).setValue("");
+      if (badA) T.sh.getRange(i + 2, c["TCSI TO PLACE MIN"] + 1).setValue("");
+      if (badA || badB) n++;
+    });
+  }, true);
+  var pods = null;
+  try { if (travelAddrCells_()) { pods = {}; mlAddrRows_().forEach(function(a) { pods[a.id] = Number(a.pod) > 0 ? Number(a.pod) : 0; }); } } catch (e) { pods = null; }
+  if (pods) withLock_(function() {
+    var A = travelAddrCells_(); if (!A) return;
+    A.v.forEach(function(row, i) {
+      var km = pods[A.ids[i]] || 0, p = num(row[0]), t = num(row[2]);
+      if (!km || p == null || p <= TRAVEL_MAX_MIN || p !== travelKm_(km)) return;      // only what the 8 hours' limit wrote: exactly 3 minutes for each km
+      A.sh.getRange(i + 2, A.at).setValue("");
+      if (t === p + 30) A.sh.getRange(i + 2, A.at + 2).setValue("");
+      na++;
+    });
+  }, true);
+  propSet_("TRAVEL_FIX", "125");
+  if (n) travelChanged_(mlTravelName_());
+  if (na) travelChanged_(mlAddrName_());
+  return n + na;
+}
 function travelFill_(secs, asks) {
   if (!TRAVEL_ON || !MLIST_ON || !mlistMeta_().tabs.length) return 0;
   if (!mlTravelReady_()) { try { travelRowsAdd_(); } catch (e1) { jobProblem_("travelRowsAdd_", e1); } }
   try { if (mlCvOn_()) mlAddrReady_(); } catch (e0) {}
+  try { travelFixOnce_(); } catch (e3) { jobProblem_("travelFixOnce_", e3); }
   var until = Date.now() + Math.max(5, Number(secs) || TRAVEL_FILL_SECS) * 1000, left = Math.max(1, Number(asks) || TRAVEL_FILL_ASKS), stop = typeof Maps === "undefined", D = TRAVEL_DEF, tcsi = "", past = null, jobs = [];
   var ph = function(t) { return /philippines/i.test(t) ? t : t + ", Philippines"; }, places = null;
   var pin = function(name) { try { places = places || loadPlaces_(); var ll = trackPlaceLL_(name, places); return ll ? ll.lat + "," + ll.lon : ""; } catch (e) { return ""; } };      // the exact point of a place in DESTINATIONS
   var pastOf = function(k) { if (!past) { try { past = travelPastWaits_(); } catch (e) { past = {}; } } return past[k] || 0; };
-  var ask = function(from, to) {      // → minutes, 0 = Google finds no road, null = not asked (no time or questions left, or Google refused)
+  var ask = function(from, to, max) {      // → minutes, 0 = Google finds no road (or one longer than TRAVEL_MAX_MIN, or than max where the km allow more), null = not asked (no time or questions left, or Google refused)
     if (stop || left < 1 || Date.now() > until) { stop = true; return null; }
     left--;
     try {
       var d = Maps.newDirectionFinder().setOrigin(from).setDestination(to).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections(), rt = d && d.routes && d.routes[0], leg = rt && rt.legs && rt.legs[0];
       var mn = leg && leg.duration && leg.duration.value > 0 ? Math.max(5, Math.ceil(leg.duration.value / 60 * TRAVEL_TRUCK_FACTOR / 5) * 5) : 0;
-      return mn > TRAVEL_MAX_MIN ? 0 : mn;
+      return mn > Math.max(TRAVEL_MAX_MIN, Number(max) || 0) ? 0 : mn;
     } catch (e) { stop = true; return null; }
   };
   var empty = function(v) { return clean_(v) === ""; };
   // 1. what is empty, and what goes into it
-  var T = travelCells_();
-  if (T) T.v.forEach(function(row) {
-    var c = T.c, name = clean_(row[c["PLACE"]]), type = c["TYPE"] > -1 ? up_(row[c["TYPE"]]) : "", city = c["CITY"] > -1 ? clean_(row[c["CITY"]]) : "";
-    if (!name) return;
-    var yard = isTala_(name) || type === "YARD", port = !yard && (type === "PORT" || !!portOf_(name)), key = up_(name), km = c["KM FROM PORT"] > -1 ? Number(row[c["KM FROM PORT"]]) : 0;
-    if (empty(row[c["WAITING MIN"]])) jobs.push({ t: "T", id: key, h: "WAITING MIN", v: pastOf(yard ? "T" : port ? "P:" + up_(portOf_(name) || name) : key) || (yard ? D.tcsiWait : port ? D.portWait : D.cyWait) });
-    if (yard) return;
-    if (port && empty(row[c["PLACE TO PORT MIN"]])) jobs.push({ t: "T", id: key, h: "PLACE TO PORT MIN", v: 0 });
-    var needA = empty(row[c["TCSI TO PLACE MIN"]]), needB = !port && empty(row[c["PLACE TO PORT MIN"]]);
+  var T = travelCells_(), num = function(v) { var t = clean_(v).replace(/[,\s]/g, ""); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+  var rowsT = !T ? [] : T.v.map(function(row) {
+    var c = T.c, name = clean_(row[c["PLACE"]]), type = c["TYPE"] > -1 ? up_(row[c["TYPE"]]) : "", yard = isTala_(name) || type === "YARD";
+    return { row: row, name: name, key: up_(name), city: c["CITY"] > -1 ? clean_(row[c["CITY"]]) : "", yard: yard, port: !yard && (type === "PORT" || !!portOf_(name)), km: c["KM FROM PORT"] > -1 ? num(row[c["KM FROM PORT"]]) || 0 : 0 };
+  }).filter(function(x) { return x.name; });
+  var P = 0;      // minutes from TCSI to the port: the first port that has them
+  var portMin = function() { return P || D.tcsiPort; };
+  // the yard and the ports first: a CY that Google Maps does not know is counted by way of the port
+  rowsT.forEach(function(x) {
+    var c = T.c, row = x.row;
+    if (empty(row[c["WAITING MIN"]])) jobs.push({ t: "T", id: x.key, h: "WAITING MIN", v: pastOf(x.yard ? "T" : x.port ? "P:" + up_(portOf_(x.name) || x.name) : x.key) || (x.yard ? D.tcsiWait : x.port ? D.portWait : D.cyWait) });
+    if (!x.port) return;
+    if (empty(row[c["PLACE TO PORT MIN"]])) jobs.push({ t: "T", id: x.key, h: "PLACE TO PORT MIN", v: 0 });
+    var have = num(row[c["TCSI TO PLACE MIN"]]);
+    if (have != null) { if (!P && have > 0) P = have; return; }
+    tcsi = tcsi || travelTcsiQ_();
+    var a = ask(tcsi, pin(x.name) || ph((portOf_(x.name) || x.name) + ", Manila"));
+    if (a != null) { a = a || D.tcsiPort; jobs.push({ t: "T", id: x.key, h: "TCSI TO PLACE MIN", v: a }); if (!P) P = a; }
+  });
+  rowsT.forEach(function(x) {
+    if (x.yard || x.port) return;
+    var c = T.c, row = x.row, needA = empty(row[c["TCSI TO PLACE MIN"]]), needB = empty(row[c["PLACE TO PORT MIN"]]), b = num(row[c["PLACE TO PORT MIN"]]);
     if (!needA && !needB) return;
-    var q = pin(name) || (port ? ph((portOf_(name) || name) + ", Manila") : ph([name, city].filter(Boolean).join(", ")));
-    if (needA) { tcsi = tcsi || travelTcsiQ_(); var a = ask(tcsi, q); if (a != null) jobs.push({ t: "T", id: key, h: "TCSI TO PLACE MIN", v: a || D.tcsiPort }); }
-    if (needB) { var b = ask(q, CALC_ORIGIN); if (b != null) jobs.push({ t: "T", id: key, h: "PLACE TO PORT MIN", v: b || (km > 0 ? travelKm_(km) : 60) }); }
+    var q = pin(x.name) || ph([x.name, x.city].filter(Boolean).join(", "));
+    if (needB) {
+      var g = ask(q, CALC_ORIGIN); if (g == null) return;      // no question left: the whole row waits for the next run
+      var okB = g > 0 && (x.km > 0 ? travelKmOk_(g, x.km) : g <= TRAVEL_CY_MAX);      // update 125: held against the km of the Movements sheet
+      b = okB ? g : x.km > 0 ? travelKm_(x.km) : 60;
+      jobs.push({ t: "T", id: x.key, h: "PLACE TO PORT MIN", v: b });
+      if (!okB) {      // Google Maps took another place: the way from TCSI is not asked, it is the longer of the way to the port and the way from the port
+        jobs.push({ t: "T", id: x.key, h: "NOTE", note: true, v: x.km > 0 ? TRAVEL_NOTE_KM : TRAVEL_NOTE_NONE });
+        if (needA) jobs.push({ t: "T", id: x.key, h: "TCSI TO PLACE MIN", v: Math.max(portMin(), b) });
+        return;
+      }
+    }
+    if (needA) { tcsi = tcsi || travelTcsiQ_(); var a = ask(tcsi, q); if (a != null) jobs.push({ t: "T", id: x.key, h: "TCSI TO PLACE MIN", v: a > 0 && a <= portMin() + (b || 0) + TRAVEL_VIA_MORE ? a : Math.max(portMin(), b || 0) }); }
   });
   var list = [];
   try { list = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE" && (a.tPort === "" || a.wait === "" || a.tTcsi === ""); }); } catch (e2) {}
   if (list.length && !travelAddrCells_()) list = [];      // the tab has no room for the three times (yet)
   list.forEach(function(a) {
-    var full = [a.address, a.city].filter(Boolean).join(", "), p = a.tPort;
+    var full = [a.address, a.city].filter(Boolean).join(", "), p = a.tPort, km = Number(a.pod) > 0 ? Number(a.pod) : 0, fits = true;
     if (a.wait === "") jobs.push({ t: "A", id: a.id, j: 1, v: pastOf(up_(whTo_(a.name, a.address, a.city))) || pastOf(up_(whTo_(a.name, a.address))) || D.whWait });
     if (full.replace(/\s/g, "").length < 5) return;
-    if (a.tPort === "") { p = ask(CALC_ORIGIN, ph(full)); if (p != null) { p = p || (a.pod > 0 ? travelKm_(a.pod) : D.whPort); jobs.push({ t: "A", id: a.id, j: 0, v: p }); } }
-    if (a.tTcsi === "") { tcsi = tcsi || travelTcsiQ_(); var t = ask(ph(full), tcsi); if (t != null) jobs.push({ t: "A", id: a.id, j: 2, v: t || ((Number(p) > 0 ? Number(p) : D.whPort) + 30) }); }
+    if (a.tPort === "") {
+      var g = ask(CALC_ORIGIN, ph(full), km * TRAVEL_KM_SLOW); if (g == null) return;      // no question left: the address waits for the next run
+      fits = g > 0 && (!km || travelKmOk_(g, km));      // update 125: held against POD KM. A far address (over 160 km) may take longer than TRAVEL_MAX_MIN
+      p = fits ? g : km ? travelKm_(km) : D.whPort;
+      jobs.push({ t: "A", id: a.id, j: 0, v: p });
+    }
+    if (a.tTcsi === "") {
+      var back = (Number(p) > 0 ? Number(p) : D.whPort) + 30;
+      if (!fits) { jobs.push({ t: "A", id: a.id, j: 2, v: back }); return; }      // Google Maps found no road or took another place: the way to TCSI is not asked
+      tcsi = tcsi || travelTcsiQ_(); var t = ask(ph(full), tcsi, Number(p) > 0 ? Number(p) * 2 : 0); if (t != null) jobs.push({ t: "A", id: a.id, j: 2, v: t || back });
+    }
   });
   if (!jobs.length) return 0;
   // 2. written, each cell only when it is still empty
-  var n = 0, nt = 0, na = 0;
+  var n = 0, nt = 0, na = 0, nn = 0;
   withLock_(function() {
     var T2 = jobs.some(function(j) { return j.t === "T"; }) ? travelCells_() : null, A2 = jobs.some(function(j) { return j.t === "A"; }) ? travelAddrCells_() : null, rowT = {}, rowA = {};
     if (T2) T2.v.forEach(function(row, i) { var k = up_(row[T2.c["PLACE"]]); if (k && rowT[k] === undefined) rowT[k] = i; });
     if (A2) A2.ids.forEach(function(id, i) { if (id && rowA[id] === undefined) rowA[id] = i; });
     jobs.forEach(function(j) {
-      if (j.t === "T") { var i = T2 ? rowT[j.id] : undefined, col = T2 ? T2.c[j.h] : -1; if (i === undefined || col < 0 || !empty(T2.v[i][col])) return; T2.v[i][col] = j.v; T2.sh.getRange(i + 2, col + 1).setValue(j.v); nt++; }
+      if (j.t === "T") {
+        var i = T2 ? rowT[j.id] : undefined, col = T2 ? T2.c[j.h] : -1; if (i === undefined || col < 0) return;
+        if (j.note ? !(empty(T2.v[i][col]) || clean_(T2.v[i][col]) === TRAVEL_NOTE) : !empty(T2.v[i][col])) return;      // a note someone wrote stays, as a number someone typed does
+        T2.v[i][col] = j.v; T2.sh.getRange(i + 2, col + 1).setValue(j.v); if (!j.note) nt++; else nn++;
+      }
       else { var k = A2 ? rowA[j.id] : undefined; if (k === undefined || !empty(A2.v[k][j.j])) return; A2.v[k][j.j] = j.v; A2.sh.getRange(k + 2, A2.at + j.j).setValue(j.v); na++; }
     });
   }, true);
-  if (nt) mlistChanged_(mlTravelName_());
-  if (na) mlistChanged_(mlAddrName_());
+  if (nt || nn) travelChanged_(mlTravelName_());
+  if (na) travelChanged_(mlAddrName_());
   if (nt + na) liveBump_("o");      // open boards read the new times
   return nt + na;
 }

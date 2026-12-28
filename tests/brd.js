@@ -4889,9 +4889,9 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])'); await s.locator('#dpContList .combo-opt[data-no="'+E[3]+'"]').click(); await s.waitForSelector('#dpShipInfo:not([hidden])');
     const info3 = await st('#dpShipInfo');
     await s.click('#dpGo'); await s.waitForFunction(()=>B.data.dispatch.length===1 && !loading);
-    const D3 = await s.evaluate(()=>{ const r=__DB.getSheetByName('DISPATCH').rows, h=r[0], v=r[r.length-1]; return { id:v[h.indexOf('DISPATCH ID')], budget:v[h.indexOf('TRIP BUDGET')], fixed:v[h.indexOf('FIXED EXPENSES')], cont:v[h.indexOf('CONTAINER NO.')], last:h.slice(-2).join() }; });
+    const D3 = await s.evaluate(()=>{ const r=__DB.getSheetByName('DISPATCH').rows, h=r[0], v=r[r.length-1]; return { id:v[h.indexOf('DISPATCH ID')], budget:v[h.indexOf('TRIP BUDGET')], fixed:v[h.indexOf('FIXED EXPENSES')], cont:v[h.indexOf('CONTAINER NO.')], last:h.slice(h.indexOf('TRIP BUDGET'), h.indexOf('TRIP BUDGET')+2).join() }; });      // update 123 put EMPTY DECISION after them
     ok(/Trip budget ?₱3,600\.00 · fixed expenses ₱1,200\.00 · BUDGETED/.test(info3) && D3.cont===E[3] && D3.budget===3600 && D3.fixed===1200 && D3.last==='TRIP BUDGET,FIXED EXPENSES',
-       'assigned: the trip takes the budget and the fixed expenses of its container, kept in two new last columns of DISPATCH');
+       'assigned: the trip takes the budget and the fixed expenses of its container, kept in two columns of DISPATCH');
     const refusedA = await s.evaluate((a)=>{ try { boardCreateDispatch(B.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'40'}); return 'made'; } catch (e) { return e.message; } }, { TALA:C.TALA, MICT:C.MICT, no:E[0] });
     ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
 
