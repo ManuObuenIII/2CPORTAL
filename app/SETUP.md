@@ -352,6 +352,8 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
 
 240. **The port and the choice on one line (update 117).** Asked on December 27: "ATI - choose whether port/tcsi", "address should fill column 2 to column 3". In the column Trip of Booking the port and the choice stand on one line, **ATI → TCSI** or **Warehouse** (the short words of Port to TCSI and Port to warehouse); the warehouse or the typed address is a line under it, as wide as the columns Container and Trip together.
 
+241. **No button Pre-advised on Booking (update 118).** Asked on December 28: "remove the pre advise button here". The Available list has no button Pre-advised (`PREADVISE_BUTTON = false` in Code.gs; `true` brings it back). A container marked before keeps its pill PRE-ADVISED with Undo. The window that asks the booker for a booking (item 223) still opens for the containers marked before, for a column Pre-advise of the Dispatching sheet, and for the return bookings of the Pre-adviser tab, but no new container gets the mark on Booking. The size filters read **20' - 4**, with a dash between the size and the count.
+
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
 ## If an older version is already deployed (update steps)
@@ -856,6 +858,7 @@ From this version on, the apps show the version with dots: 102 is **1.0.2**, 101
 115. The Booking list as on the mark-ups, Port to TCSI or Port to warehouse on Booking, the closed list of the containers at the port, With a driver, X-Ray (item 238). Nothing is run and there is no new permission.
 116. The gatepass circle under the dates on Booking (item 239). Nothing is run and there is no new permission.
 117. The port and the choice on one line, the wide address on Booking (item 240). Nothing is run and there is no new permission.
+118. No button Pre-advised on Booking (item 241). Nothing is run and there is no new permission.
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
     - **Check it.** Board, Booking: press **Read the sheet now**, and compare one container with the Storage Table: today minus its YARD DATE, plus 1, is its day. Then open **Masterlist** once as an Admin: the tab **Port Storage** has the rates.
 

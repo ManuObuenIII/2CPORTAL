@@ -14,7 +14,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   s.on('pageerror', x=>errs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) errs.push(x.text()); });
   await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
   await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
-  await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); SHIP_BUDGET_ON=false;
+  await s.evaluate(()=>{ setupPortal(); __props.INCOMING_SHEET_ID='OFF'; propsStale_(); SHIP_BUDGET_ON=false; PREADVISE_BUTTON=true;      // update 118: off as delivered
+   
     tab_('USERNAME').appendRow(['booker1','test-pass-9','BOOKER','','owner@example.com','Booker Eva','','']); CacheService.getScriptCache().remove(OFFICE_ROLES_KEY);
     const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS), gp=new Date(Date.now()-2*86400000);
     const add=(id,no,gate,line,client)=>{ const r=SHIP_HEADERS.map(()=> ''); const set=(k,v)=>{ r[SHC[k]]=v; };

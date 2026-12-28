@@ -2638,7 +2638,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 117;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 118;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -9356,7 +9356,7 @@ function renderShip() {
   $("spSizeSeg").hidden = !sizes.length;
   $("spSizeSeg").innerHTML = ['<button type="button" data-z="ALL"' + (SP.size === "ALL" ? ' class="on"' : '') + '>All sizes</button>'].concat(sizes.map(function(z) {
     var n = d.available.filter(function(x) { return shipFits(x, { size: z }); }).length;
-    return '<button type="button" data-z="' + esc(z) + '"' + (SP.size === z ? ' class="on"' : '') + '>' + esc(z) + "' <span class=\"muted\">" + n + '</span></button>';
+    return '<button type="button" data-z="' + esc(z) + '"' + (SP.size === z ? ' class="on"' : '') + '>' + esc(z) + "' <span class=\"muted\">- " + n + '</span></button>';      // update 118 (MANU's hand: 20' - 4)
   })).join("");
   Array.prototype.forEach.call($("spSizeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.size = b.getAttribute("data-z"); renderShip(); }; });
   // update 112: with or without a booking (typed here, of the Incoming sheet or of the Outgoing tab), counted within the other filters
@@ -9411,7 +9411,7 @@ function renderShip() {
     else way = '<div>' + esc(x.tripLabel) + '</div><div>To: <b>' + esc(x.drop || "—") + '</b></div>';
     if (!fromSheet(x)) mv += about;
     if (x.problem) mv += '<div><span class="pill bad">' + esc(x.problem) + '</span></div>';
-    if (paOn && !empty) mv += paLine(x, paCan);      // update 100: pre-advise
+    if (paOn && !empty) mv += paLine(x, paCan, !!d.preadvise.button);      // update 100: pre-advise
     if (bud && pre && !budCol && x.noRate) mv += '<div><span class="pill warn sp-norate" title="The rate matrix has no budget for this movement: dispatch sends it with Send budget">NOT IN THE RATE MATRIX</span></div>';
     var tag = empty ? '<span class="pill EMPTY">Outgoing</span>'
       : incoming ? '<span class="pill LOADED">Incoming</span>' : '<span class="pill LOADED">' + (x.ask ? 'To choose' : 'Delivery') + '</span>';
@@ -9537,9 +9537,10 @@ function clientCell(x) {
       (name ? '<b>' + esc(name) + '</b>' : code ? '<span class="muted" title="No client has this code on the Client tab of the Masterlist">not in the Masterlist</span>' : none) + '</div>' : '') +
     (more ? '<div class="muted">' + more + '</div>' : '');
 }
-function paLine(x, edit) {
+// button: update 118, PREADVISE_BUTTON in Code.gs. Without it a container that has the mark still shows it, with Undo; the others show nothing.
+function paLine(x, edit, button) {
   var has = !!x.preadvise;
-  if (!has && !edit) return '';
+  if (!has && !(edit && button)) return '';
   return '<div class="sp-pa">' + (has ? '<span class="pill ok sp-pad" title="Pre-advised' + (x.preadviseBy ? ' · ' + esc(x.preadviseBy) : '') + '">PRE-ADVISED ' + esc(x.preadvise) + '</span>' +
       (edit && x.preadviseBy !== "Incoming sheet" ? '<button class="btn sm plain" data-pa="' + esc(x.id) + '" data-paoff="1">Undo</button>' : '')
     : '<button class="btn sm plain" data-pa="' + esc(x.id) + '" title="Mark this container pre-advised">Pre-advised</button>') +

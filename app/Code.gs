@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 117;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 118;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 118, date: "Dec 28, 2026",
+    o: ["Booking: the button Pre-advised is gone from the Available list. A container that was marked before still shows PRE-ADVISED.",
+        "Booking: the size filters show a dash before the count: 20' - 4."],
+    d: [] },
   { v: 117, date: "Dec 27, 2026",
     o: ["Booking: in the column Trip the port and the choice stand on one line (ATI → TCSI or Warehouse), and the warehouse address is as wide as Container and Trip together, so it can be read."],
     d: [] },
@@ -1038,6 +1042,7 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
    none is left. One that gets both later locks the board again at the next refresh. Admin and dispatch accounts are never locked.
    false = no window, as before. */
 var PREADVISE_ON = true;
+var PREADVISE_BUTTON = false;              // update 118 (MANU, December 28: "remove the pre advise button here"): no button Pre-advised on Booking; a mark already made and the column of the sheet still count. true = the button is back
 var BOOKER_LOCK = true;
 /* Update 101 (MANU, December 22: "We need to add a new tab. This is for the pre-advisor", "there are different portals, so we'll have to set up different
    kinds of conditions for each shipping line", "when a container already has an LCT, then it should lock the screen of the booker as well").
@@ -17982,7 +17987,7 @@ function boardShipmentsRo_(token) {
   trucks.sort(function(a, b) { return (a.work === "HUSTLING" ? 0 : 1) - (b.work === "HUSTLING" ? 0 : 1) || (a.driver ? 0 : 1) - (b.driver ? 0 : 1) || (a.plate < b.plate ? -1 : 1); });
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, whs: whs, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
-    preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK) },      // update 100: who marks a container pre-advised
+    preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK), button: !!PREADVISE_BUTTON },      // update 100: who marks a container pre-advised
     bookingEdit: SHIP_BOOKING_EDIT,      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), basic: feeSum.basic, over: feeSum.over, soon: feeSum.soon, soonDays: feeSum.soonDays, bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },

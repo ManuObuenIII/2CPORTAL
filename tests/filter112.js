@@ -43,7 +43,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await pressF('ALL');
   await is(await segs()+' → '+await rows(), 'Any booking* | Booked 2 | Not booked 4 → 123456', 'it opens on every container');
   await is(await press('spBkSeg','data-k','YES'), 'Any booking | Booked 2* | Not booked 4 → 12', 'Booked: a date without a time counts too');
-  await is((await s.$$eval('#spSizeSeg button', l=>l.map(x=>x.innerText.trim()))).join(' | '), "All sizes | 20' 1 | 40' 1", 'the sizes count only the booked ones');
+  await is((await s.$$eval('#spSizeSeg button', l=>l.map(x=>x.innerText.trim()))).join(' | '), "All sizes | 20' - 1 | 40' - 1", 'the sizes count only the booked ones');
   await is(await press('spBkSeg','data-k','NO'), 'Any booking | Booked 2 | Not booked 4* → 3456', 'Not booked');
   await is(await press('spSeg','data-f','LOADED'), 'Any booking | Booked 2 | Not booked 3* → 345', 'with Loaded');
   await is(await press('spSizeSeg','data-z','40'), 'Any booking | Booked 1 | Not booked 2* → 34', "with Loaded and 40'");

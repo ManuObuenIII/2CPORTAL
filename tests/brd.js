@@ -6027,7 +6027,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: buttons for the container size
     await s.evaluate(()=>go('ship')); await s.waitForFunction(()=>SP.data && !SP.busy && !loading && SP.data.available.length===3);
     const sz = await s.$$eval('#spSizeSeg button', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(await s.isVisible('#spSizeSeg') && sz.join('|')==="All sizes|20' 1|40' 2", 'Shipments: All sizes, 20\' and 40\' with their counts: ' + sz.join(' | '));
+    ok(await s.isVisible('#spSizeSeg') && sz.join('|')==="All sizes|20' - 1|40' - 2", 'Shipments: All sizes, 20\' and 40\' with their counts: ' + sz.join(' | '));
     await s.click('#spSizeSeg button[data-z="20"]'); await s.waitForTimeout(150);
     const txt20 = await st('#spAvCard');
     ok(txt20.indexOf(E[0])>-1 && txt20.indexOf(E[1])<0 && txt20.indexOf(E[2])<0, '20\' shows the 20 footer only');
