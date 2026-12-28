@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 120;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 121;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 121, date: "Dec 28, 2026",
+    o: ["Planner, Assign driver: pick a driver and the empty container on that driver's trailer shows below the planned import, with its pre-advise.",
+        "Available: the empty goes back to a port or a CY, already set to the place of the pre-adviser. No Preadvise: it goes to TCSI, and an outgoing empty of TCSI can be picked with the import.",
+        "Planner: show only the drivers whose empty is Available (for a port or for a CY) or has No Preadvise."],
+    d: ["Ang lugar na pagbabalikan ng empty na pinili ng opisina ay nakasulat na kapag pumunta ka sa empty return."] },
   { v: 120, date: "Dec 28, 2026",
     o: ["Booking: the last column is Remarks: For Extension and Extended with their days, Rebooked with the bookings of before, and when to update the client of a delayed or advanced booking.",
         "Booking: the booking date & time shows the hours left, and 2nd booking, 3rd booking when it was changed.",
@@ -1058,6 +1063,7 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
    false = no window, as before. */
 var PREADVISE_ON = true;
 var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "empty return is not part of booking. its part of pre adviser"): true = the empties of the yard report are on Booking too, as before
+var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
 var STORAGE_ASK = true;                    // update 120 (MANU: "add a button to send mass request for storage extension, should be emailed to broker"): the button on Booking
 var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
 var PREADVISE_BUTTON = false;              // update 118 (MANU, December 28: "remove the pre advise button here"): no button Pre-advised on Booking; a mark already made and the column of the sheet still count. true = the button is back
@@ -3732,7 +3738,7 @@ function statusOut_(t) {
   return t ? {
     status: t.status, tripId: t.tripId, tripType: t.tripType, tripLabel: type ? workLabel_(t.tripType, t.work) : "", tripWork: t.work || "", tripWorkLabel: TRUCK_WORK[t.work] ? TRUCK_WORK[t.work].label : "", dropKind: type ? type.drop : "",
     pickup: t.pickup, drop: t.drop, containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, shippingLine: t.shippingLine,
-    sealNo: t.sealNo, cargo: t.cargo, emptyReturnTo: t.emptyReturnTo, trailer: t.trailer, timestamp: t.timestamp,
+    sealNo: t.sealNo, cargo: t.cargo, emptyReturnTo: plannedReturn_(t) || t.emptyReturnTo, trailer: t.trailer, timestamp: t.timestamp,
     drop2: t.drop2, dropNo: t.dropNo, allowed: allowedNext_(t),
     use: t.tripId && [S.STANDBY, S.MAINTENANCE, S.OTW_GARAGE, S.DROPPED, ""].indexOf(t.status) < 0 ? budgetUse_(t) : null      // where the budget of the running trip goes
   } : { status: "", allowed: allowedNext_(null), cargo: "BARE" };
@@ -10553,7 +10559,7 @@ function planBoard_(dAll, ft, m) {
       cont: cont, items: q.items.map(item) };
   });
   dAll.forEach(function(d) { delete d.ride; });
-  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, move: !!PLAN_TO_DISPATCH && !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, detect: !!DOUBLE_DETECT, form: !!PLAN_FORM || !PLAN_ASSIGN_TAB || !SHIPMENTS_ON };
+  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, move: !!PLAN_TO_DISPATCH && !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, detect: !!DOUBLE_DETECT, mounted: !!PLAN_MOUNTED, form: !!PLAN_FORM || !PLAN_ASSIGN_TAB || !SHIPMENTS_ON };
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): the trips the drivers started, with
 // every status sent after the start, and the trips done and cancelled in the last PLAN_HISTORY_DAYS days, newest first
@@ -11781,7 +11787,7 @@ var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "y
 var EDIT_CALLS = {
   boardSetStatusTime: "live", boardDisbAdd: "live disb|money", boardBudgetSent: "*|dispatch,money", boardContainerAnswer: "*|dispatch",
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
-  boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
+  boardPlanAssign: "plan dispatch", boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
   boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
@@ -12284,6 +12290,9 @@ function boardDataRo_(token) {
     var o = x.plate ? openReturn_(x.name, x.plate, dAll, ft.trip[normPlate_(x.plate)]) : null;
     if (o) x.openReturn = { id: o.id, dest: o.dest, state: o.state, two20: o.two20, work: o.work || "HUSTLING" };
   });
+  // update 121: the empty container on the trailer of each driver, and its pre-advise
+  if (PLAN_MOUNTED && PLAN_ASSIGN_TAB && can("dispatch") && queueOn_()) { var adv = null; drivers.forEach(function(x) {
+    var lt = x.plate ? ft.trip[normPlate_(x.plate)] : null, mt = lt && (lt.driver === x.name || sameName_(lt.driver, x.name)) ? mountOf_(lt, dAll, adv = adv || mountAdvised_()) : null; if (mt) x.mount = mt; }); }
   // The containers of the yard report that wait for a tractor: the Dispatch form offers them
   var incState = SHIPMENTS_ON && can("dispatch") ? incomingSeen_() : null;      // the Incoming sheet, as last read (update 106: a new reading is asked by the page)
   var shipAll = SHIPMENTS_ON && can("dispatch") ? shipRows_() : [], shipBy = {};
@@ -12373,6 +12382,75 @@ function boardChats(token) {
 //       double: { port, containerNo, size, shippingLine, client, notes, shipId } = on an Outgoing Hustling trip: send an incoming container with it, as one double transaction,
 //       doubleWith: on an Incoming Hustling trip: the return it goes with (the id the board got as the driver's open return), or "NO" = a trip on its own }
 // A container number that waits on the list of available shipments is taken off it whether it was picked or typed.
+/* ---- Update 121: Step 1 of Planner, Assign Driver ----
+   MANU (picture): "Available: Port (MIP / ATI), CY (list of CY destinations). No Preadvise: assign to return to TCSI, show the available outgoing at TCSI,
+   then choose". The empty on a trailer is the container of a delivery that is unloaded, or will be: its way back is EMPTY RETURN TO of that trip on DISPATCH. */
+// The pre-advise of each container that waits: { no: { to, lct, lctMs, book } }
+function mountAdvised_() {
+  var out = {}, now = Date.now(), old = now - PREADV_DAYS * 86400000;
+  if (!PREADV_ON) return out;
+  padvRecs_().forEach(function(r) {
+    if (r.closedAt || r.mail === "TEST" || ms_(r.addedAt) < old) { if (r.closedAt) delete out[r.containerNo]; return; }
+    if (r.lct ? r.lct.getTime() > now : r.returnTo && r.lctAt) out[r.containerNo] = { to: up_(r.returnTo), lct: r.lct ? when_(r.lct) : "", lctMs: ms_(r.lct), book: r.bookAt ? shipBooking2_(r.bookAt) : "" };
+    else delete out[r.containerNo];
+  });
+  return out;
+}
+// lt: the latest row of the tractor → { no, size, line, soon: still loaded, fixed: already on the way there, planned: picked on Planner, ok: pre-advised, … } or null
+function mountOf_(lt, list, adv) {
+  var type = lt && TRIP_TYPES[lt.tripType];
+  if (!type || type.drop !== "WAREHOUSE" || !clean_(lt.containerNo)) return null;
+  var st = lt.status, going = st === S.OTW_EMPTY || st === S.AT_EMPTY, soon = [S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START].indexOf(st) > -1;
+  if (!going && !soon && st !== S.UNLOAD_END) return null;
+  var d = (list || []).filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0], a = adv[normKey_(lt.containerNo)] || null;
+  return { no: normKey_(lt.containerNo) + (lt.containerNo2 ? " + " + normKey_(lt.containerNo2) : ""), size: clean_(lt.size), line: up_(lt.shippingLine), soon: soon, fixed: going ? up_(lt.emptyReturnTo) || "?" : "",
+    planned: d ? d.emptyReturnTo : "", sent: !!d, ok: !!a, to: a ? portOf_(a.to) || a.to : "", lct: a ? a.lct : "", book: a ? a.book : "" };
+}
+// The place the office picked for the empty of a delivery that is under way, for the driver's phone
+function plannedReturn_(t) {
+  if (!PLAN_MOUNTED || !t || !t.tripId || [S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START, S.UNLOAD_END].indexOf(t.status) < 0) return "";
+  try { var d = dispatchList_(300).filter(function(x) { return x.tripId === t.tripId && x.status !== "CANCELLED"; })[0]; return d ? d.emptyReturnTo : ""; } catch (e) { return ""; }
+}
+// p = { trip: as boardCreateDispatch, empty: { no, to } or null, outId: the SHIPMENTS row of an outgoing empty at TCSI or "" }
+function boardPlanAssign(token, p) {
+  editNeed_(token, "boardPlanAssign");
+  var who = needOffice_(token, "dispatch"), said = [], m = master_(), out = null, back = null, list, undo = "";
+  p = p || {};
+  var trip = p.trip || {}, plate = up_(trip.plate) || plateFor_(clean_(trip.driver), m);
+  if (!PLAN_MOUNTED) return dispatchCreate_(who, trip, null);
+  if (p.empty && clean_(p.empty.to)) {
+    var to = placeIn_(p.empty.to), lt = latestOf_(plate); list = dispatchList_(300);
+    to = isTala_(to) ? TALA_YARD_NAME : portOf_(to) || (m.returnDepots || []).filter(function(x) { return clientKey_(x) === clientKey_(to); })[0] || (((mountAdvised_()[normKey_(p.empty.no).slice(0, 11)] || {}).to === up_(to)) ? up_(to) : "");
+    if (!to) throw new Error("Choose the port or the CY where the empty is returned from the list.");
+    var mt = mountOf_(lt, list, {});
+    if (!mt || mt.no !== up_(p.empty.no)) throw new Error("The container on this trailer has changed. Refresh the board.");
+    if (mt.fixed) throw new Error("The driver is already on the way with this empty to " + mt.fixed + ". Refresh the board.");
+    back = list.filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0];
+    if (!back) throw new Error("The delivery of " + mt.no + " was not sent from the board, so its return cannot be set here. Tell the driver, and choose \"Decide later\".");
+  }
+  if (clean_(p.outId)) {
+    if (!back || !isTala_(to)) throw new Error("An outgoing empty is taken at TCSI: the empty on the trailer must be returned to TCSI first.");
+    var s = shipRows_().filter(function(x) { return x.id === clean_(p.outId); })[0], t = s && s.kind === "EMPTY" && shipState_(s, shipDispatches_()) === "AVAILABLE" ? shipTrip_(s, m) : null;
+    if (!t) throw new Error("This outgoing empty is no longer available. Refresh the board and choose another one.");
+    if (t.problem) throw new Error(s.containerNo + ": " + t.problem);
+    out = dispatchCreate_(who, { driver: trip.driver, plate: plate, work: t.work, tripType: t.tripType, pickup: t.pickup, drop: t.drop, containerNo: s.containerNo, size: s.size, shippingLine: s.line, client: shipPayer_(s), shipId: s.id }, { quiet: true });
+    said.push(s.containerNo + " goes out to " + t.drop);
+  }
+  var res;
+  if (back) { undo = back.emptyReturnTo; withLock_(function() { dispatchMark_(back.row, { "EMPTY RETURN TO": to }); }); }
+  try { res = dispatchCreate_(who, trip, null); }
+  catch (e) {
+    try { if (back) withLock_(function() { dispatchMark_(back.row, { "EMPTY RETURN TO": undo }); }); if (out) withLock_(function() { dispatchMark_(out.row, { "STATUS": "CANCELLED" }); shipFree_(out.id); }); } catch (e2) {}
+    throw e;
+  }
+  if (back) {
+    said.unshift(p.empty.no + " returns to " + to);
+    if (up_(undo) !== up_(to)) { res.emptyChat = dispatchChat_(trip.driver, "Ibalik ang empty na " + p.empty.no + " sa " + to + (out ? ". Pagkatapos, kunin doon ang empty na " + out.sent.containerNo + " para sa " + out.sent.drop : "") + ".", who);
+      logBoard_(who, "EMPTY RETURN PLANNED", p.empty.no + " · " + clean_(trip.driver) + " · to " + to); }
+  }
+  res.outId = out ? out.id : ""; res.emptySaid = said.join(", then ");
+  return res;
+}
 function boardCreateDispatch(token, d) {
   editNeed_(token, "boardCreateDispatch");      // update 111
   return dispatchCreate_(needOffice_(token, "dispatch"), d || {}, null);

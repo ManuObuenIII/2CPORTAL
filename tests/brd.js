@@ -1622,7 +1622,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await p.click('#spSeg button[data-f="LOADED"]'); const nL = (await p.$$('#spList tr')).length-1;
     await p.click('#spSeg button[data-f="ALL"]'); await p.fill('#spFind','esafe'); const nF = (await p.$$('#spList tr')).length-1, cnt = await p.textContent('#spCount'); await p.fill('#spFind','');
     ok(nE===6 && nL===3 && nF===1 && /1 of 9/.test(cnt), 'the list can show the empty returns only (6), the loaded only (3), or what a search finds');
-    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Client|Container|Trip|LCT|From / to|' &&
+    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Client|Container|Trip|LCT|From / to|Remarks' &&
        /They are assigned on the Dispatch screen: choose the driver there, then the container\./.test((await p.textContent('#spLead')).replace(/\s+/g,' ')),
        'the list only shows what is available: no plate to choose and no Assign button, and it says the containers are assigned on the Dispatch screen');
     await quiet(); await p.screenshot({path:'shots/b40-shipments-list.png', fullPage:true});
@@ -3919,7 +3919,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
     const rE0 = await spRow(E[0]), rE1 = await spRow(E[1]), rL0 = await spRow(L[0]), rL1 = await spRow(L[1]), rL2 = await spRow(L[2]), rL3 = await spRow(L[3]);
-    ok(spHead==='|Client|Container|Trip|LCT / storage|From / to|', 'the list of Booking has the columns of the mark-up of December 27: tag, Client, Container, Trip, LCT / storage, From / to: ' + spHead);
+    ok(spHead==='|Client|Container|Trip|LCT / storage|From / to|Remarks', 'the list of Booking has the columns of the mark-up of December 27: tag, Client, Container, Trip, LCT / storage, From / to: ' + spHead);
     ok(new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[0]+' ?40\' · SAMPLE LINE A ?To: MICT \\(Manila International Container Terminal\\) \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M EXPIRED PREADVISE \\| To: MICT \\(Manila International Container Terminal\\) \\| Take off$').test(rE0) &&
        new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[1]+' ?20\' · SAMPLE LINE A ?To: SAMPLE DEPOT ONE \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M \\| To: SAMPLE DEPOT ONE \\| Take off$').test(rE1),
        'an Outgoing is tagged "Outgoing · Tala → Destination", its condition is Empty, and the last column says where the empty is returned to. It shows its LCT, and an LCT that is over says EXPIRED PREADVISE: ' + rE0);
@@ -4098,7 +4098,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /\/d\/TESTMOVEMENTOUT00000000000029\/edit#gid=816$/.test(await s.getAttribute('#spOutMsg a','href')) && (await s.$$('#spList .sp-days')).length===5 && (await s.$$('#spList .sp-book')).length===4,
        'a line under the list says which tab gives the two and how many of the empties it lists, with a link that opens the tab: ' + outMsg);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
-    ok(spHead==='|Client|Container|Trip|LCT / booking|From / to|', 'the LCT column of the list is headed "LCT / booking": ' + spHead);
+    ok(spHead==='|Client|Container|Trip|LCT / booking|From / to|Remarks', 'the LCT column of the list is headed "LCT / booking": ' + spHead);
     await s.fill('#spFind','sep 9'); const nBook = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','');
     ok(nBook===1, 'the search finds a container by its booking');
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b120-shipments-days-stored-booking.png'});
@@ -4797,7 +4797,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        'an account of the type Encoder has the right "budget" only: beside the screens every account can read, its menu has Shipments; it has no Dispatch form, no Planning, no money screens and no Users (' + navE + ')');
     await s.evaluate(()=>go('ship')); await shipReady(6);
     const head0 = await s.$$eval('#spList th', ts=>ts.map(x=>x.textContent).join('|')), tile0 = await st('#spBudTile');
-    ok(/\|Trip budget\|$/.test(head0) && tile0==='0 of 6Waiting containers budgeted' && await s.$eval('#spBudTile', e=>e.classList.contains('alert')) && (await s.$$('#spList .sp-bud')).length===6 && (await s.$$eval('#spList .sp-bud', a=>a.every(x=>x.textContent==='NO BUDGET'))) &&
+    ok(/\|Trip budget\|Remarks$/.test(head0) && tile0==='0 of 6Waiting containers budgeted' && await s.$eval('#spBudTile', e=>e.classList.contains('alert')) && (await s.$$('#spList .sp-bud')).length===6 && (await s.$$eval('#spList .sp-bud', a=>a.every(x=>x.textContent==='NO BUDGET'))) &&
        (await s.$$eval('#spList [data-bud]', a=>a.length===6 && a.every(x=>x.textContent==='Set budget'))) && /^A container is assigned on Dispatch only once it is tagged BUDGETED\. Set the trip budget of each one, or tick several and give them the same budget\.$/.test(await st('#spBudLead')) &&
        await s.isDisabled('#spBudMany') && (await st('#spBudMany'))==='Set budget for the ticked',
        'Shipments has a column "Trip budget": at first every waiting container is tagged NO BUDGET with a button "Set budget", and a tile counts "0 of 6" budgeted: ' + head0);

@@ -142,3 +142,5 @@ if (!window.__step109) { INCOMING_BROKER = ""; }
 if (!window.__step103) { PREADV_MAIL = false; }
 //   __step120    update step 120 (December 28): the empty returns are off Booking (BOOKING_EMPTIES) and do not lock the booker (PREADV_LCT_LOCK).
 if (!window.__step120) { BOOKING_EMPTIES = true; PREADV_LCT_LOCK = true; }
+//   __step121    update step 121 (December 28): the empty on the driver's trailer below a planned import (PLAN_MOUNTED).
+if (!window.__step121) { PLAN_MOUNTED = false; }

@@ -1000,6 +1000,8 @@
     .pa-tbl select { min-width:170px; max-width:240px; padding:6px 8px; font:inherit; font-size:13px; }
     .pa-tbl .pa-trip { margin-top:3px; max-width:260px; white-space:normal; } .pa-pick [data-pa="book"] { align-self:flex-start; }
     #plWrap.solo { grid-template-columns:minmax(0,1fr); }
+    .pa-tbl, .pa-seg { min-width:0; } .pa-seg > .seg { flex:0 1 auto; min-width:0; max-width:100%; flex-wrap:wrap !important; } .pa-seg { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0 10px; } .pa-mt { margin-top:6px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:#f8fafc; font-size:13px; } .pa-mt.none { padding:0; border:0; background:none; }
+    .pa-ml { display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap; } .pa-ml span { flex:none; } .pa-ml select { flex:1; min-width:140px; max-width:min(360px, 60vw); }
     .pa-hint { font-size:12px; color:var(--sub); }
     .pa-pick { display:flex; flex-direction:column; gap:6px; }
     .pa-go { display:flex; gap:6px; align-items:center; }
@@ -2647,7 +2649,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 120;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 121;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4198,7 +4200,7 @@ function planSaid(r, pl, driver) {
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): tabs above the plan
 // update 96 (MANU: "add subtab for assign driver, show trips with booking date and time then the trips with driver assigned show on different tab"):
 // Assign driver comes first and the screen opens on it; the plan per driver is the tab Driver assigned
-var PLT = { tab: "", pick: {}, port: {}, dest: {}, destTx: {} };
+var PLT = { tab: "", pick: {}, port: {}, dest: {}, destTx: {}, ret: {}, mf: "ALL" };
 function plTabs(p) {
   var h = p && p.hist, a = !!(p && p.assign), el = $("plTabs");
   if (p && p.move) { el.hidden = true; PLT.tab = "assign"; return; }      // update 113: the trips with a driver are on Dispatch
@@ -4218,10 +4220,51 @@ function plAssignList() {
     return (a.bookingMs || 9e15) - (b.bookingMs || 9e15) || (a.containerNo < b.containerNo ? -1 : 1); });
 }
 // The drivers for a container: those whose tractor does its kind of trip first, then the others
+/* Update 121 (MANU's picture "Step 1: Assign Driver"): the empty container on the trailer of the driver, below the planned import.
+   Available = pre-advised: back to a port or a CY. No Preadvise: to TCSI, then an outgoing empty of TCSI may be picked. */
+function plMount(name) { return (B.data.drivers.filter(function(v) { return v.name === name; })[0] || {}).mount || null; }
+function plMountPort(m) { return (B.data.options.ports || []).concat(B.data.options.incomingPorts || []).indexOf(m.to) > -1; }
+function plMountFits(m, f) { return f === "ALL" ? true : !m || m.fixed ? false : f === "NO" ? !m.ok : m.ok && (f === "OK" || (f === "PORT") === plMountPort(m)); }
+function plMountSeg() {
+  var all = B.data.drivers.filter(function(v) { return v.mount && !v.mount.fixed; }), n = function(f) { return all.filter(function(v) { return plMountFits(v.mount, f); }).length; };
+  if (!all.length) { PLT.mf = "ALL"; return ""; }
+  var b = function(f, t, tip) { return '<button type="button" data-mf="' + f + '" title="' + esc(tip) + '" aria-pressed="' + (PLT.mf === f) + '"' + (PLT.mf === f ? ' class="on"' : '') + '>' + t + (f === "ALL" ? '' : ' <span class="muted">' + n(f) + '</span>') + '</button>'; };
+  return '<div class="pa-seg"><span class="muted">Drivers with an empty:</span><div class="seg" role="group" aria-label="Drivers by the empty on their trailer">' + b("ALL", "All drivers", "Every driver") + b("OK", "Available", "The empty on the trailer is pre-advised") +
+    b("PORT", "· Port", "Pre-advised to a port") + b("CY", "· CY", "Pre-advised to a container yard") + b("NO", "No Preadvise", "The empty on the trailer has no pre-advise yet") + '</div></div>';
+}
+function plOuts() { return dpShipList().filter(function(q) { return q.kind === "EMPTY" && !q.late && q.tripType && q.drop; }); }
+function plMountBox(x, driver, p) {
+  var m = p.mounted && x.kind !== "EMPTY" && driver ? plMount(driver) : null, o = B.data.options;
+  if (!p.mounted || !driver || x.kind === "EMPTY") return "";
+  if (!m) return '<div class="pa-mt none"><span class="muted">No empty container on the trailer of ' + esc(driver) + '.</span></div>';
+  var r = PLT.ret[x.id] || {}, opt = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, uniq = function(l) { return l.filter(function(v, i) { return v && l.indexOf(v) === i; }); };
+  var head = '<div class="pa-mh"><span class="muted">On the trailer:</span> <b>' + esc(m.no) + '</b> <span class="muted">' + esc([m.size ? m.size + "'" : "", m.line].filter(Boolean).join(" · ")) + '</span> ' +
+    (m.fixed ? '<span class="pill info">ON THE WAY</span>' : m.ok ? '<span class="pill ok">AVAILABLE</span>' : '<span class="pill warn">NO PREADVISE</span>') + (m.soon ? ' <span class="muted">still loaded, empty after the delivery</span>' : '') + '</div>';
+  if (m.fixed) return '<div class="pa-mt">' + head + '<div>The driver returns it to <b>' + esc(dpShort(m.fixed)) + '</b>, then takes this import.</div></div>';
+  if (!m.sent) return '<div class="pa-mt">' + head + '<div class="muted">Its delivery was not sent from the board. Tell the driver where to return it.</div></div>';
+  var to = r.to !== undefined ? r.to : m.planned || (m.ok ? m.to : o.tala || "TALA"), tala = /\b(TALA|TCSI)\b/i.test(to), ports = uniq((o.incomingPorts || o.ports || []).concat(m.ok && plMountPort(m) ? [m.to] : [])), cys = uniq((m.ok && m.to && !plMountPort(m) ? [m.to] : []).concat(o.returnDepots || [])).filter(function(v) { return !/\b(TALA|TCSI)\b/i.test(v) && ports.indexOf(v) < 0; });
+  var has = function(l) { return l.indexOf(to) > -1; }, talaName = tala ? to : o.tala || "TALA";
+  var sel = '<select data-pa="ret" aria-label="Where ' + esc(m.no) + ' is returned">' + opt("", "Decide later", !to) +
+    (m.ok ? '<optgroup label="Port">' + ports.map(function(v) { return opt(v, dpShort(v), v === to); }).join("") + '</optgroup>' + (cys.length ? '<optgroup label="CY">' + cys.map(function(v) { return opt(v, dpShort(v), v === to); }).join("") + '</optgroup>' : '') : '') +
+    opt(talaName, "TCSI", tala) + (to && !tala && (!m.ok || (!has(ports) && !has(cys))) ? opt(to, dpShort(to), true) : '') + '</select>';
+  var body = '<div class="pa-ml"><span>Return to</span>' + sel + '</div>' + (m.ok ? '<div class="muted">' + esc([m.to ? "Pre-advised to " + dpShort(m.to) : "Pre-advised", m.lct ? "LCT " + m.lct : "", m.book ? "return booking " + m.book : "no return booking yet"].filter(Boolean).join(" · ")) + '</div>' : '');
+  if (tala) {
+    var l = plOuts(), a = l.filter(function(q) { return q.booking; }), b = l.filter(function(q) { return !q.booking; }), line = function(q) { return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", q.line, "to " + dpShort(q.drop), q.booking ? "booked " + q.booking : q.lct ? "LCT " + q.lct : ""].filter(Boolean).join(" · "), r.out === q.id); };
+    body += l.length ? '<div class="pa-ml"><span>Outgoing empty at TCSI</span><select data-pa="out" aria-label="Outgoing empty picked up at TCSI">' + opt("", "None, only the import", !r.out) + (a.length ? '<optgroup label="With a return booking">' + a.map(line).join("") + '</optgroup>' : '') +
+      (b.length ? '<optgroup label="No return booking yet">' + b.map(line).join("") + '</optgroup>' : '') + '</select></div>' : '<div class="muted">No outgoing empty is available at TCSI now.</div>';
+  }
+  return '<div class="pa-mt">' + head + body + '</div>';
+}
+// What the form of a row says about the empty: null = nothing to set
+function plMountPick(tr, driver) {
+  var m = plMount(driver), a = tr.querySelector('select[data-pa="ret"]'), b = tr.querySelector('select[data-pa="out"]');
+  return m && a && a.value ? { empty: { no: m.no, to: a.value }, outId: b ? b.value : "" } : null;
+}
 function plAssignDrivers(x, keep, work) {
   var d = B.data, works = d.options.work || {}, kind = work || "", inLine = {};
   if (d.plan) d.plan.drivers.forEach(function(g) { inLine[String(g.driver).toUpperCase()] = g.items.length + g.cont.length; });
-  var opt = function(v) { var q = inLine[String(v.name).toUpperCase()] || 0; return '<option value="' + esc(v.name) + '"' + (v.name === keep ? ' selected' : '') + '>' + esc(v.name) + (v.plate ? ' · ' + esc(v.plate) : ' · no tractor') + (q ? ' · ' + q + ' planned' : '') + '</option>'; };
+  var opt = function(v) { var q = inLine[String(v.name).toUpperCase()] || 0; return '<option value="' + esc(v.name) + '"' + (v.name === keep ? ' selected' : '') + '>' + esc(v.name) + (v.plate ? ' · ' + esc(v.plate) : ' · no tractor') + (q ? ' · ' + q + ' planned' : '') + (d.plan && d.plan.mounted && v.mount && !v.mount.fixed ? (v.mount.ok ? ' · Available' + (v.mount.to ? ', ' + esc(dpShort(v.mount.to)) : '') : ' · No Preadvise') : '') + '</option>'; };
+  if (d.plan && d.plan.mounted && PLT.mf !== "ALL") d = Object.assign({}, d, { drivers: d.drivers.filter(function(v) { return v.name === keep || plMountFits(v.mount || null, PLT.mf); }) });
   var mine = d.drivers.filter(function(v) { return kind && dpTruckWork(v) === kind; }), rest = d.drivers.filter(function(v) { return mine.indexOf(v) < 0; });
   return '<option value="">Choose a driver…</option>' + (mine.length && works[kind] ? '<optgroup label="With a ' + esc(works[kind].label) + ' tractor">' + mine.map(opt).join("") + '</optgroup>' + (rest.length ? '<optgroup label="Other drivers">' + rest.map(opt).join("") + '</optgroup>' : '')
     : d.drivers.map(opt).join(""));
@@ -4293,7 +4336,7 @@ function plAssign(p) {
   var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
   $("plRule").textContent = "The earliest booking first. " + "Pick the driver and press Assign" + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") + (list.some(function(x) { return x.destPick; }) ? " Port to TCSI or Port to warehouse is picked on Booking, in the column Trip." : "") +
     (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
-  $("planList").innerHTML = list.length ? '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Client</th><th>Driver</th></tr>' + list.map(function(x) {
+  $("planList").innerHTML = list.length ? (ok && p.mounted ? plMountSeg() : '') + '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Client</th><th>Driver</th></tr>' + list.map(function(x) {
     var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "", open = plDestOpen(d);
     var trip = x.destPick ? (open ? '' : esc(dpShort(x.pickup || "Port")) + ' → ' + esc(d.to)) : esc(dpShort(x.pickup || (needPort ? "Port" : ""))) + (x.drop ? ' → ' + esc(dpShort(x.drop)) : '');
     var tag = d.tripType ? kindTag({ work: d.work, workLabel: (B.data.options.work[d.work] || {}).label }) : '';
@@ -4303,7 +4346,7 @@ function plAssign(p) {
       '<td>' + (!ok ? '<span class="muted">—</span>' : why ? '<span class="muted">' + esc(why) + '</span>' :
         open ? '<div class="pa-pick"><span class="muted">Port to TCSI or Port to warehouse is not picked yet.</span>' + (!$("navShip").hidden ? '<button type="button" class="btn sm plain" data-pa="book">Pick it on Booking</button>' : '') + '</div>' :
         '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
-        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
+        '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + plMountBox(x, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
   }).join("") + '</table></div>'
     : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking" + (form ? ", or plan the trip with the form." : ".") : "No container waits for a tractor now.") + '</div>';
 }
@@ -4319,6 +4362,7 @@ function plHint(x, d, driver, p) {
   var up = String(driver).toUpperCase(), g = p.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], last = g && g.items.length ? g.items[g.items.length - 1] : null;
   var o = (B.data.drivers.filter(function(v) { return v.name === driver; })[0] || {}).openReturn, back = null;
   if (/^PORT_/.test(d.tripType)) back = last ? (last.back && !last.pick ? last : null) : (!g || !g.cont.length) && o && o.state !== "WAITING" ? { drop: o.dest } : null;
+  var ou = p.mounted && x.kind !== "EMPTY" && /^PORT_/.test(d.tripType) && (PLT.ret[x.id] || {}).out ? dpShipOf(PLT.ret[x.id].out) : null; if (ou) back = ou;      // update 121: the outgoing empty of TCSI goes with it
   return '<div class="pa-hint">' + (back ? '<span class="pill info">DOUBLE TRANSACTION</span> after the return' + (back.containerNo ? ' of ' + esc(back.containerNo) : '') + (back.drop ? ' to ' + esc(back.drop) : '') : '<span class="pill off">SINGLE TRANSACTION</span>') + '</div>';
 }
 // Assign: the trip of a container of the list, to the destination picked in its row
@@ -4334,9 +4378,10 @@ async function plAssignGo(b) {
     notes: "", elsewhere: d.tripType === "PORT_WH" && !!x.dlv && d.v !== x.dlv.id };      // elsewhere: not the warehouse the client chose, so the driver is not shown that one
   b.disabled = true;
   try {
-    var r = await call("boardCreateDispatch", B.token, p), pl = r.plan && r.plan.on ? r.plan : null;
-    delete PLT.pick[id]; delete PLT.port[id]; delete PLT.dest[id]; delete PLT.destTx[id];
-    toast(r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : "")), !!r.warning);
+    var mt = B.data.plan && B.data.plan.mounted ? plMountPick(tr, drv) : null;      // update 121
+    var r = await (mt ? call("boardPlanAssign", B.token, { trip: p, empty: mt.empty, outId: mt.outId }) : call("boardCreateDispatch", B.token, p)), pl = r.plan && r.plan.on ? r.plan : null;
+    delete PLT.pick[id]; delete PLT.ret[id]; delete PLT.port[id]; delete PLT.dest[id]; delete PLT.destTx[id];
+    toast((r.emptySaid ? "The empty " + r.emptySaid + ". " : "") + (r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : ""))), !!r.warning);
     await load(false); if (!typing("dpFormCard")) dpShipOptions();
     if (SP.data) loadShip(true);
   } catch (e) { fail(e); b.disabled = false; if (/available shipments|Refresh the board/.test(e.message)) load(false); }
@@ -4431,6 +4476,7 @@ async function planAct(b) {
   } catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
 }
 $("planList").onclick = $("dqList").onclick = function(e) {
+  var f = e.target.closest ? e.target.closest("button[data-mf]") : null; if (f) { PLT.mf = f.getAttribute("data-mf"); renderPlan(); return; }      // update 121
   var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
   if (a) { plAssignGo(a); return; }
   a = e.target.closest ? e.target.closest('button[data-pa="book"]') : null;      // update 115: to the row of this container on Booking, where its trip is picked
@@ -4441,9 +4487,13 @@ $("planList").addEventListener("change", function(e) {
   var s = e.target, tr = s.closest ? s.closest("tr[data-ship]") : null; if (!tr) return;
   var id = tr.getAttribute("data-ship"), k = s.getAttribute("data-pa");
   if (k === "driver") {
-    PLT.pick[id] = s.value; renderPlan();
+    PLT.pick[id] = s.value; delete PLT.ret[id]; renderPlan();
     var ds = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="driver"]'); if (ds) ds.focus();
   } else if (k === "port") PLT.port[id] = s.value;
+  else if (k === "ret" || k === "out") {      // update 121
+    PLT.ret[id] = k === "ret" ? { to: s.value, out: "" } : Object.assign({}, PLT.ret[id], { out: s.value }); renderPlan();
+    var rs = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="' + k + '"]'); if (rs) rs.focus();
+  }
 });
 // Update 115: the column Trip of Booking; update 117: the address stands in the line under it
 function spRowId(s) { var tr = s.closest("tr[data-id], tr[data-of]"); return tr ? tr.getAttribute("data-id") || tr.getAttribute("data-of") : ""; }
