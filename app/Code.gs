@@ -263,7 +263,8 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 var APP_CHANGES = [
   { v: 118, date: "Dec 28, 2026",
     o: ["Booking: the button Pre-advised is gone from the Available list. A container that was marked before still shows PRE-ADVISED.",
-        "Booking: the size filters show a dash before the count: 20' - 4."],
+        "Booking: the size filters show a dash before the count: 20' - 4.",
+        "Booking: the card Coming from brokers is now called Incoming."],
     d: [] },
   { v: 117, date: "Dec 27, 2026",
     o: ["Booking: in the column Trip the port and the choice stand on one line (ATI → TCSI or Warehouse), and the warehouse address is as wide as Container and Trip together, so it can be read."],

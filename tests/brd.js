@@ -6310,7 +6310,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: the containers still with the brokers, and the one whose gate pass is released
     await s.evaluate(()=>go('ship')); await s.waitForSelector('#spBrkCard:not([hidden]) #spBrkList table');
     let bkT = await s.$$eval('#spBrkList tr', rs=>rs.slice(1).map(r=>r.innerText.replace(/\s+/g,' ').trim()));
-    ok((await st('#spBrkCount'))==='· 3' && bkT.length===3, 'Shipments: the card "Coming from brokers" lists the 3 containers still with broker K: ' + bkT.join(' / '));
+    ok((await st('#spBrkCard h3'))==='Incoming · 3' && bkT.length===3, 'Booking: the card "Incoming"'+' lists the 3 containers still with broker K: ' + bkT.join(' / '));
     ok(bkT.some(x=>x.indexOf(A[0])===0 && /KBL7500001/.test(x) && /Broker K → KILO HARDWARE/i.test(x) && /\bATI\b/.test(x) && /Duties paid/.test(x) && /step 3 of 5/.test(x)) &&
        bkT.some(x=>x.indexOf(G[1])===0 && /KAPPA FOODS/.test(x) && /Released by customs/.test(x) && /step 4 of 5/.test(x)) && !bkT.some(x=>x.indexOf(G[0])===0),
        'each with its BL no., broker and client, consignee, port, ETA and status (step of 5); the one with its gate pass is not there');
