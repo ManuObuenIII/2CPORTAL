@@ -961,7 +961,13 @@
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
     /* update 99: 2C Rider and the Rider screen */
-    .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
+    .cy-room { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:6px 0 10px; } .cy-room input { width:86px; margin:0 0 0 6px; display:inline-block; } .cy-room label { margin:0; } .cy-adv { padding:0 0 10px; line-height:2; } .cy-free summary { cursor:pointer; font-weight:700; padding:10px 0; }
+  .sp-noadr { color:#b45309; font-size:12.5px; }
+  .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
+  .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
+  .st-v > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .st-k { color:var(--sub); font-size:12.5px; } .fp-skip { border:0; background:none; font:inherit; color:var(--brand2); text-decoration:underline; cursor:pointer; padding:0; display:block; }
+  .fl-bk { margin-top:6px; font-size:12.5px; line-height:1.35; min-width:150px; max-width:230px; } .fl-bk b { color:#1d4ed8; } .fl-bk.warn b { color:#b45309; } .fl-bk.ok b { color:#047857; }
+  .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
     .fp select { width:100%; min-width:0; padding:6px 8px; font-size:13px; } .fp-t { font-size:12.5px; padding:5px 0 3px; } .fp-x { border:0; background:none; color:#b91c1c; cursor:pointer; font:inherit; font-weight:700; padding:2px 6px; } .fc .fp, #flCards .fp { min-width:0; max-width:none; }
     #nav button.in-fleet { display:none !important; } #flTabs { margin:0 0 12px; }
     .rd-tabs { display:flex; gap:8px; margin:0 0 8px; flex-wrap:wrap; }
@@ -2031,7 +2037,7 @@
       </div>
       <div class="tiles" id="cyTiles"></div>
       <div class="card" id="cyPickCard" hidden><h3>Outgoing empty for each driver <span class="muted" id="cyPickN"></span></h3>
-        <p class="sub">Drivers the Planner sends to <span class="cy-yard">TCSI</span> with an empty to ground. Give each one a grounded empty that has a return booking. The Planner then assigns the import.</p>
+        <p class="sub" id="cyPickSub">Drivers the Planner sends to <span class="cy-yard">TCSI</span> with an empty to ground. Give each one a grounded empty that has a return booking. The Planner then assigns the import.</p>
         <div id="cyPick"></div></div>
       <div class="card cy-dash" id="cyDashCard" hidden>
         <div class="cy-dhead">CHECKER AND OPERATOR DASHBOARD</div>
@@ -2659,7 +2665,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 122;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 123;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3029,18 +3035,58 @@ $("flTabs").onclick = function(e) { if (e.target.closest("button")) go("live"); 
 $("flTrips").onclick = function() { go("dispatch"); };
 /* The planner on Fleet (MANU, December 28: "assign containers for return", "assign import delivery containers, pick-up at port", "both drop down under container
    column", "just 1 row"): under the container of a tractor, what is planned already, the lists Return and Import, and Assign once something is picked. */
+// update 123: what was decided for the empty of a delivered container, for the Status of the row
+function flBackNote(x) {
+  var P = B.data.plan, v = B.data.fleetWork && P && P.tcsi ? flPlanDriver(x) : null, m = v && v.mount; if (!v) return "";
+  var n = P.tcsi.outs, full = P.tcsi.cap && !P.tcsi.free, room = (full ? '<div class="fl-full">TCSI is full</div>' : '') + '<div class="muted">TCSI: ' + (n ? n + (n === 1 ? ' empty' : ' empties') + ' ready to go out' : 'no empty ready to go out') + ' · ' + (P.tcsi.cap ? P.tcsi.free + ' of ' + P.tcsi.cap + ' slots free' : 'slots not typed yet') + '</div>';
+  if (!m) return !x.active && x.driver && !flTrips(v).length ? '<div class="fl-bk"><b>No container.</b> ' + (n ? 'Waits for the CY checker' : 'No empty ready at TCSI') + '</div>' : '';
+  var to = m.fixed || m.planned, yard = /\b(TALA|TCSI)\b/i.test(to || "");
+  if (m.out) return '<div class="fl-bk"><b>Drop at TCSI approved.</b> Then takes out ' + esc(m.out.no) + ' to ' + esc(dpShort(m.out.to)) + '</div>';
+  if (yard && m.said === "WAIT") return '<div class="fl-bk warn"><b>To drop at TCSI, waiting for approval</b>' + room + '</div>';
+  if (yard) return '<div class="fl-bk"><b>Drop at TCSI approved.</b> Waits for the CY checker' + room + '</div>';
+  if (to) return '<div class="fl-bk ok"><b>Return directly to ' + esc(dpShort(to)) + '</b>' + (m.lct ? '<div class="muted">LCT ' + esc(m.lct) + '</div>' : '') + '</div>';
+  return '';
+}
+function flTrips(v) { var P = B.data.plan, up = v.name.toUpperCase(), g = P ? P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0] : null; return g ? g.cont.concat(g.items) : []; }
+// update 123 (MANU: "Pick up is where the container is picked up. The source. And then drop off is where it is delivered"): every container of the row
+function flLegs(x) {
+  var out = [], d = B.data, v = d.plan ? flPlanDriver(x) : null, m = v && d.plan.mounted ? v.mount || null : null, both = function(q) { return q.containerNo + (q.containerNo2 ? " + " + q.containerNo2 : ""); };
+  if (x.containerNo || x.from || x.to || x.drop) out.push({ no: x.containerNo + (x.trip && x.trip.containerNo2 ? " + " + x.trip.containerNo2 : ""), from: x.from || (x.trip ? x.trip.pickup : ""), to: x.to || x.drop });
+  var back = m ? (m.fixed && m.fixed !== "?" ? m.fixed : m.planned) : "";
+  if (back) out.push({ no: m.no + " empty", from: x.to || x.drop, to: back });
+  if (v) flTrips(v).forEach(function(q) { out.push({ no: both(q) || q.tripLabel, from: q.pickup, to: q.dropTo || q.drop }); if (q.pick) out.push({ no: both(q.pick), from: q.pick.pickup, to: q.pick.dropTo || q.pick.drop }); });
+  return out;
+}
+function flLegCell(l, k) { return l.map(function(q) { return '<div class="fl-leg">' + (l.length > 1 ? '<span class="fl-lk">' + esc(q.no) + '</span>' : '') + (q[k] ? esc(/\b(TALA|TCSI)\b/i.test(q[k]) ? "TCSI" : dpShort(q[k])) : '<span class="muted">—</span>') + '</div>'; }).join(""); }
+// update 123 (MANU: "make this on the way pick up to dropped vertically collapsible"): one column; a tap opens the times of the trip as a list
+var FLT = { all: false, row: {} };
+try { FLT.all = localStorage.getItem("2c_fleet_times") === "1"; } catch (e) {}
+function flTimesOpen(p) { return FLT.row[p] !== undefined ? FLT.row[p] : FLT.all; }
+function flTimes(x, edit, today) {
+  var l = x.steps ? STEP_COLS.filter(function(c) { return x.steps.list.some(function(q) { return q.s === c[0]; }); }) : [];
+  if (!l.length) return '<span class="muted">—</span>';
+  var open = flTimesOpen(x.plate), last = x.steps.list[x.steps.list.length - 1], lc = STEP_COLS.filter(function(c) { return c[0] === last.s; })[0] || l[l.length - 1];
+  return '<button type="button" class="st-fold" data-stop data-stp="' + esc(x.plate) + '" aria-expanded="' + open + '" title="' + (open ? 'Hide the times' : 'Show every time of this trip') + '">' + (open ? '▾ Hide' : '▸ ' + esc(lc[1]) + ' ' + stepCell(x, lc[0], false, today)) + '</button>' +
+    (open ? '<div class="st-v">' + l.map(function(c) { return '<div><span class="st-k">' + esc(c[1]) + '</span>' + stepCell(x, c[0], edit, today) + '</div>'; }).join("") + '</div>' : '');
+}
+document.addEventListener("click", function(e) {
+  var b = e.target.closest ? e.target.closest("#liveTable .st-fold") : null; if (!b) return;
+  if (b.id === "stAll") { FLT.all = !FLT.all; FLT.row = {}; try { localStorage.setItem("2c_fleet_times", FLT.all ? "1" : "0"); } catch (er) {} }
+  else { var p = b.getAttribute("data-stp"); FLT.row[p] = !flTimesOpen(p); }
+  renderLive();
+});
 var FLP = {};      // plate → { ret, imp } picked and not sent yet
 function flPlanOn() { return !!(B.data && B.data.fleetWork && B.data.planner && B.data.plan && B.data.plan.assign) && can("dispatch") && mayDo("boardCreateDispatch"); }      // may change; the others see the containers and their status
 function flPlanDriver(x) { var l = B.data.drivers.filter(function(v) { return v.plate && v.plate === x.plate; }); return l.filter(function(v) { return v.name === x.driver; })[0] || l[0] || null; }
 function flTaken(k, plate) { var o = {}; for (var p in FLP) if (p !== plate && FLP[p][k]) o[FLP[p][k]] = 1; return o; }
-function flPlan(x) {
+function flPlan(x, inTable) {
   if (!B.data.fleetWork || !B.data.plan) return "";
   var v = flPlanDriver(x), may = flPlanOn(); if (!v) return "";
   var P = B.data.plan, up = v.name.toUpperCase(), g = P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], m = P.mounted ? v.mount || null : null, f = FLP[x.plate] || {}, o = B.data.options;
   var opt = function(val, t, on, off) { return '<option value="' + esc(val) + '"' + (on ? ' selected' : '') + (off ? ' disabled' : '') + '>' + esc(t) + '</option>'; }, tcsi = function(t) { return /\b(TALA|TCSI)\b/i.test(t || ""); };
   var trips = []; if (g) g.cont.concat(g.items).forEach(function(q) { trips.push(q); if (q.pick) trips.push(Object.assign({ shown: q.shown }, q.pick)); });
   var pill = function(c, t) { return '<span class="pill ' + c + '">' + t + '</span>'; };
-  var line = function(q) { return '<div class="fp-t"><b>' + esc(q.containerNo || q.tripLabel) + '</b> <span class="muted">' + esc(dpShort(q.pickup)) + ' → ' + esc(dpShort(q.drop)) + '</span> ' + pill(q.shown ? "warn" : "off", q.shown ? "NOT YET STARTED" : "PLANNED") + (!may ? '' : ' <button type="button" class="fp-x" data-fp="cancel" data-id="' + esc(q.id) + '" title="Cancel this trip" aria-label="Cancel the trip of ' + esc(q.containerNo) + '">✕</button>') + '</div>'; };
+  var lean = !!B.data.fleetLean, line = function(q) { return '<div class="fp-t"><b>' + esc(q.containerNo || q.tripLabel) + '</b> ' + (lean && inTable ? '' : '<span class="muted">' + esc(dpShort(q.pickup)) + ' → ' + esc(dpShort(q.dropTo || q.drop)) + '</span> ') + pill(q.shown ? "warn" : "off", q.shown ? "NOT YET STARTED" : "PLANNED") + (!may ? '' : ' <button type="button" class="fp-x" data-fp="cancel" data-id="' + esc(q.id) + '" title="Cancel this trip" aria-label="Cancel the trip of ' + esc(q.containerNo) + '">✕</button>') + '</div>'; };
   var back = trips.filter(function(q) { return q.back; }), imp = trips.filter(function(q) { return !q.back; });
   // Return
   var ret = back.map(line).join(""), rl = "";
@@ -3053,10 +3099,14 @@ function flPlan(x) {
     if (m.planned) add(cys, m.planned);
     var one = function(t) { return opt("m:" + t, m.no + " → " + dpShort(t) + (m.ok && same(t, m.to) ? " (pre-advised)" : ""), same(cur, "m:" + t)); }, tv = tcsi(m.planned) ? m.planned : o.tala || "TALA";
     rl = opt("", m.planned ? "Take the return back" : "Return " + m.no + " to…", !cur) + (ports.length ? '<optgroup label="Port">' + ports.map(one).join("") + '</optgroup>' : '') + (cys.length ? '<optgroup label="CY">' + cys.map(one).join("") + '</optgroup>' : '') +
-      '<optgroup label="' + (m.ok ? 'Yard' : 'No Preadvise') + '">' + opt("m:" + tv, m.no + " → TCSI" + (P.cyPick && !m.ok ? " (approve grounding)" : ""), same(cur, "m:" + tv)) + '</optgroup>';
-    ret += '<div class="fp-t"><b>' + esc(m.no) + '</b>' + (m.planned ? ' <span class="muted">to ' + esc(tcsi(m.planned) ? "TCSI" : dpShort(m.planned)) + '</span>' : '') + ' ' + (P.cyPick && tcsi(m.planned) ? pill("info", "WAITS FOR CY CONTROLLER") : m.planned ? pill("info", "TO RETURN") : m.ok ? pill("ok", "AVAILABLE") : pill("warn", "NO PREADVISE")) + (m.soon ? ' <span class="muted">still loaded</span>' : '') + '</div>';
+      '<optgroup label="' + (m.ok ? 'Yard' : 'No Preadvise') + '">' + opt("m:" + tv, m.no + " → TCSI" + (P.cyPick && !m.ok && !P.tcsi ? " (approve grounding)" : ""), same(cur, "m:" + tv)) + '</optgroup>';
+    ret += '<div class="fp-t"><b>' + esc(m.no) + '</b>' + (m.planned ? ' <span class="muted">to ' + esc(tcsi(m.planned) ? "TCSI" : dpShort(m.planned)) + '</span>' : '') + ' ' + (P.cyPick && tcsi(m.planned) ? (m.said === "WAIT" ? pill("warn", "WAITS FOR APPROVAL") + (may ? ' <button type="button" class="btn sm" data-fp="approve">Approve drop at TCSI</button>' : '') : pill("info", P.tcsi ? "WAITS FOR CY CHECKER" : "WAITS FOR CY CONTROLLER")) : m.planned ? pill("info", "TO RETURN") : m.ok ? pill("ok", "AVAILABLE") : pill("warn", "NO PREADVISE")) + (m.soon ? ' <span class="muted">still loaded</span>' : '') + '</div>';
   }
-  if (!m) {
+  if (m && m.fixed && m.said === "WAIT" && tcsi(m.fixed) && may) ret = ret.replace('</div>', ' ' + pill("warn", "WAITS FOR APPROVAL") + ' <button type="button" class="btn sm" data-fp="approve">Approve drop at TCSI</button></div>');
+  // update 123 (card "The CY checker picks it"): the import once an empty is mounted. With nothing to take out of TCSI, the import can go at once
+  var given = back.length || (m && (m.out || (m.planned && !tcsi(m.planned)) || (m.fixed && !tcsi(m.fixed)) || m.ok)), wait = !!P.tcsi && P.tcsi.outs > 0 && !given && !f.skip;
+  if (!m && P.tcsi) { if (!back.length) ret = '<div class="fp-t">' + pill(P.tcsi.outs ? "info" : "off", P.tcsi.outs ? "WAITS FOR CY CHECKER" : "NO EMPTY READY AT TCSI") + '</div>'; }
+  else if (!m) {
     var tk = flTaken("ret", x.plate), es = plAssignList().filter(function(q) { return q.kind === "EMPTY" && q.tripType && q.drop && !q.late && !tk["s:" + q.id]; });
     rl = opt("", es.length ? (back.length ? "Add another return…" : "Container to return…") : "No booked empty at TCSI", !f.ret) + es.map(function(q) { return opt("s:" + q.id, [q.containerNo, q.size ? q.size + "'" : "", "to " + dpShort(q.drop), q.booking].filter(Boolean).join(" · "), f.ret === "s:" + q.id); }).join("");
   }
@@ -3064,27 +3114,29 @@ function flPlan(x) {
   var ti = flTaken("imp", x.plate), is = plAssignList().filter(function(q) { return q.kind !== "EMPTY" && !ti[q.id]; });
   var il = opt("", is.length ? (imp.length ? "Add another import…" : "Import to pick up at port…") : "No booked import", !f.imp) + is.map(function(q) {
     var d = plDest(q), why = !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : "";
-    return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", why || dpShort(q.pickup) + " → " + (tcsi(d.to) ? "TCSI" : dpShort(q.client || d.to)), q.booking].filter(Boolean).join(" · "), f.imp === q.id, !!why); }).join("");
+    return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", why || dpShort(q.pickup) + " → " + (tcsi(d.to) ? "TCSI" : lean ? (d.v && d.v !== "ELSE" ? whShort(q, { id: d.v, to: d.to }) : d.to) : dpShort(q.client || d.to)), q.booking].filter(Boolean).join(" · "), f.imp === q.id, !!why); }).join("");
   if (!may && !ret && !imp.length) return "";
   var sel = function(k, h, lbl) { return may && h ? '<select data-fps="' + k + '" aria-label="' + lbl + ' for ' + esc(v.name) + '">' + h + '</select>' : ''; };
-  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("imp", il, "Import container") + '</div></div>' +
-    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> <button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
+  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + (wait && may ? (imp.length ? '' : '<div class="fp-t muted">After the CY checker gives the empty <button type="button" class="fp-skip" data-fp="skip">Import with no empty</button></div>') : sel("imp", il, "Import container")) + '</div></div>' +
+    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> ' : '') + (may && (f.ret !== undefined || f.imp || f.skip) ? '<button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
 }
 function flPlanChange(e) {
   var s = e.target.closest ? e.target.closest("select[data-fps]") : null; if (!s) return;
   var p = s.closest(".fp").getAttribute("data-plate"), k = s.getAttribute("data-fps"), f = FLP[p] = FLP[p] || {}, v = flPlanDriver({ plate: p }), was = v && v.mount && v.mount.planned ? "m:" + v.mount.planned : "";
   if (k === "ret" ? s.value.toUpperCase() === was.toUpperCase() : !s.value) delete f[k]; else f[k] = s.value;
-  if (f.ret === undefined && !f.imp) delete FLP[p];
+  if (f.ret === undefined && !f.imp && !f.skip) delete FLP[p];
   s.blur(); renderLive();
 }
 async function flPlanClick(e) {
   var b = e.target.closest ? e.target.closest("button[data-fp]") : null; if (!b || b.disabled) return;
   var box = b.closest(".fp"), plate = box.getAttribute("data-plate"), drv = box.getAttribute("data-drv"), no = box.getAttribute("data-no"), what = b.getAttribute("data-fp"), f = FLP[plate] || {};
   if (what === "clear") { delete FLP[plate]; renderLive(); return; }
+  if (what === "skip") { (FLP[plate] = FLP[plate] || {}).skip = true; renderLive(); return; }
   if (what === "cancel" && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Cancel the trip?"; return; }
   b.disabled = true;
   try {
     if (what === "cancel") { var c = await call("boardCancelDispatch", B.token, b.getAttribute("data-id")); toast(c.message || "Cancelled."); }
+    else if (what === "approve") toast((await call("boardPlanGround", B.token, { approve: true, driver: drv, plate: plate, no: no })).message);
     else {
       var said = [], send = async function(id) {
         var x = dpShipOf(id); if (!x) throw new Error("This container is no longer available. Refresh the board and choose another one.");
@@ -3334,7 +3386,7 @@ function elapsed(ms, now) {
 function fleetWords(q) { return String(q || "").toUpperCase().replace(/[^A-Z0-9Ñ ]+/g, " ").split(/\s+/).filter(Boolean); }
 function fleetHit(x, words) {
   if (!words.length) return true;
-  var t = x.trip || {}, hay = [x.plate, String(x.plate || "").replace(/[^A-Za-z0-9]/g, ""), x.driver, x.status || "NO UPDATE YET", x.cargo, x.containerNo, x.drop, t.pickup, t.drop2, t.emptyReturnTo, t.tripLabel, t.workLabel, t.shippingLine,
+  var t = x.trip || {}, hay = [x.plate, String(x.plate || "").replace(/[^A-Za-z0-9]/g, ""), x.driver, x.status || "NO UPDATE YET", x.cargo, x.containerNo, x.drop, x.to, t.pickup, t.drop2, t.emptyReturnTo, t.tripLabel, t.workLabel, t.shippingLine,
     t.size ? t.size + "FT" : "", x.idle ? "NO UPDATE" : "", x.pending ? "NO TRIP REPORT" : "", ((B.data.options.work || {})[x.work] || {}).label].filter(Boolean).join(" ").toUpperCase().replace(/[^A-Z0-9Ñ ]+/g, " ");
   var squash = hay.replace(/\s+/g, "");
   return words.every(function(w) { return hay.indexOf(w) > -1 || squash.indexOf(w) > -1; });
@@ -3373,7 +3425,7 @@ function fcFace(x) {
 document.addEventListener("error", function(e) { var t = e.target; if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains("fc-face")) t.parentNode.removeChild(t); }, true);
 function fleetCard(x, now, phone) {
   var t = x.trip || {}, two = !!t.drop2, leg2 = two && Number(t.dropNo) === 2;
-  var dest = x.active ? (x.drop || t.drop) : "";
+  var dest = x.active ? (x.to || x.drop || t.drop) : "";
   return '<div class="fcard t-' + tone(x) + '" data-p="' + esc(x.plate) + '">' +
     '<div class="fc-head"><span class="fc-plate">🚛 ' + esc(x.plate) + '</span>' + workTag(x) + (t.size ? '<span class="fc-tag">' + esc(t.size) + "'</span>" : '') + '<span class="pill ' + esc(x.cargo) + '">' + esc(x.cargo) + '</span>' +
       '<span class="fc-time' + (x.idle ? ' stale' : '') + '" title="' + (x.idle ? 'No status update for ' + B.data.idleHours + ' hours or more' : 'Time in this status') + '">⏱ ' + elapsed(x.statusMs, now) + '</span></div>' +
@@ -3393,7 +3445,7 @@ function fleetCard(x, now, phone) {
         : x.driver && phone ? '<a class="btn sm ghost" data-sms="1" href="sms:' + esc(phone.replace(/[^0-9+]/g, "")) + '">✉️ SMS</a>' : '') +
       (phone ? '<a class="btn sm plain" href="tel:' + esc(phone.replace(/[^0-9+]/g, "")) + '">📞 Call</a>' : '') +
       (x.driver && canBudget() ? '<button class="btn sm plain" data-budget="' + esc(x.driver) + '">💸 Send budget</button>' : '') + '</div>' +
-    flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
+    flBackNote(x) + flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
 }
 // The columns of the times: [status, heading, only when a listed trip has it]
 var STEP_COLS = [["On The Way Pickup", "OTW pickup"], ["At Pickup", "At pickup"], ["Container Out", "Container out"], ["On The Way Drop", "OTW drop"], ["At Drop", "At drop"],
@@ -3458,20 +3510,21 @@ function renderLive() {
   // the list: a column for each status of a trip with the time of that update (FLEET_TIMES). The four of a delivery show when a listed tractor has one.
   var cols = !d.fleetTimes ? [] : STEP_COLS.filter(function(c) { return !c[2] || shown.some(function(x) { return x.steps && x.steps.list.some(function(q) { return q.s === c[0]; }); }); });
   var edit = !!d.timeEdit && (B.data.screens ? mayDo("boardSetStatusTime") : can("dispatch"));      // update 111: Edit on Fleet is enough
-  var budCol = shown.some(function(x) { return x.active && x.budget; });
+  var budCol = shown.some(function(x) { return x.active && x.budget; }), lean = !!d.fleetLean;
   if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th>Tractor</th><th>Driver</th><th>Status</th><th>Container</th>' + (d.fleetWork ? '<th>Pick-up</th><th>Drop-off</th>' : '<th>Going to</th>') + (budCol ? '<th class="num">Budget received</th>' : '') +
-    cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th></tr>' +
+    (lean ? (d.fleetTimes ? '<th class="st-h"><button type="button" class="st-fold" id="stAll" aria-expanded="' + FLT.all + '" title="Open or close the times of every trip">' + (FLT.all ? '▾' : '▸') + ' Times</button></th>' : '') :
+    cols.map(function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; }).join("") + '<th>Last update</th><th>GPS</th>') + '</tr>' +
     shown.map(function(x, i) {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
-      var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "";
+      var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegs(x) : null;
       return '<tr class="click' + (x.idle ? " idle" : "") + (x.steps && x.steps.done ? " st-done" : "") + '" data-p="' + esc(x.plate) + '"><td><b>' + esc(x.plate) + '</b> ' + workTag(x) + '</td><td>' + who(x.driver) + '</td>' +
-        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + '</td>' +
+        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flBackNote(x) + '</td>' +
         '<td class="fl-cont">' + esc(x.containerNo) + (x.trip && x.trip.containerNo2 ? ' + ' + esc(x.trip.containerNo2) : '') + (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container" data-stop>📷</a>' : '') +
-          (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x) + '</td>' + (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>' +
+          (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x, true) + '</td>' + (lean ? '<td class="fl-from">' + flLegCell(legs, "from") + '</td><td class="fl-to">' + flLegCell(legs, "to") + '</td>' : (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>') +
         (budCol ? '<td class="num fl-bud">' + (x.active && x.budget ? (Number(x.budget.received) > 0 ? peso(x.budget.received) : '<span class="muted">—</span>') +
           (Number(x.budget.open) > 0 ? '<div class="muted">' + peso(x.budget.open) + ' to confirm</div>' : '') : '<span class="muted">—</span>') + '</td>' : '') +
-        cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join("") +
-        '<td>' + ago(x.statusMs, now) + '</td><td>' + (x.lat == null ? '<span class="muted">—</span>' : ago(x.locMs, now)) + '</td></tr>';
+        (lean ? (d.fleetTimes ? '<td class="st-c st-one">' + flTimes(x, edit, d.today) + '</td>' : '') : cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join("") +
+        '<td>' + ago(x.statusMs, now) + '</td><td>' + (x.lat == null ? '<span class="muted">—</span>' : ago(x.locMs, now)) + '</td>') + '</tr>';
     }).join("") + '</table>' : none;
   Array.prototype.forEach.call($("liveTable").querySelectorAll("tr.click"), function(tr) {
     tr.onclick = function(e) { if (e.target && e.target.closest && e.target.closest("[data-stop],[data-who]")) return; showOnMap(tr.getAttribute("data-p")); };
@@ -4412,10 +4465,12 @@ function whShort(x, q) {
 // The warehouse, or an address that is typed: a line of its own under Container and Trip; "" = the trip has none
 function plDestAdr(x, d) {
   if (!d.v || d.v === "TALA") return "";
-  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x);
-  return (l.length ? '<select data-sd="wh" title="' + esc(d.to || "") + '" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + o("WH", "Choose the warehouse…", d.v === "WH") +
-      l.map(function(q) { return o(q.id, whShort(x, q) + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + o("ELSE", "Another address…", d.v === "ELSE") + '</select>' : '') +
-    (d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '');
+  var o = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, l = plDests(x), typed = B.data.addrTyped !== false, old = !typed && d.v === "ELSE" && d.to;
+  // update 123 (MANU: "remove option to add another address. Because the address should be pre-filled before the container is picked up"): only the addresses of the client; one typed before still shows
+  if (!typed && !l.length && !old) return '<span class="sp-noadr">No address of this client yet. Add it on Masterlist, Client Addresses.</span>';
+  return (l.length || old ? '<select data-sd="wh" title="' + esc(d.to || "") + '" aria-label="Warehouse of ' + esc(x.containerNo) + '">' + (old ? '' : o("WH", "Choose the warehouse…", d.v === "WH")) +
+      l.map(function(q) { return o(q.id, whShort(x, q) + (x.dlv && q.id === x.dlv.id ? " (chosen by the client)" : ""), d.v === q.id); }).join("") + (typed ? o("ELSE", "Another address…", d.v === "ELSE") : old ? o("ELSE", d.to, true) : '') + '</select>' : '') +
+    (typed && d.v === "ELSE" ? '<input type="text" data-sd="destTx" maxlength="160" placeholder="Warehouse and address" aria-label="Address where ' + esc(x.containerNo) + ' is delivered" value="' + esc(plDestTx(x)) + '">' : '');
 }
 function plDestTx(x) { return String(PLT.destTx[x.id] !== undefined ? PLT.destTx[x.id] : x.tripTo === "ELSE" ? x.deliverTo || "" : ""); }
 // Update 115: the choice is kept in the sheet, the same one for Booking and Planner. "Which warehouse?" and an address not typed yet are not kept.
@@ -4425,7 +4480,7 @@ async function plDestSave(id) {
   if (!x || !mayDo("boardShipDest")) return;
   var v = PLT.dest[id]; if (v === undefined) v = x.tripTo || "";
   var to = v === "ELSE" ? plDestTx(x).trim() : "";
-  if (v === "WH" || (v === "ELSE" && !to)) return;
+  if (v === "WH" || (v === "ELSE" && (!to || B.data.addrTyped === false))) return;
   if (PLQ[id]) { PLQ[id] = 2; return; }      // one save at a time per container: the last choice follows
   PLQ[id] = 1;
   try {
@@ -4440,7 +4495,7 @@ async function plDestSave(id) {
 // Port to warehouse picked: the warehouse the client chose, or the only one of the client; a client with none: the address is typed
 function plWhFirst(id) {
   var x = dpShipList().concat((SP.data && SP.data.available) || []).filter(function(q) { return q.id === id; })[0], l = x ? plDests(x) : [];
-  return x && x.dlv ? x.dlv.id : l.length === 1 ? l[0].id : l.length ? "WH" : "ELSE";
+  return x && x.dlv ? x.dlv.id : l.length === 1 ? l[0].id : l.length || B.data.addrTyped === false ? "WH" : "ELSE";
 }
 function plAssign(p) {
   var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
@@ -9571,7 +9626,7 @@ function renderShip() {
     return '<button type="button" data-s="' + o[0] + '" title="' + esc(o[2]) + '" aria-pressed="' + (SP.fee === o[0]) + '"' + (SP.fee === o[0] ? ' class="on"' : '') + '>' + o[1] + (o[0] === "ALL" ? '' : ' <span class="muted">' + n + '</span>') + '</button>';
   }).join("");
   Array.prototype.forEach.call($("spFeeSeg").querySelectorAll("button"), function(b) { b.onclick = function() { SP.fee = b.getAttribute("data-s"); renderShip(); }; });
-  if (d.empties === false) $("spLead").innerHTML = 'The loaded containers of the <b>Incoming sheet</b> that wait at the port, and the loaded ones of the yard report. Type their booking here; the driver is picked on <b>Planner</b>. The empty returns are on <b>Pre-adviser</b>.';
+  if (d.empties === false) $("spLead").innerHTML = 'The loaded containers of the <b>Incoming sheet</b> that wait at the port, and the loaded ones of the yard report. Type their booking here; the driver is picked on <b>' + (B.data && B.data.fleetWork ? 'Fleet' : 'Planner') + '</b>. The empty returns are on <b>Pre-adviser</b>.';
   // update 120 (MANU: "add filter for expired and 24 hrs from storage/demurrage expiration"), and the request to the broker
   var dueN = function(k) { return d.available.filter(function(x) { return shipFits(x, { due: k }); }).length; }, dueOn = d.available.some(function(x) { return x.rmk && (x.rmk.sLeft !== null || x.rmk.dLeft !== null); });
   if (!dueOn) SP.due = "ALL";
@@ -11035,29 +11090,45 @@ function ydTable(head, rows, empty) { return rows.length ? '<table><tr>' + head.
 function renderCyPick(d, hit) {
   var c = d.cyPick; $("cyPickCard").hidden = !c; if (!c) return;
   var may = d.canLift && mayDo("boardCyPick"), l = c.waits.filter(function(w) { return hit({ containerNo: w.no, line: w.line, plate: [w.plate, w.driver, w.out ? w.out.no : ""].join(" ") }); });
-  var where = { GROUNDED: "At TCSI, empty grounded", COMING: "On the way to TCSI", EMPTY: "Unloaded, to TCSI next", DELIVERING: "Still delivering" }, n = c.waits.filter(function(w) { return !w.out; }).length;
-  $("cyPickN").textContent = c.waits.length ? n + " to pick" : "";
-  $("cyPick").innerHTML = (c.problem ? '<div class="empty">' + esc(c.problem) + '</div>' : '') + (l.length ? l.map(function(w) {
-    var at = ' data-drv="' + esc(w.driver) + '" data-no="' + esc(w.no) + '"', sel = YD.pick[w.driver] || "";
-    return '<div class="pg-r"><div><b>' + esc(w.driver) + '</b> <span class="muted">' + esc(w.plate) + '</span><div>Grounds ' + esc(w.no) + ' <span class="muted">' + esc([w.size ? w.size + "'" : "", w.line].filter(Boolean).join(" · ")) + '</span></div><div class="muted">' + where[w.where] + ' · ' + esc(w.since) + '</div></div><div class="pg-s">' +
+  var pk = function(o) { return [o.no, o.size ? o.size + "'" : "", o.line, "to " + dpShort(o.to), o.adv ? "PRE-ADVISED" + (o.lct ? ", LCT " + o.lct : "") : "", o.book ? "booking " + o.book : "no booking yet"].filter(Boolean).join(" · "); };
+  var row = function(w) {
+    var at = ' data-drv="' + esc(w.driver) + '" data-no="' + esc(w.no) + '"', sel = YD.pick[w.driver] || "", one = c.outs.filter(function(o) { return o.id === sel; })[0];
+    var two = c.auto && one && one.size === "20" ? c.outs.filter(function(o) { return o.id !== sel && o.size === "20" && String(o.to).toUpperCase() === String(one.to).toUpperCase(); }) : [];
+    return '<div class="pg-r"><div><b>' + esc(w.driver) + '</b> <span class="muted">' + esc(w.plate) + '</span><div>' + (w.no ? 'Grounds ' + esc(w.no) + ' <span class="muted">' + esc([w.size ? w.size + "'" : "", w.line].filter(Boolean).join(" · ")) + '</span>' : 'No container on the trailer') + '</div><div class="muted">' + where[w.where] + (w.since ? ' · ' + esc(w.since) : '') + '</div></div><div class="pg-s">' +
       (w.out ? '<span class="pill ok">GIVEN</span> <span>' + plCyOut(w.out) + '</span> <span class="muted">' + (w.import ? 'import assigned' : 'waits for the import') + '</span>' + (may ? ' <button type="button" class="btn sm plain" data-cyp="undo" data-id="' + esc(w.out.id) + '"' + at + '>Take back</button>' : '') :
-        !may ? '<span class="pill warn">TO PICK</span>' : c.outs.length ? '<select data-cyps' + at + ' aria-label="Outgoing empty for ' + esc(w.driver) + '"><option value="">Choose the outgoing empty…</option>' + c.outs.map(function(o) {
-          return '<option value="' + esc(o.id) + '"' + (sel === o.id ? ' selected' : '') + '>' + esc([o.no, o.size ? o.size + "'" : "", o.line, "to " + dpShort(o.to), "booking " + o.book].filter(Boolean).join(" · ")) + '</option>'; }).join("") + '</select><button type="button" class="btn sm" data-cyp="go"' + at + '>Give to driver</button>' :
-          '<span class="muted">No outgoing empty with a return booking now.</span>') + '</div></div>';
-  }).join("") : '<div class="empty">' + (c.waits.length ? "No driver matches." : "No driver waits for an outgoing empty.") + '</div>') +
-    (c.noBook ? '<div class="muted">' + c.noBook + ' more empt' + (c.noBook === 1 ? 'y' : 'ies') + ' at TCSI cannot be picked: no return booking for today or later. The Pre-adviser types it.</div>' : '');
+        w.ok === false ? '<span class="pill warn">DROP NOT APPROVED YET</span> <span class="muted">The planner approves it on Fleet.</span>' :
+        !may ? '<span class="pill warn">TO PICK</span>' : c.outs.length ? '<select data-cyps' + at + ' aria-label="Outgoing empty for ' + esc(w.driver) + '"><option value="">Choose the outgoing empty…</option>' + c.outs.map(function(o) { return '<option value="' + esc(o.id) + '"' + (sel === o.id ? ' selected' : '') + '>' + esc(pk(o)) + '</option>'; }).join("") + '</select>' +
+          (c.auto && one && one.size === "20" ? two.length ? '<select data-cyps2 aria-label="Second 20-footer for ' + esc(w.driver) + '"><option value="">+ Add another 20-footer to ' + esc(dpShort(one.to)) + '…</option>' + two.map(function(o) { return '<option value="' + esc(o.id) + '">' + esc(pk(o)) + '</option>'; }).join("") + '</select>' : '<span class="muted">No other 20-footer returns to ' + esc(dpShort(one.to)) + '.</span>' : '') +
+          '<button type="button" class="btn sm" data-cyp="go"' + at + '>Give to driver</button>' :
+          '<span class="muted">' + (c.auto ? 'No outgoing empty with a pre-advise or a return booking now.' : 'No outgoing empty with a return booking now.') + '</span>') + '</div></div>';
+  };
+  var where = { FREE: "Free",  GROUNDED: "At TCSI, empty grounded", COMING: "On the way to TCSI", EMPTY: "Unloaded, to TCSI next", DELIVERING: "Still delivering" }, n = c.waits.filter(function(w) { return !w.out; }).length;
+  n = c.waits.filter(function(w) { return !w.out && w.ok !== false && w.where !== "FREE"; }).length; $("cyPickN").textContent = c.waits.length ? n + " to pick" : "";
+  if (c.auto) $("cyPickSub").textContent = "Drivers who ground an empty here, and trucks with no container. Give each one an empty that has a pre-advise or a return booking. The Planner then assigns the import.";
+  var hot = l.filter(function(w) { return w.where !== "FREE" || w.out; }), free = l.filter(function(w) { return w.where === "FREE" && !w.out; }), adv = c.auto ? c.outs.filter(function(o) { return o.adv; }) : [], fo = $("cyPick").querySelector("details.cy-free");
+  $("cyPick").innerHTML = (c.problem ? '<div class="empty">' + esc(c.problem) + '</div>' : '') +
+    (c.auto ? '<div class="cy-room"><span><b>' + adv.length + '</b> of ' + c.outs.length + ' outgoing empt' + (c.outs.length === 1 ? 'y has' : 'ies have') + ' a pre-advise</span><span>' + (c.room.cap ? '<b>' + c.room.free + '</b> of ' + c.room.cap + ' slots free' : c.room.used + ' containers in the yard') + '</span>' + (d.canLift && mayDo("boardTcsiSlots") ? '<label>Slots at TCSI <input id="cySlots" inputmode="numeric" value="' + esc(c.room.cap || "") + '" placeholder="Type it"></label><button type="button" class="btn sm plain" id="cySlotsSave">Save</button>' : '') + '</div>' +
+      (adv.length ? '<div class="cy-adv"><b>With a pre-advise:</b> ' + adv.map(function(o) { return '<span class="pill ok">' + esc(o.no) + '</span> <span class="muted">' + esc([o.size ? o.size + "'" : "", "to " + dpShort(o.to), o.lct ? "LCT " + o.lct : ""].filter(Boolean).join(" · ")) + '</span>'; }).join(" ") + '</div>' : '') : '') +
+    (hot.length ? hot.map(row).join("") : free.length ? '' : '<div class="empty">' + (c.waits.length ? "No driver matches." : "No driver waits for an outgoing empty.") + '</div>') +
+    (free.length ? '<details class="cy-free"' + (!hot.length || (fo && fo.open) ? ' open' : '') + '><summary>Trucks with no container (' + free.length + ')</summary>' + free.map(row).join("") + '</details>' : '') +
+    (c.noBook ? '<div class="muted">' + c.noBook + ' more empt' + (c.noBook === 1 ? 'y' : 'ies') + ' at TCSI cannot be picked: ' + (c.auto ? 'no pre-advise and no return booking' : 'no return booking for today or later') + '. The Pre-adviser types it.</div>' : '');
 }
 async function cyPickGo(b) {
-  var drv = b.getAttribute("data-drv"), undo = b.getAttribute("data-cyp") === "undo", s = undo ? null : b.parentNode.querySelector("select");
+  var drv = b.getAttribute("data-drv"), undo = b.getAttribute("data-cyp") === "undo", s = undo ? null : b.parentNode.querySelector("select"), s2 = undo ? null : b.parentNode.querySelector("select[data-cyps2]");
   if (b.disabled) return;
   if (!undo && !s.value) { toast("Choose the outgoing empty for " + drv + ".", true); s.focus(); return; }
   if (undo && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Press again to take it back"; return; }
   b.disabled = true;
-  try { var r = await call("boardCyPick", B.token, undo ? { undo: true, driver: drv, no: b.getAttribute("data-no"), id: b.getAttribute("data-id") } : { driver: drv, no: b.getAttribute("data-no"), outId: s.value }); delete YD.pick[drv]; toast(r.message); loadCyard(); }
+  try { var r = await call("boardCyPick", B.token, undo ? { undo: true, driver: drv, no: b.getAttribute("data-no"), id: b.getAttribute("data-id") } : { driver: drv, no: b.getAttribute("data-no"), outId: s.value, outId2: s2 ? s2.value : "" }); delete YD.pick[drv]; toast(r.message); loadCyard(); }
   catch (e) { fail(e); b.disabled = false; if (/Refresh and/.test(e.message)) loadCyard(); }
 }
 $("cyPick").addEventListener("click", function(e) { var b = e.target.closest("button[data-cyp]"); if (b) cyPickGo(b); });
-$("cyPick").addEventListener("change", function(e) { if (e.target.hasAttribute("data-cyps")) YD.pick[e.target.getAttribute("data-drv")] = e.target.value; });
+$("cyPick").addEventListener("change", function(e) { if (e.target.hasAttribute("data-cyps")) { YD.pick[e.target.getAttribute("data-drv")] = e.target.value; if (YD.data.cyPick.auto) renderCyard(); } });
+$("cyPick").addEventListener("click", async function(e) {
+  if (e.target.id !== "cySlotsSave") return;
+  e.target.disabled = true;
+  try { toast((await call("boardTcsiSlots", B.token, $("cySlots").value)).message); $("cySlots").blur(); loadCyard(); } catch (er) { fail(er); e.target.disabled = false; }
+});
 function renderCyard() {
   var d = YD.data; if (!d) return;
   var q = $("cyFind").value.trim().toUpperCase(), qk = q.replace(/[^A-Z0-9]/g, "");
