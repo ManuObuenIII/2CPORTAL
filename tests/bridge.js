@@ -144,3 +144,4 @@ if (!window.__step103) { PREADV_MAIL = false; }
 if (!window.__step120) { BOOKING_EMPTIES = true; PREADV_LCT_LOCK = true; }
 //   __step121    update step 121 (December 28): the empty on the driver's trailer below a planned import (PLAN_MOUNTED).
 if (!window.__step121) { PLAN_MOUNTED = false; }
+if (!window.__step122) { FLEET_WORK = false; }      // update step 122: Planner and Dispatch as tabs of Fleet

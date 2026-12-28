@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 121;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 122;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 122, date: "Dec 28, 2026",
+    o: ["Planner and Dispatch are no longer in the menu. Open Fleet: the tabs Fleet, Planner and Dispatch are on top, and work as before.",
+        "The number beside Fleet in the menu now counts the tractors with no update, the trips in line and the trips a driver has not started."],
+    d: [] },
   { v: 121, date: "Dec 28, 2026",
     o: ["Planner, Assign driver: pick a driver and the empty container on that driver's trailer shows below the planned import, with its pre-advise.",
         "Available: the empty goes back to a port or a CY, already set to the place of the pre-adviser. No Preadvise: press Approve grounding, and the driver is told to bring it to TCSI.",
@@ -1065,6 +1069,7 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
 var PREADVISE_ON = true;
 var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "empty return is not part of booking. its part of pre adviser"): true = the empties of the yard report are on Booking too, as before
 var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
+var FLEET_WORK = true;                     // update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"): tabs on top of Fleet in place of the two menu screens. false = in the menu, as before
 var CY_PICK = true;                        // update 121 (MANU, on a card: "CY Controller picks it"): Planner approves the grounding at TCSI, Container yard gives the driver an outgoing empty, then Planner assigns the import. false = no such steps
 var STORAGE_ASK = true;                    // update 120 (MANU: "add a button to send mass request for storage extension, should be emailed to broker"): the button on Booking
 var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
@@ -12325,7 +12330,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },

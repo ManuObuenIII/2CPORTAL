@@ -961,6 +961,7 @@
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
     /* update 99: 2C Rider and the Rider screen */
+    #nav button.in-fleet { display:none !important; } #flTabs { margin:0 0 12px; }
     .rd-tabs { display:flex; gap:8px; margin:0 0 8px; flex-wrap:wrap; }
     .rd-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
     .rd-card { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:14px; border:1px solid #e5e7eb; }
@@ -1203,6 +1204,7 @@
   <div class="page">
     <div class="oldapp" id="oldAppBar" hidden></div>
     <div id="viewBar" role="note" hidden><b>View only</b><span>You can look at this screen but not change anything. An Admin can give Edit on the Users screen.</span></div>
+    <div class="rd-tabs" id="flTabs" role="group" aria-label="Fleet, Planner and Dispatch" hidden></div>
     <div data-tab="live">
       <div class="fl-bar">
         <input type="search" id="flSearch" placeholder="Search plate, driver, container, destination or status" autocomplete="off" spellcheck="false" aria-label="Search the fleet">
@@ -2654,7 +2656,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 121;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 122;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2971,7 +2973,7 @@ function go(tab) {
   var gsec = b.closest ? b.closest(".dr-sec") : null; if (gsec && gsec.classList.contains("shut")) navOpen(gsec.getAttribute("data-sec"), true, false);
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== B.tab; });
   $("sbIcon").textContent = b.querySelector(".ic").textContent; $("sbTitle").textContent = b.querySelector(".tx b").textContent; $("sbDesc").textContent = b.querySelector(".tx small").textContent;
-  menu(false); menuCount(); viewBar();
+  fleetTabs(); menu(false); menuCount(); viewBar();
   if (B.tab === "map") mapReady().then(function() { setTimeout(function() { if (B.map) { B.map.invalidateSize(); if (!B.fitted) fitMap(); } }, 80); });
   if (B.tab === "week") loadWeek();
   if (B.tab === "log") loadLog();
@@ -3010,10 +3012,25 @@ $("menuBtn").onclick = function() { menu(true); };
 $("menuClose").onclick = $("menuBg").onclick = function() { menu(false); };
 document.addEventListener("keydown", function(e) { if (e.key === "Escape") { menu(false); if (NB.open) bellClose(); } });
 // the number on the section bar: what is waiting on the other screens
+/* Update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"): FLEET_WORK in Code.gs. Planner and Dispatch
+   keep their screens and their rights (Users), but are opened by the tabs on top of Fleet. An account without Fleet still has them in the menu. */
+var FLT = ["live", "plan", "dispatch"];
+function fleetTabs() {
+  var q = function(k) { return document.querySelector('#nav button[data-go="' + k + '"]'); }, bs = FLT.map(q), on = !!(B.data && B.data.fleetWork) && !bs[0].hidden, open = FLT.indexOf(B.tab) > -1;
+  bs.forEach(function(b, i) { if (i) b.classList.toggle("in-fleet", on); });
+  var l = bs.filter(function(b) { return !b.hidden; }); $("flTabs").hidden = !on || !open || l.length < 2;
+  if (!on) return;
+  var n = B.flN || {}, sum = 0;
+  l.forEach(function(b) { sum += n[b.getAttribute("data-go")] || 0; });
+  badge("nLive", sum); $("nPlan").hidden = $("nDispatch").hidden = true;
+  $("flTabs").innerHTML = l.map(function(b) { var k = b.getAttribute("data-go"); return '<button type="button" class="cy-dt' + (k === B.tab ? ' on' : '') + '" data-flt="' + k + '" aria-pressed="' + (k === B.tab) + '">' + esc(b.querySelector(".tx b").textContent) + (n[k] ? ' <b>' + n[k] + '</b>' : '') + '</button>'; }).join("");
+  if (open) { bs.forEach(function(b, i) { b.classList.toggle("on", !i); }); $("sbIcon").textContent = bs[0].querySelector(".ic").textContent; $("sbTitle").textContent = "Fleet"; }
+}
+$("flTabs").onclick = function(e) { var b = e.target.closest("button[data-flt]"); if (b) go(b.getAttribute("data-flt")); };
 function menuCount() {
   var n = 0;
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) {
-    var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden && b.getAttribute("data-go") !== B.tab) n += Number(i.textContent) || 0;
+    var i = b.querySelector(".n"); if (i && !i.hidden && !b.hidden && b.getAttribute("data-go") !== B.tab && !(b.getAttribute("data-go") === "live" && !$("flTabs").hidden)) n += Number(i.textContent) || 0;
   });
   $("sbCount").hidden = !n; $("sbCount").textContent = n;
   navCounts();
@@ -3189,6 +3206,7 @@ function render() {
   var planned = 0; if (d.plan) d.plan.drivers.forEach(function(g) { g.items.forEach(function(x) { if (!x.shown) planned++; }); });
   badge("nPlan", planned);
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
+  B.flN = { live: Number($("nLive").textContent) || 0, plan: planned, dispatch: Number($("nDispatch").textContent) || 0 }; fleetTabs();
   badge("nShip", (d.ship && d.ship.available) || 0);
   badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
   if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet
