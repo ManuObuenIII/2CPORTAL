@@ -7148,11 +7148,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- the Outgoing tab: a typed booking shows instead of it, taking it off brings it back
     await sq(); await openBook('#spList',E[2]);
     const note2 = await st('#bkNote');
-    ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\..test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
+    ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\./.test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
     await s.fill('#bkDay',C.d4); await s.fill('#bkTime','09:15'); await s.keyboard.press('Enter'); await toastText(/Booking of/); await saved();
     ok(same(await bkCell('#spList',E[2]), C.w4+', 9:15 AM typed by Dispatcher Ana Change'), 'typed (Enter saves): the typed booking shows instead of the one of the tab: ' + await bkCell('#spList',E[2]));
     await sq(); await openBook('#spList',E[2]);
-    ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\..test(await st('#bkNote')), 'the window still says what the tab says');
+    ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\./.test(await st('#bkNote')), 'the window still says what the tab says');
     await s.click('#bkOff'); ok(/Press again/.test(await st('#bkOff')), 'Take the booking off asks to be pressed twice');
     await s.click('#bkOff'); const t2 = await toastText(/taken off/); await saved();
     ok(/The typed booking of \S+ was taken off\. It shows the booking of the Outgoing tab again: Sep 7, 2:00 PM\./.test(t2) && /^Sep 7, 2:00 PM ?Outgoing tab ?Change$/.test(await bkCell('#spList',E[2])), 'taken off: the booking of the Outgoing tab shows again: ' + t2);
