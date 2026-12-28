@@ -1001,6 +1001,8 @@
     .pa-tbl .pa-trip { margin-top:3px; max-width:260px; white-space:normal; } .pa-pick [data-pa="book"] { align-self:flex-start; }
     #plWrap.solo { grid-template-columns:minmax(0,1fr); }
     .pa-tbl, .pa-seg { min-width:0; } .pa-seg > .seg { flex:0 1 auto; min-width:0; max-width:100%; flex-wrap:wrap !important; } .pa-seg { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0 10px; } .pa-mt { margin-top:6px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:#f8fafc; font-size:13px; } .pa-mt.none { padding:0; border:0; background:none; }
+    .pg { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 12px; } .pg h4 { margin:0; } .pg-r { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+    .pg-s { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; } .pg-s select { flex:1 1 240px; min-width:0; max-width:100%; }
     .pa-ml { display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap; } .pa-ml span { flex:none; } .pa-ml select { flex:1; min-width:140px; max-width:min(360px, 60vw); }
     .pa-hint { font-size:12px; color:var(--sub); }
     .pa-pick { display:flex; flex-direction:column; gap:6px; }
@@ -2023,6 +2025,9 @@
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
       <div class="tiles" id="cyTiles"></div>
+      <div class="card" id="cyPickCard" hidden><h3>Outgoing empty for each driver <span class="muted" id="cyPickN"></span></h3>
+        <p class="sub">Drivers the Planner sends to <span class="cy-yard">TCSI</span> with an empty to ground. Give each one a grounded empty that has a return booking. The Planner then assigns the import.</p>
+        <div id="cyPick"></div></div>
       <div class="card cy-dash" id="cyDashCard" hidden>
         <div class="cy-dhead">CHECKER AND OPERATOR DASHBOARD</div>
         <div class="cy-dtabs"><button class="cy-dt on" type="button" data-cyt="in">Incoming <b id="cyNin">0</b></button><button class="cy-dt" type="button" data-cyt="out">Outgoing <b id="cyNout">0</b></button></div>
@@ -4232,7 +4237,21 @@ function plMountSeg() {
   return '<div class="pa-seg"><span class="muted">Drivers with an empty:</span><div class="seg" role="group" aria-label="Drivers by the empty on their trailer">' + b("ALL", "All drivers", "Every driver") + b("OK", "Available", "The empty on the trailer is pre-advised") +
     b("PORT", "· Port", "Pre-advised to a port") + b("CY", "· CY", "Pre-advised to a container yard") + b("NO", "No Preadvise", "The empty on the trailer has no pre-advise yet") + '</div></div>';
 }
-function plOuts() { return dpShipList().filter(function(q) { return q.kind === "EMPTY" && !q.late && q.tripType && q.drop; }); }
+function plCyOut(o) { return '<b>' + esc(o.no) + '</b> to <b>' + esc(dpShort(o.to)) + '</b>' + (o.book ? ' (booking ' + esc(o.book) + ')' : ''); }
+// the empties that go to TCSI: the Planner approves, the CY Controller picks the outgoing empty on Container yard, the import is assigned below
+function plGround(p) {
+  if (!p.mounted || !p.cyPick) return "";
+  var tcsi = function(v) { return /\b(TALA|TCSI)\b/i.test(v || ""); }, l = B.data.drivers.filter(function(v) { var m = v.mount; return m && (m.sent || m.fixed) && (m.out || (m.fixed ? tcsi(m.fixed) : !m.ok || tcsi(m.planned))); });
+  if (!l.length) return "";
+  var st = function(m) { return m.out ? (m.out.pair ? 3 : 0) : tcsi(m.fixed) || tcsi(m.planned) ? 2 : 1; };
+  l.sort(function(a, b) { return st(a.mount) - st(b.mount) || (a.mount.soon ? 1 : 0) - (b.mount.soon ? 1 : 0); });
+  return '<div class="pg"><h4>Empties for TCSI <span class="muted">' + l.length + '</span></h4><p class="sub">1. Approve the grounding. 2. The CY Controller picks the outgoing empty on Container yard. 3. Assign the import below.</p>' + l.map(function(v) {
+    var m = v.mount, k = st(m), at = ' data-drv="' + esc(v.name) + '" data-plate="' + esc(v.plate) + '" data-no="' + esc(m.no) + '"', may = can("dispatch") && mayDo("boardPlanGround");
+    return '<div class="pg-r"><div><b>' + esc(v.name) + '</b> <span class="muted">' + esc(v.plate) + '</span><div>' + esc(m.no) + ' <span class="muted">' + esc([m.size ? m.size + "'" : "", m.line, m.soon ? "still loaded" : ""].filter(Boolean).join(" · ")) + '</span></div></div><div class="pg-s">' +
+      (m.out ? (m.out.pair ? '<span class="pill ok">IMPORT ASSIGNED</span>' : '<span class="pill warn">ASSIGN THE IMPORT</span>') + ' <span>CY gave ' + plCyOut(m.out) + '</span>' : k === 2 ? '<span class="pill info">WAITS FOR CY CONTROLLER</span>' + (may && !m.fixed ? ' <button type="button" class="btn sm plain" data-pg="undo"' + at + '>Undo</button>' : '') :
+        '<span class="pill warn">NO PREADVISE</span>' + (may ? ' <button type="button" class="btn sm" data-pg="ok"' + at + '>Approve grounding</button>' : '')) + '</div></div>';
+  }).join("") + '</div>';
+}
 function plMountBox(x, driver, p) {
   var m = p.mounted && x.kind !== "EMPTY" && driver ? plMount(driver) : null, o = B.data.options;
   if (!p.mounted || !driver || x.kind === "EMPTY") return "";
@@ -4240,7 +4259,8 @@ function plMountBox(x, driver, p) {
   var r = PLT.ret[x.id] || {}, opt = function(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, uniq = function(l) { return l.filter(function(v, i) { return v && l.indexOf(v) === i; }); };
   var head = '<div class="pa-mh"><span class="muted">On the trailer:</span> <b>' + esc(m.no) + '</b> <span class="muted">' + esc([m.size ? m.size + "'" : "", m.line].filter(Boolean).join(" · ")) + '</span> ' +
     (m.fixed ? '<span class="pill info">ON THE WAY</span>' : m.ok ? '<span class="pill ok">AVAILABLE</span>' : '<span class="pill warn">NO PREADVISE</span>') + (m.soon ? ' <span class="muted">still loaded, empty after the delivery</span>' : '') + '</div>';
-  if (m.fixed) return '<div class="pa-mt">' + head + '<div>The driver returns it to <b>' + esc(dpShort(m.fixed)) + '</b>, then takes this import.</div></div>';
+  if (m.fixed && !m.out) return '<div class="pa-mt">' + head + '<div>The driver returns it to <b>' + esc(dpShort(m.fixed)) + '</b>, then takes this import.</div></div>';
+  if (m.out) return '<div class="pa-mt">' + head + '<div>It goes to <b>TCSI</b>. ' + plCyOut(m.out) + ' goes with this import.</div></div>';
   if (!m.sent) return '<div class="pa-mt">' + head + '<div class="muted">Its delivery was not sent from the board. Tell the driver where to return it.</div></div>';
   var to = r.to !== undefined ? r.to : m.planned || (m.ok ? m.to : o.tala || "TALA"), tala = /\b(TALA|TCSI)\b/i.test(to), ports = uniq((o.incomingPorts || o.ports || []).concat(m.ok && plMountPort(m) ? [m.to] : [])), cys = uniq((m.ok && m.to && !plMountPort(m) ? [m.to] : []).concat(o.returnDepots || [])).filter(function(v) { return !/\b(TALA|TCSI)\b/i.test(v) && ports.indexOf(v) < 0; });
   var has = function(l) { return l.indexOf(to) > -1; }, talaName = tala ? to : o.tala || "TALA";
@@ -4248,17 +4268,13 @@ function plMountBox(x, driver, p) {
     (m.ok ? '<optgroup label="Port">' + ports.map(function(v) { return opt(v, dpShort(v), v === to); }).join("") + '</optgroup>' + (cys.length ? '<optgroup label="CY">' + cys.map(function(v) { return opt(v, dpShort(v), v === to); }).join("") + '</optgroup>' : '') : '') +
     opt(talaName, "TCSI", tala) + (to && !tala && (!m.ok || (!has(ports) && !has(cys))) ? opt(to, dpShort(to), true) : '') + '</select>';
   var body = '<div class="pa-ml"><span>Return to</span>' + sel + '</div>' + (m.ok ? '<div class="muted">' + esc([m.to ? "Pre-advised to " + dpShort(m.to) : "Pre-advised", m.lct ? "LCT " + m.lct : "", m.book ? "return booking " + m.book : "no return booking yet"].filter(Boolean).join(" · ")) + '</div>' : '');
-  if (tala) {
-    var l = plOuts(), a = l.filter(function(q) { return q.booking; }), b = l.filter(function(q) { return !q.booking; }), line = function(q) { return opt(q.id, [q.containerNo, q.size ? q.size + "'" : "", q.line, "to " + dpShort(q.drop), q.booking ? "booked " + q.booking : q.lct ? "LCT " + q.lct : ""].filter(Boolean).join(" · "), r.out === q.id); };
-    body += l.length ? '<div class="pa-ml"><span>Outgoing empty at TCSI</span><select data-pa="out" aria-label="Outgoing empty picked up at TCSI">' + opt("", "None, only the import", !r.out) + (a.length ? '<optgroup label="With a return booking">' + a.map(line).join("") + '</optgroup>' : '') +
-      (b.length ? '<optgroup label="No return booking yet">' + b.map(line).join("") + '</optgroup>' : '') + '</select></div>' : '<div class="muted">No outgoing empty is available at TCSI now.</div>';
-  }
+  if (tala) body += '<div class="muted">' + (/\b(TALA|TCSI)\b/i.test(m.planned) ? "The CY Controller has not picked the outgoing empty yet." : p.cyPick ? "Approve the grounding above first: the CY Controller then picks the outgoing empty." : "") + (p.cyPick ? " Assign now = TCSI, then only this import." : "") + '</div>';
   return '<div class="pa-mt">' + head + body + '</div>';
 }
 // What the form of a row says about the empty: null = nothing to set
 function plMountPick(tr, driver) {
-  var m = plMount(driver), a = tr.querySelector('select[data-pa="ret"]'), b = tr.querySelector('select[data-pa="out"]');
-  return m && a && a.value ? { empty: { no: m.no, to: a.value }, outId: b ? b.value : "" } : null;
+  var m = plMount(driver), a = tr.querySelector('select[data-pa="ret"]');
+  return m && a && a.value ? { empty: { no: m.no, to: a.value } } : null;
 }
 function plAssignDrivers(x, keep, work) {
   var d = B.data, works = d.options.work || {}, kind = work || "", inLine = {};
@@ -4336,7 +4352,7 @@ function plAssign(p) {
   var list = plAssignList(), ok = can("dispatch") && mayDo("boardCreateDispatch"), all = dpShipList().length, form = p.form !== false, ports = (B.data.options.incomingPorts && B.data.options.incomingPorts.length ? B.data.options.incomingPorts : B.data.options.ports) || [];
   $("plRule").textContent = "The earliest booking first. " + "Pick the driver and press Assign" + ": the trip " + (p.move ? "moves to Dispatch, in that driver's line." : "joins that driver's line and moves to the tab Driver assigned.") + (p.detect ? " Single or double transaction is detected by itself." : "") + (list.some(function(x) { return x.destPick; }) ? " Port to TCSI or Port to warehouse is picked on Booking, in the column Trip." : "") +
     (all > list.length ? " " + (all - list.length) + " more waiting container" + (all - list.length === 1 ? " has" : "s have") + " no booking yet (typed on Booking, or read from the Outgoing tab)." : "");
-  $("planList").innerHTML = list.length ? (ok && p.mounted ? plMountSeg() : '') + '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Client</th><th>Driver</th></tr>' + list.map(function(x) {
+  $("planList").innerHTML = plGround(p) + (list.length ? (ok && p.mounted ? plMountSeg() : '') + '<div class="scroll"><table class="pa-tbl"><tr><th>Booking date &amp; time</th><th>Container</th><th>Client</th><th>Driver</th></tr>' + list.map(function(x) {
     var nob = dpNoBudget(x), d = plDest(x), needPort = x.tripType === "PORT_TALA" && !x.pickup, why = !x.tripType ? (form ? "Choose its trip with the Plan a trip form." : "The list does not say what the trip of this container is.") : nob ? "No trip budget yet: set it on Booking first." : "", open = plDestOpen(d);
     var trip = x.destPick ? (open ? '' : esc(dpShort(x.pickup || "Port")) + ' → ' + esc(d.to)) : esc(dpShort(x.pickup || (needPort ? "Port" : ""))) + (x.drop ? ' → ' + esc(dpShort(x.drop)) : '');
     var tag = d.tripType ? kindTag({ work: d.work, workLabel: (B.data.options.work[d.work] || {}).label }) : '';
@@ -4348,7 +4364,7 @@ function plAssign(p) {
         '<div class="pa-pick">' + (needPort ? '<select data-pa="port" aria-label="Port where it is picked up"><option value="">Pick-up port…</option>' + ports.map(function(v) { return '<option value="' + esc(v) + '"' + (PLT.port[x.id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join("") + '</select>' : '') +
         '<div class="pa-go"><select data-pa="driver" aria-label="Driver for ' + esc(x.containerNo) + '">' + plAssignDrivers(x, PLT.pick[x.id] || "", d.work) + '</select><button type="button" class="btn sm" data-pa="go">Assign</button></div>' + plHint(x, d, PLT.pick[x.id] || "", p) + plMountBox(x, PLT.pick[x.id] || "", p) + '</div>') + '</td></tr>';
   }).join("") + '</table></div>'
-    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking" + (form ? ", or plan the trip with the form." : ".") : "No container waits for a tractor now.") + '</div>';
+    : '<div class="empty">' + (all ? "No waiting container has a booking date and time. Type the booking on Booking" + (form ? ", or plan the trip with the form." : ".") : "No container waits for a tractor now.") + '</div>');
 }
 // update 119 (MANU: "First Line is Client Name, 2nd Line is Item Description, 3rd Line is Barangay, Municipality, Province", "shipping line is not needed")
 function plClient(x, d) {
@@ -4362,10 +4378,14 @@ function plHint(x, d, driver, p) {
   var up = String(driver).toUpperCase(), g = p.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], last = g && g.items.length ? g.items[g.items.length - 1] : null;
   var o = (B.data.drivers.filter(function(v) { return v.name === driver; })[0] || {}).openReturn, back = null;
   if (/^PORT_/.test(d.tripType)) back = last ? (last.back && !last.pick ? last : null) : (!g || !g.cont.length) && o && o.state !== "WAITING" ? { drop: o.dest } : null;
-  var ou = p.mounted && x.kind !== "EMPTY" && /^PORT_/.test(d.tripType) && (PLT.ret[x.id] || {}).out ? dpShipOf(PLT.ret[x.id].out) : null; if (ou) back = ou;      // update 121: the outgoing empty of TCSI goes with it
   return '<div class="pa-hint">' + (back ? '<span class="pill info">DOUBLE TRANSACTION</span> after the return' + (back.containerNo ? ' of ' + esc(back.containerNo) : '') + (back.drop ? ' to ' + esc(back.drop) : '') : '<span class="pill off">SINGLE TRANSACTION</span>') + '</div>';
 }
 // Assign: the trip of a container of the list, to the destination picked in its row
+async function plGroundGo(b) {
+  if (b.disabled) return; b.disabled = true;
+  try { var r = await call("boardPlanGround", B.token, { driver: b.getAttribute("data-drv"), plate: b.getAttribute("data-plate"), no: b.getAttribute("data-no"), undo: b.getAttribute("data-pg") === "undo" }); toast(r.message); await load(false); }
+  catch (e) { fail(e); b.disabled = false; if (/Refresh the board/.test(e.message)) load(false); }
+}
 async function plAssignGo(b) {
   var tr = b.closest("tr[data-ship]"), id = tr ? tr.getAttribute("data-ship") : "", x = dpShipOf(id);
   if (!x || b.disabled) return;
@@ -4379,7 +4399,7 @@ async function plAssignGo(b) {
   b.disabled = true;
   try {
     var mt = B.data.plan && B.data.plan.mounted ? plMountPick(tr, drv) : null;      // update 121
-    var r = await (mt ? call("boardPlanAssign", B.token, { trip: p, empty: mt.empty, outId: mt.outId }) : call("boardCreateDispatch", B.token, p)), pl = r.plan && r.plan.on ? r.plan : null;
+    var r = await (mt ? call("boardPlanAssign", B.token, { trip: p, empty: mt.empty }) : call("boardCreateDispatch", B.token, p)), pl = r.plan && r.plan.on ? r.plan : null;
     delete PLT.pick[id]; delete PLT.ret[id]; delete PLT.port[id]; delete PLT.dest[id]; delete PLT.destTx[id];
     toast((r.emptySaid ? "The empty " + r.emptySaid + ". " : "") + (r.warning || ((pl ? planSaid(r, pl, drv) : "Sent to " + drv + ".") + (r.depot ? " " + r.depot + " was added to the designated return depots." : ""))), !!r.warning);
     await load(false); if (!typing("dpFormCard")) dpShipOptions();
@@ -4477,6 +4497,7 @@ async function planAct(b) {
 }
 $("planList").onclick = $("dqList").onclick = function(e) {
   var f = e.target.closest ? e.target.closest("button[data-mf]") : null; if (f) { PLT.mf = f.getAttribute("data-mf"); renderPlan(); return; }      // update 121
+  var g = e.target.closest ? e.target.closest("button[data-pg]") : null; if (g) { plGroundGo(g); return; }
   var a = e.target.closest ? e.target.closest('button[data-pa="go"]') : null;
   if (a) { plAssignGo(a); return; }
   a = e.target.closest ? e.target.closest('button[data-pa="book"]') : null;      // update 115: to the row of this container on Booking, where its trip is picked
@@ -4490,8 +4511,8 @@ $("planList").addEventListener("change", function(e) {
     PLT.pick[id] = s.value; delete PLT.ret[id]; renderPlan();
     var ds = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="driver"]'); if (ds) ds.focus();
   } else if (k === "port") PLT.port[id] = s.value;
-  else if (k === "ret" || k === "out") {      // update 121
-    PLT.ret[id] = k === "ret" ? { to: s.value, out: "" } : Object.assign({}, PLT.ret[id], { out: s.value }); renderPlan();
+  else if (k === "ret") {      // update 121
+    PLT.ret[id] = { to: s.value }; renderPlan();
     var rs = $("planList").querySelector('tr[data-ship="' + id + '"] select[data-pa="' + k + '"]'); if (rs) rs.focus();
   }
 });
@@ -10896,7 +10917,7 @@ document.querySelector('[data-tab="rider"]').addEventListener("click", function(
 });
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
-var YD = { data: null, busy: false, view: "in", photos: [] };
+var YD = { data: null, busy: false, view: "in", photos: [], pick: {} };
 async function loadCyard() {
   if (YD.busy) return;
   YD.busy = true;
@@ -10911,12 +10932,39 @@ function ydMoney(c) {
     '<div class="muted cy-break">' + c.items.filter(function(i) { return i.amount; }).map(function(i) { return esc(i.label) + (i.perDay ? ' × ' + i.n : '') + ' ' + peso(i.amount); }).join(' · ') + '</div>';
 }
 function ydTable(head, rows, empty) { return rows.length ? '<table><tr>' + head.map(function(h) { return '<th>' + h + '</th>'; }).join("") + '</tr>' + rows.join("") + '</table>' : '<div class="empty">' + empty + '</div>'; }
+// update 121 (MANU: "CY Controller picks it"): the drivers who bring an empty to TCSI, and the outgoing empty each one takes
+function renderCyPick(d, hit) {
+  var c = d.cyPick; $("cyPickCard").hidden = !c; if (!c) return;
+  var may = d.canLift && mayDo("boardCyPick"), l = c.waits.filter(function(w) { return hit({ containerNo: w.no, line: w.line, plate: [w.plate, w.driver, w.out ? w.out.no : ""].join(" ") }); });
+  var where = { GROUNDED: "At TCSI, empty grounded", COMING: "On the way to TCSI", EMPTY: "Unloaded, to TCSI next", DELIVERING: "Still delivering" }, n = c.waits.filter(function(w) { return !w.out; }).length;
+  $("cyPickN").textContent = c.waits.length ? n + " to pick" : "";
+  $("cyPick").innerHTML = (c.problem ? '<div class="empty">' + esc(c.problem) + '</div>' : '') + (l.length ? l.map(function(w) {
+    var at = ' data-drv="' + esc(w.driver) + '" data-no="' + esc(w.no) + '"', sel = YD.pick[w.driver] || "";
+    return '<div class="pg-r"><div><b>' + esc(w.driver) + '</b> <span class="muted">' + esc(w.plate) + '</span><div>Grounds ' + esc(w.no) + ' <span class="muted">' + esc([w.size ? w.size + "'" : "", w.line].filter(Boolean).join(" · ")) + '</span></div><div class="muted">' + where[w.where] + ' · ' + esc(w.since) + '</div></div><div class="pg-s">' +
+      (w.out ? '<span class="pill ok">GIVEN</span> <span>' + plCyOut(w.out) + '</span> <span class="muted">' + (w.import ? 'import assigned' : 'waits for the import') + '</span>' + (may ? ' <button type="button" class="btn sm plain" data-cyp="undo" data-id="' + esc(w.out.id) + '"' + at + '>Take back</button>' : '') :
+        !may ? '<span class="pill warn">TO PICK</span>' : c.outs.length ? '<select data-cyps' + at + ' aria-label="Outgoing empty for ' + esc(w.driver) + '"><option value="">Choose the outgoing empty…</option>' + c.outs.map(function(o) {
+          return '<option value="' + esc(o.id) + '"' + (sel === o.id ? ' selected' : '') + '>' + esc([o.no, o.size ? o.size + "'" : "", o.line, "to " + dpShort(o.to), "booking " + o.book].filter(Boolean).join(" · ")) + '</option>'; }).join("") + '</select><button type="button" class="btn sm" data-cyp="go"' + at + '>Give to driver</button>' :
+          '<span class="muted">No outgoing empty with a return booking now.</span>') + '</div></div>';
+  }).join("") : '<div class="empty">' + (c.waits.length ? "No driver matches." : "No driver waits for an outgoing empty.") + '</div>') +
+    (c.noBook ? '<div class="muted">' + c.noBook + ' more empt' + (c.noBook === 1 ? 'y' : 'ies') + ' at TCSI cannot be picked: no return booking for today or later. The Pre-adviser types it.</div>' : '');
+}
+async function cyPickGo(b) {
+  var drv = b.getAttribute("data-drv"), undo = b.getAttribute("data-cyp") === "undo", s = undo ? null : b.parentNode.querySelector("select");
+  if (b.disabled) return;
+  if (!undo && !s.value) { toast("Choose the outgoing empty for " + drv + ".", true); s.focus(); return; }
+  if (undo && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Press again to take it back"; return; }
+  b.disabled = true;
+  try { var r = await call("boardCyPick", B.token, undo ? { undo: true, driver: drv, no: b.getAttribute("data-no"), id: b.getAttribute("data-id") } : { driver: drv, no: b.getAttribute("data-no"), outId: s.value }); delete YD.pick[drv]; toast(r.message); loadCyard(); }
+  catch (e) { fail(e); b.disabled = false; if (/Refresh and/.test(e.message)) loadCyard(); }
+}
+$("cyPick").addEventListener("click", function(e) { var b = e.target.closest("button[data-cyp]"); if (b) cyPickGo(b); });
+$("cyPick").addEventListener("change", function(e) { if (e.target.hasAttribute("data-cyps")) YD.pick[e.target.getAttribute("data-drv")] = e.target.value; });
 function renderCyard() {
   var d = YD.data; if (!d) return;
   var q = $("cyFind").value.trim().toUpperCase(), qk = q.replace(/[^A-Z0-9]/g, "");
   var hit = function(x) { var t = [x.containerNo, x.client, x.broker, x.line, x.plate].join(" ").toUpperCase(); return !q || t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1); };
   Array.prototype.forEach.call(document.querySelectorAll(".cy-yard"), function(e) { e.textContent = d.yard; });
-  $("cyLabel").textContent = "· updated " + d.at;
+  $("cyLabel").textContent = "· updated " + d.at; renderCyPick(d, hit);
   $("cyAdd").hidden = !d.canLift; $("cyAdd").textContent = d.selectOnly ? "+ Date in" : "+ Container in (typed)";
   $("cyDays").textContent = d.days;
   $("cyTiles").innerHTML = '<div class="tile' + (d.counts.dropped ? ' alert' : '') + '"><b>' + d.counts.arriving + '</b>Arriving' + (d.counts.dropped ? '<span class="dl down">' + d.counts.dropped + ' dropped, not lifted off</span>' : '') + '</div>' +

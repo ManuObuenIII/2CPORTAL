@@ -263,7 +263,8 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 var APP_CHANGES = [
   { v: 121, date: "Dec 28, 2026",
     o: ["Planner, Assign driver: pick a driver and the empty container on that driver's trailer shows below the planned import, with its pre-advise.",
-        "Available: the empty goes back to a port or a CY, already set to the place of the pre-adviser. No Preadvise: it goes to TCSI, and an outgoing empty of TCSI can be picked with the import.",
+        "Available: the empty goes back to a port or a CY, already set to the place of the pre-adviser. No Preadvise: press Approve grounding, and the driver is told to bring it to TCSI.",
+        "Container yard: the CY Controller gives that driver an outgoing empty with a return booking. An empty can be with one driver only. Planner then shows it, and the import is assigned as a double transaction.",
         "Planner: show only the drivers whose empty is Available (for a port or for a CY) or has No Preadvise."],
     d: ["Ang lugar na pagbabalikan ng empty na pinili ng opisina ay nakasulat na kapag pumunta ka sa empty return."] },
   { v: 120, date: "Dec 28, 2026",
@@ -1064,6 +1065,7 @@ var SHIP_BOOKING_AHEAD_DAYS = 366;
 var PREADVISE_ON = true;
 var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "empty return is not part of booking. its part of pre adviser"): true = the empties of the yard report are on Booking too, as before
 var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
+var CY_PICK = true;                        // update 121 (MANU, on a card: "CY Controller picks it"): Planner approves the grounding at TCSI, Container yard gives the driver an outgoing empty, then Planner assigns the import. false = no such steps
 var STORAGE_ASK = true;                    // update 120 (MANU: "add a button to send mass request for storage extension, should be emailed to broker"): the button on Booking
 var TABS_READ = true;                      // update 119 (MANU, December 28: "add option to upload tabs screenshot or email to get booking date and time"): the button Upload from TABS in the booking window. false = no button
 var PREADVISE_BUTTON = false;              // update 118 (MANU, December 28: "remove the pre advise button here"): no button Pre-advised on Booking; a mark already made and the column of the sheet still count. true = the button is back
@@ -6408,7 +6410,7 @@ function boardYard(token, p) {
     });
   } catch (e) {}
   var res = { ok: true, at: when_(now), now: ydLocal_(now), yard: clean_(YARD_SHORT) || TALA_YARD_NAME, days: CY_DAYS, backDays: CY_BACKDATE_DAYS,
-    canLift: ctx.perms.indexOf("yard") > -1, money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
+    canLift: ctx.perms.indexOf("yard") > -1, cyPick: cyPickData_(ctx), money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
     dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX, outWallet: !!(OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON),
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
     selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
@@ -10559,7 +10561,7 @@ function planBoard_(dAll, ft, m) {
       cont: cont, items: q.items.map(item) };
   });
   dAll.forEach(function(d) { delete d.ride; });
-  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, move: !!PLAN_TO_DISPATCH && !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, detect: !!DOUBLE_DETECT, mounted: !!PLAN_MOUNTED, form: !!PLAN_FORM || !PLAN_ASSIGN_TAB || !SHIPMENTS_ON };
+  return { on: true, shows: queueShows_(), drivers: drivers, byId: byId, hist: planHist_(dAll, ft), assign: !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, move: !!PLAN_TO_DISPATCH && !!PLAN_ASSIGN_TAB && SHIPMENTS_ON, detect: !!DOUBLE_DETECT, mounted: !!PLAN_MOUNTED, cyPick: !!CY_PICK && SHIPMENTS_ON, form: !!PLAN_FORM || !PLAN_ASSIGN_TAB || !SHIPMENTS_ON };
 }
 // update 74 (MANU: "Planning / Status, Cancelled, Done / - Show further status of driver after Status Report"): the trips the drivers started, with
 // every status sent after the start, and the trips done and cancelled in the last PLAN_HISTORY_DAYS days, newest first
@@ -11787,12 +11789,12 @@ var USCR_PERMS = ["dispatch", "money", "repairs", "users", "check", "budget", "y
 var EDIT_CALLS = {
   boardSetStatusTime: "live", boardDisbAdd: "live disb|money", boardBudgetSent: "*|dispatch,money", boardContainerAnswer: "*|dispatch",
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
-  boardPlanAssign: "plan dispatch", boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
+  boardPlanAssign: "plan dispatch", boardPlanGround: "plan dispatch", boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
   boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
-  boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
+  boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyPick: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
   boardAckSos: "sos", boardSetMaintenance: "sos", boardResendRepair: "sos",
   boardDutyStart: "duty", boardDutyEnd: "duty", boardTaskAdd: "duty", boardTaskSet: "duty",
   boardBudgetRequest: "bplan", boardBudgetCancel: "bplan", boardBudgetDecide: "bplan", boardBudgetTransferred: "bplan", boardBudgetRelease: "bplan", boardBudgetReleaseVoid: "bplan",
@@ -12404,7 +12406,7 @@ function mountOf_(lt, list, adv) {
   if (!going && !soon && st !== S.UNLOAD_END) return null;
   var d = (list || []).filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0], a = adv[normKey_(lt.containerNo)] || null;
   return { no: normKey_(lt.containerNo) + (lt.containerNo2 ? " + " + normKey_(lt.containerNo2) : ""), size: clean_(lt.size), line: up_(lt.shippingLine), soon: soon, fixed: going ? up_(lt.emptyReturnTo) || "?" : "",
-    planned: d ? d.emptyReturnTo : "", sent: !!d, ok: !!a, to: a ? portOf_(a.to) || a.to : "", lct: a ? a.lct : "", book: a ? a.book : "" };
+    planned: d ? d.emptyReturnTo : "", sent: !!d, out: cyOut_(lt.driver, lt.plate, list), ok: !!a, to: a ? portOf_(a.to) || a.to : "", lct: a ? a.lct : "", book: a ? a.book : "" };
 }
 // The place the office picked for the empty of a delivery that is under way, for the driver's phone
 function plannedReturn_(t) {
@@ -12412,44 +12414,119 @@ function plannedReturn_(t) {
   try { var d = dispatchList_(300).filter(function(x) { return x.tripId === t.tripId && x.status !== "CANCELLED"; })[0]; return d ? d.emptyReturnTo : ""; } catch (e) { return ""; }
 }
 // p = { trip: as boardCreateDispatch, empty: { no, to } or null, outId: the SHIPMENTS row of an outgoing empty at TCSI or "" }
+function planBack_(empty, plate, m, list) {      // update 121: the running trip whose empty is returned to a place → { row, no, to, was }
+  var to = placeIn_(empty.to), lt = latestOf_(plate), mt = mountOf_(lt, list, {});
+  to = isTala_(to) ? TALA_YARD_NAME : portOf_(to) || (m.returnDepots || []).filter(function(x) { return clientKey_(x) === clientKey_(to); })[0] || (((mountAdvised_()[normKey_(empty.no).slice(0, 11)] || {}).to === up_(to)) ? up_(to) : "");
+  if (!to) throw new Error("Choose the port or the CY where the empty is returned from the list.");
+  if (!mt || mt.no !== up_(empty.no)) throw new Error("The container on this trailer has changed. Refresh the board.");
+  if (mt.fixed) throw new Error("The driver is already on the way with this empty to " + mt.fixed + ". Refresh the board.");
+  if (mt.out && !isTala_(to)) throw new Error("The CY Controller already gave this driver " + mt.out.no + " at TCSI. It is taken back on Container yard first.");
+  var d = list.filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0];
+  if (!d) throw new Error("The delivery of " + mt.no + " was not sent from the board, so its return cannot be set here. Tell the driver, and choose \"Decide later\".");
+  return { row: d.row, no: mt.no, to: to, was: d.emptyReturnTo, driver: lt.driver, out: mt.out };
+}
+function planBackSet_(back, to) { withLock_(function() { dispatchMark_(back.row, { "EMPTY RETURN TO": to }); }); }
+function planBackTell_(back, who) {
+  if (up_(back.was) === up_(back.to)) return "";
+  logBoard_(who, "EMPTY RETURN PLANNED", back.no + " · " + back.driver + " · to " + back.to);
+  return dispatchChat_(back.driver, "Ibalik ang empty na " + back.no + " sa " + back.to + "." + (CY_PICK && isTala_(back.to) ? " Pagdating doon, itanong sa CY Controller ang empty na ilalabas mo." : ""), who);
+}
 function boardPlanAssign(token, p) {
   editNeed_(token, "boardPlanAssign");
-  var who = needOffice_(token, "dispatch"), said = [], m = master_(), out = null, back = null, list, undo = "";
+  var who = needOffice_(token, "dispatch"), m = master_(), back = null, res;
   p = p || {};
   var trip = p.trip || {}, plate = up_(trip.plate) || plateFor_(clean_(trip.driver), m);
-  if (!PLAN_MOUNTED) return dispatchCreate_(who, trip, null);
-  if (p.empty && clean_(p.empty.to)) {
-    var to = placeIn_(p.empty.to), lt = latestOf_(plate); list = dispatchList_(300);
-    to = isTala_(to) ? TALA_YARD_NAME : portOf_(to) || (m.returnDepots || []).filter(function(x) { return clientKey_(x) === clientKey_(to); })[0] || (((mountAdvised_()[normKey_(p.empty.no).slice(0, 11)] || {}).to === up_(to)) ? up_(to) : "");
-    if (!to) throw new Error("Choose the port or the CY where the empty is returned from the list.");
-    var mt = mountOf_(lt, list, {});
-    if (!mt || mt.no !== up_(p.empty.no)) throw new Error("The container on this trailer has changed. Refresh the board.");
-    if (mt.fixed) throw new Error("The driver is already on the way with this empty to " + mt.fixed + ". Refresh the board.");
-    back = list.filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0];
-    if (!back) throw new Error("The delivery of " + mt.no + " was not sent from the board, so its return cannot be set here. Tell the driver, and choose \"Decide later\".");
-  }
-  if (clean_(p.outId)) {
-    if (!back || !isTala_(to)) throw new Error("An outgoing empty is taken at TCSI: the empty on the trailer must be returned to TCSI first.");
-    var s = shipRows_().filter(function(x) { return x.id === clean_(p.outId); })[0], t = s && s.kind === "EMPTY" && shipState_(s, shipDispatches_()) === "AVAILABLE" ? shipTrip_(s, m) : null;
-    if (!t) throw new Error("This outgoing empty is no longer available. Refresh the board and choose another one.");
-    if (t.problem) throw new Error(s.containerNo + ": " + t.problem);
-    out = dispatchCreate_(who, { driver: trip.driver, plate: plate, work: t.work, tripType: t.tripType, pickup: t.pickup, drop: t.drop, containerNo: s.containerNo, size: s.size, shippingLine: s.line, client: shipPayer_(s), shipId: s.id }, { quiet: true });
-    said.push(s.containerNo + " goes out to " + t.drop);
-  }
-  var res;
-  if (back) { undo = back.emptyReturnTo; withLock_(function() { dispatchMark_(back.row, { "EMPTY RETURN TO": to }); }); }
+  if (PLAN_MOUNTED && p.empty && clean_(p.empty.to)) { back = planBack_(p.empty, plate, m, dispatchList_(300)); planBackSet_(back, back.to); }
   try { res = dispatchCreate_(who, trip, null); }
-  catch (e) {
-    try { if (back) withLock_(function() { dispatchMark_(back.row, { "EMPTY RETURN TO": undo }); }); if (out) withLock_(function() { dispatchMark_(out.row, { "STATUS": "CANCELLED" }); shipFree_(out.id); }); } catch (e2) {}
-    throw e;
-  }
-  if (back) {
-    said.unshift(p.empty.no + " returns to " + to);
-    if (up_(undo) !== up_(to)) { res.emptyChat = dispatchChat_(trip.driver, "Ibalik ang empty na " + p.empty.no + " sa " + to + (out ? ". Pagkatapos, kunin doon ang empty na " + out.sent.containerNo + " para sa " + out.sent.drop : "") + ".", who);
-      logBoard_(who, "EMPTY RETURN PLANNED", p.empty.no + " · " + clean_(trip.driver) + " · to " + to); }
-  }
-  res.outId = out ? out.id : ""; res.emptySaid = said.join(", then ");
+  catch (e) { try { if (back) planBackSet_(back, back.was); } catch (e2) {} throw e; }
+  if (back) { res.emptyChat = planBackTell_(back, who); res.emptySaid = back.no + " returns to " + back.to; }
   return res;
+}
+/* Update 121 (MANU, December 28, the PDF "Empty return & double transaction" and the card "CY Controller picks it"): the Planner approves the grounding of an
+   empty at TCSI with no import yet; the CY Controller gives the driver a grounded empty that has a return booking; the Planner then assigns the import. */
+function boardPlanGround(token, p) {
+  editNeed_(token, "boardPlanGround");
+  var who = needOffice_(token, "dispatch"), m = master_(), msg;
+  p = p || {};
+  if (!PLAN_MOUNTED || !CY_PICK) throw new Error("This step is turned off (CY_PICK in Code.gs).");
+  withLock_(function() {
+    var back = planBack_({ no: p.no, to: TALA_YARD_NAME }, up_(p.plate) || plateFor_(clean_(p.driver), m), m, dispatchList_(300));
+    if (p.undo === true) {
+      if (back.out) throw new Error("The CY Controller already gave this driver " + back.out.no + ". It is taken back on Container yard first.");
+      if (!isTala_(back.was)) throw new Error("The grounding of " + back.no + " is not approved. Refresh the board.");
+      planBackSet_(back, ""); logBoard_(who, "GROUNDING TAKEN BACK", back.no + " · " + back.driver);
+      dispatchChat_(back.driver, "Hintayin muna ang bagong utos kung saan ibabalik ang empty na " + back.no + ".", who);
+      msg = "The grounding of " + back.no + " is taken back.";
+    } else { planBackSet_(back, back.to); planBackTell_(back, who); msg = back.no + " is approved for grounding at TCSI. The CY Controller now picks the outgoing empty of " + back.driver + "."; }
+  });
+  return { ok: true, message: msg };
+}
+// The outgoing empty that waits in the line of a driver → { id, no, to, book, by }
+function cyOut_(name, plate, list) {
+  if (!CY_PICK) return null;
+  var d = dispatchFor_(clean_(name), plate, list || []).filter(function(x) { return x.status === "ASSIGNED" && hustleReturnType_(x.tripType, x.pickup); })[0], b = d && /Return booking ([^·]+)/.exec(d.notes || "");
+  return d ? { id: d.id, no: d.containerNo + (d.containerNo2 ? " + " + d.containerNo2 : ""), to: d.drop, book: b ? clean_(b[1]) : "", pair: !!clean_(d.pair) && !dblOff_(d.pair) } : null;
+}
+// The drivers who bring an empty to TCSI, or grounded one there in the last hours, and have no next trip yet, or only the outgoing empty given here
+var CY_PICK_HOURS = 12;
+function cyWaits_(m, list) {
+  var ft = fleetTrips_(db_()), out = [];
+  for (var k in m.assign) {
+    var a = m.assign[k], lt = ft.trip[normPlate_(a.plate)], ty = lt && TRIP_TYPES[lt.tripType];
+    if (!ty || ty.drop !== "WAREHOUSE" || !clean_(lt.containerNo) || !(up_(lt.driver) === up_(a.driver) || sameName_(lt.driver, a.driver))) continue;
+    lt.plate = a.plate;
+    var mt = mountOf_(lt, list, {}), done = !mt && lt.status === S.DROPPED && Date.now() - lt.ms < CY_PICK_HOURS * 3600000;
+    if (!mt && !done) continue;
+    if (!isTala_(mt ? mt.fixed || mt.planned : lt.emptyReturnTo)) continue;
+    var next = dispatchFor_(lt.driver, a.plate, list).filter(function(x) { return x.status === "ASSIGNED"; }), give = mt ? mt.out : cyOut_(lt.driver, a.plate, list);
+    if (next.length && !give) continue;
+    out.push({ driver: lt.driver, plate: a.plate, no: normKey_(lt.containerNo) + (lt.containerNo2 ? " + " + normKey_(lt.containerNo2) : ""), size: clean_(lt.size), line: up_(lt.shippingLine),
+      where: done ? "GROUNDED" : mt.fixed ? "COMING" : mt.soon ? "DELIVERING" : "EMPTY", since: when_(new Date(lt.ms)), out: give, import: next.some(function(x) { return dblPickType_(x.tripType); }) });
+  }
+  var rank = { GROUNDED: 0, COMING: 1, EMPTY: 2, DELIVERING: 3 };
+  return out.sort(function(x, y) { return (x.out ? 1 : 0) - (y.out ? 1 : 0) || rank[x.where] - rank[y.where] || (x.driver < y.driver ? -1 : 1); });
+}
+// The grounded empties a driver can take out: with a return booking of today or later, the LCT not passed, not with a driver yet
+function cyOuts_(m, list) {
+  var today = zoneDate_(fmt_(new Date(), "yyyy-MM-dd") + "T00:00").getTime(), l = shipOffer_(m, list).list.filter(function(x) { return x.kind === "EMPTY" && !x.late && x.tripType && x.drop && !isTala_(x.drop); });
+  var ok = l.filter(function(x) { return x.booking && (!x.bookingMs || x.bookingMs >= today); }).sort(function(a, b) { return (a.bookingMs || 9e15) - (b.bookingMs || 9e15); });
+  return { list: ok.map(function(x) { return { id: x.id, no: x.containerNo, size: x.size, line: x.line, to: x.drop, book: x.booking, lct: x.lct }; }), noBook: l.length - ok.length };
+}
+function cyPickData_(ctx) {
+  if (!CY_PICK || !PLAN_MOUNTED || !SHIPMENTS_ON || !queueOn_() || ctx.perms.indexOf("yard") < 0) return null;
+  try { var m = master_(), list = dispatchList_(300), o = cyOuts_(m, list); return { waits: cyWaits_(m, list), outs: o.list, noBook: o.noBook }; } catch (e) { return { waits: [], outs: [], noBook: 0, problem: e.message }; }
+}
+function boardCyPick(token, p) {
+  editNeed_(token, "boardCyPick");
+  var ctx = needOfficeCtx_(token, "yard"), who = ctx.name, m = master_(), w, o, res;
+  p = p || {};
+  if (!CY_PICK || !PLAN_MOUNTED || !SHIPMENTS_ON || !queueOn_()) throw new Error("This step is turned off (CY_PICK in Code.gs).");
+  var find = function() {
+    var x = cyWaits_(m, dispatchList_(300)).filter(function(y) { return y.driver === clean_(p.driver) && y.no === clean_(p.no); })[0];
+    if (!x) throw new Error("This driver no longer waits for an outgoing empty. Refresh and look again.");
+    return x;
+  };
+  if (p.undo === true) {
+    w = find();
+    if (!w.out || w.out.id !== clean_(p.id)) throw new Error("This outgoing empty is no longer with the driver. Refresh and look again.");
+    res = cancelDispatch_(who, w.out.id);
+    dispatchChat_(w.driver, "Huwag munang kunin ang empty na " + w.out.no + ". Hintayin ang bagong utos ng CY Controller.", who);
+    return { ok: true, message: w.out.no + " is taken back from " + w.driver + "." };
+  }
+  withLock_(function() {      // one empty goes to one driver, also when two people press at the same time
+    w = find();
+    if (w.out) throw new Error(w.driver + " already has " + w.out.no + ". Take it back first.");
+    o = cyOuts_(m, dispatchList_(300)).list.filter(function(x) { return x.id === clean_(p.outId); })[0];
+    if (!o) throw new Error("This outgoing empty is no longer available. Refresh and choose another one.");
+    var s = shipRows_().filter(function(x) { return x.id === o.id; })[0], t = shipTrip_(s, m);
+    if (t.problem) throw new Error(o.no + ": " + t.problem);
+    res = dispatchCreate_(who, { driver: w.driver, plate: w.plate, work: t.work, tripType: t.tripType, pickup: t.pickup, drop: t.drop, containerNo: o.no, size: o.size, shippingLine: o.line, client: shipPayer_(s), shipId: o.id,
+      notes: "Return booking " + o.book }, { quiet: true });
+  });
+  logBoard_(who, "OUTGOING EMPTY GIVEN", o.no + " · " + w.driver + " · to " + o.to + " · booking " + o.book);
+  dispatchChat_(w.driver, "Sa TCSI: ibaba ang empty na " + w.no + ", tapos kunin ang empty na " + o.no + " para sa " + o.to + " (booking " + o.book + "). Tanungin ang Planner para sa import.", who);
+  dblSync_(w.driver, w.plate); queueTell_(w.driver, w.plate);
+  return { ok: true, id: res.id, message: o.no + " to " + o.to + " is with " + w.driver + ". The Planner sees it and assigns the import." };
 }
 function boardCreateDispatch(token, d) {
   editNeed_(token, "boardCreateDispatch");      // update 111
@@ -12602,7 +12679,9 @@ function dispatchCreate_(who, d, o) {
 }
 function boardCancelDispatch(token, id) {
   editNeed_(token, "boardCancelDispatch");      // update 111
-  var who = needOffice_(token, "dispatch");
+  return cancelDispatch_(needOffice_(token, "dispatch"), id);
+}
+function cancelDispatch_(who, id) {      // also the outgoing empty that the CY Controller takes back (update 121)
   var res = withLock_(function() {
     var d = dispatchById_(id);
     if (!d) throw new Error("Dispatch not found.");
