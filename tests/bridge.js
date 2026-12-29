@@ -70,6 +70,7 @@ if (!window.__step64) { CALC_ON = false; BROKER_LOGIN = false; VERSION_NOTES = f
 if (!window.__step65) { CY_ON = false; }
 //   __step66     update step 66 (December 12): Billing, CY charges and E-wallet of a broker, Portal accounts, the booking stop, the client log-in
 if (!window.__step66) { BROKER_ACCOUNT = false; WALLET_ON = false; BOOKING_STOP = false; CLIENT_LOGIN = false; }
+else if (!window.__step131) BOOKING_STOP = true;      // update 131 delivers it off; the older blocks test the stop
 //   __step67     update step 67 (December 12): a broker on the temporary password of the 2C calculator signs in on the tracking page, with a reminder
 if (!window.__step67) { BROKER_TEMP_OK = false; }
 //   __step70     update step 70 (December 13): no Set budget on Shipments, the trip budget of a container comes from the rate matrix

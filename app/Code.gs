@@ -266,6 +266,10 @@ var APP_CHANGES = [
         "Container yard says \"Loading\" while the containers are read, in place of empty cards. If the phone gets no answer, it asks again by itself, and there is a Try again button.",
         "2C Checker has one Refresh button, beside the search."],
     d: [] },
+  { v: 131, date: "Dec 29, 2026",
+    o: ["For now, a container can leave the yard even when the e-wallet of its client or broker does not cover its CY charges: the trip can be booked and the CY checker can record the Date out. The marks BOOKING STOPPED and LOW BALANCE are gone.",
+        "The CY charges are still counted and still taken from the e-wallet, so a balance can go below zero."],
+    d: [] },
   { v: 129, date: "Dec 29, 2026",
     o: ["Container yard: the counters (Arriving, In the yard, Out, On the yard report) stay at the top of the screen while you scroll down the lists. A press on a counter still opens its list."],
     d: [] },
@@ -1481,7 +1485,8 @@ var CY_CHARGES = [
 var BROKER_ACCOUNT = true;                // a signed-in broker sees Billing, CY charges and E-wallet; false → the containers only, as before
 var WALLET_ON = true;                     // the e-wallet: deposits sent by the broker and confirmed by the office; the CY charges are paid from it
 var OUT_NEEDS_WALLET = true;              // update 88: the checker's Date out (lift-on) is refused too while the e-wallet does not cover the container (false: only trips are stopped, as before)
-var BOOKING_STOP = true;                  // a trip from the yard with a container is not sent while its broker's e-wallet does not cover its CY charges
+// update 131 (MANU, Dec 29: "bypass the clients ewallet balance to gate out container for now"): off. true → both stops (the trip and the Date out) are back
+var BOOKING_STOP = false;                 // a trip from the yard with a container is not sent while its broker's e-wallet does not cover its CY charges
 var CLIENT_LOGIN = true;                  // clients sign in on the tracking page with the email and password the office gives them
 var BROKER_TEMP_OK = true;                // update 67: a broker still on the temporary password of the calculator signs in, with a reminder; false → refused (before)
 var PAY_HISTORY_DAYS = 90;                // the payments and charges listed in the history of a broker and on the board
@@ -7297,7 +7302,7 @@ function wallets_(pays, cyRows, rates) {
     b.balance = r2_(b.deposits - b.charged); left = b.balance;
     b.inYard.sort(function(x, y) { return ms_(x.r.inAt) - ms_(y.r.inAt); }).forEach(function(x) {
       b.running = r2_(b.running + x.ch.total);
-      x.covered = !(x.ch.total > 0) || left >= x.ch.total;
+      x.covered = !BOOKING_STOP || !(x.ch.total > 0) || left >= x.ch.total;      // update 131: no stop, nothing is marked as held
       if (x.covered) left = r2_(left - x.ch.total); else b.stopped++;
     });
     b.available = r2_(b.balance - b.running);
