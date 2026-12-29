@@ -2079,7 +2079,7 @@
         <button class="btn sm" id="cyAdd" hidden>+ Container in (typed)</button>
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
-      <div class="card yd-load" id="ydLoad" role="status"><i aria-hidden="true"></i><b id="ydLoadT">Loading the yard…</b><span id="ydLoadS">Reading the containers from the sheet.</span><button type="button" class="btn sm" id="ydLoadB">Try again</button></div>
+      <div class="card yd-load" id="yardWait" role="status"><i aria-hidden="true"></i><b id="yardWaitT">Loading the yard…</b><span id="yardWaitS">Reading the containers from the sheet.</span><button type="button" class="btn sm" id="yardWaitB">Try again</button></div>
       <div class="seg ym-seg" id="ymSeg" role="group" aria-label="View of the yard" hidden><button type="button" data-ymv="lists">Date in / Date out</button><button type="button" data-ymv="map">Yard map</button></div>
       <div class="card" id="ymCard" hidden>
         <div class="ym-hud"><span class="ym-name"><span class="cy-yard">TCSI</span> yard map</span><span class="ym-stat"><b id="ymN">0</b>of <span id="ymCap">196</span> spots</span><span class="ym-bar" aria-hidden="true"><i id="ymFill"></i></span><span class="ym-stat"><b id="ymToday">0</b>moves today</span>
@@ -11304,9 +11304,9 @@ var YD = { data: null, busy: false, view: "in", photos: [], pick: {} };
 var YD_WAIT = 40;
 function ydWait(st) {
   document.querySelector('[data-tab="yard"]').classList.toggle("yd-wait", !!st); if (!st) return;
-  $("ydLoad").classList.toggle("bad", st === "bad"); $("ydLoad").classList.toggle("slow", st === "slow");
-  $("ydLoadT").textContent = st === "bad" ? "The yard could not be loaded" : st === "slow" ? "Still loading…" : YMAP.view === "map" ? "Loading the yard map…" : "Loading the yard…";
-  $("ydLoadS").textContent = st === "bad" ? "Check the internet, then press Try again." : st === "slow" ? "It takes longer than usual, so it was asked again. Check the internet if this stays." : "Reading the containers from the sheet. This can take up to a minute.";
+  $("yardWait").classList.toggle("bad", st === "bad"); $("yardWait").classList.toggle("slow", st === "slow");
+  $("yardWaitT").textContent = st === "bad" ? "The yard could not be loaded" : st === "slow" ? "Still loading…" : YMAP.view === "map" ? "Loading the yard map…" : "Loading the yard…";
+  $("yardWaitS").textContent = st === "bad" ? "Check the internet, then press Try again." : st === "slow" ? "It takes longer than usual, so it was asked again. Check the internet if this stays." : "Reading the containers from the sheet. This can take up to a minute.";
 }
 async function loadCyard(anew) {
   if (YD.busy && !anew) return;
@@ -11324,7 +11324,7 @@ async function loadCyard(anew) {
   } catch (e) { if (YD.seq === id) { if (!YD.data) ydWait("bad"); fail(e); } }
   finally { if (YD.seq === id) { YD.busy = false; clearTimeout(YD.timer); } }
 }
-$("ydLoadB").onclick = function() { YD.tries = 0; loadCyard(true); };
+$("yardWaitB").onclick = function() { YD.tries = 0; loadCyard(true); };
 function ydCont(x) { return '<b class="cy-no">' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + " ft" : "size?", x.line].filter(Boolean).join(" · ")) + '</div>'; }
 function ydWho(x) { return esc(x.client || "—") + (x.broker ? '<div class="muted">Broker ' + esc(x.broker) + '</div>' : ''); }
 function ydMoney(c) {
