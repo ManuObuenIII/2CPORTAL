@@ -1392,6 +1392,7 @@ var INCOMING_EVERY_MIN = 3;               // while the board is open the sheet i
 // Update 106: the board and the Booking screen do not wait for the reading of the Incoming sheet (and of OCL's). They show the list of the last reading and
 // the open board asks for a new one behind the screen (boardIncomingTick). false = the refresh that finds it due reads it first, as before.
 var INCOMING_BACKGROUND = true;
+var INCOMING_OUT_FILL = 15;               // December 29: containers that left the port before their gate out was kept get it at most this many at each reading
 var INCOMING_MAX_ROWS = 1500;             // update 90: the LAST this many rows of the sheet are read (the OCL sheet keeps every container since 2025, the newest at the bottom)
 // Update 90: the OCL sheet lists every container of OCL, whoever trucks it. Only a row whose Trucking is one of these is 2C's to bring in; the
 // other rows are read (for the check) but never wait for a 2C tractor. [] → every row counts. A sheet without a Trucking column: every row counts.
@@ -19104,6 +19105,12 @@ function incomingDay_(v, tz) {
   });
   return best;
 }
+/* The day a container left the port, from the Out column of the Incoming sheet. The office types a day ("12/23") or the word TIP, and sometimes the wrong
+   month. at = when the portal saw that it had left: it stands in for a word, and for a day that is more than two weeks before it or after it. */
+function incomingOutDay_(d, at) {
+  var seen = at instanceof Date ? at : new Date();
+  return d instanceof Date && d.getTime() <= seen.getTime() + 86400000 && seen.getTime() - d.getTime() <= 14 * 86400000 ? d : seen;
+}
 function day_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
 // Is the day over? (a container is late once its last day has passed)
 function dayPassed_(v) { return v instanceof Date && Date.now() > v.getTime() + 86400000; }
@@ -19295,7 +19302,7 @@ function incomingRead_(book, plain, opt) {
     var m = up_(raw).match(/^([A-Z]{4})\s*-?\s*(\d{6,7})(?![0-9])/);
     if (!m) { if (/^(LODGED|PART OF)\b/.test(up_(raw))) quiet++; else skipped.push({ row: rn, why: "not a container number" }); continue; }
     var no = m[1] + m[2];
-    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), yard: cell(i, col.yard), portDay: day(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
+    var pt = up_(cell(i, col.port)), g = { row: rn, containerNo: no, out: cell(i, col.out), outDay: day(i, col.out), yard: cell(i, col.yard), portDay: day(i, col.yard), storage: day(i, col.storage), demurrage: day(i, col.demurrage),
       remarks: txt_(up_(cell(i, col.remarks)), 60), port: portOf_(INCOMING_PORTS[pt] || pt), portText: txt_(pt, 40), broker: txt_(up_(cell(i, col.broker)), 60),
       size: (cell(i, col.size).match(/20|40|45/) || [""])[0], item: txt_(cell(i, col.item), 120), weight: txt_(cell(i, col.weight), 20), line: txt_(up_(cell(i, col.line)), 60),
       bl: txt_(up_(cell(i, col.bl)), 40), over: day(i, col.over), own: ownCols.map(function(nm) { return own[nm] > -1 ? clean_(shown[i][own[nm]]) : ""; }),
@@ -19517,10 +19524,19 @@ function incomingSync_(who, force) {
       });
       if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SHIP_HEADERS.length).setValues(fresh);
       out.added = fresh.length;
+      // the row of the sheet of this same container (its BL too) with something in its Out column
+      var outRow = function(s) { return data.rows.filter(function(g) { return g.containerNo === s.containerNo && normKey_(g.bl) === normKey_(s.bl) && !!g.out; }).pop(); };
+      // December 29: the containers that left before this was right get their gate out too, a few at each reading, so that Pre-adviser has them
+      var late = 0;
+      if (PREADV_ON) all.forEach(function(s) {
+        if (late >= INCOMING_OUT_FILL || s.source !== "INCOMING" || s.kind !== "LOADED" || s.status !== "GONE" || s.outAt || now.getTime() - ms(s.updatedAt) > PREADV_DAYS * 86400000) return;
+        var lr = outRow(s);
+        if (lr) { shipSet_(sh, s.row, { "OUT AT": incomingOutDay_(lr.outDay, s.updatedAt) }); late++; chg++; }
+      });
       // a container that waited and is no longer in the sheet, has its Out date now, or whose row was hidden there, moved without the portal
       all.forEach(function(s) { if (s.source === "INCOMING" && s.state === "AVAILABLE" && !waiting[s.containerNo]) {
-        var gf = { "STATUS": "GONE" }, gr = data.rows.filter(function(g) { return g.containerNo === s.containerNo && g.out instanceof Date; }).pop();
-        if (PREADV_ON && gr && !s.outAt) gf["OUT AT"] = gr.out;      // update 101: its gate out, for the Pre-adviser tab
+        var gf = { "STATUS": "GONE" }, gr = outRow(s);
+        if (PREADV_ON && gr && !s.outAt) gf["OUT AT"] = incomingOutDay_(gr.outDay, now);      // update 101: its gate out, for the Pre-adviser tab
         shipSet_(sh, s.row, gf); out.gone++;
       } });
     }, true);
