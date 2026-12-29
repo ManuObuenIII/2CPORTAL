@@ -20,6 +20,7 @@ node yard127.js | tail -1
 node yardmap128.js | tail -1
 node freeze129.js | tail -1
 node sos133.js | tail -1
+node place134.js | tail -1
 node chkmap132.js | tail -1
 node ideas102.js | tail -1
 node ml105.js | tail -1
