@@ -148,5 +148,6 @@ if (!window.__step121) { PLAN_MOUNTED = false; }
 if (!window.__step124) { TRAVEL_ON = false; }      // update step 124: travel and waiting times, the ETA on Fleet
 if (!window.__step123) { AUTO_BACK = false; FLEET_LEAN = false; ADDR_TYPED = true; }      // update step 123: the portal decides where the empty goes
 if (!window.__step122) { FLEET_WORK = false; PLANNER_ONLY = false; }      // update step 122: the planner works on Fleet
+if (!window.__step141) ASSIGN_TAB = false;      // update step 141: the planner's screen Assign trips, and no container lists on Fleet
 if (!window.__step140) { RETURN_ASK_ON = false; YARD_ENDS_TRIP = false; YARD_STARTS_TRIP = false; }      // update step 140: the driver asks dispatch where the empty goes, and waits for the answer
 if (!window.__step138) { EMPTY_PHOTOS_ON = false; }      // update step 138: the photos of the empty container after unloading. Older checks go straight to the empty return

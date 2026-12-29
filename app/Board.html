@@ -986,6 +986,42 @@
     }
     .cy-room { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:6px 0 10px; } .cy-room input { width:86px; margin:0 0 0 6px; display:inline-block; } .cy-room label { margin:0; } .cy-adv { padding:0 0 10px; line-height:2; } .cy-free summary { cursor:pointer; font-weight:700; padding:10px 0; }
   .sp-noadr { color:#b45309; font-size:12.5px; }
+    /* update 141: Assign trips (MANU: "should not be this colorful"): white and grey, one red, small dots for what is urgent */
+    #asg { --ln:#e4dfe0; --rd:#c01a20; --sf:#faf1f1; --k:#1c1416; --s2:#5f5659; font-size:15px; line-height:1.4; color:var(--k); }
+    #asg button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; } #asg button:focus-visible, #asg .asg-row:focus-visible { outline:3px solid #1d4ed8; outline-offset:1px; }
+    #asg h2 { margin:0 0 8px; font-size:17px; line-height:1.3; } #asg p { margin:0; } #asg .sub { color:var(--s2); font-size:13.5px; } #asg [hidden] { display:none !important; }
+    .asg-top { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+    .asg-date { display:flex; align-items:center; background:#fff; border:1px solid var(--ln); border-radius:12px; font-weight:700; } .asg-date button { width:46px; height:46px; font-size:22px !important; } #asg button:disabled { cursor:default; } .asg-date button:disabled { opacity:.3; } .asg-date span { flex:1; min-width:190px; text-align:center; } .asg-date i { font-style:normal; }
+    .asg-work { display:grid; grid-template-columns:190px minmax(0,1fr) 330px; gap:12px; align-items:start; } .asg-work > *, .asg-col > * { min-width:0; } .asg-box { background:#fff; border:1px solid var(--ln); border-radius:16px; padding:12px; }
+    .asg-seg { display:flex; background:#f1eeee; border-radius:12px; padding:3px; } .asg-seg button { flex:1; min-height:44px; padding:0 6px; border-radius:9px; font-weight:700 !important; } .asg-seg button b { color:var(--s2); font-weight:600; margin-left:3px; }
+    .asg-seg [aria-pressed=true] { background:var(--k) !important; color:#fff !important; } .asg-seg [aria-pressed=true] b { color:#fff; } .asg-vw { width:270px; background:#e9e4e5; } .asg-mid .asg-seg { margin-bottom:4px; }
+    .asg-hrs { margin-top:8px; } .asg-hrs button { display:flex; justify-content:space-between; align-items:center; width:100%; min-height:42px; padding:0 10px; border-radius:10px; font-weight:600 !important; white-space:nowrap; } .asg-hrs b { min-width:32px; line-height:26px; border-radius:99px; background:#eeebec; text-align:center; }
+    #asg .asg-hrs button:disabled { color:#857a7d; font-weight:400 !important; } .asg-hrs button:disabled b { background:none; font-weight:400; } #asg .asg-hrs [aria-pressed=true] { background:var(--rd); color:#fff; } .asg-hrs [aria-pressed=true] b { background:#fff; color:var(--rd); }
+    .asg-row { display:flex; gap:6px; align-items:center; padding:12px 8px 12px 0; border-bottom:1px solid var(--ln); cursor:grab; user-select:none; -webkit-user-select:none; } .asg-row:last-of-type { border-bottom:0; } .asg-row.off { cursor:default; padding-left:8px; } .asg-row.lift { opacity:.35; } .asg-row[aria-pressed=true] { background:var(--sf); box-shadow:inset 3px 0 var(--rd); border-radius:6px; }
+    .asg-grab { flex:none; width:40px; height:54px; display:grid; place-items:center; touch-action:none; color:#7b6f72; font-size:20px; } .asg-row.off .asg-grab { display:none; } .asg-w { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .asg-no { font-weight:700; font-size:16.5px; } .asg-no small { font-size:13.5px; color:var(--s2); font-weight:400; } .asg-ln { font-size:13.5px; color:var(--s2); }
+    .asg-dot { white-space:nowrap; font-size:13.5px; margin-left:8px; font-weight:400; } .asg-dot::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; background:var(--rd); } .asg-dot.e::before { background:#d08a00; }
+    .asg-col { display:grid; gap:12px; } .asg-tr { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--ln); align-items:flex-start; } .asg-tr:last-child { border:0; padding-bottom:0; }
+    .asg-leg { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; padding-left:10px; border-left:3px solid var(--ln); } .asg-leg.in { border-color:var(--rd); } #asg .asg-leg button { flex:none; min-height:44px; padding:0 6px; text-decoration:underline; color:var(--s2); font-size:13.5px; }
+    .asg-mh { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:12px; } #asg .asg-go { flex:none; min-height:46px; padding:0 16px; border-radius:11px; background:var(--rd); color:#fff; font-weight:700; } #asg .asg-go.out { background:#fff; color:var(--rd); border:1.5px solid var(--rd); align-self:center; }
+    #asgMt .asg-tr { border-top:1px solid var(--ln); border-bottom:0; padding:14px 0; } .asg-why { font-size:13.5px; margin:6px 0 0 13px !important; font-weight:600; } .asg-nm { border-top:1px solid var(--ln); padding-top:12px; } .asg-nl { padding:6px 0; } .asg-nl .sub { display:block; } .asg-hint { font-size:13.5px; margin-top:3px; }
+    .asg-dbl { display:inline-block; background:var(--k); color:#fff; border-radius:99px; font-size:12.5px; font-weight:700; padding:1px 9px; white-space:nowrap; } .asg .fc-face, #asg .fc-face { width:42px; height:42px; border-radius:10px; box-shadow:none; background:#ece7e8; color:var(--s2); }
+    .asg-trk { display:grid; gap:8px; margin-top:10px; } #asg .asg-drv { display:flex; gap:10px; align-items:center; width:100%; text-align:left; border:1px solid var(--ln); border-radius:12px; padding:9px 10px; background:#fff; } .asg-drv b, .asg-drv small { display:block; } .asg-drv small { color:var(--s2); font-size:13.5px; line-height:1.3; } .asg-drv .nm { min-width:0; overflow-wrap:anywhere; line-height:1.25; }
+    .asg-drv .eta { margin-left:auto; text-align:right; flex:none; } .asg-drv .eta small { white-space:nowrap; } #asg .asg-drv.over { border:1px solid var(--rd); box-shadow:inset 0 0 0 1px var(--rd); background:var(--sf); } #asg.drag .asg-drv:not(.lt), #asg.pick .asg-drv:not(.lt) { border-style:dashed; border-color:#a8979b; } #asg .asg-drv.lt { background:#f7f5f5; color:var(--s2); }
+    #asg .asg-more { min-height:44px; margin-top:6px; text-decoration:underline; color:var(--s2); font-size:13.5px; padding:0; text-align:left; } .asg-none { padding:16px 4px; color:var(--s2); }
+    .asg-ghost { position:fixed; z-index:90; pointer-events:none; background:#fff; border:2px solid #c01a20; border-radius:12px; padding:8px 14px; font-weight:700; box-shadow:0 10px 28px rgba(0,0,0,.2); transform:translate(-50%,-130%) rotate(-2deg); }
+    .asg-toast { position:fixed; z-index:95; left:50%; top:72px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 28px); background:#1c1416; color:#fff; border-radius:12px; padding:6px 8px 6px 16px; display:flex; gap:10px; align-items:center; } #asg .asg-toast button { min-height:44px; padding:0 10px; font-weight:700; text-decoration:underline; }
+    #asg.mm .asg-work { grid-template-columns:minmax(0,1fr) minmax(0,420px); } #asg.mm .asg-work:has(#asgDone[hidden]) { grid-template-columns:minmax(0,1fr); } #asg.mm .asg-col { display:contents; } #asg.mm .asg-nav, #asg.mm .asg-side { display:none; }
+    .fp-tab { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:4px 0; }
+    @media (max-width:1080px) and (min-width:781px) { .asg-work { grid-template-columns:160px minmax(0,1fr) 260px; } #asg .asg-drv { flex-wrap:wrap; row-gap:2px; } .asg-drv .nm { flex:1; } .asg-drv .eta { margin-left:52px; display:flex; gap:8px; flex-basis:100%; } }
+    @media (max-width:1080px) { #asg.mm .asg-work { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:780px) {
+      #asg { padding-bottom:200px; } #asg.mm { padding-bottom:90px; } .asg-top { flex-wrap:nowrap; gap:8px; margin-bottom:10px; } .asg-vw { flex:1.35; width:auto; min-width:0; font-size:14px; } .asg-vw button { white-space:nowrap; padding:0 3px; } .asg-date { flex:1; min-width:0; font-size:14px; } .asg-date span { min-width:0; white-space:nowrap; } .asg-date button { width:30px; flex:none; } .asg-date i { display:none; } .asg-work { grid-template-columns:minmax(0,1fr); gap:10px; } .asg-box { padding:10px; } #asgMt .asg-tr { flex-wrap:wrap; } #asgMt .asg-tr .asg-go { width:100%; } #asgMt .asg-tr .asg-w { flex:1 1 60%; }
+      .asg-hrs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; } .asg-hrs button { width:auto; flex:none; gap:8px; border:1px solid var(--ln) !important; } .asg-hrs button:disabled { display:none; } .asg-dot { margin-left:0; display:inline-block; }
+      .asg-side { position:fixed; z-index:55; left:0; right:0; bottom:0; border-radius:18px 18px 0 0; box-shadow:0 -8px 26px rgba(0,0,0,.13); padding:12px; } #asg .asg-side h2 { font-size:14.5px; margin:0; } .asg-side .asg-none { padding:6px 0; }
+      .asg-trk { display:flex; overflow-x:auto; margin-top:8px; } #asg .asg-drv { flex:0 0 auto; width:auto; max-width:290px; padding:8px 10px; gap:9px; } .asg-drv .nm { max-width:130px; } .asg-drv .eta { margin-left:6px; } #asg .asg-drv .fc-face { width:38px; height:38px; } #asg .asg-more { margin:0; flex:0 0 118px; line-height:1.3; }
+      body:has(#asg:not([hidden]):not(.mm)) .gc-fab { display:none; }
+    }
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
   th.st-grp { border-bottom:1px solid var(--line); padding-bottom:3px; } tr.st-hr th { padding-top:3px; } .st-none { text-transform:none; letter-spacing:0; font-weight:400; color:var(--sub); margin-left:12px; font-size:12.5px; }
@@ -1180,6 +1216,7 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
+      <button data-go="assign" data-perm="dispatch" id="navAssign" hidden><span class="ic">🗂️</span><span class="tx"><b>Assign trips</b><small>For the planner: containers by hour, drivers by ETA</small></span><i class="n" id="nAssign" hidden></i></button>
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
@@ -1280,6 +1317,14 @@
         <div class="card"><div id="map"></div>
           <div class="row" style="margin-top:8px"><button class="btn sm plain" id="mapFit">Fit all tractors</button><div class="muted grow" id="mapMsg"></div></div></div>
       </div>
+    </div>
+
+    <div data-tab="assign" id="asg" hidden>
+      <div class="asg-top"><div class="asg-date"><button type="button" id="asgPrev" aria-label="Earlier day">‹</button><span id="asgDay"></span><button type="button" id="asgNext" aria-label="Next day">›</button></div><div class="asg-seg asg-vw" id="asgVw"></div></div>
+      <div class="asg-work"><nav class="asg-box asg-nav" aria-label="Booking hour"><div class="asg-seg" id="asgAp"></div><div class="asg-hrs" id="asgHrs"></div></nav>
+        <div class="asg-col"><section class="asg-box" id="asgMt" hidden></section><section class="asg-box asg-mid" id="asgMid"></section><section class="asg-box" id="asgDone" hidden></section></div>
+        <aside class="asg-box asg-side" id="asgSide" aria-label="Drivers"></aside></div>
+      <div class="asg-toast" id="asgToast" role="status" hidden></div>
     </div>
 
     <div data-tab="plan" hidden>
@@ -2726,7 +2771,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 140;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 141;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3069,6 +3114,7 @@ function go(tab) {
   if (B.tab === "hours") loadHours();
   if (B.tab === "upkeep") loadUpkeep();
   if (B.tab === "ship") loadShip();
+  if (B.tab === "assign") asgOpen();
   if (B.tab === "preadv") loadPreadv();
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
@@ -3254,7 +3300,7 @@ function flPlan(x, inTable) {
   if (!B.data.fleetWork || !B.data.plan) return "";
   var v = flPlanDriver(x), may = flPlanOn(); if (!v) return "";
   var P = B.data.plan, up = v.name.toUpperCase(), g = P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], m = P.mounted ? v.mount || null : null, f = FLP[x.plate] || {}, o = B.data.options;
-  var opt = function(val, t, on, off) { return '<option value="' + esc(val) + '"' + (on ? ' selected' : '') + (off ? ' disabled' : '') + '>' + esc(t) + '</option>'; }, tcsi = function(t) { return /\b(TALA|TCSI)\b/i.test(t || ""); };
+  var TAB = !!B.data.assignTab, opt = function(val, t, on, off) { return '<option value="' + esc(val) + '"' + (on ? ' selected' : '') + (off ? ' disabled' : '') + '>' + esc(t) + '</option>'; }, tcsi = function(t) { return /\b(TALA|TCSI)\b/i.test(t || ""); };
   var trips = []; if (g) g.cont.concat(g.items).forEach(function(q) { trips.push(q); if (q.pick) trips.push(Object.assign({ shown: q.shown }, q.pick)); });
   var pill = function(c, t) { return '<span class="pill ' + c + '">' + t + '</span>'; };
   var lean = !!B.data.fleetLean, line = function(q) { return '<div class="fp-t"><b>' + esc(q.containerNo || q.tripLabel) + '</b> ' + (lean && inTable ? '' : '<span class="muted">' + esc(dpShort(q.pickup)) + ' → ' + esc(dpShort(q.dropTo || q.drop)) + '</span> ') + pill(q.shown ? "warn" : "off", q.shown ? "NOT YET STARTED" : "PLANNED") + (!may ? '' : ' <button type="button" class="fp-x" data-fp="cancel" data-id="' + esc(q.id) + '" title="Cancel this trip" aria-label="Cancel the trip of ' + esc(q.containerNo) + '">✕</button>') + '</div>'; };
@@ -3277,7 +3323,7 @@ function flPlan(x, inTable) {
   // update 123 (card "The CY checker picks it"): the import once an empty is mounted. With nothing to take out of TCSI, the import can go at once
   var given = back.length || (m && (m.out || (m.planned && !tcsi(m.planned)) || (m.fixed && !tcsi(m.fixed)) || m.ok)), wait = !!P.tcsi && P.tcsi.outs > 0 && !given && !f.skip;
   if (!m && P.tcsi) { if (!back.length) ret = '<div class="fp-t">' + pill(P.tcsi.outs ? "info" : "off", P.tcsi.outs ? "WAITS FOR CY CHECKER" : "NO EMPTY READY AT TCSI") + '</div>'; }
-  else if (!m) {
+  else if (!m && !TAB) {
     var tk = flTaken("ret", x.plate), es = plAssignList().filter(function(q) { return q.kind === "EMPTY" && q.tripType && q.drop && !q.late && !tk["s:" + q.id]; });
     rl = opt("", es.length ? (back.length ? "Add another return…" : "Container to return…") : "No booked empty at TCSI", !f.ret) + es.map(function(q) { return opt("s:" + q.id, [q.containerNo, q.size ? q.size + "'" : "", "to " + dpShort(q.drop), q.booking].filter(Boolean).join(" · "), f.ret === "s:" + q.id); }).join("");
   }
@@ -3290,6 +3336,7 @@ function flPlan(x, inTable) {
   var portAt = function(name) { var p = E && E.cur ? tvOf(name) : null, g = p ? tvGo(E.cur.e, p) : null; return g == null ? 0 : E.cur.e.k === "P" ? E.cur.arr : E.cur.ms + g * 60000; };      // a truck whose last stop is a port is at the port when it arrives there
   var early = function(q) { var at = q.bookingMs ? portAt(q.pickup) : 0; return !!at && (/\d:\d\d/.test(q.booking || "") ? q.bookingMs : q.bookingMs + 86340000) + (Number(TV.grace) || 0) * 60000 < at; };
   var whyOf = function(q, d) { return !q.tripType ? "no trip" : dpNoBudget(q) ? "no trip budget" : plDestOpen(d) ? "pick its trip on Booking" : !q.pickup ? "no port" : ""; };
+  if (TAB) { is = []; wait = false; }      // update 141 (MANU: "on the fleet tab, the containers doesnt need to be assigned"): on Assign trips
   if (E && !f.all) is = is.filter(function(q) { return whyOf(q, plDest(q)) || !early(q); }).concat(is.filter(function(q) { return !whyOf(q, plDest(q)) && early(q); }));      // the ones the truck can make come first
   var il = opt("", is.length ? (imp.length ? "Add another import…" : "Import to pick up at port…") : "No booked import", !f.imp) + is.map(function(q) {
     var d = plDest(q), why = whyOf(q, d), soon = !why && early(q), off = soon && !f.all && f.imp !== q.id;
@@ -3299,15 +3346,18 @@ function flPlan(x, inTable) {
   var etaLine = !E ? '' : p0 ? '<div class="fp-eta">Can be at the port ' + (p0 <= tvNow() + 60000 ? '<b>now</b>' : 'about <b>' + esc(tvAt(p0)) + '</b>') + ' <span class="muted">from ' + esc(E.cur.name) + '</span></div>' : E.why ? '<div class="fp-eta muted">When it can be at the port is not known: no travel time for ' + esc(E.why) + '.</div>' : '';
   if (nEarly) etaLine += '<div class="fp-t muted">' + nEarly + (nEarly === 1 ? ' import is' : ' imports are') + ' booked before that' + (f.all ? '' : ' and greyed') + '. <button type="button" class="fp-skip" data-fp="' + (f.all ? 'intime' : 'all') + '">' + (f.all ? 'Grey them again' : 'Show all imports') + '</button></div>';
   if (!may && !ret && !imp.length) return "";
+  var chg = TAB && rl && !f.chg && f.ret === undefined;
+  if (chg) rl = "";
+  if (TAB) il = "";
   var sel = function(k, h, lbl) { return may && h ? '<select data-fps="' + k + '" aria-label="' + lbl + ' for ' + esc(v.name) + '">' + h + '</select>' : ''; };
-  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may ? '' : '<div class="fp-t muted">None</div>')) + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may ? '' : '<div class="fp-t muted">None</div>')) + (wait && may ? (imp.length ? '' : '<div class="fp-t muted">After the CY checker gives the empty <button type="button" class="fp-skip" data-fp="skip">Import with no empty</button></div>') : (may ? etaLine : '') + sel("imp", il, "Import container")) + '</div></div>' +
-    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> ' : '') + (may && (f.ret !== undefined || f.imp || f.skip || f.all) ? '<button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
+  return '<div class="fp" data-stop data-plate="' + esc(x.plate) + '" data-drv="' + esc(v.name) + '" data-no="' + esc(m ? m.no : "") + '"><div class="fp-r"><span class="fp-l">Return</span><div>' + (ret || (may && !TAB ? '' : '<div class="fp-t muted">None</div>')) + (chg && may ? '<button type="button" class="fp-skip" data-fp="chg">Change the return</button>' : '') + sel("ret", rl, "Container to return") + '</div></div><div class="fp-r"><span class="fp-l">Import</span><div>' + (imp.map(line).join("") || (may && !TAB ? '' : '<div class="fp-t muted">None</div>')) + (wait && may ? (imp.length ? '' : '<div class="fp-t muted">After the CY checker gives the empty <button type="button" class="fp-skip" data-fp="skip">Import with no empty</button></div>') : (may ? etaLine : '') + sel("imp", il, "Import container")) + '</div></div>' +
+    (may && (f.ret !== undefined || f.imp) ? '<button type="button" class="btn sm" data-fp="go">Assign</button> ' : '') + (TAB && may && !imp.length ? '<button type="button" class="fp-tab" data-fp="tab">Assign trips ›</button>' : '') + (may && (f.ret !== undefined || f.imp || f.skip || f.all || f.chg) ? '<button type="button" class="btn sm plain" data-fp="clear">Clear</button>' : '') + '</div>';
 }
 function flPlanChange(e) {
   var s = e.target.closest ? e.target.closest("select[data-fps]") : null; if (!s) return;
   var p = s.closest(".fp").getAttribute("data-plate"), k = s.getAttribute("data-fps"), f = FLP[p] = FLP[p] || {}, v = flPlanDriver({ plate: p }), was = v && v.mount && v.mount.planned ? "m:" + v.mount.planned : "";
   if (k === "ret" ? s.value.toUpperCase() === was.toUpperCase() : !s.value) delete f[k]; else f[k] = s.value;
-  if (f.ret === undefined && !f.imp && !f.skip && !f.all) delete FLP[p];
+  if (f.ret === undefined && !f.imp && !f.skip && !f.all && !f.chg) delete FLP[p];
   s.blur(); renderLive();
 }
 async function flPlanClick(e) {
@@ -3316,6 +3366,8 @@ async function flPlanClick(e) {
   if (what === "clear") { delete FLP[plate]; renderLive(); return; }
   if (what === "skip") { (FLP[plate] = FLP[plate] || {}).skip = true; renderLive(); return; }
   if (what === "all" || what === "intime") { (FLP[plate] = FLP[plate] || {}).all = what === "all"; if (what === "intime" && FLP[plate].ret === undefined && !FLP[plate].imp && !FLP[plate].skip) delete FLP[plate]; renderLive(); return; }
+  if (what === "tab") { go("assign"); return; }
+  if (what === "chg") { (FLP[plate] = FLP[plate] || {}).chg = true; renderLive(); return; }
   if (what === "cancel" && b.getAttribute("data-sure") !== "1") { b.setAttribute("data-sure", "1"); b.textContent = "Cancel the trip?"; return; }
   b.disabled = true;
   try {
@@ -3338,6 +3390,290 @@ async function flPlanClick(e) {
   await load(false); if (SP.data) loadShip(true);
 }
 ["liveTable", "flCards"].forEach(function(id) { $(id).addEventListener("change", flPlanChange); $(id).addEventListener("click", flPlanClick); });
+/* ---------- Update 141: Assign trips, the planner's own screen ----------
+   MANU, December 30: "on the left most side, AM and PM list can be selected, AM show AM hrs, PM, show PM hours / middle are the available containers based on
+   the time selected, either import delivery or empty return / right most side are drivers that can be assigned that will reach the pick-up date and time based
+   on its ETA", "container can be dragged to the driver, when assigned, the container should be removed from the list", "TCSI to empty return depot … Port to
+   warehouse delivery, then its a double transaction", "system should be able to match containers based on location and ETAs".
+   k: I = import (its booking is at the port of pick-up), R = empty return (its booking is at the port or CY where it is returned). A trip is saved with
+   boardCreateDispatch as from Fleet before; asgLine puts it in the line of the driver by the time of its booking. */
+var ASG = { day: "", pm: false, h: null, k: "I", sel: "", late: false, m: false, pend: {}, gone: {}, back: {}, jobs: Promise.resolve(), n: 0, dirty: false, bad: [], warn: [], D: null, moved: 0, D0: null, M: [], undo: null, tt: 0 };
+var ASG_WAIT = 4;      // hours a truck may wait between the return and the import of a matched double transaction
+function asgOff() { var T = B.data.travel; return (T && T.off !== undefined ? Number(T.off) : 480) * 60000; }
+function asgDate(ms) { return new Date(ms + asgOff()); }
+function asgDay(ms) { return asgDate(ms).toISOString().slice(0, 10); }
+function asgDayMs(day) { return Date.parse(day + "T00:00:00Z") - asgOff(); }
+function asgTm(ms) { var d = asgDate(ms), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + " " + (h < 12 ? "AM" : "PM"); }
+function asgHr(h) { return (h % 12 || 12) + ":00 " + (h < 12 ? "AM" : "PM"); }
+function asgDayTx(day) { var d = new Date(day + "T00:00:00Z"); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + ", " + TV_MON[d.getUTCMonth()] + " " + d.getUTCDate(); }
+function asgAt(ms, day) { ms = Math.round(ms / 300000) * 300000; return (asgDay(ms) === day ? "" : TV_MON[asgDate(ms).getUTCMonth()] + " " + asgDate(ms).getUTCDate() + ", ") + asgTm(ms); }
+function asgDur(ms) { var m = Math.max(5, Math.round(ms / 300000) * 5), h = Math.floor(m / 60); return h > 47 ? Math.floor(h / 24) + " days" : (h ? h + " h" : "") + (h && m % 60 ? " " : "") + (m % 60 ? m % 60 + " min" : ""); }
+function asgOne(n, w) { return n + " " + (w || "container") + (n === 1 ? "" : "s"); }
+// one booked container as the screen needs it
+function asgBox(x) {
+  var R = x.kind === "EMPTY", d = R ? { v: "-", to: x.drop } : plDest(x), timed = /\d:\d\d/.test(x.booking || ""), ms = x.bookingMs, now = tvNow(), u = 2, tag = "", at = R ? x.lctMs : x.storageMs;
+  var off = !ms ? "its booking date cannot be read" : R ? (x.late ? "its LCT has passed" : !x.tripType || !x.drop || flPlaceName(x.drop) === "TCSI" ? "it has no return place yet" : "") : !x.tripType ? "its trip is not known" : dpNoBudget(x) ? "set its trip budget on Booking first" : plDestOpen(d) ? "pick its trip on Booking first" : !x.pickup ? "it has no port yet" : "";
+  if (at) {
+    var left = Math.round((asgDayMs(asgDay(at)) - asgDayMs(asgDay(now))) / 86400000);
+    if (R) { if (!x.late && at - now < 86400000) { u = 1; tag = "LCT in 24 h"; } else if (x.late) { u = 0; tag = "LCT passed"; } }
+    else if (left < 0) { u = 0; tag = "Overstaying +" + (-left) + (left === -1 ? " day" : " days"); }
+    else if (left < 2) { u = 1; tag = left ? "Storage ends tomorrow" : "Storage ends today"; }
+  }
+  return { id: x.id, no: x.containerNo, size: x.size, R: R, I: !R, a: x.pickup, b: d.to, bTx: R ? flPlaceName(x.drop) : flPlaceName(d.v && d.v !== "ELSE" && d.v !== "TALA" && d.v !== "-" ? whShort(x, { id: d.v, to: d.to }) : d.to), cl: x.client || x.consignee || "", ms: ms || 0, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", h: ms && timed ? asgDate(ms).getUTCHours() : null, off: off, u: u, tag: tag };
+}
+function asgList() { return plAssignList().filter(function(x) { return !ASG.pend[x.id]; }).map(asgBox); }
+function asgWaiting() { var t = asgDay(tvNow()); return asgList().filter(function(c) { return c.day === t; }).length; }
+// a planned trip of the plan, in the same shape
+function asgTrip(q, cont) {
+  var bk = q.book || "", timed = /\d:\d\d/.test(bk), ms = q.bookMs || 0, tcsi = flPlaceName(q.pickup) === "TCSI";
+  return { dp: q.id, id: q.ship || "", no: [q.containerNo, q.containerNo2].filter(Boolean).join(" + ") || q.tripLabel, R: !!q.back, I: !q.back && !tcsi, a: q.pickup, b: q.drop, bTx: flPlaceName(q.dropTo || q.drop), ms: ms, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", cont: !!cont, shown: q.shown };
+}
+// Puts a trip in a line by the time of its booking; at the same time the return goes before the import. → its place
+function asgLine(line, c) {
+  var i = line.length;
+  while (i > 0 && !line[i - 1].cont && c.due && line[i - 1].due && (line[i - 1].due > c.due || (line[i - 1].due === c.due && c.R && !line[i - 1].R))) i--;
+  line.splice(i, 0, c); return i;
+}
+/* The drivers with a tractor: cur = where and when the truck is free after what it is on now (flEta), line = the trips planned after that. */
+function asgDrivers() {
+  var seen = {}, P = B.data.plan, sent = {}, out = [];
+  P.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { sent[q.id] = 1; if (q.pick) sent[q.pick.id] = 1; }); });
+  B.data.live.forEach(function(x) {
+    var v = flPlanDriver(x); if (!v || seen[v.name]) return; seen[v.name] = 1;
+    var up = v.name.toUpperCase(), g = P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0], line = [], E = null, legs;
+    if (g) { g.cont.forEach(function(q) { line.push(asgTrip(q, true)); }); g.items.forEach(function(q) { line.push(asgTrip(q)); if (q.pick) line.push(asgTrip(Object.assign({ shown: q.shown }, q.pick))); }); }
+    line = line.filter(function(t) { return !ASG.gone[t.dp]; });
+    for (var id in ASG.pend) { var p = ASG.pend[id]; if (p.name === v.name && !(p.dp && sent[p.dp])) asgLine(line, Object.assign({}, p.c, { dp: p.dp || "", wait: true })); }
+    try { legs = flLegs(x).filter(function(l) { return l.k !== "q"; }); E = B.data.travel && B.data.travel.on ? flEta(x, legs) : null; } catch (e) { E = null; }
+    var o = v.openReturn;
+    out.push({ name: v.name, plate: x.plate, photo: x.photo, cur: E && E.cur, why: E && E.why || "", line: line, open: !!(o && o.state !== "WAITING") && !(g && g.cont.length) });
+  });
+  return out;
+}
+// One trip after what the truck did before → { at: when it reaches the place of the booking (null = not known), cur: when it is free after it }
+function asgStep(cur, t) {
+  var MIN = 60000, A = cur && tvOf(t.a), Z = cur && tvOf(t.b), g1 = A ? tvGo(cur.e, A) : null; if (g1 == null) return { at: null, cur: null };
+  var same = A.id === cur.e.id && cur.waited, there = A.k === "P" && cur.e.k === "P" ? cur.arr : same ? cur.ms : cur.ms + g1 * MIN, bk = t.timed ? t.ms : 0, go = Z ? tvGo(A, Z) : null;
+  var leave = t.I ? Math.max(same ? cur.ms : 0, Math.max(there, bk > there ? bk : 0) + (same && bk <= there ? 0 : A.w * MIN)) : there + (same ? 0 : A.w * MIN);
+  if (go == null) return { at: t.R ? null : there, cur: null };
+  var arr = leave + go * MIN; if (t.R) arr = Math.max(arr, 0);
+  return { at: t.R ? arr : there, cur: { ms: (t.R ? Math.max(arr, bk) : arr) + Z.w * MIN, arr: arr, e: Z, waited: true } };
+}
+function asgRun(d, line) { var cur = d.cur; return line.map(function(t) { var r = asgStep(cur, t); cur = r.cur; return r.at; }); }
+// Which trips of a line are in a double transaction, as dblSync_ on the server says it: a return, and right after it a trip from a port
+function asgPairs(line, open) { var prev = open ? -1 : null, o = {}; line.forEach(function(t, i) { if (t.cont) { o[i] = 1; prev = null; return; } if (prev !== null && t.I) { o[i] = 1; if (prev >= 0) o[prev] = 1; prev = null; return; } prev = t.R ? i : null; }); return o; }
+// Can this driver take this container? → { at, ok, busy: a later trip would be late, dbl }
+function asgTry(d, c) {
+  var line = d.line.slice(), i = asgLine(line, c), ats = asgRun(d, line), old = i < line.length - 1 ? asgRun(d, d.line) : null, busy = false;
+  for (var j = i + 1; j < line.length; j++) if (line[j].due && ats[j] != null && ats[j] > line[j].due && !(old[j - 1] > line[j].due)) busy = true;
+  var was = i > 0 && i < d.line.length ? asgPairs(d.line, d.open) : {};
+  return { d: d, at: ats[i], busy: busy, cut: !!(was[i] && was[i - 1] && d.line[i - 1].R), ok: ats[i] != null && ats[i] <= c.due && !busy, dbl: !!asgPairs(line, d.open)[i] };
+}
+function asgCan(c) { return !c.off && c.due >= tvNow(); }
+/* The matching. 1: the urgent imports (overstaying, then storage that ends) get a driver before all others. 2: every return with every import whose port the
+   truck reaches in time after it, at most ASG_WAIT hours early: the nearest places with the shortest wait first. 3: what is left goes alone, by its booking. */
+function asgMatch(day, drivers) {
+  var DS = drivers.map(function(d) { return Object.assign({}, d, { line: d.line.slice() }); }), L = day.filter(asgCan), I = L.filter(function(c) { return !c.R; }), R = L.filter(function(c) { return c.R; }), used = {}, out = [], P = [], H = 3600000;
+  var best = function(c) { return DS.map(function(d) { return asgTry(d, c); }).filter(function(q) { return q.ok && !q.cut; }).sort(function(x, y) { return (y.dbl ? 1 : 0) - (x.dbl ? 1 : 0) || y.at - x.at; }); };      // cut: it would part a return from its import
+  R.forEach(function(a) { var Z = tvOf(a.b); I.forEach(function(b) {
+    var A = tvOf(b.a), go = Z && A ? tvGo(Z, A) : null; if (go == null) return;
+    var w = a.timed && b.timed ? (b.ms - a.ms - (Z.k === "P" ? 0 : Z.w + go) * 60000) / H : 0;
+    if (w >= 0 && w <= ASG_WAIT && a.due <= b.due) P.push({ a: a, b: b, w: w, n: go, x: a.timed && b.timed ? 0 : 1 });
+  }); });
+  P.sort(function(x, y) { return x.x - y.x || x.n / 30 + x.w - y.n / 30 - y.w; });
+  var pair = function(p) {
+    if (used[p.a.id] || used[p.b.id]) return;
+    var l = best(p.a); for (var i = 0; i < l.length; i++) {
+      var d = l[i].d, was = d.line; d.line = was.slice(); asgLine(d.line, p.a);
+      var q = asgTry(d, p.b); if (q.ok && q.dbl) { asgLine(d.line, p.b); used[p.a.id] = used[p.b.id] = 1; out.push({ d: d, l: [p.a, p.b], at: l[i].at, w: p.w, n: p.n, both: p.a.timed && p.b.timed }); return; }
+      d.line = was;
+    }
+  };
+  var solo = function(c) { var q = !used[c.id] && best(c)[0]; if (q) { asgLine(q.d.line, c); used[c.id] = 1; out.push({ d: q.d, l: [c], at: q.at, dbl: q.dbl }); } };
+  I.filter(function(c) { return c.u < 2; }).sort(function(x, y) { return x.u - y.u || x.due - y.due; }).forEach(function(c) { P.filter(function(p) { return p.b === c; }).forEach(pair); solo(c); });
+  P.forEach(pair); L.slice().sort(function(x, y) { return x.due - y.due; }).forEach(solo);
+  return out.sort(function(x, y) { return y.l.length - x.l.length || x.l[0].due - y.l[0].due; });
+}
+function asgHit(c) { return c.day === ASG.day && (c.h === null ? ASG.h === "x" : c.h === ASG.h); }
+function asgFix() { var at = asgList().filter(asgHit), k = ASG.k === "R"; if (at.length && !at.some(function(c) { return c.R === k; })) ASG.k = at[0].R ? "R" : "I"; }
+function asgFirst(from) {
+  var l = asgList().filter(function(c) { return c.day === ASG.day && (c.h === null || (c.h >= 12) === ASG.pm); }), t = l.filter(function(c) { return c.h !== null; }).map(function(c) { return c.h; }).sort(function(a, b) { return a - b; }), n = t.filter(function(h) { return h >= (from || 0); });
+  ASG.h = t.length ? (n.length ? n[0] : t[0]) : l.length ? "x" : null; ASG.sel = ""; asgFix();
+}
+function asgDays() { var o = {}; asgList().forEach(function(c) { if (c.day) o[c.day] = 1; }); return Object.keys(o).sort(); }
+function asgOpen() {
+  var now = tvNow(), today = asgDay(now);
+  if (!ASG.day || (ASG.seen && ASG.seen !== today)) {      // opens on the next booking: today, else the first day after it that has one
+    var l = asgList().filter(function(c) { return c.due >= now; }).sort(function(a, b) { return a.due - b.due; }), c = l[0]; ASG.seen = today;
+    ASG.day = c ? c.day : today; ASG.pm = c && c.h !== null ? c.h >= 12 : asgDate(now).getUTCHours() >= 12; asgFirst(c && c.h !== null ? c.h : 0);
+    if (c) ASG.k = c.R ? "R" : "I";
+  }
+  asgDraw();
+}
+function asgMove(n) {
+  var days = asgDays(), today = asgDay(tvNow()), to = asgDay(asgDayMs(ASG.day) + n * 86400000 + 43200000);
+  if (n < 0) { var b = days.concat(ASG.day > today ? [today] : []).filter(function(d) { return d < ASG.day; }).sort(); if (!b.length) return; to = b[b.length - 1]; }
+  ASG.day = to; asgFirst(); if (ASG.h === null) { ASG.pm = !ASG.pm; asgFirst(); if (ASG.h === null) ASG.pm = !ASG.pm; } asgDraw();
+}
+function asgFace(d) { return fcFace({ driver: d.name, photo: d.photo }); }
+function asgKind(c) { return c.R ? "Empty return" : c.I ? "Import delivery" : "Delivery"; }
+function asgWhen(c) { return !c.ms ? "No booking" : c.timed ? asgTm(c.ms) : "No time"; }
+function asgTag(c) { return c.tag && c.u < 2 ? ' <span class="asg-dot' + (c.u ? ' e' : '') + '">' + esc(c.tag) + '</span>' : ''; }
+function asgWay(c) { return esc(flPlaceName(c.a)) + ' → ' + esc(c.bTx); }
+function asgLeg(c, on, btn) { return '<div class="asg-leg' + (on ? ' in' : '') + '"><span><b>' + asgWhen(c) + '</b> ' + asgKind(c) + asgTag(c) + '<br><span class="sub">' + esc(c.no) + ' · ' + asgWay(c) + '</span></span>' + (btn || '') + '</div>'; }
+// Why no match, in words
+function asgNo(c) { return c.off ? c.off.charAt(0).toUpperCase() + c.off.slice(1) : c.due < tvNow() ? "Its booking time has passed" : !tvOf(c.a) ? "The Masterlist has no travel time for " + flPlaceName(c.a) : c.R && !tvOf(c.b) ? "The Masterlist has no travel time for " + c.bTx : ASG.D0.some(function(d) { return asgTry(d, c).ok; }) ? "The drivers in time are on more urgent or double trips" : "No driver can be there in time"; }
+function asgDrawMatch(day, may) {
+  var M = ASG.M, n = 0, dn = 0, no; M.forEach(function(m) { n += m.l.length; if (m.l.length > 1 || m.dbl) dn++; });
+  no = day.filter(function(c) { return !M.some(function(m) { return m.l.indexOf(c) > -1; }); }).sort(function(a, b) { return a.due - b.due; });
+  $("asgMt").innerHTML = '<div class="asg-mh"><div><h2 style="margin:0">' + (M.length ? [dn ? asgOne(dn, "double transaction") : "", M.length - dn ? asgOne(M.length - dn, "single trip") : ""].filter(Boolean).join(" and ") : "Nothing to match") + '</h2><p class="sub">Matched by place, booking time and driver ETA. Overstaying containers go first.</p></div>' + (M.length && may ? '<button type="button" class="asg-go" data-all>Assign all ' + n + '</button>' : '') + '</div>' +
+    M.map(function(m, i) { var a = m.l[0], b = m.l[1], early = a.timed ? a.due - m.at : 0;
+      return '<div class="asg-tr">' + asgFace(m.d) + '<div class="asg-w"><b>' + esc(m.d.name) + '</b> <span class="sub">' + esc(m.d.plate) + '</span>' + (b || m.dbl ? ' <span class="asg-dbl">Double transaction</span>' : '') + asgLeg(a, !!b || m.dbl) +
+        (b ? '<p class="asg-why">' + (a.bTx === flPlaceName(b.a) ? 'Same place, ' + esc(a.bTx) : esc(a.bTx) + ' to ' + esc(flPlaceName(b.a)) + ': ' + (m.n ? asgDur(m.n * 60000) : 'both at the port')) + (m.both ? ' · ' + (m.w >= .08 ? asgDur(m.w * 3600000) + ' wait' : 'no wait') : '') + '</p>' + asgLeg(b, true) : '') +
+        '<p class="sub" style="margin-top:6px">ETA ' + esc(asgAt(m.at, ASG.day)) + ' at ' + esc(a.R ? a.bTx : flPlaceName(a.a)) + (a.timed ? ', ' + (early > 150000 ? asgDur(early) + ' early' : 'on time') : '') + '</p></div>' + (may ? '<button type="button" class="asg-go out" data-m="' + i + '">Assign</button>' : '') + '</div>'; }).join("") +
+    (no.length ? '<h2 class="asg-nm">No match: ' + asgOne(no.length) + '</h2>' + no.map(function(c) { return '<p class="asg-nl"><b>' + asgWhen(c) + '</b> ' + esc(c.no) + ' <span class="sub">' + esc(asgNo(c)) + '</span></p>'; }).join("") : '');
+}
+function asgHint(c) { var m = ASG.M.filter(function(q) { return q.l.indexOf(c) > -1; })[0], o = m && m.l.filter(function(q) { return q !== c; })[0]; return m ? '<div class="asg-hint"><b>Match:</b> ' + esc(m.d.name) + (o ? ' with ' + (o.R ? 'return ' : 'import ') + esc(o.no) + ', ' + asgWhen(o) : '') + '</div>' : ''; }
+// The drivers for what is picked, or for the containers that show
+function asgSide() {
+  var el = $("asgSide"), trk = $("asgTrk"), y = trk ? trk.scrollLeft : 0, may = flPlanOn(), at = ASG.at || [], pick = at.filter(function(c) { return c.id === (ASG.D && ASG.D.g ? ASG.D.id : ASG.sel); }), L = pick.length ? pick : at.filter(function(c) { return !c.off && (c.R ? "R" : "I") === ASG.k; });
+  if (!L.length) { el.innerHTML = '<h2>Drivers</h2><p class="asg-none">' + (at.length ? "No container to assign here." : "Pick an hour that has containers.") + '</p>'; return; }
+  var now = tvNow(), past = L.every(function(c) { return c.due < now; }), known = L.some(function(c) { return tvOf(c.a) && (!c.R || tvOf(c.b)); }), c0 = L[0];
+  var all = ASG.D0.map(function(d) { var t = L.map(function(c) { return Object.assign(asgTry(d, c), { c: c }); }); return t.filter(function(q) { return q.ok; }).sort(function(a, b) { return (b.dbl ? 1 : 0) - (a.dbl ? 1 : 0); })[0] || t.filter(function(q) { return q.at != null; }).sort(function(a, b) { return a.at - a.c.due - b.at + b.c.due; })[0] || t[0]; });
+  var free = past || !known, ok = all.filter(function(q) { return free || q.ok; }).sort(function(a, b) { return free ? (a.at == null ? 9e15 : a.at) - (b.at == null ? 9e15 : b.at) : (b.dbl ? 1 : 0) - (a.dbl ? 1 : 0) || b.at - a.at; }), no = all.filter(function(q) { return ok.indexOf(q) < 0; }).sort(function(a, b) { return (a.at == null ? 9e15 : a.at) - (b.at == null ? 9e15 : b.at); });
+  var places = L.map(function(c) { return c.R ? c.bTx : flPlaceName(c.a); }).filter(function(p, i, a) { return a.indexOf(p) === i; }), place = places.length === 1 ? places[0] : c0.R ? "the return place" : "the port", by = pick.length && c0.timed ? asgTm(c0.ms) : ASG.h === "x" ? "the end of the day" : asgHr(ASG.h);
+  var card = function(q, late) {
+    var dif = q.at == null ? 0 : q.c.due - q.at, off = !may || (late && q.at != null), d = q.d, on = d.line.filter(function(t) { return !t.dp || !t.cont; }).length;
+    return '<button type="button" class="asg-drv' + (late && q.at != null ? ' lt' : '') + '"' + (off ? ' disabled' : '') + ' data-v="' + esc(d.name) + '">' + asgFace(d) + '<span class="nm"><b>' + esc(d.name) + '</b><small>' + esc(d.plate) + (on ? ' · ' + on + ' planned' : '') + '</small>' + (!late && q.dbl ? '<span class="asg-dbl">Double</span>' : '') + '</span><span class="eta"><small>' +
+      (q.at == null ? 'ETA not known' : late && q.busy && dif >= 0 ? 'Has a later trip' : 'ETA ' + esc(asgAt(q.at, ASG.day))) + '</small><small>' + (q.at == null || (late && q.busy && dif >= 0) ? '' : dif < 0 ? (free ? '' : asgDur(-dif) + ' late') : !q.c.timed ? '' : dif > 150000 ? asgDur(dif) + ' early' : 'on time') + '</small></span></button>'; };
+  el.innerHTML = '<h2>' + (pick.length && may ? (ASG.D && ASG.D.g ? 'Drop ' : 'Tap a driver for ') + esc(c0.no) + (ASG.D && ASG.D.g ? ' on a driver' : '') : past ? 'Booking time has passed' : !known ? 'ETA not known' : asgOne(ok.length, "driver") + ' can reach ' + esc(place) + ' by ' + by) + '</h2>' +
+    (past ? '<p class="sub">Who can still be there first is on top.</p>' : !known ? '<p class="sub">The Masterlist has no travel time for ' + esc(tvOf(c0.a) ? c0.bTx : flPlaceName(c0.a)) + '.</p>' : ok.length ? '' : '<p class="asg-none">No truck can be there in time.</p>') +
+    '<div class="asg-trk" id="asgTrk">' + ok.map(function(q) { return card(q); }).join("") + (ASG.late ? no.map(function(q) { return card(q, true); }).join("") : '') + (no.length ? '<button type="button" class="asg-more" data-late>' + (ASG.late ? 'Hide' : 'Show') + ' ' + asgOne(no.length, "driver") + ' who cannot make it</button>' : '') + '</div>';
+  if ($("asgTrk")) $("asgTrk").scrollLeft = y;
+}
+function asgDraw() {
+  if (!B.data || !B.data.assignTab || !ASG.day) return;
+  if (ASG.D && ASG.D.g) { ASG.dirty = true; return; }      // not under a container that is being dragged
+  ASG.dirty = false;
+  // what the board knows by now is no longer kept aside
+  var have = {}, offer = {}; B.data.plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { have[q.id] = 1; if (q.pick) have[q.pick.id] = 1; }); }); dpShipList().forEach(function(x) { offer[x.id] = 1; });
+  for (var id in ASG.pend) { var p = ASG.pend[id]; if (p.dp && (have[p.dp] || !offer[id])) delete ASG.pend[id]; }
+  for (var g in ASG.gone) if (!have[g]) delete ASG.gone[g];
+  var a = document.activeElement, keep = a && $("asg").contains(a) ? ["data-c", "data-h", "data-k", "data-p", "data-w", "data-v"].filter(function(k) { return a.hasAttribute(k); }).map(function(k) { return '#asg [' + k + '="' + a.getAttribute(k) + '"]'; })[0] : "";
+  var may = flPlanOn(), all = asgList(), day = all.filter(function(c) { return c.day === ASG.day; }), n = function(h) { return day.filter(function(c) { return c.h === h; }).length; }, now = tvNow(), today = asgDay(now), hx = $("asgHrs").scrollLeft, days = asgDays(), nox = n(null);
+  if (ASG.sel && !day.some(function(c) { return c.id === ASG.sel; })) ASG.sel = "";
+  ASG.D0 = asgDrivers(); ASG.M = asgMatch(day, ASG.D0);
+  $("asgDay").innerHTML = (ASG.day === today ? "<i>Today, </i>" : asgDayMs(ASG.day) - asgDayMs(today) === 86400000 ? "<i>Tomorrow, </i>" : "") + asgDayTx(ASG.day);
+  $("asgPrev").disabled = !(ASG.day > today || days.some(function(d) { return d < ASG.day; })); $("asgNext").disabled = ASG.day >= today && ASG.day >= (days[days.length - 1] || "") && ASG.day > today;
+  $("asgAp").innerHTML = [false, true].map(function(pm) { return '<button type="button" data-p="' + (pm ? 1 : 0) + '" aria-pressed="' + (pm === ASG.pm) + '">' + (pm ? "PM" : "AM") + ' <b>' + day.filter(function(c) { return c.h !== null && (c.h >= 12) === pm; }).length + '</b></button>'; }).join("");
+  var hrs = ""; for (var i = 0; i < 12; i++) { var h = i + (ASG.pm ? 12 : 0), k = n(h); hrs += '<button type="button" data-h="' + h + '"' + (k || ASG.h === h ? '' : ' disabled') + ' aria-pressed="' + (ASG.h === h) + '" aria-label="' + asgHr(h) + ', ' + asgOne(k) + '">' + asgHr(h) + '<b>' + k + '</b></button>'; }
+  $("asgHrs").innerHTML = hrs + (nox ? '<button type="button" data-h="x" aria-pressed="' + (ASG.h === "x") + '" title="Booked for this day, with no time yet">No time<b>' + nox + '</b></button>' : ''); $("asgHrs").scrollLeft = hx;
+  var at = ASG.at = all.filter(asgHit), l = at.filter(function(c) { return (c.R ? "R" : "I") === ASG.k; }).sort(function(x, y) { return (x.off ? 1 : 0) - (y.off ? 1 : 0) || x.u - y.u || x.ms - y.ms; }), noBk = dpShipList().filter(function(x) { return !x.booking && x.kind !== "EMPTY"; }).length;
+  $("asgMid").innerHTML = (ASG.h === null ? '<p class="asg-none">' + (day.length ? 'No container is booked in the ' + (ASG.pm ? 'PM' : 'AM') + '.' : 'No container is booked on this day.') + '</p>' :
+    '<h2>' + (ASG.h === "x" ? 'No time yet' : asgHr(ASG.h)) + ': ' + asgOne(at.length) + '</h2><div class="asg-seg">' + [["I", "Import delivery"], ["R", "Empty return"]].map(function(t) { return '<button type="button" data-k="' + t[0] + '" aria-pressed="' + (ASG.k === t[0]) + '">' + t[1] + ' <b>' + at.filter(function(c) { return (c.R ? "R" : "I") === t[0]; }).length + '</b></button>'; }).join("") + '</div>' +
+    (l.map(function(c) { var off = !!c.off || !may; return '<div class="asg-row' + (off ? ' off' : '') + '" data-c="' + esc(c.id) + '"' + (off ? '' : ' role="button" tabindex="0" aria-pressed="' + (ASG.sel === c.id) + '"') + '><span class="asg-grab" aria-hidden="true">⠿</span><div class="asg-w"><div class="asg-no">' + esc(c.no) + (c.size ? ' <small>' + esc(c.size) + "'</small>" : '') + asgTag(c) + '</div><div class="asg-ln">' + (c.timed && asgDate(c.ms).getUTCMinutes() ? '<b>' + asgTm(c.ms) + '</b> · ' : '') + (c.b ? asgWay(c) : esc(flPlaceName(c.a))) + '</div>' + (c.cl ? '<div class="asg-ln">' + esc(c.cl) + '</div>' : '') + (c.off ? '<div class="asg-hint">Not yet: ' + esc(c.off) + '.</div>' : asgHint(c)) + '</div></div>'; }).join("") || '<p class="asg-none">No ' + (ASG.k === "I" ? 'import delivery' : 'empty return') + ' left at this hour.</p>')) +
+    (noBk ? '<p class="sub" style="padding-top:10px">' + asgOne(noBk) + (noBk === 1 ? ' has' : ' have') + ' no booking yet, so ' + (noBk === 1 ? 'it is' : 'they are') + ' not listed here.</p>' : '');
+  asgSide();
+  $("asgVw").innerHTML = '<button type="button" data-w="h" aria-pressed="' + !ASG.m + '">By hour</button><button type="button" data-w="m" aria-pressed="' + ASG.m + '">Matches <b>' + ASG.M.length + '</b></button>';
+  $("asg").classList.toggle("mm", ASG.m); $("asg").classList.toggle("pick", !!ASG.sel); $("asgMt").hidden = !ASG.m; $("asgMid").hidden = ASG.m; asgDrawMatch(day, may);
+  // Assigned: the trips of this day that no driver started yet, and those with no booking on the day of today
+  var T = ASG.D0.map(function(d) { var pr = asgPairs(d.line, d.open); return { d: d, l: d.line.map(function(t, i) { return { t: t, x: !!pr[i] }; }).filter(function(q) { return q.t.day === ASG.day || (!q.t.day && ASG.day === today); }) }; }).filter(function(q) { return q.l.length; }), cnt = 0; T.forEach(function(q) { cnt += q.l.length; });
+  $("asgDone").hidden = !cnt;
+  $("asgDone").innerHTML = '<h2>Assigned: ' + asgOne(cnt, "trip") + '</h2>' + T.map(function(q) { return '<div class="asg-tr">' + asgFace(q.d) + '<div class="asg-w"><b>' + esc(q.d.name) + '</b> <span class="sub">' + esc(q.d.plate) + '</span>' + (q.l.some(function(z) { return z.x; }) ? ' <span class="asg-dbl">Double transaction</span>' : '') +
+    q.l.map(function(z) { var t = z.t; return asgLeg(t, z.x, t.wait && !t.dp ? '<span class="sub">Saving…</span>' : may && t.dp ? '<button type="button" data-rm="' + esc(t.dp) + '" aria-label="Remove ' + esc(t.no) + ' from ' + esc(q.d.name) + '">Remove</button>' : ''); }).join("") + '</div></div>'; }).join("");
+  if (keep) { var f = document.querySelector(keep); if (f) f.focus({ preventScroll: true }); }
+}
+function asgToast(msg, undo) {
+  ASG.undo = undo || null; $("asgToast").innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button" id="asgUndo">Undo</button>' : ''); $("asgToast").hidden = false;
+  clearTimeout(ASG.tt); ASG.tt = setTimeout(function() { $("asgToast").hidden = true; ASG.undo = null; }, undo ? 9000 : 4000);
+}
+// One save after the other, in the order pressed; the board is read again when the last one is in
+function asgJob(fn) {
+  ASG.n++;
+  ASG.jobs = ASG.jobs.then(fn).catch(function(e) { if (/session expired/i.test(e.message)) fail(e); else ASG.bad.push(e.message); }).then(async function() {
+    if (--ASG.n) { asgDraw(); return; }
+    var bad = ASG.bad, warn = ASG.warn; ASG.bad = []; ASG.warn = [];
+    if (warn.length) toast(warn.join(" "));
+    if (bad.length) { $("asgToast").hidden = true; toast(bad.join(" "), true); }
+    await load(false); if (SP.data) loadShip(true); if (B.tab === "assign") asgDraw();
+  });
+  return ASG.jobs;
+}
+// list: [{ c, d }], in the order they are sent: the return before the import
+function asgPut(list) {
+  var ps = list.map(function(q) { return ASG.pend[q.c.id] = { c: q.c, name: q.d.name, plate: q.d.plate, dp: "" }; });
+  ASG.sel = ""; asgFix(); asgDraw();
+  var one = ps[0], dbl = ps.some(function(p) { var d = ASG.D0.filter(function(q) { return q.name === p.name; })[0]; if (!d) return false; var i = d.line.map(function(t) { return t.id; }).indexOf(p.c.id); return i > -1 && !!asgPairs(d.line, d.open)[i]; }), same = ps.every(function(p) { return p.name === one.name; });
+  asgToast(!same ? asgOne(ps.length) + " assigned." : dbl ? "Double transaction for " + one.name + "." : one.c.no + " assigned to " + one.name + ".", function() { asgTakeBack(ps); });
+  ps.forEach(function(p) { asgJob(async function() {
+    if (p.off) return;
+    var x = dpShipOf(p.c.id), d = asgDrivers().filter(function(q) { return q.name === p.name; })[0], before = "";
+    try {
+      if (!x) throw new Error("It is no longer on the list. Look again.");
+      if (d) { var i = d.line.map(function(t) { return t.id; }).indexOf(p.c.id), nx = i > -1 && d.line.slice(i + 1).filter(function(t) { return t.dp; })[0]; before = nx ? nx.dp : ""; }
+      p.sent = true;
+      var r = await call("boardCreateDispatch", B.token, Object.assign(plTripOf(x, p.name, x.pickup, p.plate), { before: before }));
+      p.dp = r.id; if (r.warning) ASG.warn.push(p.c.no + ": " + r.warning);
+    } catch (e) { if (ASG.pend[p.c.id] === p) delete ASG.pend[p.c.id]; p.off = true; asgDraw(); if (/session expired/i.test(e.message)) throw e; throw new Error(p.c.no + " was not assigned. " + e.message); }
+  }); });
+}
+function asgTakeBack(ps) {
+  ps.forEach(function(p) { if (!p.sent) { p.off = true; if (ASG.pend[p.c.id] === p) delete ASG.pend[p.c.id]; } });
+  ps.filter(function(p) { return p.sent; }).forEach(function(p) { asgJob(async function() { if (!p.dp || p.off) return; ASG.gone[p.dp] = 1; if (ASG.pend[p.c.id] === p) delete ASG.pend[p.c.id]; try { await call("boardCancelDispatch", B.token, p.dp); } catch (e) { delete ASG.gone[p.dp]; throw e; } }); });
+  asgDraw(); asgToast(ps.length === 1 ? ps[0].c.no + " is back on the list." : asgOne(ps.length) + " back on the list.");
+}
+function asgRemove(dp) {
+  var hit = null; ASG.D0.forEach(function(d) { d.line.forEach(function(t) { if (t.dp === dp) hit = { d: d, t: t }; }); }); if (!hit) return;
+  ASG.gone[dp] = 1; asgDraw(); asgToast("Taking " + hit.t.no + " back…");
+  asgJob(async function() { try { await call("boardCancelDispatch", B.token, dp); } catch (e) { delete ASG.gone[dp]; throw e; } hit.done = true; }).then(function() {
+    var x = hit.done && hit.t.id && dpShipOf(hit.t.id); if (hit.done) asgToast(hit.t.no + (x ? " is back on the list." : " is taken back."), x ? function() { asgPut([{ c: asgBox(x), d: hit.d }]); } : null); });
+}
+function asgDriver(n) { return ASG.D0.filter(function(d) { return d.name === n; })[0]; }
+// a container on a driver: once more held against what that driver can reach
+function asgGive(id, name) {
+  var c = (ASG.at || []).filter(function(q) { return q.id === id; })[0], d = asgDriver(name); if (!c || !d || !flPlanOn()) return;
+  var q = asgTry(d, c); if (c.due >= tvNow() && q.at != null && !q.ok) { asgToast(d.name + (q.busy && q.at <= c.due ? " would be late for a later trip with " + c.no + "." : " cannot be there in time for " + c.no + ".")); return; }
+  asgPut([{ c: c, d: d }]);
+}
+function asgAct(e) {
+  var b = e.target.closest("button"), r = e.target.closest(".asg-row"), at = function(k) { return b.getAttribute(k); };
+  if (b) {
+    if (b.id === "asgUndo") { var u = ASG.undo; $("asgToast").hidden = true; ASG.undo = null; if (u) u(); return; }
+    if (b.id === "asgPrev") return asgMove(-1); if (b.id === "asgNext") return asgMove(1);
+    if (b.hasAttribute("data-w")) { ASG.m = at("data-w") === "m"; ASG.sel = ""; asgDraw(); return; }
+    if (b.hasAttribute("data-p")) { var pm = at("data-p") === "1"; if (pm !== ASG.pm) { ASG.pm = pm; asgFirst(); $("asgHrs").scrollLeft = 0; } }
+    else if (b.hasAttribute("data-h")) { ASG.h = at("data-h") === "x" ? "x" : Number(at("data-h")); ASG.sel = ""; asgFix(); }
+    else if (b.hasAttribute("data-k")) { ASG.k = at("data-k"); ASG.sel = ""; }
+    else if (b.hasAttribute("data-all") || b.hasAttribute("data-m")) { var l = b.hasAttribute("data-all") ? ASG.M : [ASG.M[Number(at("data-m"))]], o = []; l.forEach(function(m) { m.l.forEach(function(c) { o.push({ c: c, d: m.d }); }); }); if (o.length) asgPut(o); return; }
+    else if (b.hasAttribute("data-late")) ASG.late = !ASG.late;
+    else if (b.hasAttribute("data-rm")) { asgRemove(at("data-rm")); return; }
+    else if (b.hasAttribute("data-v")) { if (ASG.sel) asgGive(ASG.sel, at("data-v")); else asgToast("Tap a container first, or drag it here."); return; }
+    else return;
+    asgDraw();
+  } else if (r && !r.classList.contains("off")) { ASG.sel = ASG.sel === r.getAttribute("data-c") ? "" : r.getAttribute("data-c"); asgDraw(); }
+}
+$("asg").addEventListener("click", function(e) { if (Date.now() - ASG.moved < 80) return; asgAct(e); });
+$("asg").addEventListener("keydown", function(e) { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button") && e.target.closest(".asg-row")) { e.preventDefault(); asgAct(e); } });
+$("asgMid").addEventListener("pointerdown", function(e) {
+  var r = e.target.closest(".asg-row"); if (!r || e.button || e.target.closest("button") || r.classList.contains("off") || (e.pointerType !== "mouse" && !e.target.closest(".asg-grab"))) return;
+  ASG.D = { r: r, id: r.getAttribute("data-c"), no: r.querySelector(".asg-no").firstChild.textContent.trim(), x: e.clientX, y: e.clientY };
+});
+addEventListener("pointermove", function(e) {
+  var D = ASG.D; if (!D) return;
+  if (!D.g) { if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 6) return; D.g = document.createElement("div"); D.g.className = "asg-ghost"; D.g.textContent = D.no; document.body.appendChild(D.g); $("asg").classList.add("drag"); D.r.classList.add("lift"); asgSide(); }
+  D.g.style.left = Math.min(innerWidth - 80, Math.max(80, e.clientX)) + "px"; D.g.style.top = e.clientY + "px";
+  var el = document.elementFromPoint(e.clientX, e.clientY), v = el && el.closest ? el.closest(".asg-drv:not([disabled])") : null;
+  if (v !== D.v) { if (D.v) D.v.classList.remove("over"); if (v) v.classList.add("over"); D.v = v; }
+  D.sp = v && innerWidth <= 780 ? (e.clientX > innerWidth - 50 ? 8 : e.clientX < 50 ? -8 : 0) : 0;
+  if (D.sp && !D.t) D.t = setInterval(function() { if (ASG.D && $("asgTrk")) $("asgTrk").scrollLeft += D.sp; }, 16);
+});
+function asgDrop(ok) {
+  var D = ASG.D; if (!D) return; ASG.D = null; clearInterval(D.t); if (!D.g) return;
+  D.g.remove(); D.r.classList.remove("lift"); $("asg").classList.remove("drag"); ASG.moved = Date.now();
+  if (ok && D.v) asgGive(D.id, D.v.getAttribute("data-v"));
+  if (ASG.dirty || !(ok && D.v)) asgDraw();
+}
+addEventListener("pointerup", function() { asgDrop(true); }); addEventListener("pointercancel", function() { asgDrop(false); });
 function menuCount() {
   var n = 0;
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) {
@@ -3415,15 +3751,17 @@ function viewRules() {
   st.textContent = (hide.length ? hide.join(",") + "{display:none !important}" : "") + (still.length ? still.join(",") + "{pointer-events:none}" : "");
   viewBar();
 }
+function scrKey(t) { return t === "assign" ? "plan" : t; }      // update 141: Assign trips goes with the right Planner of Users
 function viewBar() {
   var bar = $("viewBar"), look = B.data && B.data.screens ? B.data.viewOnly || [] : [];
-  bar.hidden = look.indexOf(B.tab) < 0 || !VIEW_HIDE[B.tab];
+  bar.hidden = look.indexOf(scrKey(B.tab)) < 0 || !VIEW_HIDE[scrKey(B.tab)];
 }
 function applyPerms() {
   viewRules();
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ydh]"), function(b) { b.hidden = false; b.removeAttribute("data-ydh"); });      // hidden for a checker before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-ush]"), function(b) { b.hidden = false; b.removeAttribute("data-ush"); });      // hidden by the chosen screens before
   Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-perm]"), function(b) { b.hidden = !can(b.getAttribute("data-perm")); });
+  if (!(B.data && B.data.assignTab)) $("navAssign").hidden = true;      // update 141: ASSIGN_TAB in Code.gs
   $("navPor").hidden = !(B.data && B.data.porOn);            // POR_ON in Code.gs
   $("navHours").hidden = !(B.data && B.data.hoursOn); $("navUpkeep").hidden = !(B.data && B.data.upkeepOn);      // HOURS_ON, UPKEEP_ON in Code.gs
   radioSetup();                                              // RADIO_ON in Code.gs
@@ -3457,7 +3795,7 @@ function applyPerms() {
     Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (b.id !== "navRider" && !b.hidden) { b.hidden = true; b.setAttribute("data-ydh", "1"); } });
   $("linkBtn").hidden = !!(yd && yd.only) || !!(rd && rd.only);
   var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
-  if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(b.getAttribute("data-go")) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
+  if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(scrKey(b.getAttribute("data-go"))) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
   // a group with nothing under it is hidden
   Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
     g.hidden = !Array.prototype.some.call(g.querySelectorAll(".dr-items > button[data-go], .dr-items > a.dr-link"), function(el) { return !el.hidden; });
@@ -3518,6 +3856,7 @@ function render() {
   badge("nPlan", planned);
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
   B.flN = Number($("nDispatch").textContent) || 0; fleetTabs();
+  if (d.assignTab) { badge("nAssign", asgWaiting()); if (B.tab === "assign") asgDraw(); }
   badge("nShip", (d.ship && d.ship.available) || 0);
   badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
   if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet

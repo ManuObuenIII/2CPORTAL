@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 140;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 141;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 141, date: "Dec 30, 2026",
+    o: ["New screen for the planner: Assign trips. Pick AM or PM and an hour, then Import delivery or Empty return, and drag a container to a driver (or tap the container, then the driver). Only the drivers whose ETA reaches the booking are offered.",
+        "An assigned container leaves the list. An empty return followed by an import of the same driver is marked Double transaction, and the drivers who would make one come first.",
+        "Matches pairs the empty returns, the imports and the drivers by place, booking time and ETA. Nothing is sent before Assign or Assign all is pressed.",
+        "Fleet no longer has the long lists of containers. It still shows what each tractor has, and where the empty on its trailer goes."],
+    d: [] },
   { v: 140, date: "Dec 29, 2026",
     o: ["After the photos of the empty container, the driver asks dispatch on the app where to bring it. With a pre-advise the answer is there at once: straight to that port or CY.",
         "With no pre-advise the driver asks for approval to go back to TCSI, and cannot leave before the answer. Fleet shows who is waiting and since when: approve TCSI there. When a pre-advise is saved while the driver waits, the portal answers by itself.",
@@ -1186,6 +1192,7 @@ var BOOKING_EMPTIES = false;               // update 120 (MANU, December 28: "em
 var PLAN_MOUNTED = true;                   // update 121 (MANU: "when assigning, the driver will show the empty container mounted on the driver's trailer"): false = Planner without it
 var FLEET_WORK = true;                     // update 122 (MANU: "remove planner and dispatch tab", "planner and dispatch will be using the fleet tab"; "assign containers for return, assign import delivery containers, both drop down under container column"): planned on the rows of Fleet. false = in the menu, as before
 var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pre-advice, then it automatically should be returned to where it should be returned. If it has no pre-advice, then grounding to TCSI should have an approval. The driver should be informed to go back to TCSI"): false = the planner says it each time
+var ASSIGN_TAB = true;                     // update 141 (MANU: "this is a new tab for the planner", "on the left most side, AM and PM list can be selected … middle are the available containers … right most side are drivers that can be assigned that will reach the pick-up date and time based on its ETA"): the screen Assign trips, and no container lists on Fleet. false = the lists on Fleet, as before
 var TRAVEL_ON = true;                      // update 124 (MANU: "how long is the travel from TCSI to the port, TCSI to the designated container yards … the waiting time on each container yard", "add this also to all the addresses", "on the fleet, add the ETA"): false = no travel times, no ETA
 var TRAVEL_TRUCK_FACTOR = 1.5;             // Google Maps gives the driving time of a car; a trailer truck takes about this much longer
 var TRAVEL_FILL_SECS = 50;                 // the timer fills empty travel times for this long each run, at most (Google Maps is asked one place at a time)
@@ -12875,7 +12882,7 @@ function uscrBoard_(ctx, office) {
     u.defScreens = uscrDefault_(base); u.defView = uscrOnlyLook_(u.defScreens, base);
     u.admin = r.accounts.some(function(a) { return up_(a) === "ADMIN"; });
   });
-  return { can: uscrCan_(ctx), list: BOARD_SCREENS.map(function(s) { return { k: s[0], name: s[1], group: s[2], needs: s[3].split("|")[0], edit: edits.indexOf(s[0]) > -1 }; }), chosen: Object.keys(map).length };
+  return { can: uscrCan_(ctx), list: BOARD_SCREENS.map(function(s) { return { k: s[0], name: s[0] === "plan" && ASSIGN_TAB && FLEET_WORK ? "Planner (Assign trips)" : s[1], group: s[2], needs: s[3].split("|")[0], edit: edits.indexOf(s[0]) > -1 }; }), chosen: Object.keys(map).length };
 }
 // An Admin saves the screens of an office account (screens: the keys, view: those of them it may only look at), or puts it back to its account type (screens: null)
 function boardUserScreens(token, p) {
@@ -13269,6 +13276,7 @@ function boardDataRo_(token) {
   });
   if (plan) delete plan.byId;
   if (plan && whMap) plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { q.dropTo = shown(q.drop); if (q.pick) q.pick.dropTo = shown(q.pick.drop); }); });
+  if (plan && ASSIGN_TAB) plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { planBook_(q, shipBy[q.id]); if (q.pick) planBook_(q.pick, shipBy[q.pick.id]); }); });      // update 141
   if (plan && AUTO_BACK && PLAN_MOUNTED && CY_PICK && SHIPMENTS_ON && can("dispatch")) { try { plan.tcsi = Object.assign(tcsiRoom_(shipAll), { outs: cyOuts_(m, dAll, shipOffer).list.length }); } catch (e) {} }      // update 123
   var travel = null;
   if (TRAVEL_ON && whMap && plan) { try { travel = travelBoard_(live, plan, drivers, m, shipOffer.list); } catch (e) { travel = null; } }      // update 124
@@ -13287,7 +13295,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13836,6 +13844,29 @@ function planBackTell_(back, who) {
   logBoard_(who, "EMPTY RETURN PLANNED", back.no + " · " + back.driver + " · to " + back.to);
   return dispatchChat_(back.driver, "Ibalik ang empty na " + back.no + " sa " + back.to + "." + (CY_PICK && isTala_(back.to) ? " Pagdating doon, itanong sa CY Controller ang empty na ilalabas mo." : ""), who);
 }
+/* ---- Update 141: the screen Assign trips ---- */
+// What a planned trip says of its container's booking: { ship: its row on Booking, at: the booking as text, ms }
+function planBook_(q, ships) {
+  var x = (ships || [])[0] || null, bk = x ? shipBooking_(x) : "", og = q.containerNo ? outOf_(q.containerNo) : null;
+  if (x) q.ship = x.id;
+  if (bk) { q.book = bk; q.bookMs = x.bookingAt.getTime(); } else if (og && og.booking) { q.book = og.booking; q.bookMs = og.ms || 0; }
+}
+// A trip that was just saved goes before another one of the same line (its booking is earlier). A double transaction between the two is opened: dblSync_, which
+// runs right after this, reads the new order and pairs again.
+function planBefore_(name, plate, id, beforeId) {
+  withLock_(function() {
+    var q = tripQueue_(clean_(name), plate, dispatchList_(), null), line = [], now = q.head && q.head.order === 0 ? q.head : null;
+    q.items.forEach(function(d) { line.push(d); if (d.ride) line.push(d.ride); });
+    var at = function(k) { for (var i = 0; i < line.length; i++) if (line[i].id === k) return i; return -1; }, i = at(id), j = at(beforeId);
+    if (i < 0 || j < 0 || i < j) return;
+    if (line[j].order === 0) j++;      // "Show to driver now" stays first
+    if (i <= j) return;
+    line.splice(j, 0, line.splice(i, 1)[0]);
+    var split = j > 0 && line[j + 1] && line[j - 1].ride === line[j + 1] ? [line[j - 1], line[j + 1]] : [], sh = ownSheet_(DISPATCH_SHEET, DISPATCH_HEADERS, "#1e3a8a");
+    split.forEach(function(d) { dispatchMark_(d.row, { "DOUBLE WITH": "" }); });
+    line.forEach(function(d, k) { var want = k === 0 && d === now ? 0 : k + 1; if (d.order !== want) sh.getRange(d.row, DC["PLAN ORDER"] + 1).setValue(want); });
+  });
+}
 // The planner: Edit on Planner in the screens an Admin chose for the account; without such a choice, an Admin account
 function planner_(ctx) {
   if (!PLANNER_ONLY) return true;
@@ -14096,6 +14127,7 @@ function dispatchCreate_(who, d, o) {
   }
   res.double = !!dbl || (!!pairWith && pairWith !== "NO");
   if (o.quiet) { res.sent = row; return res; }
+  if (ASSIGN_TAB && queueOn_() && clean_(d.before)) { try { planBefore_(driver, plate, res.id, clean_(d.before)); } catch (e) {} }      // update 141
   if (dblSync_(driver, plate)[res.id]) res.double = true;      // update 113: single or double, from the trips of the driver
   // One trip at a time: the trip joins the line of the driver. The driver is told when it shows: now if it is the next one and the driver is free, later if not.
   if (queueOn_()) {
