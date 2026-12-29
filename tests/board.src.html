@@ -2050,7 +2050,7 @@
       </div>
       <div class="tiles" id="paTiles"></div>
       <div class="card"><h3>Payments to check</h3>
-        <p class="sub">Proofs of payment that brokers sent from the tracking page. Open the proof, check that the money came in, then confirm or reject. A confirmed statement is marked paid on Billing; a confirmed deposit goes into the e-wallet.</p>
+        <p class="sub">Proofs of payment that brokers sent on 2C Broker and CY clients on 2C Shipper. Open the proof, check that the money came in, then confirm or reject. A confirmed statement is marked paid on Billing; a confirmed deposit goes into the e-wallet.</p>
         <div class="scroll" id="paPending"></div></div>
       <div class="card" id="paWalCard" hidden><h3>E-wallets</h3>
         <p class="sub">Deposits confirmed, less the CY charges of the containers that left the yard. A trip that takes a container out of the yard is sent only when the balance covers its charges (the containers that went in first are covered first).</p>
@@ -2721,7 +2721,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 133;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 135;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -12204,17 +12204,17 @@ function renderAccts() {
     (d.wallet ? paTile(peso(held), "In the e-wallets") + paTile(stopped, "Containers that cannot leave the yard", stopped > 0) : "") + (d.clientLogin ? paTile(d.users.length, "Client log-ins") : "");
   var paT = tfGo("accts", "", renderAccts);
   tapTiles("paTiles", [["Payments to check", false, paT, "paPending"], ["In the e-wallets", false, paT, "paWal"], ["Containers that cannot leave", TF.accts === "stopped", tfGo("accts", "stopped", renderAccts), "paWal", true], ["Client log-ins", false, paT, "paUsers"]]);
-  $("paPending").innerHTML = paTable(["Sent", "Broker", "For", "Amount", "Reference no.", "Proof", ""], d.pending.map(function(p) {
+  $("paPending").innerHTML = paTable(["Sent", "Broker or client", "For", "Amount", "Reference no.", "Proof", ""], d.pending.map(function(p) {
     return '<tr><td class="nw">' + esc(p.sentAt) + '</td><td>' + esc(p.broker) + '</td><td>' + paFor(p) + '</td><td class="nw"><b>' + peso(p.amount) + '</b></td><td class="nw">' + esc(p.ref) + '</td>' +
       '<td class="nw">' + (p.proof ? '<a href="' + esc(p.proof) + '" target="_blank" rel="noopener">Open the proof</a>' : '—') + '</td>' +
       '<td class="nw"><button class="btn sm" data-pa="ok:' + esc(p.id) + '">' + (PA.armed === "ok:" + p.id ? "Press again to confirm" : "Confirm") + '</button> <button class="btn sm plain" data-pa="no:' + esc(p.id) + '">Reject</button></td></tr>';
-  }), "No payment waits. Brokers send them from the tracking page.");
+  }), "No payment waits. Brokers send them on 2C Broker, CY clients on 2C Shipper.");
   $("paWalCard").hidden = !d.wallet;
-  if (d.wallet) $("paWal").innerHTML = paTable(["Broker", "Deposits", "CY charges paid", "Balance", "In the yard now", "Booking", "Waiting"], d.wallets.filter(function(w) { return TF.accts !== "stopped" || w.stopped > 0; }).map(function(w) {
+  if (d.wallet) $("paWal").innerHTML = paTable(["Broker or client", "Deposits", "CY charges paid", "Balance", "In the yard now", "Booking", "Waiting"], d.wallets.filter(function(w) { return TF.accts !== "stopped" || w.stopped > 0; }).map(function(w) {
     return '<tr><td>' + esc(w.broker) + '</td><td class="nw">' + peso(w.deposits) + '</td><td class="nw">' + peso(w.charged) + '</td><td class="nw"><b>' + peso(w.balance) + '</b></td>' +
       '<td class="nw">' + w.inYard + (w.inYard ? ' · ' + peso(w.running) + ' so far' : '') + '</td><td>' + (d.stop && w.stopped ? '<span class="pill bad">' + w.stopped + ' cannot leave</span>' : '<span class="pill ok">OK</span>') + '</td>' +
       '<td class="nw">' + (w.pending ? peso(w.pending) : '—') + '</td></tr>';
-  }), "No e-wallet yet: a broker's first deposit opens it.");
+  }), "No e-wallet yet: the first deposit of a broker or a client opens it.");
   $("paUserCard").hidden = !d.clientLogin;
   if (d.clientLogin) $("paUsers").innerHTML = paTable(["Client", "Email", "Last sign-in", "Given", ""], d.users.map(function(u) {
     var k = esc(u.email);
@@ -12223,8 +12223,8 @@ function renderAccts() {
       '<td class="nw"><button class="btn sm plain" data-pa="reset:' + k + '">' + (PA.armed === "reset:" + u.email ? "Press again" : "New password") + '</button> ' +
       '<button class="btn sm plain" data-pa="del:' + k + '">' + (PA.armed === "del:" + u.email ? "Press again to remove" : "Remove") + '</button></td></tr>';
   }), "No client has a log-in yet. Press + Client log-in.");
-  $("paDone").innerHTML = paTable(["Checked", "Broker", "For", "Amount", "Reference no.", "", "By"], d.done.map(function(p) {
-    return '<tr><td class="nw">' + esc(p.checkedAt || p.sentAt) + '</td><td>' + esc(p.broker) + '</td><td>' + paFor(p) + (p.sentBy !== "BROKER" ? '<div class="muted">recorded at the office' + (p.note ? ': ' + esc(p.note) : '') + '</div>' : '') + '</td>' +
+  $("paDone").innerHTML = paTable(["Checked", "Broker or client", "For", "Amount", "Reference no.", "", "By"], d.done.map(function(p) {
+    return '<tr><td class="nw">' + esc(p.checkedAt || p.sentAt) + '</td><td>' + esc(p.broker) + '</td><td>' + paFor(p) + (p.sentBy !== "BROKER" && p.sentBy !== "CLIENT" ? '<div class="muted">recorded at the office' + (p.note ? ': ' + esc(p.note) : '') + '</div>' : '') + '</td>' +
       '<td class="nw">' + peso(p.amount) + '</td><td class="nw">' + esc(p.ref || "—") + '</td><td>' + (p.status === "CONFIRMED" ? '<span class="pill ok">Confirmed</span>' : '<span class="pill bad">Rejected</span>' + (p.checkNote ? '<div class="muted">' + esc(p.checkNote) + '</div>' : '')) +
       (p.proof ? ' <a href="' + esc(p.proof) + '" target="_blank" rel="noopener">Proof</a>' : '') + '</td><td>' + esc(p.checkedBy) + '</td></tr>';
   }), "Nothing checked in the last " + d.days + " days.");
@@ -12238,11 +12238,11 @@ async function paDo(fn, args, b) {
 function paReject(id) {
   var p = PA.data.pending.filter(function(x) { return x.id === id; })[0]; if (!p) return;
   openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>Reject this payment</b><div class="muted">' + esc(p.broker) + ' · ' + (p.kind === "STATEMENT" ? "statement " + esc(p.no) : "e-wallet deposit") + ' · ' + peso(p.amount) + ' · ref ' + esc(p.ref) + '</div></div>' +
-    '<button class="btn sm plain" id="paX">Close</button></div><label for="paWhy">Why (the broker reads it on the tracking page)</label><input id="paWhy" maxlength="200" placeholder="Not received in the account">' +
+    '<button class="btn sm plain" id="paX">Close</button></div><label for="paWhy">Why (the broker or client reads it on their page)</label><input id="paWhy" maxlength="200" placeholder="Not received in the account">' +
     '<div class="row" style="margin-top:12px"><div class="grow muted" id="paMsg"></div><button class="btn" id="paRejGo">Reject</button></div>');
   $("paX").onclick = closeModal; $("paWhy").focus();
   $("paRejGo").onclick = async function() {
-    var why = $("paWhy").value.trim(); if (!why) { $("paMsg").textContent = "Type why: the broker reads it."; return; }
+    var why = $("paWhy").value.trim(); if (!why) { $("paMsg").textContent = "Type why: the broker or client reads it."; return; }
     var r = await paDo("boardPaymentCheck", [id, false, why], this); if (r) closeModal();
   };
 }
