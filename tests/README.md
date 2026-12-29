@@ -28,7 +28,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 - Update 133 (SOS to MyMekaniko): `sos133.js` (pictures b420 and b421), the server rules and the board screen in one page.
 - Update 134 (where each container of Pre-adviser is): `place134.js` (pictures b430 to b432).
 | `chkmap132.js` | update 132: 2C Checker opens on the yard map, the word Loading until the yard is read, Try again after a failed reading; the board opens on the lists as before. Pictures `shots/b410`-`b412` |
-| `cyclient135.js` | update 135: the CY client on 2C Shipper: In the yard, CY charges, E-wallet, the proof of a deposit confirmed on Portal accounts; a client whose broker pays sees no amounts; a trucking client gets none of it. Pictures `shots/b430`-`b435` |
+| `cyclient135.js` | update 135: the CY client on 2C Shipper: In the yard, CY charges, E-wallet, the proof of a deposit confirmed on Portal accounts; a client whose broker pays sees no amounts; a trucking client gets none of it; the booked number right at once after a booking or a cancellation (update 136). Pictures `shots/b430`-`b435` |
 | `ml105.js` | update 105: the Masterlist kept ready on the server and on the board, saves shown at once and sent in a line, refused saves given back |
 | `fast106.js` | update 106: the Incoming sheet read behind the screen, no second reading right after a slow one, the safety refresh every 3 minutes, server seconds in the problem log |
 | `onego108.js` | update 108: the one-go reading gives the same answers as tab by tab, the number of questions to Google, what happens when Google refuses, the kept lists (Node only, made-up month of `perf.js`) |

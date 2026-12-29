@@ -67,6 +67,13 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await t.setInputFiles('#pPh', { name:'proof.png', mimeType:'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64') });
   await t.screenshot({path:'shots/b432-shipper-deposit.png'}); await t.click('#pGo'); await t.waitForFunction(()=>!document.getElementById('pay')&&/20,000/.test(document.getElementById('cya').textContent));
   x = await t.textContent('#cya'); ok(/Sent\. 2C Crystal Trucking will check it/.test(x)&&/waiting for confirmation/.test(x)&&await wide(t), 'sent, and listed as waiting for confirmation'); await t.screenshot({path:'shots/b433-shipper-wallet.png',fullPage:true});
+  // update 136: the booked number is right at once after a booking and after a cancellation, also with an older answer still on its way
+  const booked = () => t.$eval('#cya .tiles', e=>e.textContent.replace(/\s+/g,' ')), seen = async (n,m) => { await t.click('[data-s="y"]'); let v=''; for (let i=0;i<30;i++) { v=await booked(); if (v.indexOf(n+'Booked, not in yet')>-1) break; await t.waitForTimeout(100); } ok(v.indexOf(n+'Booked, not in yet')>-1, m+': '+v); };
+  await seen(0,'nothing booked'); await t.click('[data-s="k"]'); await t.click('#kAdd');
+  await t.fill('#kNo','MSKU1234565'); await t.selectOption('#kSize','40'); await t.selectOption('#kLoad','EMPTY'); await t.fill('#kTruck','SAMPLE TRUCKING'); await t.fill('#kDrv','Juan'); await t.fill('#kPlate','ABC1234');
+  await t.click('#kGo'); await t.waitForSelector('[data-kx]'); await t.waitForTimeout(600); ok(/MSKU1234565 is booked/.test(await t.textContent('#bk')), 'the message of the booking stays on the screen');
+  await seen(1,'booked: counted at once'); await t.click('[data-s="k"]');
+  await t.evaluate(()=>cyAcctLoad(true)); await t.click('[data-kx]'); await t.click('[data-kx]'); await t.waitForFunction(()=>/CANCELLED/.test(document.getElementById('bk').textContent)); await seen(0,'cancelled: off the count at once');
   // the office confirms it
   await s.fill('#liUser','hr1'); await s.fill('#liPw','test-pass-3'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.evaluate(()=>go('accts')); await s.waitForSelector('#paPending [data-pa^="ok:"]');
   x = await s.textContent('#paPending'); ok(/OWN PAY TRADING/.test(x)&&/20,000/.test(x)&&/Open the proof/.test(x), 'Portal accounts: the client\'s deposit to check'); await s.screenshot({path:'shots/b434-portal-accounts-client.png'});

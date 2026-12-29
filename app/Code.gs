@@ -253,7 +253,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 135;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 136;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -265,6 +265,8 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 136, date: "Dec 29, 2026",
+    o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."] },
   { v: 135, date: "Dec 29, 2026",
     o: ["2C Shipper, CY clients: new tab In the yard. Each container of the client at TCSI with its date in, days stored and status, and the ones that left in the last 90 days.",
         "2C Shipper, CY clients: new tabs CY charges and E-wallet, for the containers the client pays itself: the charges so far of each container, the balance, and a button to send the proof of a deposit. The office confirms it on Portal accounts.",
@@ -8713,7 +8715,7 @@ function cyBookJs_() {
       if (!p.size) { $("kErr").textContent = "Choose the size."; return; }
       if (!p.load) { $("kErr").textContent = "Choose Empty or Loaded."; return; }
       $("kGo").disabled = true; $("kErr").textContent = "Booking…";
-      google.script.run.withSuccessHandler(function(r) { shut(); K = r; K._t = Date.now(); kDraw(); })
+      google.script.run.withSuccessHandler(function(r) { shut(); K = r; K._t = Date.now(); kDraw(); if (window.cyAcctFresh) window.cyAcctFresh(); })
         .withFailureHandler(function(e) { $("kGo").disabled = false; var m = kem(e, "Could not book."); $("kErr").textContent = m; if (/check digit/.test(m)) $("kForceBox").hidden = false; }).shipperCyBook(TOK, p);
     };
     $("kNo").focus();
@@ -8726,7 +8728,7 @@ function cyBookJs_() {
       var k = K.list[+t.getAttribute("data-kx")];
       if (t.getAttribute("data-sure") !== "1") { t.setAttribute("data-sure", "1"); t.textContent = "Press again to cancel"; return; }
       t.disabled = true;
-      google.script.run.withSuccessHandler(function(r) { K = r; K._t = Date.now(); kDraw(); }).withFailureHandler(function(er) { t.disabled = false; KMSG = kem(er, "Could not cancel."); kDraw(); }).shipperCyCancel(TOK, k.id);
+      google.script.run.withSuccessHandler(function(r) { K = r; K._t = Date.now(); kDraw(); if (window.cyAcctFresh) window.cyAcctFresh(); }).withFailureHandler(function(er) { t.disabled = false; KMSG = kem(er, "Could not cancel."); kDraw(); }).shipperCyCancel(TOK, k.id);
     }
   });
 }
@@ -8738,9 +8740,15 @@ function cyAcctJs_() {
   window.cyAcctLoad = function(now) {
     if (CT || (!now && Date.now() - AT0 < 120000)) return;
     var run = RUN; CT = 1;
-    google.script.run.withSuccessHandler(function(r) { if (run !== RUN) return; CT = null; AT0 = Date.now(); C = r; CERR = ""; draw(); })
+    google.script.run.withSuccessHandler(function(r) {
+      if (run !== RUN) return;
+      var quiet = !!C && !C.wallet === !r.wallet && !C.cy === !r.cy && (!BOX || BOX.hidden);      // update 136: same tabs and not on screen: nothing to draw (the message on CY bookings stays)
+      CT = null; AT0 = Date.now(); C = r; CERR = ""; if (!quiet) draw();
+    })
       .withFailureHandler(function(e) { if (run !== RUN) return; CT = null; AT0 = Date.now(); CERR = em(e, "Your containers could not be read just now."); if (!C && BOX && !BOX.hidden) cDraw(); }).shipperCyAccount(TOK);
   };
+  // update 136: something was just saved (a booking, a cancellation, a deposit): read again now, and drop an answer still on its way from before it
+  window.cyAcctFresh = function() { RUN++; CT = null; window.cyAcctLoad(true); };
   var _sfc = signForm;
   signForm = function(t) { RUN++; C = null; CT = null; AT0 = 0; CMSG = ""; CERR = ""; Q = ""; if (BOX) { BOX.hidden = true; BOX.innerHTML = ""; } _sfc(t); };
   window.cyAcctView = function(box, view) { if (view !== VIEW) CMSG = ""; BOX = box; VIEW = view; cDraw(); };
@@ -8774,7 +8782,7 @@ function cyAcctJs_() {
   }
   $("cya").addEventListener("click", function(e) {
     var t = e.target.closest ? e.target.closest("button[data-dep]") : null;
-    if (t) payForm(null, function(r) { CMSG = r.message || "Sent."; cDraw(); window.cyAcctLoad(true); });
+    if (t) payForm(null, function(r) { CMSG = r.message || "Sent."; cDraw(); window.cyAcctFresh(); });
   });
 }
 // update 75: the Shipments tab of 2C Broker. Sent to the page as it is written here (trackPage_); never run on the server.
