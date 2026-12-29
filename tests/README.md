@@ -29,7 +29,8 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 - Update 134 (where each container of Pre-adviser is): `place134.js` (pictures b430 to b432).
 | `chkmap132.js` | update 132: 2C Checker opens on the yard map, the word Loading until the yard is read, Try again after a failed reading; the board opens on the lists as before. Pictures `shots/b410`-`b412` |
 | `cyclient135.js` | update 135: the CY client on 2C Shipper: In the yard, CY charges, E-wallet, the proof of a deposit confirmed on Portal accounts; a client whose broker pays sees no amounts; a trucking client gets none of it; the booked number right at once after a booking or a cancellation (update 136). Pictures `shots/b430`-`b435` |
-| `delivery139.js` | update 139: the preferred delivery date and time under the trip on Booking, chosen by the client or typed by the office. Pictures `shots/b440`, `b441` |
+| `box138.js` | update 138: the photos of the empty container after unloading: the form, what holds the empty return, no signal, a slow portal, 2×20, two drops, the switches, Deliveries and Pre-adviser. Pictures `shots/d170`-`d172`, `shots/b440`, `b441` |
+| `delivery139.js` | update 139: the preferred delivery date and time under the trip on Booking, chosen by the client or typed by the office. Pictures `shots/b442`, `b443` |
 | `ml105.js` | update 105: the Masterlist kept ready on the server and on the board, saves shown at once and sent in a line, refused saves given back |
 | `fast106.js` | update 106: the Incoming sheet read behind the screen, no second reading right after a slow one, the safety refresh every 3 minutes, server seconds in the problem log |
 | `onego108.js` | update 108: the one-go reading gives the same answers as tab by tab, the number of questions to Google, what happens when Google refuses, the kept lists (Node only, made-up month of `perf.js`) |

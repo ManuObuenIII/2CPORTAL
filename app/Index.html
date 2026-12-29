@@ -106,6 +106,12 @@
     .eir-proof input { margin-top:8px; }
     input.locked { background:#f1f5f9; color:#334155; border-style:dashed; }
     .lock-note { margin-top:6px; font-size:13px; color:var(--muted); }
+    .bx-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:10px 0 4px; }
+    .bx-t { border:2px dashed var(--line); border-radius:12px; background:#fff center/cover; aspect-ratio:1; padding:0; position:relative; overflow:hidden; font-size:28px; color:var(--muted); cursor:pointer; }
+    .bx-t.on { border:2px solid var(--good); }
+    .bx-t.need { border-color:var(--bad); }
+    .bx-t span { position:absolute; left:0; right:0; bottom:0; padding:4px 5px; font-size:12px; line-height:1.2; font-weight:600; background:rgba(255,255,255,.92); color:#111827; }
+    .bx-t i { position:absolute; top:4px; right:4px; font-style:normal; font-size:14px; border-radius:10px; padding:1px 7px; background:var(--good); color:#fff; }
     .eir-must { margin:10px 0 2px; padding:10px 12px; border-radius:12px; background:#fff7ed; border:1px solid #fdba74; color:#9a3412; font-size:14px; line-height:1.35; }
     .eir-remind { margin-top:6px; font-weight:600; color:#9a3412; }
     .use-box { margin-top:10px; padding:10px 12px; border-radius:12px; background:#f0f9ff; border:1px solid #bae6fd; color:#0c4a6e; font-size:14px; overflow-wrap:anywhere; }
@@ -1443,6 +1449,10 @@ function enqueue(kind, payload) {
   var q = outbox(); q.push({ kind: kind, payload: payload });
   try { saveOutbox(q); }
   catch (e) {
+    if (kind === "box") {      // update 138: a photo of the empty container is nothing without its picture
+      q.pop(); try { saveOutbox(q); } catch (e4) {}
+      toast("Puno na ang storage ng phone: hindi maitabi ang litrato. Humanap ng signal at kunan ulit.", true); return false;
+    }
     // The phone's storage is full (photos are big): keep the update, leave its photos out
     var slim = JSON.parse(JSON.stringify(payload));
     // the photo of the container is needed for a Container Out: it is the last thing left out, and without it nothing is queued
@@ -1520,6 +1530,13 @@ async function bgSend(o) {
     back(e);
   }
 }
+// update 138: takes one sent item out of the line. The line is read again: something may have been added to it while the item was on its way
+function outDrop(it) {
+  var q = outbox(), id = it.payload && it.payload.qid, i = 0;
+  if (id) for (i = 0; i < q.length && !(q[i].payload && q[i].payload.qid === id); i++) {}
+  if (i < q.length) q.splice(i, 1);
+  saveOutbox(q); return q;
+}
 var flushing = false;
 async function flush() {
   if (flushing || !navigator.onLine || app.saving) return;      // update 77: a tap on its way goes first; it calls flush when it is answered
@@ -1529,11 +1546,12 @@ async function flush() {
     var q = outbox();
     while (q.length) {
       var it = q[0], fn = { status: "recordStatus", report: "recordTripReport", sos: "sendSos", maint: "submitMaintenanceRequest",
-                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip", por: "recordProofOfReturn" }[it.kind];
+                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip", por: "recordProofOfReturn", box: "saveEmptyPhoto" }[it.kind];
       try {
         var res = await call(fn, it.payload);
         if (it.kind === "status" && res && res.needConfirm) { it.payload.forceContainer = true; continue; }
         if (it.kind === "status" && res && res.status) { app.st = res; saveStatusCache(); renderStatus(); }
+        if (it.kind === "box") { q = outDrop(it); boxGot(it.payload, res); continue; }
         if (it.kind === "chat") sentChat = true;
         if (it.kind === "ca") sentCa = true;
         if (it.kind === "por") sentPor = true;
@@ -1542,8 +1560,9 @@ async function flush() {
         if (isNetErr(e)) break;
         toast("Hindi na-save ang naka-pila (" + it.kind + "): " + e.message, true);
         if (it.kind === "status") { refreshStatus(); loadInbox(); }
+        if (it.kind === "box") { q = outDrop(it); boxPaint(); continue; }
       }
-      q.shift(); saveOutbox(q);
+      q = outDrop(it);
     }
   } finally {
     flushing = false; renderNet();
@@ -1988,12 +2007,14 @@ function renderStatus() {
   $("curUse").innerHTML = inTrip ? useHtml(st.use || (app.useOf && app.useOf.tripId === st.tripId ? app.useOf.use : null), "useNow") : "";
   $("curTime").textContent = st.timestamp ? "Huling update: " + new Date(st.timestamp).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (st.queued ? " · naka-pila pa" : st.saving ? " · ipinapadala…" : "") : "";
   var allowed = st.allowed && !st.queued && !st.saving ? st.allowed : allowedNext(st);
+  var bxAll = boxAll(st), bxN = bxAll.length - boxMissing(st).length;      // update 138: the photos of the empty container come first
   if (!canStart()) allowed = allowed.filter(function(s) { return s !== S.OTW_PICKUP; });      // the office assigns the trips: the driver starts one on the card above
-  $("nextBtns").innerHTML = allowed.map(function(s, i) {
-    var cls = s === S.MAINTENANCE || s === S.OTW_GARAGE ? "btn ghost" : s === S.DROPPED ? "btn good" : "btn";
+  $("nextBtns").innerHTML = (bxAll.length ? '<button class="btn' + (bxN < bxAll.length ? '' : ' ghost') + '" id="bxOpen">📷 Litrato ng empty na container (' + bxN + ' sa ' + bxAll.length + ')</button>' : '') + allowed.map(function(s, i) {
+    var cls = s === S.OTW_EMPTY && bxN < bxAll.length ? "btn ghost" : s === S.MAINTENANCE || s === S.OTW_GARAGE ? "btn ghost" : s === S.DROPPED ? "btn good" : "btn";
     return '<button class="' + cls + '" data-s="' + esc(s) + '"' + (st.saving ? ' disabled' : '') + '>' + esc(tapLabel(s, st)) + '</button>';
   }).join("");
-  Array.prototype.forEach.call($("nextBtns").querySelectorAll("button"), function(b) { b.onclick = function() { onTap(b.getAttribute("data-s")); }; });
+  if ($("bxOpen")) $("bxOpen").onclick = boxSheet;
+  Array.prototype.forEach.call($("nextBtns").querySelectorAll("button[data-s]"), function(b) { b.onclick = function() { onTap(b.getAttribute("data-s")); }; });
   bnrStatus(st, inTrip);      // update 74: "Wala akong natatanggap na budget" and the hold of the trip
   renderDispatch();
 }
@@ -2427,6 +2448,7 @@ function onTap(status) {
   var st = app.st || {};
   if (status === S.OTW_PICKUP) return newTripSheet();
   if (status === S.CONTAINER_OUT) return containerSheet();
+  if (status === S.OTW_EMPTY && boxHolds(st)) { toast("Kunan muna ng litrato ang empty na container.", true); return boxSheet(); }
   if (status === S.OTW_EMPTY) return emptyReturnSheet();
   if (status === S.DROPPED) return bareRun(st) ? confirmSheet(status, {}) : droppedSheet();       // a run with no container has no EIR to photograph
   if (status === S.UNLOAD_END && (!app.init || app.init.podRequired !== false)) return podSheet();
@@ -2458,6 +2480,10 @@ function liveTapBack() {
   queueStatus(p, true);
 }
 async function sendStatus(status, extra) {
+  if (status === S.OTW_EMPTY) {      // update 138: also from the question "Saan kayo papunta?"
+    if (boxHolds(app.st)) { toast("Kunan muna ng litrato ang empty na container.", true); boxSheet(); return; }
+    if (BOX.n) { toast("Ipinapadala pa ang mga litrato ng container…"); await BOX.chain; if (boxHolds(app.st)) { boxSheet(); return; } }
+  }
   if (!fastOn()) return sendStatusWait(status, extra);
   var p = Object.assign({ token: app.token, plate: app.plate, status: status, qid: qid(), at: new Date().toISOString(), lat: "", lon: "" }, extra || {});
   var where = async function() { var pos = await getPos(6000); if (pos) { p.lat = pos.lat; p.lon = pos.lon; } };
@@ -2854,7 +2880,82 @@ function podSheet() {
     var note = el.querySelector("#pdNote").value;
     closeSheet();
     sendStatus(S.UNLOAD_END, { receivedBy: by, photo: photo, noPhotoReason: photo ? "" : why, notes: note });
+    boxAfter();
   };
+}
+
+/* ---- update 138: the photos of the container after unloading ----
+   After Unloading End (the last drop) the app opens this form for every container of the trip: init.emptyPhotos.spots, one tile each. A photo is sent at
+   once, on its own, while the driver takes the next one; with no signal it waits in the line of the phone, before the next status. The empty return
+   starts once all are taken (init.emptyPhotos.need; the server checks it too). */
+var BOX = { chain: Promise.resolve(), n: 0, fly: {}, sent: {}, pic: {} };      // keys: trip|container|spot. pic: small pictures of this session
+function boxCfg() { var c = app.init && app.init.emptyPhotos; return c && c.on ? c : null; }
+function boxKey(st, no, id) { return (st.tripId || "") + "|" + no + "|" + id; }
+// Every photo this trip asks for now → [{ no, id, label }]; none unless the container was just emptied
+function boxAll(st) {
+  var c = boxCfg(), out = [];
+  if (!c || !st || st.status !== S.UNLOAD_END || DROP_KIND[st.tripType] !== "WAREHOUSE" || twoPending(st)) return out;
+  [st.containerNo, st.containerNo2].map(function(v) { return String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(); }).filter(Boolean).forEach(function(no) { c.spots.forEach(function(s) { out.push({ no: no, id: s.id, label: s.label }); }); });
+  return out;
+}
+function boxMissing(st) {
+  var all = boxAll(st); if (!all.length) return all;
+  var have = {}; ((st.box && st.box.done) || []).forEach(function(k) { have[k] = 1; });
+  outbox().forEach(function(i) { if (i.kind === "box" && i.payload && (i.payload.tripId === (st.tripId || "") || i.payload.tripId === "pending")) have[i.payload.containerNo + "|" + i.payload.spot] = 1; });
+  return all.filter(function(x) { var k = boxKey(st, x.no, x.id); return !have[x.no + "|" + x.id] && !BOX.fly[k] && !BOX.sent[k]; });
+}
+function boxHolds(st) { var c = boxCfg(); return !!(c && c.need) && boxMissing(st).length > 0; }
+function boxPaint() { renderStatus(); if ($("bxBody")) boxDraw(); }
+function boxGot(p, res) {      // the portal has it
+  BOX.sent[p.tripId + "|" + p.containerNo + "|" + p.spot] = 1;
+  if (app.st && res && res.tripId === app.st.tripId && res.done) { app.st.box = { done: res.done }; saveStatusCache(); }
+  boxPaint();
+}
+function boxAfter() { if (boxMissing(app.st).length) boxSheet(); }
+function boxSheet() {
+  var st = app.st || {}, el = openSheet('<h2>📷 Litrato ng empty na container</h2><p class="sub">Kunan ang bawat bahagi habang nasa warehouse pa. Kailangan ito ng shipping line.</p><div id="bxBody"></div>' +
+    '<button class="btn good" id="bxOk">Tapos na</button><button class="btn ghost" id="bxNo">Mamaya na</button>');
+  el.querySelector("#bxNo").onclick = closeSheet;
+  el.querySelector("#bxOk").onclick = function() {
+    var m = boxMissing(app.st);
+    if (m.length) { boxDraw(true); return toast("Kulang pa ng " + m.length + ": " + m.slice(0, 3).map(function(x) { return x.label; }).join(", ") + (m.length > 3 ? "…" : ""), true); }
+    closeSheet();
+  };
+  boxDraw();
+}
+function boxDraw(mark) {
+  var st = app.st || {}, all = boxAll(st), left = {}, by = {}, body = $("bxBody"); if (!body) return;
+  if (!all.length) { closeSheet(); return; }      // the trip moved on
+  boxMissing(st).forEach(function(x) { left[x.no + "|" + x.id] = 1; });
+  all.forEach(function(x) { (by[x.no] = by[x.no] || []).push(x); });
+  body.innerHTML = Object.keys(by).map(function(no) {
+    return '<label>' + esc(no) + '</label><div class="bx-grid">' + by[no].map(function(x) {
+      var k = no + "|" + x.id, on = !left[k], pic = BOX.pic[boxKey(st, no, x.id)];
+      return '<button type="button" class="bx-t' + (on ? ' on' : mark ? ' need' : '') + '" data-k="' + esc(k) + '"' + (on && pic ? ' style="background-image:url(' + pic + ')"' : '') + '>' + (on && pic ? '' : '📷') + (on ? '<i>✓</i>' : '') + '<span>' + esc(x.label) + '</span></button>';
+    }).join("") + '</div>';
+  }).join("");
+  Array.prototype.forEach.call(body.querySelectorAll(".bx-t"), function(b) { b.onclick = async function() {
+    var k = b.getAttribute("data-k").split("|"), trip = st.tripId || "";
+    var ph = await pickPhoto(false, 1280); if (!ph) return;
+    if (!app.st || (app.st.tripId || "") !== trip) return toast("Iba na ang byahe. Hindi na-save ang litrato.", true);
+    boxSend({ token: app.token, plate: app.plate, tripId: trip, containerNo: k[0], spot: k[1], photo: ph, qid: qid() });
+  }; });
+}
+function boxSend(p) {
+  var key = p.tripId + "|" + p.containerNo + "|" + p.spot;
+  BOX.pic[key] = p.photo.data; delete BOX.sent[key];
+  // behind a tap that is still on its way or waits in the line: the photo goes after it
+  if (!navigator.onLine || outbox().length || app.saving) { enqueue("box", p); boxPaint(); flush(); return; }
+  BOX.fly[key] = p.qid; BOX.n++; bgFly(p.qid, { kind: "box", payload: p }); boxPaint();
+  BOX.chain = BOX.chain.then(async function() {
+    var res = null, err = null;
+    try { if (!navigator.onLine) throw new Error("offline"); res = await call("saveEmptyPhoto", p); } catch (e) { err = e; }
+    BOX.n--; bgFly(p.qid, null);
+    if (BOX.fly[key] === p.qid) delete BOX.fly[key];
+    if (!err) return boxGot(p, res);
+    if (isNetErr(err) || err.message === "offline") enqueue("box", p); else toast(err.message, true);
+    boxPaint();
+  });
 }
 
 /* ---- On The Way Empty Return ---- */

@@ -90,6 +90,20 @@ var CONTAINER_PHOTO_READ = true;
 // true → a driver cannot save Container Out (gate out, yard out) without the photo of the container. The app asks for it
 // and the server refuses a Container Out that comes without it. false → the photo is asked for but is not needed.
 var CONTAINER_PHOTO_REQUIRED = true;
+// update 138 (MANU, Dec 29: "after unloading at the warehouse, all containers should be asked for the photos of the container"): once the container is
+// empty (Unloading End, the last drop), the driver app asks for these photos of every container of the trip, whatever its shipping line. The trip cannot
+// go on to the empty return until all are in. They are kept on DELIVERY PROOF (CONTAINER PHOTOS) and go to the container's photos on Pre-adviser.
+// Take a line of EMPTY_PHOTOS out to ask for fewer. EMPTY_PHOTOS_REQUIRED = false → asked, but the trip can go on without them; EMPTY_PHOTOS_ON = false → not asked.
+var EMPTY_PHOTOS_ON = true;
+var EMPTY_PHOTOS_REQUIRED = true;
+var EMPTY_PHOTOS = [
+  { id: "FLOOR", label: "Loob: sahig at dingding", en: "inside, floor" },
+  { id: "CSC", label: "CSC plate (nasa pinto)", en: "CSC plate" },
+  { id: "DOOR", label: "Pinto, kita ang numero", en: "outside door" },
+  { id: "LEFT", label: "Kaliwang gilid", en: "left side" },
+  { id: "RIGHT", label: "Kanang gilid", en: "right side" },
+  { id: "FRONT", label: "Harap", en: "front wall" }
+];
 
 // Repair requests and SOS (MEKANIKO_SOS_ON) go to MyMekaniko (the motorpool system) as job orders. This is MyMekaniko's web app link.
 // The key is NOT kept in the code: MyMekaniko → Admin → Integrations → copy the 2C key → Script Properties here → MYMEKANIKO_KEY.
@@ -267,6 +281,14 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 var APP_CHANGES = [
   { v: 139, date: "Dec 29, 2026",
     o: ["Booking: under the trip of each loaded container stands its preferred delivery date and time. It is the one the client chose on 2C Shipper, or the office types it with Set date. The newest one counts, and the client sees it on its page too."],
+    d: [] },
+  { v: 138, date: "Dec 29, 2026",
+    o: ["After unloading at a warehouse, the driver app asks for 6 photos of every empty container: inside (floor), CSC plate, door with the number, left side, right side and front. The driver cannot leave for the empty return until all are in.",
+        "The photos show on Deliveries and on Trips beside the signed DR, and on Pre-adviser they are with the container's photos, ready to check and send to the shipping line."],
+    d: ["Pagkatapos mag-unload sa warehouse, hihingin ng app ang 6 na litrato ng empty na container: loob, CSC plate, pinto, kaliwa, kanan at harap. Kailangan ang lahat bago pumunta sa empty return."] },
+  { v: 137, date: "Dec 29, 2026",
+    o: ["Container yard and 2C Checker: a container that was delivered and comes back to TCSI is on the Incoming list as EMPTY, also after the driver tapped Container Dropped (before, it could still say LOADED).",
+        "Date in and Date out: the checker can change Empty or Loaded when the container is not what the list says. The seal is asked only for a loaded one."],
     d: [] },
   { v: 136, date: "Dec 29, 2026",
     o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."],
@@ -970,7 +992,8 @@ var SUMMARY_HEADERS = ["WEEK", "KIND", "NAME", "MOVES", "PORT → TALA", "PORT �
 
 var POD_SHEET = "DELIVERY PROOF";
 var POD_HEADERS = ["TIMESTAMP", "TRIP ID", "PLATE", "DRIVER", "CONTAINER NO.", "SIZE", "CONSIGNEE", "DROP NO.", "RECEIVED BY", "PHOTO",
-  "NO PHOTO REASON", "ARRIVED AT", "UNLOADING START", "UNLOADING END", "HOURS AT CONSIGNEE", "LATITUDE", "LONGITUDE", "MAP", "NOTES"];
+  "NO PHOTO REASON", "ARRIVED AT", "UNLOADING START", "UNLOADING END", "HOURS AT CONSIGNEE", "LATITUDE", "LONGITUDE", "MAP", "NOTES",
+  "CONTAINER PHOTOS"];      // update 138: one line per photo: container no., which photo, link
 
 var PAYROLL_SHEET = "PAYROLL";
 var PAYROLL_HEADERS = ["WEEK", "WEEK START", "DRIVER", "ID NUMBER", "MOVES", "MOVES PAY", "ABONO / SOBRA", "CASH ADVANCE", "ADJUSTMENT",
@@ -1472,6 +1495,9 @@ var CY_PHOTOS_MAX = 4;                    // photos the checker can upload at Da
 // Update 82 (MANU 2026-12-17 "checker can only select container number and plate"): Date in / Date out have two lists, the container no. and the plate
 // no.; the rest comes from the trip, the sheets and the tractor. false → the fields of update 81, typed by the checker.
 var CY_SELECT_ONLY = true;
+// Update 137 (MANU, December 29: "when the container is delivered, it should be empty"): the checker sees Empty or Loaded filled in at Date in and Date
+// out and may change it. false → only what the trip and the sheets say.
+var CY_LOAD_PICK = true;
 // Update 82 (MANU 2026-12-17 "incoming list is based on containers with latest status of TCSI as destination"): the Incoming list holds the trips
 // whose latest status takes the container to TCSI; not a dispatch that has not started, not the empties of the yard report. false → those too.
 var CY_IN_LATEST_ONLY = true;
@@ -2355,7 +2381,7 @@ var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancel
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance", "getMyHours", "getMyReviews", "radioPoll", "radioSend",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
-  "requestWithdrawal", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
+  "requestWithdrawal", "saveEmptyPhoto", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
 // The number of a version as people read it: 102 is 1.0.2 (the same as verNo on the pages)
@@ -3710,7 +3736,7 @@ function initData_() {
     caGcash: CA_GCASH_REQUIRED,      // a cash advance request needs the GCash number to send it to
     consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
     pretrip: { on: PRETRIP_ON, items: PRETRIP_ITEMS.map(function(x) { return { id: x.id, label: x.label }; }) },
-    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, notifications: NOTIF_ON, driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
+    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, emptyPhotos: { on: EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length > 0, need: EMPTY_PHOTOS_REQUIRED, spots: EMPTY_PHOTOS.map(function(x) { return { id: x.id, label: x.label }; }) }, notifications: NOTIF_ON, driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
     sosTypes: SOS_TYPES, maintCategories: MAINT_CATEGORIES, maintUrgency: MAINT_URGENCY,
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
@@ -3993,6 +4019,7 @@ function statusOut_(t) {
     pickup: t.pickup, drop: t.drop, containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, shippingLine: t.shippingLine,
     sealNo: t.sealNo, cargo: t.cargo, emptyReturnTo: plannedReturn_(t) || t.emptyReturnTo, trailer: t.trailer, timestamp: t.timestamp,
     drop2: t.drop2, dropNo: t.dropNo, allowed: allowedNext_(t),
+    box: boxAsks_(t) ? { done: Object.keys(boxPhotos_(t)) } : null,      // update 138: the photos of the empty container that are in ("NO|SPOT")
     use: t.tripId && [S.STANDBY, S.MAINTENANCE, S.OTW_GARAGE, S.DROPPED, ""].indexOf(t.status) < 0 ? budgetUse_(t) : null      // where the budget of the running trip goes
   } : { status: "", allowed: allowedNext_(null), cargo: "BARE" };
 }
@@ -4185,6 +4212,10 @@ function recordStatus(p) {
       if (chassisOfPlate_(plate)) t.trailer = chassisOfPlate_(plate);
     }
     if (status === S.OTW_EMPTY) t.emptyReturnTo = up_(p.emptyReturnTo);
+    if (status === S.OTW_EMPTY && EMPTY_PHOTOS_REQUIRED && boxAsks_(latest)) {      // update 138
+      var left = boxLeft_(latest);
+      if (left.length) throw new Error("Kunan muna ng litrato ang empty na container (kulang ng " + left.length + "): " + left.slice(0, 3).map(function(x) { return x.label; }).join(", ") + (left.length > 3 ? "…" : "") + ". Kung hindi mo makita ang mga litrato sa app, isara at buksan ulit ang app.");
+    }
     // EIR_AT_DROP: the EIR given where the container is dropped is photographed there. No photo → why, and the office is told
     var noEir = "", dropEir = status === S.DROPPED ? eirAtDrop_(t) : null;
     if (dropEir && !photoUrl) {
@@ -6640,6 +6671,12 @@ function ydWhoseFn_() {
   fn.shipOf = function(no) { return byNo[normKey_(no)] || null; };      // update 87: the newest row of a container on Booking
   return fn;
 }
+// Update 137: what comes into the yard with a trip. A delivery comes back EMPTY, a pick-up at the port for storage comes LOADED. The CARGO of the latest
+// status is about the tractor (BARE once the driver tapped Container Dropped), so it only counts for a trip type the portal does not know.
+function ydComes_(tripType, cargo) {
+  var t = TRIP_TYPES[tripType];
+  return !t ? ydLoad_(cargo) : t.drop === "WAREHOUSE" ? "EMPTY" : ydLoad_(t.cargo);
+}
 // The trips of the last CY_DAYS that bring a container to the yard (into: the final drop is the yard) or take one out (outOf: the pick-up is the
 // yard), one entry for each container. Trips started (their latest status) and dispatches not started yet.
 function ydTrips_(since) {
@@ -6662,7 +6699,7 @@ function ydTrips_(since) {
     var t = rowToTrip_(latest[id].v, 0), d = tripDisp[id] || null, w = trackWords_(t), two = !!clean_(t.containerNo2);
     var base = { trip: id, disp: d, plate: up_(t.plate), size: two ? "20" : ydSize_(t.size), line: up_(t.shippingLine), words: short_(w.words), stage: w.stage, ms: latest[id].ms,
       startMs: Math.min(first[id], d && d.createdMs ? d.createdMs : first[id]), drop: finalDrop_(t), pickup: t.pickup,
-      driver: clean_(t.driver), cargo: ydLoad_(t.cargo || (TRIP_TYPES[t.tripType] || {}).cargo), seal: up_(t.sealNo), sizeRaw: two ? "20" : ydSizeRaw_(t.size), type: ydType_(String(t.size || "").replace(/^\s*\d+\s*/, "")) };
+      driver: clean_(t.driver), cargo: ydComes_(t.tripType, t.cargo), seal: up_(t.sealNo), sizeRaw: two ? "20" : ydSizeRaw_(t.size), type: ydType_(String(t.size || "").replace(/^\s*\d+\s*/, "")) };
     if (isTala_(finalDrop_(t))) add(into, Object.assign({ dropped: dropAt[id] || null }, base), [t.containerNo, t.containerNo2]);
     if (isTala_(t.pickup)) add(outOf, Object.assign({ outAt: outAt[id] || null }, base), [t.containerNo, t.containerNo2]);
   });
@@ -6670,7 +6707,7 @@ function ydTrips_(since) {
     var drop = finalDrop_({ tripType: d.tripType, drop: d.drop, emptyReturnTo: d.emptyReturnTo });
     var base = { trip: "D:" + d.id, disp: d, plate: d.plate, size: d.containerNo2 ? "20" : ydSize_(d.size), line: d.shippingLine, words: "Scheduled: a tractor is assigned", stage: 0,
       ms: d.createdMs, startMs: d.createdMs, drop: drop, pickup: d.pickup, dropped: null, outAt: null,
-      driver: clean_(d.driver), cargo: ydLoad_((TRIP_TYPES[d.tripType] || {}).cargo), seal: "", sizeRaw: d.containerNo2 ? "20" : ydSizeRaw_(d.size), type: ydType_(String(d.size || "").replace(/^\s*\d+\s*/, "")) };
+      driver: clean_(d.driver), cargo: ydComes_(d.tripType, ""), seal: "", sizeRaw: d.containerNo2 ? "20" : ydSizeRaw_(d.size), type: ydType_(String(d.size || "").replace(/^\s*\d+\s*/, "")) };
     if (isTala_(drop)) add(into, base, [d.containerNo, d.containerNo2]);
     if (isTala_(d.pickup)) add(outOf, base, [d.containerNo, d.containerNo2]);
   });
@@ -6758,7 +6795,7 @@ function boardYard(token, p) {
     canLift: ctx.perms.indexOf("yard") > -1, cyPick: cyPickData_(ctx), money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
     dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX, outWallet: !!(OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON),
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
-    selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
+    selectOnly: !!(CY_DASH && CY_SELECT_ONLY), loadPick: !!(CY_DASH && CY_SELECT_ONLY && CY_LOAD_PICK), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
     counts: { arriving: arriving.length, dropped: arriving.filter(function(x) { return !!x.dropped; }).length, inYard: inYard.length, booked: inYard.filter(function(x) { return !!x.booked; }).length, out: out.length, report: report.length } };
   try { res.map = ymData_(ctx, rows, whose); } catch (e) { res.map = null; res.mapError = String(e && e.message || e); }      // update 128: the lists never wait for the map
   if (money) {
@@ -7089,7 +7126,7 @@ function ydIncoming_(y) { return y.inLatestOnly ? y.arriving.filter(function(x) 
 // Date in / Date out with the two lists (CY_SELECT_ONLY): p = { kind, at, note, photos, sealIntact, containerNo (IN) or id (OUT), plate }.
 // The container must be on the Incoming list (IN) or in the yard (OUT), the plate on the list of plates; every other detail is taken from there.
 function ydSelected_(token, p) {
-  var y = boardYard(token), kind = up_(p.kind), plate = normPlate_(p.plate), q = { kind: kind, dash: true, picked: true, at: "", note: p.note, photos: p.photos, sealIntact: p.sealIntact,
+  var y = boardYard(token), kind = up_(p.kind), plate = normPlate_(p.plate), q = { kind: kind, dash: true, picked: true, at: "", note: p.note, photos: p.photos, sealIntact: p.sealIntact, load: CY_LOAD_PICK ? ydLoad_(p.load) : "",
     seal: up_(p.seal).replace(/[^A-Z0-9-]/g, "").slice(0, 30), sealPhoto: /^https:\/\/drive\.google\.com\/[^\s"<>]+$/.test(clean_(p.sealPhoto)) ? clean_(p.sealPhoto) : "" };      // at "": the time of Save (MANU "date and time at timestamp"); seal: read from the photo (boardYardSeal)
   if (kind === "IN") {
     var no = normKey_(p.containerNo), e = ydIncoming_(y).filter(function(x) { return x.containerNo === no; })[0];
@@ -7097,7 +7134,7 @@ function ydSelected_(token, p) {
     var own = e.plate && normPlate_(e.plate) === plate && e.cyBook;      // the truck the CY client booked with
     var pl = own ? { plate: up_(e.plate), driver: e.driver, license: e.license } : ydPlateOf_(plate, { plate: e.plate, driver: e.driver });
     if (!pl) throw new Error("Choose the plate no. from the list.");
-    return Object.assign(q, { containerNo: no, trip: e.trip || "", size: e.sizeRaw || e.size || "", type: e.type || "", load: e.load || "", weight: e.weight || "", dg: e.dg || "",
+    return Object.assign(q, { containerNo: no, trip: e.trip || "", size: e.sizeRaw || e.size || "", type: e.type || "", load: q.load || e.load || "", listLoad: e.load || "", weight: e.weight || "", dg: e.dg || "",
       seal: q.seal || e.seal || "", line: e.line || "", trucking: own ? e.trucking : TALA_TRUCKING_NAME, driver: pl.driver, license: pl.license, plate: pl.plate, bookClient: e.cyBook ? e.client : "" });
   }
   var r = y.inYard.filter(function(x) { return x.id === clean_(p.id); })[0];
@@ -7161,14 +7198,16 @@ function boardYardLift(token, p) {
       var gt = gateLift_("IN", { id: id, containerNo: no, load: load }, plateIn || (disp ? disp.plate : ""), at.getTime(), ctx.name + " (CY checker)");      // update 127
       return { ok: true, id: id, truck: gt, message: no + " is in the yard (lift-off " + when_(at) + ")." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "") };
     });
-    logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed"));
+    logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed") + (p.picked && load && p.listLoad && load !== p.listLoad ? " · " + p.listLoad + " changed to " + load + " by the checker" : ""));
     return res;
   }
-  var id = clean_(p.id), msg = "";
+  var id = clean_(p.id), msg = "", loadNote = "";
   var res2 = withLock_(function() {
     var r = ydRows_().filter(function(x) { return x.id === id; })[0];
     if (!r || r.status !== "IN") throw new Error("This container is no longer in the yard list. Refresh and look again.");
     if (r.inAt && at.getTime() < r.inAt.getTime()) throw new Error("The lift-on cannot be before the lift-off (" + when_(r.inAt) + ").");
+    var was = r.load, setLoad = dash && p.picked && ydLoad_(p.load) && ydLoad_(p.load) !== r.load;      // update 137: the checker says what it is now
+    if (setLoad) r = Object.assign({}, r, { load: ydLoad_(p.load) });
     if (dash && r.load === "LOADED" && (r.seal || sealT) && !intact) throw new Error("Is the seal of " + r.containerNo + " intact? Choose Yes or No.");
     if (OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON && clientKey_(ydPayer_(r))) {      // update 88: not enough in the e-wallet, no Date out
       var wl = wallets_(payRows_(), ydRows_(), ydRates_()), wb2 = wl[clientKey_(ydPayer_(r))], wx2 = wb2 ? wb2.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null;
@@ -7181,6 +7220,7 @@ function boardYardLift(token, p) {
     set("STATUS", "OUT"); set("OUT AT", at); set("OUT BY", ctx.name); set("OUT TRIP", trip); set("OUT NOTE", note);
     if (rates && !r.rates) set("RATES", JSON.stringify(rates));
     set("DAYS", ch.days); set("CHARGES", rates ? ch.total : ""); set("UPDATED AT", new Date(now));
+    if (setLoad) { set("LOAD", r.load); loadNote = " · " + (was || "no status") + " changed to " + r.load + " by the checker"; }
     if (dash) {
       set("OUT TRUCKING", txt_(up_(p.trucking), 80)); set("OUT DRIVER", txt_(p.driver, 80)); set("OUT LICENSE", txt_(up_(p.license), 40)); set("OUT PLATE", plateIn);
       set("SEAL OUT", r.load === "LOADED" ? txt_(sealT || r.seal, 30) : ""); set("SEAL INTACT", r.load === "LOADED" ? intact : ""); set("OUT PHOTOS", photoLinks);
@@ -7192,7 +7232,7 @@ function boardYardLift(token, p) {
     ymLift_(r.containerNo, ctx.name);      // update 128: its spot on the yard map is free
     return { ok: true, id: id, days: ch.days, truck: gt, message: msg, no: r.containerNo };
   });
-  logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : ""));
+  logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : "") + loadNote);
   delete res2.no;
   return res2;
 }
@@ -14205,10 +14245,84 @@ function podAdd_(statusSheet, t, driver, plate, at, p, photoUrl, lat, lon) {
     up_(p.receivedBy).slice(0, 80), photoUrl, photoUrl ? "" : clean_(p.noPhotoReason).slice(0, 200), times.arrived || "", times.start || "", at, hours,
     lat, lon, lat !== "" && lon !== "" ? "https://maps.google.com/?q=" + lat + "," + lon : "", clean_(p.notes)]);
 }
+/* ---- update 138: the photos of the container after unloading (EMPTY_PHOTOS) ----
+   The driver app sends them one by one (saveEmptyPhoto) once the container is empty; each is a line of the cell CONTAINER PHOTOS of that drop. */
+// Is this trip at the point where the photos are asked: unloaded at the (last) warehouse, not on its way yet
+function boxAsks_(t) {
+  return !!(EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length && t && t.tripId && t.status === S.UNLOAD_END && TRIP_TYPES[t.tripType] && TRIP_TYPES[t.tripType].drop === "WAREHOUSE" && !twoDropPending_(t) && clean_(t.containerNo));
+}
+function boxNos_(t) { return [t.containerNo, t.containerNo2].map(normKey_).filter(Boolean); }
+// The row of the trip's last drop on DELIVERY PROOF → { row, cell } (row 0: none)
+function boxRow_(t) {
+  var hit = { row: 0, cell: "" }, no = t.drop2 ? Number(t.dropNo) || 1 : 1;
+  tail_(db_(), POD_SHEET, POD_HEADERS.length, 600).forEach(function(v) {
+    if (clean_(v[1]) === t.tripId && (Number(v[7]) || 1) === no) hit = { row: v.__row, cell: String(v[19] || "") };
+  });
+  return hit;
+}
+// "MSKU1234565 DOOR https://…" per line → { "MSKU1234565|DOOR": link }
+function boxRead_(cell) {
+  var out = {};
+  String(cell || "").split("\n").forEach(function(l) { var m = l.trim().split(/\s+/); if (m.length === 3 && /^https?:/.test(m[2])) out[m[0] + "|" + m[1]] = m[2]; });
+  return out;
+}
+function boxPhotos_(t) { try { return boxRead_(boxRow_(t).cell); } catch (e) { return {}; } }
+// The photos still missing of a trip → [{ no, id, label }]
+function boxLeft_(t, have) {
+  var out = [], nos = boxNos_(t); have = have || boxPhotos_(t);
+  nos.forEach(function(no) { EMPTY_PHOTOS.forEach(function(x) { if (!have[no + "|" + x.id]) out.push({ no: no, id: x.id, label: x.label + (nos.length > 1 ? " (" + no + ")" : "") }); }); });
+  return out;
+}
+/* One photo from the driver app. p = { token, plate, tripId, containerNo, spot, photo: { data }, qid }. The same photo taken again replaces the one before.
+   It is also taken a little later (the truck already on its way with the empty), for a photo that waited for signal. */
+function saveEmptyPhoto(p) {
+  p = p || {};
+  var dup = alreadySent_(p.qid);
+  if (dup) return dup;
+  var by = needUser_(p.token), plate = up_(p.plate).replace(/\s+/g, " "), no = normKey_(p.containerNo), spot = EMPTY_PHOTOS.filter(function(x) { return x.id === clean_(p.spot); })[0];
+  if (!EMPTY_PHOTOS_ON || !spot) throw new Error("Hindi na hinihingi ang litratong ito. I-refresh ang app.");
+  if (!(p.photo && /^data:image\/(jpeg|png);base64,./.test(String(p.photo.data || "")))) throw new Error("Walang litrato.");
+  var find = function() {
+    var t = latestOf_(plate), id = clean_(p.tripId);
+    if (!t || !t.tripId || (id && id !== "pending" && id !== t.tripId) || [S.UNLOAD_END, S.OTW_EMPTY, S.AT_EMPTY].indexOf(t.status) < 0 || twoDropPending_(t) || boxNos_(t).indexOf(no) < 0)
+      throw new Error("Hindi na-save ang litrato ng " + (no || "container") + ": wala na sa byaheng ito, o hindi pa tapos ang unloading.");
+    return t;
+  };
+  find();
+  var url = saveImage_(p.photo, ["EMPTY", no, spot.id].join("_"), true), was = "", mine = [], res = null;      // a picture, not a PDF: it goes with the pre-advice
+  withLock_(function() {
+    var t = find(), sh = ownSheet_(POD_SHEET, POD_HEADERS, "#0f766e"), at = boxRow_(t), have = boxRead_(at.cell), k = no + "|" + spot.id;
+    if (!at.row) { podAdd_(tab_(STATUS_SHEET), t, by, plate, new Date(t.timestamp), {}, "", "", ""); at.row = sh.getLastRow(); }      // no row of the delivery (POD_REQUIRED off)
+    was = have[k] || ""; have[k] = url;
+    sh.getRange(at.row, 20).setValue(Object.keys(have).map(function(x) { return x.replace("|", " ") + " " + have[x]; }).join("\n"));
+    var left = boxLeft_(t, have);
+    if (!left.some(function(x) { return x.no === no; })) mine = EMPTY_PHOTOS.map(function(x) { return have[no + "|" + x.id]; });
+    if (mine.length && !was) logDriver_(by, plate, "DELIVERY", "Photos of the empty container · " + no + " · " + mine.length + " photos", t.tripId);
+    res = { ok: true, tripId: t.tripId, done: Object.keys(have), left: left.length };
+    markSent_(p.qid, res);
+  });
+  if (mine.length) try { padvDriverPhotos_(no, mine, was); } catch (e) { jobProblem_("padvDriverPhotos_ " + no, e); }      // the driver's photo is saved, whatever happens here
+  return res;
+}
+// All the photos of a container are in: they are put with its photos on Pre-adviser. "Photos complete" stays with the pre-adviser, who looks at them first.
+function padvDriverPhotos_(no, links, was) {
+  if (!PREADV_ON) return;
+  var x = readOnce_(function() { return padvItems_().filter(function(q) { return q.containerNo === no; })[0]; });
+  if (!x || x.state === "OFF" || x.state === "RETURNED") return;
+  withLock_(function() {
+    var from = x.cyc.start || 0, r = padvRecs_().filter(function(q) { return q.containerNo === no && !q.closedAt && (x.rec ? q.id === x.rec.id : ms_(q.addedAt) >= from); }).pop();      // read again: the office may have written meanwhile
+    if (r) x.rec = r;
+    var list = ((x.rec && x.rec.photos) || []).filter(function(u) { return u !== was; });
+    links.forEach(function(u) { if (list.indexOf(u) < 0 && list.length < PREADV_PHOTOS_MAX) list.push(u); });
+    var sh = ownSheet_(PADV_SHEET, PADV_HEADERS, "#7c2d12");
+    padvSet_(sh, padvRow_(sh, x), { "PHOTO LINKS": list.join("\n") });
+  });
+}
 function podOut_(v) {
   return { at: when_(v[0]), ms: ms_(v[0]), tripId: clean_(v[1]), plate: clean_(v[2]), driver: clean_(v[3]), containerNo: clean_(v[4]), size: clean_(v[5]),
     consignee: clean_(v[6]), dropNo: v[7] === "" ? "" : Number(v[7]), receivedBy: clean_(v[8]), photos: links_(v[9]), noPhoto: clean_(v[10]),
-    arrived: when_(v[11]), hours: v[14] === "" ? "" : Number(v[14]), map: clean_(v[17]), notes: clean_(v[18]) };
+    arrived: when_(v[11]), hours: v[14] === "" ? "" : Number(v[14]), map: clean_(v[17]), notes: clean_(v[18]),
+    box: links_(v[19]) };      // update 138: the photos of the empty container
 }
 
 /* ------------------------------------------------------------------ */
@@ -18060,7 +18174,7 @@ function padvItems_() {
     x.book = (r && r.bookAt) || (x.ship && x.ship.bookingAt instanceof Date ? x.ship.bookingAt : null);
     x.bookText = x.book ? shipBooking2_(x.book) : og && og.booking ? og.booking : "";
     x.state = padvState_(x, now);
-    if (x.state === "RETURNED" && (!r || now - c.back > 7 * 86400000)) return;      // the last returns stay a week, those that were pre-advised here
+    if (x.state === "RETURNED" && (!r || (r.photos.length && !r.photosAt && !r.reqAt && !r.lctAt && !r.bookAt) || now - c.back > 7 * 86400000)) return;      // the last returns stay a week, those that were pre-advised here
     if (x.state === "OFF" && now - ms_(r.closedAt) > 7 * 86400000) return;
     out.push(x);
   });

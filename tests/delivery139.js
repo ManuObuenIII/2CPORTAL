@@ -1,5 +1,5 @@
 // Update 139 (December 29): the preferred delivery date and time under the trip of each loaded container on Booking.
-// Run: python3 build.py && node delivery139.js   (pictures shots/b440 and b441)
+// Run: python3 build.py && node delivery139.js   (pictures shots/b442 and b443)
 const { chromium } = require('playwright');
 const path = require('path');
 let fails = 0;
@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await s.evaluate(d=>{ ownSheet_(DLV_SHEET, DLV_HEADERS).appendRow([new Date(),'PRTU1140001','SAMPLE CLIENT ONE','W1','MAIN WAREHOUSE','1 Sample St, Valenzuela','','','client@example.com',new Date(d+'T14:00:00')]); return loadShip(true); }, await iso(2));
     ok(/^Preferred delivery \w{3} \d+, 2:00 PM chosen by the client Change$/.test(await cell()), 'chosen by the client: '+await cell());
     await s.click(row+'[data-want]'); ok(await s.inputValue('#wnDay')===await iso(2) && await s.inputValue('#wnTime')==='14:00', 'the window opens with it');
-    await s.screenshot({ path:'shots/b440-delivery-form'+(phone?'-phone':'')+'.png' });
+    await s.screenshot({ path:'shots/b442-delivery-form'+(phone?'-phone':'')+'.png' });
     await s.fill('#wnDay',''); await s.click('#wnSave'); ok(/Choose the delivery date/.test(await s.textContent('#wnMsg')), 'a date is needed');
     await s.fill('#wnDay',await iso(3)); await s.fill('#wnTime','09:30'); await s.click('#wnSave');
     await s.waitForFunction(()=>/9:30 AM/.test(document.querySelector('#spList tr[data-id="SH-114-1"] .sp-want').textContent));
@@ -44,7 +44,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'the page does not scroll sideways');
     await s.evaluate(()=>document.querySelectorAll('.toast').forEach(x=>x.remove()));
     if (phone) await s.evaluate(()=>{ $('spList').scrollLeft=document.querySelector('#spList td.sp-trip').offsetLeft-120; });
-    await s.locator('#spList').screenshot({ path:'shots/b441-booking-delivery'+(phone?'-phone':'')+'.png' });
+    await s.locator('#spList').screenshot({ path:'shots/b443-booking-delivery'+(phone?'-phone':'')+'.png' });
     ok(errs.length===0, 'no page error: '+errs.join(' | ')); await c.close();
   };
   console.log('— a computer'); await run({width:1440,height:900}, false);
