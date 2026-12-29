@@ -1,5 +1,5 @@
-// Update 130 (December 29): 2C Checker opens on the yard map; the yard says Loading until it is read, and asks again when no answer comes.
-// Run: python3 build.py && node chkmap130.js   (pictures shots/b410 to b412)
+// Update 132 (December 29): 2C Checker opens on the yard map; the yard says Loading until it is read, and asks again when no answer comes.
+// Run: python3 build.py && node chkmap132.js   (pictures shots/b410 to b412)
 const { chromium } = require('playwright');
 const path = require('path');
 const { plan, FLAGS } = require('./yardmap128.js');

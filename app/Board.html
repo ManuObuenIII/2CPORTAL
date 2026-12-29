@@ -1015,7 +1015,7 @@
     .rd-help { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .rd-help a, .rd-help span { display:flex; align-items:center; justify-content:center; min-height:46px; border-radius:14px; border:1.5px solid #0f766e; color:#0f766e; font-weight:700; text-decoration:none; text-align:center; padding:4px 8px; }
     .rd-help .call { background:#0f766e; color:#fff; } .rd-help span { border-color:#d4d4d8; color:#52525b; font-weight:500; font-size:13px; }
     @media (max-width:520px) { .rd-list { grid-template-columns:1fr; } }
-    /* update 130: the first reading of the yard takes a while: a word and a turning ring in place of the empty cards */
+    /* update 132: the first reading of the yard takes a while: a word and a turning ring in place of the empty cards */
     .yd-load { display:none; flex-direction:column; align-items:center; gap:12px; padding:56px 20px; text-align:center; color:var(--muted); font-size:14px; }
     .yd-load b { color:var(--ink, #18181b); font-size:18px; } .yd-load button { margin-top:4px; }
     .yd-load i { width:42px; height:42px; border-radius:50%; border:4px solid #e4e4e7; border-top-color:#c8102e; animation:updSpin .9s linear infinite; }
@@ -2614,7 +2614,7 @@ var CHK = { on: false, app: "board" };
 // update 99: app = "rider" for 2C Rider (…/exec?page=rider), the same way: the Rider screen alone
 function chkMode(app) {
   var rid = app === "rider", name = rid ? "2C Rider" : "2C Checker";
-  CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app"); else YMAP.view = "map";      // update 130: 2C Checker opens on the yard map
+  CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app"); else YMAP.view = "map";      // update 132: 2C Checker opens on the yard map
   $("liTitle").textContent = name; $("liSub").textContent = rid ? "The app of the rider: gate pass and budget to the driver before the port. Log in with your username." : "The app of the CY checker. Log in with your checker username.";
   $("liAll").hidden = true; $("appTitle").textContent = name; document.title = name;
   if (B.data) applyPerms();
@@ -2721,7 +2721,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 130;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 132;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -11299,7 +11299,7 @@ document.querySelector('[data-tab="rider"]').addEventListener("click", function(
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
 var YD = { data: null, busy: false, view: "in", photos: [], pick: {} };
-// update 130: until the yard is read for the first time the screen says so. A phone may never get an answer (the signal dropped while it was asked:
+// update 132: until the yard is read for the first time the screen says so. A phone may never get an answer (the signal dropped while it was asked:
 // neither a result nor an error comes). After YD_WAIT seconds the yard is asked again, and Refresh and Try again ask anew at once, whatever is still out.
 var YD_WAIT = 40;
 function ydWait(st) {
