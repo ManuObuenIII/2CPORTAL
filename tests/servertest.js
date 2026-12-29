@@ -13,6 +13,7 @@ global.window=global; global.__req=require;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+EMPTY_PHOTOS_ON=false;      // update 138: the older blocks go from Unloading End straight to the empty return; box138.js checks the photos
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
 PLANNER_ONLY=false; AUTO_BACK=false; FLEET_LEAN=false; ADDR_TYPED=true;      // update 122: the older blocks plan with every dispatch account; fleet122.js checks who is the planner

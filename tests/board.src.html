@@ -2723,7 +2723,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 136;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 138;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4918,8 +4918,10 @@ document.addEventListener("click", async function(e) {
 
 /* ---------- proof of delivery ---------- */
 function proofCell(p) {
-  return (p.photos && p.photos.length ? links(p.photos, "Signed DR") : '<span class="pill warn">NO PHOTO</span>' + (p.noPhoto ? '<div class="muted">' + esc(p.noPhoto) + '</div>' : ''));
+  return (p.photos && p.photos.length ? links(p.photos, "Signed DR") : '<span class="pill warn">NO PHOTO</span>' + (p.noPhoto ? '<div class="muted">' + esc(p.noPhoto) + '</div>' : '')) + boxCell(p);
 }
+// update 138: the driver's photos of the empty container
+function boxCell(p) { return p.box && p.box.length ? '<div class="pod-box"><span class="muted">Empty container:</span> ' + links(p.box, "Photo") + '</div>' : ''; }
 function renderPods() {
   var list = B.data.pods || [];
   $("podList").innerHTML = list.length ? '<table><tr><th>Unloading end</th><th>Tractor</th><th>Driver</th><th>Container</th><th>Consignee</th><th>Received by</th><th>Proof</th><th class="num">Hours at consignee</th><th>Note</th><th></th></tr>' +
@@ -5040,7 +5042,7 @@ function renderTrips() {
         '<td class="num tp-liq">' + peso(liq(r)) + '<div class="muted" style="white-space:pre-line;text-align:right">' + esc([r.items, !dz && r.diesel > 0 ? "Diesel: " + Number(r.diesel).toFixed(2) + (r.liters !== "" ? " (" + r.liters + " L)" : "") : ""].filter(Boolean).join("\n")) + '</div></td>' +
         '<td class="num"><b style="color:' + (r.diff > 0 ? "var(--bad)" : r.diff < 0 ? "var(--good)" : "inherit") + '">' + peso(r.diff) + '</b><div class="muted">' + (r.diff > 0 ? "abono" : r.diff < 0 ? "sobra" : "") + '</div></td>' +
         '<td>' + [links(r.eir, "EIR"), links(r.receipts, "Receipt")].concat((r.pod || []).map(function(p) {
-          return (p.photos.length ? links(p.photos, "Signed DR") : '<span class="pill warn">NO DR PHOTO</span>') + (p.receivedBy ? ' <span class="muted">received by ' + esc(p.receivedBy) + '</span>' : '');
+          return (p.photos.length ? links(p.photos, "Signed DR") : '<span class="pill warn">NO DR PHOTO</span>') + (p.receivedBy ? ' <span class="muted">received by ' + esc(p.receivedBy) + '</span>' : '') + boxCell(p);
         })).filter(String).join("<br>") + (r.notes ? '<div class="muted">' + esc(r.notes) + '</div>' : '') + '</td></tr>';
     }).join("") + '</table>' : '<div class="empty">' + (d.trips.length ? "No trip matches these filters." : "No trip reports in these dates.") + '</div>';
   $("tpMore").hidden = list.length <= TP.shown; $("tpMore").textContent = "Show more (" + (list.length - TP.shown) + " left)";
@@ -10093,7 +10095,7 @@ function pvNext(x) {
   var r = pvRule(x), nm = x.rule || x.line || "the line";
   if (x.state === "NORULE") return x.line ? 'Set how <b>' + esc(x.line) + '</b> is pre-advised, or choose the right line.' : 'The shipping line is not known. Choose it.';
   if (x.state === "NOTEMPTY") return esc(nm) + ' takes the request once the container is empty.';
-  if (x.state === "PHOTOS") return 'Wait for the photos of the empty container, then press Photos complete.' + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
+  if (x.state === "PHOTOS") return ((x.photos || []).length ? 'Photos of the empty container are in (' + x.photos.length + '). Check them, then press Photos complete.' : 'Wait for the photos of the empty container, then press Photos complete.') + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
   if (x.wait === "NEXT") return 'The portal emails the request to ' + esc(PV.data.mail.mode === "TEST" ? PV.data.mail.test + " (test)" : r.to) + ' at its next check, within 30 minutes.';
   if (x.wait) return esc(x.wait) + (r && r.note ? ' <span class="muted">' + esc(r.note) + '</span>' : '');
   if (x.state === "READY" || (x.state === "EXPIRED" && r)) return (x.state === "EXPIRED" ? 'The LCT passed on ' + esc(x.lct) + (x.booking ? '' : ' with no return booking') + '. Ask again. ' : '') +
