@@ -74,8 +74,8 @@ CALC_ON=false; BROKER_LOGIN=false;      // the older sections were written witho
 ok(CY_ON===true && CY_DAYS===14 && CY_BACKDATE_DAYS===7 && CY_UNDO_MINUTES===60 && CY_FROM_REPORT===true && CY_CHARGES.map(c=>c.key).join()==='FIRST,STORAGE,LOLO,CONTROL,BOOKING',
   'as delivered (December 12, step 65): the container yard with the checker, and the CY rate matrix of five charges');
 CY_ON=false;      // the older sections were written without the container yard; the section of step 65 at the end turns it on again
-ok(BROKER_ACCOUNT===true && WALLET_ON===true && BOOKING_STOP===true && CLIENT_LOGIN===true && PAY_HISTORY_DAYS===90,
-  'as delivered (December 12, step 66): the account of a broker (Billing, CY charges, E-wallet), the booking stop and the client log-in');
+ok(BROKER_ACCOUNT===true && WALLET_ON===true && BOOKING_STOP===false /* off since update 131 */ && CLIENT_LOGIN===true && PAY_HISTORY_DAYS===90,
+  'as delivered (December 12, step 66): the account of a broker (Billing, CY charges, E-wallet) and the client log-in; the booking stop is off (update 131)');
 BROKER_ACCOUNT=false; WALLET_ON=false; BOOKING_STOP=false; CLIENT_LOGIN=false;      // the older sections were written without them; the section of step 66 at the end turns them on again
 ok(BROKER_TEMP_OK===true, 'as delivered (December 12, step 67): a broker on the temporary password of the calculator signs in, with a reminder');
 BROKER_TEMP_OK=false;      // the older sections were written with the temporary password refused; the section of step 67 at the end turns it on again
@@ -9899,6 +9899,21 @@ console.log('— December 18 (step 88): no charges on 2C Checker; no Date out wh
   ok(boardWalletDeposit(hr.token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}).ok && !boardYard(ck.token).inYard.find(x=>x.containerNo===N).stopped, 'the office records a deposit under the client: cleared');
   const r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL});
   ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
+  { // update 131: BOOKING_STOP off as delivered, an empty e-wallet stops neither the trip nor the Date out; the charges still count
+    boardCyRatesSet(hr.token,{'20':{FIRST:'100000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'}});
+    const N2=cno('TRLU',880002);
+    shipperCyBook(tok,{containerNo:N2,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+    boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:N2,plate:'ABS1923'});
+    const id2=ydRows_().filter(x=>x.containerNo===N2).slice(-1)[0].id, at=()=>boardYard(ck.token).inYard.find(x=>x.containerNo===N2), wal=()=>boardAccounts(hr.token).wallets.find(w=>w.broker==='WALLET CLIENT');
+    ok(at().stopped===true && wal().stopped===1, 'update 131, with the stop on: the second container is not covered');
+    throws(()=>bookStop_([N2],TALA_YARD_NAME), /Booking stopped/, 'and its trip is refused');
+    const b0=wal().balance; BOOKING_STOP=false;
+    ok(!at().stopped && boardYard(ck.token).outWallet===false && wal().stopped===0 && wal().balance===b0 && wal().running>100000, 'the stop off: no mark on the yard or on Portal accounts, the same balance and charges');
+    let e2=''; try { bookStop_([N2],TALA_YARD_NAME); } catch(x) { e2=x.message; } ok(e2==='', 'its trip is not refused');
+    const r2=boardYardLift(ck.token,{kind:'OUT',dash:true,id:id2,plate:PL});
+    ok(r2.ok && ydRows_().find(x=>x.id===id2).status==='OUT' && wal().balance<0 && wal().balance<b0-100000, 'the Date out goes through; the charges are taken from the e-wallet, which goes below zero');
+    BOOKING_STOP=true;
+  }
   OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
   CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
 }
