@@ -992,6 +992,7 @@
   .fl-eta { display:block; font-size:12px; font-weight:700; color:#1d4ed8; margin-top:1px; } .fl-eta.ok { color:#15803d; } .fl-eta.late { color:#b91c1c; } .fl-eta.none { color:var(--sub); font-weight:400; }
   .fp-eta { font-size:12.5px; padding:5px 0 3px; } .fp-eta b { color:#1d4ed8; } .fl-etas { font-size:12.5px; margin:6px 0 0; } .fl-etas > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .fl-etas .fl-eta { display:inline; }
   .mlc-unit.min i { right:11px; } .mlc-unit.min input { padding-right:40px; text-align:right; }
+  .ask-card { border:1.5px solid #fdba74; background:#fff7ed; margin-bottom:12px; } .ask-r { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid #fed7aa; overflow-wrap:anywhere; } .ask-b { display:flex; flex-wrap:wrap; gap:8px; }
   .fl-bk { margin-top:6px; font-size:12.5px; line-height:1.35; min-width:150px; max-width:230px; } .fl-bk b { color:#1d4ed8; } .fl-bk.warn b { color:#b45309; } .fl-bk.ok b { color:#047857; }
   .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
     .fp select { width:100%; min-width:0; padding:6px 8px; font-size:13px; } .fp-t { font-size:12.5px; padding:5px 0 3px; } .fp-x { border:0; background:none; color:#b91c1c; cursor:pointer; font:inherit; font-weight:700; padding:2px 6px; } .fc .fp, #flCards .fp { min-width:0; max-width:none; }
@@ -1265,6 +1266,7 @@
         <button type="button" class="btn sm plain" id="flTrips" hidden>Trip list</button>
         <div class="seg" id="flView"><button data-v="cards" class="on">Cards</button><button data-v="table">Table</button></div>
       </div>
+      <div id="flAsk" hidden></div>
       <div class="fl-pills" id="flPills"></div>
       <div class="fl-cards" id="flCards"></div>
       <div class="card" id="liveTableCard" hidden><h3>Tractors</h3><div class="scroll" id="liveTable"></div></div>
@@ -2723,7 +2725,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 138;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 140;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3101,6 +3103,8 @@ function flBackNote(x) {
   if (!m) return !x.active && x.driver && !flTrips(v).length ? '<div class="fl-bk"><b>No container.</b> ' + (n ? 'Waits for the CY checker' : 'No empty ready at TCSI') + '</div>' : '';
   var to = m.fixed || m.planned, yard = /\b(TALA|TCSI)\b/i.test(to || "");
   if (m.out) return '<div class="fl-bk"><b>Drop at TCSI approved.</b> Then takes out ' + esc(m.out.no) + ' to ' + esc(dpShort(m.out.to)) + '</div>';
+  if (B.data.returnAsk && !m.fixed && m.asked && (!to || (yard && m.said === "WAIT"))) return '<div class="fl-bk warn"><b>📣 Driver asks ' + (yard ? 'to go back to TCSI' : 'where to bring the empty') + '</b><div>Waiting since ' + esc(m.asked.at) + '</div>' + room + '</div>';      // update 140
+  if (B.data.returnAsk && !m.fixed && yard && m.said === "WAIT") return '<div class="fl-bk warn"><b>No pre-advise: going back to TCSI needs approval</b>' + room + '</div>';
   if (yard && m.said === "WAIT") return '<div class="fl-bk warn"><b>To drop at TCSI, waiting for approval</b>' + room + '</div>';
   if (yard) return '<div class="fl-bk"><b>Drop at TCSI approved.</b> Waits for the CY checker' + room + '</div>';
   if (to) return '<div class="fl-bk ok"><b>Return directly to ' + esc(dpShort(to)) + '</b>' + (m.lct ? '<div class="muted">LCT ' + esc(m.lct) + '</div>' : '') + '</div>';
@@ -3266,7 +3270,7 @@ function flPlan(x, inTable) {
     var one = function(t) { return opt("m:" + t, m.no + " → " + dpShort(t) + (m.ok && same(t, m.to) ? " (pre-advised)" : ""), same(cur, "m:" + t)); }, tv = tcsi(m.planned) ? m.planned : o.tala || "TALA";
     rl = opt("", m.planned ? "Take the return back" : "Return " + m.no + " to…", !cur) + (ports.length ? '<optgroup label="Port">' + ports.map(one).join("") + '</optgroup>' : '') + (cys.length ? '<optgroup label="CY">' + cys.map(one).join("") + '</optgroup>' : '') +
       '<optgroup label="' + (m.ok ? 'Yard' : 'No Preadvise') + '">' + opt("m:" + tv, m.no + " → TCSI" + (P.cyPick && !m.ok && !P.tcsi ? " (approve grounding)" : ""), same(cur, "m:" + tv)) + '</optgroup>';
-    ret += '<div class="fp-t"><b>' + esc(m.no) + '</b>' + (m.planned ? ' <span class="muted">to ' + esc(tcsi(m.planned) ? "TCSI" : dpShort(m.planned)) + '</span>' : '') + ' ' + (P.cyPick && tcsi(m.planned) ? (m.said === "WAIT" ? pill("warn", "WAITS FOR APPROVAL") + (may ? ' <button type="button" class="btn sm" data-fp="approve">Approve drop at TCSI</button>' : '') : pill("info", P.tcsi ? "WAITS FOR CY CHECKER" : "WAITS FOR CY CONTROLLER")) : m.planned ? pill("info", "TO RETURN") : m.ok ? pill("ok", "AVAILABLE") : pill("warn", "NO PREADVISE")) + (m.soon ? ' <span class="muted">still loaded</span>' : '') + '</div>';
+    ret += '<div class="fp-t"><b>' + esc(m.no) + '</b>' + (m.planned ? ' <span class="muted">to ' + esc(tcsi(m.planned) ? "TCSI" : dpShort(m.planned)) + '</span>' : '') + ' ' + (P.cyPick && tcsi(m.planned) ? (m.said === "WAIT" ? pill("warn", B.data.returnAsk && m.asked ? "DRIVER ASKS" : "WAITS FOR APPROVAL") + (may ? ' <button type="button" class="btn sm" data-fp="approve">' + (B.data.returnAsk ? 'Approve return to TCSI' : 'Approve drop at TCSI') + '</button>' : '') : pill("info", P.tcsi ? "WAITS FOR CY CHECKER" : "WAITS FOR CY CONTROLLER")) : m.planned ? pill("info", "TO RETURN") : m.ok ? pill("ok", "AVAILABLE") : pill("warn", "NO PREADVISE")) + (m.soon ? ' <span class="muted">still loaded</span>' : '') + '</div>';
   }
   if (m && m.fixed && m.said === "WAIT" && tcsi(m.fixed) && may) ret = ret.replace('</div>', ' ' + pill("warn", "WAITS FOR APPROVAL") + ' <button type="button" class="btn sm" data-fp="approve">Approve drop at TCSI</button></div>');
   // update 123 (card "The CY checker picks it"): the import once an empty is mounted. With nothing to take out of TCSI, the import can go at once
@@ -3666,6 +3670,27 @@ function stepTimeEdit(x, st) {
     }
   };
 }
+/* update 140 (MANU: "ask dispatch where to go", "they should request for approval to go back to TCSI"): the drivers who wait at a warehouse for the word of
+   dispatch, the longest wait first, above the list of Fleet. A driver who was answered leaves it. */
+function askWaits() {
+  return !B.data.returnAsk ? [] : B.data.drivers.filter(function(v) { var m = v.mount; return m && m.asked && !m.fixed && !m.out && (!m.planned || (m.said === "WAIT" && /\b(TALA|TCSI)\b/i.test(m.planned))); }).sort(function(a, b) { return a.mount.asked.ms - b.mount.asked.ms; });
+}
+function renderAsk() {
+  var box = $("flAsk"), l = askWaits(), may = flPlanOn(); box.hidden = !l.length;
+  box.innerHTML = !l.length ? '' : '<div class="card ask-card"><h3>📣 ' + (l.length === 1 ? '1 driver is' : l.length + ' drivers are') + ' waiting for dispatch</h3><p class="sub">They are unloaded and ask where to bring the empty. They cannot leave before the answer. Once a pre-advise is saved on Pre-adviser, the portal answers by itself.</p>' + l.map(function(v) {
+    var m = v.mount, mins = Math.max(0, Math.round((B.data.nowMs - m.asked.ms) / 60000));
+    return '<div class="ask-r"><div><b>' + esc(v.name) + '</b> <span class="muted">' + esc(v.plate) + '</span><div>' + esc(m.no) + ' <span class="muted">' + esc([m.size ? m.size + "'" : "", m.line, m.planned ? "no pre-advise" : ""].filter(Boolean).join(" · ")) + '</span></div><div class="muted">Asked ' + esc(m.asked.at) + (mins ? ' · waiting ' + (mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min') : '') + '</div></div><div class="ask-b">' +
+      (may && m.planned ? '<button type="button" class="btn sm" data-ask="ok" data-drv="' + esc(v.name) + '" data-plate="' + esc(v.plate) + '" data-no="' + esc(m.no) + '">Approve return to TCSI</button> ' : '') + '<button type="button" class="btn sm plain" data-ask="row" data-plate="' + esc(v.plate) + '">' + 'Show on the list' + '</button></div></div>';
+  }).join("") + (may ? '' : '<p class="muted">The answer is given by an account that has Planner on Edit (Users), or an Admin.</p>') + '</div>';
+}
+$("flAsk").addEventListener("click", async function(e) {
+  var b = e.target.closest ? e.target.closest("button[data-ask]") : null; if (!b || b.disabled) return;
+  var plate = b.getAttribute("data-plate");
+  if (b.getAttribute("data-ask") === "row") { B.fleet.filter = "ALL"; B.fleet.q = $("flSearch").value = plate; renderLive(); $("flSearch").scrollIntoView({ block: "start" }); return; }
+  b.disabled = true;
+  try { toast((await call("boardPlanGround", B.token, { approve: true, driver: b.getAttribute("data-drv"), plate: plate, no: b.getAttribute("data-no") })).message); } catch (er) { fail(er); b.disabled = false; }
+  await load(false);
+});
 function renderLive() {
   var d = B.data, now = d.nowMs, F = B.fleet;
   if (!F.set && d.fleetWork) F.view = flPlanOn() && window.innerWidth > 700 ? "table" : "cards";      // update 122: the planner works in the table
@@ -3687,6 +3712,7 @@ function renderLive() {
   var words = fleetWords(F.q), inPill = list.filter(function(x) { return fleetIn(x, F.filter); }), shown = inPill.filter(function(x) { return fleetHit(x, words); });
   $("flCount").textContent = words.length ? shown.length + " of " + inPill.length : "";
   Array.prototype.forEach.call($("flView").querySelectorAll("button"), function(b) { b.classList.toggle("on", b.getAttribute("data-v") === F.view); });
+  renderAsk();
   $("flCards").hidden = F.view !== "cards"; $("liveTableCard").hidden = F.view !== "table";
   var none = '<div class="empty">' + (words.length ? 'No tractor matches "' + esc(F.q.trim()) + '"' + (F.filter !== "ALL" ? " in this status. Try All units." : ".") : "No tractor in this status.") + '</div>';
   if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("flCards").contains(document.activeElement))) $("flCards").innerHTML = shown.length ? shown.map(function(x) { return fleetCard(x, now, phones[x.driver] || ""); }).join("") : none;
@@ -10635,7 +10661,7 @@ $("spClear").onclick = async function() {
 // The list comes with every refresh of the board (B.data.bell). What counts as new is kept in this browser, per account.
 var NB = { open: false, group: "", mark: 0, shown: 0, first: true, ac: null };
 var BELL_GROUPS = [["", "All"], ["DUE", "Storage days"], ["UPKEEP", "Fleet upkeep"], ["TRIPS", "Trips"], ["REPORTS", "Reports"], ["REQUESTS", "SOS & repairs"], ["MONEY", "Money"], ["CHAT", "Chat"], ["PROFILE", "Profile"]];
-var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳", UPKEEP: "🛡️", LEAVE: "🚛", ROUTE: "⛔" };
+var BELL_ICON = { CONTAINER: "⚠️", STATUS: "🚛", DELIVERY: "📦", REPORT: "🧾", RETURN: "📄", SOS: "🆘", REPAIR: "🛠️", CASH: "💵", WALLET: "💰", BUDGET: "💸", CHAT: "💬", PROFILE: "👤", ACCOUNT: "🔑", DUE: "⏳", UPKEEP: "🛡️", LEAVE: "🚛", ASKBACK: "📣", ROUTE: "⛔" };
 function bellKey() { return "2c_bell_seen_" + String((B.data && B.data.me) || "").toLowerCase().replace(/[^a-z0-9]+/g, "_"); }
 function bellSeen() { var v = Number(store.get(bellKey())); return v > 0 ? v : 0; }
 function bellItems() { return (B.data && B.data.bell && B.data.bell.items) || []; }
@@ -10652,7 +10678,7 @@ function renderBell() {
   $("bellBtn").title = n ? n + " change" + (n === 1 ? "" : "s") + " by drivers since you last looked" : "Changes by drivers";
   // what arrived while this page was open: a line on the screen and a short ring
   var add = NB.first ? [] : bl.items.filter(function(x) { return x.ms > NB.shown; });
-  add.filter(function(x) { return x.kind === "LEAVE" || x.kind === "ROUTE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port; update 104: off the truck route: a pop-up for dispatch
+  add.filter(function(x) { return x.kind === "LEAVE" || x.kind === "ASKBACK" || x.kind === "ROUTE"; }).reverse().forEach(leavePop);      // update 98: a truck left the port; update 104: off the truck route: a pop-up for dispatch
   if (add.length) {
     var dueN = add.filter(function(x) { return x.kind === "DUE" || x.kind === "UPKEEP"; }).length;      // lines the portal wrote itself: a storage or demurrage day that is near
     if (!NB.open) toast(add.length === 1 ? add[0].driver + ": " + add[0].text : dueN === add.length ? add.length + (add.some(function(x) { return x.kind === "UPKEEP"; }) ? " new reminders from the portal" : " storage or demurrage days are near") : dueN ? add.length + " new lines on the bell" : add.length + " new changes by drivers"); bellRing(); }
@@ -10667,7 +10693,7 @@ function leavePop(x) {
   if (box.querySelector('[data-id="' + x.id + '"]')) return;
   var not = /NOT the next place of the trip|OFF THE TRUCK ROUTE/.test(x.text), ban = /ROAD TRUCKS MAY NOT USE/.test(x.text), c = document.createElement("div");
   c.className = "leave-pop" + (ban ? " bad" : not ? " warn" : ""); c.setAttribute("data-id", x.id); c.setAttribute("role", "alertdialog");
-  c.innerHTML = '<div class="lp-ic">' + (ban ? "⛔" : not ? "⚠️" : x.kind === "ROUTE" ? "✅" : "🚛") + '</div><div class="grow"><b>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</b><span>' + esc(x.text) + '</span><small>' + esc(x.at) + '</small></div>' +
+  c.innerHTML = '<div class="lp-ic">' + (ban ? "⛔" : not ? "⚠️" : x.kind === "ROUTE" ? "✅" : x.kind === "ASKBACK" ? "📣" : "🚛") + '</div><div class="grow"><b>' + esc(x.driver) + (x.plate ? ' · ' + esc(x.plate) : '') + '</b><span>' + esc(x.text) + '</span><small>' + esc(x.at) + '</small></div>' +
     '<div class="lp-btns"><button class="btn sm" data-lp="ok">OK</button>' + (x.plate ? '<button class="btn sm plain" data-lp="map">Live map</button>' : '') + '</div>';
   c.onclick = function(e) {
     var b = e.target.closest("[data-lp]"); if (!b) return;

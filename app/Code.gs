@@ -105,6 +105,21 @@ var EMPTY_PHOTOS = [
   { id: "FRONT", label: "Harap", en: "front wall" }
 ];
 
+// update 140 (MANU, Dec 29: "after they uploaded the photos, the next status should be to ask dispatch where to go, if they would go to TCSI or if they
+// have a pre-advice", "they should request for approval to go back to TCSI"): after Unloading End and the photos, the driver asks dispatch on the app
+// where the empty goes. A pre-advised one is answered at once; any other waits until the office approves TCSI on Fleet, or its pre-advise is saved. Until then the
+// trip cannot go on to the empty return. Needs AUTO_BACK, PLAN_MOUNTED and CY_PICK. false = the driver leaves and the drop at TCSI is approved later, as before.
+var RETURN_ASK_ON = true;
+var RETURN_ASK_AGAIN_MIN = 10;      // a driver who still waits can ask again after this many minutes (a new line in the bell of the board)
+
+// update 140 (MANU, Dec 29: "when the truck arrives at TCSI, the driver doesn't need to update his status … when the checker unloads the empty container
+// from his truck, then his status should be updated to trip is completed"): Date in of the empty by the CY checker saves Container Dropped for the driver.
+// Only for an empty that comes back to TCSI. false = the driver taps At Empty Return and Container Dropped, as before.
+var YARD_ENDS_TRIP = true;
+// "When the checker loads a new empty container, then the driver starts a new trip": the Date out of an empty that goes from TCSI to a port or a CY
+// starts the driver's trip at Container Out. false = the driver starts it on the phone, as before.
+var YARD_STARTS_TRIP = true;
+
 // Repair requests and SOS (MEKANIKO_SOS_ON) go to MyMekaniko (the motorpool system) as job orders. This is MyMekaniko's web app link.
 // The key is NOT kept in the code: MyMekaniko → Admin → Integrations → copy the 2C key → Script Properties here → MYMEKANIKO_KEY.
 // Without the key nothing is sent: SOS and repair requests stay on the office board and Viber.
@@ -267,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 138;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 140;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -279,6 +294,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 140, date: "Dec 29, 2026",
+    o: ["After the photos of the empty container, the driver asks dispatch on the app where to bring it. With a pre-advise the answer is there at once: straight to that port or CY.",
+        "With no pre-advise the driver asks for approval to go back to TCSI, and cannot leave before the answer. Fleet shows who is waiting and since when: approve TCSI there. When a pre-advise is saved while the driver waits, the portal answers by itself.",
+        "An empty that comes back to TCSI: the driver taps nothing on arrival. When the CY checker saves its Date in, the driver's trip is completed (Container Dropped). Taking the lift back opens the trip again.",
+        "When the CY checker saves the Date out of an empty that goes to a port or a CY, the driver's new trip (TCSI to the return depot) starts by itself. If that empty was not given to the driver yet, it is assigned to the driver of the truck the checker picked."],
+    d: ["Pagbalik sa TCSI dala ang empty, wala ka nang pipindutin: kapag naibaba na ng CY checker ang container, tapos na ang byahe.", "Kapag naisakay na ng CY checker ang bagong empty, kusang magsisimula ang bagong byahe mo papunta sa return depot.", "Pagkatapos ng mga litrato, itanong sa dispatch (sa app) kung saan ibabalik ang empty. Kung may pre-advise, lalabas agad ang lugar. Kung wala, hintayin ang approval bago bumalik sa TCSI."] },
   { v: 138, date: "Dec 29, 2026",
     o: ["After unloading at a warehouse, the driver app asks for 6 photos of every empty container: inside (floor), CSC plate, door with the number, left side, right side and front. The driver cannot leave for the empty return until all are in.",
         "The photos show on Deliveries and on Trips beside the signed DR, and on Pre-adviser they are with the container's photos, ready to check and send to the shipping line."],
@@ -965,7 +986,7 @@ var MAINT_URGENCY = { down: "🔴 HINDI MAKAUSAD (DOWN)", soon: "🟠 KAILANGAN 
 
 var DISPATCH_SHEET = "DISPATCH";
 var DISPATCH_HEADERS = ["CREATED AT", "DISPATCH ID", "PLATE", "DRIVER", "TRIP TYPE", "PICKUP", "DROP / CONSIGNEE", "DROP 2", "CONTAINER NO.",
-  "SIZE", "SHIPPING LINE", "EMPTY RETURN TO", "NOTES", "STATUS", "CREATED BY", "ACCEPTED AT", "TRIP ID", "UPDATED AT", "DRIVER ALERT", "CLIENT", "ASSIGNMENT", "CONTAINER NO. 2", "DOUBLE WITH", "PLAN ORDER", "SHOWN TO DRIVER", "BUDGET ASKED", "DRIVER BUDGET", "DRIVER BUDGET AT", "TRIP BUDGET", "FIXED EXPENSES", "EMPTY DECISION"];
+  "SIZE", "SHIPPING LINE", "EMPTY RETURN TO", "NOTES", "STATUS", "CREATED BY", "ACCEPTED AT", "TRIP ID", "UPDATED AT", "DRIVER ALERT", "CLIENT", "ASSIGNMENT", "CONTAINER NO. 2", "DOUBLE WITH", "PLAN ORDER", "SHOWN TO DRIVER", "BUDGET ASKED", "DRIVER BUDGET", "DRIVER BUDGET AT", "TRIP BUDGET", "FIXED EXPENSES", "EMPTY DECISION", "RETURN ASKED AT"];
 var DC = {}; DISPATCH_HEADERS.forEach(function(h, i) { DC[h] = i; });
 
 var CA_REQ_SHEET = "CA REQUESTS";
@@ -1082,6 +1103,7 @@ var BELL_KINDS = {
   BUDGET:   { group: "MONEY",    perm: "money", go: "disb" },      // a driver confirmed how much of a trip budget was received
   CONTAINER: { group: "TRIPS",   perm: "dispatch", go: "plan" },   // update 74: a driver reports that a wrong container was loaded
   LEAVE:    { group: "TRIPS",    perm: "dispatch", go: "live" },
+  ASKBACK:  { group: "TRIPS",    perm: "dispatch", go: "live" },   // update 140: a driver asks where the empty goes (a pop-up on the board)
   ROUTE:    { group: "TRIPS",    perm: "dispatch", go: "live" },  // update 104: off the truck route of the calculator, or on a road trucks may not use (a pop-up on the board)  // update 98: the truck left the port; where the driver says it goes (a pop-up on the board)
   CHAT:     { group: "CHAT",     perm: "chat",  go: "chat" },
   PROFILE:  { group: "PROFILE",  perm: "",      go: "profile" },
@@ -2329,7 +2351,7 @@ function appIconUrl_(board) {
 /* The web app must be deployed with "Who has access: Anyone".          */
 /* ------------------------------------------------------------------ */
 var OFFLINE_APP = true;
-var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "driverTruckRoute", "reportRouteAlert", "getAppChanges", "getAppLink",
+var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancelWithdrawal", "changePassword", "confirmBudget", "driverBudgetAnswer", "driverPlaceMap", "reportLeaving", "askReturn", "driverTruckRoute", "reportRouteAlert", "getAppChanges", "getAppLink",
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance", "getMyHours", "getMyReviews", "radioPoll", "radioSend",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
@@ -3688,7 +3710,7 @@ function initData_() {
     caGcash: CA_GCASH_REQUIRED,      // a cash advance request needs the GCash number to send it to
     consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
     pretrip: { on: PRETRIP_ON, items: PRETRIP_ITEMS.map(function(x) { return { id: x.id, label: x.label }; }) },
-    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, emptyPhotos: { on: EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length > 0, need: EMPTY_PHOTOS_REQUIRED, spots: EMPTY_PHOTOS.map(function(x) { return { id: x.id, label: x.label }; }) }, notifications: NOTIF_ON, driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
+    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, emptyPhotos: { on: EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length > 0, need: EMPTY_PHOTOS_REQUIRED, spots: EMPTY_PHOTOS.map(function(x) { return { id: x.id, label: x.label }; }) }, returnAsk: returnAskOn_(), yardEnds: !!(YARD_ENDS_TRIP && CY_ON), yardStarts: !!(YARD_STARTS_TRIP && CY_ON), notifications: NOTIF_ON, driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
     sosTypes: SOS_TYPES, maintCategories: MAINT_CATEGORIES, maintUrgency: MAINT_URGENCY,
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
@@ -3965,11 +3987,11 @@ function findLatest_(sh, plate) {
 }
 
 function statusOut_(t) {
-  var type = t && TRIP_TYPES[t.tripType];
+  var type = t && TRIP_TYPES[t.tripType], back = backAsk_(t);      // back (update 140): what dispatch said about the empty, or null
   return t ? {
     status: t.status, tripId: t.tripId, tripType: t.tripType, tripLabel: type ? workLabel_(t.tripType, t.work) : "", tripWork: t.work || "", tripWorkLabel: TRUCK_WORK[t.work] ? TRUCK_WORK[t.work].label : "", dropKind: type ? type.drop : "",
     pickup: t.pickup, drop: t.drop, containerNo: t.containerNo, containerNo2: t.containerNo2 || "", size: t.size, shippingLine: t.shippingLine,
-    sealNo: t.sealNo, cargo: t.cargo, emptyReturnTo: plannedReturn_(t) || t.emptyReturnTo, trailer: t.trailer, timestamp: t.timestamp,
+    sealNo: t.sealNo, cargo: t.cargo, emptyReturnTo: back ? back.to : plannedReturn_(t) || t.emptyReturnTo, back: back, trailer: t.trailer, timestamp: t.timestamp,
     drop2: t.drop2, dropNo: t.dropNo, allowed: allowedNext_(t),
     box: boxAsks_(t) ? { done: Object.keys(boxPhotos_(t)) } : null,      // update 138: the photos of the empty container that are in ("NO|SPOT")
     use: t.tripId && [S.STANDBY, S.MAINTENANCE, S.OTW_GARAGE, S.DROPPED, ""].indexOf(t.status) < 0 ? budgetUse_(t) : null      // where the budget of the running trip goes
@@ -4024,6 +4046,7 @@ function recordStatus(p) {
   if (status === S.OTW_PICKUP && clean_(p.dispatchId)) {
     var dl0 = dispatchList_();
     dl0.forEach(function(x) { if (x.id === clean_(p.dispatchId)) disp = x; });
+    if (disp && disp.status === "ACCEPTED" && disp.tripId) { var yb = yardBegan_(plate); if (yb && yb.tripId === disp.tripId) { var yo = workOut_(statusOut_(yb), plate); yo.ok = true; yo.message = "Nagsimula na ang byahe: naisakay na ng CY checker ang empty."; markSent_(p.qid, yo); return yo; } }      // update 140: the checker was first
     if (!disp || disp.status !== "ASSIGNED") throw new Error("Wala na ang dispatch na ito (na-cancel o nasimulan na). I-refresh ang app.");
     // One trip at a time: a driver starts the trip they are shown, not one further down the line
     if (queueOn_() && !tripQueue_(by, plate, dl0, function() { return latestOf_(plate); }).shown.some(function(x) { return x.id === disp.id; }))
@@ -4097,6 +4120,12 @@ function recordStatus(p) {
     var latest = sh.getLastRow() >= 2 ? findLatest_(sh, plate) : null;
     var allowed = allowedNext_(latest), rowStatus = status;      // rowStatus: what is written. A trip normally starts at On The Way Pickup
     if (allowed.indexOf(status) < 0) {
+      if (latest && latest.status === S.DROPPED && (status === S.AT_EMPTY || status === S.AT_DROP || status === S.DROPPED) && yardEndNote_(sh, latest.row)) {      // update 140: the checker was first
+        var done = workOut_(statusOut_(latest), plate); done.ok = true; done.message = "Tapos na ang byahe: naibaba na ng CY checker ang empty."; markSent_(p.qid, done); return done;
+      }
+      if (latest && latest.status === S.CONTAINER_OUT && (status === S.AT_PICKUP || status === S.CONTAINER_OUT) && yardStartNote_(sh, latest.row)) {
+        var bgn = workOut_(statusOut_(latest), plate); bgn.ok = true; bgn.message = "Naisakay na ng CY checker ang empty. Puwede ka nang umalis."; markSent_(p.qid, bgn); return bgn;
+      }
       throw new Error('Hindi puwede ang "' + status + '" pagkatapos ng "' + ((latest && latest.status) || "walang status") +
         '". Baka na-update na sa ibang phone. I-refresh at subukan ulit.');
     }
@@ -4168,6 +4197,12 @@ function recordStatus(p) {
       var left = boxLeft_(latest);
       if (left.length) throw new Error("Kunan muna ng litrato ang empty na container (kulang ng " + left.length + "): " + left.slice(0, 3).map(function(x) { return x.label; }).join(", ") + (left.length > 3 ? "…" : "") + ". Kung hindi mo makita ang mga litrato sa app, isara at buksan ulit ang app.");
     }
+    var ask = status === S.OTW_EMPTY ? backAsk_(latest) : null;      // update 140: where to is the word of dispatch
+    if (ask && ask.state !== "GO") {
+      if (ask.state === "ASK") backAskMark_(latest, by, plate);      // a phone that has no button for it yet
+      throw new Error("Hintayin muna ang sagot ng dispatch kung saan ibabalik ang empty na " + clean_(latest.containerNo) + ". Naipadala na sa kanila ang tanong.");
+    }
+    if (ask) t.emptyReturnTo = ask.to;
     // EIR_AT_DROP: the EIR given where the container is dropped is photographed there. No photo → why, and the office is told
     var noEir = "", dropEir = status === S.DROPPED ? eirAtDrop_(t) : null;
     if (dropEir && !photoUrl) {
@@ -4219,7 +4254,7 @@ function recordStatus(p) {
   });
   if (incTell) incomingTell_();
   // One trip at a time: on the way to the Tala yard, or free again, the next trip of the line shows, and the driver is told
-  if (AUTO_BACK && (status === S.AT_DROP || status === S.UNLOAD_END) && out && out.ok) { try { if (backRun_(plate)) { var bt = plannedReturn_(latestOf_(plate)); if (bt) out.emptyReturnTo = bt; } } catch (e) {} }      // update 123
+  if (AUTO_BACK && (status === S.AT_DROP || status === S.UNLOAD_END) && out && out.ok) { try { if (backRun_(plate)) { var bl = latestOf_(plate), bt = plannedReturn_(bl); out.back = backAsk_(bl); if (out.back) out.emptyReturnTo = out.back.to; else if (bt) out.emptyReturnTo = bt; } } catch (e) {} }      // update 123
   if (queueOn_() && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED) && out && out.ok) { try { queueTell_(by, plate); } catch (e) {} }
   return out;
 }
@@ -7130,7 +7165,7 @@ function boardYardLift(token, p) {
     var disp = null;
     if (trip) dispatchList_(3000).forEach(function(d) { if (d.id === trip.replace(/^D:/, "") && /^D:/.test(trip) || (d.tripId && d.tripId === trip)) disp = d; });
     var w = ydWhoseFn_()(disp, no, disp ? finalDrop_({ tripType: disp.tripType, drop: disp.drop, emptyReturnTo: disp.emptyReturnTo }) : "");
-    var res = withLock_(function() {
+    var ended = null, res = withLock_(function() {
       var cur = ydRows_().filter(function(r) { return r.status === "IN" && r.containerNo === no; })[0];
       if (cur) throw new Error(no + " is already in the yard, since " + when_(cur.inAt) + ".");
       var rates = ydRates_(), sh = ownSheet_(CY_SHEET, CY_HEADERS), row = [], id = "CY" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase();
@@ -7148,12 +7183,14 @@ function boardYardLift(token, p) {
       sh.appendRow(row);
       if (/^B:/.test(trip)) cyBookMark_(trip.slice(2), "IN", id);
       var gt = gateLift_("IN", { id: id, containerNo: no, load: load }, plateIn || (disp ? disp.plate : ""), at.getTime(), ctx.name + " (CY checker)");      // update 127
-      return { ok: true, id: id, truck: gt, message: no + " is in the yard (lift-off " + when_(at) + ")." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "") };
+      try { ended = yardEnd_(no, id, [disp ? disp.plate : "", plateIn], at, ctx.name); } catch (e) { jobProblem_("yardEnd_ " + no, e); }      // update 140: the lift is saved whatever happens here
+      return { ok: true, id: id, truck: gt, tripDone: ended ? ended.t.tripId : "", message: no + " is in the yard (lift-off " + when_(at) + ")." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "") + (ended ? " The trip of " + ended.t.driver + " is completed." : "") };
     });
+    if (ended) yardEndTell_(ended);
     logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed") + (p.picked && load && p.listLoad && load !== p.listLoad ? " · " + p.listLoad + " changed to " + load + " by the checker" : ""));
     return res;
   }
-  var id = clean_(p.id), msg = "", loadNote = "";
+  var id = clean_(p.id), msg = "", loadNote = "", plan = null, begun = null;
   var res2 = withLock_(function() {
     var r = ydRows_().filter(function(x) { return x.id === id; })[0];
     if (!r || r.status !== "IN") throw new Error("This container is no longer in the yard list. Refresh and look again.");
@@ -7166,6 +7203,7 @@ function boardYardLift(token, p) {
       if (wx2 && !wx2.covered) throw new Error("Low balance: the e-wallet of " + wb2.broker + " does not cover the CY charges of " + r.containerNo +
         ", so it cannot be loaded out. The office must confirm a deposit first" + (ctx.perms.indexOf("money") > -1 ? " (balance " + pesoText_(wb2.balance) + ", charges " + pesoText_(wx2.ch.total) + ")" : "") + ".");
     }
+    if (dash) { try { plan = yardStartPlan_(r, plateIn); } catch (e) { jobProblem_("yardStartPlan_ " + r.containerNo, e); } }      // update 140: read while the container is still in the yard
     var rates = r.rates || (function() { var c = ydRates_(); return c.set ? c[r.size || "20"] : null; })();
     var done = Object.assign({}, r, { outAt: at, rates: rates }), ch = ydCharges_(done, null), sh = ownSheet_(CY_SHEET, CY_HEADERS);
     var set = function(h, v) { sh.getRange(r.row, CYC[h] + 1).setValue(v); };
@@ -7182,11 +7220,150 @@ function boardYardLift(token, p) {
     var gt = gateLift_("OUT", r, plateIn, at.getTime(), ctx.name + " (CY checker)");      // update 127
     msg = r.containerNo + " left the yard (lift-on " + when_(at) + ") after " + ch.days + " day" + (ch.days === 1 ? "" : "s") + "." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "");
     ymLift_(r.containerNo, ctx.name);      // update 128: its spot on the yard map is free
-    return { ok: true, id: id, days: ch.days, truck: gt, message: msg, no: r.containerNo };
+    try { begun = yardStart_(plan, r, at, ctx.name, photoLinks); } catch (e) { jobProblem_("yardStart_ " + r.containerNo, e); }      // update 140: the lift is saved whatever happens here
+    if (begun && begun.say) msg += " " + begun.say;
+    return { ok: true, id: id, days: ch.days, truck: gt, tripStarted: begun && begun.t ? begun.t.tripId : "", message: msg, no: r.containerNo };
   });
+  if (begun && begun.t) yardStartTell_(begun);
   logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : "") + loadNote);
   delete res2.no;
   return res2;
+}
+/* ---- update 140: the Date out of an empty to a port or a CY starts the driver's new trip (YARD_STARTS_TRIP) ----
+   A row Container Out is written in DRIVER STATUS for the driver; NOTES says which lift did it, and in brackets what the driver's status of this trip was (NEW = none). */
+var YARD_START_NOTE = "Loaded by the CY checker, lift ";
+function yardStartNote_(sh, row) { var m = /Loaded by the CY checker, lift ([^\s]+)/.exec(clean_(sh.getRange(row, SC["NOTES"] + 1).getValue())); return m ? m[1] : ""; }
+function yardBegan_(plate) { var lt = latestOf_(plate); return lt && lt.status === S.CONTAINER_OUT && yardStartNote_(tab_(STATUS_SHEET), lt.row) ? lt : null; }
+// Before the lift is saved: whose trip this is. → null (not such a trip) or { plate, driver, d (the row of DISPATCH) or offer (what cyOuts_ says of a container nobody was given) or say (why no trip starts) }
+function yardStartPlan_(r, plateIn) {
+  if (!YARD_STARTS_TRIP || r.load === "LOADED" || !clean_(plateIn)) return null;
+  var m = master_(), a = m.assign[normPlate_(plateIn)]; if (!a || !clean_(a.driver)) return null;      // not a truck of 2C, or no driver on it
+  var list = dispatchList_(), lt = latestOf_(a.plate), has = function(d) { return d.containerNo === r.containerNo || d.containerNo2 === r.containerNo; }, x = { plate: a.plate, driver: a.driver, lt: lt };
+  var ret = list.filter(function(d) { return has(d) && hustleReturnType_(d.tripType, d.pickup) && !isTala_(d.drop); });
+  x.d = ret.filter(function(d) { return d.status === "ACCEPTED" && lt && d.tripId === lt.tripId && [S.OTW_PICKUP, S.AT_PICKUP].indexOf(lt.status) > -1; })[0];      // the driver tapped Start before the lift
+  if (x.d) { x.on = true; return x; }
+  if (ret.some(function(d) { return d.status === "ACCEPTED" && lt && d.tripId === lt.tripId; })) return null;      // the driver tapped Container Out himself
+  x.d = dispatchFor_(a.driver, a.plate, ret)[0];
+  if (!x.d) {
+    var other = ret.filter(function(d) { return d.status === "ASSIGNED"; })[0];
+    if (other) { x.say = "No trip was started: " + r.containerNo + " was given to " + (other.driver || other.plate) + ", not to " + a.driver + ". Tell the planner."; return x; }
+    if (dispatchFor_(a.driver, a.plate, list).some(function(d) { return hustleReturnType_(d.tripType, d.pickup); })) { x.say = "No trip was started: " + a.driver + " was given another empty. Tell the planner."; return x; }
+    if (CY_PICK && SHIPMENTS_ON) x.offer = cyOuts_(m, list).list.filter(function(o) { return normKey_(o.no) === r.containerNo; })[0];
+    if (!x.offer) { x.say = "No trip was started for " + a.driver + ": " + r.containerNo + " has no return booking or pre-advise. The planner sends the trip."; return x; }
+    x.ship = shipRows_().filter(function(s) { return s.id === x.offer.id; })[0]; x.trip = shipTrip_(x.ship, m);
+    if (x.trip.problem) { x.say = "No trip was started: " + r.containerNo + ": " + x.trip.problem; return x; }
+  }
+  if (lt && [S.STANDBY, S.MAINTENANCE, S.DROPPED, S.OTW_GARAGE, ""].indexOf(clean_(lt.status)) < 0) x.say = "No trip was started: the earlier trip of " + a.driver + " is still open (" + lt.status + "). The driver finishes it on the phone, then starts this one.";
+  return x;
+}
+// After the lift is saved; the caller holds the lock. → { t, plate, say } or { say }
+function yardStart_(x, r, at, who, photos) {
+  if (!x || x.say) return x;
+  var d = x.d, o = x.offer;
+  if (!d) {
+    var res = dispatchCreate_(who, { driver: x.driver, plate: x.plate, work: x.trip.work, tripType: x.trip.tripType, pickup: x.trip.pickup, drop: x.trip.drop, containerNo: o.no, size: o.size, shippingLine: o.line, client: shipPayer_(x.ship), shipId: o.id,
+      notes: o.book ? "Return booking " + o.book : "Pre-advised" + (o.lct ? ", LCT " + o.lct : "") }, { quiet: true });
+    d = dispatchList_().filter(function(y) { return y.id === res.id; })[0]; x.made = true;
+  }
+  var two = [d.containerNo, d.containerNo2].map(normKey_).filter(function(n) { return n && n !== r.containerNo; })[0];
+  if (two && ydRows_().some(function(y) { return y.status === "IN" && y.containerNo === two; })) return { say: "The trip starts when " + two + " is loaded too." };      // 2×20
+  var sh = ownSheet_(STATUS_SHEET, STATUS_HEADERS), lt = x.lt, on = !!x.on, t = on ? lt : {}, plate = lt ? lt.plate : x.plate, by = x.driver, type = TRIP_TYPES[d.tripType];
+  if (lt) at = new Date(Math.max(at.getTime(), new Date(lt.timestamp).getTime() + 1000));      // never before the last update of the driver
+  if (!on) {
+    t = { tripId: "2C-" + fmt_(at, "yyMMdd-HHmm") + "-" + normPlate_(plate).slice(-4), tripType: d.tripType, pickup: up_(d.pickup), drop: up_(d.drop), emptyReturnTo: type.drop === "DEPOT" ? up_(d.drop) : "", drop2: "", dropNo: 1, after: "",
+      work: workHas_(d.work, d.tripType, true) ? d.work : workWith_(d.tripType, d.work), trailer: chassisOfPlate_(plate) || (lt && lt.trailer) || "" };
+    if (lt && lt.tripId === t.tripId) t.tripId += "-" + fmt_(at, "ss");
+  }
+  t.containerNo = normKey_(d.containerNo); t.containerNo2 = normKey_(d.containerNo2); t.size = clean_(d.size).replace(/\D/g, ""); t.shippingLine = up_(d.shippingLine); t.sealNo = "";
+  var photo = clean_(photos).split("\n").filter(function(u) { return CONTAINER_PHOTO_LINK.test(u); })[0] || "", was = on ? lt.status : "NEW";
+  var v = { "TIMESTAMP": at, "PLATE": plate, "DRIVER": by, "STATUS": S.CONTAINER_OUT, "TRIP ID": t.tripId, "TRIP TYPE": t.tripType, "PICKUP": t.pickup, "DROP / CONSIGNEE": t.drop, "CONTAINER NO.": t.containerNo, "SIZE": t.size, "SHIPPING LINE": t.shippingLine,
+    "CARGO": "EMPTY", "EMPTY RETURN TO": t.emptyReturnTo, "TRAILER / CHASSIS": t.trailer, "NOTES": YARD_START_NOTE + r.id + " (" + was + ")", "UPDATED BY": who, "SAVED AT": new Date(), "CONTAINER PHOTO": photo,
+    "ASSIGNMENT": t.work, "SAME TRIP AS": t.after || "", "CONTAINER NO. 2": t.containerNo2, "APP VERSION": APP_BUILD };
+  sh.appendRow(STATUS_HEADERS.map(function(h) { return v[h] === undefined ? "" : v[h]; })); statusShare_ = null;
+  t.status = S.CONTAINER_OUT;
+  updateLive_(plate, by, S.CONTAINER_OUT, "EMPTY", t, "", "", at, photo, false);
+  if (!on) dispatchMark_(d.row, { "STATUS": "ACCEPTED", "ACCEPTED AT": at, "TRIP ID": t.tripId, "PLATE": plate, "DRIVER": by });
+  logDriver_(by, plate, "STATUS", S.CONTAINER_OUT + " · " + boxNos_(t).join(" + ") + " · loaded by the CY checker (" + who + ") at TCSI, " + (on ? "ready to leave" : "new trip started") + " to " + t.drop, t.tripId);
+  boxNos_(t).forEach(function(n) { talaMove_("OUT", Object.assign({}, t, { containerNo: n }), by, plate, at, "EMPTY"); });
+  return { t: t, plate: plate, driver: by, made: x.made, say: (on ? "The trip of " : "A new trip of ") + by + " to " + t.drop + (on ? " is ready to leave." : " is started.") };
+}
+function yardStartTell_(x) {      // after the lock: the double transactions of the line, the driver
+  try { dblSync_(x.driver, x.plate); } catch (e) {}
+  try { dispatchChat_(x.driver, "Naisakay na ng CY checker ang empty na " + boxNos_(x.t).join(" + ") + ". Nagsimula na ang bagong byahe mo: TCSI papunta sa " + x.t.drop + ". Pag-alis mo, pindutin ang On The Way.", "Portal"); } catch (e2) {}
+}
+// The Date out was taken back: the trip it started is no longer there, unless the driver has gone on. The caller holds the lock.
+function yardStartUndo_(r, who) {
+  if (!YARD_STARTS_TRIP || !r.outPlate) return;
+  var lt = yardBegan_(r.outPlate), sh = tab_(STATUS_SHEET);
+  if (!lt || boxNos_(lt).indexOf(r.containerNo) < 0) return;
+  var m = /\(([^()]+)\)$/.exec(clean_(sh.getRange(lt.row, SC["NOTES"] + 1).getValue())), was = m && ALL_STATUSES.indexOf(m[1]) > -1 ? m[1] : "", id = lt.tripId;
+  var set = function(h, v) { sh.getRange(lt.row, SC[h] + 1).setValue(v); };
+  set("NOTES", "The CY checker's lift was taken back by " + who); set("CARGO", "BARE"); set("STATUS", was || S.STANDBY); set("CONTAINER PHOTO", "");
+  if (!was) {
+    ["TRIP ID", "TRIP TYPE", "PICKUP", "DROP / CONSIGNEE", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "EMPTY RETURN TO", "ASSIGNMENT", "SAME TRIP AS", "CONTAINER NO. 2"].forEach(function(h) { set(h, ""); });
+    dispatchList_().forEach(function(d) { if (d.tripId === id && d.status === "ACCEPTED") dispatchMark_(d.row, { "STATUS": "ASSIGNED", "ACCEPTED AT": "", "TRIP ID": "" }); });
+    lt = Object.assign({}, lt, { containerNo: "", drop: "" });
+  }
+  statusShare_ = null;
+  updateLive_(lt.plate, lt.driver, was || S.STANDBY, "BARE", lt, "", "", new Date(lt.timestamp), "", true);
+  logDriver_(lt.driver, lt.plate, "STATUS", (was || S.STANDBY) + " · " + r.containerNo + " · the CY checker's lift was taken back" + (was ? "" : ", the trip waits to start again"), was ? id : "");
+}
+/* ---- update 140: the Date in of an empty ends the trip that brought it (YARD_ENDS_TRIP) ----
+   A row Container Dropped is written in DRIVER STATUS for the driver, as if the phone had sent it; NOTES says which lift did it. */
+var YARD_END_NOTE = "CY checker, lift ";
+function yardEndNote_(sh, row) { var m = /CY checker, lift (CY[A-Z0-9]+)/.exec(clean_(sh.getRange(row, SC["NOTES"] + 1).getValue())); return m ? m[1] : ""; }
+// Is this trip one whose empty the checker takes off at TCSI: unloaded at its (last) warehouse, or an empty return to TCSI
+function yardEndsOf_(t) {
+  var ty = t && t.tripId ? TRIP_TYPES[t.tripType] : null;
+  if (!ty || !t.containerNo) return false;
+  if (ty.drop === "WAREHOUSE") return !twoDropPending_(t) && [S.UNLOAD_END, S.OTW_EMPTY, S.AT_EMPTY].indexOf(t.status) > -1;
+  return ty.drop === "DEPOT" && ty.cargo === "EMPTY" && isTala_(t.drop) && !isTala_(t.pickup) && [S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP].indexOf(t.status) > -1;
+}
+// plates: where the trip may be (the truck of its dispatch, the one the checker picked). The caller holds the lock. → { t, plate, inc } or null when no trip ends
+function yardEnd_(no, liftId, plates, at, who) {
+  if (!YARD_ENDS_TRIP) return null;
+  var t = null, seen = {};
+  plates.forEach(function(p) {
+    var k = normPlate_(p); if (t || !k || seen[k]) return; seen[k] = 1;
+    var lt = latestOf_(p); if (lt && yardEndsOf_(lt) && boxNos_(lt).indexOf(no) > -1) t = lt;
+  });
+  if (!t) return null;
+  var y = yardCargoOne_(t, t.plate); if (!y || y.k !== "IN") return null;      // a 2×20 with one still on the trailer
+  var sh = ownSheet_(STATUS_SHEET, STATUS_HEADERS), was = new Date(t.timestamp), plate = t.plate, by = t.driver;
+  at = new Date(Math.max(at.getTime(), was.getTime() + 1000));      // never before the last update of the driver
+  if (TRIP_TYPES[t.tripType].drop === "WAREHOUSE") t.emptyReturnTo = TALA_YARD_NAME;
+  var v = { "TIMESTAMP": at, "PLATE": plate, "DRIVER": by, "STATUS": S.DROPPED, "TRIP ID": t.tripId, "TRIP TYPE": t.tripType, "PICKUP": t.pickup, "DROP / CONSIGNEE": t.drop, "CONTAINER NO.": t.containerNo, "SIZE": t.size, "SHIPPING LINE": t.shippingLine,
+    "SEAL NO.": t.sealNo, "CARGO": "BARE", "EMPTY RETURN TO": t.emptyReturnTo, "TRAILER / CHASSIS": t.trailer, "NOTES": YARD_END_NOTE + liftId + " (" + t.status + ")", "UPDATED BY": who, "SAVED AT": new Date(), "DROP 2": t.drop2, "DROP NO.": t.drop2 ? t.dropNo : "",
+    "ASSIGNMENT": t.work, "SAME TRIP AS": t.after || "", "CONTAINER NO. 2": t.containerNo2 || "", "APP VERSION": APP_BUILD };
+  sh.appendRow(STATUS_HEADERS.map(function(h) { return v[h] === undefined ? "" : v[h]; }));
+  t.status = S.DROPPED;
+  updateLive_(plate, by, S.DROPPED, "BARE", t, "", "", at, "", false);
+  logDriver_(by, plate, "STATUS", S.DROPPED + " · " + boxNos_(t).join(" + ") + " · trip finished by the CY checker (" + who + ") at TCSI", t.tripId);
+  boxNos_(t).forEach(function(n) { talaMove_("IN", Object.assign({}, t, { containerNo: n }), by, plate, at, "EMPTY"); });
+  try { dispatchDone_(t.tripId); } catch (e) {}
+  var inc = false; try { inc = incomingStatus_(S.DROPPED, t, plate, by, at); } catch (e2) {}
+  return { t: t, plate: plate, inc: inc };
+}
+function yardEndTell_(x) {      // after the lock: the driver, the next trip of the line, the Incoming sheet
+  try { if (x.inc) incomingTell_(); } catch (e) {}
+  try { dispatchChat_(x.t.driver, "Naibaba na ng CY checker sa TCSI ang empty na " + boxNos_(x.t).join(" + ") + ". Tapos na ang byahe. Huwag kalimutan ang trip report.", "Portal"); } catch (e2) {}
+  try { if (queueOn_()) queueTell_(x.t.driver, x.plate); } catch (e3) {}
+}
+// The lift is taken back: the trip runs again, unless the driver has gone on since. The row it wrote becomes the status that was there before.
+function yardEndUndo_(r, who) {
+  if (!YARD_ENDS_TRIP) return;
+  var sh = tab_(STATUS_SHEET), d = r.inTrip ? dispatchList_(3000).filter(function(x) { return x.tripId === r.inTrip; })[0] : null;
+  [d ? d.plate : "", r.inPlate].some(function(p) {
+    var lt = p ? latestOf_(p) : null;
+    if (!lt || lt.status !== S.DROPPED || yardEndNote_(sh, lt.row) !== r.id) return false;
+    var m = /\(([^()]+)\)$/.exec(clean_(sh.getRange(lt.row, SC["NOTES"] + 1).getValue())), st = m && ALL_STATUSES.indexOf(m[1]) > -1 ? m[1] : S.OTW_EMPTY;
+    var set = function(h, v) { sh.getRange(lt.row, SC[h] + 1).setValue(v); };
+    set("STATUS", st); set("CARGO", "EMPTY"); set("NOTES", "The CY checker's lift was taken back by " + who); statusShare_ = null;
+    lt.status = st; updateLive_(lt.plate, lt.driver, st, "EMPTY", lt, "", "", new Date(lt.timestamp), "", false);
+    if (d && d.status === "DONE") dispatchMark_(d.row, { "STATUS": "ACCEPTED" });
+    logDriver_(lt.driver, lt.plate, "STATUS", st + " · " + r.containerNo + " · the CY checker's lift was taken back, the trip runs again", lt.tripId);
+    return true;
+  });
 }
 // Takes back the last lift of a row: a lift-on puts the container back in the yard, a lift-off takes it off the list (kept as CANCELLED)
 function boardYardUndo(token, id) {
@@ -7206,10 +7383,12 @@ function boardYardUndo(token, id) {
       set("STATUS", "IN"); set("UPDATED AT", new Date());
       gateLift_("OUT", r, r.outPlate, ms_(r.outAt), ctx.name + " (taken back)", true);      // update 127
       ymLift_(r.containerNo, ctx.name, true);      // update 128
+      try { yardStartUndo_(r, ctx.name); } catch (e) { jobProblem_("yardStartUndo_ " + r.containerNo, e); }      // update 140
       return { ok: true, message: "The lift-on of " + r.containerNo + " is taken back: it is in the yard again.", what: "lift-on", no: r.containerNo };
     }
     set("STATUS", "CANCELLED"); set("UPDATED AT", new Date());
     gateLift_("IN", r, r.inPlate, ms_(r.inAt), ctx.name + " (taken back)", true);      // update 127
+    try { yardEndUndo_(r, ctx.name); } catch (e) { jobProblem_("yardEndUndo_ " + r.containerNo, e); }      // update 140
     if (/^B:/.test(r.inTrip)) cyBookMark_(r.inTrip.slice(2), "BOOKED", "");      // update 82: the booking waits on Incoming again
     return { ok: true, message: "The lift-off of " + r.containerNo + " is taken back.", what: "lift-off", no: r.containerNo };
   });
@@ -11020,7 +11199,7 @@ function dispatchObj_(r, row) {
     createdAt: ts instanceof Date ? fmt_(ts, "MMM d, h:mm a") : clean_(ts),
     order: planOrder_(r[DC["PLAN ORDER"]]), shownMs: sh instanceof Date ? sh.getTime() : (clean_(sh) ? 1 : 0), shownAt: when_(sh), acceptedMs: ms_(r[DC["ACCEPTED AT"]]),
     budgetAsked: Number(num_(r[DC["BUDGET ASKED"]])) || 0, budgetSaid: /^(YES|NO)$/.test(up_(r[DC["DRIVER BUDGET"]])) ? up_(r[DC["DRIVER BUDGET"]]) : "",
-    tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]), backSaid: clean_(r[DC["EMPTY DECISION"]]), updatedMs: ms_(r[DC["UPDATED AT"]]) };
+    tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]), backSaid: clean_(r[DC["EMPTY DECISION"]]), askedMs: ms_(r[DC["RETURN ASKED AT"]]), updatedMs: ms_(r[DC["UPDATED AT"]]) };
 }
 // PLAN ORDER as a number, or "" when the cell is empty or holds something else
 function planOrder_(v) { var t = clean_(v); return t === "" || !isFinite(Number(t)) || Number(t) < 0 ? "" : Number(t); }
@@ -13058,7 +13237,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13138,7 +13317,8 @@ function mountOf_(lt, list, adv) {
   var st = lt.status, going = st === S.OTW_EMPTY || st === S.AT_EMPTY, soon = [S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START].indexOf(st) > -1;
   if (!going && !soon && st !== S.UNLOAD_END) return null;
   var d = (list || []).filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0], a = adv[normKey_(lt.containerNo)] || null;
-  return { no: normKey_(lt.containerNo) + (lt.containerNo2 ? " + " + normKey_(lt.containerNo2) : ""), size: clean_(lt.size), line: up_(lt.shippingLine), soon: soon, fixed: going ? up_(lt.emptyReturnTo) || "?" : "",
+  var ask = RETURN_ASK_ON && d && d.askedMs && !going ? { ms: d.askedMs, at: when_(new Date(d.askedMs)) } : null;      // update 140: since when the driver asks where to go
+  return { asked: ask, no: normKey_(lt.containerNo) + (lt.containerNo2 ? " + " + normKey_(lt.containerNo2) : ""), size: clean_(lt.size), line: up_(lt.shippingLine), soon: soon, fixed: going ? up_(lt.emptyReturnTo) || "?" : "",
     planned: d ? d.emptyReturnTo : "", sent: !!d, said: AUTO_BACK && d ? backWord_(d.backSaid) : "", out: cyOut_(lt.driver, lt.plate, list), ok: !!a, to: a ? portOf_(a.to) || a.to : "", lct: a ? a.lct : "", book: a ? a.book : "" };
 }
 /* ---- Update 123: what happens with the empty of a delivered container, decided by the portal ----
@@ -13158,13 +13338,47 @@ function backAuto_(lt, list, adv) {
     chat = "May pre-advise na ang " + mt.no + ". Pagkatapos mag-unload, ibalik ang empty diretso sa " + mt.to + (mt.lct ? " (LCT " + mt.lct + ")" : "") + ".";
   } else if (said !== "WAIT" && CY_PICK) {      // also a pre-advise that was taken off again, or whose LCT has passed
     set = { "EMPTY RETURN TO": TALA_YARD_NAME, "EMPTY DECISION": "WAIT" };
-    chat = (said === "RETURN" ? "Wala nang pre-advise ang " : "Walang pre-advise ang ") + mt.no + ". Pagkatapos mag-unload, bumalik sa TCSI dala ang empty. Hintayin ang approval bago ito ibaba.";
+    chat = (said === "RETURN" ? "Wala nang pre-advise ang " : "Walang pre-advise ang ") + mt.no + (returnAskOn_() ? ". Pagkatapos mag-unload at kumuha ng mga litrato, itanong sa dispatch (sa app) kung saan ito ibabalik. Huwag munang umalis papuntang TCSI hangga't walang approval." : ". Pagkatapos mag-unload, bumalik sa TCSI dala ang empty. Hintayin ang approval bago ito ibaba.");
   }
   if (!set) return "";
   dispatchMark_(d.row, set); d.emptyReturnTo = up_(set["EMPTY RETURN TO"]); d.backSaid = set["EMPTY DECISION"];
   logBoard_("Portal", "EMPTY RETURN DECIDED", mt.no + " · " + lt.driver + " · " + (d.backSaid === "RETURN" ? "pre-advised, straight to " + mt.to : "no pre-advise, to TCSI, the drop waits for approval"));
   dispatchChat_(lt.driver, chat, "Portal");
   return chat;
+}
+/* ---- update 140: the driver asks dispatch where the empty goes (RETURN_ASK_ON) ---- */
+function returnAskOn_() { return !!(RETURN_ASK_ON && AUTO_BACK && PLAN_MOUNTED && CY_PICK); }
+// t = the latest row of a tractor, unloaded at its (last) warehouse → { state: ASK, ASKED or GO, to, yard, pre: it has a pre-advise, at }; null = nothing to ask (also a trip that was not sent from the board: the driver picks the place, as before)
+function backAsk_(t, list) {
+  if (!returnAskOn_() || !t || !t.tripId || t.status !== S.UNLOAD_END || !TRIP_TYPES[t.tripType] || TRIP_TYPES[t.tripType].drop !== "WAREHOUSE" || twoDropPending_(t) || !clean_(t.containerNo)) return null;
+  var d = (list || dispatchList_(300)).filter(function(x) { return x.tripId === t.tripId && x.status !== "CANCELLED"; })[0];
+  if (!d) return null;
+  var said = backWord_(d.backSaid), to = d.emptyReturnTo, go = !!to && said !== "WAIT";
+  return { state: go ? "GO" : d.askedMs ? "ASKED" : "ASK", to: go ? to : "", yard: go && isTala_(to), pre: said === "RETURN", at: d.askedMs ? when_(new Date(d.askedMs)) : "", again: !!d.askedMs && Date.now() - d.askedMs >= RETURN_ASK_AGAIN_MIN * 60000 };
+}
+// Writes that the driver asks, and tells the board. The caller holds the lock.
+function backAskMark_(t, by, plate) {
+  var d = dispatchList_(300).filter(function(x) { return x.tripId === t.tripId && x.status !== "CANCELLED"; })[0]; if (!d) return;
+  if (d.askedMs && Date.now() - d.askedMs < RETURN_ASK_AGAIN_MIN * 60000) return;
+  if (!d.askedMs) { ownSheet_(DISPATCH_SHEET, DISPATCH_HEADERS, "#1e3a8a"); dispatchMark_(d.row, { "RETURN ASKED AT": new Date() }); }      // the first time stays: since when the truck waits
+  logDriver_(by, plate, "ASKBACK", (d.askedMs ? "Still waits: " : "") + "Where to bring the empty " + boxNos_(t).join(" + ") + "? " + (backWord_(d.backSaid) === "WAIT" ? "No pre-advise. Asks for approval to go back to TCSI" : "Asks dispatch for the return place") + (d.askedMs ? " · waiting since " + when_(new Date(d.askedMs)) : ""), t.tripId);
+}
+// The driver app. p = { token, plate, tripId, qid } → { ok, tripId, back }
+function askReturn(p) {
+  p = p || {};
+  var by = needUser_(p.token), plate = up_(p.plate).replace(/\s+/g, " "), id = clean_(p.tripId);
+  if (!plate) throw new Error("Walang tractor.");
+  try { backRun_(plate); } catch (e) { jobProblem_("askReturn " + plate, e); }      // a pre-advise that came in meanwhile answers at once
+  return withLock_(function() {
+    var t = latestOf_(plate);
+    if (!t || !t.tripId || (id && id !== "pending" && id !== t.tripId)) throw new Error("Iba na ang byahe ng tractor na ito. I-refresh ang app.");
+    var b = backAsk_(t);
+    if (b && b.state !== "GO") {
+      if (EMPTY_PHOTOS_REQUIRED && boxAsks_(t) && boxLeft_(t).length) throw new Error("Kunan muna ng litrato ang empty na container bago magtanong sa dispatch.");
+      backAskMark_(t, by, plate); b = backAsk_(t);
+    }
+    return { ok: true, tripId: t.tripId, back: b, emptyReturnTo: b ? b.to : t.emptyReturnTo };
+  });
 }
 // Every tractor (plate = only that one): after a status of the driver, after the pre-adviser saves an LCT, and every 30 minutes
 function backRun_(plate) {
@@ -13554,7 +13768,7 @@ function planBack_(empty, plate, m, list) {      // update 121: the running trip
   if (mt.out && !isTala_(to)) throw new Error("The CY Controller already gave this driver " + mt.out.no + " at TCSI. It is taken back on Container yard first.");
   var d = list.filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0];
   if (!d) throw new Error("The delivery of " + mt.no + " was not sent from the board, so its return cannot be set here. Tell the driver, and choose \"Decide later\".");
-  return { row: d.row, no: mt.no, to: to, was: d.emptyReturnTo, wasSaid: d.backSaid, driver: lt.driver, out: mt.out };
+  return { row: d.row, no: mt.no, to: to, was: d.emptyReturnTo, wasSaid: d.backSaid, driver: lt.driver, out: mt.out, leave: returnAskOn_() };
 }
 function planBackSet_(back, to, said) {
   withLock_(function() {
@@ -13566,7 +13780,7 @@ function planBackSet_(back, to, said) {
 function planBackTell_(back, who) {
   if (AUTO_BACK && backWord_(back.wasSaid) === "WAIT" && isTala_(back.to)) {
     logBoard_(who, "DROP AT TCSI APPROVED", back.no + " · " + back.driver);
-    return dispatchChat_(back.driver, "Approved na: ibaba ang empty na " + back.no + " sa TCSI." + (CY_PICK ? " Itanong sa CY Controller ang empty na ilalabas mo." : ""), who);
+    return dispatchChat_(back.driver, (back.leave ? "Approved na: bumalik sa TCSI dala ang empty na " + back.no + ", at ibaba ito doon." : "Approved na: ibaba ang empty na " + back.no + " sa TCSI.") + (CY_PICK ? " Itanong sa CY Controller ang empty na ilalabas mo." : ""), who);
   }
   if (up_(back.was) === up_(back.to)) return "";
   logBoard_(who, "EMPTY RETURN PLANNED", back.no + " · " + back.driver + " · to " + back.to);
@@ -13604,8 +13818,8 @@ function boardPlanGround(token, p) {
       var d = mt && mt.no === up_(p.no) ? list.filter(function(x) { return x.tripId && x.tripId === lt.tripId && x.status !== "CANCELLED"; })[0] : null;
       if (!d || !isTala_(d.emptyReturnTo)) throw new Error("This empty no longer waits for an approval. Refresh the board.");
       ownSheet_(DISPATCH_SHEET, DISPATCH_HEADERS, "#1e3a8a"); dispatchMark_(d.row, { "EMPTY DECISION": "OK" });
-      planBackTell_({ no: mt.no, driver: lt.driver, to: d.emptyReturnTo, was: d.emptyReturnTo, wasSaid: "WAIT" }, who);
-      msg = "The drop of " + mt.no + " at TCSI is approved. The CY checker now picks the outgoing empty of " + lt.driver + ".";
+      planBackTell_({ no: mt.no, driver: lt.driver, to: d.emptyReturnTo, was: d.emptyReturnTo, wasSaid: "WAIT", leave: returnAskOn_() && !mt.fixed }, who);
+      msg = (returnAskOn_() && !mt.fixed ? lt.driver + " may go back to TCSI with " + mt.no + "." : "The drop of " + mt.no + " at TCSI is approved.") + " The CY checker now picks the outgoing empty of " + lt.driver + ".";
     });
     return { ok: true, message: msg };
   }

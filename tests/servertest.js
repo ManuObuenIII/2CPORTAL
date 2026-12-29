@@ -13,6 +13,7 @@ global.window=global; global.__req=require;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+RETURN_ASK_ON=false; YARD_ENDS_TRIP=false; YARD_STARTS_TRIP=false;      // update 140: ask140.js checks the question to dispatch
 EMPTY_PHOTOS_ON=false;      // update 138: the older blocks go from Unloading End straight to the empty return; box138.js checks the photos
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
 DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
@@ -1581,8 +1582,8 @@ console.log('— trips are Byahero or Hustling too, and the office assigns them'
   const w0=wkOf();
 
   // every tab that holds a trip says what the trip is
-  ok(C('ASSIGNMENT')===24 && C('SAME TRIP AS')===25 && C('CONTAINER NO. 2')===26 && C('APP VERSION')===27 && C('TIME EDITED AT')===rows('DRIVER STATUS')[0].length-1 && DCc('ASSIGNMENT')===rows('DISPATCH')[0].length-11 &&
-     DCc('CONTAINER NO. 2')===rows('DISPATCH')[0].length-10 && DCc('DOUBLE WITH')===rows('DISPATCH')[0].length-9 && DCc('PLAN ORDER')===rows('DISPATCH')[0].length-8 && DCc('SHOWN TO DRIVER')===rows('DISPATCH')[0].length-7 && DCc('DRIVER BUDGET AT')===rows('DISPATCH')[0].length-4 && DCc('FIXED EXPENSES')===rows('DISPATCH')[0].length-2 && DCc('EMPTY DECISION')===rows('DISPATCH')[0].length-1 && TCc('ASSIGNMENT')===rows('TRIP REPORTS')[0].length-4 && TCc('FIXED EXPENSES')===rows('TRIP REPORTS')[0].length-3 && TCc('NEW BUDGET RELEASED')===rows('TRIP REPORTS')[0].length-1,
+  ok(C('ASSIGNMENT')===24 && C('SAME TRIP AS')===25 && C('CONTAINER NO. 2')===26 && C('APP VERSION')===27 && C('TIME EDITED AT')===rows('DRIVER STATUS')[0].length-1 && DCc('ASSIGNMENT')===rows('DISPATCH')[0].length-12 &&
+     DCc('CONTAINER NO. 2')===rows('DISPATCH')[0].length-11 && DCc('DOUBLE WITH')===rows('DISPATCH')[0].length-10 && DCc('PLAN ORDER')===rows('DISPATCH')[0].length-9 && DCc('SHOWN TO DRIVER')===rows('DISPATCH')[0].length-8 && DCc('DRIVER BUDGET AT')===rows('DISPATCH')[0].length-5 && DCc('FIXED EXPENSES')===rows('DISPATCH')[0].length-3 && DCc('EMPTY DECISION')===rows('DISPATCH')[0].length-2 && TCc('ASSIGNMENT')===rows('TRIP REPORTS')[0].length-4 && TCc('FIXED EXPENSES')===rows('TRIP REPORTS')[0].length-3 && TCc('NEW BUDGET RELEASED')===rows('TRIP REPORTS')[0].length-1,
      'DRIVER STATUS, DISPATCH and TRIP REPORTS each have an ASSIGNMENT column, at the end (DRIVER STATUS has SAME TRIP AS, CONTAINER NO. 2, APP VERSION and the three of a corrected time after it, DISPATCH has CONTAINER NO. 2, DOUBLE WITH, PLAN ORDER, SHOWN TO DRIVER and the three of the budget asked at the start, the two of the budget set on Shipments and EMPTY DECISION of update 123, TRIP REPORTS has FIXED EXPENSES, BUDGET PREPARED and NEW BUDGET RELEASED)');
   ok(tripWork_('', 'PORT_WH')==='BYAHERO' && tripWork_('', 'TALA_PORT')==='HUSTLING' && tripWork_('hustling','PORT_TALA')==='HUSTLING' && tripWork_('TAXI','PORT_TALA')==='BYAHERO' && workWith_('PORT_TALA','HUSTLING')==='HUSTLING' && workWith_('PORT_WH','HUSTLING')==='BYAHERO',
      'a trip saved before that column was there is a Byahero trip, unless it is Tala → Port (Empty)');
@@ -2660,7 +2661,7 @@ console.log('— double transaction: assigned by the dispatcher, ₱1,500 for th
   const hp=hustlePay_();
   ok(hp.ret===1000 && hp.pickup===1000 && hp.ret+hp.leg2===1500 && boardData(pl.token).options.hustlePay.leg2===500,
      'the salary table as delivered: an Outgoing only ₱1,000, an Incoming only ₱1,000, a double transaction ₱1,000 + ₱500 = ₱1,500');
-  ok(rows('DISPATCH')[0].indexOf('DOUBLE WITH')===DISPATCH_HEADERS.indexOf('DOUBLE WITH') && rows('DISPATCH')[0].slice(-8).join()==='PLAN ORDER,SHOWN TO DRIVER,BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT,TRIP BUDGET,FIXED EXPENSES,EMPTY DECISION' && !!depot, 'DISPATCH has the column DOUBLE WITH, and after it the two of the plan (PLAN ORDER, SHOWN TO DRIVER), the three of the budget asked at the start of a trip and the two of the budget set on Shipments');
+  ok(rows('DISPATCH')[0].indexOf('DOUBLE WITH')===DISPATCH_HEADERS.indexOf('DOUBLE WITH') && rows('DISPATCH')[0].slice(-9).join()==='PLAN ORDER,SHOWN TO DRIVER,BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT,TRIP BUDGET,FIXED EXPENSES,EMPTY DECISION,RETURN ASKED AT' && !!depot, 'DISPATCH has the column DOUBLE WITH, and after it the two of the plan (PLAN ORDER, SHOWN TO DRIVER), the three of the budget asked at the start of a trip and the two of the budget set on Shipments');
 
   // ---- what is refused
   throws(()=>boardCreateDispatch(pl.token,{plate:P,work:'HUSTLING',tripType:'PORT_TALA',pickup:MICT,double:{port:ATI}}),/starts with an Outgoing trip/,'a double transaction starts with an Outgoing, not with an Incoming');
@@ -5055,7 +5056,7 @@ console.log('— one trip at a time: the trips planned for a driver wait in line
   dsh.rows.forEach(r=>{ r.length=23; }); dsh.maxCols=23;
   ok(rows('DISPATCH')[0].length===23 && ids(d2,P2)===h1.id && boardData(adm.token).plan.drivers.length===1 && plan('PEDRO SANTOS').items.length===2, 'with a DISPATCH tab that has no PLAN ORDER and no SHOWN TO DRIVER column yet, the line is read in the order the trips were sent');
   mv=boardPlanMove(adm.token,h2.id,-1);
-  ok(rows('DISPATCH')[0].slice(-8,-6).join()==='PLAN ORDER,SHOWN TO DRIVER' && dsh.maxCols===31 && cell(h2.id,'PLAN ORDER')===1 && cell(h1.id,'PLAN ORDER')===2 && ids(d2,P2)===h2.id && cell(h2.id,'SHOWN TO DRIVER') instanceof Date,
+  ok(rows('DISPATCH')[0].slice(-9,-7).join()==='PLAN ORDER,SHOWN TO DRIVER' && dsh.maxCols===32 && cell(h2.id,'PLAN ORDER')===1 && cell(h1.id,'PLAN ORDER')===2 && ids(d2,P2)===h2.id && cell(h2.id,'SHOWN TO DRIVER') instanceof Date,
      'the two columns are added at the end the first time the portal writes there (with the three of the budget asked at the start of a trip and the two of the budget set on Shipments after them)');
   boardCancelDispatch(adm.token,h1.id); boardCancelDispatch(adm.token,h2.id);
 
@@ -6356,7 +6357,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     ok(getInitialAppData(d1.token).budgetAsk===true && getInitialAppData(d1.token).budgetLocked===true && card.budget && card.budget.amount===200 && card.budget.kind==='PLAN' && card.budget.ids.length===0,
        'the trip the driver is shown carries what is asked at its start: the budget the rate matrix plans for it, 200');
     r=tap('On The Way Pickup',{dispatchId:dG.id,budgetSaid:'NO'});
-    ok(r.ok && DH().slice(-6,-3).join()==='BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT' && dcell(dG.id,'BUDGET ASKED')===200 && dcell(dG.id,'DRIVER BUDGET')==='NO' && dcell(dG.id,'DRIVER BUDGET AT') instanceof Date &&
+    ok(r.ok && DH().slice(-7,-4).join()==='BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT' && dcell(dG.id,'BUDGET ASKED')===200 && dcell(dG.id,'DRIVER BUDGET')==='NO' && dcell(dG.id,'DRIVER BUDGET AT') instanceof Date &&
        /Budget NOT received: the driver says the ₱200\.00 of this trip has not arrived/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')), 'the answer "no" is kept on the trip in three columns at the end of DISPATCH, and the office hears of it');
     ok(until('Container Dropped',cG), '(the trip runs to its end)');
     const tG=cellS('TRIP ID');
@@ -6693,7 +6694,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
 
   // ---- the budget goes with the trip
   let d=boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'});
-  ok(d.ok && d.budget===3500 && d.fixed===1200 && d.noBudget===false && DH().slice(-3,-1).join()==='TRIP BUDGET,FIXED EXPENSES' && dcell(d.id,'TRIP BUDGET')===3500 && dcell(d.id,'FIXED EXPENSES')===1200,
+  ok(d.ok && d.budget===3500 && d.fixed===1200 && d.noBudget===false && DH().slice(-4,-2).join()==='TRIP BUDGET,FIXED EXPENSES' && dcell(d.id,'TRIP BUDGET')===3500 && dcell(d.id,'FIXED EXPENSES')===1200,
      'a budgeted container is assigned, and its trip takes the budget and the fixed expenses in two new last columns of DISPATCH');
   let ib=getInbox(d1.token,P1).dispatch.find(y=>y.id===d.id);
   ok(ib && ib.budget && ib.budget.amount===3500 && ib.budget.kind==='PLAN' && ib.budget.set===true, 'the driver will be asked about ₱3,500 at the start, as the budget the office set for this trip');
