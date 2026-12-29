@@ -1,5 +1,5 @@
 // Update 140 (December 29): after the photos the driver asks dispatch where to bring the empty; back to TCSI needs an approval.
-// Run: python3 build.py && node ask140.js   (pictures shots/d180 to d183, shots/b450 and b451)
+// Run: python3 build.py && node ask140.js   (pictures shots/d180 to d186, shots/b450 and b451)
 const { chromium } = require('playwright');
 const path = require('path');
 let fails = 0;
@@ -103,6 +103,46 @@ const STEPS = ['57', '61', '62', '63', '64', '65', '66', '67', '70', '72', '73',
   ok(y.go === 'On The Way Empty Return' && /The trip of JUAN DELA CRUZ is completed/.test(y.msg) && y.after === 'Container Dropped|BARE|true' && y.disp === 'DONE' && y.live === 'Container Dropped', 'Date in of the empty: the trip is completed; ' + JSON.stringify(y));
   ok(y.bell >= 1 && y.chat, 'the bell and the driver are told'); ok(/Tapos na ang byahe.*\|true/.test(y.late), 'a tap of the driver that comes later is not an error and writes nothing');
   ok(y.undo === 'On The Way Empty Return|EMPTY|true' && y.undoDisp === 'ACCEPTED' && y.after2 === y.after && y.n === 1, 'the lift taken back: the trip runs again; and once more in: completed');
+  console.log('— at TCSI: the checker starts the new trip');
+  const z = await s.evaluate(async () => { const out = {}, J = 'JUAN DELA CRUZ', tok = () => loginUser('2C-0001', '000000').token, ck = officeLogin('chk140', 'test-pass-9').token, st = tab_(STATUS_SHEET), day = n => new Date(Date.now() + n * 86400000);
+    const ship = (id, no, sz, book, to) => { const r = SHIP_HEADERS.map(() => ''), v = { 'ADDED AT': new Date(), 'SHIPMENT ID': id, 'KIND': 'EMPTY', 'CONTAINER NO.': no, 'SIZE': String(sz), 'SHIPPING LINE': 'SAMPLE LINE', 'CLIENT': 'SAMPLE CLIENT', 'STATUS': 'AVAILABLE', 'DESTINATION': to || 'MICT', 'LCT': day(5) }; if (book) v['BOOKING AT'] = day(2); for (const k in v) r[SHC[k]] = v[k]; ownSheet_(SHIP_SHEET, SHIP_HEADERS).appendRow(r); };
+    const yard = no => { const id = 'CY' + no.slice(-8), r = CY_HEADERS.map(() => ''), v = { 'CY ID': id, 'CONTAINER NO.': no, 'SIZE': '40', 'STATUS': 'IN', 'IN AT': day(-3), 'IN BY': 'x', 'LOAD': 'EMPTY' }; for (const k in v) r[CYC[k]] = v[k]; ownSheet_(CY_SHEET, CY_HEADERS).appendRow(r); return id; };
+    [['E1', 'ASGU1220044', 40, 1], ['E2', 'ASGU1220055', 40, 0], ['T1', 'ASGU1220061', 20, 1], ['T2', 'ASGU1220062', 20, 1], ['E3', 'ASGU1220070', 40, 1]].forEach(x => { ship(...x); yard(x[1]); });
+    const id = no => 'CY' + no.slice(-8), up = (no, pl) => boardYardLift(ck, { kind: 'OUT', dash: true, id: id(no), plate: pl || PL, load: 'EMPTY' }), last = () => latestOf_(PL), D = no => dispatchList_().filter(d => d.containerNo === no && d.status !== 'CANCELLED').map(d => d.status + (d.tripId ? '+' : '')).join(), seen = () => { const t = last(); return [t.status, t.containerNo, t.containerNo2, t.cargo, isTala_(t.pickup), t.drop].join('|'); }, was = last().tripId;
+    out.none = up('ASGU1220055').message; out.noneD = D('ASGU1220055');
+    boardYardUndo(ck, id('ASGU1220055'));
+    let r = up('ASGU1220044'); out.msg = r.message; out.seen = seen(); out.d = D('ASGU1220044'); out.newTrip = !!last().tripId && last().tripId !== was && r.tripStarted === last().tripId; out.next = statusOut_(last()).next || allowedNext_(last()); out.live = tab_(LIVE_SHEET).rows[1].slice(2, 5).join();
+    out.chat = /Naisakay na ng CY checker ang empty na ASGU1220044.*TCSI papunta sa/.test(JSON.stringify(tab_(CHAT_SHEET).rows)); out.bell = tab_(ACT_SHEET).rows.filter(x => /ASGU1220044 · loaded by the CY checker/.test(x[4])).length; out.cargo = (yardCargoOne_(last(), PL) || {}).cargo || last().cargo;
+    const d = dispatchList_().filter(x => x.containerNo === 'ASGU1220044')[0], n = st.getLastRow(); out.late = [recordStatus({ token: tok(), plate: PL, status: S.OTW_PICKUP, dispatchId: d.id, qid: 'h1' }).status, recordStatus({ token: tok(), plate: PL, status: S.AT_PICKUP, qid: 'h2' }).status, st.getLastRow() === n].join();
+    out.busy = up('ASGU1220070').message; boardYardUndo(ck, id('ASGU1220070')); out.still = seen();
+    boardYardUndo(ck, id('ASGU1220044')); out.undo = last().status + '|' + last().tripId + '|' + D('ASGU1220044');
+    out.again = up('ASGU1220044').message; out.d2 = D('ASGU1220044'); out.go = recordStatus({ token: tok(), plate: PL, status: S.OTW_DROP, qid: 'h3' }).status; boardYardUndo(ck, id('ASGU1220044')); out.gone = last().status;
+    recordStatus({ token: tok(), plate: PL, status: S.AT_DROP, qid: 'h4' }); recordStatus({ token: tok(), plate: PL, status: S.DROPPED, qid: 'h5', noEir: 'sample test' });
+    out.free = last().status;
+    const give = o => dispatchCreate_('x', Object.assign({ driver: J, plate: PL, work: 'HUSTLING', tripType: 'TALA_PORT', pickup: TALA_YARD_NAME, drop: PORTS[0], shippingLine: 'SAMPLE LINE' }, o), { quiet: true });
+    give({ containerNo: 'ASGU1220061', containerNo2: 'ASGU1220062', size: '20' }); out.two1 = up('ASGU1220061').message + '|' + last().status; out.two2 = up('ASGU1220062').message; out.two = seen();
+    recordStatus({ token: tok(), plate: PL, status: S.OTW_DROP, qid: 'h6' }); recordStatus({ token: tok(), plate: PL, status: S.AT_DROP, qid: 'h7' }); recordStatus({ token: tok(), plate: PL, status: S.DROPPED, qid: 'h8', noEir: 'sample test' });
+    // the driver tapped Start before the lift
+    const e = give({ containerNo: 'ASGU1220070', size: '40' }); recordStatus({ token: tok(), plate: PL, status: S.OTW_PICKUP, dispatchId: e.id, qid: 'h9' }); const t0 = last().tripId; out.early = up('ASGU1220070').message + '|' + seen() + '|' + (last().tripId === t0);
+    boardYardUndo(ck, id('ASGU1220070')); out.earlyUndo = last().status + '|' + (last().tripId === t0) + '|' + D('ASGU1220070');
+    const sw = YARD_STARTS_TRIP; YARD_STARTS_TRIP = false; out.off = /trip/i.test(up('ASGU1220070').message) + '|' + last().status; YARD_STARTS_TRIP = sw; return out; });
+  console.log(JSON.stringify(z, null, 1));
+  ok(/no return booking or pre-advise/.test(z.none) && z.noneD === '', 'an empty with no booking and no pre-advise: no trip, and the checker reads why');
+  ok(/A new trip of JUAN DELA CRUZ to MICT.* is started/.test(z.msg) && /^Container Out\|ASGU1220044\|\|EMPTY\|true\|MICT/.test(z.seen) && z.d === 'ACCEPTED+' && z.newTrip && /^Container Out,EMPTY,ASGU1220044/.test(z.live), 'Date out of an empty: a new trip from TCSI to the depot; ' + z.seen);
+  ok(z.chat && z.bell === 1, 'the driver and the bell are told'); ok(z.late === 'Container Out,Container Out,true', 'taps that come later are no error and write nothing: ' + z.late);
+  ok(/earlier trip of JUAN DELA CRUZ is still open/.test(z.busy) && z.still === z.seen, 'a trip that is still open is left alone: ' + z.busy);
+  ok(z.undo === 'Standby||ASSIGNED' && /is started/.test(z.again) && z.d2 === 'ACCEPTED+' && z.go === 'On The Way Drop' && z.gone === 'On The Way Drop', 'Undo takes the trip back, not once the driver has left: ' + z.undo);
+  ok(/The trip starts when ASGU1220062 is loaded too\.\|Container Dropped/.test(z.two1) && /is started/.test(z.two2) && /^Container Out\|ASGU1220061\|ASGU1220062/.test(z.two), '2×20: it starts with the second one');
+  ok(/is ready to leave\.\|Container Out\|ASGU1220070.*\|true$/.test(z.early) && z.earlyUndo === 'On The Way Pickup|true|ACCEPTED+', 'started on the phone before the lift: the same trip goes on; ' + z.earlyUndo); ok(z.off === 'false|On The Way Pickup', 'YARD_STARTS_TRIP = false: as before');
+
+  console.log('— the new trip on the phone');
+  p = await open({ end: true }); await p.evaluate(() => { const J = 'JUAN DELA CRUZ', sh = tab_(STATUS_SHEET), v = sh.rows[sh.rows.length - 1].slice(); v[0] = new Date(Date.now() - 60000); v[SC['STATUS']] = S.DROPPED; sh.appendRow(v); dispatchDone_('T-140');
+    dispatchCreate_('x', { driver: J, plate: PL, work: 'HUSTLING', tripType: 'TALA_PORT', pickup: TALA_YARD_NAME, drop: PORTS[0], shippingLine: 'SAMPLE LINE', containerNo: 'ASGU1220044', size: '40' }, { quiet: true });
+    const r = CY_HEADERS.map(() => ''), w = { 'CY ID': 'CYX1', 'CONTAINER NO.': 'ASGU1220044', 'SIZE': '40', 'STATUS': 'IN', 'IN AT': new Date(Date.now() - 86400000), 'LOAD': 'EMPTY' }; for (const k in w) r[CYC[k]] = w[k]; ownSheet_(CY_SHEET, CY_HEADERS).appendRow(r);
+    tab_('USERNAME').appendRow(['chk140', 'test-pass-9', 'Checker', '', 'owner@example.com', 'Carla Checker', '', '']); CacheService.getScriptCache().remove(OFFICE_ROLES_KEY); });
+  await re(p); await p.evaluate(() => loadInbox()); await p.waitForSelector('#ysBox'); ok(/Hintayin ang CY checker/.test(await p.innerText('#ysBox')), 'the trip that waits says so'); const pop = !!(await p.$('#tpBg')); if (pop) await p.evaluate(() => { document.querySelector('#tpBg').style.visibility = 'hidden'; }); await p.locator('#ysBox').scrollIntoViewIfNeeded(); await shot(p, 'd185-wait-lift-on');
+  await p.evaluate(() => boardYardLift(officeLogin('chk140', 'test-pass-9').token, { kind: 'OUT', dash: true, id: 'CYX1', plate: PL, load: 'EMPTY' })); await re(p); await p.waitForFunction(() => app.st.status === S.CONTAINER_OUT);
+  ok(/Naisakay na ang empty na ASGU1220044/.test(await p.evaluate(() => document.body.innerText)) && await p.isVisible('#nextBtns button[data-s="On The Way Drop"]'), 'the driver is told, and only leaves'); ok(pop && !(await p.$('#tpBg')), 'the pop-up of the trip closes by itself'); await p.waitForFunction(() => !document.querySelector('#ysBox')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'd186-new-trip'); ok(!p.errs.length, 'no errors ' + p.errs.join(' | ')); await p.context().close();
   ok(!errs.length, 'no errors ' + errs.join(' | '));
   await b.close(); console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('CRASH ' + e.stack); process.exit(1); });

@@ -45,8 +45,8 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await s.selectOption(sd('SH-114-1','wh'),'W2'); await idle();
     ok(await kept('SH-114-1')==='W2|SECOND WAREHOUSE, 2 Sample St, Caloocan', 'the warehouse is kept in SHIPMENTS: '+await kept('SH-114-1'));
     const box = q => s.$eval(q, e=>{ const b=e.getBoundingClientRect(); return { l:Math.round(b.left), r:Math.round(b.right), t:Math.round(b.top), b:Math.round(b.bottom) }; });
-    const cd = await box('#spList tr[data-id="SH-114-1"] td:nth-child(3)'), td = await box('#spList tr[data-id="SH-114-1"] td:nth-child(4)'), wd = await box(sd('SH-114-1','wh')), pd = await box(sd('SH-114-1','dest')), go = await box('#spList tr[data-id="SH-114-1"] .sp-go b');
-    ok(wd.l>=cd.l && wd.l<cd.l+16 && wd.r<=td.r && wd.r>td.r-16 && wd.t>=pd.b && (phone || wd.t-pd.b<20), 'update 117: the address goes from Container to Trip, right under the choice: '+JSON.stringify([cd,td,wd,pd]));
+    const cd = await box('#spList tr[data-id="SH-114-1"] td:nth-child(3)'), td = await box('#spList tr[data-id="SH-114-1"] td:nth-child(4)'), wd = await box(sd('SH-114-1','wh')), pd = await box(sd('SH-114-1','dest')), go = await box('#spList tr[data-id="SH-114-1"] .sp-go b'), wt = await box('#spList tr[data-id="SH-114-1"] .sp-want');
+    ok(wd.l>=cd.l && wd.l<cd.l+16 && wd.r<=td.r && wd.r>td.r-16 && wt.t>=pd.b && wd.t>=wt.b && (phone || wd.t-wt.b<20), 'update 117: the address goes from Container to Trip, under the choice and (update 139) the preferred delivery: '+JSON.stringify([cd,td,wd,pd]));
     ok(go.t<pd.b && go.b>pd.t && go.r<=pd.l && go.b-go.t<26, 'the port and the choice stand on one line');
     ok(await s.evaluate(()=>{ const x=dpShipOf('SH-114-1'), d=plDest(x); return d.v==='W2'&&d.tripType==='PORT_WH'; }), 'Planner reads the choice of Booking');
     await s.evaluate(async()=>{ await loadShip(); await load(false); }); ok(await s.inputValue(sd('SH-114-1','wh'))==='W2' && await s.evaluate(()=>plDest(dpShipOf('SH-114-1')).v)==='W2', 'it is still there after the lists are read again');

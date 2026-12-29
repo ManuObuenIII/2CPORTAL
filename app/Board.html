@@ -464,6 +464,7 @@
     .sp-lct { min-width:172px; max-width:200px; } #spList .sp-bkc { min-width:128px; } .sp-rmk { min-width:178px; font-size:13px; } .sp-rmk > div { margin-bottom:5px; } .sp-rmk span:not(.pill) { display:block; font-size:12px; } .rk-ext b { color:#dc2626; } .rk-ok { color:#15803d; } .rk-re { color:#1d4ed8; } .rk-up { color:#9a3412; font-weight:600; } .sp-rmk a.pill, .sp-rmk span.pill { white-space:nowrap; }
     .ak-list { max-height:38vh; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:12px; padding:4px 12px 10px; } .ak-list h4 { margin:10px 0 4px; font-size:13px; } .ak-row { display:flex; gap:10px; align-items:flex-start; padding:6px 0; margin:0; font-weight:400; cursor:pointer; } .ak-row input { width:auto; margin-top:3px; } .ak-row small { display:block; color:var(--sub); }
     .bk-tabs { margin-top:10px; padding:9px 12px; border-radius:10px; background:#ecfdf5; color:#065f46; font-size:13px; } .bk-tabs.bad { background:#fff7ed; color:#9a3412; } .bk-tabs .btn { margin-left:6px; }
+    #spList .sp-want { margin-top:8px; font-size:12.5px; max-width:230px; } .sp-want .muted { font-size:11.5px; } .sp-want .btn { margin-top:4px; } .sp-want b { white-space:nowrap; }
     .sp-bkc .btn { margin-top:4px; } .sp-bkc .sp-bksrc { font-size:11.5px; } .sp-bkc .sp-book b { font-weight:700; }
     /* update 110: the storage fee of the port */
     .sp-fee { white-space:nowrap; } .sp-fee b { font-size:15px; font-variant-numeric:tabular-nums; } .sp-fee .muted { font-size:12px; }
@@ -9934,7 +9935,7 @@ function renderShip() {
     var adr = !empty && incoming ? spAdr(x) : "", rs = adr ? ' rowspan="2"' : '';      // update 117: the address has a line under Container and Trip, the other cells stand beside both lines
     return '<tr data-id="' + esc(x.id) + '"' + (adr ? ' class="sp-r1"' : '') + '>' + (canBud ? '<td class="sp-pick"' + rs + '><input type="checkbox" data-pick="' + esc(x.id) + '" aria-label="Tick ' + esc(x.containerNo) + '"' + (SP.picked[x.id] ? ' checked' : '') + '></td>' : '') + '<td class="sp-tag"' + rs + '>' + tag + '</td><td class="sp-mv"' + rs + '>' + mv + '</td>' +
       '<td class="nw"' + (x.bl ? ' title="BL ' + esc(x.bl) + '"' : '') + '><b>' + esc(x.containerNo) + '</b>' + (x.size || x.line ? '<div class="sp-spec">' + (x.size ? esc(x.size) + "'" : '') + (x.size && x.line ? ' · ' : '') + esc(x.line || '') + '</div>' : '') + (x.portFee ? '<div class="sp-feeph">' + feeCell(x.portFee, true) + '</div>' : '') + '<div class="sp-wayph sp-from">' + way + '</div></td>' +
-      '<td class="sp-trip">' + (empty ? '<div class="sp-way">Tala → Destination</div>' : incoming ? spDest(x) : '<div class="sp-way">' + (x.ask ? 'Chosen on Dispatch' : esc(x.tripLabel || "—")) + '</div>') + '</td>' +
+      '<td class="sp-trip">' + (empty ? '<div class="sp-way">Tala → Destination</div>' : incoming ? spDest(x) : '<div class="sp-way">' + (x.ask ? 'Chosen on Dispatch' : esc(x.tripLabel || "—")) + '</div>') + (empty || !d.wantOn ? '' : wantCell(x)) + '</td>' +
       '<td class="sp-lct"' + rs + '>' + when + '</td>' + ('<td class="sp-feec"' + rs + '>' + (x.portFee ? feeCell(x.portFee) : '') + '<div class="sp-from">' + way + '</div></td>') + (bkEdit ? '<td class="sp-bkc"' + rs + '>' + bookCell(x, true) + '</td>' : '') + (budCol ? '<td class="sp-budc"' + rs + '>' + budCell(x, canBud) + '</td>' : '') +
       '<td class="sp-rmk"' + rs + '>' + spRemark(x) + (fromSheet(x) ? (x.sheetRow && inc ? '<a class="pill info" target="_blank" rel="noopener" href="' + esc(inc.url + "#gid=" + (inc.gid || 0) + "&range=A" + x.sheetRow) +
           '" title="Open the sheet at this row. The container leaves the list when the sheet has its Out date, or when its row is hidden or deleted there">Incoming sheet · row ' + x.sheetRow + '</a>'
@@ -9955,6 +9956,7 @@ function renderShip() {
   var byId = function(id) { return d.available.concat(d.assigned).filter(function(x) { return x.id === id; })[0]; };
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-bud]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-bud")); if (x) shipBudget([x]); }; });
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-book]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-book")); if (x) shipBookForm(x); }; });
+  Array.prototype.forEach.call($("spList").querySelectorAll("[data-want]"), function(b) { b.onclick = function() { var x = byId(b.getAttribute("data-want")); if (x) shipWantForm(x); }; });
   Array.prototype.forEach.call($("spList").querySelectorAll("[data-pa]"), function(b) {      // update 100: Pre-advised, or taking the mark off
     b.onclick = async function() {
       var off = b.getAttribute("data-paoff") === "1";
@@ -10506,6 +10508,34 @@ function bookCell(x, edit) {
   var has = !!x.booking, nb = has && x.rmk ? x.rmk.prev.length : 0;
   return (has ? '<div class="sp-book"><b>' + esc(x.booking) + '</b></div>' + (nb ? '<div class="sp-nth">' + nth(nb + 1) + ' booking</div>' : '') + bookLeft(x) + '<div class="muted sp-bksrc">' + (x.bookingTyped ? 'typed' + (x.bookingBy ? ' by ' + esc(x.bookingBy) : '') : 'Outgoing tab') + (x.bookingFile ? ' · <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">TABS file</a>' : '') + '</div>' : (edit ? '' : '<span class="muted">—</span>')) +
     (edit ? '<button class="btn sm plain" data-book="' + esc(x.id) + '">' + (has ? 'Change' : 'Set booking') + '</button>' : '');
+}
+// Update 139: the date and time the client wants its container delivered, under the trip
+function wantCell(x) {
+  var w = x.want;
+  return '<div class="sp-want"><div class="muted">Preferred delivery</div>' + (w ? '<div><b>' + esc(w.on) + '</b></div><div class="muted">' + (w.by ? 'typed by ' + esc(w.by) : 'chosen by the client') + '</div>' : '') +
+    (mayDo("boardShipDelivery") ? '<button class="btn sm plain" data-want="' + esc(x.id) + '" aria-label="' + (w ? 'Change' : 'Set') + ' the preferred delivery of ' + esc(x.containerNo) + '">' + (w ? 'Change' : 'Set date') + '</button>' : w ? '' : '<div class="muted">—</div>') + '</div>';
+}
+function shipWantForm(x) {
+  var w = x.want;
+  var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🚚 Preferred delivery</b><div class="muted">' + esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + (x.clientName || x.clientCode ? " · " + esc(x.clientName || x.clientCode) : "") + '</div></div><button class="btn sm plain" id="wnClose">Close</button></div>' +
+    '<div class="grid2" style="margin-top:6px"><div><label for="wnDay">Delivery date</label><input type="date" id="wnDay" value="' + esc(w ? w.day : "") + '"></div>' +
+    '<div><label for="wnTime">Time <span class="muted">(optional)</span></label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
+    '<p class="muted" style="margin-top:10px">' + (w && !w.by ? 'The client chose <b>' + esc(w.on) + '</b> on 2C Shipper. A date typed here replaces it.' : 'The client can also choose it on 2C Shipper.') + ' The newest one counts, and the client sees it on its page.</p>' +
+    '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="wnMsg" role="status"></span>' + (w ? '<button class="btn sm plain" id="wnOff">Take the date off</button>' : '') + '<button class="btn" id="wnSave">Save</button></div>');
+  var q = function(s) { return el.querySelector(s); };
+  var send = async function(b, p) {
+    b.disabled = true; q("#wnMsg").textContent = "Saving…";
+    try { var r = await call("boardShipDelivery", B.token, p); toast(r.message); closeModal(); await shipChanged(); }
+    catch (e) { q("#wnMsg").textContent = ""; b.disabled = false; fail(e); }
+  };
+  q("#wnClose").onclick = closeModal;
+  q("#wnSave").onclick = function() {
+    if (!q("#wnDay").value) { q("#wnMsg").textContent = "Choose the delivery date."; q("#wnDay").focus(); return; }
+    send(this, { id: x.id, day: q("#wnDay").value, time: q("#wnTime").value });
+  };
+  ["#wnDay", "#wnTime"].forEach(function(s) { q(s).onkeydown = function(e) { if (e.key === "Enter") q("#wnSave").click(); }; q(s).oninput = function() { q("#wnMsg").textContent = ""; }; });
+  if (q("#wnOff")) q("#wnOff").onclick = function() { if (pressTwice(this, "Press again to take it off")) send(this, { id: x.id, clear: true }); };
+  q("#wnDay").focus();
 }
 function tabsWhen(r) {
   var t = function(v) { var h = +v.slice(0, 2); return (h % 12 || 12) + ":" + v.slice(3) + (h < 12 ? " AM" : " PM"); }, d = r.day.split("-");

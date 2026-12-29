@@ -3008,6 +3008,7 @@ function yardStartTold(st) {
   if (!st || st.saving || st.queued || !app.init || !app.init.yardStarts) return;
   var id = st.tripId || "", was = YSTART; YSTART = id;
   if (was === null || was === id || !id || st.status !== S.CONTAINER_OUT || CARGO_KIND[st.tripType] !== "EMPTY") return;
+  var tp = $("tpBg"); if (tp && tp.textContent.indexOf(st.containerNo) > -1) tp.parentNode.removeChild(tp);      // the pop-up of this trip, still open: it has started
   toast("🚛 Naisakay na ang empty na " + (st.containerNo || "") + ". Nagsimula na ang byahe mo papunta sa " + shortText(st.drop) + "."); try { loadInbox(); navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
 }
 // The trip waits for an empty the checker loads at TCSI

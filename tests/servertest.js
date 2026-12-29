@@ -8448,6 +8448,19 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(61),time:''}), /within 60 days/, 'nor more than 60 days ahead');
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:'',time:'09:00'}), /Choose the delivery date/, 'a time needs a day');
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(1),time:'25:00'}), /hours and minutes/, 'and a real time');
+    // ---- update 139 (December 29): the office types it on Booking
+    { const av=()=>boardShipments(adm.token).available.find(x=>x.containerNo===W1), ID=av().id, page=()=>{ d=brokerTrackData(tok,'shipper'); return by(W1).dlv; };
+      ok(boardShipments(adm.token).wantOn===true && JSON.stringify(av().want)===JSON.stringify({ on:mm(2)+', 2:30 PM', day:iso(2), time:'14:30', by:'' }), 'update 139: Booking gets the date the client chose: '+JSON.stringify(av().want));
+      const s1=boardShipDelivery(adm.token,{ id:ID, day:iso(3), time:'09:00' }), p1=page(), w1=av().want;
+      ok(s1.message==='Preferred delivery of '+W1+': '+mm(3)+', 9:00 AM.' && w1.on===mm(3)+', 9:00 AM' && w1.by.length>0 && p1.on===w1.on && p1.id===idMain && /^Office: /.test(rows('DELIVERY ADDRESSES').filter(x=>x[1]===W1).slice(-1)[0][8]), 'the office types another: the warehouse stays, the client sees it at once on its page: '+s1.message+' by '+w1.by);
+      shipperSetDelivery(tok,W1,idMain,{day:iso(4),time:''}); ok(av().want.on===mm(4) && av().want.by==='', 'the client changes it after that: the newest one counts');
+      shipperSetDelivery(tok,W1,''); ok(av().want===null, 'no warehouse any more: no date');
+      boardShipDelivery(adm.token,{ id:ID, day:iso(5), time:'' }); const p2=page();
+      ok(av().want.on===mm(5) && p2 && p2.id==='' && p2.on===mm(5) && tripDto_({ containerNo:W1, tripType:'TALA_WH', notes:'' },{})==='', 'the office may set it before a warehouse is chosen; the driver gets no address out of it');
+      throws(()=>boardShipDelivery(adm.token,{ id:ID, day:iso(-1), time:'' }), /has passed/, 'not a day that has passed'); throws(()=>boardShipDelivery(adm.token,{ id:ID, day:'', time:'' }), /Choose the delivery date/, 'nor nothing');
+      throws(()=>boardShipDelivery('nope',{ id:ID, day:iso(1) }), /./, 'nor without a log-in');
+      ok(/taken off/.test(boardShipDelivery(adm.token,{ id:ID, clear:true }).message) && av().want===null && page()===null && /no preferred/.test(boardShipDelivery(adm.token,{ id:ID, clear:true }).message), 'taken off again');
+      BOOKING_DELIVERY=false; ok(boardShipments(adm.token).wantOn===false && av().want===undefined, 'BOOKING_DELIVERY = false: as before'); throws(()=>boardShipDelivery(adm.token,{ id:ID, day:iso(1) }), /BOOKING_DELIVERY/, 'and nothing is typed'); BOOKING_DELIVERY=true; }
     SHIPPER_DELIVERY_TIME=false; shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'10:00'}); fresh(); d=brokerTrackData(tok,'shipper');
     ok(by(W1).dlv.on==='' && !/deliver on/.test(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto) && trackPage_('', 'shipper').indexOf('DTIME=false')>0, 'SHIPPER_DELIVERY_TIME = false: the warehouse only, as before');
     SHIPPER_DELIVERY_TIME=true; shipperSetDelivery(tok,W1,''); shipperSetDelivery(tok,W3,''); fresh(); d=brokerTrackData(tok,'shipper'); }
