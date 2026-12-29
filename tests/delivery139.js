@@ -1,0 +1,54 @@
+// Update 139 (December 29): the preferred delivery date and time under the trip of each loaded container on Booking.
+// Run: python3 build.py && node delivery139.js   (pictures shots/b440 and b441)
+const { chromium } = require('playwright');
+const path = require('path');
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch();
+  const run = async (size, phone) => {
+    const c = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:size, timezoneId:'Asia/Manila', isMobile:!!phone, hasTouch:!!phone });
+    await c.addInitScript(()=>{ window.__queue=true; window.__short=true; ['57','61','62','63','64','65','66','67','70','72','73','74','75','76','78','79','81','82','87','89','90','92','96','100','109','110','112','113','139'].forEach(n=>{ window['__step'+n]=true; }); });
+    const s = await c.newPage(), errs=[];
+    s.on('pageerror', x=>errs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) errs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.addScriptTag({ path:'mlsample.js' });
+    await s.evaluate(()=>{ setupPortal(); mlSample(); __props.MLIST_SHEET_ID='MLTEST'; __props.INCOMING_SHEET_ID='OFF'; propsStale_(); SHIP_BUDGET_ON=false;
+      const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'Sample Client One', 'CLIENT CODE':'SC1' }]:kc(src);
+      const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS), day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; };
+      const add=o=>{ const r=SHIP_HEADERS.map(()=> ''); Object.keys(o).forEach(k=>{ r[SHC[k]]=o[k]; }); r[SHC['ADDED AT']]=new Date(); r[SHC['STATUS']]='AVAILABLE'; sh.appendRow(r); };
+      const inc={ 'KIND':'LOADED', 'SOURCE':'INCOMING', 'BROKER':INCOMING_BROKER, 'SIZE':'40', 'SHIPPING LINE':'SAMPLE LINE', 'WEIGHT':'85500', 'ITEM':'Sample goods' };
+      add(Object.assign({}, inc, { 'SHIPMENT ID':'SH-114-1', 'CONTAINER NO.':'PRTU1140001', 'PORT':'ATI', 'CLIENT':'SAMPLE CLIENT ONE', 'CLIENT CODE':'SC1', 'REMARKS':'DEA 12/16 UNLOAD', 'GATE PASS':day(-13), 'STORAGE VALIDITY':day(-11), 'DEMURRAGE':day(-7), 'PORT DATE':day(-20) }));
+      add(Object.assign({}, inc, { 'SHIPMENT ID':'SH-114-2', 'CONTAINER NO.':'PRTU1140002', 'PORT':'MICT', 'CLIENT':'XYZ', 'CLIENT CODE':'XYZ', 'STORAGE VALIDITY':day(3), 'PORT DATE':day(-2) }));
+      const w=ownSheet_(WH_SHEET, WH_HEADERS); [['W1','MAIN WAREHOUSE','1 Sample St','Valenzuela'],['W2','SECOND WAREHOUSE','2 Sample St','Caloocan']].forEach(q=>w.appendRow([q[0],'SAMPLE CLIENT ONE',q[1],q[2],q[3],'','','','ACTIVE',new Date(),'x',new Date(),'','','']));
+      add({ 'SHIPMENT ID':'SH-114-3', 'KIND':'EMPTY', 'CONTAINER NO.':'PRTU1140003', 'SIZE':'20', 'SHIPPING LINE':'SAMPLE LINE', 'DESTINATION':'MICT', 'CLIENT':'OCL', 'LCT':day(2) }); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
+    await s.evaluate(()=>go('ship')); await s.waitForSelector('#spList tr[data-id="SH-114-1"]');
+    const row='#spList tr[data-id="SH-114-1"] ', cell=()=>s.$eval(row+'.sp-want',e=>e.innerText.replace(/\s+/g,' ').trim());
+    const iso=n=>s.evaluate(k=>{ const d=new Date(); d.setDate(d.getDate()+k); return fmt_(d,'yyyy-MM-dd'); },n);
+    ok(await s.$eval(row+'.sp-want',e=>e.closest('td').cellIndex)===3 && await cell()==='Preferred delivery Set date', 'the fourth column, under the trip: '+await cell());
+    ok(!(await s.$('#spList tr[data-id="SH-114-3"] .sp-want')), 'an empty has none');
+    await s.evaluate(d=>{ ownSheet_(DLV_SHEET, DLV_HEADERS).appendRow([new Date(),'PRTU1140001','SAMPLE CLIENT ONE','W1','MAIN WAREHOUSE','1 Sample St, Valenzuela','','','client@example.com',new Date(d+'T14:00:00')]); return loadShip(true); }, await iso(2));
+    ok(/^Preferred delivery \w{3} \d+, 2:00 PM chosen by the client Change$/.test(await cell()), 'chosen by the client: '+await cell());
+    await s.click(row+'[data-want]'); ok(await s.inputValue('#wnDay')===await iso(2) && await s.inputValue('#wnTime')==='14:00', 'the window opens with it');
+    await s.screenshot({ path:'shots/b440-delivery-form'+(phone?'-phone':'')+'.png' });
+    await s.fill('#wnDay',''); await s.click('#wnSave'); ok(/Choose the delivery date/.test(await s.textContent('#wnMsg')), 'a date is needed');
+    await s.fill('#wnDay',await iso(3)); await s.fill('#wnTime','09:30'); await s.click('#wnSave');
+    await s.waitForFunction(()=>/9:30 AM/.test(document.querySelector('#spList tr[data-id="SH-114-1"] .sp-want').textContent));
+    ok(/9:30 AM typed by .+ Change$/.test(await cell()), 'typed by the office: '+await cell());
+    await s.selectOption(row+'[data-sd="dest"]','WH'); await s.waitForFunction(()=>!Object.keys(PLQ).length);
+    ok(/9:30 AM/.test(await cell()) && await s.$('#spList tr[data-of="SH-114-1"] [data-sd="wh"]'), 'it stays beside the warehouse');
+    await s.click('#spList tr[data-id="SH-114-2"] [data-want]'); await s.fill('#wnDay',await iso(1)); await s.click('#wnSave'); await s.waitForFunction(()=>/typed by/.test(document.querySelector('#spList tr[data-id="SH-114-2"] .sp-want').textContent));
+    await s.click('#spList tr[data-id="SH-114-2"] [data-want]'); await s.click('#wnOff'); await s.click('#wnOff'); await s.waitForFunction(()=>/Set date/.test(document.querySelector('#spList tr[data-id="SH-114-2"] .sp-want').textContent)); ok(true, 'a date without a time, then taken off');
+    ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'the page does not scroll sideways');
+    await s.evaluate(()=>document.querySelectorAll('.toast').forEach(x=>x.remove()));
+    if (phone) await s.evaluate(()=>{ $('spList').scrollLeft=document.querySelector('#spList td.sp-trip').offsetLeft-120; });
+    await s.locator('#spList').screenshot({ path:'shots/b441-booking-delivery'+(phone?'-phone':'')+'.png' });
+    ok(errs.length===0, 'no page error: '+errs.join(' | ')); await c.close();
+  };
+  console.log('— a computer'); await run({width:1440,height:900}, false);
+  console.log('— a phone'); await run({width:390,height:844}, true);
+  console.log(fails ? ('\n'+fails+' FAILED') : '\nPREFERRED DELIVERY: ALL PASSED');
+  await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

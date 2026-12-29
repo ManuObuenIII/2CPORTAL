@@ -253,7 +253,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 136;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 139;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -265,6 +265,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 139, date: "Dec 29, 2026",
+    o: ["Booking: under the trip of each loaded container stands its preferred delivery date and time. It is the one the client chose on 2C Shipper, or the office types it with Set date. The newest one counts, and the client sees it on its page too."],
+    d: [] },
   { v: 136, date: "Dec 29, 2026",
     o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."],
     d: [] },
@@ -1654,6 +1657,7 @@ var DLV_KEEP_DAYS = 60;                   // a delivery address set longer ago t
 // Update 89 (December 19): with the warehouse, the client sets the date and time it wants the container delivered (column DELIVER ON of the
 // DELIVERY ADDRESSES tab). The office reads it with the address on Booking, the Dispatch form and the driver's trip. false → the warehouse only.
 var SHIPPER_DELIVERY_TIME = true;
+var BOOKING_DELIVERY = true;              // update 139: Booking shows that date and time under the trip of each loaded container, and the office can type it. false → as before
 var DLV_AHEAD_DAYS = 60;                  // the latest day a client may choose, counted from today
 var BPW_SHEET = "BROKER PASSWORDS";
 var BPW_HEADERS = ["EMAIL", "BROKER ID", "BROKER", "PASSWORD HASH", "SALT", "SET AT", "FROM SALT", "MUST CHANGE", "STATUS", "SET BY", "LAST SIGN-IN"];
@@ -1956,7 +1960,7 @@ function dlvMap_() {
     var k = normKey_(v[1]);
     if (!k || !(v[0] instanceof Date) || v[0].getTime() < since) return;
     var id = clean_(v[3]), w = whs[id];
-    if (!id) { delete out[k]; return; }
+    if (!id && !(SHIPPER_DELIVERY_TIME && v[9] instanceof Date)) { delete out[k]; return; }      // update 139: the office may set the date before a warehouse is chosen
     out[k] = { containerNo: k, client: clean_(v[2]), id: id, name: w ? w.name : clean_(v[4]), address: w ? [w.address, w.city].filter(Boolean).join(", ") : clean_(v[5]), place: w ? whPlace_(w) : "",
       contact: w ? [w.contact, w.phone].filter(Boolean).join(" ") : clean_(v[6]).replace(/^'/, ""), notes: w ? w.notes : clean_(v[7]), at: when_(v[0]), by: clean_(v[8]),
       on: SHIPPER_DELIVERY_TIME && v[9] instanceof Date ? v[9] : null };
@@ -1988,7 +1992,55 @@ var DLV_OFFICE_NOTE = "Deliver to the address of this trip (set by the office)";
 function tripDto_(d, memo) {
   if (!whOn_() || !d || !d.containerNo || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].drop !== "WAREHOUSE" || clean_(d.notes).indexOf(DLV_OFFICE_NOTE) > -1) return "";
   if (!memo.map) memo.map = dlvMap_();
-  return dlvText_(memo.map[normKey_(d.containerNo)]);
+  var dv = memo.map[normKey_(d.containerNo)];
+  return dv && dv.id ? dlvText_(dv) : "";      // update 139: a date with no warehouse is for the office, it is no address
+}
+// One more row of DELIVERY ADDRESSES (the newest row of a container counts). row: the first nine columns; on: a Date or null
+function dlvAdd_(row, on) {
+  var dsh = ownSheet_(DLV_SHEET, DLV_HEADERS);
+  if (SHIPPER_DELIVERY_TIME) {      // a tab of the version before gets its new heading
+    if (dsh.getMaxColumns() < DLV_HEADERS.length || !clean_(dsh.getRange(1, DLV_HEADERS.length).getValue())) { if (dsh.getMaxColumns() < DLV_HEADERS.length) dsh.insertColumnsAfter(dsh.getMaxColumns(), DLV_HEADERS.length - dsh.getMaxColumns()); dsh.getRange(1, DLV_HEADERS.length).setValue(DLV_HEADERS[DLV_HEADERS.length - 1]); }
+    row = row.concat([on || ""]);
+  }
+  dsh.appendRow(row);
+}
+// Update 139 (MANU: "put the preferred delivery date and time of the customer. This is selected by the client on the shipper portal, or it can be manually
+// encoded on the booking tab"): the office types it on Booking. The warehouse the client chose stays; the client sees the new date on 2C Shipper.
+// p: { id, day: "2026-12-30", time: "14:00" or "" } or { id, clear: true }
+var DLV_OFFICE_BY = "Office: ";
+function dlvEditOn_() { return BOOKING_DELIVERY && SHIPPER_DELIVERY_TIME && whOn_(); }
+function boardShipDelivery(token, p) {
+  editNeed_(token, "boardShipDelivery");
+  var ctx = needOfficeCtx_(token);
+  screenNeed_(token, "ship");
+  if (!SHIPMENTS_ON) throw new Error("The Booking screen is turned off (SHIPMENTS_ON in Code.gs).");
+  if (!dlvEditOn_()) throw new Error("The preferred delivery date is not typed on Booking (BOOKING_DELIVERY in Code.gs).");
+  if (ctx.perms.indexOf("dispatch") < 0 && ctx.perms.indexOf("book") < 0 && !(shipBudgetOn_() && ctx.perms.indexOf("budget") > -1)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
+  p = p || {};
+  var id = clean_(p.id), clear = p.clear === true, on = null;
+  if (!id) throw new Error("Choose the container.");
+  if (!clear) { on = dlvWhen_({ day: p.day, time: p.time }); if (!on) throw new Error("Choose the delivery date."); }
+  var res = withLock_(function() {
+    var dmap = shipDispatches_(), x = shipRows_().filter(function(r) { return r.id === id; })[0], st = x ? shipState_(x, dmap) : "OFF";
+    if (!x || st === "OFF") throw new Error((x ? x.containerNo : "The container you chose") + " is no longer on the list. Refresh the board.");
+    if (st === "DONE") throw new Error(x.containerNo + " is already done. Its delivery date is not changed any more.");
+    if (x.kind !== "LOADED") throw new Error(x.containerNo + " is empty, so it has no delivery date.");
+    var dl = dlvMap_()[x.containerNo] || null, was = dl ? dlvOnText_(dl.on) : "";
+    if (clear && !was) return { no: x.containerNo, none: true };
+    var clients = clientRows_(), cl = clientFind_(clients, x.client) || clientMatch_(clients, x.consignee), name = (dl && dl.client) || (cl ? cl.name : up_(x.client));
+    dlvAdd_([new Date(), x.containerNo, name, dl ? dl.id : "", dl ? dl.name : "", dl ? dl.address : "", dl && dl.contact ? textCell_(dl.contact) : "", dl ? dl.notes : "", DLV_OFFICE_BY + ctx.name], on);
+    if (name) try { CacheService.getScriptCache().remove(trackCacheKey_({ kind: "CLIENT", name: name })); } catch (e) {}
+    return { no: x.containerNo, was: was, now: dlvOnText_(on) };
+  });
+  if (res.none) return { ok: true, message: res.no + " has no preferred delivery date to take off." };
+  logBoard_(ctx.name, clear ? "DELIVERY DATE TAKEN OFF" : "DELIVERY DATE SET", res.no + (clear ? " · was " + res.was : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "")));
+  return { ok: true, on: res.now, message: clear ? "The preferred delivery date of " + res.no + " was taken off." : "Preferred delivery of " + res.no + ": " + res.now + "." };
+}
+// What Booking shows of it → { on: "Dec 30, 2:00 PM", day, time, by: the name of the office user, "" = chosen by the client }
+function dlvBook_(dl) {
+  if (!dl || !dl.on) return null;
+  var q = dlvPub_(dl), by = String(dl.by || "");
+  return { on: q.on, day: q.onDay, time: q.onTime, by: by.indexOf(DLV_OFFICE_BY) === 0 ? by.slice(DLV_OFFICE_BY.length) : "" };
 }
 // The client picks the warehouse of one of its containers ("" = none) while its delivery has not left the pick-up.
 // when (update 89): { day: "2026-12-20", time: "14:30" }, the date and time it wants the delivery; the time may be left out.
@@ -2003,13 +2055,9 @@ function shipperSetDelivery(token, containerNo, whId, when) {
   if (!its.length) throw new Error("This container is not on your page.");
   if (!its.some(function(x) { return x.canSet; })) throw new Error("This container has left for its delivery, so its address can no longer be changed here. Call 2C Crystal Trucking.");
   return withLock_(function() {
-    var dsh = ownSheet_(DLV_SHEET, DLV_HEADERS), row = [new Date(), k, up_(s.name), w ? w.id : "", w ? w.name : "", w ? [w.address, w.city].filter(Boolean).join(", ") : "",
+    var row = [new Date(), k, up_(s.name), w ? w.id : "", w ? w.name : "", w ? [w.address, w.city].filter(Boolean).join(", ") : "",
       w ? textCell_([w.contact, w.phone].filter(Boolean).join(" ")) : "", w ? w.notes : "", s.email || s.name];
-    if (SHIPPER_DELIVERY_TIME) {      // a tab of the version before gets its new heading
-      if (dsh.getMaxColumns() < DLV_HEADERS.length || !clean_(dsh.getRange(1, DLV_HEADERS.length).getValue())) { if (dsh.getMaxColumns() < DLV_HEADERS.length) dsh.insertColumnsAfter(dsh.getMaxColumns(), DLV_HEADERS.length - dsh.getMaxColumns()); dsh.getRange(1, DLV_HEADERS.length).setValue(DLV_HEADERS[DLV_HEADERS.length - 1]); }
-      row.push(on || "");
-    }
-    dsh.appendRow(row);
+    dlvAdd_(row, on);
     try { CacheService.getScriptCache().remove(trackCacheKey_(s)); } catch (e) {}
     try { logBoard_(s.name, "DELIVERY ADDRESS", k + (w ? " → " + w.name + ", " + w.address : " → none") + (on ? " · deliver on " + dlvOnText_(on) : "")); } catch (e) {}
     return { ok: true, message: (w ? k + " is delivered to " + w.name : k + ": no warehouse chosen") + (on ? ", on " + dlvOnText_(on) : "") + "." };
@@ -12476,7 +12524,7 @@ var EDIT_CALLS = {
   boardTruckDriverSave: "chassis", boardChassisSave: "chassis", boardChassisRemove: "chassis", boardTruckWorkSet: "chassis", boardDepotSave: "chassis", boardDepotRemove: "chassis",
   boardPlanAssign: "plan dispatch", boardPlanGround: "plan dispatch", boardCreateDispatch: "plan dispatch", boardCancelDispatch: "plan dispatch", boardPlanMove: "plan dispatch", boardPlanShow: "plan dispatch",
   boardConfirmEir: "confirm", boardConfirmUndo: "confirm",
-  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
+  boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipDelivery: "ship", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
   boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardYardMove: "yard", boardYardMoveUndo: "yard", boardYardPlan: "yard", boardCyPick: "yard", boardTcsiSlots: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
@@ -19546,6 +19594,7 @@ function boardShipmentsRo_(token) {
       preadvise: PREADVISE_ON ? gateDay_(s.preadvise) : "", preadviseBy: PREADVISE_ON ? s.preadviseBy : "",      // update 100
       budget: s.budget, fixed: s.budget === "" ? "" : (Number(s.fixed) || 0), budgetBy: s.budgetBy, budgetAt: when_(s.budgetAt) };      // the trip budget the encoder set ("" = not set)
     if (s.kind === "LOADED" && state !== "DONE" && dlvAll[s.containerNo]) base.dto = dlvText_(dlvAll[s.containerNo]);      // update 73: the warehouse the client chose on 2C Shipper
+    if (s.kind === "LOADED" && state === "AVAILABLE" && dlvEditOn_()) base.want = dlvBook_(dlvAll[s.containerNo]);      // update 139
     if (state !== "DONE" && atPort_(s) && !(s.outAt instanceof Date)) { base.portFee = portFee_(s, pfee); if (base.portFee && base.portFee.day !== null) { feeSum.n++; feeSum.total += base.portFee.amount; if (base.portFee.amount > 0) feeSum.paying++; if (base.portFee.est) feeSum.est++; if (base.portFee.tier === "OVER") feeSum.over++; else { if (base.portFee.tier === "BASIC") feeSum.basic++; if (base.portFee.overIn <= STORAGE_WARN_DAYS) feeSum.soon++; } } }      // update 110
     var og = state === "DONE" ? null : outOf_(s.containerNo);      // the Outgoing tab of the Movements sheet: days stored and the booking
     if (og) { base.daysStored = og.days; base.booking = og.booking; base.outRow = og.row; }
@@ -19599,6 +19648,7 @@ function boardShipmentsRo_(token) {
   return { on: true, loaded: SHIP_LOADED, ports: PORTS, tala: TALA_YARD_NAME, max: SHIP_MAX_ROWS, counts: counts, whs: whs, available: avail, assigned: assigned, done: done.slice(0, 40), trucks: trucks,
     budget: { on: shipBudgetOn_(), required: shipBudgetReq_(), can: canB && !pre, prefill: pre, max: SHIP_BUDGET_MAX, column: !pre || SHIP_BUDGET_COLUMN }, canDispatch: canD,
     preadvise: { on: !!PREADVISE_ON, can: !!PREADVISE_ON && (canD || canB || canK), button: !!PREADVISE_BUTTON },      // update 100: who marks a container pre-advised
+    wantOn: dlvEditOn_(),      // update 139: the preferred delivery date and time under the trip
     bookingEdit: SHIP_BOOKING_EDIT, tabsRead: !!TABS_READ, empties: !!BOOKING_EMPTIES || !PREADV_ON, askExt: STORAGE_ASK && (canD || canK),      // update 87: whoever opens this screen (dispatch, or the right "budget") types the booking date & time
     portFee: pfee ? { on: true, n: feeSum.n, paying: feeSum.paying, est: feeSum.est, total: r2_(feeSum.total), basic: feeSum.basic, over: feeSum.over, soon: feeSum.soon, soonDays: feeSum.soonDays, bad: pfee.bad } : null,      // update 110
     due: { on: STORAGE_WARN_ON, days: STORAGE_WARN_DAYS, list: due.sort(function(a, b) { return a.days - b.days || (a.containerNo < b.containerNo ? -1 : 1); }) },
