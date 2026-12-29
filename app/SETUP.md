@@ -376,6 +376,10 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
     - **A waiting time from past trips** counts only when at least three trips went to the place (`TRAVEL_PAST_TRIPS`), and a trip whose two statuses were tapped less than 15 minutes apart is not counted (`TRAVEL_PAST_MIN`).
     - **The timer.** The fill runs only while the check of every 30 minutes is younger than 280 seconds (`TICK_FILL_UNTIL`): some runs take 5 minutes for the other checks, and Google stops a run after 6. What is not filled waits for the next run. A fill no longer makes every open board build its lists again. To fill everything at once, run `fillTravelTimes` from the editor (up to 5 minutes and 400 route questions).
     - **Fleet.** If the ETA of a row cannot be worked out for any reason, the row shows without it; the table is never held up by it.
+249. **2C Rider: the trucks inside the port (update 126).** Asked on December 29: "a view of the trucks inside the port. So they can assist", on the rider portal, not the checker's.
+    - **Inside the port**, a third list on the Rider screen (2C Rider, and 2C Board, menu Rider), with a counter. One card per truck, under its port, the longest wait first: tractor, driver, container, client, picking up or returning, the time at the port, what the driver tapped last, the gate in and who marked it, **Call driver** (the number in MANPOWER) and **Location** (Google Maps, with the age of the last GPS point). Red from 3 hours (`RIDER_LONG_MIN`).
+    - **Who is on it.** A truck whose newest status is At Pickup at a port; At Drop, Unloading or At Empty Return at a port; a truck with Gate in marked while the driver has not tapped At Pickup; and a truck that dropped its container at a port and picks up next at the same port, for up to 6 hours (`RIDER_NEXT_HOURS`). It leaves the list at Container Out, or at Container Dropped with nothing next there. Trucks with no news for 3 days (`RIDER_DAYS`) are not shown.
+    - **Limits.** At Pickup means the driver has arrived: the truck may still be in line outside the gate, and the card then says that the gate in is not marked. A driver who does not tap Container Out stays on the list. Nothing is written by this list. `RIDER_INSIDE = false` takes it away.
 
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
@@ -896,6 +900,7 @@ From this version on, the apps show the version with dots: 102 is **1.0.2**, 101
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
 125. Times on Fleet open as columns again, and the travel times are held against the km (item 248). Nothing has to be run and there is no new permission. The few places the first fill got wrong are corrected at the next check of every 30 minutes.
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
+126. 2C Rider: the list Inside the port (item 249). Nothing has to be run, there is no new tab and no new permission.
 
 ## First-time setup
 ### 1. Create the Apps Script project

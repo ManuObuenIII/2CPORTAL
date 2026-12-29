@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 125;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 126;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 126, date: "Dec 29, 2026",
+    o: ["2C Rider: new list Inside the port. Every truck at a port right now, by port: the driver, the container, whether it is picking up or returning, how long it has been there, its last location, and a button to call the driver.",
+        "A truck is on the list from Gate in, or from the driver's At Pickup, At Drop or At Empty Return at a port, until the driver leaves with the container or drops it. The truck that has waited longest is first, in red after 3 hours."],
+    d: [] },
   { v: 125, date: "Dec 28, 2026",
     o: ["Fleet: a click on Times opens a column for each time of a trip again (OTW pickup to Dropped). A second click folds them into one column. With no trip in progress the columns are empty, and the heading says so.",
         "Masterlist, travel times: the minutes of Google Maps are now held against the km of your sheets (a CY: the km from the port; an address: POD KM). Where they cannot be right, the minutes are worked out from the km. The few places the first fill got wrong are corrected by themselves, one time.",
@@ -6479,6 +6483,9 @@ function boardYard(token, p) {
 var RIDER_DAYS = 3;                        // the trips dispatched in the last N days
 var RIDER_GATEIN_NEEDS_BOTH = true;        // Gate in only after the gate pass and the budget are marked handed over
 var RIDER_UNDO_MINUTES = 60;               // the rider takes back a step within this many minutes; an Admin or dispatch always
+var RIDER_INSIDE = true;                   // update 126: the list Inside the port. false = without it
+var RIDER_NEXT_HOURS = 6;                  // a truck that dropped its container at a port and picks up at the same port next stays on the list this long
+var RIDER_LONG_MIN = 180;                  // a truck longer than this at the port is shown in red
 var RIDER_SHEET = "RIDER HANDOVERS";
 var RIDER_HEADERS = ["UPDATED AT", "DISPATCH ID", "TRIP ID", "PLATE", "DRIVER", "CONTAINER NO.", "CONTAINER NO. 2", "PORT", "CLIENT",
   "GATE PASS AT", "GATE PASS BY", "BUDGET", "BUDGET AT", "BUDGET BY", "GATE IN AT", "GATE IN BY", "NOTE"];
@@ -6537,22 +6544,103 @@ function ridView_(d, h, ship, latest, disb, ctx, now) {
   o.step = o.inAt ? 3 : (o.gpAt ? 1 : 0) + (o.bAt ? 1 : 0);
   return o;
 }
-// The Rider screen: the trips to meet before the port, and those gated in
+/* Update 126 (MANU, December 29: "The checker portal should have a view of the trucks inside the port. So they can assist." · "No, not the checker, the rider."):
+   the trucks at a port right now, one line per tractor, from the newest status of each:
+   · At Pickup, and the pick-up is a port → picking up, until Container Out
+   · At Drop, Unloading or At Empty Return, and that place is a port → returning, until Container Dropped
+   · Container Dropped at a port, and the next trip of the tractor picks up at the same port (not started, or On The Way Pickup) → still
+     inside for its next container, for RIDER_NEXT_HOURS
+   · Gate in marked by the rider, and the driver has not tapped At Pickup yet → inside
+   since = the first of these times on that trip. gateIn = the rider's mark (pick-ups only). */
+function ridInside_(vals, dispatches, hand, sinceMs) {
+  var newest = {}, first = {}, left = {}, out = [], have = {}, now = Date.now(), byTrip = {};
+  var place = function(t) {      // the port the truck stands at, by its status: { port, what } or null
+    var dr = t.dropNo > 1 && t.drop2 ? t.drop2 : t.drop, p = "", what = "";
+    if (t.status === S.AT_PICKUP) { p = portOf_(t.pickup); what = "PICKUP"; }
+    else if (t.status === S.AT_DROP || t.status === S.UNLOAD_START || t.status === S.UNLOAD_END) { p = portOf_(dr); what = "RETURN"; }
+    else if (t.status === S.AT_EMPTY) { p = portOf_(t.emptyReturnTo); what = "RETURN"; }
+    else if (t.status === S.DROPPED) { p = portOf_(finalDrop_(t) || dr); what = "NEXT"; }
+    return p ? { port: p, what: what } : null;
+  };
+  vals.forEach(function(v) {
+    var ts = v[0], pk = normPlate_(v[SC["PLATE"]]);
+    if (!pk || !(ts instanceof Date) || !clean_(v[SC["STATUS"]])) return;
+    var ms = ts.getTime(), t = rowToTrip_(v, 0), at = place(t);
+    if (!newest[pk] || ms >= newest[pk].ms) newest[pk] = { ms: ms, t: t, at: at, lat: v[SC["LATITUDE"]], lon: v[SC["LONGITUDE"]] };
+    if (at && at.what !== "NEXT") { var k = pk + "|" + t.tripId + "|" + at.port; if (!first[k] || ms < first[k]) first[k] = ms; }
+    if (at && at.what === "NEXT" && (!left[pk] || ms >= left[pk].ms)) left[pk] = { ms: ms, port: at.port, trip: t.tripId };
+  });
+  dispatches.forEach(function(d) { if (d.tripId) byTrip[d.tripId] = d; });
+  var open = function(d) { return d.status !== "CANCELLED" && d.status !== "DONE"; };
+  var add = function(pk, o) { if (!have[pk]) { have[pk] = true; out.push(o); } };
+  var row = function(d, t, h, o) {      // what the dispatch says, else what the status says
+    var nos = d ? [d.containerNo, d.containerNo2] : [t.containerNo, t.containerNo2];
+    if (t && t.containerNo) nos = [t.containerNo, t.containerNo2];
+    o.plate = t ? t.plate : d.plate; o.driver = t && t.driver ? t.driver : d ? d.driver : ""; o.containers = nos.filter(Boolean);
+    o.size = (t && t.size) || (d && d.size) || ""; o.line = (t && t.shippingLine) || (d && d.shippingLine) || ""; o.client = d ? d.client : ""; o.trailer = t ? t.trailer : "";
+    o.gateIn = h && h.inAt ? when_(h.inAt) : ""; o.gateBy = h ? h.inBy : ""; o.trip = d ? d.id : "";
+    return o;
+  };
+  for (var pk in newest) {
+    var n = newest[pk], t = n.t, d = byTrip[t.tripId] || null, h = d ? hand[d.id] || null : null;
+    if (t.status === S.OTW_PICKUP && left[pk] && left[pk].port === portOf_(t.pickup) && n.ms - left[pk].ms < RIDER_NEXT_HOURS * 3600000 && now - left[pk].ms < RIDER_NEXT_HOURS * 3600000 && !(d && d.status === "CANCELLED")) {
+      add(pk, row(d, t, h, { port: left[pk].port, what: "NEXT", since: first[pk + "|" + left[pk].trip + "|" + left[pk].port] || left[pk].ms, said: t.status, saidMs: n.ms }));
+      continue;
+    }
+    if (n.ms < sinceMs || !n.at || (d && d.status === "CANCELLED")) continue;
+    if (n.at.what === "NEXT") {
+      if (now - n.ms > RIDER_NEXT_HOURS * 3600000) continue;
+      var nx = dispatches.filter(function(x) { return normPlate_(x.plate) === pk && open(x) && !x.tripId && portOf_(x.pickup) === n.at.port; }).sort(function(a, b) { return (a.order === "" ? 1e9 : a.order) - (b.order === "" ? 1e9 : b.order) || a.createdMs - b.createdMs; })[0];
+      if (!nx) continue;
+      var nh = hand[nx.id] || null, k0 = first[pk + "|" + t.tripId + "|" + n.at.port] || n.ms;
+      var o = row(nx, null, nh, { port: n.at.port, what: "NEXT", since: k0, said: S.DROPPED, saidMs: n.ms });
+      o.driver = t.driver || nx.driver; o.trailer = t.trailer; add(pk, o);
+      continue;
+    }
+    var s0 = first[pk + "|" + t.tripId + "|" + n.at.port] || n.ms;
+    if (n.at.what === "PICKUP" && h && h.inAt && h.inAt.getTime() < s0) s0 = h.inAt.getTime();
+    add(pk, row(d, t, n.at.what === "PICKUP" ? h : null, { port: n.at.port, what: n.at.what, since: s0, said: t.status, saidMs: n.ms }));
+  }
+  dispatches.forEach(function(d) {
+    var h = hand[d.id], pk = normPlate_(d.plate), p = portOf_(d.pickup), n = newest[pk];
+    if (!h || !h.inAt || !p || !pk || !open(d) || h.inAt.getTime() < sinceMs) return;
+    if (n && n.t.tripId && n.t.tripId === d.tripId && n.t.status !== S.OTW_PICKUP && n.t.status !== S.STANDBY) return;      // the driver is past the pick-up
+    if (n && n.t.tripId !== d.tripId && n.ms > h.inAt.getTime() && n.t.status !== S.DROPPED && n.t.status !== S.STANDBY) return;      // the tractor is on another trip since
+    add(pk, row(d, n && n.t.tripId && n.t.tripId === d.tripId ? n.t : null, h, { port: p, what: "PICKUP", since: h.inAt.getTime(), said: "", saidMs: 0 }));
+  });
+  if (!out.length) return out;
+  // where the phone last was, and the number of the driver
+  var loc = {}, people = [];
+  try { tail_(db_(), LIVE_SHEET, LIVE_HEADERS.length, 500).forEach(function(v) {
+    var la = Number(v[6]), lo = Number(v[7]);
+    if (v[6] !== "" && v[7] !== "" && isFinite(la) && isFinite(lo) && (la || lo)) loc[normPlate_(v[0])] = { lat: la, lon: lo, ms: ms_(v[8]) };
+  }); } catch (e) {}
+  try { people = loadManpower_(db_()).people; } catch (e) {}
+  out.forEach(function(o) {
+    var l = loc[normPlate_(o.plate)], ph = "";
+    people.forEach(function(p) { if (!ph && o.driver && sameName_(p.name, o.driver)) ph = trackPhone_(p.contact); });
+    o.port = ridPort_(o.port); o.phone = ph; o.min = Math.max(0, Math.round((now - o.since) / 60000)); o.long = o.min >= RIDER_LONG_MIN; o.sinceAt = when_(new Date(o.since));
+    o.lat = l ? l.lat : null; o.lon = l ? l.lon : null; o.locMs = l ? l.ms : 0;
+  });
+  return out.sort(function(a, b) { return a.port.localeCompare(b.port) || a.since - b.since; });
+}
+// The Rider screen: the trips to meet before the port, those gated in, and the trucks inside the port now
 function boardRider(token) {
   screenNeed_(token, "rider");
   var ctx = officeCtx_(token);
   if (!ridOn_()) throw new Error("2C Rider is turned off (RIDER_APP in Code.gs).");
   if (!ridSeen_(ctx)) throw new Error("Your account (" + ctx.account + ") cannot do this. Ask an Admin.");
-  var now = Date.now(), since = now - RIDER_DAYS * 86400000, hand = ridRows_(), ship = {}, latest = {}, disb = [];
+  var now = Date.now(), since = now - RIDER_DAYS * 86400000, hand = ridRows_(), ship = {}, latest = {}, disb = [], vals = [];
   try { shipRows_(4000).forEach(function(q) { ship[q.containerNo] = q; }); } catch (e) {}
   try { if (DISB_ON) disb = disbRows_(BUDGET_TAIL_ROWS); } catch (e) {}
-  try { statusSince_(since - 86400000).vals.forEach(function(v) {
+  try { vals = statusSince_(since - 86400000).vals; vals.forEach(function(v) {
     var ts = v[0], id = clean_(v[SC["TRIP ID"]]);
     if (id && ts instanceof Date && (!latest[id] || ts.getTime() >= latest[id].ms)) latest[id] = { ms: ts.getTime(), t: rowToTrip_(v, 0) };
   }); } catch (e) {}
   Object.keys(latest).forEach(function(k) { latest[k] = latest[k].t; });
-  var todo = [], done = [];
-  dispatchList_(3000).forEach(function(d) {
+  var todo = [], done = [], all = dispatchList_(3000), inside = null;
+  if (RIDER_INSIDE) inside = ridInside_(vals, all, hand, since);
+  all.forEach(function(d) {
     if (d.status === "CANCELLED" || !portOf_(d.pickup)) return;
     var h = hand[d.id] || null;
     if (!h && (d.createdMs < since || d.status === "DONE")) return;
@@ -6563,8 +6651,8 @@ function boardRider(token) {
   });
   todo.sort(function(a, b) { return (a.step === 2 ? 0 : 1) - (b.step === 2 ? 0 : 1) || (b.stage - a.stage) || String(a.created).localeCompare(String(b.created)); });
   done.reverse();
-  return { ok: true, at: when_(new Date(now)), days: RIDER_DAYS, canMark: ridCanMark_(ctx), needBoth: !!RIDER_GATEIN_NEEDS_BOTH, todo: todo, done: done.slice(0, 200),
-    counts: { todo: todo.length, ready: todo.filter(function(x) { return x.step === 2; }).length, done: done.length } };
+  return { ok: true, at: when_(new Date(now)), days: RIDER_DAYS, canMark: ridCanMark_(ctx), needBoth: !!RIDER_GATEIN_NEEDS_BOTH, todo: todo, done: done.slice(0, 200), inside: inside, longMin: RIDER_LONG_MIN,
+    counts: { inside: inside ? inside.length : 0, todo: todo.length, ready: todo.filter(function(x) { return x.step === 2; }).length, done: done.length } };
 }
 // One step of the rider: what = "gatepass" | "budget" (amount) | "gatein" | "undo"
 function boardRiderMark(token, p) {
