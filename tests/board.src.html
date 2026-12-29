@@ -11675,10 +11675,10 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
 /* Yard map (update 128, YARD_MAP): the bay plan of TCSI drawn as a yard in a game. 7 bays one behind the other, 7 lines (Line 7 left, Line 1 beside the
    loading bay), 4 tiers. A container is dragged to a stack and lands on top; to the loading bay = Date out; from the list to a stack = Date in. */
 var YMAP = { view: "lists", spots: [], moves: [], today: 0, sel: "", arm: "", fix: false, snd: true, drag: null, anims: {}, dust: [], q: [], busy: false, pend: null, stale: false, raf: 0, hover: null, seen: false, gan: null, sprT: 0, geo: null, ext: {} };
-var YM_COL = ["#56657a", "#0b62b0", "#0e7a4c", "#c94f0a", "#f2b632", "#0a7683", "#7a3fb0", "#e9edf1", "#253b86", "#8a4b22"];      // the paint of real containers; red is kept for OWNED
+var YM_COL = ["#66717a", "#24558f", "#4a7462", "#a5532f", "#c39a45", "#2b626b", "#6e2b30", "#bcc1c1", "#20335a", "#6b4a36"];      // the worn paint of real containers; bright red is kept for OWNED
 var YM_CALM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function ymColor(no, mark) {
-  if (/OWNED/i.test(mark || "")) return "#d71920";
+  if (/OWNED/i.test(mark || "")) return "#c4161f";
   var p = String(no).slice(0, 4), h = 0; for (var i = 0; i < 4; i++) h += (p.charCodeAt(i) || 0) * [3, 7, 1, 0][i];
   return YM_COL[h % YM_COL.length];
 }
@@ -11701,8 +11701,8 @@ function ymLand(no, b, l, t) {
 /* ---- the drawing ---- */
 function ymGeo() {
   var cv = $("ymCv"), W = Math.max(280, Math.round(cv.parentNode.clientWidth)), m = YD.data.map, small = W < 620, g = { W: W, small: small, bays: m.bays, lines: m.lines, tiers: m.tiers };
-  g.lane = small ? 54 : Math.min(172, Math.round(W * .16)); g.sx = small ? 7 : 20; g.sy = small ? 9 : 14; g.h = small ? 27 : 25; g.pad = small ? 21 : 42; g.top = small ? 60 : 98;
-  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 36 : 44; g.pitch = m.tiers * g.h + g.sy + g.gap;
+  g.lane = small ? 54 : Math.min(172, Math.round(W * .16)); g.sx = small ? 7 : 20; g.sy = small ? 9 : 14; g.h = small ? 27 : 25; g.pad = small ? 23 : 52; g.top = small ? 74 : 122;
+  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 52 : 74; g.pitch = m.tiers * g.h + g.sy + g.gap;
   g.H = Math.round(g.top + m.bays * g.pitch + 14); g.lx = W - g.lane;
   return g;
 }
@@ -11711,25 +11711,47 @@ function ymY(g, b, t) { return g.top + b * g.pitch - g.gap + 6 - (t - 1) * g.h; 
 function ymRound(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function ymPoly(c, p, fill) { c.beginPath(); for (var i = 0; i < p.length; i += 2) { if (i) c.lineTo(p[i], p[i + 1]); else c.moveTo(p[i], p[i + 1]); } c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } }
 function ymInk(col) { var n = parseInt(col.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150 ? "#1b2430" : "#ffffff"; }
+// Noise for the weathered look: the same every time, no picture to load
+function ymHash(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+function ymNoise(x, y) { var i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); var a = ymHash(i, j), b = ymHash(i + 1, j), c = ymHash(i, j + 1), d = ymHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function ymFbm(x, y, n) { var t = 0, k = .5, z = 0; for (var i = 0; i < n; i++) { t += ymNoise(x, y) * k; z += k; k *= .5; x = x * 2.03 + 17; y = y * 2.03 + 5; } return t / z; }
+function ymPix(w, h, f) { var cv = document.createElement("canvas"); cv.width = w; cv.height = h; var c = cv.getContext("2d"), m = c.createImageData(w, h), i = 0; for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var q = f(x, y); m.data[i++] = q[0]; m.data[i++] = q[1]; m.data[i++] = q[2]; m.data[i++] = q[3]; } c.putImageData(m, 0, 0); return cv; }
+// The body of a container (roof, end, long side with its ribs, rust and dirt), kept as a picture for each color, size and one of five wears
+function ymSkin(g, dpr, col, short, v, dim) {
+  var key = [g.w.toFixed(1), g.h, dpr, col, short, v].join(); YMAP.skins = YMAP.skins || {}; if (YMAP.skins[key]) return YMAP.skins[key];
+  if (Object.keys(YMAP.skins).length > 400) YMAP.skins = {};
+  var w = g.w - 2, h = g.h - 1, sx = g.sx * short, sy = g.sy * short, cv = document.createElement("canvas"), pale = ymInk(col) !== "#ffffff", i, n, x = 0, top = sy + 1, y = top + h; cv.width = Math.ceil((w + sx + 2) * dpr); cv.height = Math.ceil((h + sy + 2) * dpr); var c = cv.getContext("2d"); c.scale(dpr, dpr);
+  var rnd = function(q) { return ymHash(v * 13 + q, col.charCodeAt(2) + col.charCodeAt(4)); };
+  // roof: faded by the sun, dusty, ribs across
+  var rf = c.createLinearGradient(0, top - sy, 0, top); rf.addColorStop(0, ymTint(col, pale ? .28 : .3)); rf.addColorStop(1, ymTint(col, pale ? .12 : .16)); ymPoly(c, [x, top, x + sx, top - sy, x + w + sx, top - sy, x + w, top], rf);
+  c.save(); ymPoly(c, [x, top, x + sx, top - sy, x + w + sx, top - sy, x + w, top]); c.clip(); n = Math.round(w / (g.small ? 5 : 5.5)); for (i = 0; i <= n; i++) { var px = x + w * i / n; c.lineWidth = 1.2; c.strokeStyle = "rgba(0,0,0,.17)"; c.beginPath(); c.moveTo(px, top); c.lineTo(px + sx, top - sy); c.stroke(); c.strokeStyle = "rgba(255,255,255,.17)"; c.beginPath(); c.moveTo(px + 1.6, top); c.lineTo(px + 1.6 + sx, top - sy); c.stroke(); }
+  c.fillStyle = "rgba(196,184,160,.2)"; c.fillRect(0, 0, w + sx, top); for (i = 0; i < 5; i++) { c.fillStyle = i % 2 ? "rgba(112,62,32,.2)" : "rgba(60,50,40,.14)"; c.beginPath(); c.ellipse(x + rnd(i) * (w + sx), top - rnd(i + 9) * sy, 4 + rnd(i + 20) * 13, 1.5 + rnd(i + 30) * 2, 0, 0, 7); c.fill(); } c.restore();
+  // the end, in the shade
+  var en = c.createLinearGradient(x + w, 0, x + w + sx, 0); en.addColorStop(0, ymTint(col, -.42)); en.addColorStop(1, ymTint(col, -.56)); ymPoly(c, [x + w, y, x + w, top, x + w + sx, top - sy, x + w + sx, y - sy], en);
+  c.lineWidth = g.small ? .7 : 1; [.16, .38, .62, .84].forEach(function(k) { c.strokeStyle = "rgba(255,255,255,.13)"; c.beginPath(); c.moveTo(x + w + sx * k, y - sy * k - 2); c.lineTo(x + w + sx * k, top - sy * k + 2); c.stroke(); }); c.strokeStyle = "rgba(0,0,0,.4)"; c.beginPath(); c.moveTo(x + w + sx * .5, y - sy * .5 - 1); c.lineTo(x + w + sx * .5, top - sy * .5 + 1); c.stroke();
+  // the long side: every rib has a lit and a shaded flank
+  var gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, ymTint(col, .07)); gr.addColorStop(.5, col); gr.addColorStop(1, ymTint(col, -.2)); c.fillStyle = gr; c.fillRect(x, top, w, h);
+  n = Math.round(w / (g.small ? 3.6 : 4.6)); var st = (w - 7) / n; for (i = 0; i < n; i++) { var rx = x + 3.5 + st * i; c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(rx, top + 3, st * .3, h - 6); c.fillStyle = "rgba(255,255,255,.1)"; c.fillRect(rx + st * .3, top + 3, st * .32, h - 6); }
+  // dirt from below, streaks from the top rail, rust
+  c.save(); c.beginPath(); c.rect(x, top, w, h); c.clip(); for (i = 0; i < 9; i++) { var qx = x + rnd(i + 40) * w, ql = h * (.25 + rnd(i + 50) * .6), sg = c.createLinearGradient(0, top + 2, 0, top + 2 + ql), rc = rnd(i + 60) > .55 ? "104,56,28" : "40,34,28"; sg.addColorStop(0, "rgba(" + rc + ",.36)"); sg.addColorStop(1, "rgba(" + rc + ",0)"); c.fillStyle = sg; c.fillRect(qx, top + 2, 1 + rnd(i + 70) * 2.4, ql); }
+  for (i = 0; i < 5; i++) { c.fillStyle = "rgba(110,58,28," + (.16 + rnd(i + 80) * .22).toFixed(2) + ")"; c.beginPath(); c.ellipse(x + rnd(i + 90) * w, y - 2 - rnd(i + 100) * 3, 2 + rnd(i + 110) * 7, 1 + rnd(i + 120) * 1.8, 0, 0, 7); c.fill(); }
+  var du = c.createLinearGradient(0, y - h * .4, 0, y); du.addColorStop(0, "rgba(150,138,116,0)"); du.addColorStop(1, "rgba(150,138,116,.28)"); c.fillStyle = du; c.fillRect(x, y - h * .4, w, h * .4); c.restore();
+  // a calm place for the number
+  var ca = c.createLinearGradient(x + w * .04, 0, x + w * .96, 0), cc = ymTint(col, -.02).replace("rgb", "rgba").replace(")", ","); ca.addColorStop(0, cc + "0)"); ca.addColorStop(.14, cc + ".62)"); ca.addColorStop(.86, cc + ".62)"); ca.addColorStop(1, cc + "0)"); c.fillStyle = ca; c.fillRect(x + w * .04, top + h * .16, w * .92, h * .68);
+  // the frame: rails, posts, corner castings, fork pockets
+  c.fillStyle = ymTint(col, -.12); c.fillRect(x, top, w, 2.2); c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(x, top, w, .8); c.fillStyle = ymTint(col, -.42); c.fillRect(x, y - 2.4, w, 2.4); c.fillStyle = ymTint(col, -.24); c.fillRect(x, top, 2.6, h); c.fillRect(x + w - 2.6, top, 2.6, h);
+  c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(x + w * .39, y - 2, w * .045, 1.6); c.fillRect(x + w * .565, y - 2, w * .045, 1.6);
+  [[x, top], [x + w - 4, top], [x, y - 3.2], [x + w - 4, y - 3.2]].forEach(function(q) { c.fillStyle = "#8d8f8c"; c.fillRect(q[0], q[1], 4, 3.2); c.fillStyle = "#1f2224"; c.fillRect(q[0] + 1.2, q[1] + 1, 1.7, 1.3); });
+  c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(x, y - .6, w, .8);
+  return YMAP.skins[key] = cv;
+}
 // One container, seen from its long side: x, y = its left bottom corner
 function ymBox(c, g, x, y, s, o) {
   o = o || {};
-  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sx = g.sx * short, sy = g.sy * short, col = o.dim ? "#c3c6ca" : ymColor(s.no, s.mark), ink = o.dim ? "#7c828a" : ymInk(col), pale = ink !== "#ffffff", top = y - h, i, n;
-  c.globalAlpha = o.alpha == null ? 1 : o.alpha;
-  // the roof, lit by the sun
-  var rf = c.createLinearGradient(x, top - sy, x + w, top); rf.addColorStop(0, ymTint(col, pale ? .55 : .42)); rf.addColorStop(1, ymTint(col, pale ? .3 : .2));
-  ymPoly(c, [x, top, x + sx, top - sy, x + w + sx, top - sy, x + w, top], rf);
-  c.lineWidth = 1; c.strokeStyle = "rgba(0,0,0,.1)"; c.beginPath(); n = g.small ? 5 : 12; for (i = 1; i < n; i++) { var px = x + w * i / n; c.moveTo(px, top); c.lineTo(px + sx, top - sy); } c.stroke();
-  // the end in the shade, with its door bars
-  ymPoly(c, [x + w, y, x + w, top, x + w + sx, top - sy, x + w + sx, y - sy], ymTint(col, pale ? -.3 : -.45));
-  if (!g.small) { c.strokeStyle = "rgba(255,255,255,.16)"; c.beginPath(); [.3, .5, .7].forEach(function(k) { c.moveTo(x + w + sx * k, y - sy * k - 3); c.lineTo(x + w + sx * k, top - sy * k + 3); }); c.stroke(); }
-  // the long side, with its ribs
-  var gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, ymTint(col, .1)); gr.addColorStop(.55, col); gr.addColorStop(1, ymTint(col, -.14)); c.fillStyle = gr; c.fillRect(x, top, w, h);
-  n = Math.max(6, Math.round(w / 6)); c.fillStyle = pale ? "rgba(0,0,0,.055)" : "rgba(0,0,0,.11)"; for (i = 0; i < n; i++) c.fillRect(x + 3 + (w - 6) * i / n, top + 3, (w - 6) / n * .45, h - 6);
-  c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(x, top, w, 1.5); c.fillStyle = ymTint(col, -.34); c.fillRect(x, y - 2.5, w, 2.5); c.fillRect(x, top, 2.5, h); c.fillRect(x + w - 2.5, top, 2.5, h);
-  c.fillStyle = pale ? "#8a929c" : "rgba(255,255,255,.72)"; [[x, top], [x + w - 4, top], [x, y - 3], [x + w - 4, y - 3]].forEach(function(p) { c.fillRect(p[0], p[1], 4, 3); });
+  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sy = g.sy * short, col = o.dim ? "#b4b5b3" : ymColor(s.no, s.mark), ink = o.dim ? "#777a7b" : ymInk(col), pale = ink !== "#ffffff", top = y - h, dpr = Math.min(3, window.devicePixelRatio || 1), sk = ymSkin(g, dpr, col, short, Number(String(s.no).slice(-2)) % 5);
+  c.globalAlpha = o.alpha == null ? 1 : o.alpha; c.drawImage(sk, x, top - sy - 1, sk.width / dpr, sk.height / dpr);
   // the number
-  c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = ink; if (!pale && !o.dim) { c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 2; c.shadowOffsetY = 1; }
+  c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = pale ? ink : "#f6f4ee"; if (!pale && !o.dim) { c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 2; }
   if (w >= 86) { c.font = "800 " + Math.min(14, w / 8).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h / 2 + .5); }
   else { c.font = "700 " + Math.min(9, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(0, 4), x + w / 2, top + h * .28); c.font = "800 " + Math.min(11, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(4), x + w / 2, top + h * .69); }
   c.shadowBlur = 0; c.shadowOffsetY = 0;
@@ -11738,16 +11760,16 @@ function ymBox(c, g, x, y, s, o) {
   if (o.ring) { c.lineWidth = 5; c.strokeStyle = "#fff"; c.strokeRect(x - .5, top - .5, w + 1, h + 1); c.lineWidth = 2.5; c.strokeStyle = o.ring; c.strokeRect(x - 1.5, top - 1.5, w + 3, h + 3); }
   c.globalAlpha = 1;
 }
-function ymWheel(c, x, y, r) { c.fillStyle = "#15181d"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = "#c9d0d8"; c.beginPath(); c.arc(x, y, r * .48, 0, 7); c.fill(); c.fillStyle = "#6b7480"; c.beginPath(); c.arc(x, y, r * .2, 0, 7); c.fill(); }
+function ymWheel(c, x, y, r) { c.fillStyle = "#15181d"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = "#9a9c9a"; c.beginPath(); c.arc(x, y, r * .48, 0, 7); c.fill(); c.fillStyle = "#6b7480"; c.beginPath(); c.arc(x, y, r * .2, 0, 7); c.fill(); }
 function ymTruck(c, g, y, lit) {      // a 2C tractor with an empty chassis in the loading bay, from the side
-  var k = (g.lane - (g.small ? 14 : 54)) / 150;
+  var k = (g.lane - (g.small ? 21 : 86)) / 150;
   c.save(); c.translate(g.lx + (g.small ? 3 : 10), y); c.scale(k, k);
   c.fillStyle = "rgba(0,0,0,.32)"; c.beginPath(); c.ellipse(76, 1, 80, 6, 0, 0, 7); c.fill();
-  c.fillStyle = lit ? "#22c55e" : "#d9a514"; c.fillRect(2, -21, 104, 6); c.fillStyle = lit ? "#15803d" : "#a87c08"; c.fillRect(2, -15, 104, 3); [2, 50, 100].forEach(function(p) { c.fillRect(p, -25, 6, 5); });
+  c.fillStyle = lit ? "#22c55e" : "#5b5348"; c.fillRect(2, -21, 104, 6); c.fillStyle = lit ? "#15803d" : "#36312b"; c.fillRect(2, -15, 104, 3); [2, 50, 100].forEach(function(p) { c.fillRect(p, -25, 6, 5); });
   if (lit) { c.strokeStyle = "#4ade80"; c.lineWidth = 2.5; c.setLineDash([6, 5]); c.strokeRect(3, -58, 102, 32); c.setLineDash([]); }
   c.fillStyle = "#2b3038"; c.fillRect(86, -16, 60, 7);
-  var cab = c.createLinearGradient(0, -58, 0, -12); cab.addColorStop(0, "#f0353c"); cab.addColorStop(1, "#b9101a"); c.fillStyle = cab; c.beginPath(); c.moveTo(111, -12); c.lineTo(111, -56); c.quadraticCurveTo(111, -60, 115, -60); c.lineTo(134, -60); c.quadraticCurveTo(138, -60, 139.500, -56); c.lineTo(147, -34); c.lineTo(148, -12); c.closePath(); c.fill();
-  c.fillStyle = "#ffffff"; c.fillRect(111, -28, 36.500, 5); ymPoly(c, [121, -54, 135, -54, 141.500, -35, 121, -35], "#bfe3f7"); ymPoly(c, [121, -54, 128, -54, 121, -41], "rgba(255,255,255,.65)"); c.fillStyle = "#c9d0d8"; c.fillRect(107, -66, 3, 44); c.fillStyle = "#ffe08a"; c.fillRect(144, -20, 4, 5);
+  var cab = c.createLinearGradient(0, -58, 0, -12); cab.addColorStop(0, "#b9283a"); cab.addColorStop(1, "#7c1424"); c.fillStyle = cab; c.beginPath(); c.moveTo(111, -12); c.lineTo(111, -56); c.quadraticCurveTo(111, -60, 115, -60); c.lineTo(134, -60); c.quadraticCurveTo(138, -60, 139.500, -56); c.lineTo(147, -34); c.lineTo(148, -12); c.closePath(); c.fill();
+  c.fillStyle = "#d9d6cf"; c.fillRect(111, -28, 36.500, 5); ymPoly(c, [121, -54, 135, -54, 141.500, -35, 121, -35], "#6f8a99"); ymPoly(c, [121, -54, 128, -54, 121, -41], "rgba(230,240,246,.5)"); c.fillStyle = "#8f9498"; c.fillRect(107, -66, 3, 44); c.fillStyle = "#ffe08a"; c.fillRect(144, -20, 4, 5);
   [14, 30, 46, 98, 113, 138].forEach(function(p) { ymWheel(c, p, -6, 7); });
   c.restore();
 }
@@ -11756,68 +11778,82 @@ function ymTruck(c, g, y, lit) {      // a 2C tractor with an empty chassis in t
 function ymGantryTo(g, drag) {
   var n = YMAP.gan, lt = YMAP.lastTo, p = drag ? ymPt({ clientX: drag.x, clientY: drag.y - drag.lift }) : null, on = p && p.inside, b = on ? Math.ceil((p.y - g.top - 6) / g.pitch) : lt ? lt.b : 1;
   var t = { y: ymY(g, Math.max(1, Math.min(g.bays, b)), 1), x: on ? Math.max(g.pad + g.w * .4, Math.min(g.W - g.lane * .4, p.x)) : lt && lt.l ? ymX(g, lt.l) + g.w / 2 : g.pad + g.w * g.lines * .5 };
-  t.s = on ? p.y - g.h / 2 - g.sy / 2 - 4 : YMAP.sprT || 0; if (!t.s || t.s < ymTop(g, n ? n.y : t.y) + 26) t.s = ymTop(g, n ? n.y : t.y) + (g.small ? 15 : 24);
+  t.s = on ? p.y - g.h / 2 - g.sy / 2 - 4 : YMAP.sprT || 0; if (!t.s || t.s < ymTop(g, n ? n.y : t.y) + (g.small ? 25 : 48)) t.s = ymTop(g, n ? n.y : t.y) + (g.small ? 25 : 48);
   if (!n || n.W !== g.W || YM_CALM) { YMAP.gan = { y: t.y, x: t.x, s: t.s, W: g.W }; return false; }
   var far = Math.abs(t.y - n.y) + Math.abs(t.x - n.x) + Math.abs(t.s - n.s) > 1; n.y += (t.y - n.y) * .16; n.x += (t.x - n.x) * (on ? .5 : .16); n.s += (t.s - n.s) * (on || YMAP.sprT ? .6 : .14); if (!far) { n.y = t.y; n.x = t.x; n.s = t.s; }
   return far;
 }
-function ymTop(g, y) { return y - g.tiers * g.h - g.sy - (g.small ? 10 : 15); }      // the beam, above a full stack
-function ymLeg(c, g, x, y, top, col, dark) {
-  var w = g.small ? 4 : 8; c.fillStyle = col; c.fillRect(x - w / 2, top, w, y - top - 6); c.fillStyle = dark; c.fillRect(x + w / 2 - w * .3, top, w * .3, y - top - 6);
+function ymTop(g, y) { return y - g.tiers * g.h - g.sy - (g.small ? 21 : 35); }      // the beam, above a full stack
+// The logo of Tala Cargo Solutions, drawn (the photo has it only 45 points wide). YM_LOGO = a data:image/png;base64,... of the real file is shown in its place
+var YM_LOGO = "", ymLogoImg = null; if (YM_LOGO) { ymLogoImg = new Image(); ymLogoImg.onload = function() { ymPaint(); }; ymLogoImg.src = YM_LOGO; }
+function ymLogo(c, x, y, r) {
+  c.save(); c.translate(x, y); c.scale(r / 50, r / 50); c.fillStyle = "#fff"; c.beginPath(); c.arc(0, 0, 50, 0, 7); c.fill();
+  if (ymLogoImg && ymLogoImg.complete && ymLogoImg.width) { c.beginPath(); c.arc(0, 0, 48, 0, 7); c.clip(); c.drawImage(ymLogoImg, -48, -48, 96, 96); c.restore(); return; }
+  var R = "#e8131c"; c.fillStyle = R; c.fillRect(-28, -42, 56, 4); c.fillRect(-38, -33, 76, 4); c.fillRect(-42, -24, 30, 4); c.fillRect(12, -24, 30, 4); [-42, -31, 27, 38].forEach(function(p) { c.fillRect(p, -24, 4.5, 33); });
+  c.strokeStyle = R; c.lineWidth = 2.5; c.beginPath(); [[-36, -11], [11, 36]].forEach(function(p) { for (var i = 0; i < 2; i++) { c.moveTo(p[0] + i * 12, -23); c.lineTo(p[0] + 6 + i * 12, -31); c.lineTo(p[0] + 12 + i * 12, -23); } }); [-39, 30].forEach(function(p) { c.moveTo(p, -18); c.lineTo(p + 9, -10); c.lineTo(p, -2); c.lineTo(p + 9, 6); }); c.stroke();
+  ymRound(c, -12, -31, 24, 11, 4); c.fill(); c.lineWidth = 3.5; ymRound(c, -11, -14, 22, 6, 2); c.stroke(); c.fillRect(-7, -7, 14, 9);
+  c.font = "900 29px 'Arial Black',Impact,'Plus Jakarta Sans',system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillText("TALA", 0, 35, 74); c.restore();
 }
+// The gantry as on the photo of the yard: a red beam with the name, legs in the shape of an A, the trolley with its green hoist on top, a red spreader with yellow hooks
 function ymGantry(c, g, front) {      // front = false: the half behind the stacks
-  var n = YMAP.gan, y = n.y + 5, top = ymTop(g, n.y), xl = g.pad - (g.small ? 2 : 7), xr = g.W - (g.small ? 11 : 32), dx = g.sx * .9, dy = g.sy * .9, bh = g.small ? 5 : 11, wr = g.small ? 4 : 8;
+  var n = YMAP.gan, y = n.y + 6, top = ymTop(g, n.y), u = g.small ? .5 : 1, dx = g.sx, dy = g.sy, bh = g.small ? 15 : 31, low = top + bh, xl = g.pad - 6 * u, xr = g.W - (g.small ? 18 : 54), wr = 8 * u;
+  var leg = function(x0, y0, x1, y1, w0, w1, col, dark) { ymPoly(c, [x0 - w0 / 2, y0, x0 + w0 / 2, y0, x1 + w1 / 2, y1, x1 - w1 / 2, y1], col); ymPoly(c, [x0 + w0 * .2, y0, x0 + w0 / 2, y0, x1 + w1 / 2, y1, x1 + w1 * .2, y1], dark); };
   if (!front) {
-    c.fillStyle = "rgba(48,38,22,.2)"; c.fillRect(xl, n.y - g.sy - 6, xr - xl, g.small ? 3 : 5);
-    ymLeg(c, g, xl + dx, y - dy, top - dy, "#d99a0a", "#a87608"); ymLeg(c, g, xr + dx, y - dy, top - dy, "#d99a0a", "#a87608"); [xl + dx, xr + dx].forEach(function(x) { ymWheel(c, x, y - dy - wr * .6, wr); });
-    c.fillStyle = "#d99a0a"; c.fillRect(xl + dx - 6, top - dy, xr - xl + 12, bh * .8); return;
+    c.fillStyle = "rgba(48,38,22,.2)"; c.fillRect(xl, n.y - g.sy - 6, xr - xl, 5 * u);
+    [xl, xr].forEach(function(x) { c.strokeStyle = "#7f1022"; c.lineWidth = 6 * u; c.beginPath(); c.moveTo(x - 9 * u, y - 10 * u); c.lineTo(x + dx + 13 * u, y - 10 * u - dy); c.stroke(); leg(x + dx * .6, low - 4, x + dx + 13 * u, y - dy - wr, 12 * u, 9 * u, "#7f1022", "#5a0a17"); ymWheel(c, x + dx + 13 * u, y - dy - wr * .6, wr); }); return;
   }
-  [xl, xr].forEach(function(x) { ymLeg(c, g, x, y, top, "#ffc928", "#d99a0a"); c.strokeStyle = "#e0a40f"; c.lineWidth = g.small ? 3 : 6; c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + dx, y - 9 - dy); c.moveTo(x, top + bh / 2); c.lineTo(x + dx, top + bh / 2 - dy); c.stroke(); ymWheel(c, x, y - wr * .6, wr); });
+  [xl, xr].forEach(function(x) { leg(x + 3 * u, low - 4, x - 9 * u, y - wr, 14 * u, 10 * u, "#b01a30", "#7f1022"); ymWheel(c, x - 9 * u, y - wr * .6, wr); });
   // cables and spreader
-  var sw = g.w * .36, tx = n.x + g.sx * .4, drag = YMAP.drag && YMAP.drag.on; c.strokeStyle = "#3b424c"; c.lineWidth = g.small ? 1 : 1.8; c.beginPath(); [-1, 1].forEach(function(k) { c.moveTo(tx + k * sw * .45, top + bh); c.lineTo(tx + k * sw * .8, n.s); }); c.stroke();
-  if (!drag || !ymPt({ clientX: YMAP.drag.x, clientY: YMAP.drag.y }).inside) { c.fillStyle = "#c8102e"; c.fillRect(tx - sw - 3, n.s - 2, sw * 2 + 6, g.small ? 3 : 5); c.fillStyle = "#23272e"; c.fillRect(tx - sw - 3, n.s + (g.small ? 1 : 3), 4, 4); c.fillRect(tx + sw - 1, n.s + (g.small ? 1 : 3), 4, 4); }
-  // the beam, its stripes, the trolley and the cabin
-  var gr = c.createLinearGradient(0, top, 0, top + bh); gr.addColorStop(0, "#ffd95a"); gr.addColorStop(1, "#eda70c"); c.fillStyle = gr; c.fillRect(xl - 8, top, xr - xl + 16, bh); ymPoly(c, [xl - 8, top, xl - 8 + dx, top - dy, xr + 8 + dx, top - dy, xr + 8, top], "rgba(255,226,130,.28)");
-  c.fillStyle = "#23272e"; for (var i = 0; i < 3; i++) { ymPoly(c, [xl - 6 + i * 12, top + bh, xl + i * 12, top, xl + 6 + i * 12, top, xl + i * 12, top + bh], "#23272e"); ymPoly(c, [xr - 28 + i * 12, top + bh, xr - 22 + i * 12, top, xr - 16 + i * 12, top, xr - 22 + i * 12, top + bh], "#23272e"); }
-  var k = g.small ? .5 : 1; c.fillStyle = "#c8102e"; ymRound(c, tx - 26 * k, top - 9 * k, 52 * k, 15 * k, 3); c.fill(); c.fillStyle = "#fff"; if (!g.small) { c.textAlign = "center"; c.textBaseline = "middle"; c.font = "800 11px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("2C", tx, top - 1); }
-  c.fillStyle = "#23272e"; ymRound(c, tx + 28 * k, top + 2 * k, 20 * k, 20 * k, 3); c.fill(); c.fillStyle = "#bfe3f7"; c.fillRect(tx + 31 * k, top + 5 * k, 14 * k, 10 * k);
+  var sw = g.w * .36, tx = Math.max(xl + 40 * u, Math.min(xr - 30 * u, n.x + g.sx * .4)), drag = YMAP.drag && YMAP.drag.on; c.strokeStyle = "#2b3038"; c.lineWidth = g.small ? .8 : 1.2; c.beginPath(); [-1, 1].forEach(function(q) { [0, 5].forEach(function(o) { c.moveTo(tx + q * (sw * .4 + o * u), low); c.lineTo(tx + q * (sw * .62 + o * u), n.s - 8 * u); }); }); c.stroke();
+  if (!drag || !ymPt({ clientX: YMAP.drag.x, clientY: YMAP.drag.y }).inside) ymSpread(c, tx, n.s, sw, u);
+  // the beam
+  ymPoly(c, [xl - 14 * u, top, xl - 14 * u + dx, top - dy, xr + 12 * u + dx, top - dy, xr + 12 * u, top], "#c8485a"); ymPoly(c, [xr + 12 * u, top, xr + 12 * u + dx, top - dy, xr + 12 * u + dx, low - dy, xr + 12 * u, low], "#6a0c1a");
+  var gr = c.createLinearGradient(0, top, 0, low); gr.addColorStop(0, "#c02038"); gr.addColorStop(1, "#8f1126"); c.fillStyle = gr; c.fillRect(xl - 14 * u, top, xr - xl + 26 * u, bh); c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(xl - 14 * u, top, xr - xl + 26 * u, 1.5); c.fillStyle = "#600a17"; c.fillRect(xl - 14 * u, low - 3 * u, xr - xl + 26 * u, 3 * u);
+  // weld seams, stiffeners and weather on the beam
+  for (var i = 1, sn = g.small ? 5 : 9; i < sn; i++) { var sq = xl + (xr - xl) * i / sn; c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(sq, top + 1, 1, bh - 3 * u); c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(sq + 1, top + 1, 1, bh - 3 * u); }
+  for (i = 0; i < 46; i++) { var wx = xl + ymHash(i, 1) * (xr - xl), wl = bh * (.2 + ymHash(i, 2) * .6), wg = c.createLinearGradient(0, top, 0, top + wl); wg.addColorStop(0, "rgba(38,14,12,.26)"); wg.addColorStop(1, "rgba(38,14,12,0)"); c.fillStyle = wg; c.fillRect(wx, top + 1, 1 + ymHash(i, 3) * 2.5, wl); }
+  // the logo and the names
+  var word = function(t, x, size, sp) { c.font = "900 " + size + "px 'Plus Jakarta Sans',system-ui,sans-serif"; t.split("").forEach(function(h) { c.fillText(h, x, top + bh / 2 + size * .35 - 1 * u); x += c.measureText(h).width + sp; }); return x; };
+  ymLogo(c, xl + 22 * u, top + bh / 2 - 1 * u, 21 * u); c.fillStyle = "#f1ece4"; c.textAlign = "left"; c.textBaseline = "alphabetic"; var at = word("TALA", xl + 54 * u, g.small ? 15 : 31, g.small ? 3 : 7);
+  if (at + 330 < xr) word("CARGO SOLUTIONS", at + 12, 20, 3); if (at + 480 < xr) { c.font = "800 15px 'Plus Jakarta Sans',system-ui,sans-serif"; c.textAlign = "right"; c.fillText("2C CRYSTAL", xr - 6, top + bh / 2 + 5); }
+  c.textAlign = "center"; c.textBaseline = "middle";
+  // the trolley on top: rails, green hoist, red roof
+  var ty = top - dy * .4; c.fillStyle = "#5a0a17"; c.fillRect(tx - 26 * u, ty - 5 * u, 52 * u, 6 * u); c.fillRect(tx - 23 * u, ty - 21 * u, 4 * u, 18 * u); c.fillRect(tx + 19 * u, ty - 21 * u, 4 * u, 18 * u);
+  c.fillStyle = "#2d6b58"; ymRound(c, tx - 16 * u, ty - 16 * u, 32 * u, 10 * u, 3 * u); c.fill(); c.fillStyle = "#1d4a3c"; c.fillRect(tx - 9 * u, ty - 16 * u, 3 * u, 10 * u); c.fillRect(tx + 6 * u, ty - 16 * u, 3 * u, 10 * u);
+  ymPoly(c, [tx - 32 * u, ty - 20 * u, tx - 22 * u, ty - 27 * u, tx + 36 * u, ty - 27 * u, tx + 30 * u, ty - 20 * u], "#b01a30"); c.fillStyle = "#6a0c1a"; c.fillRect(tx - 32 * u, ty - 20 * u, 62 * u, 2 * u);
 }
-function ymCrane(c, x, y, k, red) {      // a ship-to-shore crane on the quay, far away
-  c.save(); c.translate(x, y); c.scale(k, k); c.strokeStyle = red; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(3, -44); c.moveTo(24, 0); c.lineTo(21, -44); c.moveTo(1, -16); c.lineTo(23, -16); c.moveTo(-38, -44); c.lineTo(40, -44); c.moveTo(12, -44); c.lineTo(12, -64); c.stroke();
-  c.lineWidth = 1.2; c.beginPath(); c.moveTo(12, -64); c.lineTo(-36, -45); c.moveTo(12, -64); c.lineTo(38, -45); c.moveTo(1, -16); c.lineTo(21, -44); c.stroke(); c.fillStyle = "#fff"; c.fillRect(24, -50, 13, 7); c.restore();
+function ymSpread(c, x, y, sw, u) {      // the red spreader and its two yellow hook blocks
+  c.fillStyle = "#a5162a"; c.fillRect(x - sw - 3, y - 4 * u, sw * 2 + 6, 6 * u); c.fillStyle = "#600a17"; c.fillRect(x - sw - 3, y + 1 * u, sw * 2 + 6, 2 * u); [-1, 1].forEach(function(q) { c.fillStyle = "#d9a62e"; ymRound(c, x + q * sw * .62 - 5 * u, y - 13 * u, 10 * u, 9 * u, 2 * u); c.fill(); c.fillStyle = "#23272e"; c.fillRect(x + q * sw * .62 - 1.5 * u, y - 11 * u, 3 * u, 5 * u); });
 }
 // What never moves is drawn once for a size of the screen: sky, sea, ship, quay, concrete and the painted lines
 function ymBack(g, dpr) {
   var key = [g.W, g.H, dpr, g.bays, g.lines].join(); if (YMAP.back && YMAP.back.key === key) return YMAP.back.cv;
-  var cv = document.createElement("canvas"); cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); var c = cv.getContext("2d"), i, j, b, l, sea = g.top * .6, quay = g.top - 14, u = g.small ? .55 : 1; c.scale(dpr, dpr);
-  var sky = c.createLinearGradient(0, 0, 0, sea); sky.addColorStop(0, "#3f9be0"); sky.addColorStop(.6, "#9dd2f2"); sky.addColorStop(1, "#ffe9c4"); c.fillStyle = sky; c.fillRect(0, 0, g.W, sea);
-  var sunX = g.W * .8, sun = c.createRadialGradient(sunX, sea * .42, 2, sunX, sea * .42, 110 * u); sun.addColorStop(0, "rgba(255,252,235,1)"); sun.addColorStop(.12, "rgba(255,244,205,.95)"); sun.addColorStop(.2, "rgba(255,232,170,.45)"); sun.addColorStop(1, "rgba(255,232,170,0)"); c.fillStyle = sun; c.fillRect(0, 0, g.W, sea);
-  c.fillStyle = "rgba(255,255,255,.85)"; [[.1, .3, 1], [.36, .2, .75], [.6, .36, .9], [.94, .22, .7]].forEach(function(p) { var x = g.W * p[0], y = sea * p[1], k = p[2] * u; c.beginPath(); c.ellipse(x, y, 34 * k, 6 * k, 0, 0, 7); c.ellipse(x - 10 * k, y - 5 * k, 14 * k, 8 * k, 0, 0, 7); c.ellipse(x + 9 * k, y - 4 * k, 12 * k, 6 * k, 0, 0, 7); c.fill(); });
-  c.fillStyle = "#8fb3c9"; c.beginPath(); c.moveTo(0, sea); for (i = 0; i <= g.W; i += 24) c.lineTo(i, sea - (7 + 6 * Math.sin(i / 97) + 4 * Math.sin(i / 41)) * u); c.lineTo(g.W, sea); c.closePath(); c.fill();
-  var wa = c.createLinearGradient(0, sea, 0, quay); wa.addColorStop(0, "#58b4d1"); wa.addColorStop(1, "#1f7fa8"); c.fillStyle = wa; c.fillRect(0, sea, g.W, quay - sea);
-  c.fillStyle = "rgba(255,255,255,.35)"; for (i = 0; i < g.W; i += 38) c.fillRect(i + (i * 7 % 23), sea + 4 + (i * 13 % Math.max(3, quay - sea - 8)), 14 * u, 1);
-  // a ship with its containers
-  var sh = function(x, k) { c.save(); c.translate(x, quay - 6 * u); c.scale(k, k); var co = ["#0b62b0", "#c94f0a", "#0e7a4c", "#f2b632", "#c8102e", "#e9edf1"]; for (i = 0; i < 15; i++) for (j = 0; j < 2 + (i * 5 % 3); j++) { c.fillStyle = co[(i * 3 + j * 2) % 6]; c.fillRect(14 + i * 10, -19 - j * 6, 9, 5); } c.fillStyle = "#fff"; c.fillRect(168, -42, 16, 30); c.fillStyle = "#33414f"; c.fillRect(170, -38, 12, 3); c.fillStyle = "#c8102e"; c.fillRect(173, -50, 7, 8); ymPoly(c, [0, -14, 196, -14, 204, -18, 194, 0, 10, 0], "#23303f"); ymPoly(c, [6, -4, 196, -4, 194, 0, 10, 0], "#a3202a"); c.restore(); };
-  sh(g.W * .16, u); if (!g.small) sh(g.W * .56, .8);
-  for (i = 0; i < Math.ceil(g.W / (230 * u)); i++) ymCrane(c, (70 + i * 230) * u, quay, u, i % 2 ? "#c8102e" : "#1d4f91");
-  // quay edge, fence and a strip of green
-  c.fillStyle = "#6f9d4f"; c.fillRect(0, quay, g.W, 6); c.fillStyle = "#578040"; for (i = 0; i < g.W; i += 17) { c.beginPath(); c.arc(i, quay + 2, 4 + i % 3, Math.PI, 0); c.fill(); }
-  var gr = c.createLinearGradient(0, g.top - 8, 0, g.H); gr.addColorStop(0, "#d9d3c6"); gr.addColorStop(1, "#c6bfb1"); c.fillStyle = gr; c.fillRect(0, g.top - 8, g.W, g.H);
-  // concrete slabs
-  c.strokeStyle = "rgba(96,84,64,.13)"; c.lineWidth = 1; c.beginPath(); for (i = g.top + 20; i < g.H; i += 46) { c.moveTo(0, i); c.lineTo(g.lx, i); } for (i = -g.H; i < g.lx; i += 92) { c.moveTo(i, g.H); c.lineTo(i + (g.H - g.top) * g.sx / g.sy * .5, g.top - 8); } c.stroke();
+  var cv = document.createElement("canvas"); cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); var c = cv.getContext("2d"), i, j, b, l, sea = g.top - 14, quay = g.top - 14, u = g.small ? .55 : 1; c.scale(dpr, dpr);
+  // the sky of a clear day, clouds from noise
+  var sky = c.createLinearGradient(0, 0, 0, sea); sky.addColorStop(0, "#2f69b3"); sky.addColorStop(.6, "#6d9fd3"); sky.addColorStop(1, "#c3d6e2"); c.fillStyle = sky; c.fillRect(0, 0, g.W, sea);
+  c.drawImage(ymPix(Math.round(g.W * .8), Math.round(sea), function(x, y) { var X = x / .8 / u, Y = y / u, v = ymFbm(X / 120 + 3, Y / 34 + 1, 5) * .75 + ymFbm(X / 330, Y / 60 + 9, 2) * .25, t = Math.max(0, Math.min(1, (v - .47) / .2)); t = t * t * (3 - 2 * t); var l = 214 + 41 * Math.min(1, ymFbm(X / 60 + 7, Y / 20 + 4, 3) * 1.35); return [l, l, Math.min(255, l + 5), 235 * t]; }), 0, 0, g.W, sea);
+  // far hills in the haze and a line of trees
+  c.fillStyle = "#93a9b3"; c.beginPath(); c.moveTo(0, sea); for (i = 0; i <= g.W + 6; i += 6) c.lineTo(i, sea - (10 + 26 * ymFbm(i / 190 + 2, 3, 4)) * u); c.lineTo(g.W, sea); c.closePath(); c.fill();
+  for (j = 0; j < 4; j++) for (i = -4; i < g.W + 6; i += 2.6 * u) { var th = (7 + 17 * ymFbm(i / 46 / u + j * 9, j, 3)) * u, tz = ymHash(i, j), ly = sea + 3 - th * (1 - j * .24) + tz * 3 * u; c.fillStyle = ["#5f7a56", "#4b6a45", "#3c5a39", "#2f4a2e"][j]; if (tz > .7) c.fillStyle = ["#718c62", "#5c7b50", "#4a6b43", "#395636"][j]; c.beginPath(); c.arc(i, ly, (1.8 + tz * 2.4) * u, 0, 7); c.fill(); if (j === 3) c.fillRect(i - 2, ly, 5, sea + 6 - ly); }
+  // crushed stone: fine grain, pale and dark patches, and the tracks of the trucks
+  var peb = ymPix(256, 256, function(x, y) { var a = ymHash(x, y), b2 = ymNoise(x / 2.3, y / 1.7), v = 205 + (a - .5) * 30 + (b2 - .5) * 30; if (a > .97) v += 26; if (a < .022) v -= 46; return [v, v - 5, v - 15, 255]; }), pat = c.createPattern(peb, "repeat"); c.save(); c.scale(.8, .8); c.fillStyle = pat; c.fillRect(0, (g.top - 8) / .8, g.W / .8, g.H / .8); c.restore();
+  c.drawImage(ymPix(Math.round(g.W / 5), Math.round((g.H - g.top + 8) / 5), function(x, y) { var v = ymFbm(x / 22, y / 7 + 2, 4), d = v < .5; return d ? [96, 86, 70, (0.5 - v) * 170] : [246, 243, 236, (v - .5) * 240]; }), 0, g.top - 8, g.W, g.H - g.top + 8);
+  c.lineCap = "round"; for (b = 1; b <= g.bays; b++) for (j = 0; j < 2; j++) { var ry = ymY(g, b, 1) + (g.small ? 17 : 27) + j * (g.small ? 5 : 11); c.strokeStyle = "rgba(92,78,58,.13)"; c.lineWidth = g.small ? 2.5 : 5; c.beginPath(); c.moveTo(0, ry); for (i = 0; i <= g.lx; i += 40) c.lineTo(i, ry + (ymNoise(i / 160, b * 3) - .5) * 7 * u); c.stroke(); } c.lineCap = "butt";
+  var hz = c.createLinearGradient(0, g.top - 8, 0, g.top + 60); hz.addColorStop(0, "rgba(62,66,50,.3)"); hz.addColorStop(.25, "rgba(62,66,50,.06)"); hz.addColorStop(1, "rgba(62,66,50,0)"); c.fillStyle = hz; c.fillRect(0, g.top - 8, g.W, 70);
   // each bay: its painted block, the spots, the names
   for (b = 1; b <= g.bays; b++) {
     var y0 = ymY(g, b, 1), xl = g.pad - 4, xr = g.pad + g.w * g.lines + 3;
-    ymPoly(c, [xl - 1, y0 + 4, xl + g.sx - 2, y0 - g.sy - 4, xr + g.sx, y0 - g.sy - 4, xr - 1, y0 + 4], "#b3ab9b"); c.strokeStyle = "#f5f1e6"; c.lineWidth = g.small ? 1.5 : 2.5; c.stroke();
-    for (l = g.lines; l >= 1; l--) { var x = ymX(g, l); ymPoly(c, [x + 1, y0, x + g.sx, y0 - g.sy, x + g.w - 3 + g.sx, y0 - g.sy, x + g.w - 3, y0]); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1; c.stroke();
-      c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#4b4438"; c.font = "700 " + (g.small ? 9.5 : 11) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + (g.small ? 11 : 13)); }
-    var ph = g.small ? 42 : 58, pw = g.small ? 14 : 22; c.save(); c.translate(g.small ? 9 : 18, y0 - g.h * 1.35); c.rotate(-Math.PI / 2); ymRound(c, -ph / 2, -pw / 2, ph, pw, 5); c.fillStyle = "#23272e"; c.fill(); c.textAlign = "center"; c.fillStyle = "#ffd23f"; c.font = "800 " + (g.small ? 10.5 : 14) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("BAY " + b, 0, 1); c.restore();
+    ymPoly(c, [xl - 1, y0 + 4, xl + g.sx - 2, y0 - g.sy - 4, xr + g.sx, y0 - g.sy - 4, xr - 1, y0 + 4], "rgba(120,112,98,.42)"); c.strokeStyle = "rgba(247,245,238,.72)"; c.lineWidth = g.small ? 1.2 : 2; c.stroke();
+    for (l = g.lines; l >= 1; l--) { var x = ymX(g, l); ymPoly(c, [x + 1, y0, x + g.sx, y0 - g.sy, x + g.w - 3 + g.sx, y0 - g.sy, x + g.w - 3, y0]); c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = 1; c.stroke();
+      c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#2e2a22"; c.font = "800 " + (g.small ? 9.5 : 11) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.strokeStyle = "rgba(236,233,225,.8)"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + (g.small ? 11 : 13)); c.fillText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + (g.small ? 11 : 13)); }
+    var ph = g.small ? 42 : 58, pw = g.small ? 14 : 22; c.save(); c.translate(g.small ? 9 : 18, y0 - g.h * 1.35); c.rotate(-Math.PI / 2); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 5 * dpr; c.shadowOffsetY = 2 * dpr; ymRound(c, -ph / 2, -pw / 2, ph, pw, 3); c.fillStyle = "#2a2d30"; c.fill(); c.shadowColor = "transparent"; c.strokeStyle = "rgba(255,255,255,.22)"; c.lineWidth = 1; c.stroke(); c.textAlign = "center"; c.fillStyle = "#f3cf55"; c.font = "800 " + (g.small ? 10.5 : 14) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("BAY " + b, 0, 1); c.restore();
   }
   // the loading bay: asphalt, kerb, tyre marks
-  var as = c.createLinearGradient(g.lx, 0, g.W, 0); as.addColorStop(0, "#4d535c"); as.addColorStop(1, "#3e434b"); c.fillStyle = as; c.fillRect(g.lx, g.top - 8, g.lane, g.H);
-  c.fillStyle = "rgba(0,0,0,.13)"; [.24, .34, .66, .76].forEach(function(k) { c.fillRect(g.lx + g.lane * k, g.top - 8, g.lane * .05, g.H); });
-  for (i = g.top - 8, j = 0; i < g.H; i += 14, j++) { c.fillStyle = j % 2 ? "#23272e" : "#ffc928"; c.fillRect(g.lx - 1, i, g.small ? 3 : 5, 14); }
-  c.fillStyle = "rgba(255,255,255,.75)"; for (i = g.top + 4; i < g.H; i += 34) c.fillRect(g.W - (g.small ? 4 : 8), i, 2.5, 20);
+  c.save(); c.beginPath(); c.rect(g.lx, g.top - 8, g.lane, g.H); c.clip(); c.scale(.6, .6); c.fillStyle = pat; c.fillRect(g.lx / .6, (g.top - 8) / .6, g.lane / .6, g.H / .6); c.restore();
+  c.fillStyle = "rgba(50,52,55,.79)"; c.fillRect(g.lx, g.top - 8, g.lane, g.H); c.drawImage(ymPix(40, Math.round(g.H / 6), function(x, y) { var v = ymFbm(x / 9, y / 26 + 40, 4); return v < .5 ? [18, 18, 20, (.5 - v) * 210] : [176, 170, 158, (v - .5) * 130]; }), g.lx, g.top - 8, g.lane, g.H);
+  [.2, .33, .62, .75].forEach(function(k) { var q = g.lane * .09, tr = c.createLinearGradient(g.lx + g.lane * k, 0, g.lx + g.lane * k + q, 0); tr.addColorStop(0, "rgba(14,14,16,0)"); tr.addColorStop(.5, "rgba(14,14,16,.3)"); tr.addColorStop(1, "rgba(14,14,16,0)"); c.fillStyle = tr; c.fillRect(g.lx + g.lane * k, g.top - 8, q, g.H); });
+  for (i = g.top - 8, j = 0; i < g.H; i += 14, j++) { c.fillStyle = j % 2 ? "#2b2c2c" : "#c9a13c"; c.fillRect(g.lx - 1, i, g.small ? 3 : 5, 14); } c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(g.lx + (g.small ? 2 : 4), g.top - 8, g.small ? 1.5 : 3, g.H);
+  for (i = g.top + 4, j = 0; i < g.H; i += 34, j++) { c.fillStyle = "rgba(232,228,216," + (.35 + ymHash(j, 3) * .3).toFixed(2) + ")"; c.fillRect(g.W - (g.small ? 4 : 8), i, 2.5, 20); }
   YMAP.back = { key: key, cv: cv }; return cv;
 }
 function ymEase(p) { return 1 - Math.pow(1 - p, 3); }
@@ -11841,7 +11877,7 @@ function ymDraw() {
   var pulse = YM_CALM ? .7 : .5 + .5 * Math.sin(now / 190), tar = drag && YMAP.hover && YMAP.hover !== "OUT" ? YMAP.hover : null, late = [];
   for (var b = 1; b <= g.bays; b++) {
     var y0 = ymY(g, b, 1); if (b === gb) ymGantry(c, g, false);
-    for (var k = g.lines; k >= 1; k--) { var hi = ymStack(b, k).filter(function(v) { return !(drag && drag.no === v.no); }).length, kx = ymX(g, k), far = hi * (g.small ? 4 : 11); if (hi) { ymPoly(c, [kx + 2, y0 + 3, kx + g.sx, y0 - g.sy, kx + g.w + g.sx + far, y0 - g.sy + hi, kx + g.w + far, y0 + 3 + hi], "rgba(48,38,22,.3)"); } }      // the shadows on the ground
+    for (var k = g.lines; k >= 1; k--) { var hi = ymStack(b, k).filter(function(v) { return !(drag && drag.no === v.no); }).length, kx = ymX(g, k), far = hi * (g.small ? 4 : 11); if (hi) for (var sf = 0; sf < 5; sf++) { var se = far * (1 + (sf - 2) * .13), sd = (sf - 2) * (g.small ? .7 : 1.4); ymPoly(c, [kx, y0 + 3 + sd, kx + g.sx, y0 - g.sy, kx + g.w + g.sx + se, y0 - g.sy + hi - sd * .5, kx + g.w + se, y0 + 3 + hi + sd], "rgba(30,26,20,.12)"); } }      // the shadows on the ground
     for (var l = g.lines; l >= 1; l--) {
       var x = ymX(g, l), st = ymStack(b, l), land = no ? ymLand(no, b, l, 1) : null;
       st.forEach(function(s) {
@@ -11912,9 +11948,9 @@ function ymGrab(dr) {
   var g = YMAP.geo, gh = document.createElement("canvas"), dpr = Math.min(3, window.devicePixelRatio || 1), k = $("ymCv").getBoundingClientRect().width / g.W, w = g.w + g.sx + 8, h = g.h + g.sy + 60, x = ymYard(dr.no) || YMAP.ext[dr.no] || s || {};
   gh.id = "ymGhost"; gh.width = w * dpr * k; gh.height = h * dpr * k; gh.style.width = w * k + "px"; gh.style.height = h * k + "px"; dr.w = (g.w - 2) / 2 * k; dr.h = (h - 4 - g.h / 2) * k;
   var c = gh.getContext("2d"); c.scale(dpr * k, dpr * k);
-  var mid = g.w / 2 + g.sx / 2, ty = h - 4 - g.h - g.sy / 2, half = g.w * .36; c.strokeStyle = "#3b424c"; c.lineWidth = 2; c.beginPath(); c.moveTo(mid - half * .7, ty - 26); c.lineTo(mid - half * .8, ty - 5); c.moveTo(mid + half * .7, ty - 26); c.lineTo(mid + half * .8, ty - 5); c.stroke();      // the cables and the spreader of the gantry
+  var mid = g.w / 2 + g.sx / 2, ty = h - 4 - g.h - g.sy / 2, half = g.w * .36;
   ymBox(c, g, 2, h - 4, { no: dr.no, mark: s && s.mark }, { size: x.sizeRaw || x.size });
-  c.fillStyle = "#8f0b20"; c.fillRect(mid - half - 4, ty - 2, half * 2 + 8, 4); c.fillStyle = "#c8102e"; c.fillRect(mid - half - 4, ty - 6, half * 2 + 8, 5);
+  ymSpread(c, mid, ty, half, g.small ? .5 : 1);
   document.documentElement.appendChild(gh); dr.gh = gh; if (dr.el) dr.el.style.opacity = ".35";
   dr.lift = dr.touch ? 34 : 0; document.body.style.cursor = "grabbing"; ymMoveTo(); dr.loop = requestAnimationFrame(function tick() { if (YMAP.drag !== dr) return; ymScroll(dr); dr.tilt += (Math.max(-14, Math.min(14, dr.vx * .9)) - dr.tilt) * .18; dr.vx *= .82; ymGhostAt(dr); dr.loop = requestAnimationFrame(tick); });
 }

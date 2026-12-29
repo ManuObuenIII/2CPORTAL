@@ -29,7 +29,7 @@ if (require.main === module) (async () => {
   const where = (s, no) => s.evaluate(no => { const a = ymSpots_(ydRows_()).filter(x => x.no === no)[0], c = ymOf(no); return (a ? ymName_(a) : '-') + '|' + (c ? ymName(c) : '-'); }, no);
   const sheet = (s, n) => s.evaluate(n => { const t = tab_(n); return t ? t.getRange(1, 1, t.getLastRow(), 8).getValues().filter(v => v.join('')) : []; }, n);
 
-  const s = await open({ viewport: { width: 1440, height: 1000 } });
+  const s = await open({ viewport: { width: 1440, height: 1150 } });
   ok(await s.isHidden('#ymCard') && await s.isVisible('#cyDashCard'), 'the lists of Date in / Date out come first, as before');
   await s.click('[data-ymv=map]'); ok(await s.isVisible('#ymCv') && await s.isHidden('#cyDashCard') && await s.isHidden('#cyTiles'), 'Yard map shows the map alone');
   ok((await s.textContent('#ymTray')).includes(s.inc[0]), 'the incoming containers wait on the list');
