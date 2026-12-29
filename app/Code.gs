@@ -253,7 +253,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 136;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 137;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -265,6 +265,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 137, date: "Dec 29, 2026",
+    o: ["Container yard and 2C Checker: a container that was delivered and comes back to TCSI is on the Incoming list as EMPTY, also after the driver tapped Container Dropped (before, it could still say LOADED).",
+        "Date in and Date out: the checker can change Empty or Loaded when the container is not what the list says. The seal is asked only for a loaded one."],
+    d: [] },
   { v: 136, date: "Dec 29, 2026",
     o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."],
     d: [] },
@@ -1469,6 +1473,9 @@ var CY_PHOTOS_MAX = 4;                    // photos the checker can upload at Da
 // Update 82 (MANU 2026-12-17 "checker can only select container number and plate"): Date in / Date out have two lists, the container no. and the plate
 // no.; the rest comes from the trip, the sheets and the tractor. false → the fields of update 81, typed by the checker.
 var CY_SELECT_ONLY = true;
+// Update 137 (MANU, December 29: "when the container is delivered, it should be empty"): the checker sees Empty or Loaded filled in at Date in and Date
+// out and may change it. false → only what the trip and the sheets say.
+var CY_LOAD_PICK = true;
 // Update 82 (MANU 2026-12-17 "incoming list is based on containers with latest status of TCSI as destination"): the Incoming list holds the trips
 // whose latest status takes the container to TCSI; not a dispatch that has not started, not the empties of the yard report. false → those too.
 var CY_IN_LATEST_ONLY = true;
@@ -6592,6 +6599,12 @@ function ydWhoseFn_() {
   fn.shipOf = function(no) { return byNo[normKey_(no)] || null; };      // update 87: the newest row of a container on Booking
   return fn;
 }
+// Update 137: what comes into the yard with a trip. A delivery comes back EMPTY, a pick-up at the port for storage comes LOADED. The CARGO of the latest
+// status is about the tractor (BARE once the driver tapped Container Dropped), so it only counts for a trip type the portal does not know.
+function ydComes_(tripType, cargo) {
+  var t = TRIP_TYPES[tripType];
+  return !t ? ydLoad_(cargo) : t.drop === "WAREHOUSE" ? "EMPTY" : ydLoad_(t.cargo);
+}
 // The trips of the last CY_DAYS that bring a container to the yard (into: the final drop is the yard) or take one out (outOf: the pick-up is the
 // yard), one entry for each container. Trips started (their latest status) and dispatches not started yet.
 function ydTrips_(since) {
@@ -6614,7 +6627,7 @@ function ydTrips_(since) {
     var t = rowToTrip_(latest[id].v, 0), d = tripDisp[id] || null, w = trackWords_(t), two = !!clean_(t.containerNo2);
     var base = { trip: id, disp: d, plate: up_(t.plate), size: two ? "20" : ydSize_(t.size), line: up_(t.shippingLine), words: short_(w.words), stage: w.stage, ms: latest[id].ms,
       startMs: Math.min(first[id], d && d.createdMs ? d.createdMs : first[id]), drop: finalDrop_(t), pickup: t.pickup,
-      driver: clean_(t.driver), cargo: ydLoad_(t.cargo || (TRIP_TYPES[t.tripType] || {}).cargo), seal: up_(t.sealNo), sizeRaw: two ? "20" : ydSizeRaw_(t.size), type: ydType_(String(t.size || "").replace(/^\s*\d+\s*/, "")) };
+      driver: clean_(t.driver), cargo: ydComes_(t.tripType, t.cargo), seal: up_(t.sealNo), sizeRaw: two ? "20" : ydSizeRaw_(t.size), type: ydType_(String(t.size || "").replace(/^\s*\d+\s*/, "")) };
     if (isTala_(finalDrop_(t))) add(into, Object.assign({ dropped: dropAt[id] || null }, base), [t.containerNo, t.containerNo2]);
     if (isTala_(t.pickup)) add(outOf, Object.assign({ outAt: outAt[id] || null }, base), [t.containerNo, t.containerNo2]);
   });
@@ -6622,7 +6635,7 @@ function ydTrips_(since) {
     var drop = finalDrop_({ tripType: d.tripType, drop: d.drop, emptyReturnTo: d.emptyReturnTo });
     var base = { trip: "D:" + d.id, disp: d, plate: d.plate, size: d.containerNo2 ? "20" : ydSize_(d.size), line: d.shippingLine, words: "Scheduled: a tractor is assigned", stage: 0,
       ms: d.createdMs, startMs: d.createdMs, drop: drop, pickup: d.pickup, dropped: null, outAt: null,
-      driver: clean_(d.driver), cargo: ydLoad_((TRIP_TYPES[d.tripType] || {}).cargo), seal: "", sizeRaw: d.containerNo2 ? "20" : ydSizeRaw_(d.size), type: ydType_(String(d.size || "").replace(/^\s*\d+\s*/, "")) };
+      driver: clean_(d.driver), cargo: ydComes_(d.tripType, ""), seal: "", sizeRaw: d.containerNo2 ? "20" : ydSizeRaw_(d.size), type: ydType_(String(d.size || "").replace(/^\s*\d+\s*/, "")) };
     if (isTala_(drop)) add(into, base, [d.containerNo, d.containerNo2]);
     if (isTala_(d.pickup)) add(outOf, base, [d.containerNo, d.containerNo2]);
   });
@@ -6710,7 +6723,7 @@ function boardYard(token, p) {
     canLift: ctx.perms.indexOf("yard") > -1, cyPick: cyPickData_(ctx), money: money, arriving: arriving.slice(0, 200), inYard: inYard, out: out, report: report,
     dash: CY_DASH, types: CY_TYPES, trucking: TALA_TRUCKING_NAME, photosMax: CY_PHOTOS_MAX, outWallet: !!(OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON),
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
-    selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
+    selectOnly: !!(CY_DASH && CY_SELECT_ONLY), loadPick: !!(CY_DASH && CY_SELECT_ONLY && CY_LOAD_PICK), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
     counts: { arriving: arriving.length, dropped: arriving.filter(function(x) { return !!x.dropped; }).length, inYard: inYard.length, booked: inYard.filter(function(x) { return !!x.booked; }).length, out: out.length, report: report.length } };
   try { res.map = ymData_(ctx, rows, whose); } catch (e) { res.map = null; res.mapError = String(e && e.message || e); }      // update 128: the lists never wait for the map
   if (money) {
@@ -7041,7 +7054,7 @@ function ydIncoming_(y) { return y.inLatestOnly ? y.arriving.filter(function(x) 
 // Date in / Date out with the two lists (CY_SELECT_ONLY): p = { kind, at, note, photos, sealIntact, containerNo (IN) or id (OUT), plate }.
 // The container must be on the Incoming list (IN) or in the yard (OUT), the plate on the list of plates; every other detail is taken from there.
 function ydSelected_(token, p) {
-  var y = boardYard(token), kind = up_(p.kind), plate = normPlate_(p.plate), q = { kind: kind, dash: true, picked: true, at: "", note: p.note, photos: p.photos, sealIntact: p.sealIntact,
+  var y = boardYard(token), kind = up_(p.kind), plate = normPlate_(p.plate), q = { kind: kind, dash: true, picked: true, at: "", note: p.note, photos: p.photos, sealIntact: p.sealIntact, load: CY_LOAD_PICK ? ydLoad_(p.load) : "",
     seal: up_(p.seal).replace(/[^A-Z0-9-]/g, "").slice(0, 30), sealPhoto: /^https:\/\/drive\.google\.com\/[^\s"<>]+$/.test(clean_(p.sealPhoto)) ? clean_(p.sealPhoto) : "" };      // at "": the time of Save (MANU "date and time at timestamp"); seal: read from the photo (boardYardSeal)
   if (kind === "IN") {
     var no = normKey_(p.containerNo), e = ydIncoming_(y).filter(function(x) { return x.containerNo === no; })[0];
@@ -7049,7 +7062,7 @@ function ydSelected_(token, p) {
     var own = e.plate && normPlate_(e.plate) === plate && e.cyBook;      // the truck the CY client booked with
     var pl = own ? { plate: up_(e.plate), driver: e.driver, license: e.license } : ydPlateOf_(plate, { plate: e.plate, driver: e.driver });
     if (!pl) throw new Error("Choose the plate no. from the list.");
-    return Object.assign(q, { containerNo: no, trip: e.trip || "", size: e.sizeRaw || e.size || "", type: e.type || "", load: e.load || "", weight: e.weight || "", dg: e.dg || "",
+    return Object.assign(q, { containerNo: no, trip: e.trip || "", size: e.sizeRaw || e.size || "", type: e.type || "", load: q.load || e.load || "", listLoad: e.load || "", weight: e.weight || "", dg: e.dg || "",
       seal: q.seal || e.seal || "", line: e.line || "", trucking: own ? e.trucking : TALA_TRUCKING_NAME, driver: pl.driver, license: pl.license, plate: pl.plate, bookClient: e.cyBook ? e.client : "" });
   }
   var r = y.inYard.filter(function(x) { return x.id === clean_(p.id); })[0];
@@ -7113,14 +7126,16 @@ function boardYardLift(token, p) {
       var gt = gateLift_("IN", { id: id, containerNo: no, load: load }, plateIn || (disp ? disp.plate : ""), at.getTime(), ctx.name + " (CY checker)");      // update 127
       return { ok: true, id: id, truck: gt, message: no + " is in the yard (lift-off " + when_(at) + ")." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "") };
     });
-    logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed"));
+    logBoard_(ctx.name, "CY LIFT-OFF", no + " · " + when_(at) + (trip ? " · trip " + trip : " · typed") + (p.picked && load && p.listLoad && load !== p.listLoad ? " · " + p.listLoad + " changed to " + load + " by the checker" : ""));
     return res;
   }
-  var id = clean_(p.id), msg = "";
+  var id = clean_(p.id), msg = "", loadNote = "";
   var res2 = withLock_(function() {
     var r = ydRows_().filter(function(x) { return x.id === id; })[0];
     if (!r || r.status !== "IN") throw new Error("This container is no longer in the yard list. Refresh and look again.");
     if (r.inAt && at.getTime() < r.inAt.getTime()) throw new Error("The lift-on cannot be before the lift-off (" + when_(r.inAt) + ").");
+    var was = r.load, setLoad = dash && p.picked && ydLoad_(p.load) && ydLoad_(p.load) !== r.load;      // update 137: the checker says what it is now
+    if (setLoad) r = Object.assign({}, r, { load: ydLoad_(p.load) });
     if (dash && r.load === "LOADED" && (r.seal || sealT) && !intact) throw new Error("Is the seal of " + r.containerNo + " intact? Choose Yes or No.");
     if (OUT_NEEDS_WALLET && BOOKING_STOP && WALLET_ON && clientKey_(ydPayer_(r))) {      // update 88: not enough in the e-wallet, no Date out
       var wl = wallets_(payRows_(), ydRows_(), ydRates_()), wb2 = wl[clientKey_(ydPayer_(r))], wx2 = wb2 ? wb2.inYard.filter(function(y) { return y.r.id === r.id; })[0] : null;
@@ -7133,6 +7148,7 @@ function boardYardLift(token, p) {
     set("STATUS", "OUT"); set("OUT AT", at); set("OUT BY", ctx.name); set("OUT TRIP", trip); set("OUT NOTE", note);
     if (rates && !r.rates) set("RATES", JSON.stringify(rates));
     set("DAYS", ch.days); set("CHARGES", rates ? ch.total : ""); set("UPDATED AT", new Date(now));
+    if (setLoad) { set("LOAD", r.load); loadNote = " · " + (was || "no status") + " changed to " + r.load + " by the checker"; }
     if (dash) {
       set("OUT TRUCKING", txt_(up_(p.trucking), 80)); set("OUT DRIVER", txt_(p.driver, 80)); set("OUT LICENSE", txt_(up_(p.license), 40)); set("OUT PLATE", plateIn);
       set("SEAL OUT", r.load === "LOADED" ? txt_(sealT || r.seal, 30) : ""); set("SEAL INTACT", r.load === "LOADED" ? intact : ""); set("OUT PHOTOS", photoLinks);
@@ -7144,7 +7160,7 @@ function boardYardLift(token, p) {
     ymLift_(r.containerNo, ctx.name);      // update 128: its spot on the yard map is free
     return { ok: true, id: id, days: ch.days, truck: gt, message: msg, no: r.containerNo };
   });
-  logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : ""));
+  logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : "") + loadNote);
   delete res2.no;
   return res2;
 }

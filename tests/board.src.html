@@ -2723,7 +2723,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 136;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 137;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -11508,7 +11508,7 @@ function ydCard(x, out, tag, attr) {
   var bk = ydBookingParts(x.bookingAt);
   var c = function(v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
   return '<tbody class="cy-c"' + (attr || '') + '>' +
-    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c(esc(x.load || "—") + (out && x.stopped && YD.data && YD.data.outWallet ? '<div><span class="cy-tag cy-stop">LOW BALANCE</span></div>' : '')) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
+    '<tr><td class="cy-cl" rowspan="3">' + esc(x.client || "—") + (tag ? '<div>' + tag + '</div>' : '') + '</td>' + c(esc(truck)) + c('<b class="cy-no">' + esc(x.containerNo) + '</b>') + c('<span class="cy-ld">' + esc(x.load || "—") + '</span>' + (out && x.stopped && YD.data && YD.data.outWallet ? '<div><span class="cy-tag cy-stop">LOW BALANCE</span></div>' : '')) + (out ? c(esc(x.dest || "—")) : '') + '</tr>' +
     '<tr>' + c(esc(drv) + (lic ? '<div class="muted">' + esc(lic) + '</div>' : '')) + c(esc(ydSizeTxt(x))) + c(ydWt(x.weight)) + (out ? c(esc(bk[0] || "—")) : '') + '</tr>' +
     '<tr>' + c(esc(plate)) + c(esc(x.line || "—")) + c(x.dg === "DG" ? '<span class="cy-dg">DG</span>' : esc(x.dg || "—")) + (out ? c(esc(bk[1] || (tbaOut ? "" : ""))) : '') + '</tr></tbody>';
 }
@@ -11643,9 +11643,12 @@ function ydPick(kind, x) {
     html += '<div class="scroll" style="margin-top:8px"><table class="cy-grid">' + ydHead(!isIn) + ydCard(cur, !isIn, '', '').replace('class="cy-c"', 'class="cy-c cy-static"') + '</table></div>' +
       '<div class="cy-f" id="ydWhoBox"></div>' +
       '<div class="cy-f"><div><label>Date and time</label><div class="cy-na">Time stamp when you press SAVE</div></div>';
-    if (cur.load === "LOADED") html += '<div><label for="ydSealV">Seal number</label><input class="cy-ro" readonly id="ydSealV" value="' + esc(cur.seal || "—") + '">' +
-      '<button class="btn sm" type="button" id="ydSealCam" style="margin-top:6px">📷 Photo of the seal</button><input type="file" id="ydSealIn" accept="image/*" capture="environment" hidden><div class="muted" id="ydSealMsg"></div></div>' + (isIn ? '' : '<div><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div>');
-    else html += '<div><label>Seal number</label><div class="cy-na">N/A</div></div>';
+    var pickLd = !!d.loadPick, isLd = cur.load === "LOADED", hid = function(on) { return on ? '' : ' hidden'; };
+    // update 137: Empty or Loaded is filled in from the trip, the checker may change it
+    if (pickLd) html += '<div><label for="ydLoadSel">Empty or loaded</label><select id="ydLoadSel">' + (cur.load ? '' : '<option value="">Choose…</option>') + ["EMPTY", "LOADED"].map(function(v) { return '<option value="' + v + '"' + (cur.load === v ? ' selected' : '') + '>' + v + '</option>'; }).join("") + '</select></div>';
+    if (isLd || pickLd) html += '<div data-ld="1"' + hid(isLd) + '><label for="ydSealV">Seal number</label><input class="cy-ro" readonly id="ydSealV" value="' + esc(cur.seal || "—") + '">' +
+      '<button class="btn sm" type="button" id="ydSealCam" style="margin-top:6px">📷 Photo of the seal</button><input type="file" id="ydSealIn" accept="image/*" capture="environment" hidden><div class="muted" id="ydSealMsg"></div></div>' + (isIn ? '' : '<div data-ld="1"' + hid(isLd) + '><label>Is seal intact?</label><div class="cy-yn"><button class="btn sm plain" type="button" data-yn="YES">YES</button><button class="btn sm plain" type="button" data-yn="NO">NO</button></div></div>');
+    if (!isLd || pickLd) html += '<div data-ld="0"' + hid(!isLd) + '><label>Seal number</label><div class="cy-na">N/A</div></div>';
     html += '</div>' + (isIn ? '<label for="ydNote">Remarks</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="e.g. DENTED">'
       : '<div class="cy-f">' + ro("Remarks 1 (at Date in)", cur.inNote) + '<div><label for="ydNote">Remarks 2</label><input id="ydNote" maxlength="200" autocomplete="off" placeholder="Type here"></div></div>') +
       '<label for="ydPhotoIn">Upload photos (up to ' + (d.photosMax || 4) + ')</label><input type="file" id="ydPhotoIn" accept="image/*" multiple><div class="cy-ph" id="ydPh"></div>' +
@@ -11661,6 +11664,12 @@ function ydPick(kind, x) {
     $("ydWhoBox").innerHTML = ro("Trucking", p ? (bookTruck ? cur.trucking : d.trucking) : "") + ro("Driver", p && p.driver) + ro("License no.", p && p.license);
   };
   $("ydPlateSel").onchange = function() { $("ydMsg").textContent = ""; who(); }; who();
+  var ldNow = function() { return $("ydLoadSel") ? $("ydLoadSel").value : cur.load; };
+  if ($("ydLoadSel")) $("ydLoadSel").onchange = function() {
+    var on = this.value === "LOADED", cell = el.querySelector(".cy-static .cy-ld");
+    $("ydMsg").textContent = ""; if (cell) cell.textContent = this.value || "—";
+    Array.prototype.forEach.call(el.querySelectorAll("[data-ld]"), function(x) { x.hidden = (x.getAttribute("data-ld") === "1") !== on; });
+  };
   if ($("ydSealCam")) {      // update 82: "seal number is taken by camera and read"
     $("ydSealCam").onclick = function() { $("ydSealIn").value = ""; $("ydSealIn").click(); };
     $("ydSealIn").onchange = async function() {
@@ -11688,7 +11697,10 @@ function ydPick(kind, x) {
     var bt = this, p = { kind: kind, dash: true, note: $("ydNote").value.trim(), photos: YD.photos.slice(), plate: $("ydPlateSel").value, sealIntact: intact, seal: sealRead, sealPhoto: sealUrl };
     if (isIn) p.containerNo = cur.containerNo; else p.id = cur.id;
     if (!p.plate) { $("ydMsg").textContent = "Choose the plate no."; return; }
-    if (!isIn && cur.load === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
+    if ($("ydLoadSel")) p.load = ldNow();
+    if ($("ydLoadSel") && !p.load) { $("ydMsg").textContent = "Choose Empty or Loaded."; return; }
+    if (ldNow() !== "LOADED") p.seal = p.sealPhoto = p.sealIntact = "";
+    if (!isIn && ldNow() === "LOADED" && !intact) { $("ydMsg").textContent = "Is the seal intact? Press Yes or No."; return; }
     bt.disabled = true; $("ydMsg").textContent = p.photos.length ? "Saving the photos…" : "Saving…";
     try { var r = await call("boardYardLift", B.token, p); closeModal(); toast(r.message || "Saved."); loadCyard(); }
     catch (e) { bt.disabled = false; if (/session expired/i.test(e.message)) { closeModal(); fail(e); } else $("ydMsg").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
