@@ -10884,6 +10884,18 @@ console.log('— December 23 (step 110): the storage fee of the port on Booking,
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(sh, s.row, { 'STATUS':'GONE' }));
   INCOMING_WRITE=K.w; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
 }
+console.log('— December 29: a day typed as "01/05" in December is January of next year (Google Sheets keeps it with the year it was typed)');
+{ const D0=Date, at=(y,m,d,f)=>{ const now=new D0(y,m-1,d,18).getTime(), F=function(...a){ return a.length?new D0(...a):new D0(now); }; F.prototype=D0.prototype; F.now=()=>now; F.parse=D0.parse; F.UTC=D0.UTC;
+    Object.defineProperty(F,Symbol.hasInstance,{ value:x=>x instanceof D0 }); global.Date=F; try{ return f(); }finally{ global.Date=D0; } };
+  const c=(v,shown)=>{ const d=incomingCellDay_(v,shown); return d instanceof D0?d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate():d; };
+  at(2026,12,29,()=>{
+    ok(c(new D0(2026,0,5),'01/05')==='2027-1-5' && daysLeft_(incomingCellDay_(new D0(2026,0,5),'01/05'))===7, 'on December 29 a demurrage day shown as 01/05 is January 5, 2027: 7 days left, not expired');
+    ok(c(new D0(2026,11,24),'12/24')==='2026-12-24', 'a December day stays in this year');
+    ok(c(new D0(2026,0,5),'01/05/2026')==='2026-1-5', 'a cell that shows its year keeps it');
+    ok(c(new D0(2026,0,5),'05/01')==='2026-1-5', 'a cell shown day first is left as it is');
+    ok(c('01/05','01/05')==='2027-1-5' && c('TIP','TIP')==='TIP' && c('','')==='', 'text cells as before'); });
+  at(2027,1,3,()=>ok(c(new D0(2027,11,31),'12/31')==='2026-12-31', 'on January 3 a day typed as 12/31 is last December'));
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

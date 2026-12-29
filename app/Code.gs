@@ -17202,6 +17202,13 @@ function incomingDay_(v, tz) {
   });
   return best;
 }
+// A day typed without a year ("01/05"): Google Sheets keeps it with the year of the day it was typed, so January typed in December comes back a year
+// too early and the container looked expired. When the cell shows no year, the year is taken as above: the nearest one.
+function incomingCellDay_(v, shown, tz) {
+  if (!(v instanceof Date)) return incomingDay_(shown, tz);
+  var d = incomingDay_(v, tz), n = /^\d{1,2}[\/\-.]\d{1,2}$/.test(clean_(shown)) ? incomingDay_(shown, tz) : null;
+  return n instanceof Date && n.getMonth() === d.getMonth() && n.getDate() === d.getDate() ? n : d;
+}
 function day_(v) { return v instanceof Date ? fmt_(v, "MMM d") : clean_(v); }
 // Is the day over? (a container is late once its last day has passed)
 function dayPassed_(v) { return v instanceof Date && Date.now() > v.getTime() + 86400000; }
@@ -17381,7 +17388,7 @@ function incomingRead_(book, plain, opt) {
   var ownCols = incomingOwn_();
   ownCols.forEach(function(name) { own[name] = H.indexOf(normKey_(name)); });
   var cell = function(r, c) { return c > -1 ? clean_(shown[r][c]) : ""; };
-  var day = function(r, c) { return c < 0 ? "" : incomingDay_(vals[r][c] instanceof Date ? vals[r][c] : shown[r][c], book.tz); };
+  var day = function(r, c) { return c < 0 ? "" : incomingCellDay_(vals[r][c], shown[r][c], book.tz); };
   var trucks = (opt.trucks || INCOMING_TRUCKING || []).map(normKey_).filter(function(x) { return !!x; });
   for (i = 0; i < n; i++) {
     var raw = cell(i, col.no), rn = start + i;
@@ -17455,7 +17462,7 @@ function oclCopy_(book) {
       var how = OCL_FIELDS[f], txt = clean_(g.shown[c]);
       if (how === "N") return [g.containerNo, "@"];
       if (!txt) return null;
-      if (how === "D") { var d = incomingDay_(g.vals[c] instanceof Date ? g.vals[c] : txt, src.tz); return d instanceof Date ? [d, 'mm"/"dd'] : [txt, "@"]; }
+      if (how === "D") { var d = incomingCellDay_(g.vals[c], txt, src.tz); return d instanceof Date ? [d, 'mm"/"dd'] : [txt, "@"]; }
       return [txt, "@"];
     };
     withLock_(function() {
