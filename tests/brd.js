@@ -7041,6 +7041,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(!(await s.evaluate(()=>localStorage.getItem('2c_office_token'))), 'an HR account (no yard right) is told it works on 2C Board, and is not kept signed in');
     await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
     await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy && document.querySelector('#cyDash [data-cyk^="din:"]'));
+    await s.click('[data-ymv="lists"]');      // update 132: 2C Checker opens on the yard map
     const v = await s.evaluate(()=>({ title: document.getElementById('appTitle').textContent, menu: getComputedStyle(document.getElementById('menuBtn')).display, link: getComputedStyle(document.getElementById('linkBtn')).display,
       chat: document.getElementById('chatFab').hidden, dash: !document.getElementById('cyDashCard').hidden }));
     ok(v.title==='2C Checker' && v.menu==='none' && v.link==='none' && v.chat && v.dash, 'signed in: 2C Checker opens on the dashboard, with no menu, no driver link, no chat: ' + JSON.stringify(v));
@@ -7191,7 +7192,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       boardYardLift(ck,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
       return N; });
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
-    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy); await s.click('[data-ymv="lists"]');      // update 132
     const m = await s.evaluate(()=>({ money: YD.data.money, inCard: document.getElementById('cyInCard').hidden, br: document.getElementById('cyBrCard').hidden, rates: document.getElementById('cyRatesCard').hidden, peso: /₱/.test(document.querySelector('[data-tab="yard"]').innerText) }));
     ok(m.money===false && m.inCard && m.br && m.rates && !m.peso, 'an Admin (who handles money) on 2C Checker: no charges, no CY charges of the brokers, no rate matrix, no ₱ anywhere: ' + JSON.stringify(m));
     await s.click('#cyDashCard [data-cyt="out"]'); await s.waitForSelector('#cyDash .cy-stop');

@@ -1,5 +1,5 @@
 // Update 133 (December 29): an SOS opens a job order in MyMekaniko, next to the repair requests.
-// Run: python3 build.py && node sos133.js   (pictures shots/b410, b411)
+// Run: python3 build.py && node sos133.js   (pictures shots/b420, b421)
 const { chromium } = require('playwright');
 const path = require('path');
 let fails = 0;
@@ -49,12 +49,12 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
   await s.evaluate(()=>go('sos')); await s.waitForSelector('#sosList .item'); await s.waitForTimeout(500);
   let x=await s.textContent('#sosList'); ok(/Job order 2C-JO/.test(x)&&/NOT IN MYMEKANIKO Unit not found/.test(x)&&/sent without a log-in/.test(x)&&/DONE/.test(x),'the board shows job orders, progress and what did not go through');
-  await s.screenshot({path:'shots/b410-sos-mymekaniko.png',fullPage:true});
+  await s.screenshot({path:'shots/b420-sos-mymekaniko.png',fullPage:true});
   await s.evaluate(()=>{ __mmUnits.push({UNIT_ID:'U9',PLATE_NO:'ZZZ0000',STATUS:'AVAILABLE',IN_SERVICE:true,JO_NO:'',OPEN_JOS:0}); });
   const n=await s.locator('#sosList [data-mms]').count(); await s.locator('#sosList .item',{hasText:'ZZZ 0000'}).locator('[data-mms]').click();
   await s.waitForFunction(v=>document.querySelectorAll('#sosList [data-mms]').length===v-1,n); ok(true,'Send to MyMekaniko opens the job order');
   const w=await s.locator('#sosList [data-row]').count(); await s.locator('#sosList [data-row]').first().click(); await s.waitForFunction(v=>document.querySelectorAll('#sosList [data-row]').length===v-1,w); ok(true,'Mark as seen still works');
-  await s.setViewportSize({width:390,height:844}); await s.waitForTimeout(400); ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone width: nothing past the edge'); await s.screenshot({path:'shots/b411-sos-phone.png'});
+  await s.setViewportSize({width:390,height:844}); await s.waitForTimeout(400); ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone width: nothing past the edge'); await s.screenshot({path:'shots/b421-sos-phone.png'});
   ok(errs.filter(q=>!/log in|expired/i.test(q)).length===0,'no page error: '+errs.join(' | '));
   console.log(fails ? '\n'+fails+' FAILED' : '\nSOS TO MYMEKANIKO: ALL PASSED'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });
