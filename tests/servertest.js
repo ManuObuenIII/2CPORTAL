@@ -13,7 +13,13 @@ global.window=global; global.__req=require;
 vm.runInThisContext(fs.readFileSync('mock.js','utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js','utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs','utf8'));
+RETURN_ASK_ON=false; YARD_ENDS_TRIP=false; YARD_STARTS_TRIP=false;      // update 140: ask140.js checks the question to dispatch
+EMPTY_PHOTOS_ON=false;      // update 138: the older blocks go from Unloading End straight to the empty return; box138.js checks the photos
 BROKER_FIRST_CHANGE=false; SHIP_ADDR_PICKER=false;      // December 20 (and the address picker of 2C Shipper): the older blocks sign brokers in with the calculator's password; the block "December 20" turns it on
+DOUBLE_DETECT=false;      // update 113: the older blocks say themselves which trips are a double transaction; the block "step 113" turns it on
+PLANNER_ONLY=false; AUTO_BACK=false; FLEET_LEAN=false; ADDR_TYPED=true;      // update 122: the older blocks plan with every dispatch account; fleet122.js checks who is the planner
+TRAVEL_ON=false;      // update 124: the older blocks count the tabs of the Masterlist; the block "step 124" turns it on
+BOOKING_EMPTIES=true; PREADV_LCT_LOCK=true;      // update 120: the older blocks check the empties on Booking and their lock; the block "step 120" turns it on
 PORT_FEE_ON=false;      // update 110: the older blocks count the tabs of the Masterlist; the block "step 110" turns it on
 MLIST_READY_SECS=0;      // update 105: the older blocks change the Masterlist's tabs behind the portal; the block "step 105" turns it on
 CLIENT_TYPES=false;      // update 89: the older blocks run as before (every client sees all its tabs); the block "trucking and CY clients" turns it on
@@ -70,8 +76,8 @@ CALC_ON=false; BROKER_LOGIN=false;      // the older sections were written witho
 ok(CY_ON===true && CY_DAYS===14 && CY_BACKDATE_DAYS===7 && CY_UNDO_MINUTES===60 && CY_FROM_REPORT===true && CY_CHARGES.map(c=>c.key).join()==='FIRST,STORAGE,LOLO,CONTROL,BOOKING',
   'as delivered (December 12, step 65): the container yard with the checker, and the CY rate matrix of five charges');
 CY_ON=false;      // the older sections were written without the container yard; the section of step 65 at the end turns it on again
-ok(BROKER_ACCOUNT===true && WALLET_ON===true && BOOKING_STOP===true && CLIENT_LOGIN===true && PAY_HISTORY_DAYS===90,
-  'as delivered (December 12, step 66): the account of a broker (Billing, CY charges, E-wallet), the booking stop and the client log-in');
+ok(BROKER_ACCOUNT===true && WALLET_ON===true && BOOKING_STOP===false /* off since update 131 */ && CLIENT_LOGIN===true && PAY_HISTORY_DAYS===90,
+  'as delivered (December 12, step 66): the account of a broker (Billing, CY charges, E-wallet) and the client log-in; the booking stop is off (update 131)');
 BROKER_ACCOUNT=false; WALLET_ON=false; BOOKING_STOP=false; CLIENT_LOGIN=false;      // the older sections were written without them; the section of step 66 at the end turns them on again
 ok(BROKER_TEMP_OK===true, 'as delivered (December 12, step 67): a broker on the temporary password of the calculator signs in, with a reminder');
 BROKER_TEMP_OK=false;      // the older sections were written with the temporary password refused; the section of step 67 at the end turns it on again
@@ -424,7 +430,7 @@ __props.MYMEKANIKO_KEY=__mmKey; __mmUnits.length=0;
 __mmUnits.push({UNIT_ID:'U1',PLATE_NO:'NAA-1234',STATUS:'AVAILABLE',AVAILABLE:true,IN_SERVICE:true,MAINT_NOTE:'OK',JO_NO:'',JO_TYPE:'',JO_STATUS:'',OPEN_JOS:0,NEXT_PMS:'Change oil',PMS_OVERDUE:0,DOC_ALERT:''});
 delete __cache['2c_mekaniko_sync_v1'];
 let sy=mekanikoSync_(true);
-ok(/^1 sent/.test(sy)&&/^2C-JO-2612-\d{4}$/.test(lastM()[17])&&/^SENT /.test(lastM()[18]),'the next check sends what was waiting: '+sy+' → '+lastM()[17]);
+ok(/^3 sent/.test(sy)&&/^2C-JO-2612-\d{4}$/.test(lastM()[17])&&/^SENT /.test(lastM()[18]),'the next check sends what was waiting, also the ones saved before the key was there: '+sy+' → '+lastM()[17]);
 let pc=__mmCalls.filter(c=>c.action==='problem').pop();
 ok(pc.type==='ELECTRICAL'&&pc.priority==='NORMAL'&&pc.grounded===false&&pc.odo===120500&&pc.ref===lastM()[1]&&/signal light/.test(pc.complaint),'electrical + can wait → ELECTRICAL job order, priority NORMAL, with the odometer');
 ok(lastM()[12]==='NEW','an OPEN job order leaves the request NEW');
@@ -1576,9 +1582,9 @@ console.log('— trips are Byahero or Hustling too, and the office assigns them'
   const w0=wkOf();
 
   // every tab that holds a trip says what the trip is
-  ok(C('ASSIGNMENT')===24 && C('SAME TRIP AS')===25 && C('CONTAINER NO. 2')===26 && C('APP VERSION')===27 && C('TIME EDITED AT')===rows('DRIVER STATUS')[0].length-1 && DCc('ASSIGNMENT')===rows('DISPATCH')[0].length-10 &&
-     DCc('CONTAINER NO. 2')===rows('DISPATCH')[0].length-9 && DCc('DOUBLE WITH')===rows('DISPATCH')[0].length-8 && DCc('PLAN ORDER')===rows('DISPATCH')[0].length-7 && DCc('SHOWN TO DRIVER')===rows('DISPATCH')[0].length-6 && DCc('DRIVER BUDGET AT')===rows('DISPATCH')[0].length-3 && DCc('FIXED EXPENSES')===rows('DISPATCH')[0].length-1 && TCc('ASSIGNMENT')===rows('TRIP REPORTS')[0].length-4 && TCc('FIXED EXPENSES')===rows('TRIP REPORTS')[0].length-3 && TCc('NEW BUDGET RELEASED')===rows('TRIP REPORTS')[0].length-1,
-     'DRIVER STATUS, DISPATCH and TRIP REPORTS each have an ASSIGNMENT column, at the end (DRIVER STATUS has SAME TRIP AS, CONTAINER NO. 2, APP VERSION and the three of a corrected time after it, DISPATCH has CONTAINER NO. 2, DOUBLE WITH, PLAN ORDER, SHOWN TO DRIVER and the three of the budget asked at the start and the two of the budget set on Shipments, TRIP REPORTS has FIXED EXPENSES, BUDGET PREPARED and NEW BUDGET RELEASED)');
+  ok(C('ASSIGNMENT')===24 && C('SAME TRIP AS')===25 && C('CONTAINER NO. 2')===26 && C('APP VERSION')===27 && C('TIME EDITED AT')===rows('DRIVER STATUS')[0].length-1 && DCc('ASSIGNMENT')===rows('DISPATCH')[0].length-12 &&
+     DCc('CONTAINER NO. 2')===rows('DISPATCH')[0].length-11 && DCc('DOUBLE WITH')===rows('DISPATCH')[0].length-10 && DCc('PLAN ORDER')===rows('DISPATCH')[0].length-9 && DCc('SHOWN TO DRIVER')===rows('DISPATCH')[0].length-8 && DCc('DRIVER BUDGET AT')===rows('DISPATCH')[0].length-5 && DCc('FIXED EXPENSES')===rows('DISPATCH')[0].length-3 && DCc('EMPTY DECISION')===rows('DISPATCH')[0].length-2 && TCc('ASSIGNMENT')===rows('TRIP REPORTS')[0].length-4 && TCc('FIXED EXPENSES')===rows('TRIP REPORTS')[0].length-3 && TCc('NEW BUDGET RELEASED')===rows('TRIP REPORTS')[0].length-1,
+     'DRIVER STATUS, DISPATCH and TRIP REPORTS each have an ASSIGNMENT column, at the end (DRIVER STATUS has SAME TRIP AS, CONTAINER NO. 2, APP VERSION and the three of a corrected time after it, DISPATCH has CONTAINER NO. 2, DOUBLE WITH, PLAN ORDER, SHOWN TO DRIVER and the three of the budget asked at the start, the two of the budget set on Shipments and EMPTY DECISION of update 123, TRIP REPORTS has FIXED EXPENSES, BUDGET PREPARED and NEW BUDGET RELEASED)');
   ok(tripWork_('', 'PORT_WH')==='BYAHERO' && tripWork_('', 'TALA_PORT')==='HUSTLING' && tripWork_('hustling','PORT_TALA')==='HUSTLING' && tripWork_('TAXI','PORT_TALA')==='BYAHERO' && workWith_('PORT_TALA','HUSTLING')==='HUSTLING' && workWith_('PORT_WH','HUSTLING')==='BYAHERO',
      'a trip saved before that column was there is a Byahero trip, unless it is Tala → Port (Empty)');
 
@@ -2212,13 +2218,13 @@ console.log('— available shipments from the Tala yard report: upload, a plate 
      !getInbox(s2.token,'NBB 5678').dispatch.some(x=>x.containerNo===T1), 'taking a 2 × 20 back cancels its dispatch and frees both containers');
   const dE2=shipRow(E2)[SC('DISPATCH ID')], cx=boardCancelDispatch(off.token,dE2);
   ok(cx.ok && cx.freed===1 && av(E2) && shipRow(E2)[SC('STATUS')]==='AVAILABLE', 'a dispatch cancelled on the Dispatch screen frees its shipment too');
-  throws(()=>boardShipmentUnassign(off.token,av(E2).id),/not with a tractor/,'a shipment that waits cannot be taken back');
+  throws(()=>boardShipmentUnassign(off.token,av(E2).id),/not with a driver/,'a shipment that waits cannot be taken back');
 
   // the next report: the list follows the file
   const n0=rows('SHIPMENTS').length;
   up=boardShipmentsUpload(off.token,{rows:[ {kind:'EMPTY',containerNo:E1,size:'40',line:'SINOTRANS',dest:'MIP',client:'OCL'}, {kind:'EMPTY',containerNo:E2,size:'40',line:'WANHAI',dest:'ATI',client:'OCL',lct:'2026-12-07 08:00'},
     {kind:'EMPTY',containerNo:T1,size:'20',line:'SINOTRANS',dest:'ESAFE',client:'OCL',lct:'2026-12-05 09:00'}, {kind:'EMPTY',containerNo:cno('TALU',100009),size:'40',line:'SITC',dest:'PIER16',client:'OCL'} ],kinds:['EMPTY'],file:'next.xlsx',reportOf:'Current state - generated 12/02/2026 08:00:00 AM'});
-  ok(up.added===1 && up.kept===2 && up.busy===1 && up.gone===2 && rows('SHIPMENTS').length===n0+1 && /1 shipment added\. 2 already on the list\. 1 already with a tractor\. 2 taken off, no longer in the file\./.test(up.message), 'a newer report adds what is new and takes off what waited and is no longer in it: '+up.message);
+  ok(up.added===1 && up.kept===2 && up.busy===1 && up.gone===2 && rows('SHIPMENTS').length===n0+1 && /1 shipment added\. 2 already on the list\. 1 already with a driver\. 2 taken off, no longer in the file\./.test(up.message), 'a newer report adds what is new and takes off what waited and is no longer in it: '+up.message);
   ok(av(E2).drop===ATI && shipRow(E2)[SC('FILE')]==='next.xlsx' && !av(E3) && !av(T2) && shipRow(E3)[SC('STATUS')]==='GONE' && shipRow(T2)[SC('STATUS')]==='GONE' && as(E1) && as(E1).state==='ASSIGNED' && shipRow(E1)[SC('FILE')]===FILE && as(T3) && av(L2),
      'a waiting row follows what the new report says, an assigned one is left alone, and the loaded ones stay because that sheet was not in the file');
   up=boardShipmentsUpload(off.token,{rows:[{kind:'EMPTY',containerNo:E3,size:'45',line:'WANHAI',dest:'ATI'}],kinds:['EMPTY'],file:'again.xlsx',sync:false});
@@ -2655,7 +2661,7 @@ console.log('— double transaction: assigned by the dispatcher, ₱1,500 for th
   const hp=hustlePay_();
   ok(hp.ret===1000 && hp.pickup===1000 && hp.ret+hp.leg2===1500 && boardData(pl.token).options.hustlePay.leg2===500,
      'the salary table as delivered: an Outgoing only ₱1,000, an Incoming only ₱1,000, a double transaction ₱1,000 + ₱500 = ₱1,500');
-  ok(rows('DISPATCH')[0].indexOf('DOUBLE WITH')===DISPATCH_HEADERS.indexOf('DOUBLE WITH') && rows('DISPATCH')[0].slice(-7).join()==='PLAN ORDER,SHOWN TO DRIVER,BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT,TRIP BUDGET,FIXED EXPENSES' && !!depot, 'DISPATCH has the column DOUBLE WITH, and after it the two of the plan (PLAN ORDER, SHOWN TO DRIVER), the three of the budget asked at the start of a trip and the two of the budget set on Shipments');
+  ok(rows('DISPATCH')[0].indexOf('DOUBLE WITH')===DISPATCH_HEADERS.indexOf('DOUBLE WITH') && rows('DISPATCH')[0].slice(-9).join()==='PLAN ORDER,SHOWN TO DRIVER,BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT,TRIP BUDGET,FIXED EXPENSES,EMPTY DECISION,RETURN ASKED AT' && !!depot, 'DISPATCH has the column DOUBLE WITH, and after it the two of the plan (PLAN ORDER, SHOWN TO DRIVER), the three of the budget asked at the start of a trip and the two of the budget set on Shipments');
 
   // ---- what is refused
   throws(()=>boardCreateDispatch(pl.token,{plate:P,work:'HUSTLING',tripType:'PORT_TALA',pickup:MICT,double:{port:ATI}}),/starts with an Outgoing trip/,'a double transaction starts with an Outgoing, not with an Incoming');
@@ -3901,7 +3907,7 @@ console.log('— functions for the editor and the timers: the web page cannot ca
     __triggers.length=0; keepTr.forEach(t=>__triggers.push(t)); workClear_(); };
   const snap=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows]))+'|'+JSON.stringify(__props)+'|'+__triggers.join()+'|'+JSON.stringify(__sheetTriggers);
   const RE=/runs from the Apps Script editor only/;
-  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','importMasterlist','installTriggers',
+  const EDITOR=['archiveCheck','archiveOldRows','authorizeViber','backupJob','backupPortal','buildWeeklySummary','checkAssignments','checkIdleTrips','checkSheet','checkSpeed','checkStorageDates','clearDriverMapCache','clearTruckRouteCache','fillTravelTimes','importMasterlist','installTriggers',
     'portalTick','protectPasswords','reconcileTalaMoves','refreshMasterData','resetDriverPassword','setupPortal','setupTruckBanSheet','sheetChanged','weeklySummaryJob','allowPreadviceEmail'].sort();
   // these answer without a log-in, and are meant to: the page itself, the link of the portal for the log-in page, the container number check, the truck ban list, the tracking link of a client,
   // "who am I" for a token (nothing without one), the problem log (keeps nothing without a token), and SOS (a driver whose log-in ran out must still be heard)
@@ -5050,7 +5056,7 @@ console.log('— one trip at a time: the trips planned for a driver wait in line
   dsh.rows.forEach(r=>{ r.length=23; }); dsh.maxCols=23;
   ok(rows('DISPATCH')[0].length===23 && ids(d2,P2)===h1.id && boardData(adm.token).plan.drivers.length===1 && plan('PEDRO SANTOS').items.length===2, 'with a DISPATCH tab that has no PLAN ORDER and no SHOWN TO DRIVER column yet, the line is read in the order the trips were sent');
   mv=boardPlanMove(adm.token,h2.id,-1);
-  ok(rows('DISPATCH')[0].slice(-7,-5).join()==='PLAN ORDER,SHOWN TO DRIVER' && dsh.maxCols===30 && cell(h2.id,'PLAN ORDER')===1 && cell(h1.id,'PLAN ORDER')===2 && ids(d2,P2)===h2.id && cell(h2.id,'SHOWN TO DRIVER') instanceof Date,
+  ok(rows('DISPATCH')[0].slice(-9,-7).join()==='PLAN ORDER,SHOWN TO DRIVER' && dsh.maxCols===32 && cell(h2.id,'PLAN ORDER')===1 && cell(h1.id,'PLAN ORDER')===2 && ids(d2,P2)===h2.id && cell(h2.id,'SHOWN TO DRIVER') instanceof Date,
      'the two columns are added at the end the first time the portal writes there (with the three of the budget asked at the start of a trip and the two of the budget set on Shipments after them)');
   boardCancelDispatch(adm.token,h1.id); boardCancelDispatch(adm.token,h2.id);
 
@@ -6351,7 +6357,7 @@ console.log('— December 10: the version mark of a status, no trip from the yar
     ok(getInitialAppData(d1.token).budgetAsk===true && getInitialAppData(d1.token).budgetLocked===true && card.budget && card.budget.amount===200 && card.budget.kind==='PLAN' && card.budget.ids.length===0,
        'the trip the driver is shown carries what is asked at its start: the budget the rate matrix plans for it, 200');
     r=tap('On The Way Pickup',{dispatchId:dG.id,budgetSaid:'NO'});
-    ok(r.ok && DH().slice(-5,-2).join()==='BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT' && dcell(dG.id,'BUDGET ASKED')===200 && dcell(dG.id,'DRIVER BUDGET')==='NO' && dcell(dG.id,'DRIVER BUDGET AT') instanceof Date &&
+    ok(r.ok && DH().slice(-7,-4).join()==='BUDGET ASKED,DRIVER BUDGET,DRIVER BUDGET AT' && dcell(dG.id,'BUDGET ASKED')===200 && dcell(dG.id,'DRIVER BUDGET')==='NO' && dcell(dG.id,'DRIVER BUDGET AT') instanceof Date &&
        /Budget NOT received: the driver says the ₱200\.00 of this trip has not arrived/.test(rows('DRIVER ACTIVITY').slice(-1)[0].join(' | ')), 'the answer "no" is kept on the trip in three columns at the end of DISPATCH, and the office hears of it');
     ok(until('Container Dropped',cG), '(the trip runs to its end)');
     const tG=cellS('TRIP ID');
@@ -6688,7 +6694,7 @@ console.log('— December 10, fourth part: the trip budget of a shipment, set by
 
   // ---- the budget goes with the trip
   let d=boardCreateDispatch(adm.token,{plate:P1,tripType:'TALA_PORT',pickup:TALA,drop:MICT,containerNo:E1,size:'40',shipId:'SB-E1'});
-  ok(d.ok && d.budget===3500 && d.fixed===1200 && d.noBudget===false && DH().slice(-2).join()==='TRIP BUDGET,FIXED EXPENSES' && dcell(d.id,'TRIP BUDGET')===3500 && dcell(d.id,'FIXED EXPENSES')===1200,
+  ok(d.ok && d.budget===3500 && d.fixed===1200 && d.noBudget===false && DH().slice(-4,-2).join()==='TRIP BUDGET,FIXED EXPENSES' && dcell(d.id,'TRIP BUDGET')===3500 && dcell(d.id,'FIXED EXPENSES')===1200,
      'a budgeted container is assigned, and its trip takes the budget and the fixed expenses in two new last columns of DISPATCH');
   let ib=getInbox(d1.token,P1).dispatch.find(y=>y.id===d.id);
   ok(ib && ib.budget && ib.budget.amount===3500 && ib.budget.kind==='PLAN' && ib.budget.set===true, 'the driver will be asked about ₱3,500 at the start, as the budget the office set for this trip');
@@ -8442,6 +8448,19 @@ console.log('— December 14 (step 73): 2C Shipper warehouses, new passwords, us
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(61),time:''}), /within 60 days/, 'nor more than 60 days ahead');
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:'',time:'09:00'}), /Choose the delivery date/, 'a time needs a day');
     throws(()=>shipperSetDelivery(tok,W1,idMain,{day:iso(1),time:'25:00'}), /hours and minutes/, 'and a real time');
+    // ---- update 139 (December 29): the office types it on Booking
+    { const av=()=>boardShipments(adm.token).available.find(x=>x.containerNo===W1), ID=av().id, page=()=>{ d=brokerTrackData(tok,'shipper'); return by(W1).dlv; };
+      ok(boardShipments(adm.token).wantOn===true && JSON.stringify(av().want)===JSON.stringify({ on:mm(2)+', 2:30 PM', day:iso(2), time:'14:30', by:'' }), 'update 139: Booking gets the date the client chose: '+JSON.stringify(av().want));
+      const s1=boardShipDelivery(adm.token,{ id:ID, day:iso(3), time:'09:00' }), p1=page(), w1=av().want;
+      ok(s1.message==='Preferred delivery of '+W1+': '+mm(3)+', 9:00 AM.' && w1.on===mm(3)+', 9:00 AM' && w1.by.length>0 && p1.on===w1.on && p1.id===idMain && /^Office: /.test(rows('DELIVERY ADDRESSES').filter(x=>x[1]===W1).slice(-1)[0][8]), 'the office types another: the warehouse stays, the client sees it at once on its page: '+s1.message+' by '+w1.by);
+      shipperSetDelivery(tok,W1,idMain,{day:iso(4),time:''}); ok(av().want.on===mm(4) && av().want.by==='', 'the client changes it after that: the newest one counts');
+      shipperSetDelivery(tok,W1,''); ok(av().want===null, 'no warehouse any more: no date');
+      boardShipDelivery(adm.token,{ id:ID, day:iso(5), time:'' }); const p2=page();
+      ok(av().want.on===mm(5) && p2 && p2.id==='' && p2.on===mm(5) && tripDto_({ containerNo:W1, tripType:'TALA_WH', notes:'' },{})==='', 'the office may set it before a warehouse is chosen; the driver gets no address out of it');
+      throws(()=>boardShipDelivery(adm.token,{ id:ID, day:iso(-1), time:'' }), /has passed/, 'not a day that has passed'); throws(()=>boardShipDelivery(adm.token,{ id:ID, day:'', time:'' }), /Choose the delivery date/, 'nor nothing');
+      throws(()=>boardShipDelivery('nope',{ id:ID, day:iso(1) }), /./, 'nor without a log-in');
+      ok(/taken off/.test(boardShipDelivery(adm.token,{ id:ID, clear:true }).message) && av().want===null && page()===null && /no preferred/.test(boardShipDelivery(adm.token,{ id:ID, clear:true }).message), 'taken off again');
+      BOOKING_DELIVERY=false; ok(boardShipments(adm.token).wantOn===false && av().want===undefined, 'BOOKING_DELIVERY = false: as before'); throws(()=>boardShipDelivery(adm.token,{ id:ID, day:iso(1) }), /BOOKING_DELIVERY/, 'and nothing is typed'); BOOKING_DELIVERY=true; }
     SHIPPER_DELIVERY_TIME=false; shipperSetDelivery(tok,W1,idMain,{day:iso(2),time:'10:00'}); fresh(); d=brokerTrackData(tok,'shipper');
     ok(by(W1).dlv.on==='' && !/deliver on/.test(boardShipments(adm.token).available.find(x=>x.containerNo===W1).dto) && trackPage_('', 'shipper').indexOf('DTIME=false')>0, 'SHIPPER_DELIVERY_TIME = false: the warehouse only, as before');
     SHIPPER_DELIVERY_TIME=true; shipperSetDelivery(tok,W1,''); shipperSetDelivery(tok,W3,''); fresh(); d=brokerTrackData(tok,'shipper'); }
@@ -9650,7 +9669,7 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
     v=boardMasterlist(adm.token,'client'); const alphaR=tab('ML - Client').rows.findIndex(r=>r[1]==='Test Client Alpha')+1;
     let d=boardMlAddrSave(adm.token,{id:'',client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',pod:'42',whCash:'1,500',driver:'3500',basic:'5000',variable:'300',rateNote:'42 km by Google Maps from Manila Port'});
     let ar=tab('ML - Client Addresses').rows.find(r=>r[0]===d.savedAddr);
-    ok(tab('ML - Client Addresses').rows[0].slice(14).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
+    ok(tab('ML - Client Addresses').rows[0].slice(14,22).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE' && ar[14]===42 && ar[15]===1500 && ar[16]===3500 && ar[17]===5000 && ar[18]===300 && ar[19]===360 && ar[20]===13460 && /Google Maps/.test(ar[21]),
        'the address keeps its distance and expenses in ML - Client Addresses (POD KM … RATE); the rate is worked out again on save: ' + ar.slice(14).join('|'));
     const pa=d.cv.addrs.find(a=>a.id===d.savedAddr); ok(pa.pod===42 && pa.rate===13460 && pa.whCash===1500, 'the board gets them with the address');
     throws(()=>boardMlAddrSave(adm.token,{id:d.savedAddr,client:'Test Client Alpha',code:'TCA',name:'Malolos WH',address:'12 Test St, Malolos',city:'Bulacan',whCash:'lots'}), /as numbers/, 'an amount that is not a number is refused');
@@ -9895,6 +9914,21 @@ console.log('— December 18 (step 88): no charges on 2C Checker; no Date out wh
   ok(boardWalletDeposit(hr.token,{broker:'WALLET CLIENT',amount:5000,note:'Cash at the office'}).ok && !boardYard(ck.token).inYard.find(x=>x.containerNo===N).stopped, 'the office records a deposit under the client: cleared');
   const r=boardYardLift(ck.token,{kind:'OUT',dash:true,id:row.id,plate:PL});
   ok(r.ok && ydRows_().find(x=>x.id===row.id).status==='OUT', 'now the Date out goes through');
+  { // update 131: BOOKING_STOP off as delivered, an empty e-wallet stops neither the trip nor the Date out; the charges still count
+    boardCyRatesSet(hr.token,{'20':{FIRST:'100000',STORAGE:'150',LOLO:'800',CONTROL:'300',BOOKING:'250'}});
+    const N2=cno('TRLU',880002);
+    shipperCyBook(tok,{containerNo:N2,size:'20',load:'EMPTY',trucking:'MD Gulapa Trucking',driver:'Roberto San Pedro',plate:'ABS1923'});
+    boardYardLift(ck.token,{kind:'IN',dash:true,containerNo:N2,plate:'ABS1923'});
+    const id2=ydRows_().filter(x=>x.containerNo===N2).slice(-1)[0].id, at=()=>boardYard(ck.token).inYard.find(x=>x.containerNo===N2), wal=()=>boardAccounts(hr.token).wallets.find(w=>w.broker==='WALLET CLIENT');
+    ok(at().stopped===true && wal().stopped===1, 'update 131, with the stop on: the second container is not covered');
+    throws(()=>bookStop_([N2],TALA_YARD_NAME), /Booking stopped/, 'and its trip is refused');
+    const b0=wal().balance; BOOKING_STOP=false;
+    ok(!at().stopped && boardYard(ck.token).outWallet===false && wal().stopped===0 && wal().balance===b0 && wal().running>100000, 'the stop off: no mark on the yard or on Portal accounts, the same balance and charges');
+    let e2=''; try { bookStop_([N2],TALA_YARD_NAME); } catch(x) { e2=x.message; } ok(e2==='', 'its trip is not refused');
+    const r2=boardYardLift(ck.token,{kind:'OUT',dash:true,id:id2,plate:PL});
+    ok(r2.ok && ydRows_().find(x=>x.id===id2).status==='OUT' && wal().balance<0 && wal().balance<b0-100000, 'the Date out goes through; the charges are taken from the e-wallet, which goes below zero');
+    BOOKING_STOP=true;
+  }
   OUT_NEEDS_WALLET=false; ok(OUT_NEEDS_WALLET===false, '(OUT_NEEDS_WALLET = false: only trips are stopped, as before)'); OUT_NEEDS_WALLET=true;
   CY_ON=K.on; CLIENT_LOGIN=K.cl; TRACK_ON=K.tr; WALLET_ON=K.w; BOOKING_STOP=K.bs; delete __cache['2c_office_roles_v1'];
 }
@@ -10584,7 +10618,7 @@ console.log('— December 21 (step 98): map of a place in the driver app');
 console.log('— December 21 (step 100): pre-advise on Booking, and the booker is locked until every container with a gate pass and a pre-advise is booked');
 { const K={ ed:SHIP_BOOKING_EDIT, bud:SHIP_BUDGET_ON, pa:PREADVISE_ON, lk:BOOKER_LOCK }, UT=tab('USERNAME'), keepU=UT.rows.slice();
   ok(APP_BUILD>=100 && APP_CHANGES.some(c=>c.v===100) && PREADVISE_ON===true && BOOKER_LOCK===true && BOARD_ROLES.BOOKER.join()==='book' &&
-     SHIP_HEADERS.slice(-3).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
+     SHIP_HEADERS.slice(-10).join('|')==='PRE-ADVISE|PRE-ADVISE BY|PORT DATE|CLIENT CODE|TRIP TO|DELIVER TO|BOOKING FILE|BOOKING LOG|FIRST STORAGE|EXTENSION ASKED' && BOARD_SCREENS.find(x=>x[0]==='ship')[3]==='dispatch|budget|book',
      'as delivered: version 100, pre-advise and the booker\'s lock on; BOOKER may open Booking; SHIPMENTS gets PRE-ADVISE and PRE-ADVISE BY');
   ok(INC_COLS.preadvise.test('PREADVISE') && INC_COLS.preadvise.test('PREADVICE') && INC_COLS.preadvise.test('PREADVISED') && !INC_COLS.preadvise.test('GATEPASS'), 'the Incoming sheet\'s heading Pre-advise (or Pre-advice, Pre-advised) is read');
   SHIP_BOOKING_EDIT=true; SHIP_BUDGET_ON=false;
@@ -10828,10 +10862,22 @@ console.log('— December 23 (step 109): the broker of the Incoming sheet is One
   ok(of(O[0]).client==='KIM CHUNG' && of(O[2]).client==='SANJAY BAGHANI' && of(O[1]).client==='PVM', 'the Broker column (M) names the client: the Masterlist client of the code (KMC, one of SB/SJ), else the code itself (a code of another broker is not taken)');
   ok(of(O[0]).consignee==='Sample Consignee Inc.' && of(O[1]).consignee==='Other Consignee Corp.', 'the consignee comes from the Consignee column (O)');
   ok(O.every(n=>of(n).bill==='ONE CRYSTAL LOGISTICS OPC') && shipPayer_(shipRows_().filter(s=>s.containerNo===O[0]).pop())==='ONE CRYSTAL LOGISTICS OPC', 'the trip is billed to the broker (the client of the trip on Dispatch), as the movements and rates are by broker');
+  // update 114: the client code and name on Booking
+  const cc=n=>{ const x=of(n); return x.clientCode+'|'+x.clientName; };
+  ok(SHC['CLIENT CODE']===SHIP_HEADERS.length-7 && cc(O[0])==='KMC|KIM CHUNG' && cc(O[2])==='SB|SANJAY BAGHANI' && cc(O[1])==='PVM|', 'Booking gets the client code as typed in the sheet and its name; a code that is not in the Masterlist has no name: '+O.map(cc).join(' / '));
+  // update 120: a later storage day and another booking in the sheet
+  { const X=O[1], xr=ish.rows.find(q=>q[2]===X), sy=()=>{ delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token); return boardShipments(off.token).available.find(x=>x.containerNo===X); };
+    xr[5]=mmdd(day(1)); xr[6]='8:00 AM'; let g=sy(); ok(g.rmk && g.rmk.prev.length===0 && !g.rmk.extended && g.booking, 'update 120: the first booking of the sheet is no rebooking: '+g.booking);
+    xr[9]=mmdd(day(9)); xr[5]=mmdd(day(4)); const was=g.booking; g=sy(); ok(g.rmk.extended===7 && g.rmk.prev.join()===was && g.rmk.shift==='DELAYED' && g.rmk.toBook===-5, 'a later storage day in the sheet shows Extended with its days, another booking keeps the one before: '+JSON.stringify(g.rmk));
+    xr[9]=mmdd(day(12)); g=sy(); ok(g.rmk.extended===10 && g.rmk.prev.length===1, 'extended twice: the days count from the first storage day; nothing is kept twice'); }
+  { const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'MM', 'CLIENT CODE':'MM' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'JY' }, { 'CLIENT NAME':'James Yao', 'CLIENT CODE':'MX' }]:kc(src);
+    const c=(client,code,source)=>{ const r=shipClient_({ client, clientCode:code, source }, {}); return r.code+'|'+r.name; };
+    ok(c('MM','MM','INCOMING')==='MM|MM' && c('JAMES YAO','MX','INCOMING')==='MX|JAMES YAO' && c('JAMES YAO','','INCOMING')==='JY / MX|JAMES YAO' && c('ING','','INCOMING')==='ING|' && c('OCL','','')==='|' && c('SOMEONE','','')==='|SOMEONE' && c('','','')==='|',
+       'a name that is its own code, a client with two codes, a row read before update 114, an unknown code, the broker as the client, a name the Masterlist does not have, no client'); mlRead_=kc; }
   // a container read before update 109 (the code as the broker) is corrected at the next reading
   const s1=shipRows_().filter(s=>s.containerNo===O[0]).pop(); shipSet_(tab_(SHIP_SHEET), s1.row, { 'BROKER':'KMC', 'CLIENT':'OCL' }); delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
   const s2=shipRows_().filter(s=>s.containerNo===O[0]).pop();
-  ok(s2.broker==='ONE CRYSTAL LOGISTICS OPC' && s2.client==='KIM CHUNG', 'a container listed before (KMC as broker, OCL as client) is put right at the next reading');
+  ok(s2.broker==='ONE CRYSTAL LOGISTICS OPC' && s2.client==='KIM CHUNG' && s2.clientCode==='KMC', 'a container listed before (KMC as broker, OCL as client) is put right at the next reading');
   INCOMING_BROKER=''; delete __cache['2c_incoming_state_v1']; boardIncomingSync(off.token);
   ok(shipRows_().filter(s=>s.containerNo===O[0]).pop().broker==='KMC', 'INCOMING_BROKER "": the Broker column is the broker, as before');
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(tab_(SHIP_SHEET), s.row, { 'STATUS': 'GONE' }));
@@ -10883,6 +10929,227 @@ console.log('— December 23 (step 110): the storage fee of the port on Booking,
   PORT_FEE_ON=false; v=boardShipments(off.token); ok(v.portFee===null && v.available.every(x=>!x.portFee), 'PORT_FEE_ON = false: no fee'); PORT_FEE_ON=P0;
   shipRows_().filter(s=>O.indexOf(s.containerNo)>-1).forEach(s=>shipSet_(sh, s.row, { 'STATUS':'GONE' }));
   INCOMING_WRITE=K.w; INCOMING_BROKER=K.b; __props.INCOMING_SHEET_ID=K.inc||'OFF'; __props.OCL_SHEET_ID=K.ocl||'OFF'; delete __cache['2c_incoming_state_v1'];
+}
+console.log('— December 27 (step 113): the system detects single and double transactions from the trips of a driver');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); __mailQuota=100; };
+  const mpw=tab('MANPOWER'), pc=mpw.rows[0].indexOf('PORTAL PASSWORD'), mrow=n=>mpw.rows.find(r=>r[0]===n);
+  mrow('JUAN DELA CRUZ')[pc]='000000'; mrow('PEDRO SANTOS')[pc]='000000';
+  __props.INCOMING_SHEET_ID='OFF'; delete __cache['2c_incoming_state_v1']; __mailQuota=100;
+  const adm=officeLogin('dispatch','test-pass-1'), grd=officeLogin('guard1','test-pass-4'), d1=loginUser('2C-0001','000000'), d2=loginUser('2C-0002','000000'), P1='NAA 1234', P2='NBB 5678', TALA=TALA_YARD_NAME, MICT=PORTS[0], ATI=PORTS[1];
+  const DCn=n=>rows('DISPATCH')[0].indexOf(n), drow=id=>rows('DISPATCH').find(r=>r[DCn('DISPATCH ID')]===id), cell=(id,n)=>drow(id)[DCn(n)];
+  const chat=name=>rows('DRIVER CHAT').slice(1).filter(r=>r[1]===name&&r[9]==='DEPT:DISPATCH'), mails=to=>__mail.filter(m=>m.to===to&&/bagong byahe/.test(m.subj));
+  let q=0; const tap=(d,pl,st,x)=>recordStatus(Object.assign({token:d.token,plate:pl,status:st,qid:'dd'+(++q)+'-'+Date.now(),lat:14.6,lon:120.97,at:new Date().toISOString()},x||{}));
+  const fields=(st,cont)=>Object.assign({sealNo:'SL113',receivedBy:'Rod Santos',noPhotoReason:'Sira ang camera',emptyReturnTo:TALA}, st==='Container Out'?{containerNo:cont||'MSKU1234565',size:'40',forceContainer:true,containerPhotoUrl:'https://drive.google.com/file/d/TESTCONTAINERPHOTO/view'}:{});
+  const now=(d,pl)=>getLatestStatus(d.token,pl).status, free=(d,pl)=>getLatestStatus(d.token,pl).allowed.indexOf('On The Way Pickup')>-1;
+  // the taps of a phone until the tractor says st
+  const until=(d,pl,st,cont)=>{ for(let i=0;i<16&&now(d,pl)!==st;i++){ const a=getLatestStatus(d.token,pl).allowed[0]; tap(d,pl,a,fields(a,cont)); } return now(d,pl)===st; };
+  const start=(d,pl,id)=>tap(d,pl,'On The Way Pickup',{dispatchId:id});
+  const inbox=(d,pl)=>getInbox(d.token,pl).dispatch, ids=(d,pl)=>inbox(d,pl).map(x=>x.id).join();
+  const clear=(d,pl)=>{ dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm.token,x.id)); if(!free(d,pl)) until(d,pl,'Container Dropped'); return free(d,pl); };
+  const plan=name=>(boardData(adm.token).plan.drivers.filter(x=>x.driver===name)[0]||null);
+  const send=(driver,type,from,to,cont,extra)=>boardCreateDispatch(adm.token,Object.assign({driver:driver,work:'HUSTLING',tripType:type,pickup:from,drop:to,containerNo:cont,size:'40'},extra||{}));
+  const K113={ q:TRIP_QUEUE, c:DISPATCH_CHAT, s:DRIVER_STARTS_TRIPS, b:SHIP_BUDGET_REQUIRED };
+  TRIP_QUEUE=true; DISPATCH_CHAT=true; DRIVER_STARTS_TRIPS=false; SHIP_BUDGET_REQUIRED=false; workClear_();
+  ok(/var DOUBLE_DETECT = true;/.test(fs.readFileSync('../app/Code.gs','utf8')) && /var PLAN_TO_DISPATCH = true;/.test(fs.readFileSync('../app/Code.gs','utf8')) && APP_CHANGES.some(c=>c.v===113), 'as delivered: detection on, the trips with a driver are on Dispatch');
+  ok(clear(d1,P1) && clear(d2,P2), '(the two tractors are free and no trip waits)'); DOUBLE_DETECT=true;
+  const J='JUAN DELA CRUZ', by={ work:'BYAHERO' }, WHS='SAMPLE WAREHOUSE, VALENZUELA', pair=id=>cell(id,'DOUBLE WITH'), drop=()=>dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm.token,x.id));
+  // single: port -> warehouse, port -> TCSI, TCSI -> port, each alone or after a trip that is not a return
+  let a=send(J,'PORT_WH',MICT,WHS,'TGHU4000042',by), b=send(J,'PORT_TALA',MICT,TALA,'EMCU5002106'), c=send(J,'TALA_PORT',TALA,ATI,'OOLU3000037');
+  ok(!a.double && !b.double && !c.double && !pair(a.id) && !pair(b.id) && !pair(c.id) && plan(J).items.length===3, 'port to warehouse, port to TCSI, TCSI to port: three single transactions');
+  // the next trip after the return is port -> warehouse: double
+  let d=send(J,'PORT_WH',MICT,WHS,'MSKU1234565',by);
+  ok(d.double && pair(d.id)===c.id && pair(c.id)===d.id && plan(J).items.length===3 && plan(J).items[2].pick.id===d.id, 'TCSI to port, then port to warehouse: a double transaction, one place in the line');
+  // the order changes: the return comes before the port -> TCSI? it moves up with its pick-up, nothing else changes
+  boardPlanMove(adm.token,c.id,-1); ok(plan(J).items[1].id===c.id && plan(J).items[1].pick.id===d.id && !pair(b.id), 'the order changes: the double stays together');
+  // the pick-up is cancelled: the return takes the next trip that starts at a port
+  boardCancelDispatch(adm.token,d.id);
+  ok(pair(c.id)===b.id && pair(b.id)===c.id, 'the pick-up is cancelled: the port to TCSI trip that follows the return is now its second trip');
+  boardCancelDispatch(adm.token,c.id); ok(!pair(b.id) && plan(J).items.length===2, 'the return is cancelled: the other is single again');
+  drop();
+  // to a designated CY, and two returns in a row
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); const a2=send(J,'TALA_PORT',TALA,ATI,'OOLU3000037'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042');
+  ok(!pair(a.id) && pair(a2.id)===b.id && b.double, 'two returns, then a port trip: only the return right before it is the double'); drop();
+  const depot=(getInitialAppData().returnDepots||master_().returnDepots||[])[0];
+  if (depot) { a=send(J,'EMPTY_RETURN',TALA,depot,'EMCU5002106'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042'); ok(b.double && pair(a.id)===b.id, 'TCSI to a designated CY ('+depot+'), then port to TCSI: double'); drop(); }
+  // on the phone, and the start
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); b=send(J,'PORT_WH',ATI,WHS,'TGHU4000042',by); let ib=inbox(d1,P1);
+  ok(ib.length===2 && ib[0].part===1 && ib[1].id===b.id && ib[1].part===2 && ib[1].drop===WHS && cell(b.id,'SHOWN TO DRIVER') instanceof Date && /DOUBLE TRANSACTION/.test(chat(J).slice(-1)[0][4]), 'the phone has one double transaction with two parts, and the driver is told of the second one: '+chat(J).slice(-1)[0][4].replace(/\n/g,' / ').slice(0,200));
+  start(d1,P1,a.id); until(d1,P1,'Container Dropped','EMCU5002106');
+  ok(ids(d1,P1)===b.id, 'after the return the warehouse trip is next'); start(d1,P1,b.id);
+  ok(cell(b.id,'STATUS')==='ACCEPTED' && pair(b.id)===a.id, 'and it starts; the two stay a double'); until(d1,P1,'Container Dropped','TGHU4000042'); 
+  // planned while the return is under way
+  a=send(J,'TALA_PORT',TALA,MICT,'EMCU5002106'); start(d1,P1,a.id); until(d1,P1,'On The Way Drop','EMCU5002106'); b=send(J,'PORT_TALA',MICT,TALA,'TGHU4000042'); c=send(J,'PORT_TALA',MICT,TALA,'OOLU3000037');
+  ok(b.double && pair(b.id)===a.id && !c.double && !pair(c.id) && b.plan.cont, 'a port trip planned while the driver is on the return: double; the one after it is single');
+  // budgets
+  const D=x=>dispatchById_(x); 
+  ok(dblBudgetIn_(D(b.id),doubleOf_(D(b.id)))===false && dblBudgetIn_(D(a.id),doubleOf_(D(a.id)))===false, 'it joined a return that had started: its budget is asked on its own');
+  DOUBLE_DETECT=false; drop(); a=send(J,'PORT_WH',MICT,WHS,'MSKU1234565',by); ok(!a.double && !pair(a.id), 'DOUBLE_DETECT = false: nobody says, as before');
+  drop(); until(d1,P1,'Container Dropped'); TRIP_QUEUE=K113.q; DISPATCH_CHAT=K113.c; DRIVER_STARTS_TRIPS=K113.s; SHIP_BUDGET_REQUIRED=K113.b; restore();
+}
+console.log('— December 28 (step 124): travel and waiting times in the Masterlist, filled in by Google Maps and from the trips driven');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); mlistChanged_(); };
+  const src=fs.readFileSync('../app/Code.gs','utf8'), adm=officeLogin('dispatch','test-pass-1'), K={ lean:FLEET_LEAN, work:FLEET_WORK };
+  ok(/var TRAVEL_ON = true;/.test(src) && /var TRAVEL_TRUCK_FACTOR = 1\.5;/.test(src) && /var BOOKING_GRACE_MIN = 60;/.test(src), 'as delivered: the travel times are on, a truck takes 1.5 times the driving time of Google Maps, a booking has an hour of grace');
+  let m=boardMasterlist(adm.token,'penalty');
+  ok(!m.tabs.some(t=>t.k==='travel-times') && !tab('ML - Travel Times'), 'TRAVEL_ON = false: the Masterlist has no tab Travel Times');
+  TRAVEL_ON=true;
+  m=boardMasterlist(adm.token,'travel-times'); const TT=()=>tab('ML - Travel Times'), row=n=>TT().rows.find(r=>r[0]===n), MICT=PORTS[0], ATI=PORTS[1], CY='PRLI MANILA DEPOT';
+  ok(m.tab.k==='travel-times' && m.tabs.some(t=>t.name==='Travel Times') && TT().rows[0].join('|')==='PLACE|TYPE|CITY|TCSI TO PLACE MIN|PLACE TO PORT MIN|WAITING MIN|KM FROM PORT|NOTE', 'opened by someone who may edit: the tab Travel Times is made, with its headings');
+  ok(row('TCSI')[1]==='YARD' && row('TCSI')[5]===60 && row(MICT)[1]==='PORT' && row(MICT)[4]===0 && row(MICT)[5]===180 && row(ATI) && row(CY)[1]==='CY' && row(CY)[5]===240 && row(CY)[3]==='' && row(CY)[4]==='',
+     'its rows: TCSI (waiting 60), each port (to the port 0, waiting 180), each CY (waiting 240); the travel times are empty until they are filled');
+  boardMasterlist(adm.token,'travel-times'); ok(mlistMeta_().tabs.filter(t=>t.k==='travel-times').length===1 && TT().rows.length===7, 'opened again: still one tab, the same rows');
+  // while a cell is empty the portal counts with an estimate
+  let p=travelPlace_(MICT), c=travelPlace_(CY), t=travelPlace_(TALA_YARD_NAME);
+  ok(t.k==='T' && t.id==='T' && t.w===60 && p.k==='P' && p.a===90 && p.b===0 && p.w===180 && c.k==='C' && c.a===90 && c.b===60 && c.w===240 && travelPlace_('ATI')===travelPlace_(ATI) && travelPlace_('SOMEWHERE ELSE')===null,
+     'an empty cell counts with an estimate: TCSI to a port or a CY 90 minutes, a CY to the port 60; a place that is no port, CY, TCSI or address has no times');
+  // Google Maps fills the tab (a stand-in for the Maps service, as in mock.js: __mapsMin = the minutes of a route, __mapsFail = Google refuses)
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f,
+    getDirections:()=>{ if (__mapsFail) throw new Error('Service invoked too many times for one day: route.'); __mapsAsked.push(q.o+' → '+q.d); const mn=typeof __mapsMin==='function' ? __mapsMin(q.o,q.d) : __mapsMin||0; return mn||__mapsKm ? { routes:[{ legs:[{ distance:{ value:Math.round((__mapsKm||0)*1000) }, duration:{ value:Math.round(mn*60) } }] }] } : { routes:[] }; } }; return f; } };
+  __mapsAsked.length=0; __mapsMin=(o,d)=>/Tala, Caloocan/.test(o) ? 41 : 22; __mapsKm=10;
+  row(ATI)[3]=75;      // typed by the office
+  mlistChanged_('ML - Travel Times'); let n=travelFill_(30);
+  ok(row(MICT)[3]===65 && row(ATI)[3]===75 && row(CY)[3]===65 && row(CY)[4]===35 && row('TCSI')[3]==='' && row('TCSI')[4]==='', 'the fill: 41 minutes by Google become 65 for a truck (× 1.5, up to the next 5), 22 become 35; what the office typed (75) is kept; TCSI has no travel time of its own');
+  ok(__mapsAsked.some(q=>/^Tala, Caloocan City, Metro Manila, Philippines → MICT \(Manila International Container Terminal\), Manila, Philippines$/.test(q)) && __mapsAsked.some(q=>/^PRLI MANILA DEPOT, Philippines → Manila Port, Manila, Philippines$/.test(q)) && !__mapsAsked.some(q=>/ATI South Harbor/.test(q)),
+     'Google is asked TCSI to the place and the place to the port, and nothing for a cell that is filled');
+  p=travelPlace_(MICT); c=travelPlace_(CY);
+  ok(p.a===65 && c.a===65 && c.b===35 && travelPlace_(ATI).a===75, 'and the portal counts with the filled times');
+  const asked=__mapsAsked.length; n=travelFill_(30); ok(__mapsAsked.length===asked || mlAddrRows_().some(a=>a.status==='ACTIVE'), 'a second run asks nothing more for the tab');
+  // the three times of each client address
+  const AD=()=>tab('ML - Client Addresses'), ah=AD().rows[0];
+  ok(ah.length===25 && ah.slice(22).join('|')==='PORT TO WH MIN|WAITING MIN|WH TO TCSI MIN' && ah.slice(14,22).join('|')==='POD KM|WH CASH|DRIVER RATE|BASIC RATE|VARIABLE RATE|FUEL SURCHARGE|RATE|RATE NOTE', 'ML - Client Addresses has three more columns at the end: PORT TO WH MIN, WAITING MIN, WH TO TCSI MIN');
+  m=boardMasterlist(adm.token,'client'); const cl=m.cv.addrs.find(a=>a.status!=='REMOVED')||null, c0=mlClientRows_()[0];
+  let d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba' }); const id=d.savedAddr, ar=()=>AD().rows.find(r=>r[0]===id);
+  ok(d.cv.travel===true && ar() && ar()[22]==='' && ar()[23]==='' && ar()[24]==='', 'a new address has no times yet');
+  let w=travelWh_()[up_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba'))];
+  ok(w && w.k==='W' && w.id==='W:'+id && w.p===120 && w.w===120 && w.t===150 && w.est===true, 'until they are filled the portal counts 120 minutes from the port, 120 of waiting and 150 to TCSI');
+  ar()[14]=50; mlistChanged_('ML - Client Addresses');      // POD KM: 50 km from the port (update 125 holds the answer of Google Maps against it)
+  __mapsAsked.length=0; __mapsMin=(o,dd)=>/^Manila Port/.test(o) ? 100 : 130; n=travelFill_(30);
+  ok(ar()[22]===150 && ar()[23]===120 && ar()[24]===195 && n>=3 && __mapsAsked.some(q=>q==='Manila Port, Manila, Philippines → 88 Sample Road, Calamba, Laguna, Calamba, Philippines') && __mapsAsked.some(q=>/^88 Sample Road, Calamba, Laguna, Calamba, Philippines → Tala, Caloocan/.test(q)),
+     'the fill: port to the address 100 minutes by Google = 150, the address to TCSI 130 = 195, waiting 120 (no trip there yet)');
+  w=travelWh_()[up_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba'))]; ok(w.p===150 && w.w===120 && w.t===195 && w.est===false && travelPlace_(whTo_('Travel WH','88 Sample Road, Calamba, Laguna','Calamba')).p===150, 'and the portal counts with them');
+  // typed on the address form
+  d=boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba', tPort:'140', wait:'90 min', tTcsi:'' });
+  ok(ar()[22]===140 && ar()[23]===90 && ar()[24]==='' && d.cv.addrs.find(a=>a.id===id).tPort===140 && d.cv.addrs.find(a=>a.id===id).wait===90, 'typed on the address form: 140 and 90 are saved, an emptied field is empty again');
+  throws(()=>boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH', address:'88 Sample Road, Calamba, Laguna', city:'Calamba', tPort:'two hours' }),/Type the minutes as a number/,'a time that is not a number is refused');
+  d=boardMlAddrSave(adm.token,{ id:id, client:c0.name, code:c0.code, broker:c0.broker, name:'Travel WH 2', address:'88 Sample Road, Calamba, Laguna', city:'Calamba' });
+  ok(ar()[4]==='Travel WH 2' && ar()[22]===140 && ar()[23]===90, 'a save that does not send the times (an older page) leaves them as they are');
+  n=travelFill_(30); ok(ar()[22]===140 && ar()[23]===90 && ar()[24]===195, 'the next fill takes only the empty cell (to TCSI), the typed ones stay');
+  // Google finds no road, answers nonsense, or refuses
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'No Road WH', address:'1 Island Road, Somewhere', city:'' }); const id2=d.savedAddr, ar2=()=>AD().rows.find(r=>r[0]===id2);
+  __mapsMin=0; __mapsKm=0; n=travelFill_(30);
+  ok(ar2()[22]===120 && ar2()[23]===120 && ar2()[24]===150, 'Google finds no road: the estimate is written (120, 150), so the address is asked once');
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Far WH', address:'5 Far Road, Elsewhere', city:'' }); const id3=d.savedAddr, ar3=()=>AD().rows.find(r=>r[0]===id3);
+  __mapsMin=900; n=travelFill_(30); ok(ar3()[22]===120 && ar3()[24]===150, 'an answer of more than 8 hours is not believed: the estimate is written');
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Later WH', address:'9 Later Road, Pasig', city:'Pasig' }); const id4=d.savedAddr, ar4=()=>AD().rows.find(r=>r[0]===id4);
+  __mapsFail=true; __mapsAsked.length=0; n=travelFill_(30);
+  ok(ar4()[22]==='' && ar4()[24]==='' && ar4()[23]===120 && __mapsAsked.length===0, 'Google refuses (the questions of the day are used up): the travel times stay empty for the next run, the waiting time is filled');
+  __mapsFail=false; __mapsMin=30; __mapsAsked.length=0; n=travelFill_(30, 1);
+  ok(__mapsAsked.length===1 && ar4()[22]===45 && ar4()[24]==='', 'a run asks no more questions than it is allowed (here 1): the rest waits');
+  n=travelFill_(30); ok(ar4()[24]===45, 'and is filled by the next run');
+  // the waiting time of the trips already driven
+  const st=tab_(STATUS_SHEET), WHT=whTo_('Travel WH 2','88 Sample Road, Calamba, Laguna','Calamba'), H=3600000, t0=Date.now()-30*H;
+  const step=(id,type,drop,back,status,ms)=>{ const r=STATUS_HEADERS.map(()=>''); r[SC['TIMESTAMP']]=new Date(ms); r[SC['PLATE']]='NAA 1234'; r[SC['DRIVER']]='JUAN DELA CRUZ'; r[SC['STATUS']]=status; r[SC['TRIP ID']]=id; r[SC['TRIP TYPE']]=type; r[SC['PICKUP']]=MICT; r[SC['DROP / CONSIGNEE']]=drop; r[SC['EMPTY RETURN TO']]=back; r[SC['CONTAINER NO.']]='TRVU1240001'; st.appendRow(r); };
+  [['TW1',95],['TW2',125],['TW3',300]].forEach(([tid,mn],i)=>{ const b=t0+i*8*H; step(tid,'PORT_WH',WHT,'',S.AT_DROP,b); step(tid,'PORT_WH',WHT,CY,S.UNLOAD_END,b+mn*60000); step(tid,'PORT_WH',WHT,CY,S.AT_EMPTY,b+mn*60000+H); step(tid,'PORT_WH',WHT,CY,S.DROPPED,b+mn*60000+H+50*60000); });
+  const pw=travelPastWaits_();
+  ok(pw[up_(WHT)]===125 && pw[up_(CY)]===50, 'three trips to the address waited 95, 125 and 300 minutes from At Drop to Unloading End: the middle one counts (125); the CY: 50 minutes from the arrival to Container Dropped');
+  ar()[23]=''; row(CY)[5]=''; mlistChanged_(); n=travelFill_(30);
+  ok(ar()[23]===125 && row(CY)[5]===50, 'an empty waiting time is filled from those trips');
+  { const W2=whTo_('Travel WH 9','1 Short Road, Binan, Laguna','Binan'), b=t0+40*H;      // two trips only, and one tapped in a row
+    step('TW8','PORT_WH',W2,'',S.AT_DROP,b); step('TW8','PORT_WH',W2,'',S.UNLOAD_END,b+200*60000); step('TW9','PORT_WH',W2,'',S.AT_DROP,b+9*H); step('TW9','PORT_WH',W2,'',S.UNLOAD_END,b+9*H+210*60000);
+    ok(travelPastWaits_()[up_(W2)]===undefined, 'a place with only two trips gives no waiting time yet (the 120 minutes stay)');
+    [['TW10',4],['TW11',6],['TW12',9]].forEach(([tid,mn],i)=>{ const c=b+(20+i*5)*H; step(tid,'PORT_WH',W2,'',S.AT_DROP,c); step(tid,'PORT_WH',W2,'',S.UNLOAD_END,c+mn*60000); });
+    ok(travelPastWaits_()[up_(W2)]===undefined, 'trips whose At Drop and Unloading End were tapped a few minutes apart are not counted');
+    step('TW13','PORT_WH',W2,'',S.AT_DROP,b+60*H); step('TW13','PORT_WH',W2,'',S.UNLOAD_END,b+60*H+180*60000);
+    ok(travelPastWaits_()[up_(W2)]===200, 'with a third real trip the middle one counts (180, 200, 210: 200)'); }
+  // the board gets the times of the places on Fleet
+  const Q0=TRIP_QUEUE; TRIP_QUEUE=true; FLEET_WORK=true; FLEET_LEAN=true; let bd=boardData(adm.token);
+  ok(bd.travel && bd.travel.on && bd.travel.grace===60 && bd.travel.tcsi.k==='T' && bd.travel.at[up_(MICT)].k==='P' && bd.travel.at[up_(CY)].b===35 && bd.travel.at[up_(TALA_YARD_NAME)].id==='T' && typeof bd.travel.off==='number' && bd.travel.off===-new Date().getTimezoneOffset(),
+     'the board gets the times of the ports, the CYs and TCSI, the grace of a booking and the time zone of the portal');
+  FLEET_LEAN=false; bd=boardData(adm.token); ok(bd.travel===null, 'without the lean Fleet table of update 123 the board gets none');
+  FLEET_LEAN=true; TRAVEL_ON=false; bd=boardData(adm.token); ok(bd.travel===null && travelFill_(30)===0, 'TRAVEL_ON = false: no times for the board, and the timer fills nothing');
+  TRAVEL_ON=true;
+  // the timer and the editor
+  d=boardMlAddrSave(adm.token,{ client:c0.name, code:c0.code, broker:c0.broker, name:'Timer WH', address:'3 Timer Road, Taguig', city:'Taguig' }); const id5=d.savedAddr, ar5=()=>AD().rows.find(r=>r[0]===id5);
+  __mapsMin=20; const tick=portalTick();
+  ok(ar5()[22]===30 && ar5()[24]===30 && /3 travel time\(s\) filled\./.test(tick), 'the timer of every 30 minutes fills what is empty: '+String(tick).slice(-60));
+  ok(/^0 travel and waiting time\(s\) filled\.$/.test(fillTravelTimes()), 'fillTravelTimes from the editor: nothing left to fill');
+  __webCall=true; try { throws(()=>fillTravelTimes(),/runs from the Apps Script editor only/,'the web page cannot run it'); } finally { __webCall=false; }
+  // a CY that came later gets its row
+  { const T0=TT(), at=T0.rows.findIndex(r=>r[0]==='ESAFE'); T0.rows.splice(at,1); mlistChanged_(); __mapsMin=10; n=travelFill_(30); const e=row('ESAFE');
+    ok(T0.rows.filter(r=>r[0]==='ESAFE').length===1 && e[1]==='CY' && e[5]===240 && e[3]===15 && e[4]===15 && T0.rows.filter(r=>r[0]==='TCSI').length===1 && T0.rows.filter(r=>r[0]===MICT).length===1, 'a CY of the portal that has no row yet (one added later to the Movements sheet) gets its row at the next run, filled in; no row is doubled');
+    n=travelFill_(30); ok(T0.rows.filter(r=>r[0]==='ESAFE').length===1, 'and only once'); }
+  // a tab whose headings were renamed is left alone
+  TT().rows[0][3]='MINUTES FROM YARD'; row(MICT)[5]=''; mlistChanged_(); n=travelFill_(30); ok(row(MICT)[5]==='', 'someone renamed a heading of the tab: the fill leaves the tab alone');
+  delete global.Maps; __mapsMin=0; __mapsKm=0; __mapsAsked.length=0; FLEET_LEAN=K.lean; FLEET_WORK=K.work; TRIP_QUEUE=Q0; TRAVEL_ON=false; restore();
+}
+console.log('— December 28 (step 125): an answer of Google Maps is held against the km of the sheets; the first fill is corrected once');
+{ const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache);
+  const restore=()=>{ for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+    keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; });
+    Object.keys(__props).forEach(k=>{ delete __props[k]; }); Object.assign(__props,keepProps);
+    Object.keys(__cache).forEach(k=>{ delete __cache[k]; }); Object.assign(__cache,keepCache); workClear_(); mlistChanged_(); };
+  const src=fs.readFileSync('../app/Code.gs','utf8'), adm=officeLogin('dispatch','test-pass-1');
+  ok(/var TRAVEL_CY_MAX = 240;/.test(src) && /var TRAVEL_KM_FAST = 1;/.test(src) && /var TRAVEL_KM_SLOW = 6;/.test(src) && /var TRAVEL_VIA_MORE = 60;/.test(src) && /var TRAVEL_MAX_MIN = 480;/.test(src),
+     'as delivered: with the km, between 1 and 6 minutes for each km (an hour is always allowed); a CY with no km at most 240 minutes from the port; from TCSI at most an hour longer than by way of the port');
+  ok(travelKmOk_(45,10) && travelKmOk_(60,2) && !travelKmOk_(225,24) && travelKmOk_(25,20) && !travelKmOk_(30,40) && travelKmOk_(230,54.2) && travelKmOk_(75,58.1) && travelKmOk_(900,400) && !travelKmOk_(2500,400),
+     'held against the km: 45 minutes for 10 km, an hour for 2 km, 25 minutes for 20 km and 15 hours for 400 km can be; 225 minutes for 24 km and 30 minutes for 40 km cannot');
+  TRAVEL_ON=true; boardMasterlist(adm.token,'travel-times'); boardMasterlist(adm.token,'client');
+  const TT=()=>tab('ML - Travel Times'), row=n=>TT().rows.find(r=>r[0]===n), MICT=PORTS[0];
+  const add=(name,city,km,a,b,note)=>TT().rows.push([name,'CY',city,a,b,240,km,note===undefined?TRAVEL_NOTE:note]);
+  const AD=()=>tab('ML - Client Addresses'), arow=id=>AD().rows.find(r=>r[0]===id), c0=mlClientRows_()[0];
+  const addr=(id,address,km,p,t)=>{ const r=MLADDR_HEADERS.map(()=>''); r[0]=id; r[1]=c0.code; r[2]=c0.name; r[3]=c0.broker; r[4]=id+' WH'; r[5]=address; r[6]='Sample City'; r[10]='ACTIVE'; r[14]=km; r[22]=p===undefined?'':p; r[23]=120; r[24]=t===undefined?'':t; AD().rows.push(r); };
+  global.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f,
+    getDirections:()=>{ __mapsAsked.push(q.o+' → '+q.d); const mn=__mapsMin(q.o,q.d); return mn ? { routes:[{ legs:[{ duration:{ value:Math.round(mn*60) } }] }] } : { routes:[] }; } }; return f; } };
+  // what Google Maps says for a car, by the name in the question: [to or from the port, to or from TCSI]
+  const car={ 'FAR BOX':[150,140], 'FAST BOX':[20,40], 'GOOD BOX':[30,40], 'NO KM BOX':[200,190], 'LONG WAY':[100,200], 'VIA BOX':[100,170], 'OLD FAR':[150,140], 'OLD FAST':[20,40], 'OLD NOKM':[200,190], 'OLD GOOD':[30,40], 'OLD LONG':[153,163], 'OLD NEAR':[15,30],
+    'FAR TOWN ROAD':[600,590], 'WRONG PLACE STREET':[300,280], 'NO ROAD ISLAND':[0,0], 'PAST FAR TOWN':[600,590], 'TYPED FAR TOWN':[600,590], 'NEAR LANE':[10,30] };
+  __mapsMin=(o,d)=>{ const tc=/Tala, Caloocan/.test(o)||/Tala, Caloocan/.test(d), k=Object.keys(car).find(k=>String(o).indexOf(k)===0||String(d).indexOf(k)===0); return k ? car[k][tc?1:0] : /Tala, Caloocan/.test(o) ? 50 : 20; };
+  const asked=n=>__mapsAsked.filter(x=>x.indexOf(n)>=0).length;
+  add('FAR BOX','Bulacan',24,'',''); add('FAST BOX','Manila',40,'',''); add('GOOD BOX','Navotas',10,'',''); add('NO KM BOX','','','',''); add('LONG WAY','Laguna',50,'',''); add('VIA BOX','Laguna',50,'','');
+  addr('AD-FAR','FAR TOWN ROAD 1',400); addr('AD-WRONG','WRONG PLACE STREET 2',20); addr('AD-NONE','NO ROAD ISLAND 3',400);
+  mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; master_(); const mKept=__cache[MASTER_CACHE_KEY]; let n=travelFill_(60);
+  ok(row(MICT)[3]===75, 'TCSI to the port: 50 minutes by car, 75 for a truck');
+  ok(row('GOOD BOX')[4]===45 && row('GOOD BOX')[3]===60 && row('GOOD BOX')[7]===TRAVEL_NOTE && asked('GOOD BOX')===2, 'a CY Google Maps knows (45 minutes for the 10 km of the sheet): its answers are written, as before');
+  ok(row('FAR BOX')[4]===70 && row('FAR BOX')[3]===75 && row('FAR BOX')[7]===TRAVEL_NOTE_KM && asked('FAR BOX')===1,
+     'Google Maps answers 225 minutes for a CY the sheet puts at 24 km: not believed. To the port: 3 minutes for each km (70); from TCSI: the longer of the way to the port (75) and that; the note says so; the way from TCSI is not asked');
+  ok(row('FAST BOX')[4]===120 && row('FAST BOX')[3]===120 && row('FAST BOX')[7]===TRAVEL_NOTE_KM && asked('FAST BOX')===1, 'Google Maps answers 30 minutes for a CY at 40 km (faster than 60 km/h): not believed either, 120 minutes from the km');
+  ok(row('NO KM BOX')[4]===60 && row('NO KM BOX')[3]===75 && row('NO KM BOX')[7]===TRAVEL_NOTE_NONE, 'a CY with no km: an answer of more than 240 minutes is not believed, the estimate of 60 minutes is written');
+  ok(row('LONG WAY')[4]===150 && row('LONG WAY')[3]===150 && row('LONG WAY')[7]===TRAVEL_NOTE && asked('LONG WAY')===2, 'the way to the port fits the km (150 minutes for 50 km) but the way from TCSI (300) is more than an hour longer than by way of the port (75 + 150): the way to the port is taken for it');
+  ok(row('VIA BOX')[4]===150 && row('VIA BOX')[3]===255 && asked('VIA BOX')===2, 'a way from TCSI of 255 minutes is believed for that CY: it is less than an hour longer than by way of the port');
+  // the addresses: held against POD KM
+  ok(arow('AD-FAR')[22]===900 && arow('AD-FAR')[24]===885 && asked('FAR TOWN ROAD')===2, 'an address 400 km from the port: 15 hours for a truck are believed (version 1.2.4 stopped at 8 hours and wrote 20 hours from the km)');
+  ok(arow('AD-WRONG')[22]===60 && arow('AD-WRONG')[24]===90 && asked('WRONG PLACE STREET')===1, 'Google Maps answers 450 minutes for an address at 20 km: not believed, 60 minutes from the km, and to TCSI 30 more without asking');
+  ok(arow('AD-NONE')[22]===1200 && arow('AD-NONE')[24]===1230 && asked('NO ROAD ISLAND')===1, 'no road at all to an address at 400 km: 3 minutes for each km, as before');
+  ok(__props.TRAVEL_FIX==='125' && mKept!==undefined && __cache[MASTER_CACHE_KEY]===mKept, 'the fill leaves the kept lists of the board alone (they were built again after every fill)');
+  // once: what version 1.2.4 wrote
+  delete __props.TRAVEL_FIX; propsStale_();
+  add('OLD FAR','Bulacan',24,210,225); add('OLD FAST','Manila',40,60,30,'Checked by Ana'); add('OLD NOKM','','',285,300); add('OLD GOOD','Navotas',10,60,45); add('OLD LONG','Laguna',54.2,245,230); add('OLD NEAR','Manila',20,50,25);
+  addr('AD-OLD','PAST FAR TOWN 4',400,1200,1230); addr('AD-TYPED','TYPED FAR TOWN 5',400,1300,1330); addr('AD-NEAR','NEAR LANE 6',18,55,90);
+  row('GOOD BOX')[4]=500;      // typed by the office before the correction ran: it cannot be right for 10 km
+  mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; n=travelFill_(60);
+  ok(row('OLD FAR')[4]===70 && row('OLD FAR')[3]===75 && row('OLD FAR')[7]===TRAVEL_NOTE_KM, 'once: the 225 and 210 minutes the first fill wrote for a CY at 24 km are replaced (70 from the km, 75 from TCSI)');
+  ok(row('OLD FAST')[4]===120 && row('OLD FAST')[3]===120 && row('OLD FAST')[7]==='Checked by Ana', '30 minutes for a CY at 40 km too; a note someone wrote stays');
+  ok(row('OLD NOKM')[4]===60 && row('OLD NOKM')[3]===75 && row('OLD NOKM')[7]===TRAVEL_NOTE_NONE, 'a CY with no km and 300 minutes: the estimates');
+  ok(row('OLD GOOD')[4]===45 && row('OLD GOOD')[3]===60 && asked('OLD GOOD')===0 && row('OLD NEAR')[4]===25 && row('OLD NEAR')[3]===50 && asked('OLD NEAR')===0, 'minutes that fit the km are not touched and not asked again (45 for 10 km; 25 for 20 km, an expressway)');
+  ok(row('OLD LONG')[4]===230 && row('OLD LONG')[3]===245 && asked('OLD LONG')===0, '245 minutes from TCSI to a CY that is 230 from the port can be: left as it is');
+  ok(row('GOOD BOX')[4]===45 && __props.TRAVEL_FIX==='125', 'this one time a number that cannot be right is replaced whoever wrote it');
+  ok(arow('AD-OLD')[22]===900 && arow('AD-OLD')[24]===885 && asked('PAST FAR TOWN')===2, 'once: an address at 400 km that got 1,200 minutes from the 8 hours\' limit is asked again: 900 and 885');
+  ok(arow('AD-TYPED')[22]===1300 && arow('AD-TYPED')[24]===1330 && asked('TYPED FAR TOWN')===0 && arow('AD-NEAR')[22]===55 && arow('AD-NEAR')[24]===90 && asked('NEAR LANE')===0 && arow('AD-NONE')[22]===1200, 'a number that is not exactly 3 minutes for each km, or under 8 hours, is left alone (and a place with no road keeps its estimate)');
+  row('GOOD BOX')[4]=500; row('OLD FAR')[3]=400; arow('AD-OLD')[22]=1200; mlistChanged_('ML - Travel Times'); mlistChanged_('ML - Client Addresses'); __mapsAsked.length=0; n=travelFill_(60);
+  ok(row('GOOD BOX')[4]===500 && row('OLD FAR')[3]===400 && arow('AD-OLD')[22]===1200 && n===0 && __mapsAsked.length===0, 'after that one time a typed number is never changed, whatever it is');
+  // the timer: only in the time its run has left
+  { add('TICK BOX','Manila',5,'',''); mlistChanged_('ML - Travel Times'); const U=TICK_FILL_UNTIL; TICK_FILL_UNTIL=0; let tk=portalTick();
+    ok(row('TICK BOX')[4]==='' && !/travel time\(s\) filled/.test(tk), 'a run of the timer that is already long leaves the fill to the next run (Google stops a run after 6 minutes)');
+    TICK_FILL_UNTIL=U; tk=portalTick(); ok(U===280 && row('TICK BOX')[4]===30 && row('TICK BOX')[3]===75 && /2 travel time\(s\) filled/.test(tk), 'the next run fills it: '+String(tk).slice(-50)); }
+  delete global.Maps; __mapsMin=0; __mapsAsked.length=0; TRAVEL_ON=false; restore();
 }
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');

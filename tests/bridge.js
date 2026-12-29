@@ -70,6 +70,7 @@ if (!window.__step64) { CALC_ON = false; BROKER_LOGIN = false; VERSION_NOTES = f
 if (!window.__step65) { CY_ON = false; }
 //   __step66     update step 66 (December 12): Billing, CY charges and E-wallet of a broker, Portal accounts, the booking stop, the client log-in
 if (!window.__step66) { BROKER_ACCOUNT = false; WALLET_ON = false; BOOKING_STOP = false; CLIENT_LOGIN = false; }
+else if (!window.__step131) BOOKING_STOP = true;      // update 131 delivers it off; the older blocks test the stop
 //   __step67     update step 67 (December 12): a broker on the temporary password of the 2C calculator signs in on the tracking page, with a reminder
 if (!window.__step67) { BROKER_TEMP_OK = false; }
 //   __step70     update step 70 (December 13): no Set budget on Shipments, the trip budget of a container comes from the rate matrix
@@ -131,9 +132,21 @@ if (!window.__step101) { PREADV_ON = false; }
 if (!window.__step105) { MLIST_READY_SECS = 0; }
 //   __step106    update step 106 (December 23): the Incoming sheet read behind the screen (INCOMING_BACKGROUND). Older checks expect it read by the refresh itself.
 if (!window.__step106) { INCOMING_BACKGROUND = false; }
+//   __step113    update step 113 (December 27): no form Plan a trip on Planner (PLAN_FORM), the destination of a port container picked in its row (PLAN_PICK_DEST),
+//                the trips with a driver on Dispatch (PLAN_TO_DISPATCH), single or double detected (DOUBLE_DETECT).
+if (!window.__step113) { PLAN_FORM = true; PLAN_PICK_DEST = false; PLAN_TO_DISPATCH = false; DOUBLE_DETECT = false; }
 //   __step110    update step 110 (December 23): the storage fee of the port on Booking and in the booker's window, and the Masterlist tab Port Storage.
 if (!window.__step110) { PORT_FEE_ON = false; }
 //   __step109    update step 109 (December 23): every container of the Incoming sheet has the broker INCOMING_BROKER (One Crystal Logistics OPC), its column names the client.
 if (!window.__step109) { INCOMING_BROKER = ""; }
 //   __step103    update step 103 (December 22): the automatic emails of the Pre-adviser screen
 if (!window.__step103) { PREADV_MAIL = false; }
+//   __step120    update step 120 (December 28): the empty returns are off Booking (BOOKING_EMPTIES) and do not lock the booker (PREADV_LCT_LOCK).
+if (!window.__step120) { BOOKING_EMPTIES = true; PREADV_LCT_LOCK = true; }
+//   __step121    update step 121 (December 28): the empty on the driver's trailer below a planned import (PLAN_MOUNTED).
+if (!window.__step121) { PLAN_MOUNTED = false; }
+if (!window.__step124) { TRAVEL_ON = false; }      // update step 124: travel and waiting times, the ETA on Fleet
+if (!window.__step123) { AUTO_BACK = false; FLEET_LEAN = false; ADDR_TYPED = true; }      // update step 123: the portal decides where the empty goes
+if (!window.__step122) { FLEET_WORK = false; PLANNER_ONLY = false; }      // update step 122: the planner works on Fleet
+if (!window.__step140) { RETURN_ASK_ON = false; YARD_ENDS_TRIP = false; YARD_STARTS_TRIP = false; }      // update step 140: the driver asks dispatch where the empty goes, and waits for the answer
+if (!window.__step138) { EMPTY_PHOTOS_ON = false; }      // update step 138: the photos of the empty container after unloading. Older checks go straight to the empty return
