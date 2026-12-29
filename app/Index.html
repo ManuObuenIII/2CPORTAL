@@ -107,6 +107,9 @@
     input.locked { background:#f1f5f9; color:#334155; border-style:dashed; }
     .lock-note { margin-top:6px; font-size:13px; color:var(--muted); }
     .bx-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:10px 0 4px; }
+    .ask-box { background:#fff7ed; border:1.5px solid #fed7aa; color:#7c2d12; border-radius:12px; padding:12px 14px; line-height:1.45; margin:10px 0; }
+    .yn-more { margin-top:10px; } .yn-more summary { color:var(--muted); font-size:13px; padding:8px 0; cursor:pointer; }
+    .ask-box.ok { background:#f0fdf4; border-color:#86efac; color:#14532d; }
     .bx-t { border:2px dashed var(--line); border-radius:12px; background:#fff center/cover; aspect-ratio:1; padding:0; position:relative; overflow:hidden; font-size:28px; color:var(--muted); cursor:pointer; }
     .bx-t.on { border:2px solid var(--good); }
     .bx-t.need { border-color:var(--bad); }
@@ -1415,7 +1418,7 @@ function tapLabel(status, st) {
       return kind === "TALA" ? "📍 Nasa Tala Yard na" : kind === "DEPOT" ? "📍 Nasa depot / storage na" : kind === "PORT" ? "📍 Nasa Port na" : "📍 Nasa consignee na";
     case S.UNLOAD_START: return "⬇️ Simula ng unloading" + (two ? (at2 ? " (2nd drop)" : " (1st drop)") : "");
     case S.UNLOAD_END: return twoPending(st) ? "✅ Tapos ang unloading sa 1st drop" : "✅ Tapos ang unloading (empty na)";
-    case S.OTW_EMPTY: return "🚛 Papunta sa empty return";
+    case S.OTW_EMPTY: return askOf(st) && askOf(st).to ? "🚛 Papunta na sa " + (askOf(st).yard ? "TCSI" : shortText(askOf(st).to)) : "🚛 Papunta sa empty return";
     case S.AT_EMPTY: return "📍 Nasa empty return na";
     case S.DROPPED: return kind === "TALA" ? "🏁 Yard in sa Tala (naibaba ang container)" : kind === "PORT" ? (bareRun(st) ? "🏁 Nasa Port na (tapos ang byahe)" : "🏁 Naibalik ang empty sa Port") : "🏁 Naibaba / naibalik ang container";
     case S.OTW_GARAGE: return "🏠 Pauwi sa garahe";
@@ -1546,12 +1549,13 @@ async function flush() {
     var q = outbox();
     while (q.length) {
       var it = q[0], fn = { status: "recordStatus", report: "recordTripReport", sos: "sendSos", maint: "submitMaintenanceRequest",
-                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip", por: "recordProofOfReturn", box: "saveEmptyPhoto" }[it.kind];
+                            chat: "sendChat", ca: "requestCashAdvance", pretrip: "submitPretrip", por: "recordProofOfReturn", box: "saveEmptyPhoto", ask: "askReturn" }[it.kind];
       try {
         var res = await call(fn, it.payload);
         if (it.kind === "status" && res && res.needConfirm) { it.payload.forceContainer = true; continue; }
         if (it.kind === "status" && res && res.status) { app.st = res; saveStatusCache(); renderStatus(); }
         if (it.kind === "box") { q = outDrop(it); boxGot(it.payload, res); continue; }
+        if (it.kind === "ask") { q = outDrop(it); askGot(res); continue; }
         if (it.kind === "chat") sentChat = true;
         if (it.kind === "ca") sentCa = true;
         if (it.kind === "por") sentPor = true;
@@ -1561,6 +1565,7 @@ async function flush() {
         toast("Hindi na-save ang naka-pila (" + it.kind + "): " + e.message, true);
         if (it.kind === "status") { refreshStatus(); loadInbox(); }
         if (it.kind === "box") { q = outDrop(it); boxPaint(); continue; }
+        if (it.kind === "ask") { q = outDrop(it); renderStatus(); continue; }
       }
       q = outDrop(it);
     }
@@ -1988,7 +1993,7 @@ function renderStatus() {
     kv.push([st.drop2 ? "1st drop" : "Drop", st.drop]);
     if (st.drop2) kv.push(["2nd drop", st.drop2]);
     if (st.containerNo) kv.push(["Container", contText(st) + (st.shippingLine ? " · " + st.shippingLine : "")]);
-    if (app.init && app.init.conditionLine && CARGO_KIND[st.tripType] && !bareRun(st)) kv.push(["Condition", CARGO_KIND[st.tripType] === "EMPTY" ? "Empty" : "Loaded"]);
+    if (app.init && app.init.conditionLine && CARGO_KIND[st.tripType] && !bareRun(st)) kv.push(["Condition", cargoOf(st.status, st) === "EMPTY" || CARGO_KIND[st.tripType] === "EMPTY" ? "Empty" : "Loaded"]);      // update 140: Empty once it is unloaded
     if (st.sealNo) kv.push(["Seal", st.sealNo]);
     if (eirDropOf(st) && !bareRun(st)) kv.push(["EIR", "Laging kunin ang EIR, at kunan ito ng litrato."]);
     if (st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE") kv.push(["Empty return", st.emptyReturnTo]);
@@ -2009,11 +2014,16 @@ function renderStatus() {
   var allowed = st.allowed && !st.queued && !st.saving ? st.allowed : allowedNext(st);
   var bxAll = boxAll(st), bxN = bxAll.length - boxMissing(st).length;      // update 138: the photos of the empty container come first
   if (!canStart()) allowed = allowed.filter(function(s) { return s !== S.OTW_PICKUP; });      // the office assigns the trips: the driver starts one on the card above
-  $("nextBtns").innerHTML = (bxAll.length ? '<button class="btn' + (bxN < bxAll.length ? '' : ' ghost') + '" id="bxOpen">📷 Litrato ng empty na container (' + bxN + ' sa ' + bxAll.length + ')</button>' : '') + allowed.map(function(s, i) {
+  var ak = askOf(st);      // update 140: where the empty goes is the word of dispatch
+  if (ak && ak.state !== "GO") allowed = allowed.filter(function(s) { return s !== S.OTW_EMPTY; });
+  askTold(st, ak); yardEndTold(st); yardStartTold(st);
+  var yn = yardEnds(st) ? '<div class="ask-box ok" id="ynBox"><b>🏁 Sa TCSI, wala ka nang pipindutin</b><div>Kapag naibaba na ng CY checker ang empty, lalabas dito na tapos na ang byahe.</div></div>' : '';
+  $("nextBtns").innerHTML = (bxAll.length ? '<button class="btn' + (bxN < bxAll.length ? '' : ' ghost') + '" id="bxOpen">📷 Litrato ng empty na container (' + bxN + ' sa ' + bxAll.length + ')</button>' : '') + askHtml(ak, bxN < bxAll.length) + yn + (yn ? '<details class="yn-more"><summary>Naibaba na pero hindi pa tapos ang byahe?</summary>' : '') + allowed.map(function(s, i) {
     var cls = s === S.OTW_EMPTY && bxN < bxAll.length ? "btn ghost" : s === S.MAINTENANCE || s === S.OTW_GARAGE ? "btn ghost" : s === S.DROPPED ? "btn good" : "btn";
     return '<button class="' + cls + '" data-s="' + esc(s) + '"' + (st.saving ? ' disabled' : '') + '>' + esc(tapLabel(s, st)) + '</button>';
-  }).join("");
+  }).join("") + (yn ? '</details>' : '');
   if ($("bxOpen")) $("bxOpen").onclick = boxSheet;
+  if ($("akGo")) $("akGo").onclick = askSend;
   Array.prototype.forEach.call($("nextBtns").querySelectorAll("button[data-s]"), function(b) { b.onclick = function() { onTap(b.getAttribute("data-s")); }; });
   bnrStatus(st, inTrip);      // update 74: "Wala akong natatanggap na budget" and the hold of the trip
   renderDispatch();
@@ -2207,6 +2217,7 @@ function renderDispatch() {
       (cargo ? '<p class="sub"' + (first ? ' id="adEmpty"' : '') + '>' + cargo + '</p>' : '') +
       (eirDropOf(d) || (d.pair && eirDropOf(d.pair)) ? '<p class="sub eir-remind">📄 Laging kunin ang EIR ng byaheng ito, at kunan ito ng litrato.</p>' : '') +
       '<div class="muted">' + esc(d.createdAt) + (d.createdBy ? ' · ' + esc(d.createdBy) : '') + '</div>' +
+      (first && yardStartHint(d) ? '<div class="ask-box ok" id="ysBox"><b>🏗️ Hintayin ang CY checker</b><div>Kapag naisakay na niya ang empty, kusang magsisimula ang byaheng ito.</div></div>' : '') +
       (ahead ? '</div>' : (first ? banNote() + chassisField("adTrailer", "Chassis plate no. (optional)", trailer) : '') +
       (bnrLockOf("", d.id) ? bnrHtml(bnrLockOf("", d.id)) : '<button class="btn" data-i="' + i + '"' + (first ? ' id="adGo"' : '') + '>🚛 ' + (cont ? 'Ituloy: simulan ang pick-up loaded' : 'Simulan ang byahe') + '</button>') + '</div>');
   }).join("");
@@ -2449,6 +2460,7 @@ function onTap(status) {
   if (status === S.OTW_PICKUP) return newTripSheet();
   if (status === S.CONTAINER_OUT) return containerSheet();
   if (status === S.OTW_EMPTY && boxHolds(st)) { toast("Kunan muna ng litrato ang empty na container.", true); return boxSheet(); }
+  if (status === S.OTW_EMPTY && askOf(st)) return askOf(st).state === "GO" ? confirmSheet(status, { emptyReturnTo: askOf(st).to }) : askSend();
   if (status === S.OTW_EMPTY) return emptyReturnSheet();
   if (status === S.DROPPED) return bareRun(st) ? confirmSheet(status, {}) : droppedSheet();       // a run with no container has no EIR to photograph
   if (status === S.UNLOAD_END && (!app.init || app.init.podRequired !== false)) return podSheet();
@@ -2483,6 +2495,9 @@ async function sendStatus(status, extra) {
   if (status === S.OTW_EMPTY) {      // update 138: also from the question "Saan kayo papunta?"
     if (boxHolds(app.st)) { toast("Kunan muna ng litrato ang empty na container.", true); boxSheet(); return; }
     if (BOX.n) { toast("Ipinapadala pa ang mga litrato ng container…"); await BOX.chain; if (boxHolds(app.st)) { boxSheet(); return; } }
+    var ak = askOf(app.st);      // update 140
+    if (ak && ak.state !== "GO") { toast("Hintayin muna ang sagot ng dispatch kung saan ibabalik ang empty.", true); renderStatus(); return; }
+    if (ak) extra = Object.assign({}, extra || {}, { emptyReturnTo: ak.to });
   }
   if (!fastOn()) return sendStatusWait(status, extra);
   var p = Object.assign({ token: app.token, plate: app.plate, status: status, qid: qid(), at: new Date().toISOString(), lat: "", lon: "" }, extra || {});
@@ -2544,7 +2559,7 @@ function queueStatus(p, quiet) {
 // What the card shows for a tap the portal has not answered yet: the latest status the phone knows, moved on by the tap
 function guessStatus(p) {
   var st = Object.assign({}, app.st || {}), first = p.status;
-  delete st.queued; delete st.saving;
+  delete st.queued; delete st.saving; delete st.back;
   if (p.status === S.OTW_PICKUP) {
     first = firstStatus(p.tripType, p.pickup, st);
     st = { work: st.work, workLabel: st.workLabel, driverStarts: st.driverStarts, tripWork: p.tripWork || st.work, tripWorkLabel: p.tripWorkLabel || st.workLabel || "",
@@ -2920,6 +2935,7 @@ function boxSheet() {
     var m = boxMissing(app.st);
     if (m.length) { boxDraw(true); return toast("Kulang pa ng " + m.length + ": " + m.slice(0, 3).map(function(x) { return x.label; }).join(", ") + (m.length > 3 ? "…" : ""), true); }
     closeSheet();
+    var ak = askOf(app.st); if (ak && ak.state === "ASK") askWhereSheet();      // update 140: the next step
   };
   boxDraw();
 }
@@ -2956,6 +2972,79 @@ function boxSend(p) {
     if (isNetErr(err) || err.message === "offline") enqueue("box", p); else toast(err.message, true);
     boxPaint();
   });
+}
+
+/* ---- update 140: the driver asks dispatch where the empty goes ----
+   st.back is what the portal says: ASK (nobody decided yet), ASKED (the question is with dispatch) or GO (the answer: st.back.to). null = not asked for this
+   trip. The answer comes by itself: the card is read again when the office saves something. */
+var ASK = { busy: false, was: "" };
+function askOf(st) {
+  if (!app.init || !app.init.returnAsk || !st || st.status !== S.UNLOAD_END || DROP_KIND[st.tripType] !== "WAREHOUSE" || twoPending(st) || !st.containerNo || st.back === null) return null;
+  var b = st.back || { state: "ASK", to: "" };      // no word yet: the tap is still on its way
+  if (b.state === "ASK" && outbox().some(function(i) { return i.kind === "ask"; })) return { state: "ASKED", to: "", line: true };
+  return b;
+}
+function askHtml(b, photos) {      // photos: some are still missing, they come first
+  if (!b) return "";
+  if (b.state === "GO") return '<div class="ask-box ok" id="akBox"><b>✅ Sagot ng dispatch</b><div>' + (b.yard ? 'Approved: bumalik sa <b>TCSI</b> dala ang empty.' : (b.pre ? 'May pre-advise. ' : '') + 'Dalhin ang empty sa <b>' + esc(shortText(b.to)) + '</b>.') + '</div></div>';
+  if (b.state === "ASKED") return '<div class="ask-box" id="akBox"><b>⏳ Hinihintay ang sagot ng dispatch</b><div>' + (b.line ? 'Walang signal. Ipapadala ang tanong pag may signal na.' : 'Naitanong na' + (b.at ? ' (' + esc(b.at) + ')' : '') + '. Huwag munang umalis. Lalabas dito kung sa TCSI o sa pre-advise ang punta.') + '</div></div>' +
+    (b.line ? '' : '<button class="btn ghost" id="akGo"' + (ASK.busy ? ' disabled' : '') + '>🔄 Itanong ulit</button>');
+  return '<button class="btn' + (photos ? ' ghost' : '') + '" id="akGo"' + (ASK.busy ? ' disabled' : '') + '>📣 Itanong sa dispatch kung saan dadalhin ang empty</button>';
+}
+// The answer came while the app is open: said once
+function askTold(st, b) {
+  var k = (st.tripId || "") + "|" + (b ? b.state : ""), was = ASK.was; ASK.was = k;
+  if (b && b.state === "GO" && was === (st.tripId || "") + "|ASKED") { toast("✅ Sagot ng dispatch: dalhin ang empty sa " + (b.yard ? "TCSI" : shortText(b.to)) + "."); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
+}
+// The empty goes back to TCSI: the CY checker ends the trip there (YARD_ENDS_TRIP); the buttons stay in a fold for the day he cannot
+function yardEnds(st) {
+  if (!app.init || !app.init.yardEnds || !st || !st.tripId) return false;
+  var k = DROP_KIND[st.tripType], y = /\b(TALA|TCSI)\b/i;
+  return k === "WAREHOUSE" ? (st.status === S.OTW_EMPTY || st.status === S.AT_EMPTY) && y.test(st.emptyReturnTo || "") : k === "DEPOT" && (st.status === S.OTW_DROP || st.status === S.AT_DROP) && y.test(st.drop || "") && !y.test(st.pickup || "");
+}
+var YEND = "";      // the trip that waits for the checker
+var YSTART = null;      // the trip seen last: a new one that is already at Container Out was started by the CY checker (YARD_STARTS_TRIP)
+function yardStartTold(st) {
+  if (!st || st.saving || st.queued || !app.init || !app.init.yardStarts) return;
+  var id = st.tripId || "", was = YSTART; YSTART = id;
+  if (was === null || was === id || !id || st.status !== S.CONTAINER_OUT || CARGO_KIND[st.tripType] !== "EMPTY") return;
+  var tp = $("tpBg"); if (tp && tp.textContent.indexOf(st.containerNo) > -1) tp.parentNode.removeChild(tp);      // the pop-up of this trip, still open: it has started
+  toast("🚛 Naisakay na ang empty na " + (st.containerNo || "") + ". Nagsimula na ang byahe mo papunta sa " + shortText(st.drop) + "."); try { loadInbox(); navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+// The trip waits for an empty the checker loads at TCSI
+function yardStartHint(d) { return app.init && app.init.yardStarts && CARGO_KIND[d.tripType] === "EMPTY" && d.containerNo && /\b(TALA|TCSI)\b/i.test(d.pickup || "") && !/\b(TALA|TCSI)\b/i.test(d.drop || ""); }
+function yardEndTold(st) {
+  if (yardEnds(st)) { YEND = st.tripId; return; }
+  if (!YEND || !st) return;
+  var was = YEND; YEND = "";
+  if (st.status !== S.DROPPED || st.tripId !== was || st.saving || st.queued) return;
+  toast("🏁 Naibaba na ang empty sa TCSI. Tapos na ang byahe. Huwag kalimutan ang trip report sa Aking Byahe."); try { loadPending(); loadInbox(); } catch (e) {}
+}
+function askGot(res) {
+  if (app.st && res && res.tripId === app.st.tripId && app.st.status === S.UNLOAD_END) { app.st.back = res.back || null; app.st.emptyReturnTo = res.emptyReturnTo || ""; saveStatusCache(); }
+  renderStatus();
+}
+function askWhereSheet() {
+  var el = openSheet('<h2>📣 Saan dadalhin ang empty?</h2><p class="sub">Itanong sa dispatch kung babalik sa TCSI o may pre-advise na. Hintayin ang sagot bago umalis sa warehouse.</p>' +
+    '<button class="btn" id="asGo">Itanong sa dispatch</button><button class="btn ghost" id="asNo">Mamaya na</button>');
+  el.querySelector("#asNo").onclick = closeSheet;
+  el.querySelector("#asGo").onclick = function() { closeSheet(); askSend(); };
+}
+async function askSend() {
+  if (ASK.busy) return;
+  if (boxHolds(app.st)) { toast("Kunan muna ng litrato ang empty na container.", true); boxSheet(); return; }
+  ASK.busy = true; renderStatus();
+  try {
+    if (BOX.n) { await BOX.chain; if (boxHolds(app.st)) { boxSheet(); return; } }
+    var b = askOf(app.st); if (!b || b.state === "GO") return;
+    var p = { token: app.token, plate: app.plate, tripId: app.st.tripId || "", qid: qid() };
+    if (!navigator.onLine || outbox().length || app.saving) { if (!b.line) enqueue("ask", p); return; }
+    try {
+      var res = await call("askReturn", p); askGot(res);
+      if (res.back && res.back.state === "ASKED") toast("✓ Naitanong na sa dispatch. Hintayin ang sagot.");
+      else if (res.back && res.back.state === "GO") toast("✅ Dalhin ang empty sa " + (res.back.yard ? "TCSI" : shortText(res.back.to)) + ".");
+    } catch (e) { if (isNetErr(e)) enqueue("ask", p); else toast(e.message, true); }
+  } finally { ASK.busy = false; renderStatus(); flush(); }
 }
 
 /* ---- On The Way Empty Return ---- */
@@ -4760,7 +4849,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 139;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 140;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -4968,6 +5057,7 @@ function leaveSpot(st) {
   if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
   if (st.status === S.UNLOAD_END) {
     if (twoPending(st)) return { at: st.drop, go: [{ to: st.drop2, status: S.OTW_DROP, why: "2nd drop ng trip" }] };
+    if (askOf(st) && askOf(st).state !== "GO") return { at: drop, go: [] };      // update 140: dispatch has not answered yet
     var er = st.emptyReturnTo || ((i.returnDepots || [])[0] || "");
     return { at: drop, go: er ? [{ to: er, status: S.OTW_EMPTY, extra: { emptyReturnTo: er }, why: "Empty return ng trip" }] : [] };
   }
