@@ -5005,8 +5005,9 @@ function mekanikoSosSync_(feed) {
   vals.forEach(function(v, i) {
     var at = ms_(v[0]), jo = clean_(v[15]), state = clean_(v[16]);
     if (!jo) {
+      // No state at all: saved while MyMekaniko was not connected yet. Sent too, unless the office already acknowledged it.
       // PENDING of the last two minutes: the request that saved it is still sending it
-      if (!/^(PENDING|NOT SENT)/.test(state) || !at || now - at > 3 * 86400000 || (state === "PENDING" && now - (ms_(v[13]) || at) < 120000) || tries >= 5) return;
+      if ((state ? !/^(PENDING|NOT SENT)/.test(state) : !!clean_(v[14])) || !at || now - at > 3 * 86400000 || (state === "PENDING" && now - (ms_(v[13]) || at) < 120000) || tries >= 5) return;
       tries++;
       var r = mekanikoSos_(v);
       sh.getRange(start + i, 16, 1, 2).setValues([[r.jo, r.state]]);
@@ -5071,8 +5072,9 @@ function mekanikoSync_(force) {
   var start = Math.max(2, sh.getLastRow() - 300), vals = sh.getRange(start, 1, sh.getLastRow() - start + 1, MAINT_HEADERS.length).getValues();
   var now = Date.now(), sent = 0, moved = 0, tries = 0, keyOf = function(map, label) { for (var k in map) if (map[k] === label) return k; return ""; };
   vals.forEach(function(v, i) {
+      // No state at all: saved while MyMekaniko was not connected yet. Sent like a PENDING one.
     var state = clean_(v[18]), at = ms_(v[0]);
-    if (clean_(v[17]) || !/^(PENDING|NOT SENT)/.test(state) || up_(v[12]) === "DONE" || !at || now - at > 3 * 86400000 || tries >= 5) return;
+    if (clean_(v[17]) || (state && !/^(PENDING|NOT SENT)/.test(state)) || up_(v[12]) === "DONE" || !at || now - at > 3 * 86400000 || tries >= 5) return;
     tries++;
     var r = mekanikoSend_({ id: clean_(v[1]), plate: clean_(v[2]), trailer: clean_(v[3]), by: clean_(v[4]), catKey: keyOf(MAINT_CATEGORIES, clean_(v[5])),
       category: clean_(v[5]), urgKey: keyOf(MAINT_URGENCY, clean_(v[6])), description: clean_(v[7]), odometer: v[8], photos: links_(v[9]),
