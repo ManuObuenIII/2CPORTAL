@@ -266,7 +266,8 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
   { v: 136, date: "Dec 29, 2026",
-    o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."] },
+    o: ["2C Shipper: the number \"Booked, not in yet\" on In the yard is right at once after a CY client books a container or cancels a booking (before, up to 2 minutes later)."],
+    d: [] },
   { v: 135, date: "Dec 29, 2026",
     o: ["2C Shipper, CY clients: new tab In the yard. Each container of the client at TCSI with its date in, days stored and status, and the ones that left in the last 90 days.",
         "2C Shipper, CY clients: new tabs CY charges and E-wallet, for the containers the client pays itself: the charges so far of each container, the balance, and a button to send the proof of a deposit. The office confirms it on Portal accounts.",
