@@ -23,6 +23,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `rider99.js` | update 99: 2C Rider (`?page=rider`). Made-up trips to a port, a rider account on a phone-sized screen: Gate pass, Budget and Gate in, the tab RIDER HANDOVERS, the refusals, Take back, the Rider screen on 2C Board, `RIDER_APP = false`. Pictures `shots/b241`-`b244` |
 | `inside126.js` | update 126: 2C Rider, the list Inside the port: which trucks are on it, the time, the call, the location, on a phone. Pictures `shots/b370`, `b371` |
 | `yard127.js` | update 127: LOADED, EMPTY, BARE of a tractor from the lifts of the CY checker, in the gate log (yard portal), on Fleet and in the driver app; taken back, 2×20, a truck that left. Picture `shots/b380` |
+| `yardmap128.js` | update 128: the yard map with a made-up bay plan of 87 containers. Drag, refuse, undo, Date in and Date out from the map, a second checker, search, Fix the map, and a phone. Pictures `shots/b390` to `b395` |
 | `ml105.js` | update 105: the Masterlist kept ready on the server and on the board, saves shown at once and sent in a line, refused saves given back |
 | `fast106.js` | update 106: the Incoming sheet read behind the screen, no second reading right after a slow one, the safety refresh every 3 minutes, server seconds in the problem log |
 | `onego108.js` | update 108: the one-go reading gives the same answers as tab by tab, the number of questions to Google, what happens when Google refuses, the kept lists (Node only, made-up month of `perf.js`) |

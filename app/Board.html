@@ -961,6 +961,27 @@
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
     /* update 99: 2C Rider and the Rider screen */
+    /* update 128: the yard map */
+    .ym-seg { margin:0 0 12px; } [data-tab="yard"].ym-on > *:not(.bar):not(.ym-seg):not(#ymCard) { display:none !important; }
+    #ymCard { padding:0; overflow:hidden; border:0; background:#0f1b2d; color:#e8eef7; border-radius:18px; } #ymCard.full { position:fixed; inset:0; z-index:60; border-radius:0; overflow:auto; margin:0; }
+    .ym-hud { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:12px 14px; background:linear-gradient(180deg,#1c2f4b,#132238); border-bottom:2px solid #f5b301; }
+    .ym-hud .ym-name { font-weight:800; font-size:16px; letter-spacing:.02em; } .ym-stat { font-size:12px; color:#b8c7dc; white-space:nowrap; } .ym-stat b { font-size:17px; color:#fff; font-variant-numeric:tabular-nums; margin-right:3px; }
+    .ym-bar { flex:1 1 90px; max-width:240px; height:12px; border-radius:99px; background:#0a1422; overflow:hidden; box-shadow:inset 0 0 0 1px #33496a; } .ym-bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#34d399,#f5b301); transition:width .5s; }
+    .ym-tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; } .ym-b { border:1px solid #3d5578; background:#21364f; color:#fff; border-radius:10px; padding:7px 11px; min-height:36px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; } .ym-b:hover { background:#2c4767; } .ym-b.on { background:#f5b301; color:#1f1500; border-color:#f5b301; } .ym-b:disabled { opacity:.5; }
+    .ym-b:focus-visible, .ym-c:focus-visible { outline:3px solid #fff; outline-offset:1px; }
+    .ym-body { display:grid; grid-template-columns:minmax(0,1fr) 290px; } .ym-side { order:2; } .ym-stage { position:relative; min-width:0; } #ymCv { display:block; width:100%; cursor:default; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    .ym-side { background:#132238; border-left:1px solid #27405f; padding:12px; min-width:0; } .ym-side h4 { margin:0 0 6px; font-size:13px; color:#fff; } .ym-side h4 span { color:#9fb2cc; font-weight:600; } .ym-hint { font-size:12px; color:#a9bad2; margin:0 0 8px; line-height:1.45; }
+    .ym-tray { display:flex; flex-direction:column; gap:7px; max-height:330px; overflow:auto; margin-bottom:14px; } .ym-c { flex:none; text-align:left; border:0; border-radius:7px; color:#fff; padding:8px 10px; font:inherit; cursor:grab; box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 0 2px 0 rgba(0,0,0,.45); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } .ym-c b { display:block; font-size:13.5px; letter-spacing:.03em; } .ym-c small { display:block; font-size:11px; opacity:.94; margin-top:1px; }
+    .ym-info { background:#fff; color:#111827; border-radius:14px; padding:12px; margin-bottom:14px; } .ym-info .ym-no { font-size:18px; font-weight:800; letter-spacing:.03em; } .ym-info .ym-at { display:inline-block; background:#0f1b2d; color:#fff; font-weight:800; font-size:12px; border-radius:7px; padding:3px 8px; margin:4px 0; } .ym-info dl { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin:6px 0; font-size:12.5px; } .ym-info dt { color:#5b6678; } .ym-info dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+    .ym-warn { background:#fff4d6; color:#7a4a00; border-radius:8px; padding:6px 8px; font-size:12px; margin:6px 0; } .ym-acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .ym-log { list-style:none; margin:0; padding:0; font-size:12px; max-height:300px; overflow:auto; } .ym-log li { padding:7px 0; border-top:1px solid #27405f; line-height:1.4; } .ym-log b { color:#fff; } .ym-log span { color:#a9bad2; } .ym-log button { float:right; margin-left:6px; padding:4px 9px; min-height:28px; }
+    .ym-say { position:absolute; left:50%; top:10px; transform:translateX(-50%); background:#f5b301; color:#1f1500; font-weight:800; font-size:13px; border-radius:99px; padding:8px 14px; box-shadow:0 6px 18px rgba(0,0,0,.4); z-index:2; max-width:92%; text-align:center; } .ym-say button { margin-left:8px; border:0; background:#1f1500; color:#fff; border-radius:99px; padding:4px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    #ymGhost { position:fixed; left:0; top:0; z-index:9999; pointer-events:none; will-change:transform; }
+    @media (max-width:860px) {
+      .ym-body { display:flex; flex-direction:column; } .ym-side { display:contents; } #ymTrayWrap, #ymLogWrap { background:#132238; padding:10px 12px; } .ym-stage { order:1; } #ymLogWrap { order:2; } .ym-hud { padding:10px; gap:7px 10px; } .ym-tools { margin-left:0; }
+      .ym-tray { flex-direction:row; max-height:none; overflow-x:auto; padding-bottom:4px; margin-bottom:0; } .ym-tray .ym-c { min-width:128px; }
+      .ym-info { position:fixed; left:8px; right:8px; bottom:8px; z-index:70; margin:0; box-shadow:0 -6px 30px rgba(0,0,0,.45); }
+    }
     .cy-room { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:6px 0 10px; } .cy-room input { width:86px; margin:0 0 0 6px; display:inline-block; } .cy-room label { margin:0; } .cy-adv { padding:0 0 10px; line-height:2; } .cy-free summary { cursor:pointer; font-weight:700; padding:10px 0; }
   .sp-noadr { color:#b45309; font-size:12.5px; }
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
@@ -2043,6 +2064,17 @@
         <button class="btn sm" id="cyAdd" hidden>+ Container in (typed)</button>
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
+      <div class="seg ym-seg" id="ymSeg" role="group" aria-label="View of the yard" hidden><button type="button" data-ymv="lists">Date in / Date out</button><button type="button" data-ymv="map">Yard map</button></div>
+      <div class="card" id="ymCard" hidden>
+        <div class="ym-hud"><span class="ym-name"><span class="cy-yard">TCSI</span> yard map</span><span class="ym-stat"><b id="ymN">0</b>of <span id="ymCap">196</span> spots</span><span class="ym-bar" aria-hidden="true"><i id="ymFill"></i></span><span class="ym-stat"><b id="ymToday">0</b>moves today</span>
+          <span class="ym-tools"><button type="button" class="ym-b" id="ymFix" aria-pressed="false">Fix the map</button><button type="button" class="ym-b" id="ymPlan">Load bay plan</button><button type="button" class="ym-b" id="ymSnd" aria-pressed="true">Sound on</button><button type="button" class="ym-b" id="ymFull">Full screen</button></span></div>
+        <div class="ym-body">
+          <div class="ym-side" id="ymSideA"><div id="ymInfo"></div>
+            <div id="ymTrayWrap"><h4>To place <span id="ymTrayN"></span></h4><p class="ym-hint" id="ymHint"></p><div class="ym-tray" id="ymTray"></div></div>
+            <div id="ymLogWrap"><h4>Latest moves</h4><ul class="ym-log" id="ymLog"></ul></div></div>
+          <div class="ym-stage"><div class="ym-say" id="ymSay" hidden></div><canvas id="ymCv" role="img" aria-label="Map of the container yard"></canvas></div>
+        </div>
+      </div>
       <div class="tiles" id="cyTiles"></div>
       <div class="card" id="cyPickCard" hidden><h3>Outgoing empty for each driver <span class="muted" id="cyPickN"></span></h3>
         <p class="sub" id="cyPickSub">Drivers the Planner sends to <span class="cy-yard">TCSI</span> with an empty to ground. Give each one a grounded empty that has a return booking. The Planner then assigns the import.</p>
@@ -2673,7 +2705,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 127;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 128;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2916,7 +2948,7 @@ function liveSeen(m) {
 var LIVE_SCREENS = {
   ship: function() { loadShip("live"); }, disb: function() { loadDisb("live"); }, billing: function() { loadBilling("live"); }, mgmt: function() { loadMgmt("live"); },
   rates: function() { loadRates("live"); }, chassis: function() { if (!CS.busy) loadChassis(true); loadTruckWork("live"); }, trips: function() { if (TP.data) loadTripList("live"); },
-  confirm: function() { loadConfirm(true); }, preadv: function() { loadPreadv(true); }, mlist: function() { if (!mlTyping() && !ML.q) loadMlist(ML.k, true); }
+  confirm: function() { loadConfirm(true); }, yard: function() { if (YMAP.view === "map" && YD.data && YD.data.map && !($("modalRoot") && $("modalRoot").firstChild)) loadCyard(); }, preadv: function() { loadPreadv(true); }, mlist: function() { if (!mlTyping() && !ML.q) loadMlist(ML.k, true); }
 };
 function liveScreen() {
   var fn = LIVE_SCREENS[B.tab];
@@ -3333,7 +3365,7 @@ var VIEW_HIDE = {
   ship: ["#spUpCard", "#spIncRead", "#spClear", "#spBudBar", "#spPickAll", "input[data-pick]", "[data-rm]", "[data-back]", "[data-book]", "[data-pa]", "[data-bud]"],
   preadv: ["#pvAdd", "#pvLineAdd", "#pvMailRun", "#pvMailSet", "[data-pv]", "[data-pvl]"],
   track: ["#ttAddB", "#ttAddC", "[data-tta]", "[data-ttlink]"],
-  yard: ["#cyAdd", "#cyRatesSave", "[data-yd]"], rider: ["[data-rd=undo]"],
+  yard: ["#cyAdd", "#cyRatesSave", "[data-yd]", "#ymFix", "#ymPlan", "[data-ymu]"], rider: ["[data-rd=undo]"],
   sos: ["#sosList button[data-row]", "#maintList select", "#maintList [data-save]", "#maintList input", "[data-mm]"],
   duty: ["#dtStart", "#dtEnd", "#dtNoteIn", "label[for=dtNoteIn]", "#tkCard", "#dtTasks .acts"],
   bplan: ["#bpSend", "#bpGive", "[data-bpa=ok]", "[data-bpa=no]", "[data-bpa=tr]", "[data-bpa=cancel]", "[data-bpa=takeback]"],
@@ -11309,6 +11341,7 @@ $("cyPick").addEventListener("click", async function(e) {
 });
 function renderCyard() {
   var d = YD.data; if (!d) return;
+  if (YMAP.drag && YMAP.drag.on) { YMAP.stale = true; return; }      // update 128: a container hangs on the pointer
   var q = $("cyFind").value.trim().toUpperCase(), qk = q.replace(/[^A-Z0-9]/g, "");
   var hit = function(x) { var t = [x.containerNo, x.client, x.broker, x.line, x.plate].join(" ").toUpperCase(); return !q || t.indexOf(q) > -1 || (qk.length >= 4 && t.replace(/[^A-Z0-9]/g, "").indexOf(qk) > -1); };
   Array.prototype.forEach.call(document.querySelectorAll(".cy-yard"), function(e) { e.textContent = d.yard; });
@@ -11344,6 +11377,7 @@ function renderCyard() {
   $("cyRepCard").hidden = !d.report.length || !!d.dash;
   $("cyDashCard").hidden = !d.dash; $("cyArrCard").hidden = !!d.dash; $("cyInCard").hidden = !!d.dash && !d.money;
   if (d.dash) ydDash(d, hit);
+  ymTake(d);      // update 128: the yard map
   $("cyRep").innerHTML = ydTable(["Container", "Client · broker", "On the yard report since", ""], d.report.filter(hit).map(function(x) {
     var k = d.report.indexOf(x);
     return '<tr><td>' + ydCont(x) + '</td><td>' + ydWho(x) + '</td><td class="nw">' + esc(x.yardAt || "—") + '</td><td class="nw">' + lift("rep:" + k, "Lift-off") + '</td></tr>';
@@ -11500,6 +11534,7 @@ function ydForm(kind, x) {
 /* Update 82 (CY_SELECT_ONLY): "checker can only select container number and plate". Date in / Date out with two lists; what the container is and
    who drives the plate is shown, not typed. kind IN: the Incoming list; OUT: the containers in the yard. x = the container pressed, or none (+ Date in). */
 function ydPick(kind, x) {
+  YMAP.pend = null;      // update 128: only a drop on the yard map sets it, after this
   var d = YD.data, isIn = kind === "IN", list = isIn ? ydList(d, "in").map(function(e) { return e.x; }) : d.inYard;
   YD.photos = [];
   var keyOf = function(c) { return isIn ? c.containerNo : c.id; };
@@ -11601,7 +11636,7 @@ function ydLift(kind, x) {
   };
   return el;
 }
-$("cyFind").oninput = function() { renderCyard(); };
+$("cyFind").oninput = function() { renderCyard(); ymFind(); };
 $("cyRefresh").onclick = function() { loadCyard(); };
 $("cyAdd").onclick = function() { if (YD.data) (YD.data.selectOnly ? ydPick : YD.data.dash ? ydForm : ydLift)("IN", null); };
 document.querySelector('[data-tab="yard"]').addEventListener("click", async function(e) {
@@ -11637,6 +11672,358 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
     catch (er2) { sv.disabled = false; $("cyRatesMsg").innerHTML = '<span class="bad-txt">' + esc(er2.message) + '</span>'; }
   }
 });
+/* Yard map (update 128, YARD_MAP): the bay plan of TCSI drawn as a yard in a game. 7 bays one behind the other, 7 lines (Line 7 left, Line 1 beside the
+   loading bay), 4 tiers. A container is dragged to a stack and lands on top; to the loading bay = Date out; from the list to a stack = Date in. */
+var YMAP = { view: "lists", spots: [], moves: [], today: 0, sel: "", arm: "", fix: false, snd: true, drag: null, anims: {}, dust: [], q: [], busy: false, pend: null, stale: false, raf: 0, hover: null, seen: false, truckY: 0, geo: null, ext: {} };
+var YM_COL = ["#64748b", "#1f6fb2", "#1d8a5b", "#b8620e", "#6b4fb3", "#0f7f8c", "#a8396f", "#4d6b1f", "#3b4ea8", "#8a5a2b"];
+var YM_CALM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+function ymColor(no, mark) {
+  if (/OWNED/i.test(mark || "")) return "#d71920";
+  var p = String(no).slice(0, 4), h = 0; for (var i = 0; i < 4; i++) h += (p.charCodeAt(i) || 0) * [3, 7, 1, 0][i];
+  return YM_COL[h % YM_COL.length];
+}
+function ymTint(hex, k) { var n = parseInt(hex.slice(1), 16), f = function(c) { return Math.max(0, Math.min(255, Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k)))); }; return "rgb(" + f(n >> 16) + "," + f(n >> 8 & 255) + "," + f(n & 255) + ")"; }
+function ymName(s) { return "BAY " + s.b + " L" + s.l + " T" + s.t; }
+function ymOf(no) { return YMAP.spots.filter(function(s) { return s.no === no; })[0] || null; }
+function ymAt(b, l, t) { return YMAP.spots.filter(function(s) { return s.b === b && s.l === l && s.t === t; })[0] || null; }
+function ymStack(b, l) { return YMAP.spots.filter(function(s) { return s.b === b && s.l === l; }).sort(function(a, c) { return a.t - c.t; }); }
+function ymOn(s) { return YMAP.spots.filter(function(x) { return x.b === s.b && x.l === s.l && x.t > s.t; }).sort(function(a, c) { return c.t - a.t; }); }
+function ymYard(no) { return ((YD.data && YD.data.inYard) || []).filter(function(x) { return x.containerNo === no; })[0] || null; }
+function ymMay() { return !!(YD.data && YD.data.map && YD.data.map.may && mayDo("boardYardMove")); }
+// Where a container dropped on a stack lands: on top (fix: the tier under the pointer). null = it cannot land there
+function ymLand(no, b, l, t) {
+  var m = YD.data.map, st = ymStack(b, l).filter(function(s) { return s.no !== no; }), old = ymOf(no);
+  if (YMAP.fix) { t = Math.max(1, Math.min(m.tiers, t || 1)); return st.some(function(s) { return s.t === t; }) || (old && old.b === b && old.l === l && old.t === t) ? null : { b: b, l: l, t: t }; }
+  var top = st.length ? st[st.length - 1].t : 0;
+  if (top !== st.length || top >= m.tiers || (old && old.b === b && old.l === l)) return null;      // a gap in the stack, a full stack, its own stack
+  return { b: b, l: l, t: top + 1 };
+}
+/* ---- the drawing ---- */
+function ymGeo() {
+  var cv = $("ymCv"), W = Math.max(280, Math.round(cv.parentNode.clientWidth)), m = YD.data.map, small = W < 620, g = { W: W, small: small, bays: m.bays, lines: m.lines, tiers: m.tiers };
+  g.lane = small ? 54 : Math.min(150, Math.round(W * .15)); g.sx = small ? 7 : 18; g.sy = small ? 9 : 13; g.h = small ? 27 : 23; g.pad = small ? 19 : 32; g.top = small ? 46 : 58;
+  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 24 : 24; g.pitch = m.tiers * g.h + g.sy + g.gap;
+  g.H = Math.round(g.top + m.bays * g.pitch + 14); g.lx = W - g.lane;
+  return g;
+}
+function ymX(g, l) { return g.pad + (g.lines - l) * g.w; }
+function ymY(g, b, t) { return g.top + b * g.pitch - g.gap + 6 - (t - 1) * g.h; }      // the ground line of tier t
+function ymRound(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+// One container: x, y = the left bottom corner of its door end
+function ymBox(c, g, x, y, s, o) {
+  o = o || {};
+  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sx = g.sx * short, sy = g.sy * short, col = o.dim ? "#626c79" : ymColor(s.no, s.mark), top = y - h;
+  c.globalAlpha = o.alpha == null ? 1 : o.alpha;
+  c.fillStyle = ymTint(col, .22); c.beginPath(); c.moveTo(x, top); c.lineTo(x + sx, top - sy); c.lineTo(x + w + sx, top - sy); c.lineTo(x + w, top); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(0,0,0,.16)"; c.lineWidth = 1; c.beginPath(); for (var i = 1; i < 6; i++) { var px = x + w * i / 6; c.moveTo(px, top); c.lineTo(px + sx, top - sy); } c.stroke();
+  c.fillStyle = ymTint(col, -.42); c.beginPath(); c.moveTo(x + w, y); c.lineTo(x + w, top); c.lineTo(x + w + sx, top - sy); c.lineTo(x + w + sx, y - sy); c.closePath(); c.fill();
+  var gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, ymTint(col, .08)); gr.addColorStop(1, ymTint(col, -.2)); c.fillStyle = gr; c.fillRect(x, top, w, h);
+  c.strokeStyle = "rgba(0,0,0,.35)"; c.strokeRect(x + .5, top + .5, w - 1, h - 1);
+  c.strokeStyle = "rgba(255,255,255,.2)"; c.beginPath(); [.05, .95].forEach(function(k) { c.moveTo(x + w * k, top + 2); c.lineTo(x + w * k, y - 2); }); c.stroke();
+  c.fillStyle = "rgba(255,255,255,.55)"; [[x, top], [x + w - 3, top], [x, y - 3], [x + w - 3, y - 3]].forEach(function(p) { c.fillRect(p[0], p[1], 3, 3); });
+  c.fillStyle = o.dim ? "rgba(255,255,255,.5)" : "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 2;
+  if (w >= 86) { c.font = "800 " + Math.min(13, w / 8.2).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h / 2 + .5); }
+  else { c.font = "700 " + Math.min(9, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(0, 4), x + w / 2, top + h * .28); c.font = "800 " + Math.min(11, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(4), x + w / 2, top + h * .69); }
+  c.shadowBlur = 0;
+  if (o.booked) { c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(x + w - 1, top); c.lineTo(x + w - 11, top); c.lineTo(x + w - 1, top + 10); c.closePath(); c.fill(); }
+  if (o.warn) { c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 8, top + 7, 6, 0, 7); c.fill(); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui,sans-serif"; c.fillText("!", x + 8, top + 7.5); }
+  if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 3; c.strokeRect(x - 1, top - 1, w + 2, h + 2); }
+  c.globalAlpha = 1;
+}
+function ymTruck(c, g, y, lit) {      // a tractor with an empty trailer in the loading bay, seen from behind and above
+  var w = Math.min(g.lane * .62, 74), x = g.lx + (g.lane - w) / 2 + 2, L = g.small ? 74 : 92;
+  c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(x - 3, y - L + 6, w + 9, L);
+  c.fillStyle = "#e8edf4"; ymRound(c, x + 2, y - L - 14, w - 4, 26, 6); c.fill(); c.fillStyle = "#d71920"; c.fillRect(x + 2, y - L + 3, w - 4, 5); c.fillStyle = "#1c2f4b"; c.fillRect(x + 7, y - L - 9, w - 14, 9);
+  c.fillStyle = "#111827"; [0, 1, 2].forEach(function(i) { c.fillRect(x - 3, y - 14 - i * 13, 6, 10); c.fillRect(x + w - 3, y - 14 - i * 13, 6, 10); });
+  c.fillStyle = lit ? "#22c55e" : "#64748b"; c.fillRect(x + 4, y - L + 14, w - 8, L - 16); c.fillStyle = "rgba(0,0,0,.25)"; for (var i = 1; i < 5; i++) c.fillRect(x + 4, y - L + 14 + i * (L - 16) / 5, w - 8, 2);
+}
+function ymStacker(c, g, y) {      // the reach stacker: stands beside the bay of the last move
+  var x = g.lx + 6, k = g.small ? .62 : 1;
+  c.save(); c.translate(x, y); c.scale(k, k);
+  c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(2, -4, 74, 7); c.fillStyle = "#111827"; [14, 60].forEach(function(p) { c.beginPath(); c.arc(p, -8, 10, 0, 7); c.fill(); }); c.fillStyle = "#64748b"; [14, 60].forEach(function(p) { c.beginPath(); c.arc(p, -8, 4, 0, 7); c.fill(); });
+  c.fillStyle = "#f5b301"; ymRound(c, 8, -32, 64, 20, 5); c.fill(); c.fillStyle = "#1c2f4b"; ymRound(c, 38, -48, 20, 18, 4); c.fill(); c.strokeStyle = "#d99a00"; c.lineWidth = 7; c.beginPath(); c.moveTo(66, -36); c.lineTo(8, -58); c.stroke(); c.fillStyle = "#475569"; c.fillRect(-4, -60, 22, 6);
+  c.restore();
+}
+function ymEase(p) { return 1 - Math.pow(1 - p, 3); }
+function ymBounce(p) { return p < .62 ? (p / .62) * (p / .62) : 1 - Math.sin((p - .62) / .38 * Math.PI) * .09; }
+function ymDraw() {
+  YMAP.raf = 0;
+  var d = YD.data; if (!d || !d.map || $("ymCard").hidden || B.tab !== "yard") return;
+  var cv = $("ymCv"), g = YMAP.geo = ymGeo(), dpr = Math.min(3, window.devicePixelRatio || 1), now = performance.now(), live = false;
+  if (cv.width !== Math.round(g.W * dpr) || cv.height !== Math.round(g.H * dpr)) { cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); cv.style.height = g.H + "px"; }
+  var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, g.W, g.H);
+  // sky, port cranes, fence, ground
+  var sky = c.createLinearGradient(0, 0, 0, g.top); sky.addColorStop(0, "#6db3e8"); sky.addColorStop(1, "#d5ecf9"); c.fillStyle = sky; c.fillRect(0, 0, g.W, g.top);
+  c.strokeStyle = "#7f9bb5"; c.lineWidth = 2; for (var k = 0; k < Math.ceil(g.W / 210); k++) { var cx = 40 + k * 210, cy = g.top - 12; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + 5, 12); c.lineTo(cx + 30, 12); c.lineTo(cx + 35, cy); c.moveTo(cx - 34, 15); c.lineTo(cx + 62, 15); c.moveTo(cx + 12, 4); c.lineTo(cx - 34, 15); c.moveTo(cx + 12, 4); c.lineTo(cx + 62, 15); c.stroke(); }
+  c.fillStyle = "#5d7f4c"; c.fillRect(0, g.top - 14, g.W, 6);
+  var gr = c.createLinearGradient(0, g.top, 0, g.H); gr.addColorStop(0, "#59626e"); gr.addColorStop(1, "#454d58"); c.fillStyle = gr; c.fillRect(0, g.top - 8, g.W, g.H);
+  c.strokeStyle = "rgba(230,238,247,.55)"; c.lineWidth = 1; c.beginPath(); for (var f = 0; f < g.W; f += 14) { c.moveTo(f, g.top - 20); c.lineTo(f, g.top - 8); } c.moveTo(0, g.top - 18); c.lineTo(g.W, g.top - 18); c.stroke();
+  // loading bay
+  var drag = YMAP.drag && YMAP.drag.on ? YMAP.drag : null, no = drag ? drag.no : YMAP.arm, out = drag && YMAP.hover === "OUT", canOut = no && ymOf(no);
+  c.fillStyle = out ? "#14532d" : "#343b45"; c.fillRect(g.lx, g.top - 8, g.lane, g.H); c.strokeStyle = canOut ? "#4ade80" : "#f5b301"; c.lineWidth = canOut ? 4 : 2; c.setLineDash([10, 8]); c.strokeRect(g.lx + 2, g.top - 5, g.lane - 5, g.H - g.top + 1); c.setLineDash([]);
+  c.save(); c.translate(g.lx + g.lane / 2, g.top + g.pitch * (g.bays - 2.5)); c.rotate(Math.PI / 2); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgba(255,255,255,.85)"; c.font = "800 " + (g.small ? 11 : 14) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(canOut ? "DROP HERE: DATE OUT" : "LOADING BAY", 0, 0); c.restore();
+  var bay = 1, lt = YMAP.lastTo || null; if (lt) bay = lt.b;
+  var ty = ymY(g, bay, 1); if (!YMAP.truckY || YM_CALM) YMAP.truckY = ty; else if (Math.abs(ty - YMAP.truckY) > .8) { YMAP.truckY += (ty - YMAP.truckY) * .14; live = true; } else YMAP.truckY = ty;
+  ymTruck(c, g, ymY(g, g.bays, 1) + 4, out); ymStacker(c, g, Math.min(YMAP.truckY, ymY(g, g.bays - 1, 1)));
+  // the stacks, the far bay first
+  var q = $("cyFind").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), hits = {}, any = false;
+  if (q.length >= 2) YMAP.spots.forEach(function(s) { if (ymHit(s, q)) { hits[s.no] = 1; any = true; } });
+  var pulse = YM_CALM ? .7 : .5 + .5 * Math.sin(now / 190), tar = drag && YMAP.hover && YMAP.hover !== "OUT" ? YMAP.hover : null, late = [];
+  for (var b = 1; b <= g.bays; b++) {
+    var y0 = ymY(g, b, 1);
+    c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(g.pad - 3, y0 - g.sy - 1, g.w * g.lines + 6, g.sy + 5);
+    c.save(); c.translate(g.small ? 10 : 17, y0 - g.h * 1.6); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#f5b301"; c.font = "800 " + (g.small ? 12 : 15) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("BAY " + b, 0, 0); c.restore(); c.textBaseline = "middle";
+    for (var l = g.lines; l >= 1; l--) {
+      var x = ymX(g, l), st = ymStack(b, l), land = no ? ymLand(no, b, l, 1) : null;
+      c.strokeStyle = "rgba(255,255,255,.32)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y0); c.lineTo(x + g.sx, y0 - g.sy); c.lineTo(x + g.w - 2 + g.sx, y0 - g.sy); c.lineTo(x + g.w - 2, y0); c.closePath(); c.stroke();
+      c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.78)"; c.font = "700 " + (g.small ? 9.5 : 11) + "px system-ui,sans-serif"; c.fillText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + 10);
+      st.forEach(function(s) {
+        var a = YMAP.anims[s.no], bx = x, by = ymY(g, b, s.t), lift = drag && drag.no === s.no, x2 = ymYard(s.no) || s, ox = YMAP.ext[s.no] || x2;
+        var o = { size: x2.sizeRaw || x2.size, booked: !!x2.booked, warn: /CHECK/.test(s.mark || "") || (s.t > 1 && !ymAt(b, l, s.t - 1)), alpha: lift ? .28 : 1, dim: any && !hits[s.no], ring: s.no === YMAP.sel ? "#fff" : "" };
+        if (hits[s.no]) { o.ring = "rgba(250,204,21," + (.45 + .55 * pulse).toFixed(2) + ")"; late.push([bx + g.w / 2, by - g.h - 6]); if (!YM_CALM) live = true; }
+        if (a) {
+          var p = (now - a.t0) / a.dur; if (p >= 1) { delete YMAP.anims[s.no]; }
+          else { live = true;
+            if (a.kind === "shake") bx += Math.sin(p * 28) * 5 * (1 - p);
+            else if (a.kind === "drop") { by -= (1 - ymBounce(p)) * a.up; if (p > .6 && !a.hit) { a.hit = true; ymDust(bx + g.w / 2, ymY(g, b, s.t), g.w); ymSound("thud"); } }
+            else { var e = ymEase(p); late.push([s, a.x + (bx - a.x) * e, a.y + (by - a.y) * e - Math.sin(p * Math.PI) * 60, o]); if (p > .92 && !a.hit) { a.hit = true; ymDust(bx + g.w / 2, by, g.w); } return; }
+          }
+        }
+        ymBox(c, g, bx, by, s, o);
+      });
+      if (land && (!YMAP.fix || !drag)) { var ay = ymY(g, b, land.t) - 4 - (YM_CALM ? 0 : pulse * 4), ax = x + g.w / 2; c.fillStyle = "rgba(74,222,128,.95)"; c.beginPath(); c.moveTo(ax - 6, ay - 8); c.lineTo(ax + 6, ay - 8); c.lineTo(ax, ay); c.closePath(); c.fill(); if (!YM_CALM) live = true; }
+      if (tar && tar.b === b && tar.l === l) { var ok = tar.t, gy = ymY(g, b, ok || Math.min(g.tiers, st.length + 1)); c.fillStyle = ok ? "rgba(74,222,128,.34)" : "rgba(248,113,113,.4)"; c.strokeStyle = ok ? "#4ade80" : "#f87171"; c.lineWidth = 3; c.fillRect(x, gy - g.h + 1, g.w - 2, g.h - 1); c.strokeRect(x + 1, gy - g.h + 2, g.w - 4, g.h - 3); }
+    }
+  }
+  late.forEach(function(v) {
+    if (v.length === 4) return ymBox(c, g, v[1], v[2], v[0], v[3]);
+    var yy = v[1] - pulse * 6; c.fillStyle = "#facc15"; c.strokeStyle = "#1f1500"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(v[0], yy); c.lineTo(v[0] - 9, yy - 13); c.lineTo(v[0] + 9, yy - 13); c.closePath(); c.fill(); c.stroke();
+  });
+  YMAP.dust = YMAP.dust.filter(function(p) { return now - p.t < 520; });
+  YMAP.dust.forEach(function(p) { var a = (now - p.t) / 520; c.fillStyle = "rgba(226,220,205," + (.55 * (1 - a)).toFixed(2) + ")"; c.beginPath(); c.arc(p.x + p.vx * a, p.y - p.vy * a, 2 + p.r * a, 0, 7); c.fill(); live = true; });
+  if (live) ymPaint();
+}
+function ymPaint() { if (!YMAP.raf) YMAP.raf = requestAnimationFrame(ymDraw); }
+function ymDust(x, y, w) { if (YM_CALM) return; for (var i = 0; i < 14; i++) YMAP.dust.push({ x: x + (i / 13 - .5) * w, y: y, vx: (i / 13 - .5) * 46, vy: 5 + (i * 7 % 11), r: 3 + i % 4, t: performance.now() }); }
+var ymAudio = null;
+function ymSound(kind) {      // made by the browser: no sound file
+  if (!YMAP.snd) return;
+  try {
+    ymAudio = ymAudio || new (window.AudioContext || window.webkitAudioContext)(); if (ymAudio.state === "suspended") ymAudio.resume();
+    var t = ymAudio.currentTime, o = ymAudio.createOscillator(), v = ymAudio.createGain(), z = { thud: [130, 42, .24, .5, "triangle"], pick: [280, 520, .12, .12, "sine"], no: [170, 110, .2, .16, "square"], win: [520, 880, .18, .12, "sine"] }[kind];
+    o.type = z[4]; o.frequency.setValueAtTime(z[0], t); o.frequency.exponentialRampToValueAtTime(z[1], t + z[2]); v.gain.setValueAtTime(z[3], t); v.gain.exponentialRampToValueAtTime(.001, t + z[2] + .06); o.connect(v); v.connect(ymAudio.destination); o.start(t); o.stop(t + z[2] + .08);
+  } catch (e) {}
+}
+function ymAnim(no, a) { if (YM_CALM) return; a.t0 = performance.now(); YMAP.anims[no] = a; }
+function ymHit(s, q) { var x = ymYard(s.no) || s; return [s.no, x.client, x.broker, x.line, ymName(s), "BAY" + s.b].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1; }
+/* ---- the pointer ---- */
+function ymPt(e) { var r = $("ymCv").getBoundingClientRect(), g = YMAP.geo, k = g ? g.W / r.width : 1; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
+function ymPick(p) {
+  var g = YMAP.geo; if (!g) return null;
+  for (var b = g.bays; b >= 1; b--) for (var l = 1; l <= g.lines; l++) { var x = ymX(g, l); if (p.x < x || p.x > x + g.w) continue; var st = ymStack(b, l); for (var i = 0; i < st.length; i++) { var y = ymY(g, b, st[i].t); if (p.y <= y && p.y >= y - g.h - (i === st.length - 1 ? g.sy : 0)) return st[i]; } }
+  return null;
+}
+function ymTarget(p, no) {
+  var g = YMAP.geo; if (!g || !p.inside) return null;
+  if (p.x >= g.lx) return ymOf(no) ? "OUT" : null;
+  var b = Math.ceil((p.y - g.top - 6) / g.pitch), l = g.lines - Math.floor((p.x - g.pad) / g.w);
+  if (b < 1 || b > g.bays || l < 1 || l > g.lines) return null;
+  var land = ymLand(no, b, l, Math.floor((ymY(g, b, 1) - p.y) / g.h) + 1);
+  return land || { b: b, l: l, t: 0 };
+}
+function ymStart(e, no, el) {      // a press on a container: a mouse drags at once; a finger holds it for a moment first, so that a swipe still scrolls
+  if (YMAP.drag || (e.button != null && e.button > 0)) return;
+  var touch = e.pointerType === "touch", dr = YMAP.drag = { no: no, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: touch, el: el || null, vx: 0, tilt: 0 };
+  if (touch) dr.timer = setTimeout(function() { if (YMAP.drag === dr) ymGrab(dr); }, 190);
+}
+function ymGrab(dr) {
+  var s = ymOf(dr.no), up = s ? ymOn(s) : [];
+  if (!ymMay()) { YMAP.drag = null; toast("This account can only look at the yard map.", true); return; }
+  if (up.length && !YMAP.fix) { YMAP.drag = null; ymAnim(dr.no, { kind: "shake", dur: 420 }); ymSound("no"); ymSelect(dr.no); toast(up.length + " on top of " + dr.no + ". Move " + up[0].no + " first.", true); return; }
+  dr.on = true; YMAP.arm = ""; ymSelect(""); ymSay(""); ymSound("pick"); try { if (dr.touch && navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+  var g = YMAP.geo, gh = document.createElement("canvas"), dpr = Math.min(3, window.devicePixelRatio || 1), k = $("ymCv").getBoundingClientRect().width / g.W, w = g.w + g.sx + 8, h = g.h + g.sy + 60, x = ymYard(dr.no) || YMAP.ext[dr.no] || s || {};
+  gh.id = "ymGhost"; gh.width = w * dpr * k; gh.height = h * dpr * k; gh.style.width = w * k + "px"; gh.style.height = h * k + "px"; dr.w = (g.w - 2) / 2 * k; dr.h = (h - 4 - g.h / 2) * k;
+  var c = gh.getContext("2d"); c.scale(dpr * k, dpr * k);
+  c.strokeStyle = "#1f2937"; c.lineWidth = 2; var mid = g.w / 2 + g.sx / 2, ty = h - 4 - g.h - g.sy; c.beginPath(); c.moveTo(mid, 0); c.lineTo(mid, 22); c.moveTo(mid, 26); c.lineTo(8, ty); c.moveTo(mid, 26); c.lineTo(g.w + g.sx - 6, ty); c.stroke();      // the hook and the slings
+  c.fillStyle = "#f5b301"; ymRound(c, mid - 15, 14, 30, 14, 4); c.fill();
+  ymBox(c, g, 2, h - 4, { no: dr.no, mark: s && s.mark }, { size: x.sizeRaw || x.size });
+  document.documentElement.appendChild(gh); dr.gh = gh; if (dr.el) dr.el.style.opacity = ".35";
+  dr.lift = dr.touch ? 34 : 0; document.body.style.cursor = "grabbing"; ymMoveTo(); dr.loop = requestAnimationFrame(function tick() { if (YMAP.drag !== dr) return; ymScroll(dr); dr.tilt += (Math.max(-14, Math.min(14, dr.vx * .9)) - dr.tilt) * .18; dr.vx *= .82; ymGhostAt(dr); dr.loop = requestAnimationFrame(tick); });
+}
+function ymGhostAt(dr) { if (dr.gh) { dr.gh.style.transformOrigin = dr.w + "px 0"; dr.gh.style.transform = "translate(" + (dr.x - dr.w).toFixed(1) + "px," + (dr.y - dr.lift - dr.h).toFixed(1) + "px) rotate(" + (YM_CALM ? 0 : dr.tilt).toFixed(2) + "deg)"; } }
+function ymScroll(dr) {
+  var box = $("ymCard").classList.contains("full") ? $("ymCard") : null, H = window.innerHeight, v = dr.y < 80 ? -(80 - dr.y) / 6 : dr.y > H - 70 ? (dr.y - H + 70) / 6 : 0;
+  if (!v) return; if (box) box.scrollTop += v; else window.scrollBy(0, v); ymMoveTo();
+}
+function ymMoveTo() { var dr = YMAP.drag; if (!dr || !dr.on) return; YMAP.hover = ymTarget(ymPt({ clientX: dr.x, clientY: dr.y - dr.lift }), dr.no); ymGhostAt(dr); ymPaint(); }
+function ymEnd(drop) {
+  var dr = YMAP.drag; if (!dr) return;
+  clearTimeout(dr.timer); YMAP.drag = null; var h = YMAP.hover; YMAP.hover = null; document.body.style.cursor = "";
+  if (dr.gh) dr.gh.remove(); if (dr.el) dr.el.style.opacity = "";
+  if (dr.on) { if (drop && h) ymDrop(dr.no, h); else ymPaint(); }
+  else if (drop && Math.abs(dr.x - dr.x0) + Math.abs(dr.y - dr.y0) < 10) ymSelect(YMAP.sel === dr.no ? "" : dr.no);
+  if (YMAP.stale) { YMAP.stale = false; renderCyard(); }
+}
+window.addEventListener("pointermove", function(e) {
+  var dr = YMAP.drag; if (!dr || e.pointerId !== dr.id) return;
+  dr.vx = e.clientX - dr.x; dr.x = e.clientX; dr.y = e.clientY;
+  if (!dr.on) { var far = Math.abs(dr.x - dr.x0) + Math.abs(dr.y - dr.y0); if (dr.touch ? far > 12 : far > 5) { if (dr.touch) { clearTimeout(dr.timer); YMAP.drag = null; } else ymGrab(dr); } return; }
+  ymMoveTo();
+});
+window.addEventListener("pointerup", function(e) { if (YMAP.drag && e.pointerId === YMAP.drag.id) ymEnd(true); });
+window.addEventListener("pointercancel", function(e) { if (YMAP.drag && e.pointerId === YMAP.drag.id) ymEnd(false); });
+document.addEventListener("touchmove", function(e) { if (YMAP.drag && YMAP.drag.on && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener("keydown", function(e) { if (e.key === "Escape") { ymEnd(false); if (YMAP.arm) { YMAP.arm = ""; ymSay(""); ymPaint(); } } });
+$("ymCv").addEventListener("contextmenu", function(e) { e.preventDefault(); });
+$("ymCv").addEventListener("pointermove", function(e) { if (!YMAP.drag) this.style.cursor = ymPick(ymPt(e)) ? "grab" : "default"; });
+$("ymCv").addEventListener("pointerdown", function(e) {
+  if (!YMAP.geo) return;
+  if (YMAP.arm) { var no = YMAP.arm, h = ymTarget(ymPt(e), no); if (!h) return; YMAP.arm = ""; ymSay(""); return ymDrop(no, h); }
+  var s = ymPick(ymPt(e)); if (s) ymStart(e, s.no); else if (YMAP.sel) ymSelect("");
+});
+$("ymTray").addEventListener("pointerdown", function(e) { var b = e.target.closest("[data-ymc]"); if (b) ymStart(e, b.getAttribute("data-ymc"), b); });
+$("ymTray").addEventListener("contextmenu", function(e) { e.preventDefault(); });
+$("ymTray").addEventListener("keydown", function(e) { var b = e.target.closest("[data-ymc]"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ymSelect(b.getAttribute("data-ymc")); } });
+/* ---- what a drop does ---- */
+function ymTray() {
+  var d = YD.data, on = {}, out = []; if (!d || !d.map) return out;
+  YMAP.spots.forEach(function(s) { on[s.no] = 1; });
+  ydList(d, "in").forEach(function(e) { if (!on[e.x.containerNo] && !e.rep) out.push({ no: e.x.containerNo, x: e.x, kind: "in", sub: (e.x.dropped ? "Dropped, " : "Incoming, ") + (e.x.plate || "no plate") }); });
+  d.inYard.forEach(function(x) { if (!on[x.containerNo]) out.push({ no: x.containerNo, x: x, kind: "yard", sub: "In the yard, no spot yet" }); });
+  Object.keys(YMAP.ext).forEach(function(no) { if (!on[no] && !out.some(function(o) { return o.no === no; })) out.push({ no: no, x: YMAP.ext[no], kind: "typed", sub: "Typed by hand" }); });
+  return out;
+}
+function ymDrop(no, h) {
+  var s = ymOf(no), d = YD.data;
+  if (h === "OUT") return ymOut(no);
+  if (!h.t) { var st = ymStack(h.b, h.l); if (s && s.b === h.b && s.l === h.l) return ymPaint(); ymSound("no"); if (s) ymAnim(no, { kind: "shake", dur: 420 }); ymPaint(); return toast(st.length >= d.map.tiers ? "Bay " + h.b + " Line " + h.l + " is full." : YMAP.fix ? "This spot is taken." : "Bay " + h.b + " Line " + h.l + " has a gap. Use Fix the map to correct it first.", true); }
+  var t = s ? null : ymTray().filter(function(x) { return x.no === no; })[0];
+  if (t && t.kind === "in") {      // it is not in the yard yet: Date in first, then it lands on this spot
+    (d.selectOnly ? ydPick : d.dash ? ydForm : ydLift)("IN", t.x); YMAP.pend = { no: no, to: h, at: Date.now() };
+    var m = $("modalRoot") && $("modalRoot").querySelector(".modal"), n = document.createElement("div"); n.className = "ym-warn"; n.style.marginTop = "12px"; n.textContent = "After SAVE, " + no + " is placed on " + ymName(h) + "."; if (m) m.insertBefore(n, m.children[1] || null);
+    return ymPaint();
+  }
+  ymPlace(no, h, t && t.kind === "typed" ? !!t.x.force : false);
+}
+function ymPlace(no, h, force) {
+  var s = ymOf(no), g = YMAP.geo, from = s ? ymName(s) : "", to = ymName(h), old = s ? Object.assign({}, s) : null;
+  if (s) { s.b = h.b; s.l = h.l; s.t = h.t; s.mark = /OWNED/.test(s.mark || "") ? "OWNED" : ""; } else YMAP.spots.push(Object.assign({}, YMAP.ext[no] || {}, { b: h.b, l: h.l, t: h.t, no: no, mark: "" }));
+  ymAnim(no, { kind: "drop", dur: 460, up: g && g.small ? 34 : 46 }); if (YM_CALM) ymSound("thud"); YMAP.lastTo = h; YMAP.sel = "";
+  YMAP.q.push({ fn: "boardYardMove", p: { no: no, from: from, to: to, fix: YMAP.fix, force: !!force }, old: old, no: no });
+  ymRender(); ymSend();
+}
+// Saves go one after the other, in the order of the moves; a refused one brings the real map back
+async function ymSend() {
+  if (YMAP.busy) return; YMAP.busy = true;
+  while (YMAP.q.length) {
+    var j = YMAP.q[0];
+    try { var r = await call(j.fn, B.token, j.p); YMAP.q.shift(); delete YMAP.ext[j.no]; YMAP.moves.forEach(function(m) { if (m.no === r.move.no) m.undo = false; }); YMAP.moves.unshift(r.move); YMAP.today++; toast(r.message); ymRender(); }
+    catch (e) { YMAP.q = []; YMAP.busy = false; ymSound("no"); fail(e); YMAP.moves = []; await loadCyard(); return; }
+  }
+  YMAP.busy = false; if (YMAP.reload) { YMAP.reload = false; loadCyard(); }
+}
+function ymOut(no) {
+  var x = ymYard(no), d = YD.data;
+  if (x) {
+    if (x.stopped && d.outWallet) { ymSound("no"); ymPaint(); return toast("Low balance: " + no + " cannot be loaded out yet. The e-wallet does not cover its CY charges; the office must confirm a deposit first.", true); }
+    ymPaint(); return (d.selectOnly ? ydPick : d.dash ? ydForm : ydLift)("OUT", x);
+  }
+  var s = ymOf(no); if (!s) return;
+  openModal('<div style="padding-top:16px"><b>Take ' + esc(no) + ' off the map?</b><p class="muted">It is on ' + esc(ymName(s)) + ' and has no Date in, so there is no Date out to fill in. Only the map changes.</p><label for="ymOutNote">Remarks (plate no., who took it)</label><input id="ymOutNote" maxlength="200" autocomplete="off"><div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="ymOutGo" type="button">Take it off the map</button><button class="btn plain" id="ymOutNo" type="button">Keep it</button></div></div>');
+  $("ymOutNo").onclick = closeModal;
+  $("ymOutGo").onclick = function() { var note = $("ymOutNote").value.trim(); closeModal(); YMAP.spots = YMAP.spots.filter(function(z) { return z.no !== no; }); YMAP.sel = ""; YMAP.q.push({ fn: "boardYardMove", p: { no: no, from: ymName(s), to: "OUT", note: note }, no: no }); ymRender(); ymSend(); };
+  ymPaint();
+}
+/* ---- the panel beside the map ---- */
+function ymSay(t) { var e = $("ymSay"); e.hidden = !t; if (t) { e.textContent = t; var b = document.createElement("button"); b.type = "button"; b.textContent = "Cancel"; b.onclick = function() { YMAP.arm = ""; ymSay(""); ymPaint(); }; e.appendChild(b); } }
+function ymSelect(no) {
+  YMAP.sel = no || ""; var box = $("ymInfo"), s = no ? ymOf(no) : null, t = no && !s ? ymTray().filter(function(x) { return x.no === no; })[0] : null;
+  if (!s && !t) { box.innerHTML = ""; YMAP.sel = ""; return ymPaint(); }
+  var x = ymYard(no) || (t && t.x) || s, up = s ? ymOn(s) : [], row = function(k, v) { return v ? '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>' : ''; }, last = YMAP.moves.filter(function(m) { return m.no === no; })[0], w = [];
+  if (up.length) w.push(up.length + (up.length === 1 ? " container is" : " containers are") + " on top. Move " + up.map(function(u) { return u.no; }).join(", then ") + " first.");
+  if (s && /CHECK/.test(s.mark || "")) w.push(s.mark.replace(/^.*CHECK: /, "Check: ") + ".");
+  if (s && s.t > 1 && !ymAt(s.b, s.l, s.t - 1)) w.push("Nothing is under it on the map. Look at this stack in the yard.");
+  box.innerHTML = '<div class="ym-info"><div class="row"><div class="grow"><div class="ym-no">' + esc(no) + '</div><span class="ym-at">' + (s ? esc(ymName(s)) : "No spot yet") + '</span></div><button type="button" class="btn sm plain" id="ymX">Close</button></div><dl>' +
+    row("Size", [x.sizeRaw || x.size, x.type].filter(Boolean).join(" ")) + row("Line", x.line) + row("Client", x.client) + row("Status", x.load) + row("Owned", /OWNED/.test((s && s.mark) || "") ? "Yes" : "") + row("In the yard", x.days ? x.days + (x.days === 1 ? " day" : " days") + ", since " + x.inAt : "") +
+    row("Trip out", x.booked ? [x.booked.plate, x.booked.driver].filter(Boolean).join(", ") + (x.dest ? " to " + x.dest : "") : "") + row("Last move", last ? last.at + ", " + last.by : s && s.at ? s.at + ", " + s.by : "") + '</dl>' + w.map(function(v) { return '<div class="ym-warn">' + esc(v) + '</div>'; }).join("") +
+    (ymMay() && (!up.length || YMAP.fix) ? '<div class="ym-acts"><button type="button" class="btn sm" id="ymArm">Move: tap the new stack</button>' + (s ? '<button type="button" class="btn sm plain" id="ymGoOut">' + (ymYard(no) ? "Date out" : "Off the map") + '</button>' : '') + '</div>' : '') + '</div>';
+  $("ymX").onclick = function() { ymSelect(""); };
+  if ($("ymArm")) $("ymArm").onclick = function() { ymSelect(""); YMAP.arm = no; ymSay("Tap the stack for " + no); $("ymCv").scrollIntoView({ block: "nearest" }); ymPaint(); };
+  if ($("ymGoOut")) $("ymGoOut").onclick = function() { ymSelect(""); ymOut(no); };
+  ymPaint();
+}
+function ymRender() {
+  var d = YD.data; if (!d || !d.map) return;
+  var m = d.map, cap = m.bays * m.lines * m.tiers, tray = ymTray(), may = ymMay();
+  $("ymN").textContent = YMAP.spots.length; $("ymCap").textContent = cap; $("ymFill").style.width = Math.round(YMAP.spots.length / cap * 100) + "%"; $("ymToday").textContent = YMAP.today;
+  $("ymFix").hidden = !may; $("ymPlan").hidden = !may || !mayDo("boardYardPlan"); $("ymFix").classList.toggle("on", YMAP.fix); $("ymFix").setAttribute("aria-pressed", String(YMAP.fix));
+  $("ymTrayN").textContent = "(" + tray.length + ")";
+  $("ymHint").textContent = !may ? "You can look and search. The CY checker moves the containers." : YMAP.fix ? "Fix the map is on: put any container on any free spot." : "Drag a container to a stack. Drag it to the loading bay for Date out. On a phone, hold it first.";
+  var typing = $("ymTray").querySelector("form");
+  if (!typing) $("ymTray").innerHTML = tray.map(function(t) { return '<button type="button" class="ym-c" data-ymc="' + esc(t.no) + '" style="background:' + ymColor(t.no) + '"><b>' + esc(t.no) + '</b><small>' + esc([t.sub, t.x.size ? t.x.size + " ft" : ""].filter(Boolean).join(" · ")) + '</small></button>'; }).join("") + (may ? '<button type="button" class="ym-b" id="ymType">+ Container not on the list</button>' : '');
+  $("ymLog").innerHTML = YMAP.moves.slice(0, 20).map(function(v) { var place = function(z) { return z === "OUT" ? "out" : z || "no spot"; }; return '<li>' + (v.undo && may ? '<button type="button" class="ym-b" data-ymu="' + esc(v.id) + '">Undo</button>' : '') + (v.kind === "IMPORT" ? '<b>Bay plan loaded</b><br><span>' + esc(v.note) + '</span>' : '<b>' + esc(v.no) + '</b><br>' + esc(place(v.from)) + ' → ' + esc(place(v.to))) + (v.kind === "FIX" ? ' (map fixed)' : v.kind === "UNDO" ? ' (undone)' : '') + '<br><span>' + esc(v.at) + ', ' + esc(v.by) + '</span></li>'; }).join("") || '<li><span>No move yet.</span></li>';
+  ymPaint();
+}
+// A new answer of the server: containers moved by somebody else fly to their new spot
+function ymTake(d) {
+  var m = d.map; $("ymSeg").hidden = !m;
+  if (!m) { YMAP.view = "lists"; return ymView(); }
+  if (YMAP.q.length || YMAP.busy) { YMAP.reload = true; return ymRender(); }
+  if (YMAP.src !== m) {
+    var g = YMAP.geo, old = {}; YMAP.spots.forEach(function(s) { old[s.no] = s; });
+    if (g && YMAP.seen) m.spots.forEach(function(s) { var o = old[s.no]; if (o && ymName(o) !== ymName(s)) { ymAnim(s.no, { kind: "fly", dur: 900, x: ymX(g, o.l), y: ymY(g, o.b, o.t) }); YMAP.lastTo = s; } else if (!o && YMAP.spots.length) ymAnim(s.no, { kind: "drop", dur: 520, up: 60 }); });
+    YMAP.src = m; YMAP.spots = m.spots.map(function(s) { return Object.assign({}, s); }); YMAP.moves = m.moves.slice(); YMAP.today = m.today;
+  }
+  var p = YMAP.pend; YMAP.pend = null;
+  if (p && Date.now() - p.at < 900000 && ymYard(p.no) && !ymOf(p.no)) { var h = ymLand(p.no, p.to.b, p.to.l, p.to.t); if (h) ymPlace(p.no, h); else toast(p.no + " is in the yard, but its stack changed. Place it from the list.", true); }
+  else if (p && !($("modalRoot") && $("modalRoot").firstChild)) p = null; else YMAP.pend = p;
+  ymView();
+}
+function ymView() {
+  var on = YMAP.view === "map" && !!(YD.data && YD.data.map); $("ymCard").hidden = !on; document.querySelector('[data-tab="yard"]').classList.toggle("ym-on", on);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ymv]"), function(b) { var y = (b.getAttribute("data-ymv") === "map") === on; b.classList.toggle("on", y); b.setAttribute("aria-pressed", String(y)); });
+  if (on) { ymRender(); if (YMAP.sel) ymSelect(YMAP.sel); YMAP.seen = true; }
+}
+function ymFind() {      // the search: the map scrolls to the first container that matches
+  ymPaint(); var q = $("cyFind").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (YMAP.view !== "map" || q.length < 4 || !YMAP.geo) return;
+  var l = YMAP.spots.filter(function(s) { return ymHit(s, q); }); $("cyLabel").textContent = l.length === 1 ? "· " + l[0].no + " is on " + ymName(l[0]) : "· " + l.length + " found on the map";
+  if (l.length === 1) { var r = $("ymCv").getBoundingClientRect(), y = r.top + ymY(YMAP.geo, l[0].b, l[0].t); if (y < 120 || y > window.innerHeight - 90) window.scrollBy({ top: y - window.innerHeight / 2, behavior: YM_CALM ? "auto" : "smooth" }); }
+}
+$("ymSeg").addEventListener("click", function(e) { var b = e.target.closest("[data-ymv]"); if (!b) return; YMAP.view = b.getAttribute("data-ymv"); store.set("2c_yard_view", YMAP.view); ymView(); });
+$("ymFix").onclick = function() { YMAP.fix = !YMAP.fix; ymRender(); if (YMAP.sel) ymSelect(YMAP.sel); };
+$("ymSnd").onclick = function() { YMAP.snd = !YMAP.snd; store.set("2c_yard_snd", YMAP.snd ? "1" : "0"); this.textContent = YMAP.snd ? "Sound on" : "Sound off"; this.setAttribute("aria-pressed", String(YMAP.snd)); if (YMAP.snd) ymSound("win"); };
+$("ymFull").onclick = function() { var f = $("ymCard").classList.toggle("full"); this.textContent = f ? "Exit full screen" : "Full screen"; document.body.style.overflow = f ? "hidden" : ""; ymPaint(); };
+$("ymTray").addEventListener("click", function(e) {
+  if (e.target.id !== "ymType") return;
+  openModal('<form id="ymTF" style="padding-top:16px"><b>Container not on the list</b><p class="muted">A container that is in the yard but has no trip here. It gets a spot on the map only, with no Date in and no charges.</p><label for="ymTNo">Container no.</label><input id="ymTNo" maxlength="13" autocomplete="off" placeholder="e.g. MSKU1234565" style="text-transform:uppercase"><label class="chk" style="margin-top:10px"><input type="checkbox" id="ymTOk"> The number is right (it was checked on the container itself)</label><div class="bad-txt" id="ymTMsg"></div><div class="row" style="margin-top:14px;gap:8px"><button class="btn" type="submit">Add to the list</button><button class="btn plain" type="button" id="ymTX">Close</button></div></form>');
+  $("ymTNo").focus(); $("ymTX").onclick = closeModal;
+  $("ymTF").onsubmit = function(ev) {
+    ev.preventDefault(); var no = $("ymTNo").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), s = ymOf(no);
+    if (!/^[A-Z]{4}\d{7}$/.test(no)) { $("ymTMsg").textContent = "Type 4 letters and 7 digits, like MSKU1234565."; return; }
+    if (s) { $("ymTMsg").textContent = no + " is already on " + ymName(s) + "."; return; }
+    YMAP.ext[no] = { force: $("ymTOk").checked }; closeModal(); ymRender(); ymSelect(no);
+  };
+});
+$("ymLog").addEventListener("click", async function(e) {
+  var b = e.target.closest("[data-ymu]"); if (!b || b.disabled) return; b.disabled = true;
+  try { var r = await call("boardYardMoveUndo", B.token, b.getAttribute("data-ymu")); toast(r.message); await loadCyard(); } catch (er) { b.disabled = false; fail(er); }
+});
+$("ymPlan").onclick = function() {
+  openModal('<div style="padding-top:16px"><b>Load the bay plan</b><ol class="muted" style="padding-left:18px;margin:8px 0"><li>Open the Google Sheet of the bay plan.</li><li>Select everything (Ctrl A) and copy (Ctrl C).</li><li>Press the box below and paste (Ctrl V).</li></ol><label for="ymPT">Bay plan</label><textarea id="ymPT" rows="5" style="width:100%;font-size:12px" placeholder="Paste here"></textarea><div id="ymPR" style="margin-top:8px"></div><div class="row" style="margin-top:12px;gap:8px"><button class="btn" type="button" id="ymPC">Check it</button><button class="btn plain" type="button" id="ymPX">Close</button></div></div>');
+  var ready = false; $("ymPX").onclick = closeModal; $("ymPT").oninput = function() { ready = false; $("ymPC").textContent = "Check it"; $("ymPR").innerHTML = ""; };
+  $("ymPC").onclick = async function() {
+    var b = this; b.disabled = true;
+    try {
+      var r = await call("boardYardPlan", B.token, { text: $("ymPT").value, save: ready });
+      if (r.saved) { closeModal(); toast(r.message); ymSound("win"); return loadCyard(); }
+      ready = true; b.textContent = "Put these " + r.count + " on the map";
+      $("ymPR").innerHTML = '<b>' + r.count + ' containers found on ' + r.cells + ' spots.</b>' + (YMAP.spots.length ? ' <span class="bad-txt">They replace the ' + YMAP.spots.length + ' on the map now.</span>' : '') + (r.notes.length ? '<div class="ym-warn"><b>To look at in the yard:</b><br>' + r.notes.map(esc).join("<br>") + '</div>' : '');
+    } catch (e) { $("ymPR").innerHTML = '<span class="bad-txt">' + esc(e.message) + '</span>'; }
+    b.disabled = false;
+  };
+};
+window.addEventListener("resize", function() { if (YMAP.view === "map") ymPaint(); });
+YMAP.view = store.get("2c_yard_view") === "map" ? "map" : "lists"; YMAP.snd = store.get("2c_yard_snd") !== "0"; $("ymSnd").textContent = YMAP.snd ? "Sound on" : "Sound off";
 /* Portal accounts (update 66, BROKER_ACCOUNT / WALLET_ON / CLIENT_LOGIN): the payments brokers sent from the tracking page with a proof, to confirm
    or reject; the e-wallet of each broker; the deposits paid at the office; the log-ins of clients. Admin and HR (the accounts that handle money). */
 var PA = { data: null, busy: false, armed: "" };

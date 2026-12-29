@@ -249,7 +249,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 127;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 128;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +261,12 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 128, date: "Dec 29, 2026",
+    o: ["Container yard: new Yard map. TCSI is drawn as on the bay plan: 7 bays, 7 lines, 4 tiers, with the loading bay on the right. The CY checker drags a container to another stack and it lands on top.",
+        "Drag an incoming container from the list to a stack for its Date in. Drag a container to the loading bay for its Date out.",
+        "Search a container and the map points to it. Every move is kept with who moved it, when, from and to, and can be undone.",
+        "Load bay plan: copy the bay plan from the Google Sheet and paste it once to fill the map."],
+    d: [] },
   { v: 127, date: "Dec 29, 2026",
     o: ["When the CY checker grounds the container of a truck at TCSI (Date in), the truck becomes BARE. When the checker loads a container on it (Date out), it becomes EMPTY again, or LOADED if that container is loaded.",
         "A truck that comes from the port with a loaded container goes in as LOADED and stays LOADED until the checker grounds it.",
@@ -6571,6 +6577,7 @@ function boardYard(token, p) {
     drivers: CY_DASH && ctx.perms.indexOf("yard") > -1 ? ydPeople_().drivers : [],
     selectOnly: !!(CY_DASH && CY_SELECT_ONLY), inLatestOnly: !!(CY_DASH && CY_IN_LATEST_ONLY), plates: CY_DASH && CY_SELECT_ONLY && ctx.perms.indexOf("yard") > -1 ? ydPlates_() : [],
     counts: { arriving: arriving.length, dropped: arriving.filter(function(x) { return !!x.dropped; }).length, inYard: inYard.length, booked: inYard.filter(function(x) { return !!x.booked; }).length, out: out.length, report: report.length } };
+  try { res.map = ymData_(ctx, rows, whose); } catch (e) { res.map = null; res.mapError = String(e && e.message || e); }      // update 128: the lists never wait for the map
   if (money) {
     var by = {};
     inYard.concat(out).forEach(function(o) {
@@ -6999,6 +7006,7 @@ function boardYardLift(token, p) {
     }
     var gt = gateLift_("OUT", r, plateIn, at.getTime(), ctx.name + " (CY checker)");      // update 127
     msg = r.containerNo + " left the yard (lift-on " + when_(at) + ") after " + ch.days + " day" + (ch.days === 1 ? "" : "s") + "." + (gt ? " " + gt.plate + " is now " + gt.cond + "." : "");
+    ymLift_(r.containerNo, ctx.name);      // update 128: its spot on the yard map is free
     return { ok: true, id: id, days: ch.days, truck: gt, message: msg, no: r.containerNo };
   });
   logBoard_(ctx.name, "CY LIFT-ON", res2.no + " · " + when_(at) + (trip ? " · trip " + trip : ""));
@@ -7022,6 +7030,7 @@ function boardYardUndo(token, id) {
       if (sh.getMaxColumns() >= CY_HEADERS.length) ["OUT TRUCKING", "OUT DRIVER", "OUT LICENSE", "OUT PLATE", "SEAL OUT", "SEAL INTACT", "OUT PHOTOS"].forEach(function(h) { set(h, ""); });      // update 81
       set("STATUS", "IN"); set("UPDATED AT", new Date());
       gateLift_("OUT", r, r.outPlate, ms_(r.outAt), ctx.name + " (taken back)", true);      // update 127
+      ymLift_(r.containerNo, ctx.name, true);      // update 128
       return { ok: true, message: "The lift-on of " + r.containerNo + " is taken back: it is in the yard again.", what: "lift-on", no: r.containerNo };
     }
     set("STATUS", "CANCELLED"); set("UPDATED AT", new Date());
@@ -7032,6 +7041,187 @@ function boardYardUndo(token, id) {
   logBoard_(ctx.name, "CY UNDO", res.no + " · " + res.what);
   delete res.no; delete res.what;
   return res;
+}
+/* ---- Yard map, update 128 (MANU, December 29: "i want a container location view and movement on the container yard that the cy checker can drag and drop
+   containers to monitor location, make it look like a game") ----
+   The bay plan of the Tala checker (the Google Sheet "TCSI - STOWAGE"): 7 bays, 7 lines (Line 7 on the left, Line 1 on the loading bay side), 4 tiers; a
+   spot is named as in that sheet, "BAY 1 L7 T4". On the Container yard screen the checker drags a container to another stack; it lands on top of it.
+   Two tabs, made at the first save: YARD SPOTS (which container is on which spot now) and YARD MOVES (every move: who, when, from, to).
+   Date in / Date out stay as they are: a container that leaves with Date out also leaves its spot. The map changes no charges and no trip. */
+var YARD_MAP = true;                      // false = no map
+var YM_BAYS = 7, YM_LINES = 7, YM_TIERS = 4;
+var YM_UNDO_MINUTES = 60;                 // the person who moved it can undo within this time; an Admin at any time
+var YM_MOVES_SHOWN = 60;                  // the latest moves the screen gets
+var YM_SHEET = "YARD SPOTS", YM_HEADERS = ["SPOT", "BAY", "LINE", "TIER", "CONTAINER NO.", "MARK", "PLACED AT", "PLACED BY"];
+var YMV_SHEET = "YARD MOVES", YMV_HEADERS = ["MOVE ID", "AT", "CONTAINER NO.", "FROM", "TO", "KIND", "BY", "NOTE"];
+TABS[YM_SHEET] = YM_HEADERS; TABS[YMV_SHEET] = YMV_HEADERS;
+function ymOn_() { return !!(CY_ON && YARD_MAP); }
+function ymName_(s) { return "BAY " + s.b + " L" + s.l + " T" + s.t; }
+// "BAY 1 L7 T4", "BAY1 L1 T2", "1-7-4" → { b, l, t }, or null when there is no such spot
+function ymSpot_(v) {
+  var m = /^(?:BAY)?\s*(\d+)\s*[- ]?\s*L?\s*(\d+)\s*[- ]?\s*T?\s*(\d+)$/.exec(up_(v)), s = m && { b: +m[1], l: +m[2], t: +m[3] };
+  return s && s.b >= 1 && s.b <= YM_BAYS && s.l >= 1 && s.l <= YM_LINES && s.t >= 1 && s.t <= YM_TIERS ? s : null;
+}
+// The spots taken now. rows (CONTAINER YARD): a container whose Date out or taken-back Date in is newer than its spot is no longer there
+function ymSpots_(rows) {
+  var sh = tab_(YM_SHEET), out = [], last = {}, had = {}, at = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  (rows || []).forEach(function(r) { var k = r.containerNo, ms = r.status === "IN" ? Infinity : Math.max(ms_(r.outAt), ms_(r.updatedAt)); if (!last[k] || ms > last[k]) last[k] = ms; });
+  sh.getRange(2, 1, sh.getLastRow() - 1, YM_HEADERS.length).getValues().forEach(function(v) {
+    var s = ymSpot_(v[0]), no = normKey_(v[4]), d = v[6] instanceof Date ? v[6] : null;
+    if (!s || !no || had[no] || at[ymName_(s)]) return;
+    if (last[no] && last[no] !== Infinity && last[no] >= ms_(d)) return;
+    had[no] = true; at[ymName_(s)] = true;
+    out.push({ b: s.b, l: s.l, t: s.t, no: no, mark: clean_(v[5]), at: d, by: clean_(v[7]) });
+  });
+  return out;
+}
+function ymAt_(spots, b, l, t) { return spots.filter(function(s) { return s.b === b && s.l === l && s.t === t; })[0] || null; }
+function ymAbove_(spots, s) { return spots.filter(function(x) { return x.b === s.b && x.l === s.l && x.t > s.t; }); }
+// The whole tab is written again (at most 196 rows), in the order of the bay plan
+function ymWrite_(spots) {
+  var sh = ownSheet_(YM_SHEET, YM_HEADERS), n = Math.max(0, sh.getLastRow() - 1);
+  var v = spots.slice().sort(function(a, b) { return a.b - b.b || b.l - a.l || a.t - b.t; }).map(function(s) { return [ymName_(s), s.b, s.l, s.t, s.no, txt_(s.mark, 120), s.at || "", s.by || ""]; });
+  while (v.length < n) v.push(YM_HEADERS.map(function() { return ""; }));      // the rows of spots that are free now
+  if (v.length > sh.getMaxRows() - 1) sh.insertRowsAfter(sh.getMaxRows(), v.length - sh.getMaxRows() + 1);
+  if (v.length) sh.getRange(2, 1, v.length, YM_HEADERS.length).setValues(v);
+}
+function ymLog_(no, from, to, kind, by, note) {
+  var id = "YM" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase(), now = new Date();
+  ownSheet_(YMV_SHEET, YMV_HEADERS).appendRow([id, now, no, from, to, kind, by, txt_(note, 200)]);
+  return { id: id, at: when_(now), ms: now.getTime(), no: no, from: from, to: to, kind: kind, by: by, note: note || "" };
+}
+// The last moves, the newest first
+function ymMoves_(max) {
+  var sh = tab_(YMV_SHEET), n = sh ? sh.getLastRow() - 1 : 0;
+  if (n < 1) return [];
+  var k = Math.min(n, max);
+  return sh.getRange(n + 2 - k, 1, k, YMV_HEADERS.length).getValues().filter(function(v) { return clean_(v[0]); }).map(function(v) {
+    return { id: clean_(v[0]), at: when_(v[1]), ms: ms_(v[1]), no: normKey_(v[2]), from: clean_(v[3]), to: clean_(v[4]), kind: up_(v[5]), by: clean_(v[6]), note: clean_(v[7]) };
+  }).reverse();
+}
+function ymAdmin_(ctx) { return (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1; }
+function ymUndoOk_(ctx, m) { return !!m && /^(MOVE|PLACE|FIX)$/.test(m.kind) && ctx.perms.indexOf("yard") > -1 && (ymAdmin_(ctx) || (m.by === ctx.name && Date.now() - m.ms <= YM_UNDO_MINUTES * 60000)); }
+// What the Container yard screen gets for the map. whose: the client and line of a container that has no Date in here
+function ymData_(ctx, rows, whose) {
+  if (!ymOn_()) return null;
+  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {};
+  rows.forEach(function(r) { if (r.status === "IN") inNow[r.containerNo] = true; });
+  return { bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
+    spots: spots.map(function(s) {
+      var o = { b: s.b, l: s.l, t: s.t, no: s.no, mark: s.mark, at: s.at ? when_(s.at) : "", by: s.by };
+      if (!inNow[s.no]) try { var w = whose(null, s.no, ""); o.size = w.size || ""; o.line = w.line || ""; o.client = w.client || ""; } catch (e) {}
+      return o;
+    }),
+    today: moves.filter(function(m) { return m.kind !== "IMPORT" && m.ms && fmt_(new Date(m.ms), "yyyy-MM-dd") === today; }).length,
+    moves: moves.slice(0, YM_MOVES_SHOWN).map(function(m) { var first = !seen[m.no]; seen[m.no] = true; return { id: m.id, at: m.at, no: m.no, from: m.from, to: m.to, kind: m.kind, by: m.by, note: m.note, undo: first && ymUndoOk_(ctx, m) }; }) };
+}
+// One move of the checker. p = { no, from: the spot the screen showed ("" = it had none), to: a spot, or "OUT" (off the map: only a container without a
+// Date in here), fix: true = the map was wrong (any free spot, also under other containers), force: a typed number whose check digit does not match }
+function boardYardMove(token, p) {
+  editNeed_(token, "boardYardMove");
+  var ctx = needOfficeCtx_(token, "yard");
+  if (!ymOn_()) throw new Error("The yard map is turned off (YARD_MAP in Code.gs).");
+  p = p || {};
+  var no = normKey_(p.no), off = up_(p.to) === "OUT", to = off ? null : ymSpot_(p.to), fix = !!p.fix;
+  if (!/^[A-Z]{4}\d{6,7}$/.test(no)) throw new Error("Type the container number: 4 letters and 7 digits (like MSKU1234565).");
+  if (!off && !to) throw new Error("There is no such spot in the yard.");
+  return withLock_(function() {
+    var rows = ydRows_(), spots = ymSpots_(rows), cur = spots.filter(function(s) { return s.no === no; })[0], inn = rows.some(function(r) { return r.status === "IN" && r.containerNo === no; });
+    var was = cur ? ymName_(cur) : "", want = p.from ? ymSpot_(p.from) : null;
+    if (was !== (want ? ymName_(want) : "")) throw new Error(cur ? no + " is on " + was + " now (" + (cur.by || "somebody") + ", " + when_(cur.at) + "). The map is refreshed." : no + " is no longer on the map. The map is refreshed.");
+    if (!cur && off) throw new Error(no + " is not on the map.");
+    if (!cur && !inn && !p.force && containerCheck_(no)) throw new Error("The last digit of " + no + " (the check digit) does not match. Look at the number again, or tick \"The number is right\".");
+    if (off && inn) throw new Error(no + " has a Date in. Use Date out when it leaves the yard.");
+    var up = cur ? ymAbove_(spots, cur) : [];
+    if (up.length && !fix) throw new Error(up.length + (up.length === 1 ? " container is" : " containers are") + " on top of " + no + ". Move " + up.map(function(x) { return x.no; }).reverse().join(", ") + " first.");
+    spots = spots.filter(function(s) { return s !== cur; });
+    if (off) { ymWrite_(spots); return { ok: true, move: Object.assign(ymLog_(no, was, "OUT", "OUT", ctx.name, p.note), { undo: false }), message: no + " is off the map." }; }
+    var name = ymName_(to), taken = ymAt_(spots, to.b, to.l, to.t);
+    if (taken) throw new Error(name + " is taken by " + taken.no + ". The map is refreshed.");
+    if (!fix) for (var t = 1; t < to.t; t++) if (!ymAt_(spots, to.b, to.l, t)) throw new Error("Nothing is under " + name + ". The map is refreshed.");
+    if (!fix && ymAbove_(spots, to).length) throw new Error("A container is above " + name + ". Tick \"Fix the map\" if the map is wrong.");
+    spots.push({ b: to.b, l: to.l, t: to.t, no: no, mark: cur && /OWNED/i.test(cur.mark) ? "OWNED" : "", at: new Date(), by: ctx.name });
+    ymWrite_(spots);
+    return { ok: true, move: Object.assign(ymLog_(no, was, name, fix ? "FIX" : cur ? "MOVE" : "PLACE", ctx.name, p.note), { undo: true }), message: no + " is on " + name + "." };
+  });
+}
+// Takes back the last move of a container, when its old spot is still free
+function boardYardMoveUndo(token, id) {
+  editNeed_(token, "boardYardMoveUndo");
+  var ctx = needOfficeCtx_(token, "yard");
+  if (!ymOn_()) throw new Error("The yard map is turned off (YARD_MAP in Code.gs).");
+  id = clean_(id);
+  return withLock_(function() {
+    var all = ymMoves_(1000), m = all.filter(function(x) { return x.id === id; })[0];
+    if (!m || all.filter(function(x) { return x.no === m.no; })[0].id !== id) throw new Error("This is no longer the last move of the container.");
+    if (!ymUndoOk_(ctx, m)) throw new Error("Only an Admin, or the person who moved it within " + YM_UNDO_MINUTES + " minutes, can undo this.");
+    var spots = ymSpots_(ydRows_()), cur = spots.filter(function(s) { return s.no === m.no; })[0], back = m.from ? ymSpot_(m.from) : null;
+    if (!cur || ymName_(cur) !== m.to) throw new Error(m.no + " is no longer on " + m.to + ".");
+    if (m.kind !== "FIX" && ymAbove_(spots, cur).length) throw new Error("A container is on top of " + m.no + " now. Move it first.");
+    if (back && ymAt_(spots, back.b, back.l, back.t)) throw new Error(m.from + " is taken now by " + ymAt_(spots, back.b, back.l, back.t).no + ".");
+    spots = spots.filter(function(s) { return s !== cur; });
+    if (back) spots.push({ b: back.b, l: back.l, t: back.t, no: m.no, mark: cur.mark, at: new Date(), by: ctx.name });
+    ymWrite_(spots);
+    return { ok: true, move: Object.assign(ymLog_(m.no, m.to, m.from, "UNDO", ctx.name, ""), { undo: false }), message: m.no + (back ? " is back on " + m.from + "." : " has no spot again.") };
+  });
+}
+// The bay plan as copied from the Google Sheet: a cell with the name of a spot, and in the cell under it the container ("AGZU2210964 - OWNED")
+function ymPlan_(text) {
+  var grid = String(text || "").replace(/\r/g, "").split("\n").map(function(l) { return l.split("\t"); }), out = { spots: [], notes: [], cells: 0 }, had = {}, at = {};
+  grid.forEach(function(row, i) {
+    row.forEach(function(c, j) {
+      var s = /BAY/i.test(c) ? ymSpot_(c) : null;
+      if (!s) return;
+      out.cells++;
+      var v = up_((grid[i + 1] || [])[j]), m = /([A-Z]{4})\s*[- ]?\s*(\d{6,7})(?!\d)/.exec(v), name = ymName_(s);
+      if (!v || ymSpot_(v)) return;
+      if (!m) { if (/[A-Z0-9]{3,}/.test(v)) out.notes.push(name + ": \"" + v.slice(0, 30) + "\" is not a container number, left out."); return; }
+      var no = m[1] + m[2];
+      if (at[name]) return;
+      if (had[no]) { out.notes.push(no + " is written twice: " + ymName_(had[no]) + " and " + name + ". Placed on " + ymName_(had[no]) + "."); had[no].mark = [had[no].mark, "CHECK: also written on " + name].filter(Boolean).join("; "); return; }
+      var o = { b: s.b, l: s.l, t: s.t, no: no, mark: /OWN/.test(v) ? "OWNED" : "" };
+      if (containerCheck_(no)) { out.notes.push(no + " on " + name + ": the last digit does not match, look at the number again."); o.mark = [o.mark, "CHECK: container number"].filter(Boolean).join("; "); }
+      had[no] = o; at[name] = true; out.spots.push(o);
+    });
+  });
+  out.spots.forEach(function(s) { if (s.t > 1 && !ymAt_(out.spots, s.b, s.l, s.t - 1)) out.notes.push(s.no + " is on " + ymName_(s) + " with nothing under it."); });
+  return out;
+}
+// p = { text, save }: without save only what would be placed. With save the plan takes the place of the whole map
+function boardYardPlan(token, p) {
+  editNeed_(token, "boardYardPlan");
+  var ctx = needOfficeCtx_(token, "yard");
+  if (!ymOn_()) throw new Error("The yard map is turned off (YARD_MAP in Code.gs).");
+  p = p || {};
+  if (String(p.text || "").length > 200000) throw new Error("This is too long for a bay plan.");
+  var r = ymPlan_(p.text);
+  if (!r.cells) throw new Error("No spot like \"BAY 1 L7 T4\" was found. Copy the whole bay plan in the Google Sheet and paste it here.");
+  if (!r.spots.length) throw new Error("The plan has spots but no container under them.");
+  var res = { ok: true, cells: r.cells, count: r.spots.length, notes: r.notes, saved: false };
+  if (!p.save) return res;
+  withLock_(function() {
+    var now = new Date(), rows = ydRows_(), old = ymSpots_(rows), was = {};
+    old.forEach(function(s) { was[s.no] = s; });
+    r.spots.forEach(function(s) { var o = was[s.no], same = o && ymName_(o) === ymName_(s); s.at = same ? o.at : now; s.by = same ? o.by : ctx.name; });
+    ymWrite_(r.spots);
+    ymLog_("", "", "", "IMPORT", ctx.name, r.spots.length + " containers from the bay plan, " + old.length + " were on the map before");
+  });
+  logBoard_(ctx.name, "YARD MAP PLAN", r.spots.length + " containers");
+  res.saved = true; res.message = r.spots.length + " containers are on the map.";
+  return res;
+}
+// Date out frees the spot; a Date out taken back puts the container on it again when it is still free. A lift never waits for the map
+function ymLift_(no, by, undo) {
+  if (!ymOn_()) return;
+  try {
+    var spots = ymSpots_(null), cur = spots.filter(function(s) { return s.no === no; })[0];
+    if (!undo) { if (cur) { ymWrite_(spots.filter(function(s) { return s !== cur; })); ymLog_(no, ymName_(cur), "OUT", "OUT", by, "Date out"); } return; }
+    var m = ymMoves_(1000).filter(function(x) { return x.no === no; })[0], back = m && m.kind === "OUT" ? ymSpot_(m.from) : null;
+    if (cur || !back || ymAt_(spots, back.b, back.l, back.t)) return;
+    spots.push({ b: back.b, l: back.l, t: back.t, no: no, mark: "", at: new Date(), by: by });
+    ymWrite_(spots); ymLog_(no, "", m.from, "UNDO", by, "Date out taken back");
+  } catch (e) {}
 }
 // The office types the CY rate matrix: p = { "20": { FIRST, STORAGE, LOLO, CONTROL, BOOKING }, "40": {…} }
 function boardCyRatesSet(token, p) {
@@ -12044,7 +12234,7 @@ var EDIT_CALLS = {
   boardShipPreadvise: "ship", boardShipDest: "ship plan", boardShipBooking: "ship", boardTabsRead: "ship", boardStorageAsk: "ship", boardShipBudget: "ship", boardIncomingSync: "ship", boardShipmentsUpload: "ship", boardShipmentsAssign: "ship dispatch plan", boardShipmentUnassign: "ship", boardShipmentsRemove: "ship",
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
-  boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardCyPick: "yard", boardTcsiSlots: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
+  boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardYardMove: "yard", boardYardMoveUndo: "yard", boardYardPlan: "yard", boardCyPick: "yard", boardTcsiSlots: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
   boardAckSos: "sos", boardSetMaintenance: "sos", boardResendRepair: "sos",
   boardDutyStart: "duty", boardDutyEnd: "duty", boardTaskAdd: "duty", boardTaskSet: "duty",
   boardBudgetRequest: "bplan", boardBudgetCancel: "bplan", boardBudgetDecide: "bplan", boardBudgetTransferred: "bplan", boardBudgetRelease: "bplan", boardBudgetReleaseVoid: "bplan",

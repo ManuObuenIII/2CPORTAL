@@ -386,6 +386,13 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
     - **On the yard portal** ("2C yard dashboard"): the portal writes the CARGO STATUS and TALA cells of the truck's row in the gate log (tab STATUS), which that site shows as Condition and TALA. Its code is not changed. Only the newest row of the plate is written, and only while it says ENTRY; each change is a row in CONDITION LOG with the name of the checker. When a driver taps At Drop at TCSI with a loaded container, the row is set to LOADED too.
     - **On Fleet and in the driver app.** After a lift of the checker, the table of Fleet shows LOADED, EMPTY or BARE under Status, with the container and the time of the lift. A tractor with no lift shows no such word there, as before. DRIVER STATUS and DRIVER LIVE are not written by a lift: they keep what the driver tapped.
     - **Limits.** A truck that is not inside in the gate log is not changed there. The checker can only pick a container whose trip is in this portal (`CY_IN_LATEST_ONLY`) or that a CY client booked: a truck whose driver does not use the driver app is not on the Incoming list. A container loaded by the checker counts for 72 hours without a tap of the driver (`YARD_CARGO_HOURS`). `YARD_SETS_CARGO = false` switches all of it off.
+251. **Yard map: drag and drop the containers of TCSI (update 128).** Asked on December 29: "a container location view and movement on the container yard that the cy checker can drag and drop containers to monitor location, make it look like a game".
+    - Container yard has a switch "Date in / Date out | Yard map". The map is drawn like the bay plan: 7 bays, 7 lines (Line 7 left, Line 1 right), 4 tiers, with the loading bay on the right. The numbers are in `YARD_MAP` in Code.gs.
+    - A container is dragged to another stack and lands on top of it. Only the top container of a stack can be moved. "Fix the map" puts any container on any free spot, to correct the map. Undo works for 60 minutes, for the person who made the move or an Admin.
+    - An incoming container is dragged from the list "To place" to a stack: Date in opens, and SAVE puts it on the map. A container dragged to the loading bay opens Date out, and its spot is free after SAVE.
+    - The spots are kept in the tab YARD SPOTS and every move in the tab YARD MOVES (container, from, to, who, when). Both are made by themselves.
+    - "Load bay plan" takes the bay plan copied from the Google Sheet, one time at the start. It first lists what to check (a number written twice, a wrong check digit, an empty spot under a container). It replaces the whole map.
+    - Not checked: the size (20 or 40 ft) in a stack, and from which side the lift can reach.
 
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
@@ -908,6 +915,8 @@ From this version on, the apps show the version with dots: 102 is **1.0.2**, 101
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
 126. 2C Rider: the list Inside the port (item 249). Nothing has to be run, there is no new tab and no new permission.
 127. LOADED, EMPTY or BARE of a tractor from the lifts of the CY checker, also on the yard portal (item 250). Nothing has to be run, there is no new tab and no new permission. The yard portal is not updated.
+    - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
+128. Yard map on Container yard (item 251). Nothing has to be run and there is no new permission. The tabs YARD SPOTS and YARD MOVES are made by themselves. After the update, open Container yard, Yard map, "Load bay plan", and paste the bay plan.
     - Replace `Code.gs`, `Index.html` and `Board.html`, as in step 46, and **move every deployment to the new version**, as in step 56.
 
 ## First-time setup
