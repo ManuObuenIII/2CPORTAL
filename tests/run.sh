@@ -19,6 +19,7 @@ node inside126.js | tail -1
 node yard127.js | tail -1
 node yardmap128.js | tail -1
 node freeze129.js | tail -1
+node chkmap130.js | tail -1
 node ideas102.js | tail -1
 node ml105.js | tail -1
 node fast106.js | tail -1

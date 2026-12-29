@@ -1015,6 +1015,15 @@
     .rd-help { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .rd-help a, .rd-help span { display:flex; align-items:center; justify-content:center; min-height:46px; border-radius:14px; border:1.5px solid #0f766e; color:#0f766e; font-weight:700; text-decoration:none; text-align:center; padding:4px 8px; }
     .rd-help .call { background:#0f766e; color:#fff; } .rd-help span { border-color:#d4d4d8; color:#52525b; font-weight:500; font-size:13px; }
     @media (max-width:520px) { .rd-list { grid-template-columns:1fr; } }
+    /* update 130: the first reading of the yard takes a while: a word and a turning ring in place of the empty cards */
+    .yd-load { display:none; flex-direction:column; align-items:center; gap:12px; padding:56px 20px; text-align:center; color:var(--muted); font-size:14px; }
+    .yd-load b { color:var(--ink, #18181b); font-size:18px; } .yd-load button { margin-top:4px; }
+    .yd-load i { width:42px; height:42px; border-radius:50%; border:4px solid #e4e4e7; border-top-color:#c8102e; animation:updSpin .9s linear infinite; }
+    .yd-load.bad i { display:none; } .yd-load:not(.bad):not(.slow) button { display:none; }
+    /* 2C Checker has one Refresh: the one of the yard, beside the search (on a phone the one of the top bar took a row of its own) */
+    body.chk-app:not(.rid-app) #refreshBtn { display:none; }
+    @media (max-width:700px) { body.chk-app [data-tab="yard"] > .bar #cyFind { flex:1 1 60%; min-width:0; max-width:none !important; order:-2; } body.chk-app [data-tab="yard"] > .bar #cyRefresh { order:-1; } }
+    [data-tab="yard"].yd-wait > .yd-load { display:flex; } [data-tab="yard"].yd-wait > *:not(.bar):not(.yd-load) { display:none !important; }
     /* update 129: the counters of Container yard stay at the top while the lists scroll under them (under the top bar where that bar stays too) */
     .tiles-freeze { position:sticky; top:0; z-index:20; background:var(--bg); margin:0 -6px 6px; padding:8px 6px; }
     .tiles-freeze::after { content:""; position:absolute; left:0; right:0; top:100%; height:8px; background:linear-gradient(var(--bg), transparent); pointer-events:none; }
@@ -2063,13 +2072,14 @@
       <p class="sub" id="rdSub"></p>
       <div class="rd-list" id="rdList"></div>
     </div>
-    <div data-tab="yard" hidden>
+    <div data-tab="yard" class="yd-wait" hidden>
       <div class="bar">
         <input id="cyFind" placeholder="Search a container, client, broker or tractor" style="max-width:340px">
         <div class="grow sub" id="cyLabel"></div>
         <button class="btn sm" id="cyAdd" hidden>+ Container in (typed)</button>
         <button class="btn sm plain" id="cyRefresh">Refresh</button>
       </div>
+      <div class="card yd-load" id="ydLoad" role="status"><i aria-hidden="true"></i><b id="ydLoadT">Loading the yard…</b><span id="ydLoadS">Reading the containers from the sheet.</span><button type="button" class="btn sm" id="ydLoadB">Try again</button></div>
       <div class="seg ym-seg" id="ymSeg" role="group" aria-label="View of the yard" hidden><button type="button" data-ymv="lists">Date in / Date out</button><button type="button" data-ymv="map">Yard map</button></div>
       <div class="card" id="ymCard" hidden>
         <div class="ym-hud"><span class="ym-name"><span class="cy-yard">TCSI</span> yard map</span><span class="ym-stat"><b id="ymN">0</b>of <span id="ymCap">196</span> spots</span><span class="ym-bar" aria-hidden="true"><i id="ymFill"></i></span><span class="ym-stat"><b id="ymToday">0</b>moves today</span>
@@ -2604,7 +2614,7 @@ var CHK = { on: false, app: "board" };
 // update 99: app = "rider" for 2C Rider (…/exec?page=rider), the same way: the Rider screen alone
 function chkMode(app) {
   var rid = app === "rider", name = rid ? "2C Rider" : "2C Checker";
-  CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app");
+  CHK.on = true; CHK.app = rid ? "rider" : "checker"; document.body.classList.add("chk-app"); if (rid) document.body.classList.add("rid-app"); else YMAP.view = "map";      // update 130: 2C Checker opens on the yard map
   $("liTitle").textContent = name; $("liSub").textContent = rid ? "The app of the rider: gate pass and budget to the driver before the port. Log in with your username." : "The app of the CY checker. Log in with your checker username.";
   $("liAll").hidden = true; $("appTitle").textContent = name; document.title = name;
   if (B.data) applyPerms();
@@ -2711,7 +2721,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 129;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 130;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -11289,11 +11299,32 @@ document.querySelector('[data-tab="rider"]').addEventListener("click", function(
 /* Container yard (CY_ON, update step 65): the checker confirms the lift-off and the lift-on of each container at TCSI; the office types the
    CY rate matrix and sees the charges of each container and the totals of each broker */
 var YD = { data: null, busy: false, view: "in", photos: [], pick: {} };
-async function loadCyard() {
-  if (YD.busy) return;
-  YD.busy = true;
-  try { YD.data = await call("boardYard", B.token, CHK.on ? { checker: true } : {}); /* update 88: 2C Checker shows no money */ renderCyard(); } catch (e) { fail(e); } finally { YD.busy = false; }
+// update 130: until the yard is read for the first time the screen says so. A phone may never get an answer (the signal dropped while it was asked:
+// neither a result nor an error comes). After YD_WAIT seconds the yard is asked again, and Refresh and Try again ask anew at once, whatever is still out.
+var YD_WAIT = 40;
+function ydWait(st) {
+  document.querySelector('[data-tab="yard"]').classList.toggle("yd-wait", !!st); if (!st) return;
+  $("ydLoad").classList.toggle("bad", st === "bad"); $("ydLoad").classList.toggle("slow", st === "slow");
+  $("ydLoadT").textContent = st === "bad" ? "The yard could not be loaded" : st === "slow" ? "Still loading…" : YMAP.view === "map" ? "Loading the yard map…" : "Loading the yard…";
+  $("ydLoadS").textContent = st === "bad" ? "Check the internet, then press Try again." : st === "slow" ? "It takes longer than usual, so it was asked again. Check the internet if this stays." : "Reading the containers from the sheet. This can take up to a minute.";
 }
+async function loadCyard(anew) {
+  if (YD.busy && !anew) return;
+  var id = YD.seq = (YD.seq || 0) + 1; YD.busy = true; if (!YD.data) ydWait(anew === "again" ? "slow" : "load");
+  clearTimeout(YD.timer);
+  YD.timer = setTimeout(function() {      // no answer: the way is free for the next reading; the first one is asked again, three times at most
+    if (YD.seq !== id || !YD.busy) return;
+    YD.busy = false; if (YD.data || !B.token) return;
+    YD.tries = (YD.tries || 0) + 1; if (YD.tries <= 3) loadCyard("again"); else { YD.tries = 0; ydWait("bad"); }
+  }, YD_WAIT * 1000);
+  try {
+    var d = await call("boardYard", B.token, CHK.on ? { checker: true } : {}); /* update 88: 2C Checker shows no money */
+    if (id < (YD.got || 0)) return;      // an answer that is older than the one on the screen
+    YD.got = id; YD.data = d; YD.tries = 0; ydWait(""); renderCyard();
+  } catch (e) { if (YD.seq === id) { if (!YD.data) ydWait("bad"); fail(e); } }
+  finally { if (YD.seq === id) { YD.busy = false; clearTimeout(YD.timer); } }
+}
+$("ydLoadB").onclick = function() { YD.tries = 0; loadCyard(true); };
 function ydCont(x) { return '<b class="cy-no">' + esc(x.containerNo) + '</b><div class="muted">' + esc([x.size ? x.size + " ft" : "size?", x.line].filter(Boolean).join(" · ")) + '</div>'; }
 function ydWho(x) { return esc(x.client || "—") + (x.broker ? '<div class="muted">Broker ' + esc(x.broker) + '</div>' : ''); }
 function ydMoney(c) {
@@ -11644,7 +11675,7 @@ function ydLift(kind, x) {
   return el;
 }
 $("cyFind").oninput = function() { renderCyard(); ymFind(); };
-$("cyRefresh").onclick = function() { loadCyard(); };
+$("cyRefresh").onclick = function() { loadCyard(true); };
 $("cyAdd").onclick = function() { if (YD.data) (YD.data.selectOnly ? ydPick : YD.data.dash ? ydForm : ydLift)("IN", null); };
 document.querySelector('[data-tab="yard"]').addEventListener("click", async function(e) {
   var b = e.target.closest("button[data-yd]"), d = YD.data;

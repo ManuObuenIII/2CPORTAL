@@ -19,7 +19,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
       const ck=officeLogin('chk129','test-pass-7').token;
       for (let i=0;i<24;i++) { const r=boardYardLift(ck,{kind:'IN',containerNo:'ASGU12'+(70014+i*7),size:'40',force:true}); if (i>17) boardYardLift(ck,{kind:'OUT',id:r.id,force:true}); } });
     await s.fill('#liUser', q?'chk129':'dispatch'); await s.fill('#liPw', q?'test-pass-7':'test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
-    await s.evaluate(()=>go('yard')); await s.waitForSelector('#cyTiles .tile'); await s.waitForTimeout(600);
+    await s.evaluate(()=>go('yard')); if (q) await s.click('[data-ymv="lists"]'); await s.waitForSelector('#cyTiles .tile'); await s.waitForTimeout(600);
     const at = () => s.evaluate(()=>{ const t=document.getElementById('cyTiles').getBoundingClientRect(), bar=document.querySelector('#appView .top'), st=getComputedStyle(bar).position==='sticky';
       const tile=document.querySelector('#cyTiles .tile').getBoundingClientRect(), hit=document.elementFromPoint(tile.x+20,tile.y+tile.height/2);
       return { y:scrollY, top:Math.round(t.top), h:Math.round(t.height), want:st?Math.round(bar.getBoundingClientRect().bottom):0, front:!!(hit&&hit.closest('#cyTiles')), wide:document.documentElement.scrollWidth-innerWidth }; });
