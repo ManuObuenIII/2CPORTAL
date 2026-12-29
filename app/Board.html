@@ -2673,7 +2673,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 126;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 127;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3551,6 +3551,9 @@ function fcFace(x) {
   return '<span class="fc-face" data-i="' + esc(ini) + '" title="' + esc(x.driver) + '">' + (x.photo ? '<img alt="" src="' + esc(x.photo) + '" referrerpolicy="no-referrer" loading="lazy">' : '') + '</span>';
 }
 document.addEventListener("error", function(e) { var t = e.target; if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains("fc-face")) t.parentNode.removeChild(t); }, true);
+// update 127: LOADED, EMPTY or BARE of the tractor, and the lift of the CY checker that says so
+function flYardNote(x) { return x.yard ? '<div class="muted fl-yard">' + esc(x.yard.no) + (x.yard.k === "IN" ? ' grounded at TCSI ' : ' loaded at TCSI ') + esc(x.yard.at) + '</div>' : ''; }
+function flCargo(x) { return x.status || x.yard ? '<div class="fl-cargo"><span class="pill ' + esc(x.cargo) + '">' + esc(x.cargo) + '</span>' + flYardNote(x) + '</div>' : ''; }
 function fleetCard(x, now, phone) {
   var t = x.trip || {}, two = !!t.drop2, leg2 = two && Number(t.dropNo) === 2;
   var dest = x.active ? (x.to || x.drop || t.drop) : "";
@@ -3573,7 +3576,7 @@ function fleetCard(x, now, phone) {
         : x.driver && phone ? '<a class="btn sm ghost" data-sms="1" href="sms:' + esc(phone.replace(/[^0-9+]/g, "")) + '">✉️ SMS</a>' : '') +
       (phone ? '<a class="btn sm plain" href="tel:' + esc(phone.replace(/[^0-9+]/g, "")) + '">📞 Call</a>' : '') +
       (x.driver && canBudget() ? '<button class="btn sm plain" data-budget="' + esc(x.driver) + '">💸 Send budget</button>' : '') + '</div>' +
-    flBackNote(x) + flEtaCard(x) + flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
+    flYardNote(x) + flBackNote(x) + flEtaCard(x) + flPlan(x) + '<div class="fc-foot"><span>Last update</span><span>' + (x.statusMs ? ago(x.statusMs, now) : "never") + '</span></div></div>';
 }
 // The columns of the times: [status, heading, only when a listed trip has it]
 var STEP_COLS = [["On The Way Pickup", "OTW pickup"], ["At Pickup", "At pickup"], ["Container Out", "Container out"], ["On The Way Drop", "OTW drop"], ["At Drop", "At drop"],
@@ -3651,7 +3654,7 @@ function renderLive() {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
       var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegsShown(x) : null;
       return '<tr class="click' + (x.idle ? " idle" : "") + (x.steps && x.steps.done ? " st-done" : "") + '" data-p="' + esc(x.plate) + '"><td><b>' + esc(x.plate) + '</b> ' + workTag(x) + '</td><td>' + who(x.driver) + '</td>' +
-        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flBackNote(x) + '</td>' +
+        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flCargo(x) + flBackNote(x) + '</td>' +
         '<td class="fl-cont">' + esc(x.containerNo) + (x.trip && x.trip.containerNo2 ? ' + ' + esc(x.trip.containerNo2) : '') + (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container" data-stop>📷</a>' : '') +
           (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x, true) + '</td>' + (lean ? '<td class="fl-from">' + flLegCell(legs, "from") + '</td><td class="fl-to">' + flLegCell(legs, "to") + '</td>' : (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>') +
         (budCol ? '<td class="num fl-bud">' + (x.active && x.budget ? (Number(x.budget.received) > 0 ? peso(x.budget.received) : '<span class="muted">—</span>') +
