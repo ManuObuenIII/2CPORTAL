@@ -2711,7 +2711,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 129;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 133;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3373,7 +3373,7 @@ var VIEW_HIDE = {
   preadv: ["#pvAdd", "#pvLineAdd", "#pvMailRun", "#pvMailSet", "[data-pv]", "[data-pvl]"],
   track: ["#ttAddB", "#ttAddC", "[data-tta]", "[data-ttlink]"],
   yard: ["#cyAdd", "#cyRatesSave", "[data-yd]", "#ymFix", "#ymPlan", "[data-ymu]"], rider: ["[data-rd=undo]"],
-  sos: ["#sosList button[data-row]", "#maintList select", "#maintList [data-save]", "#maintList input", "[data-mm]"],
+  sos: ["#sosList button[data-row]", "#maintList select", "#maintList [data-save]", "#maintList input", "[data-mm]", "[data-mms]"],
   duty: ["#dtStart", "#dtEnd", "#dtNoteIn", "label[for=dtNoteIn]", "#tkCard", "#dtTasks .acts"],
   bplan: ["#bpSend", "#bpGive", "[data-bpa=ok]", "[data-bpa=no]", "[data-bpa=tr]", "[data-bpa=cancel]", "[data-bpa=takeback]"],
   ca: ["[data-ok]", "[data-no]", "input[data-a]", "input[data-n]"],
@@ -3393,7 +3393,7 @@ function viewRules() {
   var pick = function(map) { return [].concat.apply([], look.map(function(k) { return (map[k] || []).map(function(q) { return '[data-tab="' + k + '"] ' + q; }); })); };
   var hide = pick(VIEW_HIDE), still = pick(VIEW_STILL);
   if (on && !mayDo("boardDisbAdd")) hide.push("[data-budget]");
-  if (on && !mayDo("boardResendRepair")) hide.push("[data-mm]");
+  if (on && !mayDo("boardResendRepair")) hide.push("[data-mm]", "[data-mms]");
   if (!st) { st = document.createElement("style"); st.id = "viewCss"; document.head.appendChild(st); }
   st.textContent = (hide.length ? hide.join(",") + "{display:none !important}" : "") + (still.length ? still.join(",") + "{pointer-events:none}" : "");
   viewBar();
@@ -5091,10 +5091,17 @@ function renderSos() {
       '<div class="sub">' + [s.status, s.containerNo, s.drop ? "→ " + s.drop : ""].filter(String).map(esc).join(" · ") + '</div>' +
       (s.note ? '<div class="sub">“' + esc(s.note) + '”</div>' : '') +
       '<div class="muted">' + esc(s.at) + ' · <span title="' + esc(s.viber) + '">Viber: ' + (/^not sent/i.test(s.viber) ? "not sent" : esc(s.viber)) + '</span>' + (s.map ? ' · <a href="' + esc(s.map) + '" target="_blank" rel="noopener">Open map</a>' : ' · no GPS') + (s.ack ? ' · seen by ' + esc(s.ack) : '') + '</div>' +
-      (s.ack || !can("repairs") ? '' : '<button class="btn sm" style="margin-top:8px" data-row="' + s.row + '" data-ms="' + s.ms + '">Mark as seen</button>') + '</div>';
+      sosMekaniko(s) + (s.ack || !can("repairs") ? '' : '<button class="btn sm" style="margin-top:8px" data-row="' + s.row + '" data-ms="' + s.ms + '">Mark as seen</button>') + '</div>';
   }).join("") : '<div class="empty">No SOS.</div>';
-  Array.prototype.forEach.call($("sosList").querySelectorAll("button"), function(b) {
+  Array.prototype.forEach.call($("sosList").querySelectorAll("button[data-row]"), function(b) {
     b.onclick = async function() { b.disabled = true; try { await call("boardAckSos", B.token, +b.getAttribute("data-row"), +b.getAttribute("data-ms")); load(false); } catch (e) { fail(e); b.disabled = false; } };
+  });
+  Array.prototype.forEach.call($("sosList").querySelectorAll("button[data-mms]"), function(b) {
+    b.onclick = async function() {
+      b.disabled = true;
+      try { var r = await call("boardResendSos", B.token, +b.getAttribute("data-mms"), +b.getAttribute("data-ms")); toast("Job order " + r.jo + " opened in MyMekaniko."); await load(false); }
+      catch (e) { fail(e); b.disabled = false; }
+    };
   });
   $("maintList").innerHTML = d.maint.length ? d.maint.map(function(m, i) {
     var cls = m.status === "DONE" ? "ok" : m.status === "IN PROGRESS" ? "warn" : "bad";
@@ -5281,6 +5288,15 @@ async function sendCa(c, amount, note) {
   $("caAmount").focus();
 }
 
+// update 133: one line per SOS about its job order in MyMekaniko
+function sosMekaniko(s) {
+  var mk = B.data.mekaniko || {}, st = s.mm || "";
+  if (s.jo) return '<div class="sub">🔧 Job order <b>' + esc(s.jo) + '</b> in MyMekaniko' + (/^SENT/.test(st) || !st ? '' : ' · ' + esc(st)) + (mk.url ? ' · <a href="' + esc(mk.url) + '" target="_blank" rel="noopener">Open MyMekaniko</a>' : '') + '</div>';
+  if (!mk.on) return '';
+  if (/^PENDING/.test(st)) return '<div class="sub"><span class="pill warn">SENDING TO MYMEKANIKO</span></div>';
+  return '<div class="sub"><span class="pill bad">NOT IN MYMEKANIKO</span> ' + esc(st.replace(/^NOT SENT:\s*/, "").replace(/^HELD: /, "")) +
+    (can("repairs") ? ' <button class="btn sm" data-mms="' + s.row + '" data-ms="' + s.ms + '">Send to MyMekaniko</button>' : '') + '</div>';
+}
 // One line per repair request about its job order in MyMekaniko
 function mekanikoLine(m, i) {
   var mk = B.data.mekaniko || {}, open = mk.url ? ' · <a href="' + esc(mk.url) + '" target="_blank" rel="noopener">Open MyMekaniko</a>' : '';

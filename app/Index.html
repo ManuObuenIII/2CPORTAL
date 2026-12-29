@@ -4659,7 +4659,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 129;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 133;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -5304,7 +5304,7 @@ $("sosBtn").onclick = function() {
     try {
       if (!navigator.onLine) throw new Error("offline");
       var r = await call("sendSos", s); closeSheet();
-      toast(r.viber ? "Naipadala ang SOS." : "Na-save ang SOS pero hindi naipadala sa Viber. Tumawag sa opisina!", !r.viber);
+      toast(r.viber ? "Naipadala ang SOS." + (r.jo ? " Job order sa MyMekaniko: " + r.jo : "") : r.jo ? "Nasa board ng opisina at sa MyMekaniko na ang SOS (" + r.jo + "). Hindi naipadala sa Viber: tumawag din sa opisina!" : "Na-save ang SOS pero hindi naipadala sa Viber. Tumawag sa opisina!", !r.viber);
     } catch (e) {
       enqueue("sos", s); closeSheet();
       toast("Walang signal. Ipapadala ang SOS pag may signal. Kung kaya, tumawag o mag-text sa opisina.", true);

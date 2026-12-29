@@ -91,9 +91,9 @@ var CONTAINER_PHOTO_READ = true;
 // and the server refuses a Container Out that comes without it. false → the photo is asked for but is not needed.
 var CONTAINER_PHOTO_REQUIRED = true;
 
-// Repair requests go to MyMekaniko (the motorpool system) as job orders. This is MyMekaniko's web app link.
+// Repair requests and SOS (MEKANIKO_SOS_ON) go to MyMekaniko (the motorpool system) as job orders. This is MyMekaniko's web app link.
 // The key is NOT kept in the code: MyMekaniko → Admin → Integrations → copy the 2C key → Script Properties here → MYMEKANIKO_KEY.
-// Without the key nothing is sent and repair requests work as before (office board + Viber only).
+// Without the key nothing is sent: SOS and repair requests stay on the office board and Viber.
 var MYMEKANIKO_URL = "https://script.google.com/macros/s/AKfycbxIcacTIpziLX10fVsGj1vIJBV0uycib8yV2SkB3UglfKCEKFJ7kBnaIM4-doI4ymbd2g/exec";
 
 // Waiting time report: hours a tractor may stay at a consignee before the rest counts as excess.
@@ -133,6 +133,10 @@ var MAP_PHOTOS = true;
 var LINK_MAIL_MINUTES = 2;          // the same person is not sent the link twice to the same address within this many minutes
 // Account types that may set a driver's password back to the starting one on the board (the driver's profile → Reset password).
 // A log-in with the shared BOARD_PASSWORD never may.
+// update 133 (MANU, Dec 29: "link driver portal to mymekaniko so that sos and repair requests will also show there"): every SOS opens a job order too.
+// false = only repair requests go to MyMekaniko.
+var MEKANIKO_SOS_ON = true;
+
 var PW_RESET_ACCOUNTS = ["ADMIN"];
 // The lists the driver app starts with (plates, depots, clients, chassis numbers, places, the phone number of the office) are given to someone who is logged in.
 // For LISTS_OPEN_DAYS days after this version first runs they still answer without a log-in: a phone that still has the page of the version before open
@@ -249,7 +253,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 129;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 133;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -261,6 +265,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 133, date: "Dec 29, 2026",
+    o: ["Every SOS of a driver also opens a job order in MyMekaniko, next to the repair requests. SIRA ANG TRUCK marks the tractor as down, AKSIDENTE opens an accident repair, and the other kinds are listed as OTHERS with priority CRITICAL while the tractor stays in service.",
+        "SOS & repairs: each SOS shows its job order and how far the motorpool is with it. One that did not go through has a button Send to MyMekaniko."],
+    d: ["Ang SOS ay napupunta na rin sa MyMekaniko (motorpool), kasama ng mga repair request."] },
   { v: 129, date: "Dec 29, 2026",
     o: ["Container yard: the counters (Arriving, In the yard, Out, On the yard report) stay at the top of the screen while you scroll down the lists. A press on a counter still opens its list."],
     d: [] },
@@ -902,7 +910,7 @@ var TRIP_HEADERS = ["SUBMITTED AT", "TRIP ID", "TRIP DATE", "PLATE", "DRIVER", "
 
 var SOS_SHEET = "SOS";
 var SOS_HEADERS = ["TIMESTAMP", "TYPE", "PLATE", "DRIVER", "CONTACT", "STATUS", "CONTAINER NO.", "DROP / CONSIGNEE", "NOTE",
-  "LATITUDE", "LONGITUDE", "MAP", "VIBER", "RECEIVED", "ACKNOWLEDGED BY"];
+  "LATITUDE", "LONGITUDE", "MAP", "VIBER", "RECEIVED", "ACKNOWLEDGED BY", "JOB ORDER", "MYMEKANIKO"];
 
 var MAINT_SHEET = "MAINTENANCE REQUESTS";
 var MAINT_HEADERS = ["TIMESTAMP", "REQUEST ID", "PLATE", "TRAILER / CHASSIS", "REPORTED BY", "CATEGORY", "URGENCY", "DESCRIPTION",
@@ -4798,15 +4806,27 @@ function sendSos(s) {
     try { sc.put("sos_open", String(sn + 1), 3600); } catch (e) {}
   }
   var viberErr = quiet ? "more than " + SOS_OPEN_PER_HOUR + " SOS without a log-in in an hour" : postViber_(text);
-  return withLock_(function() {
+  // MyMekaniko: more SOS without a log-in than the limit wait for the office, which can send them from the board
+  var mkOn = MEKANIKO_SOS_ON && mekanikoOn_(), row = 0;
+  var res = withLock_(function() {
     var sh = ownSheet_(SOS_SHEET, SOS_HEADERS, "#b91c1c");
     sh.appendRow([at, SOS_TYPES[type], clean_(s.plate), name, clean_(s.contact), clean_(s.status), clean_(s.containerNo), clean_(s.drop),
-      clean_(s.note), hasLoc ? lat : "", hasLoc ? lon : "", mapUrl, viberErr ? "NOT SENT: " + viberErr : "SENT", new Date()]);
+      clean_(s.note), hasLoc ? lat : "", hasLoc ? lon : "", mapUrl, viberErr ? "NOT SENT: " + viberErr : "SENT", new Date(), "", "", !mkOn ? "" : quiet ? "HELD: sent without a log-in" : "PENDING"]);
+    row = sh.getLastRow();
     logDriver_(name, s.plate, "SOS", "SOS: " + SOS_TYPES[type] + (clean_(s.note) ? " · " + clean_(s.note).slice(0, 120) : ""), "");
     var r = { ok: true, viber: !viberErr, viberError: viberErr, at: at.toISOString() };
     markSent_(s.qid, r);
     return r;
   });
+  if (mkOn && !quiet) {      // outside the lock: the SOS is already safe on the board
+    try {
+      var sh2 = tab_(SOS_SHEET), sent = mekanikoSos_(sh2.getRange(row, 1, 1, SOS_HEADERS.length).getValues()[0]);
+      sh2.getRange(row, 16, 1, 2).setValues([[sent.jo, sent.state]]);
+      res.jo = sent.jo;
+      liveBump_("o");
+    } catch (e) {}      // stays PENDING: the next check sends it
+  }
+  return res;
 }
 
 /* ------------------------------------------------------------------ */
@@ -4917,6 +4937,79 @@ function mekanikoSend_(q) {
     return { jo: "", state: "NOT SENT: " + String(err && err.message || err).slice(0, 180) };
   }
 }
+// update 133: an SOS as a job order. v = its row in the SOS tab → { jo, state }. Never throws.
+// SIRA ANG TRUCK → "breakdown" (the unit is marked down; a breakdown job order that is already open gets it as a remark).
+// AKSIDENTE → ACCIDENT REPAIR, the unit is out of service. The other kinds → OTHERS, the unit stays in service. All of them priority CRITICAL.
+// An SOS sent without a log-in never takes a tractor out of service: nobody proved who sent it.
+var MEKANIKO_SOS = { accident: "ACCIDENT REPAIR", breakdown: "BREAKDOWN" };
+function mekanikoSos_(v) {
+  try {
+    var plate = up_(v[2]), label = clean_(v[1]), kind = "other", known = !/\(not logged in\)$/.test(clean_(v[3]));
+    for (var k in SOS_TYPES) if (SOS_TYPES[k] === label) kind = k;
+    if (!plate) return { jo: "", state: "NOT SENT: the SOS has no tractor plate" };
+    var text = "🆘 SOS " + label + (clean_(v[8]) ? ": " + clean_(v[8]) : "") + (clean_(v[4]) ? " · Contact: " + clean_(v[4]) : "") +
+      (clean_(v[5]) ? " · Status: " + clean_(v[5]) : "") + (clean_(v[6]) ? " · Container: " + clean_(v[6]) : "") + (clean_(v[7]) ? " · Papunta: " + clean_(v[7]) : "");
+    var at = v[0] instanceof Date ? v[0] : new Date();
+    var body = { plate: plate, complaint: text.slice(0, 900), reportedBy: clean_(v[3]), location: clean_(v[11]), ref: "SOS-" + fmt_(at, "yyMMddHHmmss") + "-" + normPlate_(plate).slice(-4) }, d;
+    if (kind === "breakdown" && known) d = mekanikoCall_("breakdown", body);
+    else {
+      body.type = kind === "breakdown" ? "CORRECTIVE REPAIR" : MEKANIKO_SOS[kind] || "OTHERS"; body.priority = "CRITICAL"; body.grounded = kind === "accident" && known;
+      d = mekanikoCall_("problem", body);
+    }
+    var jo = clean_(d.JO_NO);
+    if (!jo) return { jo: "", state: "NOT SENT: MyMekaniko gave no job order number" };
+    try { CacheService.getScriptCache().remove(MEKANIKO_FEED_KEY); } catch (e) {}
+    return { jo: jo, state: "SENT " + fmt_(new Date(), "MMM d, h:mm a") + (d.existing ? " (added to the open breakdown job order)" : "") };
+  } catch (err) {
+    return { jo: "", state: "NOT SENT: " + String(err && err.message || err).slice(0, 180) };
+  }
+}
+// Sends the SOS that still wait (three days, five at a time) and follows their job orders. feed() = MyMekaniko's status feed. → what it did, or "".
+function mekanikoSosSync_(feed) {
+  var sh = MEKANIKO_SOS_ON ? tab_(SOS_SHEET) : null;
+  if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < SOS_HEADERS.length) return "";
+  var start = Math.max(2, sh.getLastRow() - 100), vals = sh.getRange(start, 1, sh.getLastRow() - start + 1, SOS_HEADERS.length).getValues();
+  var now = Date.now(), sent = 0, moved = 0, tries = 0;
+  vals.forEach(function(v, i) {
+    var at = ms_(v[0]), jo = clean_(v[15]), state = clean_(v[16]);
+    if (!jo) {
+      // PENDING of the last two minutes: the request that saved it is still sending it
+      if (!/^(PENDING|NOT SENT)/.test(state) || !at || now - at > 3 * 86400000 || (state === "PENDING" && now - (ms_(v[13]) || at) < 120000) || tries >= 5) return;
+      tries++;
+      var r = mekanikoSos_(v);
+      sh.getRange(start + i, 16, 1, 2).setValues([[r.jo, r.state]]);
+      if (r.jo) sent++;
+      return;
+    }
+    if (/^DONE/.test(state)) return;
+    var u = feed()[normPlate_(v[2])], next = "";
+    if (!u) return;
+    if (u.jo === jo) { if (u.joStatus && u.joStatus !== "OPEN") next = u.joStatus + (u.mechanics ? " · " + u.mechanics : ""); }
+    else if (u.openJos <= 1) next = "DONE";      // the unit's open job order is not this one any more
+    if (!next || next === state) return;
+    sh.getRange(start + i, 17).setValue(next);
+    moved++;
+  });
+  return sent || moved ? " SOS: " + sent + " sent, " + moved + " updated." : "";
+}
+// Board button "Send to MyMekaniko" on an SOS that did not go through
+function boardResendSos(token, row, ms) {
+  editNeed_(token, "boardResendSos");
+  var who = needOffice_(token, "repairs");
+  if (!mekanikoOn_()) throw new Error("MyMekaniko is not connected yet: add MYMEKANIKO_KEY in Script Properties.");
+  var sh = tab_(SOS_SHEET), r = Number(row);
+  if (!sh || !(r >= 2) || r > sh.getLastRow()) throw new Error("SOS not found.");
+  sh = ownSheet_(SOS_SHEET, SOS_HEADERS, "#b91c1c");
+  var v = sh.getRange(r, 1, 1, SOS_HEADERS.length).getValues()[0];
+  if (ms_(v[0]) !== Number(ms)) throw new Error("The list changed. Refresh and try again.");
+  if (clean_(v[15])) throw new Error("This SOS already has job order " + clean_(v[15]) + ".");
+  var out = mekanikoSos_(v);
+  sh.getRange(r, 16, 1, 2).setValues([[out.jo, out.state]]);
+  liveBump_("o");
+  logBoard_(who, "SOS SENT TO MYMEKANIKO", when_(v[0]) + " · " + clean_(v[2]) + " · " + (out.jo || out.state));
+  if (!out.jo) throw new Error(out.state.replace(/^NOT SENT: /, "MyMekaniko: "));
+  return { ok: true, jo: out.jo };
+}
 // MyMekaniko's status feed by plate (kept 10 minutes). {} when it is off or cannot be reached.
 function mekanikoFeed_(fresh) {
   if (!mekanikoOn_()) return {};
@@ -4939,8 +5032,10 @@ function mekanikoSync_(force) {
   var cache = CacheService.getScriptCache();
   if (!force && cache.get(MEKANIKO_SYNC_KEY)) return "Checked less than 10 minutes ago.";
   cache.put(MEKANIKO_SYNC_KEY, "1", 600);
+  var fd = null, getFeed = function() { return fd || (fd = mekanikoFeed_(true)); }, sosDid = "";
+  try { sosDid = mekanikoSosSync_(getFeed); } catch (e) { sosDid = " SOS check failed: " + e.message; }
   var sh = tab_(MAINT_SHEET);
-  if (!sh || sh.getLastRow() < 2) return "No repair requests yet.";
+  if (!sh || sh.getLastRow() < 2) return "No repair requests yet." + sosDid;
   var start = Math.max(2, sh.getLastRow() - 300), vals = sh.getRange(start, 1, sh.getLastRow() - start + 1, MAINT_HEADERS.length).getValues();
   var now = Date.now(), sent = 0, moved = 0, tries = 0, keyOf = function(map, label) { for (var k in map) if (map[k] === label) return k; return ""; };
   vals.forEach(function(v, i) {
@@ -4955,8 +5050,8 @@ function mekanikoSync_(force) {
     if (r.jo) sent++;
   });
   var open = vals.some(function(v) { return clean_(v[17]) && up_(v[12]) !== "DONE"; });
-  if (!open) return sent + " sent, nothing open to follow.";
-  var feed = mekanikoFeed_(true);
+  if (!open) return sent + " sent, nothing open to follow." + sosDid;
+  var feed = getFeed();
   vals.forEach(function(v, i) {
     var jo = clean_(v[17]), was = up_(v[12]) || "NEW";
     if (!jo || was === "DONE") return;
@@ -4972,7 +5067,7 @@ function mekanikoSync_(force) {
     notifyDriver_(clean_(v[4]), "2C: Update sa repair request mo", "Repair request: " + clean_(v[5]) + " · " + clean_(v[2]) + "\nJob order: " + jo +
       "\nStatus: " + (next === "DONE" ? "TAPOS NA" : "GINAGAWA NA") + "\n" + note);
   });
-  return sent + " sent, " + moved + " updated from MyMekaniko.";
+  return sent + " sent, " + moved + " updated from MyMekaniko." + sosDid;
 }
 // Board button "Send to MyMekaniko" on a request that did not go through
 function boardResendRepair(token, id) {
@@ -12238,7 +12333,7 @@ var EDIT_CALLS = {
   boardPreadvAct: "preadv", boardPreadvBook: "preadv ship", boardPreadvLine: "preadv", boardPreadvMail: "preadv", boardPreadvPhoto: "preadv",
   boardClientTrack: "track rates", boardClientLogin: "track accts mlist", boardBrokerLogin: "track accts", boardTeamLogin: "track accts",
   boardYardLift: "yard", boardYardUndo: "yard", boardYardSeal: "yard", boardYardMove: "yard", boardYardMoveUndo: "yard", boardYardPlan: "yard", boardCyPick: "yard", boardTcsiSlots: "yard", boardCyRatesSet: "yard", boardRiderMark: "rider",
-  boardAckSos: "sos", boardSetMaintenance: "sos", boardResendRepair: "sos",
+  boardAckSos: "sos", boardResendSos: "sos", boardSetMaintenance: "sos", boardResendRepair: "sos",
   boardDutyStart: "duty", boardDutyEnd: "duty", boardTaskAdd: "duty", boardTaskSet: "duty",
   boardBudgetRequest: "bplan", boardBudgetCancel: "bplan", boardBudgetDecide: "bplan", boardBudgetTransferred: "bplan", boardBudgetRelease: "bplan", boardBudgetReleaseVoid: "bplan",
   boardDecideCA: "ca", boardCaCheck: "ca", boardPayrollMark: "payroll", boardPayrollMarkAll: "payroll", boardPayrollReleaseAll: "payroll", boardDecideWithdrawal: "payroll",
@@ -12716,7 +12811,7 @@ function boardDataRo_(token) {
   var reports = tail_(ss, TRIP_SHEET, TRIP_HEADERS.length, 60).reverse().map(function(v) { return tripOut_(v, podByTrip); });
   var sos = tail_(ss, SOS_SHEET, SOS_HEADERS.length, 30).reverse().map(function(v) {
     return { row: v.__row, at: when_(v[0]), ms: ms_(v[0]), type: clean_(v[1]), plate: clean_(v[2]), driver: clean_(v[3]), contact: clean_(v[4]),
-      status: clean_(v[5]), containerNo: clean_(v[6]), drop: clean_(v[7]), note: clean_(v[8]), map: clean_(v[11]), viber: clean_(v[12]), ack: clean_(v[14]) };
+      status: clean_(v[5]), containerNo: clean_(v[6]), drop: clean_(v[7]), note: clean_(v[8]), map: clean_(v[11]), viber: clean_(v[12]), ack: clean_(v[14]), jo: clean_(v[15]), mm: clean_(v[16]) };
   });
   var maint = tail_(ss, MAINT_SHEET, MAINT_HEADERS.length, 60).reverse().map(function(v) {
     return { at: when_(v[0]), id: clean_(v[1]), plate: clean_(v[2]), trailer: clean_(v[3]), by: clean_(v[4]), category: clean_(v[5]), urgency: clean_(v[6]),
@@ -14832,7 +14927,7 @@ function sheetCheck_() {
   } catch (e) {}
   try { add("ok", "Email", "Emails this account can still send today: " + MailApp.getRemainingDailyQuota() + "."); } catch (e) {}
   // ---- MyMekaniko
-  if (!prop_("MYMEKANIKO_KEY")) add("warn", "MyMekaniko", "Repair requests are not sent to MyMekaniko yet: there is no MYMEKANIKO_KEY. They still reach this board and Viber.",
+  if (!prop_("MYMEKANIKO_KEY")) add("warn", "MyMekaniko", "SOS and repair requests are not sent to MyMekaniko yet: there is no MYMEKANIKO_KEY. They still reach this board and Viber.",
     "MyMekaniko → Admin → Integrations → copy the 2C key. Then here: Project Settings → Script Properties → add MYMEKANIKO_KEY with that key.");
   else {
     try {
