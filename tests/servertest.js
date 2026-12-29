@@ -428,7 +428,7 @@ __props.MYMEKANIKO_KEY=__mmKey; __mmUnits.length=0;
 __mmUnits.push({UNIT_ID:'U1',PLATE_NO:'NAA-1234',STATUS:'AVAILABLE',AVAILABLE:true,IN_SERVICE:true,MAINT_NOTE:'OK',JO_NO:'',JO_TYPE:'',JO_STATUS:'',OPEN_JOS:0,NEXT_PMS:'Change oil',PMS_OVERDUE:0,DOC_ALERT:''});
 delete __cache['2c_mekaniko_sync_v1'];
 let sy=mekanikoSync_(true);
-ok(/^1 sent/.test(sy)&&/^2C-JO-2612-\d{4}$/.test(lastM()[17])&&/^SENT /.test(lastM()[18]),'the next check sends what was waiting: '+sy+' → '+lastM()[17]);
+ok(/^3 sent/.test(sy)&&/^2C-JO-2612-\d{4}$/.test(lastM()[17])&&/^SENT /.test(lastM()[18]),'the next check sends what was waiting, also the ones saved before the key was there: '+sy+' → '+lastM()[17]);
 let pc=__mmCalls.filter(c=>c.action==='problem').pop();
 ok(pc.type==='ELECTRICAL'&&pc.priority==='NORMAL'&&pc.grounded===false&&pc.odo===120500&&pc.ref===lastM()[1]&&/signal light/.test(pc.complaint),'electrical + can wait → ELECTRICAL job order, priority NORMAL, with the odometer');
 ok(lastM()[12]==='NEW','an OPEN job order leaves the request NEW');
