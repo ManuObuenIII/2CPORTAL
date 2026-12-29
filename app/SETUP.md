@@ -392,7 +392,8 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
     - An incoming container is dragged from the list "To place" to a stack: Date in opens, and SAVE puts it on the map. A container dragged to the loading bay opens Date out, and its spot is free after SAVE.
     - The spots are kept in the tab YARD SPOTS and every move in the tab YARD MOVES (container, from, to, who, when). Both are made by themselves.
     - "Load bay plan" takes the bay plan copied from the Google Sheet, one time at the start. It first lists what to check (a number written twice, a wrong check digit, an empty spot under a container). It replaces the whole map.
-    - Not checked: the size (20 or 40 ft) in a stack, and from which side the lift can reach.
+    - Looks (asked on December 29: "improve the colors and aesthetics", "we are using a gantry not a forklift"): a yard in daylight with the port behind it, containers in real paint colors (the same prefix has the same color, red is kept for OWNED), and a gantry crane that rides to the bay and lifts from above.
+    - Not checked: the size (20 or 40 ft) in a stack.
 
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 

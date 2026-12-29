@@ -963,22 +963,22 @@
     /* update 99: 2C Rider and the Rider screen */
     /* update 128: the yard map */
     .ym-seg { margin:0 0 12px; } [data-tab="yard"].ym-on > *:not(.bar):not(.ym-seg):not(#ymCard) { display:none !important; }
-    #ymCard { padding:0; overflow:hidden; border:0; background:#0f1b2d; color:#e8eef7; border-radius:18px; } #ymCard.full { position:fixed; inset:0; z-index:60; border-radius:0; overflow:auto; margin:0; }
-    .ym-hud { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:12px 14px; background:linear-gradient(180deg,#1c2f4b,#132238); border-bottom:2px solid #f5b301; }
-    .ym-hud .ym-name { font-weight:800; font-size:16px; letter-spacing:.02em; } .ym-stat { font-size:12px; color:#b8c7dc; white-space:nowrap; } .ym-stat b { font-size:17px; color:#fff; font-variant-numeric:tabular-nums; margin-right:3px; }
-    .ym-bar { flex:1 1 90px; max-width:240px; height:12px; border-radius:99px; background:#0a1422; overflow:hidden; box-shadow:inset 0 0 0 1px #33496a; } .ym-bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#34d399,#f5b301); transition:width .5s; }
-    .ym-tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; } .ym-b { border:1px solid #3d5578; background:#21364f; color:#fff; border-radius:10px; padding:7px 11px; min-height:36px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; } .ym-b:hover { background:#2c4767; } .ym-b.on { background:#f5b301; color:#1f1500; border-color:#f5b301; } .ym-b:disabled { opacity:.5; }
-    .ym-b:focus-visible, .ym-c:focus-visible { outline:3px solid #fff; outline-offset:1px; }
+    #ymCard { padding:0; overflow:hidden; border:0; background:#fff; color:#1b2430; border-radius:18px; box-shadow:0 10px 34px rgba(27,36,48,.14); } #ymCard.full { position:fixed; inset:0; z-index:60; border-radius:0; overflow:auto; margin:0; }
+    .ym-hud { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:12px 14px; background:#fff; border-bottom:3px solid #c8102e; }
+    .ym-hud .ym-name { font-weight:800; font-size:17px; letter-spacing:.02em; } .ym-stat { font-size:12px; color:#5b6678; white-space:nowrap; } .ym-stat b { font-size:18px; color:#1b2430; font-variant-numeric:tabular-nums; margin-right:3px; }
+    .ym-bar { flex:1 1 90px; max-width:240px; height:12px; border-radius:99px; background:#e8eaee; overflow:hidden; } .ym-bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#16a34a,#f2b632); transition:width .5s; }
+    .ym-tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; } .ym-b { border:1px solid #d8dce2; background:#f4f5f7; color:#1b2430; border-radius:10px; padding:7px 11px; min-height:36px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; } .ym-b:hover { background:#e8eaee; } .ym-b.on { background:#ffc928; color:#1b2430; border-color:#e29a00; } .ym-b:disabled { opacity:.5; }
+    .ym-b:focus-visible, .ym-c:focus-visible { outline:3px solid #1d4f91; outline-offset:1px; }
     .ym-body { display:grid; grid-template-columns:minmax(0,1fr) 290px; } .ym-side { order:2; } .ym-stage { position:relative; min-width:0; } #ymCv { display:block; width:100%; cursor:default; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-    .ym-side { background:#132238; border-left:1px solid #27405f; padding:12px; min-width:0; } .ym-side h4 { margin:0 0 6px; font-size:13px; color:#fff; } .ym-side h4 span { color:#9fb2cc; font-weight:600; } .ym-hint { font-size:12px; color:#a9bad2; margin:0 0 8px; line-height:1.45; }
-    .ym-tray { display:flex; flex-direction:column; gap:7px; max-height:330px; overflow:auto; margin-bottom:14px; } .ym-c { flex:none; text-align:left; border:0; border-radius:7px; color:#fff; padding:8px 10px; font:inherit; cursor:grab; box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 0 2px 0 rgba(0,0,0,.45); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } .ym-c b { display:block; font-size:13.5px; letter-spacing:.03em; } .ym-c small { display:block; font-size:11px; opacity:.94; margin-top:1px; }
-    .ym-info { background:#fff; color:#111827; border-radius:14px; padding:12px; margin-bottom:14px; } .ym-info .ym-no { font-size:18px; font-weight:800; letter-spacing:.03em; } .ym-info .ym-at { display:inline-block; background:#0f1b2d; color:#fff; font-weight:800; font-size:12px; border-radius:7px; padding:3px 8px; margin:4px 0; } .ym-info dl { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin:6px 0; font-size:12.5px; } .ym-info dt { color:#5b6678; } .ym-info dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+    .ym-side { background:#fff; border-left:1px solid #e3e6ea; padding:14px; min-width:0; } .ym-side h4 { margin:0 0 6px; font-size:13px; color:#1b2430; } .ym-side h4 span { color:#5b6678; font-weight:600; } .ym-hint { font-size:12px; color:#5b6678; margin:0 0 8px; line-height:1.45; }
+    .ym-tray { display:flex; flex-direction:column; gap:7px; max-height:330px; overflow:auto; margin-bottom:14px; } .ym-c { flex:none; text-align:left; border:0; border-radius:7px; color:#fff; padding:8px 10px; font:inherit; cursor:grab; box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.16), inset 0 -4px 0 rgba(0,0,0,.14), 0 3px 8px rgba(27,36,48,.25); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } .ym-c b { display:block; font-size:13.5px; letter-spacing:.03em; } .ym-c small { display:block; font-size:11px; opacity:.94; margin-top:1px; }
+    .ym-info { background:#f6f7f9; border:1px solid #e3e6ea; border-left:4px solid #c8102e; color:#1b2430; border-radius:14px; padding:12px; margin-bottom:14px; } .ym-info .ym-no { font-size:18px; font-weight:800; letter-spacing:.03em; } .ym-info .ym-at { display:inline-block; background:#23272e; color:#fff; font-weight:800; font-size:12px; border-radius:7px; padding:3px 8px; margin:4px 0; } .ym-info dl { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin:6px 0; font-size:12.5px; } .ym-info dt { color:#5b6678; } .ym-info dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
     .ym-warn { background:#fff4d6; color:#7a4a00; border-radius:8px; padding:6px 8px; font-size:12px; margin:6px 0; } .ym-acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-    .ym-log { list-style:none; margin:0; padding:0; font-size:12px; max-height:300px; overflow:auto; } .ym-log li { padding:7px 0; border-top:1px solid #27405f; line-height:1.4; } .ym-log b { color:#fff; } .ym-log span { color:#a9bad2; } .ym-log button { float:right; margin-left:6px; padding:4px 9px; min-height:28px; }
-    .ym-say { position:absolute; left:50%; top:10px; transform:translateX(-50%); background:#f5b301; color:#1f1500; font-weight:800; font-size:13px; border-radius:99px; padding:8px 14px; box-shadow:0 6px 18px rgba(0,0,0,.4); z-index:2; max-width:92%; text-align:center; } .ym-say button { margin-left:8px; border:0; background:#1f1500; color:#fff; border-radius:99px; padding:4px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    .ym-log { list-style:none; margin:0; padding:0; font-size:12px; max-height:300px; overflow:auto; } .ym-log li { padding:7px 0; border-top:1px solid #e3e6ea; line-height:1.4; } .ym-log b { color:#1b2430; } .ym-log span { color:#5b6678; } .ym-log button { float:right; margin-left:6px; padding:4px 9px; min-height:28px; }
+    .ym-say { position:absolute; left:50%; top:10px; transform:translateX(-50%); background:#23272e; color:#fff; font-weight:800; font-size:13px; border-radius:99px; padding:8px 14px; box-shadow:0 6px 18px rgba(0,0,0,.4); z-index:2; max-width:92%; text-align:center; } .ym-say button { margin-left:8px; border:0; background:#ffc928; color:#1b2430; border-radius:99px; padding:4px 10px; font:inherit; font-size:12px; cursor:pointer; }
     #ymGhost { position:fixed; left:0; top:0; z-index:9999; pointer-events:none; will-change:transform; }
     @media (max-width:860px) {
-      .ym-body { display:flex; flex-direction:column; } .ym-side { display:contents; } #ymTrayWrap, #ymLogWrap { background:#132238; padding:10px 12px; } .ym-stage { order:1; } #ymLogWrap { order:2; } .ym-hud { padding:10px; gap:7px 10px; } .ym-tools { margin-left:0; }
+      .ym-body { display:flex; flex-direction:column; } .ym-side { display:contents; } #ymTrayWrap, #ymLogWrap { background:#fff; padding:10px 12px; } .ym-stage { order:1; } #ymLogWrap { order:2; } .ym-hud { padding:10px; gap:7px 10px; } .ym-tools { margin-left:0; }
       .ym-tray { flex-direction:row; max-height:none; overflow-x:auto; padding-bottom:4px; margin-bottom:0; } .ym-tray .ym-c { min-width:128px; }
       .ym-info { position:fixed; left:8px; right:8px; bottom:8px; z-index:70; margin:0; box-shadow:0 -6px 30px rgba(0,0,0,.45); }
     }
@@ -11674,8 +11674,8 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
 });
 /* Yard map (update 128, YARD_MAP): the bay plan of TCSI drawn as a yard in a game. 7 bays one behind the other, 7 lines (Line 7 left, Line 1 beside the
    loading bay), 4 tiers. A container is dragged to a stack and lands on top; to the loading bay = Date out; from the list to a stack = Date in. */
-var YMAP = { view: "lists", spots: [], moves: [], today: 0, sel: "", arm: "", fix: false, snd: true, drag: null, anims: {}, dust: [], q: [], busy: false, pend: null, stale: false, raf: 0, hover: null, seen: false, truckY: 0, geo: null, ext: {} };
-var YM_COL = ["#64748b", "#1f6fb2", "#1d8a5b", "#b8620e", "#6b4fb3", "#0f7f8c", "#a8396f", "#4d6b1f", "#3b4ea8", "#8a5a2b"];
+var YMAP = { view: "lists", spots: [], moves: [], today: 0, sel: "", arm: "", fix: false, snd: true, drag: null, anims: {}, dust: [], q: [], busy: false, pend: null, stale: false, raf: 0, hover: null, seen: false, gan: null, sprT: 0, geo: null, ext: {} };
+var YM_COL = ["#56657a", "#0b62b0", "#0e7a4c", "#c94f0a", "#f2b632", "#0a7683", "#7a3fb0", "#e9edf1", "#253b86", "#8a4b22"];      // the paint of real containers; red is kept for OWNED
 var YM_CALM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function ymColor(no, mark) {
   if (/OWNED/i.test(mark || "")) return "#d71920";
@@ -11701,48 +11701,124 @@ function ymLand(no, b, l, t) {
 /* ---- the drawing ---- */
 function ymGeo() {
   var cv = $("ymCv"), W = Math.max(280, Math.round(cv.parentNode.clientWidth)), m = YD.data.map, small = W < 620, g = { W: W, small: small, bays: m.bays, lines: m.lines, tiers: m.tiers };
-  g.lane = small ? 54 : Math.min(150, Math.round(W * .15)); g.sx = small ? 7 : 18; g.sy = small ? 9 : 13; g.h = small ? 27 : 23; g.pad = small ? 19 : 32; g.top = small ? 46 : 58;
-  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 24 : 24; g.pitch = m.tiers * g.h + g.sy + g.gap;
+  g.lane = small ? 54 : Math.min(172, Math.round(W * .16)); g.sx = small ? 7 : 20; g.sy = small ? 9 : 14; g.h = small ? 27 : 25; g.pad = small ? 21 : 42; g.top = small ? 60 : 98;
+  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 36 : 44; g.pitch = m.tiers * g.h + g.sy + g.gap;
   g.H = Math.round(g.top + m.bays * g.pitch + 14); g.lx = W - g.lane;
   return g;
 }
 function ymX(g, l) { return g.pad + (g.lines - l) * g.w; }
 function ymY(g, b, t) { return g.top + b * g.pitch - g.gap + 6 - (t - 1) * g.h; }      // the ground line of tier t
 function ymRound(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-// One container: x, y = the left bottom corner of its door end
+function ymPoly(c, p, fill) { c.beginPath(); for (var i = 0; i < p.length; i += 2) { if (i) c.lineTo(p[i], p[i + 1]); else c.moveTo(p[i], p[i + 1]); } c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } }
+function ymInk(col) { var n = parseInt(col.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150 ? "#1b2430" : "#ffffff"; }
+// One container, seen from its long side: x, y = its left bottom corner
 function ymBox(c, g, x, y, s, o) {
   o = o || {};
-  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sx = g.sx * short, sy = g.sy * short, col = o.dim ? "#626c79" : ymColor(s.no, s.mark), top = y - h;
+  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sx = g.sx * short, sy = g.sy * short, col = o.dim ? "#c3c6ca" : ymColor(s.no, s.mark), ink = o.dim ? "#7c828a" : ymInk(col), pale = ink !== "#ffffff", top = y - h, i, n;
   c.globalAlpha = o.alpha == null ? 1 : o.alpha;
-  c.fillStyle = ymTint(col, .22); c.beginPath(); c.moveTo(x, top); c.lineTo(x + sx, top - sy); c.lineTo(x + w + sx, top - sy); c.lineTo(x + w, top); c.closePath(); c.fill();
-  c.strokeStyle = "rgba(0,0,0,.16)"; c.lineWidth = 1; c.beginPath(); for (var i = 1; i < 6; i++) { var px = x + w * i / 6; c.moveTo(px, top); c.lineTo(px + sx, top - sy); } c.stroke();
-  c.fillStyle = ymTint(col, -.42); c.beginPath(); c.moveTo(x + w, y); c.lineTo(x + w, top); c.lineTo(x + w + sx, top - sy); c.lineTo(x + w + sx, y - sy); c.closePath(); c.fill();
-  var gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, ymTint(col, .08)); gr.addColorStop(1, ymTint(col, -.2)); c.fillStyle = gr; c.fillRect(x, top, w, h);
-  c.strokeStyle = "rgba(0,0,0,.35)"; c.strokeRect(x + .5, top + .5, w - 1, h - 1);
-  c.strokeStyle = "rgba(255,255,255,.2)"; c.beginPath(); [.05, .95].forEach(function(k) { c.moveTo(x + w * k, top + 2); c.lineTo(x + w * k, y - 2); }); c.stroke();
-  c.fillStyle = "rgba(255,255,255,.55)"; [[x, top], [x + w - 3, top], [x, y - 3], [x + w - 3, y - 3]].forEach(function(p) { c.fillRect(p[0], p[1], 3, 3); });
-  c.fillStyle = o.dim ? "rgba(255,255,255,.5)" : "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 2;
-  if (w >= 86) { c.font = "800 " + Math.min(13, w / 8.2).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h / 2 + .5); }
+  // the roof, lit by the sun
+  var rf = c.createLinearGradient(x, top - sy, x + w, top); rf.addColorStop(0, ymTint(col, pale ? .55 : .42)); rf.addColorStop(1, ymTint(col, pale ? .3 : .2));
+  ymPoly(c, [x, top, x + sx, top - sy, x + w + sx, top - sy, x + w, top], rf);
+  c.lineWidth = 1; c.strokeStyle = "rgba(0,0,0,.1)"; c.beginPath(); n = g.small ? 5 : 12; for (i = 1; i < n; i++) { var px = x + w * i / n; c.moveTo(px, top); c.lineTo(px + sx, top - sy); } c.stroke();
+  // the end in the shade, with its door bars
+  ymPoly(c, [x + w, y, x + w, top, x + w + sx, top - sy, x + w + sx, y - sy], ymTint(col, pale ? -.3 : -.45));
+  if (!g.small) { c.strokeStyle = "rgba(255,255,255,.16)"; c.beginPath(); [.3, .5, .7].forEach(function(k) { c.moveTo(x + w + sx * k, y - sy * k - 3); c.lineTo(x + w + sx * k, top - sy * k + 3); }); c.stroke(); }
+  // the long side, with its ribs
+  var gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, ymTint(col, .1)); gr.addColorStop(.55, col); gr.addColorStop(1, ymTint(col, -.14)); c.fillStyle = gr; c.fillRect(x, top, w, h);
+  n = Math.max(6, Math.round(w / 6)); c.fillStyle = pale ? "rgba(0,0,0,.055)" : "rgba(0,0,0,.11)"; for (i = 0; i < n; i++) c.fillRect(x + 3 + (w - 6) * i / n, top + 3, (w - 6) / n * .45, h - 6);
+  c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(x, top, w, 1.5); c.fillStyle = ymTint(col, -.34); c.fillRect(x, y - 2.5, w, 2.5); c.fillRect(x, top, 2.5, h); c.fillRect(x + w - 2.5, top, 2.5, h);
+  c.fillStyle = pale ? "#8a929c" : "rgba(255,255,255,.72)"; [[x, top], [x + w - 4, top], [x, y - 3], [x + w - 4, y - 3]].forEach(function(p) { c.fillRect(p[0], p[1], 4, 3); });
+  // the number
+  c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = ink; if (!pale && !o.dim) { c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 2; c.shadowOffsetY = 1; }
+  if (w >= 86) { c.font = "800 " + Math.min(14, w / 8).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h / 2 + .5); }
   else { c.font = "700 " + Math.min(9, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(0, 4), x + w / 2, top + h * .28); c.font = "800 " + Math.min(11, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(4), x + w / 2, top + h * .69); }
-  c.shadowBlur = 0;
-  if (o.booked) { c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(x + w - 1, top); c.lineTo(x + w - 11, top); c.lineTo(x + w - 1, top + 10); c.closePath(); c.fill(); }
-  if (o.warn) { c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 8, top + 7, 6, 0, 7); c.fill(); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui,sans-serif"; c.fillText("!", x + 8, top + 7.5); }
-  if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 3; c.strokeRect(x - 1, top - 1, w + 2, h + 2); }
+  c.shadowBlur = 0; c.shadowOffsetY = 0;
+  if (o.booked) { ymPoly(c, [x + w, top, x + w - 12, top, x + w, top + 12], "#ffd23f"); }
+  if (o.warn) { c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 2, top + 3, 8, 0, 7); c.fill(); c.fillStyle = "#c8102e"; c.beginPath(); c.arc(x + 2, top + 3, 6.5, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "900 10px system-ui,sans-serif"; c.fillText("!", x + 2, top + 3.5); }
+  if (o.ring) { c.lineWidth = 5; c.strokeStyle = "#fff"; c.strokeRect(x - .5, top - .5, w + 1, h + 1); c.lineWidth = 2.5; c.strokeStyle = o.ring; c.strokeRect(x - 1.5, top - 1.5, w + 3, h + 3); }
   c.globalAlpha = 1;
 }
-function ymTruck(c, g, y, lit) {      // a tractor with an empty trailer in the loading bay, seen from behind and above
-  var w = Math.min(g.lane * .62, 74), x = g.lx + (g.lane - w) / 2 + 2, L = g.small ? 74 : 92;
-  c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(x - 3, y - L + 6, w + 9, L);
-  c.fillStyle = "#e8edf4"; ymRound(c, x + 2, y - L - 14, w - 4, 26, 6); c.fill(); c.fillStyle = "#d71920"; c.fillRect(x + 2, y - L + 3, w - 4, 5); c.fillStyle = "#1c2f4b"; c.fillRect(x + 7, y - L - 9, w - 14, 9);
-  c.fillStyle = "#111827"; [0, 1, 2].forEach(function(i) { c.fillRect(x - 3, y - 14 - i * 13, 6, 10); c.fillRect(x + w - 3, y - 14 - i * 13, 6, 10); });
-  c.fillStyle = lit ? "#22c55e" : "#64748b"; c.fillRect(x + 4, y - L + 14, w - 8, L - 16); c.fillStyle = "rgba(0,0,0,.25)"; for (var i = 1; i < 5; i++) c.fillRect(x + 4, y - L + 14 + i * (L - 16) / 5, w - 8, 2);
-}
-function ymStacker(c, g, y) {      // the reach stacker: stands beside the bay of the last move
-  var x = g.lx + 6, k = g.small ? .62 : 1;
-  c.save(); c.translate(x, y); c.scale(k, k);
-  c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(2, -4, 74, 7); c.fillStyle = "#111827"; [14, 60].forEach(function(p) { c.beginPath(); c.arc(p, -8, 10, 0, 7); c.fill(); }); c.fillStyle = "#64748b"; [14, 60].forEach(function(p) { c.beginPath(); c.arc(p, -8, 4, 0, 7); c.fill(); });
-  c.fillStyle = "#f5b301"; ymRound(c, 8, -32, 64, 20, 5); c.fill(); c.fillStyle = "#1c2f4b"; ymRound(c, 38, -48, 20, 18, 4); c.fill(); c.strokeStyle = "#d99a00"; c.lineWidth = 7; c.beginPath(); c.moveTo(66, -36); c.lineTo(8, -58); c.stroke(); c.fillStyle = "#475569"; c.fillRect(-4, -60, 22, 6);
+function ymWheel(c, x, y, r) { c.fillStyle = "#15181d"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = "#c9d0d8"; c.beginPath(); c.arc(x, y, r * .48, 0, 7); c.fill(); c.fillStyle = "#6b7480"; c.beginPath(); c.arc(x, y, r * .2, 0, 7); c.fill(); }
+function ymTruck(c, g, y, lit) {      // a 2C tractor with an empty chassis in the loading bay, from the side
+  var k = (g.lane - (g.small ? 14 : 54)) / 150;
+  c.save(); c.translate(g.lx + (g.small ? 3 : 10), y); c.scale(k, k);
+  c.fillStyle = "rgba(0,0,0,.32)"; c.beginPath(); c.ellipse(76, 1, 80, 6, 0, 0, 7); c.fill();
+  c.fillStyle = lit ? "#22c55e" : "#d9a514"; c.fillRect(2, -21, 104, 6); c.fillStyle = lit ? "#15803d" : "#a87c08"; c.fillRect(2, -15, 104, 3); [2, 50, 100].forEach(function(p) { c.fillRect(p, -25, 6, 5); });
+  if (lit) { c.strokeStyle = "#4ade80"; c.lineWidth = 2.5; c.setLineDash([6, 5]); c.strokeRect(3, -58, 102, 32); c.setLineDash([]); }
+  c.fillStyle = "#2b3038"; c.fillRect(86, -16, 60, 7);
+  var cab = c.createLinearGradient(0, -58, 0, -12); cab.addColorStop(0, "#f0353c"); cab.addColorStop(1, "#b9101a"); c.fillStyle = cab; c.beginPath(); c.moveTo(111, -12); c.lineTo(111, -56); c.quadraticCurveTo(111, -60, 115, -60); c.lineTo(134, -60); c.quadraticCurveTo(138, -60, 139.500, -56); c.lineTo(147, -34); c.lineTo(148, -12); c.closePath(); c.fill();
+  c.fillStyle = "#ffffff"; c.fillRect(111, -28, 36.500, 5); ymPoly(c, [121, -54, 135, -54, 141.500, -35, 121, -35], "#bfe3f7"); ymPoly(c, [121, -54, 128, -54, 121, -41], "rgba(255,255,255,.65)"); c.fillStyle = "#c9d0d8"; c.fillRect(107, -66, 3, 44); c.fillStyle = "#ffe08a"; c.fillRect(144, -20, 4, 5);
+  [14, 30, 46, 98, 113, 138].forEach(function(p) { ymWheel(c, p, -6, 7); });
   c.restore();
+}
+/* The gantry crane of the yard: it stands over a whole bay and the loading bay, and lifts from above. Its place is YMAP.gan: y = the ground line it stands on,
+   x = the trolley, s = the spreader. It rides to the bay under the pointer, or to the last move. */
+function ymGantryTo(g, drag) {
+  var n = YMAP.gan, lt = YMAP.lastTo, p = drag ? ymPt({ clientX: drag.x, clientY: drag.y - drag.lift }) : null, on = p && p.inside, b = on ? Math.ceil((p.y - g.top - 6) / g.pitch) : lt ? lt.b : 1;
+  var t = { y: ymY(g, Math.max(1, Math.min(g.bays, b)), 1), x: on ? Math.max(g.pad + g.w * .4, Math.min(g.W - g.lane * .4, p.x)) : lt && lt.l ? ymX(g, lt.l) + g.w / 2 : g.pad + g.w * g.lines * .5 };
+  t.s = on ? p.y - g.h / 2 - g.sy / 2 - 4 : YMAP.sprT || 0; if (!t.s || t.s < ymTop(g, n ? n.y : t.y) + 26) t.s = ymTop(g, n ? n.y : t.y) + (g.small ? 15 : 24);
+  if (!n || n.W !== g.W || YM_CALM) { YMAP.gan = { y: t.y, x: t.x, s: t.s, W: g.W }; return false; }
+  var far = Math.abs(t.y - n.y) + Math.abs(t.x - n.x) + Math.abs(t.s - n.s) > 1; n.y += (t.y - n.y) * .16; n.x += (t.x - n.x) * (on ? .5 : .16); n.s += (t.s - n.s) * (on || YMAP.sprT ? .6 : .14); if (!far) { n.y = t.y; n.x = t.x; n.s = t.s; }
+  return far;
+}
+function ymTop(g, y) { return y - g.tiers * g.h - g.sy - (g.small ? 10 : 15); }      // the beam, above a full stack
+function ymLeg(c, g, x, y, top, col, dark) {
+  var w = g.small ? 4 : 8; c.fillStyle = col; c.fillRect(x - w / 2, top, w, y - top - 6); c.fillStyle = dark; c.fillRect(x + w / 2 - w * .3, top, w * .3, y - top - 6);
+}
+function ymGantry(c, g, front) {      // front = false: the half behind the stacks
+  var n = YMAP.gan, y = n.y + 5, top = ymTop(g, n.y), xl = g.pad - (g.small ? 2 : 7), xr = g.W - (g.small ? 11 : 32), dx = g.sx * .9, dy = g.sy * .9, bh = g.small ? 5 : 11, wr = g.small ? 4 : 8;
+  if (!front) {
+    c.fillStyle = "rgba(48,38,22,.2)"; c.fillRect(xl, n.y - g.sy - 6, xr - xl, g.small ? 3 : 5);
+    ymLeg(c, g, xl + dx, y - dy, top - dy, "#d99a0a", "#a87608"); ymLeg(c, g, xr + dx, y - dy, top - dy, "#d99a0a", "#a87608"); [xl + dx, xr + dx].forEach(function(x) { ymWheel(c, x, y - dy - wr * .6, wr); });
+    c.fillStyle = "#d99a0a"; c.fillRect(xl + dx - 6, top - dy, xr - xl + 12, bh * .8); return;
+  }
+  [xl, xr].forEach(function(x) { ymLeg(c, g, x, y, top, "#ffc928", "#d99a0a"); c.strokeStyle = "#e0a40f"; c.lineWidth = g.small ? 3 : 6; c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + dx, y - 9 - dy); c.moveTo(x, top + bh / 2); c.lineTo(x + dx, top + bh / 2 - dy); c.stroke(); ymWheel(c, x, y - wr * .6, wr); });
+  // cables and spreader
+  var sw = g.w * .36, tx = n.x + g.sx * .4, drag = YMAP.drag && YMAP.drag.on; c.strokeStyle = "#3b424c"; c.lineWidth = g.small ? 1 : 1.8; c.beginPath(); [-1, 1].forEach(function(k) { c.moveTo(tx + k * sw * .45, top + bh); c.lineTo(tx + k * sw * .8, n.s); }); c.stroke();
+  if (!drag || !ymPt({ clientX: YMAP.drag.x, clientY: YMAP.drag.y }).inside) { c.fillStyle = "#c8102e"; c.fillRect(tx - sw - 3, n.s - 2, sw * 2 + 6, g.small ? 3 : 5); c.fillStyle = "#23272e"; c.fillRect(tx - sw - 3, n.s + (g.small ? 1 : 3), 4, 4); c.fillRect(tx + sw - 1, n.s + (g.small ? 1 : 3), 4, 4); }
+  // the beam, its stripes, the trolley and the cabin
+  var gr = c.createLinearGradient(0, top, 0, top + bh); gr.addColorStop(0, "#ffd95a"); gr.addColorStop(1, "#eda70c"); c.fillStyle = gr; c.fillRect(xl - 8, top, xr - xl + 16, bh); ymPoly(c, [xl - 8, top, xl - 8 + dx, top - dy, xr + 8 + dx, top - dy, xr + 8, top], "rgba(255,226,130,.28)");
+  c.fillStyle = "#23272e"; for (var i = 0; i < 3; i++) { ymPoly(c, [xl - 6 + i * 12, top + bh, xl + i * 12, top, xl + 6 + i * 12, top, xl + i * 12, top + bh], "#23272e"); ymPoly(c, [xr - 28 + i * 12, top + bh, xr - 22 + i * 12, top, xr - 16 + i * 12, top, xr - 22 + i * 12, top + bh], "#23272e"); }
+  var k = g.small ? .5 : 1; c.fillStyle = "#c8102e"; ymRound(c, tx - 26 * k, top - 9 * k, 52 * k, 15 * k, 3); c.fill(); c.fillStyle = "#fff"; if (!g.small) { c.textAlign = "center"; c.textBaseline = "middle"; c.font = "800 11px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("2C", tx, top - 1); }
+  c.fillStyle = "#23272e"; ymRound(c, tx + 28 * k, top + 2 * k, 20 * k, 20 * k, 3); c.fill(); c.fillStyle = "#bfe3f7"; c.fillRect(tx + 31 * k, top + 5 * k, 14 * k, 10 * k);
+}
+function ymCrane(c, x, y, k, red) {      // a ship-to-shore crane on the quay, far away
+  c.save(); c.translate(x, y); c.scale(k, k); c.strokeStyle = red; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(3, -44); c.moveTo(24, 0); c.lineTo(21, -44); c.moveTo(1, -16); c.lineTo(23, -16); c.moveTo(-38, -44); c.lineTo(40, -44); c.moveTo(12, -44); c.lineTo(12, -64); c.stroke();
+  c.lineWidth = 1.2; c.beginPath(); c.moveTo(12, -64); c.lineTo(-36, -45); c.moveTo(12, -64); c.lineTo(38, -45); c.moveTo(1, -16); c.lineTo(21, -44); c.stroke(); c.fillStyle = "#fff"; c.fillRect(24, -50, 13, 7); c.restore();
+}
+// What never moves is drawn once for a size of the screen: sky, sea, ship, quay, concrete and the painted lines
+function ymBack(g, dpr) {
+  var key = [g.W, g.H, dpr, g.bays, g.lines].join(); if (YMAP.back && YMAP.back.key === key) return YMAP.back.cv;
+  var cv = document.createElement("canvas"); cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); var c = cv.getContext("2d"), i, j, b, l, sea = g.top * .6, quay = g.top - 14, u = g.small ? .55 : 1; c.scale(dpr, dpr);
+  var sky = c.createLinearGradient(0, 0, 0, sea); sky.addColorStop(0, "#3f9be0"); sky.addColorStop(.6, "#9dd2f2"); sky.addColorStop(1, "#ffe9c4"); c.fillStyle = sky; c.fillRect(0, 0, g.W, sea);
+  var sunX = g.W * .8, sun = c.createRadialGradient(sunX, sea * .42, 2, sunX, sea * .42, 110 * u); sun.addColorStop(0, "rgba(255,252,235,1)"); sun.addColorStop(.12, "rgba(255,244,205,.95)"); sun.addColorStop(.2, "rgba(255,232,170,.45)"); sun.addColorStop(1, "rgba(255,232,170,0)"); c.fillStyle = sun; c.fillRect(0, 0, g.W, sea);
+  c.fillStyle = "rgba(255,255,255,.85)"; [[.1, .3, 1], [.36, .2, .75], [.6, .36, .9], [.94, .22, .7]].forEach(function(p) { var x = g.W * p[0], y = sea * p[1], k = p[2] * u; c.beginPath(); c.ellipse(x, y, 34 * k, 6 * k, 0, 0, 7); c.ellipse(x - 10 * k, y - 5 * k, 14 * k, 8 * k, 0, 0, 7); c.ellipse(x + 9 * k, y - 4 * k, 12 * k, 6 * k, 0, 0, 7); c.fill(); });
+  c.fillStyle = "#8fb3c9"; c.beginPath(); c.moveTo(0, sea); for (i = 0; i <= g.W; i += 24) c.lineTo(i, sea - (7 + 6 * Math.sin(i / 97) + 4 * Math.sin(i / 41)) * u); c.lineTo(g.W, sea); c.closePath(); c.fill();
+  var wa = c.createLinearGradient(0, sea, 0, quay); wa.addColorStop(0, "#58b4d1"); wa.addColorStop(1, "#1f7fa8"); c.fillStyle = wa; c.fillRect(0, sea, g.W, quay - sea);
+  c.fillStyle = "rgba(255,255,255,.35)"; for (i = 0; i < g.W; i += 38) c.fillRect(i + (i * 7 % 23), sea + 4 + (i * 13 % Math.max(3, quay - sea - 8)), 14 * u, 1);
+  // a ship with its containers
+  var sh = function(x, k) { c.save(); c.translate(x, quay - 6 * u); c.scale(k, k); var co = ["#0b62b0", "#c94f0a", "#0e7a4c", "#f2b632", "#c8102e", "#e9edf1"]; for (i = 0; i < 15; i++) for (j = 0; j < 2 + (i * 5 % 3); j++) { c.fillStyle = co[(i * 3 + j * 2) % 6]; c.fillRect(14 + i * 10, -19 - j * 6, 9, 5); } c.fillStyle = "#fff"; c.fillRect(168, -42, 16, 30); c.fillStyle = "#33414f"; c.fillRect(170, -38, 12, 3); c.fillStyle = "#c8102e"; c.fillRect(173, -50, 7, 8); ymPoly(c, [0, -14, 196, -14, 204, -18, 194, 0, 10, 0], "#23303f"); ymPoly(c, [6, -4, 196, -4, 194, 0, 10, 0], "#a3202a"); c.restore(); };
+  sh(g.W * .16, u); if (!g.small) sh(g.W * .56, .8);
+  for (i = 0; i < Math.ceil(g.W / (230 * u)); i++) ymCrane(c, (70 + i * 230) * u, quay, u, i % 2 ? "#c8102e" : "#1d4f91");
+  // quay edge, fence and a strip of green
+  c.fillStyle = "#6f9d4f"; c.fillRect(0, quay, g.W, 6); c.fillStyle = "#578040"; for (i = 0; i < g.W; i += 17) { c.beginPath(); c.arc(i, quay + 2, 4 + i % 3, Math.PI, 0); c.fill(); }
+  var gr = c.createLinearGradient(0, g.top - 8, 0, g.H); gr.addColorStop(0, "#d9d3c6"); gr.addColorStop(1, "#c6bfb1"); c.fillStyle = gr; c.fillRect(0, g.top - 8, g.W, g.H);
+  // concrete slabs
+  c.strokeStyle = "rgba(96,84,64,.13)"; c.lineWidth = 1; c.beginPath(); for (i = g.top + 20; i < g.H; i += 46) { c.moveTo(0, i); c.lineTo(g.lx, i); } for (i = -g.H; i < g.lx; i += 92) { c.moveTo(i, g.H); c.lineTo(i + (g.H - g.top) * g.sx / g.sy * .5, g.top - 8); } c.stroke();
+  // each bay: its painted block, the spots, the names
+  for (b = 1; b <= g.bays; b++) {
+    var y0 = ymY(g, b, 1), xl = g.pad - 4, xr = g.pad + g.w * g.lines + 3;
+    ymPoly(c, [xl - 1, y0 + 4, xl + g.sx - 2, y0 - g.sy - 4, xr + g.sx, y0 - g.sy - 4, xr - 1, y0 + 4], "#b3ab9b"); c.strokeStyle = "#f5f1e6"; c.lineWidth = g.small ? 1.5 : 2.5; c.stroke();
+    for (l = g.lines; l >= 1; l--) { var x = ymX(g, l); ymPoly(c, [x + 1, y0, x + g.sx, y0 - g.sy, x + g.w - 3 + g.sx, y0 - g.sy, x + g.w - 3, y0]); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1; c.stroke();
+      c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#4b4438"; c.font = "700 " + (g.small ? 9.5 : 11) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + (g.small ? 11 : 13)); }
+    var ph = g.small ? 42 : 58, pw = g.small ? 14 : 22; c.save(); c.translate(g.small ? 9 : 18, y0 - g.h * 1.35); c.rotate(-Math.PI / 2); ymRound(c, -ph / 2, -pw / 2, ph, pw, 5); c.fillStyle = "#23272e"; c.fill(); c.textAlign = "center"; c.fillStyle = "#ffd23f"; c.font = "800 " + (g.small ? 10.5 : 14) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("BAY " + b, 0, 1); c.restore();
+  }
+  // the loading bay: asphalt, kerb, tyre marks
+  var as = c.createLinearGradient(g.lx, 0, g.W, 0); as.addColorStop(0, "#4d535c"); as.addColorStop(1, "#3e434b"); c.fillStyle = as; c.fillRect(g.lx, g.top - 8, g.lane, g.H);
+  c.fillStyle = "rgba(0,0,0,.13)"; [.24, .34, .66, .76].forEach(function(k) { c.fillRect(g.lx + g.lane * k, g.top - 8, g.lane * .05, g.H); });
+  for (i = g.top - 8, j = 0; i < g.H; i += 14, j++) { c.fillStyle = j % 2 ? "#23272e" : "#ffc928"; c.fillRect(g.lx - 1, i, g.small ? 3 : 5, 14); }
+  c.fillStyle = "rgba(255,255,255,.75)"; for (i = g.top + 4; i < g.H; i += 34) c.fillRect(g.W - (g.small ? 4 : 8), i, 2.5, 20);
+  YMAP.back = { key: key, cv: cv }; return cv;
 }
 function ymEase(p) { return 1 - Math.pow(1 - p, 3); }
 function ymBounce(p) { return p < .62 ? (p / .62) * (p / .62) : 1 - Math.sin((p - .62) / .38 * Math.PI) * .09; }
@@ -11752,55 +11828,47 @@ function ymDraw() {
   var cv = $("ymCv"), g = YMAP.geo = ymGeo(), dpr = Math.min(3, window.devicePixelRatio || 1), now = performance.now(), live = false;
   if (cv.width !== Math.round(g.W * dpr) || cv.height !== Math.round(g.H * dpr)) { cv.width = Math.round(g.W * dpr); cv.height = Math.round(g.H * dpr); cv.style.height = g.H + "px"; }
   var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, g.W, g.H);
-  // sky, port cranes, fence, ground
-  var sky = c.createLinearGradient(0, 0, 0, g.top); sky.addColorStop(0, "#6db3e8"); sky.addColorStop(1, "#d5ecf9"); c.fillStyle = sky; c.fillRect(0, 0, g.W, g.top);
-  c.strokeStyle = "#7f9bb5"; c.lineWidth = 2; for (var k = 0; k < Math.ceil(g.W / 210); k++) { var cx = 40 + k * 210, cy = g.top - 12; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + 5, 12); c.lineTo(cx + 30, 12); c.lineTo(cx + 35, cy); c.moveTo(cx - 34, 15); c.lineTo(cx + 62, 15); c.moveTo(cx + 12, 4); c.lineTo(cx - 34, 15); c.moveTo(cx + 12, 4); c.lineTo(cx + 62, 15); c.stroke(); }
-  c.fillStyle = "#5d7f4c"; c.fillRect(0, g.top - 14, g.W, 6);
-  var gr = c.createLinearGradient(0, g.top, 0, g.H); gr.addColorStop(0, "#59626e"); gr.addColorStop(1, "#454d58"); c.fillStyle = gr; c.fillRect(0, g.top - 8, g.W, g.H);
-  c.strokeStyle = "rgba(230,238,247,.55)"; c.lineWidth = 1; c.beginPath(); for (var f = 0; f < g.W; f += 14) { c.moveTo(f, g.top - 20); c.lineTo(f, g.top - 8); } c.moveTo(0, g.top - 18); c.lineTo(g.W, g.top - 18); c.stroke();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(ymBack(g, dpr), 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   // loading bay
   var drag = YMAP.drag && YMAP.drag.on ? YMAP.drag : null, no = drag ? drag.no : YMAP.arm, out = drag && YMAP.hover === "OUT", canOut = no && ymOf(no);
-  c.fillStyle = out ? "#14532d" : "#343b45"; c.fillRect(g.lx, g.top - 8, g.lane, g.H); c.strokeStyle = canOut ? "#4ade80" : "#f5b301"; c.lineWidth = canOut ? 4 : 2; c.setLineDash([10, 8]); c.strokeRect(g.lx + 2, g.top - 5, g.lane - 5, g.H - g.top + 1); c.setLineDash([]);
-  c.save(); c.translate(g.lx + g.lane / 2, g.top + g.pitch * (g.bays - 2.5)); c.rotate(Math.PI / 2); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgba(255,255,255,.85)"; c.font = "800 " + (g.small ? 11 : 14) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(canOut ? "DROP HERE: DATE OUT" : "LOADING BAY", 0, 0); c.restore();
-  var bay = 1, lt = YMAP.lastTo || null; if (lt) bay = lt.b;
-  var ty = ymY(g, bay, 1); if (!YMAP.truckY || YM_CALM) YMAP.truckY = ty; else if (Math.abs(ty - YMAP.truckY) > .8) { YMAP.truckY += (ty - YMAP.truckY) * .14; live = true; } else YMAP.truckY = ty;
-  ymTruck(c, g, ymY(g, g.bays, 1) + 4, out); ymStacker(c, g, Math.min(YMAP.truckY, ymY(g, g.bays - 1, 1)));
+  if (canOut) { c.fillStyle = out ? "rgba(34,197,94,.42)" : "rgba(34,197,94,.14)"; c.fillRect(g.lx, g.top - 8, g.lane, g.H); c.strokeStyle = "#4ade80"; c.lineWidth = 4; c.setLineDash([12, 8]); c.strokeRect(g.lx + 4, g.top - 4, g.lane - 8, g.H - g.top); c.setLineDash([]); }
+  c.save(); c.translate(g.lx + g.lane / 2, g.top + g.pitch * (g.bays - 2.5)); c.rotate(Math.PI / 2); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = canOut ? "#d7ffe4" : "rgba(255,255,255,.92)"; c.font = "800 " + (g.small ? 11 : 17) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(canOut ? "DROP HERE: DATE OUT" : "LOADING BAY", 0, 0); c.restore();
+  ymTruck(c, g, ymY(g, 1, 1) + 4, out); if (g.bays > 1) ymTruck(c, g, ymY(g, g.bays, 1) + 4, out);
+  if (ymGantryTo(g, drag)) live = true; YMAP.sprT = 0; var gb = 1; for (var z = 1; z <= g.bays; z++) if (ymY(g, z, 1) <= YMAP.gan.y + 2) gb = z;
   // the stacks, the far bay first
   var q = $("cyFind").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), hits = {}, any = false;
   if (q.length >= 2) YMAP.spots.forEach(function(s) { if (ymHit(s, q)) { hits[s.no] = 1; any = true; } });
   var pulse = YM_CALM ? .7 : .5 + .5 * Math.sin(now / 190), tar = drag && YMAP.hover && YMAP.hover !== "OUT" ? YMAP.hover : null, late = [];
   for (var b = 1; b <= g.bays; b++) {
-    var y0 = ymY(g, b, 1);
-    c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(g.pad - 3, y0 - g.sy - 1, g.w * g.lines + 6, g.sy + 5);
-    c.save(); c.translate(g.small ? 10 : 17, y0 - g.h * 1.6); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#f5b301"; c.font = "800 " + (g.small ? 12 : 15) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText("BAY " + b, 0, 0); c.restore(); c.textBaseline = "middle";
+    var y0 = ymY(g, b, 1); if (b === gb) ymGantry(c, g, false);
+    for (var k = g.lines; k >= 1; k--) { var hi = ymStack(b, k).filter(function(v) { return !(drag && drag.no === v.no); }).length, kx = ymX(g, k), far = hi * (g.small ? 4 : 11); if (hi) { ymPoly(c, [kx + 2, y0 + 3, kx + g.sx, y0 - g.sy, kx + g.w + g.sx + far, y0 - g.sy + hi, kx + g.w + far, y0 + 3 + hi], "rgba(48,38,22,.3)"); } }      // the shadows on the ground
     for (var l = g.lines; l >= 1; l--) {
       var x = ymX(g, l), st = ymStack(b, l), land = no ? ymLand(no, b, l, 1) : null;
-      c.strokeStyle = "rgba(255,255,255,.32)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y0); c.lineTo(x + g.sx, y0 - g.sy); c.lineTo(x + g.w - 2 + g.sx, y0 - g.sy); c.lineTo(x + g.w - 2, y0); c.closePath(); c.stroke();
-      c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.78)"; c.font = "700 " + (g.small ? 9.5 : 11) + "px system-ui,sans-serif"; c.fillText(g.small ? "L" + l : "LINE " + l, x + g.w / 2, y0 + 10);
       st.forEach(function(s) {
         var a = YMAP.anims[s.no], bx = x, by = ymY(g, b, s.t), lift = drag && drag.no === s.no, x2 = ymYard(s.no) || s, ox = YMAP.ext[s.no] || x2;
-        var o = { size: x2.sizeRaw || x2.size, booked: !!x2.booked, warn: /CHECK/.test(s.mark || "") || (s.t > 1 && !ymAt(b, l, s.t - 1)), alpha: lift ? .28 : 1, dim: any && !hits[s.no], ring: s.no === YMAP.sel ? "#fff" : "" };
-        if (hits[s.no]) { o.ring = "rgba(250,204,21," + (.45 + .55 * pulse).toFixed(2) + ")"; late.push([bx + g.w / 2, by - g.h - 6]); if (!YM_CALM) live = true; }
+        var o = { size: x2.sizeRaw || x2.size, booked: !!x2.booked, warn: /CHECK/.test(s.mark || "") || (s.t > 1 && !ymAt(b, l, s.t - 1)), alpha: lift ? .28 : 1, dim: any && !hits[s.no], ring: s.no === YMAP.sel ? "#c8102e" : "" };
+        if (hits[s.no]) { o.ring = "rgba(200,16,46," + (.5 + .5 * pulse).toFixed(2) + ")"; late.push([bx + g.w / 2, by - g.h - 6]); if (!YM_CALM) live = true; }
         if (a) {
           var p = (now - a.t0) / a.dur; if (p >= 1) { delete YMAP.anims[s.no]; }
           else { live = true;
             if (a.kind === "shake") bx += Math.sin(p * 28) * 5 * (1 - p);
-            else if (a.kind === "drop") { by -= (1 - ymBounce(p)) * a.up; if (p > .6 && !a.hit) { a.hit = true; ymDust(bx + g.w / 2, ymY(g, b, s.t), g.w); ymSound("thud"); } }
+            else if (a.kind === "drop") { by -= (1 - ymBounce(p)) * a.up; if (!a.hit) YMAP.sprT = by - g.h - g.sy / 2; if (p > .6 && !a.hit) { a.hit = true; ymDust(bx + g.w / 2, ymY(g, b, s.t), g.w); ymSound("thud"); } }
             else { var e = ymEase(p); late.push([s, a.x + (bx - a.x) * e, a.y + (by - a.y) * e - Math.sin(p * Math.PI) * 60, o]); if (p > .92 && !a.hit) { a.hit = true; ymDust(bx + g.w / 2, by, g.w); } return; }
           }
         }
         ymBox(c, g, bx, by, s, o);
       });
-      if (land && (!YMAP.fix || !drag)) { var ay = ymY(g, b, land.t) - 4 - (YM_CALM ? 0 : pulse * 4), ax = x + g.w / 2; c.fillStyle = "rgba(74,222,128,.95)"; c.beginPath(); c.moveTo(ax - 6, ay - 8); c.lineTo(ax + 6, ay - 8); c.lineTo(ax, ay); c.closePath(); c.fill(); if (!YM_CALM) live = true; }
-      if (tar && tar.b === b && tar.l === l) { var ok = tar.t, gy = ymY(g, b, ok || Math.min(g.tiers, st.length + 1)); c.fillStyle = ok ? "rgba(74,222,128,.34)" : "rgba(248,113,113,.4)"; c.strokeStyle = ok ? "#4ade80" : "#f87171"; c.lineWidth = 3; c.fillRect(x, gy - g.h + 1, g.w - 2, g.h - 1); c.strokeRect(x + 1, gy - g.h + 2, g.w - 4, g.h - 3); }
+      if (land && (!YMAP.fix || !drag)) { var ay = ymY(g, b, land.t) - 4 - (YM_CALM ? 0 : pulse * 4), ax = x + g.w / 2; ymPoly(c, [ax - 9, ay - 11, ax + 9, ay - 11, ax, ay], "#16a34a"); c.strokeStyle = "#fff"; c.lineWidth = 2; c.lineJoin = "round"; c.stroke(); if (!YM_CALM) live = true; }
+      if (tar && tar.b === b && tar.l === l) { var ok = tar.t, gy = ymY(g, b, ok || Math.min(g.tiers, st.length + 1)); c.fillStyle = ok ? "rgba(34,197,94,.45)" : "rgba(220,38,38,.4)"; c.strokeStyle = ok ? "#15803d" : "#b91c1c"; c.lineWidth = 3; c.fillRect(x, gy - g.h + 1, g.w - 2, g.h - 1); c.strokeRect(x + 1, gy - g.h + 2, g.w - 4, g.h - 3); }
     }
+    if (b === gb) ymGantry(c, g, true);
   }
   late.forEach(function(v) {
     if (v.length === 4) return ymBox(c, g, v[1], v[2], v[0], v[3]);
-    var yy = v[1] - pulse * 6; c.fillStyle = "#facc15"; c.strokeStyle = "#1f1500"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(v[0], yy); c.lineTo(v[0] - 9, yy - 13); c.lineTo(v[0] + 9, yy - 13); c.closePath(); c.fill(); c.stroke();
+    var yy = v[1] - pulse * 6; c.lineJoin = "round"; ymPoly(c, [v[0], yy, v[0] - 12, yy - 17, v[0] + 12, yy - 17], "#c8102e"); c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.stroke();
   });
   YMAP.dust = YMAP.dust.filter(function(p) { return now - p.t < 520; });
-  YMAP.dust.forEach(function(p) { var a = (now - p.t) / 520; c.fillStyle = "rgba(226,220,205," + (.55 * (1 - a)).toFixed(2) + ")"; c.beginPath(); c.arc(p.x + p.vx * a, p.y - p.vy * a, 2 + p.r * a, 0, 7); c.fill(); live = true; });
+  YMAP.dust.forEach(function(p) { var a = (now - p.t) / 520; c.fillStyle = "rgba(140,122,92," + (.55 * (1 - a)).toFixed(2) + ")"; c.beginPath(); c.arc(p.x + p.vx * a, p.y - p.vy * a, 2 + p.r * a, 0, 7); c.fill(); live = true; });
   if (live) ymPaint();
 }
 function ymPaint() { if (!YMAP.raf) YMAP.raf = requestAnimationFrame(ymDraw); }
@@ -11844,9 +11912,9 @@ function ymGrab(dr) {
   var g = YMAP.geo, gh = document.createElement("canvas"), dpr = Math.min(3, window.devicePixelRatio || 1), k = $("ymCv").getBoundingClientRect().width / g.W, w = g.w + g.sx + 8, h = g.h + g.sy + 60, x = ymYard(dr.no) || YMAP.ext[dr.no] || s || {};
   gh.id = "ymGhost"; gh.width = w * dpr * k; gh.height = h * dpr * k; gh.style.width = w * k + "px"; gh.style.height = h * k + "px"; dr.w = (g.w - 2) / 2 * k; dr.h = (h - 4 - g.h / 2) * k;
   var c = gh.getContext("2d"); c.scale(dpr * k, dpr * k);
-  c.strokeStyle = "#1f2937"; c.lineWidth = 2; var mid = g.w / 2 + g.sx / 2, ty = h - 4 - g.h - g.sy; c.beginPath(); c.moveTo(mid, 0); c.lineTo(mid, 22); c.moveTo(mid, 26); c.lineTo(8, ty); c.moveTo(mid, 26); c.lineTo(g.w + g.sx - 6, ty); c.stroke();      // the hook and the slings
-  c.fillStyle = "#f5b301"; ymRound(c, mid - 15, 14, 30, 14, 4); c.fill();
+  var mid = g.w / 2 + g.sx / 2, ty = h - 4 - g.h - g.sy / 2, half = g.w * .36; c.strokeStyle = "#3b424c"; c.lineWidth = 2; c.beginPath(); c.moveTo(mid - half * .7, ty - 26); c.lineTo(mid - half * .8, ty - 5); c.moveTo(mid + half * .7, ty - 26); c.lineTo(mid + half * .8, ty - 5); c.stroke();      // the cables and the spreader of the gantry
   ymBox(c, g, 2, h - 4, { no: dr.no, mark: s && s.mark }, { size: x.sizeRaw || x.size });
+  c.fillStyle = "#8f0b20"; c.fillRect(mid - half - 4, ty - 2, half * 2 + 8, 4); c.fillStyle = "#c8102e"; c.fillRect(mid - half - 4, ty - 6, half * 2 + 8, 5);
   document.documentElement.appendChild(gh); dr.gh = gh; if (dr.el) dr.el.style.opacity = ".35";
   dr.lift = dr.touch ? 34 : 0; document.body.style.cursor = "grabbing"; ymMoveTo(); dr.loop = requestAnimationFrame(function tick() { if (YMAP.drag !== dr) return; ymScroll(dr); dr.tilt += (Math.max(-14, Math.min(14, dr.vx * .9)) - dr.tilt) * .18; dr.vx *= .82; ymGhostAt(dr); dr.loop = requestAnimationFrame(tick); });
 }
@@ -11960,7 +12028,7 @@ function ymRender() {
   $("ymTrayN").textContent = "(" + tray.length + ")";
   $("ymHint").textContent = !may ? "You can look and search. The CY checker moves the containers." : YMAP.fix ? "Fix the map is on: put any container on any free spot." : "Drag a container to a stack. Drag it to the loading bay for Date out. On a phone, hold it first.";
   var typing = $("ymTray").querySelector("form");
-  if (!typing) $("ymTray").innerHTML = tray.map(function(t) { return '<button type="button" class="ym-c" data-ymc="' + esc(t.no) + '" style="background:' + ymColor(t.no) + '"><b>' + esc(t.no) + '</b><small>' + esc([t.sub, t.x.size ? t.x.size + " ft" : ""].filter(Boolean).join(" · ")) + '</small></button>'; }).join("") + (may ? '<button type="button" class="ym-b" id="ymType">+ Container not on the list</button>' : '');
+  if (!typing) $("ymTray").innerHTML = tray.map(function(t) { return '<button type="button" class="ym-c" data-ymc="' + esc(t.no) + '" style="background:' + ymColor(t.no) + ';color:' + ymInk(ymColor(t.no)) + '"><b>' + esc(t.no) + '</b><small>' + esc([t.sub, t.x.size ? t.x.size + " ft" : ""].filter(Boolean).join(" · ")) + '</small></button>'; }).join("") + (may ? '<button type="button" class="ym-b" id="ymType">+ Container not on the list</button>' : '');
   $("ymLog").innerHTML = YMAP.moves.slice(0, 20).map(function(v) { var place = function(z) { return z === "OUT" ? "out" : z || "no spot"; }; return '<li>' + (v.undo && may ? '<button type="button" class="ym-b" data-ymu="' + esc(v.id) + '">Undo</button>' : '') + (v.kind === "IMPORT" ? '<b>Bay plan loaded</b><br><span>' + esc(v.note) + '</span>' : '<b>' + esc(v.no) + '</b><br>' + esc(place(v.from)) + ' → ' + esc(place(v.to))) + (v.kind === "FIX" ? ' (map fixed)' : v.kind === "UNDO" ? ' (undone)' : '') + '<br><span>' + esc(v.at) + ', ' + esc(v.by) + '</span></li>'; }).join("") || '<li><span>No move yet.</span></li>';
   ymPaint();
 }
