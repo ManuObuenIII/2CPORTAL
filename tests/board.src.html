@@ -3552,8 +3552,9 @@ function fcFace(x) {
 }
 document.addEventListener("error", function(e) { var t = e.target; if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains("fc-face")) t.parentNode.removeChild(t); }, true);
 // update 127: LOADED, EMPTY or BARE of the tractor, and the lift of the CY checker that says so
+// (only after a lift of the checker: on December 10 MANU took the Cargo column with its BARE pills off this list)
 function flYardNote(x) { return x.yard ? '<div class="muted fl-yard">' + esc(x.yard.no) + (x.yard.k === "IN" ? ' grounded at TCSI ' : ' loaded at TCSI ') + esc(x.yard.at) + '</div>' : ''; }
-function flCargo(x) { return x.status || x.yard ? '<div class="fl-cargo"><span class="pill ' + esc(x.cargo) + '">' + esc(x.cargo) + '</span>' + flYardNote(x) + '</div>' : ''; }
+function flCargo(x) { return x.yard ? '<div class="fl-cargo"><span class="pill ' + esc(x.cargo) + '">' + esc(x.cargo) + '</span>' + flYardNote(x) + '</div>' : ''; }
 function fleetCard(x, now, phone) {
   var t = x.trip || {}, two = !!t.drop2, leg2 = two && Number(t.dropNo) === 2;
   var dest = x.active ? (x.to || x.drop || t.drop) : "";
