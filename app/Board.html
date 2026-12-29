@@ -487,6 +487,7 @@
     #bkLock .bl-foot { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; } #bkLock .bl-foot .grow { flex:1; color:#64748b; font-size:12.5px; }
     @media (max-width:520px) { #bkLock .bl-row { grid-template-columns:1fr 1fr; } #bkLock .bl-row .bl-save { grid-column:1 / -1; } #bkLock { padding:10px 6px; } #bkLock .bl-box { padding:16px 12px; } }
     /* update 101: Pre-adviser */
+    .pv-places { margin:10px 0 12px; } .pv-places:empty { display:none; }
     .pv-top { flex-wrap:wrap; align-items:flex-start; } .pv-sl { flex:1 1 320px; display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
     .pv-sl button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px; font:inherit; font-size:12.5px; font-weight:700; color:var(--sub); cursor:pointer; } .pv-sl button b { color:var(--ink); margin-left:3px; } .pv-sl button.on { background:var(--brand2); border-color:var(--brand2); color:#fff; } .pv-sl button.on b { color:#fff; }
     #pvFind { width:240px; max-width:100%; } .pv-seg { flex-wrap:wrap; border-radius:14px; margin:4px 0 12px; } #pvList { display:grid; gap:10px; }
@@ -2121,6 +2122,7 @@
           <input id="pvFind" type="search" placeholder="Search container, line, client" aria-label="Search the containers"><button class="btn sm" id="pvAdd" hidden>+ Add a container</button></div>
         <p class="sub" id="pvLead"></p>
         <div class="seg pv-seg" id="pvSeg"></div>
+        <div class="pv-sl pv-places" id="pvPlaceSeg" role="group" aria-label="Where the container is"></div>
         <div id="pvList"></div>
       </div>
       <div class="card" id="pvMailCard" hidden><div class="row cs-top"><h3 class="grow">Automatic emails <span id="pvMailPill"></span></h3><button class="btn sm plain" id="pvMailRun" hidden>Check now</button><button class="btn sm" id="pvMailSet" hidden>Settings</button></div>
@@ -10034,8 +10036,30 @@ var PV = { data: null, busy: false, again: false, filter: "", find: "", act: fal
 var PV_STATE = { NORULE: ["No settings for its line", "bad"], NOTEMPTY: ["Not empty yet", "off"], PHOTOS: ["Waiting for photos", "warn"], READY: ["Request now", "bad"], CRO: ["Follow the CRO", "info"], REQUESTED: ["Requested", "info"],
   LCT: ["With LCT", "ok"], EXPIRED: ["LCT passed", "bad"], BOOKED: ["Return booked", "ok"], RETURNED: ["Returned", "off"], OFF: ["Taken off", "off"] };
 var PV_HOW = { PORTAL: "Website of the line", EMAIL: "Email", MESSAGE: "Message (Viber)", CRO: "Follow the CRO" };
+// update 134: where the container is
+var PV_PLACE = { TRAILER: ["On a trailer", "info"], TALA: ["Grounded at Tala", "ok"], OTHER: ["Dropped elsewhere", "warn"], CHECK: ["Check the place", "warn"], "": ["Place not recorded", "off"] };
+var PV_SRC = { driver: "the driver", checker: "the CY checker", "yard map": "the yard map", "yard report": "the yard report" };
+function pvPlaceK(x) { return PV.data.places && x.place ? x.place.k : null; }
+function pvPlaceText(x) {
+  var p = x.place;
+  if (!p || !p.k) return "";
+  if (p.k === "CHECK") return p.note;
+  return (p.k === "TRAILER" ? ["On a trailer", p.plate, p.chassis ? "chassis " + p.chassis : "", p.driver, p.what] : p.k === "TALA" ? ["Grounded at Tala", p.spot || ""] : ["Dropped at " + (p.what || "another place")]).filter(Boolean).join(" · ") +
+    (p.src === "yard map" ? " · placed " : p.k === "TRAILER" ? " · last update " : " · since ") + p.at + " (" + (PV_SRC[p.src] || p.by || "the office") + ")";
+}
+function pvPlaceForm(x) {
+  var p = x.place || {}, el = pvModal("Where is it now?", pvWho(x), '<label for="pvWhere">Place</label><select id="pvWhere"><option value="">Choose</option><option value="TRAILER"' + (p.k === "TRAILER" ? " selected" : "") + '>On a trailer</option><option value="TALA"' + (p.k === "TALA" ? " selected" : "") + '>Grounded at Tala</option>' +
+    (p.src === "office" ? '<option value="OFF">Take off what was typed here</option>' : '') + '</select><div id="pvPlateBox"><label for="pvPlate">Plate of the tractor <span class="muted">(optional)</span></label><input id="pvPlate" maxlength="30" autocomplete="off" autocapitalize="characters" value="' + esc(p.k === "TRAILER" ? p.plate || "" : "") + '"></div>' +
+    '<p class="muted">A later Date in, Date out, yard map move or driver status replaces it.</p>', "Save");
+  var w = el.querySelector("#pvWhere"), sync = function() { el.querySelector("#pvPlateBox").hidden = w.value !== "TRAILER"; };
+  w.onchange = sync; sync();
+  el.querySelector("#pvSave").onclick = function() {
+    if (!w.value) { el.querySelector("#pvMsg").textContent = "Choose where it is."; return; }
+    pvSend("boardPreadvAct", { act: "place", no: x.containerNo, where: w.value === "OFF" ? "" : w.value, plate: el.querySelector("#pvPlate").value }, this, el.querySelector("#pvMsg"));
+  };
+}
 function preadvClear() {
-  PV.data = null; PV.filter = ""; PV.find = ""; PV.line = "";
+  PV.data = null; PV.filter = ""; PV.find = ""; PV.line = ""; PV.place = null; $("pvPlaceSeg").innerHTML = "";
   ["pvTiles", "pvSeg", "pvLineSeg", "pvList", "pvLines"].forEach(function(id) { $(id).innerHTML = ""; });
   ["pvCount", "pvLead", "pvLineCount", "pvMailText"].forEach(function(id) { $(id).textContent = ""; });
   $("pvFind").value = ""; $("pvMailCard").hidden = true; badge("nPreadv", 0);
@@ -10103,6 +10127,7 @@ function pvButtons(x) {
   if (c.book && (x.state === "LCT" || x.state === "BOOKED") && !x.noBook) bt("book", x.booking ? "Change the booking" : "Book the return", x.booking ? "plain" : "");
   if (c.act && x.state !== "NOTEMPTY" && x.state !== "CRO" && x.state !== "NORULE" && r && (r.photo || (x.photos || []).length)) bt("photo", "Photos" + ((x.photos || []).length ? " (" + x.photos.length + ")" : ""), x.state === "PHOTOS" || (x.wait && x.wait !== "NEXT" && !(x.photos || []).length) ? "" : "plain");
   if (c.act) { if (x.check) bt("checked", "Checked", ""); else if (x.state === "READY" || x.state === "REQUESTED" || x.state === "EXPIRED") bt("check", "To check", "plain"); }
+  if (c.act && PV.data.places) bt("place", "Set the place", "plain");
   if (c.act) { if (x.undo) bt("undo", "Undo", "plain"); bt("off", "Take off", "plain"); }
   return b.join("");
 }
@@ -10127,16 +10152,23 @@ function renderPreadv() {
   if (PV.line && !sl[PV.line]) PV.line = "";
   $("pvLineSeg").innerHTML = Object.keys(sl).sort(function(a, b) { return sl[b] - sl[a] || (a < b ? -1 : 1); }).map(function(k) {
     return '<button type="button" data-sl="' + esc(k) + '" aria-pressed="' + (PV.line === k) + '"' + (PV.line === k ? ' class="on"' : '') + '>' + esc(k) + ' <b>' + sl[k] + '</b></button>'; }).join("");
+  // update 134: the places of the chosen list; pressing one shows only those
+  var pc = {}; if (d.places) d.items.forEach(function(x) { var k = pvPlaceK(x); if (k !== null && pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line)) pc[k] = (pc[k] || 0) + 1; });
+  if (PV.place != null && !pc[PV.place]) PV.place = null;
+  $("pvPlaceSeg").innerHTML = ["TRAILER", "TALA", "OTHER", "CHECK", ""].filter(function(k) { return pc[k]; }).map(function(k) {
+    return '<button type="button" data-pl="' + k + '" aria-pressed="' + (PV.place === k) + '"' + (PV.place === k ? ' class="on"' : '') + '>' + PV_PLACE[k][0] + ' <b>' + pc[k] + '</b></button>'; }).join("");
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
-    return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
+    return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (PV.place == null || pvPlaceK(x) === PV.place) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
   });
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
     var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
     return '<div class="pv-item' + (x.late || x.state === "EXPIRED" || (x.check && pvLive(x)) ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (pvPlaceK(x) !== null ? '<span class="pill ' + PV_PLACE[x.place.k][1] + ' pv-place">' + esc(PV_PLACE[x.place.k][0].toUpperCase()) + '</span>' : '') +
         (x.check && pvLive(x) ? '<span class="pill bad">TO CHECK</span>' : '') + (x.mail === "TEST" ? '<span class="pill warn">TEST EMAIL</span>' : '') + (x.due && !x.late && !pvAuto(x) ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
       '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="muted pv-meta">' + esc([x.out ? "Out of the port " + x.out : x.typed ? "Typed by hand" : "", x.empty ? "Empty " + x.empty : x.state === "RETURNED" ? "" : "Not empty yet", x.empty && x.at ? "at " + x.at : "", x.photosAt ? "Photos " + x.photosAt : ""].filter(Boolean).join(" · ")) + '</div>' +
+      (pvPlaceText(x) ? '<div class="muted pv-meta pv-where">' + esc(pvPlaceText(x)) + '</div>' : '') +
       '<div class="pv-next">' + pvNext(x) + '</div>' + (x.check && pvLive(x) ? '<div class="pv-check"><b>To check:</b> ' + esc(x.check) + (x.checkAt ? ' <span class="muted">' + esc(x.checkAt) + '</span>' : '') + (x.reply ? '<blockquote>' + esc(x.reply) + '</blockquote>' : '') + '</div>' : '') + '<div class="pv-btns">' + pvButtons(x) + '</div></div>';
   }).join("") : '<div class="empty">' + (q ? "No container matches the search." : PV.filter === "TODO" ? "Nothing to do now." : "Nothing here.") + '</div>';
   pvMailCard();
@@ -10151,6 +10183,7 @@ function renderPreadv() {
 }
 $("pvSeg").onclick = function(e) { var b = e.target.closest("button[data-f]"); if (b) { PV.filter = b.getAttribute("data-f"); renderPreadv(); } };
 $("pvLineSeg").onclick = function(e) { var b = e.target.closest("button[data-sl]"), k = b && b.getAttribute("data-sl"); if (b) { PV.line = PV.line === k ? "" : k; renderPreadv(); } };
+$("pvPlaceSeg").onclick = function(e) { var b = e.target.closest("button[data-pl]"), k = b && b.getAttribute("data-pl"); if (b) { PV.place = PV.place === k ? null : k; renderPreadv(); } };
 $("pvFind").oninput = function() { PV.find = this.value; renderPreadv(); };
 $("pvAdd").onclick = function() { pvAddForm(); };
 $("pvLineAdd").onclick = function() { pvLineForm(null, ""); };
@@ -10167,6 +10200,7 @@ $("pvList").onclick = function(e) {
   if (act === "rule") { pvLineForm(null, x.line); return; }
   if (act === "photo") { pvPhotoForm(x); return; }
   if (act === "check") { pvCheckForm(x); return; }
+  if (act === "place") { pvPlaceForm(x); return; }
   if (act === "mail") { if (pressTwice(b, "Press again: email it to " + (PV.data.mail.mode === "TEST" ? "the test address" : x.rule))) pvSend("boardPreadvMail", { do: "send", no: x.containerNo }, b); return; }
   if (act === "undo" && !pressTwice(b, "Press again: take " + x.undo + " off")) return;
   if (act === "off" && !pressTwice(b, "Press again to take it off")) return;

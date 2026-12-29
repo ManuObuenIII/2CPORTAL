@@ -270,6 +270,11 @@ var APP_CHANGES = [
         "2C Shipper, CY clients: new tabs CY charges and E-wallet, for the containers the client pays itself: the charges so far of each container, the balance, and a button to send the proof of a deposit. The office confirms it on Portal accounts.",
         "When a broker pays the CY charges of a container (such as One Crystal Logistics for its clients), nothing changes: the charges stay on the e-wallet of the broker, and the client sees no amounts, only who pays."],
     d: [] },
+  { v: 134, date: "Dec 29, 2026",
+    o: ["Pre-adviser: every container shows where it is: ON A TRAILER (with the plate, the chassis and the driver) or GROUNDED AT TALA (with its spot on the yard map), and since when.",
+        "It comes from the CY checker, the yard map, the taps of the drivers and the yard report; the newest one counts. A container that none of them knows says PLACE NOT RECORDED, and one that was dropped at Tala but is not on the yard map says CHECK THE PLACE.",
+        "New button Set the place, for what the office knows first. New buttons above the list show only the containers on a trailer, grounded, or to check."],
+    d: [] },
   { v: 133, date: "Dec 29, 2026",
     o: ["Every SOS of a driver also opens a job order in MyMekaniko, next to the repair requests. SIRA ANG TRUCK marks the tractor as down, AKSIDENTE opens an accident repair, and the other kinds are listed as OTHERS with priority CRITICAL while the tractor stays in service.",
         "SOS & repairs: each SOS shows its job order and how far the motorpool is with it. One that did not go through has a button Send to MyMekaniko."],
@@ -1177,13 +1182,19 @@ var PREADV_MAIL_NAME = "2C Crystal Trucking";      // the sender's name, and the
 var PREADV_MAIL_HOUR = 8;                 // the follow-ups of the day go out from this hour on
 var PREADV_MAIL_MAX = 14;                 // after this many follow-ups without an answer they stop, and a person is asked to call
 var PREADV_PHOTOS_MAX = 12;
+/* Update 134 (MANU, December 29: "pre advise status should have status if its mounted to a trailer or grounded at tala"): where each container of the
+   Pre-adviser tab is, see padvPlaces_. false = not shown. PREADV_PLACE_HOURS: a container dropped at Tala longer ago than this has to be on the yard
+   map (once the map is in use), else its card says that the place has to be checked. */
+var PREADV_PLACE = true;
+var PREADV_PLACE_HOURS = 24;
 var PADV_LINE_SHEET = "PREADVICE LINES";
 var PADV_LINE_HEADERS = ["LINE", "OTHER NAMES", "GATE OUT", "PICTURE", "HOW", "SEND TO", "NOTE", "ACTIVE", "UPDATED AT", "UPDATED BY"];
 var PADV_HOWS = ["PORTAL", "EMAIL", "MESSAGE", "CRO"];
 var PADV_SHEET = "PRE-ADVICE";
 var PADV_HEADERS = ["PA ID", "ADDED AT", "CONTAINER NO.", "SIZE", "SHIPPING LINE", "CLIENT", "CONSIGNEE", "BROKER", "BL NO.", "PHOTOS AT", "PHOTOS BY", "REQUESTED AT", "REQUESTED BY",
   "REFERENCE", "FOLLOW-UPS", "LCT", "RETURN TO", "NO BOOKING", "LCT SAVED AT", "LCT SAVED BY", "BOOKING AT", "BOOKING BY", "BOOKING SET AT", "NOTE", "CLOSED AT", "CLOSED BY",
-  "PHOTO LINKS", "CHECK", "CHECK AT", "MAIL THREAD", "MAIL SEEN", "MAIL STATE", "REPLY"];      // update 103
+  "PHOTO LINKS", "CHECK", "CHECK AT", "MAIL THREAD", "MAIL SEEN", "MAIL STATE", "REPLY",      // update 103
+  "PLACE", "PLACE PLATE", "PLACE AT", "PLACE BY"];      // update 134: where the office says it is (TRAILER or TALA)
 var PAC = {}; PADV_HEADERS.forEach(function(h, i) { PAC[h] = i; });
 // Tracking link for clients: a page a client opens without a log-in, by a link that only that client has (made on Rates → Clients).
 // It lists the containers of that client only: where each one is and when it was last updated. Names of drivers, phone numbers and money are never on it.
@@ -17913,7 +17924,8 @@ function padvRecs_() {
       photosAt: d("PHOTOS AT"), photosBy: t("PHOTOS BY"), reqAt: d("REQUESTED AT"), reqBy: t("REQUESTED BY"), ref: t("REFERENCE"), follow: t("FOLLOW-UPS") ? String(v[PAC["FOLLOW-UPS"]]).split("\n").filter(clean_) : [],
       lct: d("LCT"), returnTo: t("RETURN TO"), noBook: padvYes_(v[PAC["NO BOOKING"]]), lctAt: d("LCT SAVED AT"), lctBy: t("LCT SAVED BY"),
       bookAt: d("BOOKING AT"), bookBy: t("BOOKING BY"), bookSetAt: d("BOOKING SET AT"), note: t("NOTE"), closedAt: d("CLOSED AT"), closedBy: t("CLOSED BY"),
-      photos: links_(v[PAC["PHOTO LINKS"]]), check: t("CHECK"), checkAt: d("CHECK AT"), thread: t("MAIL THREAD"), seen: t("MAIL SEEN").split(/\s+/).filter(Boolean), mail: t("MAIL STATE"), reply: t("REPLY") });
+      photos: links_(v[PAC["PHOTO LINKS"]]), check: t("CHECK"), checkAt: d("CHECK AT"), thread: t("MAIL THREAD"), seen: t("MAIL SEEN").split(/\s+/).filter(Boolean), mail: t("MAIL STATE"), reply: t("REPLY"),
+      place: up_(t("PLACE")), placePlate: up_(t("PLACE PLATE")), placeAt: d("PLACE AT"), placeBy: t("PLACE BY") });
   });
   return out;
 }
@@ -17996,6 +18008,56 @@ function padvItems_() {
   return out;
 }
 function shipBooking2_(d) { return fmt_(d, "HH:mm") === "00:00" ? fmt_(d, "MMM d") : fmt_(d, "MMM d, h:mm a"); }
+/* Update 134: where each container is. The newest of these counts, and only what happened since it came out of the port:
+   the CY checker (Date in = grounded, Date out = on that truck) · the yard map · the driver's taps (from Container Out until Container Dropped it is on
+   the trailer) · the yard report · what the office typed (Set the place).
+   → { container no: { k, spot, plate, chassis, driver, what, ms, at, src, note } }   k: TRAILER, TALA, OTHER (dropped somewhere else), CHECK (they do not
+   agree), "" (nothing is known) */
+function padvPlaces_(items) {
+  var out = {}, want = {}, ev = {}, now = Date.now(), DAY = 86400000;
+  items.forEach(function(x) {
+    if (x.state === "RETURNED" || x.state === "OFF") return;
+    want[x.containerNo] = (x.cyc.out || x.cyc.start || now - PREADV_DAYS * DAY) - 2 * DAY;      // two days back: some days are kept without their time
+  });
+  var add = function(no, ms, e) { if (want[no] === undefined || !ms || ms < want[no] || (ev[no] && ev[no].ms > ms)) return; e.ms = ms; ev[no] = e; };
+  items.forEach(function(x) {      // the weakest first: at the same moment the later line of this function wins
+    if (x.ship && x.ship.source !== "BROKER") add(x.containerNo, ms_(x.ship.addedAt), { k: "TALA", src: "yard report" });
+  });
+  var carry = [S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START, S.UNLOAD_END, S.OTW_EMPTY, S.AT_EMPTY], truck = {};
+  statusSince_(now - PREADV_DAYS * DAY).vals.forEach(function(v) {
+    var ts = v[0], st = clean_(v[SC["STATUS"]]), up = carry.indexOf(st) > -1;
+    if (!(ts instanceof Date) || (!up && st !== S.DROPPED)) return;
+    var t = rowToTrip_(v, 0), nos = [t.containerNo, t.containerNo2].map(normKey_).filter(Boolean), to = finalDrop_(t);
+    if (up && nos.length) (truck[normPlate_(t.plate)] = truck[normPlate_(t.plate)] || []).push({ ms: ts.getTime(), nos: nos });
+    nos.forEach(function(no) {
+      add(no, ts.getTime(), up ? { k: "TRAILER", plate: t.plate, chassis: t.trailer, driver: t.driver, what: st === S.AT_DROP && isTala_(to) ? "at Tala" : st, src: "driver" } :
+        isTala_(to) ? { k: "TALA", plate: t.plate, src: "driver" } : { k: "OTHER", what: to, plate: t.plate, src: "driver" });
+    });
+  });
+  var rows = CY_ON ? ydRows_() : [], spots = ymOn_() ? ymSpots_(rows) : [], at = {};
+  rows.forEach(function(r) {
+    if (r.status === "CANCELLED") return;
+    add(r.containerNo, ms_(r.inAt), { k: "TALA", src: "checker" });
+    if (r.status === "OUT") add(r.containerNo, ms_(r.outAt), { k: "TRAILER", plate: r.outPlate, driver: r.outDriver, what: "out of Tala", src: "checker" });
+  });
+  spots.forEach(function(s) { at[s.no] = s; add(s.no, ms_(s.at), { k: "TALA", spot: ymName_(s), src: "yard map" }); });
+  items.forEach(function(x) { var r = x.rec; if (r && r.placeAt && r.place) add(x.containerNo, ms_(r.placeAt), { k: r.place === "TRAILER" ? "TRAILER" : "TALA", plate: r.placePlate, src: "office", by: r.placeBy }); });
+  Object.keys(want).forEach(function(no) {
+    var e = ev[no];
+    if (!e) { out[no] = { k: "" }; return; }
+    if (e.k === "TALA" && at[no]) e.spot = ymName_(at[no]);
+    if (e.k === "TALA" && !e.spot && spots.length && (e.src === "driver" || e.src === "yard report") && now - e.ms > PREADV_PLACE_HOURS * 3600000) {
+      e.k = "CHECK"; e.note = (e.src === "driver" ? "The driver dropped it at Tala on " + when_(new Date(e.ms)) : "The yard report had it at Tala on " + when_(new Date(e.ms))) + ", but it is not on the yard map.";
+    }
+    if (e.k === "TRAILER") {
+      var pk = normPlate_(e.plate), later = (truck[pk] || []).filter(function(q) { return pk && q.ms > e.ms && q.nos.indexOf(no) < 0; })[0];
+      if (later) { e.k = "CHECK"; e.note = "It was on " + e.plate + " on " + when_(new Date(e.ms)) + ", but that tractor carried " + later.nos.join(" + ") + " after that."; }
+      else if (!e.chassis && e.plate) try { e.chassis = chassisOfPlate_(e.plate); } catch (x) {}
+    }
+    e.at = when_(new Date(e.ms)); out[no] = e;
+  });
+  return out;
+}
 // Where a container stands on its way to an LCT
 function padvState_(x, now) {
   var r = x.rec || {}, rule = x.rule, done = x.lct || (r.returnTo && r.lctAt);
@@ -18044,7 +18106,9 @@ function padvNeed_(token, what, locked) {
 function boardPreadvice(token) { var a = arguments; return readOnce_(function() {
   var ctx = padvNeed_(a[0], "book"), l = padvLines_(), mail = padvMail_(), act = padvCan_(ctx, "act");
   try { if (!INCOMING_BACKGROUND) incomingSync_("", false); } catch (e) {}
-  return { items: padvItems_().map(function(x) { return padvOut_(x, mail); }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
+  var its = padvItems_(), pl = null;
+  if (PREADV_PLACE) try { pl = padvPlaces_(its); } catch (e) { jobProblem_("padvPlaces_", e); }      // the list never waits for it
+  return { places: !!pl, items: its.map(function(x) { var o = padvOut_(x, mail); if (pl) o.place = pl[x.containerNo] || null; return o; }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
     photosMax: PREADV_PHOTOS_MAX, mail: PREADV_MAIL && act ? { mode: mail.mode, test: mail.test, cc: mail.cc, by: mail.by, at: mail.at ? when_(new Date(mail.at)) : "", ran: mail.ran ? when_(new Date(mail.ran)) : "", said: mail.said, box: padvMailbox_(), can: ctx.perms.indexOf("users") > -1 } : null,
     can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
     lines: l.list.map(function(r) { return { line: r.line, other: r.other, gate: r.gate, photo: r.photo, how: r.how, to: r.to, note: r.note, on: r.on, by: r.by, at: r.at ? when_(r.at) : "" }; }) };
@@ -18077,6 +18141,7 @@ function padvFind_(no) {
 }
 /* One step of a container. p = { no, act, … }
    add { no, size, line, client }: a container typed by hand · photos · request { ref, note } · follow · lct { day, time, returnTo, ref, noBook }
+   place { where: "TRAILER", "TALA" or "" (the mark off), plate }: update 134
    check { note }: a person has to look at it · checked: done
    line { line }: the shipping line of a container that has none, or a wrong one · undo: the last step back · off: taken off the list · on: put back */
 function boardPreadvAct(token, p) {
@@ -18146,13 +18211,18 @@ function boardPreadvAct(token, p) {
     } else if (act === "check") {      // Cowork, or a person: something on the website or in an email needs a person
       if (!clean_(p.note)) throw new Error("Type what the problem is.");
       f = { "CHECK": txt_(p.note, 200), "CHECK AT": now }; log = "PRE-ADVICE TO CHECK"; msg = no + " is marked for a person to check.";
+    } else if (act === "place") {
+      var wh = up_(p.where), pt = wh === "TRAILER" ? txt_(up_(p.plate), 30) : "";
+      if (["TRAILER", "TALA", ""].indexOf(wh) < 0) throw new Error("Choose where it is.");
+      f = { "PLACE": wh, "PLACE PLATE": pt, "PLACE AT": wh ? now : "", "PLACE BY": wh ? who : "" };
+      log = "PRE-ADVICE PLACE"; msg = wh ? no + (wh === "TALA" ? " is grounded at Tala." : " is on a trailer" + (pt ? " (" + pt + ")" : "") + ".") : "The place typed for " + no + " was taken off.";
     } else if (act === "checked") {
       f = { "CHECK": "", "CHECK AT": "" }; log = "PRE-ADVICE CHECKED"; msg = no + " is checked.";
     } else if (act === "off") { f = { "CLOSED AT": now, "CLOSED BY": who }; log = "PRE-ADVICE TAKEN OFF"; msg = no + " was taken off the list."; }
     else throw new Error("Unknown step.");
     padvSet_(sh, padvRow_(sh, x), f);
   });
-  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" || act === "check" ? " · " + (act === "check" ? txt_(p.note, 200) : msg) : ""));
+  if (log) logBoard_(who, log, no + (act === "lct" || act === "undo" || act === "line" || act === "check" || act === "place" ? " · " + (act === "check" ? txt_(p.note, 200) : msg) : ""));
   if (act === "lct" || act === "undo") { try { if (backRun_()) msg += " The driver is told to return the empty there."; } catch (e) {} }      // update 123
   return { ok: true, message: msg };
 }
