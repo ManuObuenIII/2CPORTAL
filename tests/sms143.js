@@ -19,6 +19,10 @@ const STEPS = ['57', '61', '62', '63', '64', '65', '66', '67', '70', '72', '73',
     await logIn('dispatch', 'test-pass-1'); await s.waitForSelector('#smCard:not([hidden])');
     ok(/^Off/.test(await s.innerText('#smLead')) && await s.isDisabled('#smTry') && await s.isDisabled('#smLook'), 'off, and nothing to test before the log-in of the app is saved');
     await s.fill('#smUser', 'GW1234'); await s.fill('#smPass', 'nope'); await s.fill('#smTest', '0917 000 0009'); await s.selectOption('#smMode', 'TEST'); await s.click('#smSave'); await msg(/refused the username or password/);
+    ok(/\(answer 401: Unauthorized\)/.test(await s.textContent('#smMsg')), 'update 145: the card shows the exact answer: ' + await s.textContent('#smMsg'));
+    await s.click('#smShow'); ok(await s.getAttribute('#smPass', 'type') === 'text' && await s.textContent('#smShow') === 'Hide', 'Show makes the typed password readable'); await s.screenshot({ path: 'shots/b145-texts-show.png' });
+    await s.click('#smShow'); ok(await s.getAttribute('#smPass', 'type') === 'password', 'Hide covers it again');
+    ok(await s.evaluate(() => { const r = t => ({ getContentText: () => t }), m = { user: 'GW1234', pass: 'pw-made-up' }; return smsSaid_(403, r('<html><style>x{}</style><h1>Blocked</h1></html>'), null, m) === ' (answer 403: Blocked)' && !/GW1234|pw-made-up/.test(smsSaid_(401, r(''), { message: 'bad GW1234:pw-made-up' }, m)); }), 'a page as the answer is shown as plain words, and the log-in never is');
     ok(await s.inputValue('#smUser') === 'GW1234', 'what was typed stays after a refusal'); await s.fill('#smPass', 'pw-made-up'); await s.click('#smSave'); await msg(/^Test: every trip text/);
     ok(await s.inputValue('#smPass') === '' && !(await s.innerHTML('#smCard')).includes('pw-made-up') && await s.inputValue('#smTest') === '09170000009', 'the password is not on the page any more');
     await s.click('#smTry'); await msg(/handed to the phone/); await s.click('#smLook'); await msg(/last online .* The last test was delivered/);
