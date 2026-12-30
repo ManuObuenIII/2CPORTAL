@@ -41,9 +41,9 @@ jobs:
             gradle --no-daemon -q assembleDebug
             cp app/build/outputs/apk/*/debug/*.apk "$RUNNER_TEMP/apk/"
           else
-            VERSION_CODE=1 VERSION_NAME=1.1 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
+            VERSION_CODE=1 VERSION_NAME=1.1 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://localhost:8000
             cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/one.apk"
-            VERSION_CODE=2 VERSION_NAME=1.2 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
+            VERSION_CODE=2 VERSION_NAME=1.2 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://localhost:8000
             cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/two.apk"
           fi
       - name: Let the emulator use the machine's speed

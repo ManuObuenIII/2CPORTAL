@@ -37,6 +37,9 @@ def adb(*a, t=90):
     except subprocess.TimeoutExpired: return ""
 
 
+adb("reverse", "tcp:8000", "tcp:8000")      # "localhost" on the phone is this server: a page there may ask for the location
+
+
 def nodes():
     adb("shell", "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", t=20)
     try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))

@@ -5,7 +5,7 @@ var say = function (k, v) { return fetch("/log?k=" + k + "&v=" + encodeURICompon
 say("open", navigator.userAgent + " | kept=" + localStorage.getItem("kept")); localStorage.setItem("kept", "yes");
 </script>
 <iframe id="f" style="width:95%;height:420px" allow="geolocation *" srcdoc='
-<button id="save" style="font-size:20px;padding:14px" onclick="var a=document.createElement(&apos;a&apos;);a.href=URL.createObjectURL(new Blob([&apos;hello 2C&apos;],{type:&apos;text/plain&apos;}));a.download=&apos;payslip test.txt&apos;;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)">SAVEFILE</button>
+<button id="save" style="font-size:20px;padding:14px" onclick="var a=document.createElement(&apos;a&apos;);a.href=window.URL.createObjectURL(new Blob([&apos;hello 2C&apos;],{type:&apos;text/plain&apos;}));a.download=&apos;payslip test.txt&apos;;document.body.appendChild(a);a.click();setTimeout(function(){window.URL.revokeObjectURL(a.href)},2000)">SAVEFILE</button>
 <button style="font-size:20px;padding:14px" onclick="navigator.geolocation.getCurrentPosition(function(p){parent.say(&apos;gps&apos;,&apos;ok&apos;)},function(e){parent.say(&apos;gps&apos;,&apos;code &apos;+e.code)})">WHEREAMI</button>
 <button style="font-size:20px;padding:14px" onclick="window.print()">PRINTIT</button>
 <button style="font-size:20px;padding:14px" onclick="navigator.wakeLock.request(&apos;screen&apos;).then(function(){parent.say(&apos;awake&apos;,&apos;on&apos;)})">STAYON</button>
