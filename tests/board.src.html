@@ -1052,6 +1052,7 @@
   .fp-eta { font-size:12.5px; padding:5px 0 3px; } .fp-eta b { color:#1d4ed8; } .fl-etas { font-size:12.5px; margin:6px 0 0; } .fl-etas > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .fl-etas .fl-eta { display:inline; }
   .mlc-unit.min i { right:11px; } .mlc-unit.min input { padding-right:40px; text-align:right; }
   .ask-card { border:1.5px solid #fdba74; background:#fff7ed; margin-bottom:12px; } .ask-r { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid #fed7aa; overflow-wrap:anywhere; } .ask-b { display:flex; flex-wrap:wrap; gap:8px; }
+  .fl-wait { margin-top:5px; } .fl-loc { min-width:110px; max-width:170px; } .fl-place { font-size:13px; } .fl-place .muted { font-size:12px; }
   .fl-bk { margin-top:6px; font-size:12.5px; line-height:1.35; min-width:150px; max-width:230px; } .fl-bk b { color:#1d4ed8; } .fl-bk.warn b { color:#b45309; } .fl-bk.ok b { color:#047857; }
   .fp { margin-top:6px; min-width:320px; max-width:380px; font-weight:400; white-space:normal; } .fp-r { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; align-items:start; margin-bottom:5px; } .fp-l { font-size:12px; color:var(--muted); padding-top:7px; }
     .fp select { width:100%; min-width:0; padding:6px 8px; font-size:13px; } .fp-t { font-size:12.5px; padding:5px 0 3px; } .fp-x { border:0; background:none; color:#b91c1c; cursor:pointer; font:inherit; font-weight:700; padding:2px 6px; } .fc .fp, #flCards .fp { min-width:0; max-width:none; }
@@ -2809,7 +2810,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 146;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 147;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3128,6 +3129,7 @@ function go(tab) {
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== B.tab; });
   $("sbIcon").textContent = b.querySelector(".ic").textContent; $("sbTitle").textContent = b.querySelector(".tx b").textContent; $("sbDesc").textContent = b.querySelector(".tx small").textContent;
   fleetTabs(); menu(false); menuCount(); viewBar();
+  if (B.tab === "live") flPlacesLoad();
   if (B.tab === "map") mapReady().then(function() { setTimeout(function() { if (B.map) { B.map.invalidateSize(); if (!B.fitted) fitMap(); } }, 80); });
   if (B.tab === "week") loadWeek();
   if (B.tab === "log") loadLog();
@@ -3194,6 +3196,31 @@ function flBackNote(x) {
   if (yard) return '<div class="fl-bk"><b>Drop at TCSI approved.</b> Waits for the CY checker' + room + '</div>';
   if (to) return '<div class="fl-bk ok"><b>Return directly to ' + esc(dpShort(to)) + '</b>' + (m.lct ? '<div class="muted">LCT ' + esc(m.lct) + '</div>' : '') + '</div>';
   return '';
+}
+// update 147 (MANU: "if status is container dropped, it must show that it is waiting for instruction"): until the driver has a next trip
+function flWaits(x) {
+  if (!B.data.fleetWaits || !B.data.plan || x.active || x.bareDone || x.status !== "Container Dropped") return false;
+  var v = flPlanDriver(x), m = v && v.mount;
+  return !(v && flTrips(v).length) && !(m && (m.fixed || m.planned || m.out));
+}
+function flWaitTag(x) { return flWaits(x) ? '<div class="fl-wait"><span class="pill warn">WAITING FOR INSTRUCTION</span></div>' : ''; }
+// update 147 (MANU: "also show location, get from gps, only town/city and province"). The names come after the list is drawn (boardFleetPlaces)
+var FPL = { places: {}, sig: "", busy: false, again: 0 };
+function flPlace(x, now) {
+  var p = x.lat == null ? "" : FPL.places[x.plate], old = x.locMs && now - x.locMs > 3600000 ? '<div class="muted">GPS ' + ago(x.locMs, now) + '</div>' : '';
+  return p ? esc(p) + old : '<span class="muted" title="' + (x.lat == null ? 'No GPS from the phone of the driver yet' : 'The name of this place is not known yet') + '">' + (x.lat == null ? 'No GPS' : '—') + '</span>';
+}
+async function flPlacesLoad() {
+  if (!B.data || !B.data.fleetPlace || B.tab !== "live" || FPL.busy) return;
+  var sig = B.data.live.map(function(x) { return x.lat == null ? "" : x.plate + Math.floor(x.lat * 200) + "|" + Math.floor(x.lon * 200); }).join(";");
+  if (sig === FPL.sig && Date.now() < FPL.again) return;
+  FPL.busy = true;
+  try {
+    var r = await call("boardFleetPlaces", B.token), was = JSON.stringify(FPL.places);
+    FPL.places = r.places; FPL.sig = sig; FPL.again = Date.now() + (r.more ? 0 : 1800000);
+    FPL.busy = false;
+    if (JSON.stringify(r.places) !== was && B.data && B.tab === "live") renderLive(); else if (r.more) setTimeout(flPlacesLoad, 1500);
+  } catch (e) { FPL.busy = false; FPL.sig = sig; FPL.again = Date.now() + 300000; }      // the list works without the names
 }
 function flTrips(v) { var P = B.data.plan, up = v.name.toUpperCase(), g = P ? P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0] : null; return g ? g.cont.concat(g.items) : []; }
 // update 123 (MANU: "Pick up is where the container is picked up. The source. And then drop off is where it is delivered"): every container of the row
@@ -3964,7 +3991,7 @@ function fleetWords(q) { return String(q || "").toUpperCase().replace(/[^A-Z0-9�
 function fleetHit(x, words) {
   if (!words.length) return true;
   var t = x.trip || {}, hay = [x.plate, String(x.plate || "").replace(/[^A-Za-z0-9]/g, ""), x.driver, x.status || "NO UPDATE YET", x.cargo, x.containerNo, x.drop, x.to, t.pickup, t.drop2, t.emptyReturnTo, t.tripLabel, t.workLabel, t.shippingLine,
-    t.size ? t.size + "FT" : "", x.idle ? "NO UPDATE" : "", x.pending ? "NO TRIP REPORT" : "", ((B.data.options.work || {})[x.work] || {}).label].filter(Boolean).join(" ").toUpperCase().replace(/[^A-Z0-9Ñ ]+/g, " ");
+    t.size ? t.size + "FT" : "", flWaits(x) ? "WAITING FOR INSTRUCTION" : "", FPL.places[x.plate], x.idle ? "NO UPDATE" : "", x.pending ? "NO TRIP REPORT" : "", ((B.data.options.work || {})[x.work] || {}).label].filter(Boolean).join(" ").toUpperCase().replace(/[^A-Z0-9Ñ ]+/g, " ");
   var squash = hay.replace(/\s+/g, "");
   return words.every(function(w) { return hay.indexOf(w) > -1 || squash.indexOf(w) > -1; });
 }
@@ -4011,14 +4038,14 @@ function fleetCard(x, now, phone) {
     '<div class="fc-head"><span class="fc-plate">🚛 ' + esc(x.plate) + '</span>' + workTag(x) + (t.size ? '<span class="fc-tag">' + esc(t.size) + "'</span>" : '') + '<span class="pill ' + esc(x.cargo) + '">' + esc(x.cargo) + '</span>' +
       '<span class="fc-time' + (x.idle ? ' stale' : '') + '" title="' + (x.idle ? 'No status update for ' + B.data.idleHours + ' hours or more' : 'Time in this status') + '">⏱ ' + elapsed(x.statusMs, now) + '</span></div>' +
     '<div class="fc-status"><span class="fc-st" title="' + esc(statusText(x) || "No update yet") + '">' + esc(statusText(x) || "No update yet") + '</span>' +
-      (x.lat == null ? '<span class="fc-nogps">NO GPS</span>' : '<button class="fc-map" data-map="' + esc(x.plate) + '">📍 MAP · ' + elapsed(x.locMs, now) + '</button>') + '</div>' +
+      (x.lat == null ? '<span class="fc-nogps">NO GPS</span>' : '<button class="fc-map" data-map="' + esc(x.plate) + '">📍 MAP · ' + elapsed(x.locMs, now) + '</button>') + '</div>' + flWaitTag(x) + (B.data.fleetPlace && x.lat != null && FPL.places[x.plate] ? '<div class="fl-place">' + flPlace(x, now) + '</div>' : '') +
     (x.active ? '<div class="fc-dest">' + (t.tripLabel ? '<span class="fc-k">' + esc(t.tripLabel) + (t.workLabel ? ' · ' + esc(t.workLabel) + ' trip' : '') + '</span>' : '') +
         '<span class="fc-k">' + (two ? '1st drop' + (leg2 ? '' : ' · <span class="now">now</span>') : B.data.fleetWork ? 'Drop-off' : 'Destination') + '</span>' + esc(dest || "—") +
         (two ? '<span class="fc-k">2nd drop' + (leg2 ? ' · <span class="now">now</span>' : '') + '</span>' + esc(t.drop2) : '') +
         (t.pickup || t.emptyReturnTo ? '<span class="fc-k">' + [t.pickup ? "From " + esc(t.pickup) : "", t.emptyReturnTo ? "Empty to " + esc(t.emptyReturnTo) : ""].filter(Boolean).join(" · ") + '</span>' : '') +
         (x.containerNo ? '<span class="fc-k">' + (t.containerNo2 ? 'Containers · 2 × 20' : 'Container') + '</span>' + esc(x.containerNo) + (t.containerNo2 ? ' + ' + esc(t.containerNo2) : '') + (t.shippingLine ? ' · ' + esc(t.shippingLine) : '') +
           (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container">📷</a>' : '') : '') + '</div>'
-      : '<div class="fc-dest"><span class="fc-k">Not on a trip</span>' + (x.status === "Undermaintenance" ? "In the shop" : x.status ? "Waiting for the next dispatch" : "This tractor has not used the portal yet") + '</div>') +
+      : '<div class="fc-dest"><span class="fc-k">Not on a trip</span>' + (x.status === "Undermaintenance" ? "In the shop" : x.status ? flWaits(x) ? "Waiting for instruction" : "Waiting for the next dispatch" : "This tractor has not used the portal yet") + '</div>') +
     '<div class="fc-crew">' + fcFace(x) + '<span class="fc-k" style="margin:0">Driver</span><span class="grow">' + (x.driver ? who(x.driver) : '<span class="muted">No driver assigned</span>') + '</span></div>' +
     fleetBud(x) + fleetWaitBud(x) +
     (x.pending ? '<div class="fc-pend">📝 ' + x.pending + ' trip report' + (x.pending === 1 ? '' : 's') + ' not sent yet' + (x.pendingLast ? ' · ' + esc(x.pendingLast) : '') + '</div>' : '') +
@@ -4119,14 +4146,14 @@ function renderLive() {
   var stHead = function(c) { return '<th class="st-h" title="Time of the update ' + esc(c[0]) + '">' + esc(c[1]) + '</th>'; };
   var stCells = function(x) { return cols.map(function(c) { return '<td class="st-c" data-s="' + esc(c[0]) + '">' + stepCell(x, c[0], edit, d.today) + '</td>'; }).join(""); };
   var stBtn = '<button type="button" class="st-fold" id="stAll" aria-expanded="' + stOpen + '" title="' + (stOpen ? 'Fold the times into one column' : 'Show a column for each time of a trip') + '">' + (stOpen ? '▾' : '▸') + ' Times</button>';
-  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th' + rs + '>Tractor</th><th' + rs + '>Driver</th><th' + rs + '>Status</th><th' + rs + '>Container</th>' + (d.fleetWork ? '<th' + rs + '>Pick-up</th><th' + rs + '>Drop-off</th>' : '<th' + rs + '>Going to</th>') + (budCol ? '<th class="num"' + rs + '>Budget received</th>' : '') +
+  if (!(document.activeElement && document.activeElement.hasAttribute("data-fps") && $("liveTable").contains(document.activeElement))) $("liveTable").innerHTML = shown.length ? '<table><tr><th' + rs + '>Tractor</th><th' + rs + '>Driver</th><th' + rs + '>Status</th>' + (d.fleetPlace ? '<th' + rs + '>Location</th>' : '') + '<th' + rs + '>Container</th>' + (d.fleetWork ? '<th' + rs + '>Pick-up</th><th' + rs + '>Drop-off</th>' : '<th' + rs + '>Going to</th>') + (budCol ? '<th class="num"' + rs + '>Budget received</th>' : '') +
     (lean ? (!d.fleetTimes ? '' : stOpen ? '<th class="st-h st-grp" colspan="' + cols.length + '">' + stBtn + (stAny ? '' : '<span class="st-none" id="stNone">No trip in progress, so there are no times yet.</span>') + '</th></tr><tr class="st-hr">' + cols.map(stHead).join("") : '<th class="st-h">' + stBtn + '</th>') :
     cols.map(stHead).join("") + '<th>Last update</th><th>GPS</th>') + '</tr>' +
     shown.map(function(x, i) {
       var of = x.trip || (x.steps && x.steps.done ? { containerNo2: x.steps.two, size: x.steps.size } : null);       // a trip that has just ended keeps its size with its times
       var size = of ? (of.containerNo2 ? "2 × 20ftr" : of.size ? of.size + "ftr" : "") : "", legs = lean ? flLegsShown(x) : null;
       return '<tr class="click' + (x.idle ? " idle" : "") + (x.steps && x.steps.done ? " st-done" : "") + '" data-p="' + esc(x.plate) + '"><td><b>' + esc(x.plate) + '</b> ' + workTag(x) + '</td><td>' + who(x.driver) + '</td>' +
-        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flCargo(x) + flBackNote(x) + '</td>' +
+        '<td>' + (x.status ? esc(statusText(x)) : '<span class="muted">No update yet</span>') + (x.idle ? ' <span class="pill bad">NO UPDATE</span>' : '') + (x.pending ? ' <span class="pill warn">NO TRIP REPORT</span>' : '') + flWaitTag(x) + flCargo(x) + flBackNote(x) + '</td>' + (d.fleetPlace ? '<td class="fl-loc">' + flPlace(x, now) + '</td>' : '') +
         '<td class="fl-cont">' + esc(x.containerNo) + (x.trip && x.trip.containerNo2 ? ' + ' + esc(x.trip.containerNo2) : '') + (x.containerPhoto ? ' <a href="' + esc(x.containerPhoto) + '" target="_blank" rel="noopener" title="Photo of the container" data-stop>📷</a>' : '') +
           (x.containerNo && size ? '<div class="fl-size">' + esc(size) + '</div>' : '') + (d.fleetWork && x.containerNo && x.status ? '<div><span class="pill ' + (x.active ? 'info' : 'off') + '">' + esc(statusText(x)) + '</span></div>' : '') + flPlan(x, true) + '</td>' + (lean ? '<td class="fl-from">' + flLegCell(legs, "from") + '</td><td class="fl-to">' + flLegCell(legs, "to") + '</td>' : (d.fleetWork ? '<td class="fl-from">' + esc(x.active && x.trip ? dpShort(x.trip.pickup) : "") + '</td>' : '') + '<td class="fl-to">' + esc(x.drop) + '</td>') +
         (budCol ? '<td class="num fl-bud">' + (x.active && x.budget ? (Number(x.budget.received) > 0 ? peso(x.budget.received) : '<span class="muted">—</span>') +
@@ -4154,6 +4181,7 @@ function renderLive() {
     }).join("") + '</table>' : '<div class="empty">No alerts. A trip with no status update for ' + d.idleHours + ' hours shows up here.</div>';
   renderMapSide(list);
   drawMap(list, now);
+  flPlacesLoad();
 }
 $("flSearch").oninput = function() { B.fleet.q = this.value; if (B.data) renderLive(); };
 $("flSearch").addEventListener("keydown", function(e) { if (e.key === "Escape") { this.value = ""; B.fleet.q = ""; if (B.data) renderLive(); } });
