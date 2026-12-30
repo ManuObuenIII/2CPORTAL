@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Tries the test builds on a running emulator: emulator.py <folder with one.apk, two.apk> <folder with every app> <screenshots>.
-First the update (one.apk is offered two.apk and installs it), then what the page asks of the app, then every app on its real page."""
+"""Tries the test builds on a running emulator: emulator.py update|pages <folder of the APKs> <screenshots>.
+update: one.apk is offered two.apk and installs it, then what a page asks of the app. pages: every app on its real page."""
 import hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
-up, real, shots = map(pathlib.Path, sys.argv[1:4])
+part = sys.argv[1]
+up = real = pathlib.Path(sys.argv[2])
+shots = pathlib.Path(sys.argv[3])
 shots.mkdir(parents=True, exist_ok=True)
 here = pathlib.Path(__file__).resolve().parent
-two = (up / "two.apk").read_bytes()
+two = (up / "two.apk").read_bytes() if part == "update" else b""
 log, bad = [], []
 LATEST = {"code": 2, "name": "1.2", "tag": "apk-1.2", "apps": {"driver": {"file": "2C-Driver.apk", "size": len(two), "sha256": hashlib.sha256(two).hexdigest()}}}
 
@@ -43,7 +45,7 @@ def nodes():
 def find(*words, wait=30, cls=None):
     end = time.time() + wait
     while time.time() < end:
-        for w in words:
+        for w in words or ("",):
             for n in nodes():
                 s = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
                 if (cls and cls in n.get("class", "") and n.get("checkable") == "true") or (not cls and w.lower() in s.lower()): return n
@@ -82,57 +84,66 @@ def press(word, wait=30):
     return n is not None
 
 
-D = "ph.twoc.driver"
-print("== update")
-print(adb("install", "-r", str(up / "one.apk")).strip())
-start(D)
-ua = heard("open", 60)
-check("the page opens and knows the app", bool(ua) and "2CApp/1.1 (driver)" in ua and "; wv" not in ua, ua or "")
-check("an older app offers the update", find("May bagong update", wait=40) is not None); shot("1-update-question")
-press("I-install ang update")
-check("asks for the permission to install", find("Isang pahintulot muna", wait=40) is not None); shot("2-permission")
-press("Ituloy")
-sw = find(wait=20, cls="Switch")
-if check("Android's permission screen opens", sw is not None):
-    shot("3-allow"); tap(sw)
-    if version(D) == "1" and find("Do you want to update", "Update", wait=3) is None: adb("shell", "input", "keyevent", "4")
-check("Android asks to install the update", find("update this app", "want to update", wait=30) is not None); shot("4-install")
-n = [x for x in nodes() if (x.get("text") or "").lower() in ("update", "install")]
-if n: tap(n[-1])
-end = time.time() + 60
-while version(D) != "2" and time.time() < end: time.sleep(1)
-check("the new version is installed", version(D) == "2", version(D))
-at = len(log)
-adb("shell", "am", "force-stop", D); start(D)
-ua = heard("open", 40, at)
-check("it opens, and what the page kept is still there", bool(ua) and "2CApp/1.2" in ua and "kept=yes" in ua, ua or "")
-check("the newest version does not ask", find("May bagong update", wait=8) is None)
+def update():
+    D = "ph.twoc.driver"
+    print("== update")
+    print(adb("install", "-r", str(up / "one.apk")).strip())
+    start(D)
+    ua = heard("open", 60)
+    check("the page opens and knows the app", bool(ua) and "2CApp/1.1 (driver)" in ua and "; wv" not in ua, ua or "")
+    check("an older app offers the update", find("May bagong update", wait=40) is not None); shot("1-update-question")
+    press("I-install ang update")
+    check("asks for the permission to install", find("Isang pahintulot muna", wait=40) is not None); shot("2-permission")
+    press("Ituloy")
+    sw = find(wait=20, cls="Switch")
+    if check("Android's permission screen opens", sw is not None):
+        shot("3-allow"); tap(sw)
+        if version(D) == "1" and find("Do you want to update", "Update", wait=3) is None: adb("shell", "input", "keyevent", "4")
+    check("Android asks to install the update", find("update this app", "want to update", wait=30) is not None); shot("4-install")
+    n = [x for x in nodes() if (x.get("text") or "").lower() in ("update", "install")]
+    if n: tap(n[-1])
+    end = time.time() + 60
+    while version(D) != "2" and time.time() < end: time.sleep(1)
+    check("the new version is installed", version(D) == "2", version(D))
+    at = len(log)
+    adb("shell", "am", "force-stop", D); start(D)
+    ua = heard("open", 40, at)
+    check("it opens, and what the page kept is still there", bool(ua) and "2CApp/1.2" in ua and "kept=yes" in ua, ua or "")
+    check("the newest version does not ask", find("May bagong update", wait=8) is None)
+    
+    print("== what the page asks of the app")
+    press("SAVEFILE"); check("a file the page makes is saved", find("payslip test.txt", wait=15) is not None); shot("5-saved")
+    check("... whole", "hello 2C" in adb("shell", "cat '/sdcard/Download/payslip test.txt'"))
+    press("OK")
+    press("STAYON"); check("the screen can be kept on", heard("awake", 10) == "on" and "KEEP_SCREEN_ON" in adb("shell", "dumpsys", "window", "windows"))
+    press("WHEREAMI")
+    check("location asks for the phone's permission", press("While using the app", 15))
+    check("... and the page hears an answer", heard("gps", 40) is not None, heard("gps", 1) or "")
+    press("PRINTIT"); check("printing opens Android's print screen", find("Save as PDF", "Select a printer", "Paper size", "Copies", wait=25) is not None); shot("6-print")
+    adb("shell", "input", "keyevent", "4"); time.sleep(2)
+    press("Choose File", 10); press("While using the app", 8)
+    check("choosing a photo offers the camera and files", find("Pumili ng file", "Camera", wait=15) is not None); shot("7-photo")
+    adb("shell", "input", "keyevent", "4")
+    adb("uninstall", D)
 
-print("== what the page asks of the app")
-press("SAVEFILE"); check("a file the page makes is saved", find("payslip test.txt", wait=15) is not None); shot("5-saved")
-check("... whole", "hello 2C" in adb("shell", "cat '/sdcard/Download/payslip test.txt'"))
-press("OK")
-press("STAYON"); check("the screen can be kept on", heard("awake", 10) == "on" and "KEEP_SCREEN_ON" in adb("shell", "dumpsys", "window", "windows"))
-press("WHEREAMI")
-check("location asks for the phone's permission", press("While using the app", 15))
-check("... and the page hears an answer", heard("gps", 40) is not None, heard("gps", 1) or "")
-press("PRINTIT"); check("printing opens Android's print screen", find("Save as PDF", "Select a printer", "Paper size", "Copies", wait=25) is not None); shot("6-print")
-adb("shell", "input", "keyevent", "4"); time.sleep(2)
-press("Choose File", 10); press("While using the app", 8)
-check("choosing a photo offers the camera and files", find("Pumili ng file", "Camera", wait=15) is not None); shot("7-photo")
-adb("shell", "input", "keyevent", "4")
-adb("uninstall", D)
 
-print("== every app on its real page")
-for a in json.loads((here.parent / "apps.json").read_text())["apps"]:
-    p = "ph.twoc." + a["id"]
-    adb("logcat", "-c")
-    adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
-    start(p); time.sleep(25)
-    text = [n.get("text") for n in nodes() if n.get("text")]
-    crash = "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E")
-    shot("app-" + a["id"])
-    check(a["name"], not crash and len(text) > 1 and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
-    adb("uninstall", p)
+def pages():
+    print("== every app on its real page")
+    for a in json.loads((here.parent / "apps.json").read_text())["apps"]:
+        p = "ph.twoc." + a["id"]
+        adb("logcat", "-c")
+        adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
+        start(p)
+        end, text = time.time() + 40, []
+        while time.time() < end:      # the log-in page is there when it has a field or a button to press
+            time.sleep(3); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
+            if any("EditText" in n.get("class", "") for n in ns): break
+        crash = "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E")
+        shot("app-" + a["id"])
+        check(a["name"], not crash and len(text) > 1 and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
+        adb("uninstall", p)
+
+
+{"update": update, "pages": pages}[part]()
 print("\n%d failed" % len(bad), bad)
 sys.exit(1 if bad else 0)

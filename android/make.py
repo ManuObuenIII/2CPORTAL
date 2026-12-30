@@ -28,7 +28,7 @@ for a in CONF["apps"]:
         img.resize((192, 192), Image.LANCZOS).save(o / "apps" / (a["id"] + ".png"), optimize=True)
 
 names = {a["id"]: {"name": a["name"], "file": a["file"], "color": a["color"], "tl": a["lang"] == "tl"} for a in CONF["apps"]}
-js = (HERE / "web" / "apk.js").read_text(encoding="utf-8").replace("/*APPS*/{}", json.dumps(names, ensure_ascii=False)).replace("/*LATEST*/", LATEST)
+js = (HERE / "web" / "apk.js").read_text(encoding="utf-8").replace("/*APPS*/{}", json.dumps(names, ensure_ascii=False)).replace("/*LATEST*/", LATEST).replace("/*API*/", "https://api.github.com/repos/%s/releases/latest" % CONF["repo"])
 cards = "\n".join(
     '  <li><img src="%s.png" alt="" width="56" height="56"><div><b>%s</b><small>%s</small></div><a href="%s" style="background:%s" aria-label="Download %s">Download</a></li>'
     % (a["id"], html.escape(a["name"]), html.escape(a["who"]), LATEST + a["file"], a["color"], html.escape(a["name"])) for a in CONF["apps"])

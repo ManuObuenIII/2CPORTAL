@@ -17,6 +17,7 @@
 # app from Apps Script (…/exec?page=app&raw=1), keeps it (Cache Storage) and opens it from there in the frame, with or without signal; the app then
 # calls the portal by doPost (OFFLINE_JS, a stand-in for google.script.run). A server that is older, has OFFLINE_APP = false, or refuses doPost:
 # the page opens the app from Apps Script as before.
+# On an Android phone ../apk.js asks to install the Android app (APK) instead: android/README.md.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
 import hashlib, json, os, re, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +71,7 @@ PAGE = '''<!DOCTYPE html>
 <title>{name}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="{color}">
+<script src="../apk.js" data-app="{apk}"></script>
 <meta name="application-name" content="{name}">
 <meta name="apple-mobile-web-app-title" content="{name}">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -241,7 +243,7 @@ MIC_JS = '''  // ---- update 107: the microphone for the radio of the app inside
 pages = {}
 for a in APPS:
     off = a.get('offline', False)
-    pg = PAGE.format(texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
+    pg = PAGE.format(apk='portal' if a['dir'] == 'login' else a['dir'], texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
                      src='about:blank' if off else a['url'], **{k: v for k, v in a.items() if k not in ('t', 'offline')})
     pages[a['dir']] = pg.replace('/*MIC*/\n', MIC_JS if a['dir'] in ('driver', 'board') else '').replace('/*OFFLINE*/\n', OFF_JS.replace('__API__', APP_URL).replace('__URL__', a['url']) if off else '')
 ver = hashlib.md5(''.join(pages[k] for k in sorted(pages)).encode('utf-8') + HOME.encode('utf-8')).hexdigest()[:10]

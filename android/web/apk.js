@@ -3,7 +3,7 @@
 //   <script src="https://app.2ctechsystems.com/apk.js" data-app="driver"></script>
 // It does nothing on an iPhone or a computer, and nothing inside the Android app itself.
 (function () {
-  var APPS = /*APPS*/{}, LATEST = "/*LATEST*/";
+  var APPS = /*APPS*/{}, LATEST = "/*LATEST*/", API = "/*API*/";
   var me = document.currentScript, id = me && me.getAttribute("data-app"), app = APPS[id], ua = navigator.userAgent || "";
   if (!app || !/Android/i.test(ua) || /2CApp\//.test(ua)) return;
   // the APK takes the place of Chrome's own "Install" on these pages
@@ -52,5 +52,15 @@
     back.appendChild(card); document.body.appendChild(back);
     go.focus({ preventScroll: true });
   }
-  if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  function ask() { if (document.body) show(); else document.addEventListener("DOMContentLoaded", show); }
+  // Not before the first APK is published: asked once per phone, then remembered.
+  var OUT = "2c_apk_out", out = "";
+  try { out = localStorage.getItem(OUT) || ""; } catch (e) {}
+  if (out) { ask(); return; }
+  if (!window.fetch) return;
+  fetch(API).then(function (r) {
+    if (!r.ok) return;
+    try { localStorage.setItem(OUT, "1"); } catch (e) {}
+    ask();
+  }).catch(function () {});
 })();

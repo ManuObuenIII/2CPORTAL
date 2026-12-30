@@ -16,28 +16,36 @@ permissions:
 
 concurrency:
   group: apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [update, pages]      # the update and what a page asks of the app; every app on its real page
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Test build of every app
+      - name: Test builds
         working-directory: android
         run: |
-          gradle --no-daemon -q assembleDebug
-          mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/up"
-          cp app/build/outputs/apk/*/debug/*.apk "$RUNNER_TEMP/real/"
-          VERSION_CODE=1 VERSION_NAME=1.1 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
-          cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/up/one.apk"
-          VERSION_CODE=2 VERSION_NAME=1.2 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
-          cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/up/two.apk"
+          mkdir -p "$RUNNER_TEMP/apk"
+          if [ "${{ matrix.part }}" = pages ]; then
+            gradle --no-daemon -q assembleDebug
+            cp app/build/outputs/apk/*/debug/*.apk "$RUNNER_TEMP/apk/"
+          else
+            VERSION_CODE=1 VERSION_NAME=1.1 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
+            cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/one.apk"
+            VERSION_CODE=2 VERSION_NAME=1.2 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://10.0.2.2:8000
+            cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/two.apk"
+          fi
       - name: Let the emulator use the machine's speed
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -50,10 +58,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 android/test/emulator.py "$RUNNER_TEMP/up" "$RUNNER_TEMP/real" shots
+          script: python3 android/test/emulator.py ${{ matrix.part }} "$RUNNER_TEMP/apk" shots
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screenshots, path: shots }
+        with: { name: "screenshots-${{ matrix.part }}", path: shots }
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

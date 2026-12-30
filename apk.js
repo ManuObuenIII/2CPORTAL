@@ -3,7 +3,7 @@
 //   <script src="https://app.2ctechsystems.com/apk.js" data-app="driver"></script>
 // It does nothing on an iPhone or a computer, and nothing inside the Android app itself.
 (function () {
-  var APPS = {"driver": {"name": "2C Driver", "file": "2C-Driver.apk", "color": "#d93124", "tl": true}, "board": {"name": "2C Board", "file": "2C-Board.apk", "color": "#18181b", "tl": false}, "rider": {"name": "2C Rider", "file": "2C-Rider.apk", "color": "#d93124", "tl": true}, "checker": {"name": "2C Checker", "file": "2C-Checker.apk", "color": "#18181b", "tl": false}, "broker": {"name": "2C Broker", "file": "2C-Broker.apk", "color": "#1d4ed8", "tl": false}, "shipper": {"name": "2C Shipper", "file": "2C-Shipper.apk", "color": "#15803d", "tl": false}, "portal": {"name": "2C Portal", "file": "2C-Portal.apk", "color": "#d93124", "tl": false}, "yard": {"name": "2C Yard", "file": "2C-Yard.apk", "color": "#db3124", "tl": false}, "security": {"name": "2C Security", "file": "2C-Security.apk", "color": "#a00000", "tl": false}, "mymekaniko": {"name": "MyMekaniko", "file": "MyMekaniko.apk", "color": "#0b2f7a", "tl": false}, "calculator": {"name": "2C Calculator", "file": "2C-Calculator.apk", "color": "#d93126", "tl": false}}, LATEST = "https://github.com/ManuObuenIII/2CPORTAL/releases/latest/download/";
+  var APPS = {"driver": {"name": "2C Driver", "file": "2C-Driver.apk", "color": "#d93124", "tl": true}, "board": {"name": "2C Board", "file": "2C-Board.apk", "color": "#111111", "tl": false}, "rider": {"name": "2C Rider", "file": "2C-Rider.apk", "color": "#0f766e", "tl": false}, "checker": {"name": "2C Checker", "file": "2C-Checker.apk", "color": "#c2410c", "tl": false}, "broker": {"name": "2C Broker", "file": "2C-Broker.apk", "color": "#1e40af", "tl": false}, "shipper": {"name": "2C Shipper", "file": "2C-Shipper.apk", "color": "#047857", "tl": false}, "portal": {"name": "2C Portal", "file": "2C-Portal.apk", "color": "#7f1d1d", "tl": false}, "yard": {"name": "2C Yard", "file": "2C-Yard.apk", "color": "#db3124", "tl": false}, "security": {"name": "2C Security", "file": "2C-Security.apk", "color": "#a00000", "tl": false}, "mymekaniko": {"name": "MyMekaniko", "file": "MyMekaniko.apk", "color": "#0b2f7a", "tl": false}, "calculator": {"name": "2C Calculator", "file": "2C-Calculator.apk", "color": "#d93126", "tl": false}}, LATEST = "https://github.com/ManuObuenIII/2CPORTAL/releases/latest/download/", API = "https://api.github.com/repos/ManuObuenIII/2CPORTAL/releases/latest";
   var me = document.currentScript, id = me && me.getAttribute("data-app"), app = APPS[id], ua = navigator.userAgent || "";
   if (!app || !/Android/i.test(ua) || /2CApp\//.test(ua)) return;
   // the APK takes the place of Chrome's own "Install" on these pages
@@ -52,5 +52,15 @@
     back.appendChild(card); document.body.appendChild(back);
     go.focus({ preventScroll: true });
   }
-  if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  function ask() { if (document.body) show(); else document.addEventListener("DOMContentLoaded", show); }
+  // Not before the first APK is published: asked once per phone, then remembered.
+  var OUT = "2c_apk_out", out = "";
+  try { out = localStorage.getItem(OUT) || ""; } catch (e) {}
+  if (out) { ask(); return; }
+  if (!window.fetch) return;
+  fetch(API).then(function (r) {
+    if (!r.ok) return;
+    try { localStorage.setItem(OUT, "1"); } catch (e) {}
+    ask();
+  }).catch(function () {});
 })();
