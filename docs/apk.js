@@ -1,10 +1,10 @@
 // "Install the app": on an Android phone the 2C web pages ask to install their Android app (APK).
 // Made by android/make.py from android/web/apk.js. A page asks for it in its head, before its other scripts:
-//   <script src="https://app.2ctechsystems.com/apk.js" data-app="driver"></script>
+//   <script src="https://app.2ctechsystems.com/apk.js" data-app="2c-driver"></script>
 // It does nothing on an iPhone or a computer, and nothing inside the Android app itself.
 (function () {
   var APPS = {"driver": {"name": "2C Driver", "file": "2C-Driver.apk", "color": "#d93124", "tl": true}, "board": {"name": "2C Board", "file": "2C-Board.apk", "color": "#111111", "tl": false}, "rider": {"name": "2C Rider", "file": "2C-Rider.apk", "color": "#0f766e", "tl": false}, "checker": {"name": "2C Checker", "file": "2C-Checker.apk", "color": "#c2410c", "tl": false}, "broker": {"name": "2C Broker", "file": "2C-Broker.apk", "color": "#1e40af", "tl": false}, "shipper": {"name": "2C Shipper", "file": "2C-Shipper.apk", "color": "#047857", "tl": false}, "portal": {"name": "2C Portal", "file": "2C-Portal.apk", "color": "#7f1d1d", "tl": false}, "yard": {"name": "2C Yard", "file": "2C-Yard.apk", "color": "#db3124", "tl": false}, "security": {"name": "2C Security", "file": "2C-Security.apk", "color": "#a00000", "tl": false}, "mymekaniko": {"name": "MyMekaniko", "file": "MyMekaniko.apk", "color": "#0b2f7a", "tl": false}, "calculator": {"name": "2C Calculator", "file": "2C-Calculator.apk", "color": "#d93126", "tl": false}}, LATEST = "https://github.com/ManuObuenIII/2CPORTAL/releases/latest/download/", API = "https://api.github.com/repos/ManuObuenIII/2CPORTAL/releases/latest";
-  var me = document.currentScript, id = me && me.getAttribute("data-app"), app = APPS[id], ua = navigator.userAgent || "";
+  var me = document.currentScript, id = String(me && me.getAttribute("data-app") || "").replace(/^2c-/, ""), app = APPS[id], ua = navigator.userAgent || "";
   if (!app || !/Android/i.test(ua) || /2CApp\//.test(ua)) return;
   // the APK takes the place of Chrome's own "Install" on these pages
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); e.stopImmediatePropagation(); }, true);

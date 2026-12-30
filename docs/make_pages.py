@@ -71,7 +71,7 @@ PAGE = '''<!DOCTYPE html>
 <title>{name}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="{color}">
-<script src="../apk.js" data-app="{apk}"></script>
+<script src="../apk.js" data-app="{id}"></script>
 <meta name="application-name" content="{name}">
 <meta name="apple-mobile-web-app-title" content="{name}">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -243,7 +243,7 @@ MIC_JS = '''  // ---- update 107: the microphone for the radio of the app inside
 pages = {}
 for a in APPS:
     off = a.get('offline', False)
-    pg = PAGE.format(apk='portal' if a['dir'] == 'login' else a['dir'], texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
+    pg = PAGE.format(texts=json.dumps(a['t'], ensure_ascii=False), close=a['t']['close'], going=a['t']['going'], directText=a['t']['direct'],
                      src='about:blank' if off else a['url'], **{k: v for k, v in a.items() if k not in ('t', 'offline')})
     pages[a['dir']] = pg.replace('/*MIC*/\n', MIC_JS if a['dir'] in ('driver', 'board') else '').replace('/*OFFLINE*/\n', OFF_JS.replace('__API__', APP_URL).replace('__URL__', a['url']) if off else '')
 ver = hashlib.md5(''.join(pages[k] for k in sorted(pages)).encode('utf-8') + HOME.encode('utf-8')).hexdigest()[:10]
