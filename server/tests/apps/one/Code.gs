@@ -20,3 +20,9 @@ function setup() { ScriptApp.newTrigger('changed').forSpreadsheet(BOOK_ID).onCha
 function changed() {}
 function fail() { SpreadsheetApp.openById(BOOK_ID).getSheetByName('Trips').getRange('A2').setValue('half'); throw new Error('stop'); }
 function pdf() { return Utilities.newBlob('<h1>Hi</h1>', 'text/html', 'a.html').getAs('application/pdf').getBytes().slice(0, 4); }
+function preadvice_() { return GmailApp.createDraft('line@example.com', 'Pre-advice', 'Hi').send().getThread().getId(); }
+function ask() { return preadvice_(); }
+function thread() { var m = GmailApp.getThreadById('t1').getMessages(); return m.map(function (x) { return x.getFrom(); }); }
+function again() { GmailApp.getThreadById('t1').getMessages()[0].replyAll('Any news?'); return true; }
+function preadviceAgain_() { return again(); }
+function askAgain() { return preadviceAgain_(); }

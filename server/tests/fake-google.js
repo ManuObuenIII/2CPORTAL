@@ -25,6 +25,8 @@ function start(port) {
         if (w.refuse > 0) { w.refuse--; return say(429, { error: { message: 'Quota exceeded' } }); }
         const who = req.headers.authorization.slice(7), J = () => JSON.parse(buf.toString() || '{}'); let m;
         if ((m = /^\/gmail\/v1\/users\/me\/messages\/send$/.exec(P))) { if (who !== 'mail') return say(403, { error: { message: 'wrong mailbox' } }); w.sent.push(Buffer.from(J().raw, 'base64url').toString()); return say(200, { id: 'm' + w.sent.length, threadId: 't' }); }
+        if (P.endsWith('/settings/sendAs')) return say(200, { sendAs: [{ sendAsEmail: 'mail@example.com', isPrimary: true }, ...(w.sendAs || []).map(a => ({ sendAsEmail: a, verificationStatus: 'accepted' }))] });
+        if (P.endsWith('/threads/t1')) return say(200, { id: 't1', messages: [['pre@example.com', 'line@example.com, pre@example.com', ['SENT']], ['line@example.com', 'pre@example.com', ['INBOX']]].map(([f, t, l], i) => ({ id: 'g' + i, threadId: 't1', labelIds: l, internalDate: '1', payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: f }, { name: 'To', value: t }, { name: 'Subject', value: 'Pre-advice' }, { name: 'Message-ID', value: '<1@x>' }], body: { data: 'SGk' } } })) });
         if (/^\/gmail\//.test(P)) return say(200, { sendAs: [], threads: [], labels: [] });
         if ((m = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(P))) {
           const b = w.books[m[1]]; if (!b) return say(404, { error: { message: 'Requested entity was not found.' } });

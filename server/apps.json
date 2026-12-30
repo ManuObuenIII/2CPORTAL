@@ -28,7 +28,11 @@
   "runsAs": "mail",
   "books": [
    "code:DB_ID"
-  ]
+  ],
+  "mail": {
+   "padvMailRequest_": "preadvise",
+   "padvMailFollow_": "preadvise"
+  }
  },
  "yard": {
   "title": "2C Yard",
@@ -49,7 +53,10 @@
    "runHourlyChecks": "setupEmailReports",
    "runMorningSummary": "setupEmailReports"
   },
-  "runsAs": "mail"
+  "runsAs": "mail",
+  "mail": {
+   "talaGmailImport_": "tala"
+  }
  },
  "mekaniko": {
   "title": "MyMekaniko",
@@ -70,7 +77,10 @@
   "runsAs": "owner",
   "books": [
    "prop:DB_ID"
-  ]
+  ],
+  "mail": {
+   "*": "mekaniko"
+  }
  },
  "security": {
   "title": "2C Security",

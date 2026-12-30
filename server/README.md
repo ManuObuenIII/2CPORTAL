@@ -24,9 +24,10 @@ It asks for the two Google accounts and the domain. DNS: an A record for `portal
 2. `2c get-code`
 3. Add `google/ServerMove.gs` as the last file of each Apps Script project, make a new version of each deployment, run `exportSettings`.
 4. Put the ids of the old links in `/etc/2c.env` (`OLD_PORTAL=` …), then `2c address`.
-5. `2c copy-data`, then `2c check-data`.
-6. Maps: `google/maps-helper.gs` as a new Apps Script project, `2c maps-key`, `2c maps-helper <link>`. Or `MAPS_API_KEY=` in `/etc/2c.env`.
-7. In Google Cloud: an uptime check on `https://server.<domain>/health` with an email alert. The server's own hourly check cannot speak when the whole machine is down.
+5. Emails with an address of their own: `MAIL_PREADVISE=` (pre-advice requests and follow-ups), `MAIL_TALA=` (the report on imported TALA files), `MAIL_MEKANIKO=` (MyMekaniko) in `/etc/2c.env`. Each must be a "Send mail as" address of the mailbox, and what is sent to it must arrive in the mailbox, because the server reads the answers there. Until then those emails leave from the mailbox itself; `2c status` names the addresses that are not allowed yet.
+6. `2c copy-data`, then `2c check-data`.
+7. Maps: `google/maps-helper.gs` as a new Apps Script project, `2c maps-key`, `2c maps-helper <link>`. Or `MAPS_API_KEY=` in `/etc/2c.env`.
+8. In Google Cloud: an uptime check on `https://server.<domain>/health` with an email alert. The server's own hourly check cannot speak when the whole machine is down.
 
 ## The switch
 

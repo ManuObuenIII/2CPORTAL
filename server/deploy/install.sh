@@ -89,6 +89,10 @@ PORT=8080
 DOMAIN=$DOMAIN
 OWNER_EMAIL=$OWNER_EMAIL
 MAIL_EMAIL=$MAIL_EMAIL
+# addresses of their own for some emails; each one must be a "Send mail as" address of MAIL_EMAIL and its answers must arrive there
+MAIL_PREADVISE=
+MAIL_TALA=
+MAIL_MEKANIKO=
 LIVE=0
 WRITEBACK=0
 # ids of the old Apps Script links (/macros/s/<id>/exec), so that calls from one app to another stay inside this server

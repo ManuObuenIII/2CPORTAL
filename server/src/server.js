@@ -80,7 +80,7 @@ async function admin(req, res) {
   } catch (e) { send(res, 200, JSON.stringify({ ok: false, ms: Date.now() - t0, error: e && e.stack || String(e), log: rt.said })); }
 }
 const state = () => ({
-  live: cfg.live, google: cfg.googleRefreshToken ? 'connected' : 'NOT connected', mail: cfg.mail.googleRefreshToken ? 'connected' : 'NOT connected', maps: cfg.mapsHelperUrl ? 'helper' : cfg.mapsKey ? 'key' : 'NOT set', chrome: !!cfg.chrome,
+  live: cfg.live, google: cfg.googleRefreshToken ? 'connected' : 'NOT connected', mail: cfg.mail.googleRefreshToken ? 'connected' : 'NOT connected', mailAddressesNotAllowedYet: rt.mail.missing(), maps: cfg.mapsHelperUrl ? 'helper' : cfg.mapsKey ? 'key' : 'NOT set', chrome: !!cfg.chrome,
   apps: Object.fromEntries([...rt.apps.values()].map(a => [a.key, a.error ? 'ERROR ' + a.error : { code: a.version, settings: a.props.size, address: a.cfg.publicUrl }])),
   sheetsHere: [...rt.store.books.values()].map(b => b.name + ' (' + b.sheets.length + ' tabs)'), sheetsInGoogle: [...rt.remotes.books.values()].map(b => b.name + (b.error ? ' ERROR ' + b.error : '')),
   timers: [...rt.triggers.values()].map(t => ({ app: t.app, fn: t.fn, next: isFinite(nextRun(t)) ? new Date(nextRun(t)).toString().slice(0, 21) : 'when its sheet changes', error: t.error || undefined })),
