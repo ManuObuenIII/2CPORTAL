@@ -37,6 +37,12 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
       ok(sh(805920, '0.00E+00') === '8.06E+05' && sh(0.000123, '0.00E+00') === '1.23E-04', 'a scientific format shows as in Google');
       const F = require('../src/formula'), cell = (r, c) => r === 28 ? 0 : '';
       ok(F.value('=S29', cell) === '' && F.value('=S28', cell) === 0 && F.value('=S29+0', cell) === 0, 'a formula that only points at an empty cell stays empty'); }
+    console.log('— a tab far longer than what is filled');
+    { const L = 'LONG00000000000000000000000001', H = { headers: { Authorization: 'Bearer owner' } }, grid = require('../src/grid');
+      g.book(L, 'Long', [{ title: "Big 'one'", rows: 40000, cols: 8, cells: Object.assign(cells([['h1', 'h2'], ['a', 1]]), { '30000:2': { v: 'far' } }) }]);
+      const read = async () => { const meta = await (await fetch(base + '/v4/spreadsheets/' + L, H)).json(), rd = grid.reader(meta.sheets[0].properties, 'Asia/Manila', base, L); let u, asked = 0; while ((u = rd.next())) { asked++; rd.add(await (await fetch(u, H)).json()); } return { o: rd.done(), asked }; };
+      let x = await read(); ok(x.o.rows[1][0] === 'a' && x.o.rows[29999][1] === 'far' && x.o.maxRows === 40000 && x.asked === 5, 'a cell far below an empty stretch is still read', [x.asked, x.o.rows.length]);
+      delete g.books[L].tabs[0].cells['30000:2']; x = await read(); ok(x.o.rows.length === 2 && x.o.rows[1][1] === 1 && x.o.maxRows === 40000 && x.asked === 3, 'the reading stops where the filled rows end (3 requests, not 6)', [x.asked, x.o.rows.length]); delete g.books[L]; }
     console.log('— the tools before the move');
     let r = await tool('copy-from-sheets'); ok(r.code === 1 && /get-code/.test(r.o), 'the copy says that the code comes first', r.o); setts();
     r = await tool('fetch-apps'); ok(r.code === 0 && fs.existsSync(path.join(dir, 'apps/one/Index.html')) && !fs.existsSync(path.join(dir, 'apps/one/ServerMove.gs')), 'the code comes from Drive, without the file of the old side', r.o);

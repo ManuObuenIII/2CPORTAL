@@ -21,29 +21,38 @@ function value(c, tz) {
 }
 const pattern = c => { const nf = (c && (c.userEnteredFormat || c.effectiveFormat) || {}).numberFormat; return nf ? nf.pattern || DEF[nf.type] || '' : ''; };
 
-/** The requests for one tab; read them in order and hand each answer to add(). */
+/** The requests for one tab; read them in order and hand each answer to add().
+ *  A tab can have a grid far longer than what is filled (OCL's dispatch sheet: 101,004 rows, 26 columns, 44 requests and 47 seconds).
+ *  So after the first block without anything filled, one light request asks where the filled rows below end, and the reading stops there. */
 function reader(p, tz, api, ss) {
   const g = p.gridProperties || {}, cols = g.columnCount || 26, max = g.rowCount || 1000, step = Math.max(200, Math.floor(60000 / cols));
   const out = { title: p.title, id: p.sheetId, maxRows: max, maxCols: cols, frozen: g.frozenRowCount || 0, hidden: !!p.hidden, rows: [], forms: new Map(), notes: new Map(), hiddenRows: new Set(), shown: [] };
   const runs = [], open = [];   // number formats as column runs
-  let r0 = 1;
+  let r0 = 1, last = max, ends = 0;      // ends: 1 = the next request asks where the filled rows end, 2 = it was asked
   return {
-    out, next() { if (r0 > max) return null; const r1 = Math.min(max, r0 + step - 1), u = `${api}/v4/spreadsheets/${ss}?includeGridData=true&ranges=${encodeURIComponent(`${q(p.title)}!A${r0}:${G.colName(cols)}${r1}`)}&fields=${encodeURIComponent(FIELDS)}`; this.from = r0; r0 = r1 + 1; return u; },
+    out, next() {
+      if (r0 > last) return null;
+      if (ends === 1) { this.asks = true; return `${api}/v4/spreadsheets/${ss}/values/${encodeURIComponent(`${q(p.title)}!A${r0}:${G.colName(cols)}${max}`)}?valueRenderOption=FORMULA&fields=values`; }
+      this.asks = false; const r1 = Math.min(last, r0 + step - 1), u = `${api}/v4/spreadsheets/${ss}?includeGridData=true&ranges=${encodeURIComponent(`${q(p.title)}!A${r0}:${G.colName(cols)}${r1}`)}&fields=${encodeURIComponent(FIELDS)}`; this.from = r0; r0 = r1 + 1; return u;
+    },
     add(j) {
+      if (this.asks) { last = Math.min(max, r0 - 1 + (j.values || []).length); ends = 2; return; }      // Google leaves the empty rows at the end out of its answer
+      let filled = 0;
       const blk = (((j.sheets || [])[0] || {}).data || [])[0] || {}, start = blk.startRow === undefined ? this.from - 1 : blk.startRow, rd = blk.rowData || [];
       (blk.rowMetadata || []).forEach((m, i) => { if (m.hiddenByUser) out.hiddenRows.add(start + i + 1); });
       rd.forEach((row, i) => {
         const r = start + i + 1, cells = row.values || [], vals = cells.map(c => value(c, tz));
         cells.forEach((c, k) => {
-          const f = c.userEnteredValue && c.userEnteredValue.formulaValue; if (f) out.forms.set(r + ':' + (k + 1), f);
-          if (c.note) out.notes.set(r + ':' + (k + 1), c.note);
+          const f = c.userEnteredValue && c.userEnteredValue.formulaValue; if (f) { out.forms.set(r + ':' + (k + 1), f); filled++; }
+          if (c.note) { out.notes.set(r + ':' + (k + 1), c.note); filled++; }
           const pat = pattern(c), o = open[k];
           if (o && o[4] === pat && o[2] === r - 1) o[2] = r; else { open[k] = pat ? [r, k + 1, r, k + 1, pat] : null; if (pat) runs.push(open[k]); }
         });
         for (let k = cells.length; k < open.length; k++) open[k] = null;
         while (vals.length && vals[vals.length - 1] === '') vals.pop();
-        if (vals.length) { out.rows[r - 1] = vals; out.shown[r - 1] = cells.map(c => c.formattedValue === undefined ? '' : c.formattedValue); }
+        if (vals.length) { filled++; out.rows[r - 1] = vals; out.shown[r - 1] = cells.map(c => c.formattedValue === undefined ? '' : c.formattedValue); }
       });
+      if (!filled && !ends && r0 <= last) ends = 1;
     },
     done() {
       // a format that runs to the end of what is filled goes on below it, as on a tab whose whole column is formatted

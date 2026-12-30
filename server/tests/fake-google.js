@@ -30,6 +30,11 @@ function start(port) {
         if (/^\/gmail\//.test(P)) return say(200, { sendAs: [], threads: [], labels: [] });
         if ((m = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(P))) {
           const b = w.books[m[1]]; if (!b) return say(404, { error: { message: 'Requested entity was not found.' } });
+          if (req.method === 'GET' && /^\/values\//.test(m[2])) {      // the values of a range: the empty rows at the end are left out
+            w.asks = (w.asks || 0) + 1; const { t, r0, r1 } = range(b, decodeURIComponent(m[2].slice(8))), rows = []; let last = 0; for (const k in t.cells) { const c = t.cells[k]; if ((c.v !== undefined && c.v !== '') || c.f) last = Math.max(last, +k.split(':')[0]); }
+            for (let r = r0; r <= Math.min(r1, last); r++) { const row = []; for (const k in t.cells) { const [rr, cc] = k.split(':').map(Number), c = t.cells[k]; if (rr === r && ((c.v !== undefined && c.v !== '') || c.f)) row[cc - 1] = c.f || c.v; } rows.push(Array.from(row, x => x === undefined ? '' : x)); }
+            return say(200, rows.length ? { values: rows } : {});
+          }
           if (req.method === 'GET' && !u.searchParams.get('includeGridData')) return say(200, { properties: { title: b.title, timeZone: b.tz, locale: 'en_GB' }, sheets: b.tabs.map(t => ({ properties: { sheetId: t.id, title: t.title, hidden: t.hidden, sheetType: 'GRID', gridProperties: { rowCount: t.rows, columnCount: t.cols, frozenRowCount: t.frozen } } })) });
           if (req.method === 'GET') {
             w.reads++;
