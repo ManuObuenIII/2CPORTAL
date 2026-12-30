@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [update, pages]      # the update and what a page asks of the app; every app on its real page
+        part: [update, asks, pages]      # the update; what a page asks of the app; every app on its real page
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

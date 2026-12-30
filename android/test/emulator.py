@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tries the test builds on a running emulator: emulator.py update|pages <folder of the APKs> <screenshots>.
-update: one.apk is offered two.apk and installs it, then what a page asks of the app. pages: every app on its real page."""
+"""Tries the test builds on a running emulator: emulator.py update|asks|pages <folder of the APKs> <screenshots>.
+update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. pages: every app on its real page."""
 import base64, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -9,7 +9,7 @@ up = real = pathlib.Path(sys.argv[2])
 shots = pathlib.Path(sys.argv[3])
 shots.mkdir(parents=True, exist_ok=True)
 here = pathlib.Path(__file__).resolve().parent
-two = (up / "two.apk").read_bytes() if part == "update" else b""
+two = (up / "two.apk").read_bytes() if part != "pages" else b""
 log, bad = [], []
 LATEST = {"code": 2, "name": "1.2", "tag": "apk-1.2", "apps": {"driver": {"file": "2C-Driver.apk", "size": len(two), "sha256": hashlib.sha256(two).hexdigest()}}}
 
@@ -37,7 +37,7 @@ def adb(*a, t=90):
 
 
 def nodes():
-    adb("shell", "uiautomator dump /sdcard/ui.xml")
+    adb("shell", "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", t=20)
     try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
     except ET.ParseError: return []
 
@@ -45,8 +45,9 @@ def nodes():
 def find(*words, wait=30):
     end = time.time() + wait
     while time.time() < end:
+        now = nodes()
         for w in words:
-            for n in nodes():
+            for n in now:
                 s = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
                 if w.lower() in s.lower(): return n
         time.sleep(1)
@@ -111,12 +112,17 @@ def update():
     end = time.time() + 60
     while version(D) != "2" and time.time() < end: time.sleep(1)
     check("the new version is installed", version(D) == "2", version(D))
+    press("Done", 10)      # Android's "App installed."
     at = len(log)
     adb("shell", "am", "force-stop", D); start(D)
     ua = heard("open", 40, at)
     check("it opens, and what the page kept is still there", bool(ua) and "2CApp/1.2" in ua and "kept=yes" in ua, ua or "")
     check("the newest version does not ask", find("May bagong update", wait=8) is None)
-    
+
+
+def asks():
+    D = "ph.twoc.driver"
+    adb("install", "-r", str(up / "two.apk")); start(D); heard("open", 60)
     print("== what the page asks of the app")
     press("SAVEFILE"); check("a file the page makes is saved", find("payslip test.txt", wait=15) is not None); shot("5-saved")
     check("... whole", "hello 2C" in adb("shell", "cat '/sdcard/Download/payslip test.txt'"))
@@ -140,9 +146,8 @@ def pages():
         adb("logcat", "-c")
         adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
         start(p)
-        end, text = time.time() + 40, []
-        while time.time() < end:      # the log-in page is there when it has a field or a button to press
-            time.sleep(3); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
+        for more in (15, 10, 10):      # the log-in page is there when it has a field to type in
+            time.sleep(more); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
             if any("EditText" in n.get("class", "") for n in ns): break
         crash = "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E")
         shot("app-" + a["id"])
@@ -150,6 +155,6 @@ def pages():
         adb("uninstall", p)
 
 
-{"update": update, "pages": pages}[part]()
+{"update": update, "asks": asks, "pages": pages}[part]()
 print("\n%d failed" % len(bad), bad)
 sys.exit(1 if bad else 0)
