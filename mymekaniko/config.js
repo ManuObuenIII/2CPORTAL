@@ -13,4 +13,4 @@ window.MOTORPOOL_APP_URL = 'https://script.google.com/macros/s/AKfycbxIcacTIpziL
 // new server (?server=old still opens the old one).
 // ─────────────────────────────────────────────────────────────────────
 window.MOTORPOOL_NEW_URL = 'https://mekaniko.srv.2ctechsystems.com/exec';
-window.MOTORPOOL_USE_NEW = false;
+window.MOTORPOOL_USE_NEW = true;

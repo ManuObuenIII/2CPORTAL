@@ -30,7 +30,7 @@ APP_URL = 'https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKz
 # The same portal on the 2C server on Google Cloud (folder server/). A page opened with ?server=new on its address runs the app from there (to try it),
 # with ?server=old from Apps Script. At the switch: USE_NEW = True and run this file again; from then on every page opens the new server.
 NEW_URL = 'https://portal.srv.2ctechsystems.com/exec'
-USE_NEW = False
+USE_NEW = True
 APPS = [
   dict(dir='driver', id='2c-driver', name='2C Driver', icon='2c-driver', color='#d93124', lang='tl',
        url=APP_URL + '?pwa=1', direct=APP_URL, desc='Ang app ng mga driver ng 2C Crystal Trucking.', offline=True,

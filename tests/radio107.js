@@ -4,6 +4,8 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 let fails = 0; const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
+// After the switch the pages open the new server, where the app is not inside Google's frames. This test is about those frames, so it asks for the old app.
+const OLD = /^USE_NEW = True/m.test(fs.readFileSync('../docs/make_pages.py', 'utf8')) ? '?server=old' : '';
 const ROOT = path.resolve('..'), API = (fs.readFileSync('../docs/make_pages.py', 'utf8').match(/APP_URL = '([^']+)'/) || [])[1], INNER = 'https://n-2ctest-0lu-script.googleusercontent.com/userCodeAppPanel';
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
@@ -36,7 +38,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     return { c, p, f, errs, sent: () => f.evaluate(() => JSON.parse(__cache['2c_radio_ix'] || '[]')), say: () => f.textContent('#radSay') };
   };
 
-  let s = await open(BASE + 'board/');
+  let s = await open(BASE + 'board/' + OLD);
   ok(await s.f.evaluate(() => !micAllowed()), 'inside the Apps Script frame the microphone is refused, as on the live board');
   await s.p.waitForTimeout(500); ok(!/does not work|blocks/.test(await s.say()), 'the radio is turned on without a complaint: ' + await s.say());
   await s.f.click('#radTalk'); await s.f.waitForFunction(() => RAD.state().talk === 'rec', null, { timeout: 5000 }); await s.p.waitForTimeout(1200);
@@ -55,14 +57,14 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
   ok(other === 0, 'a frame that is not the app gets no recording');
   ok(!s.errs.length, 'no page error: ' + s.errs.join(' | ')); await s.c.close();
 
-  s = await open(BASE + 'board/', { aac: true });
+  s = await open(BASE + 'board/' + OLD, { aac: true });
   await s.f.click('#radTalk'); await s.f.waitForFunction(() => RAD.state().talk === 'rec'); await s.p.waitForTimeout(1300); await s.f.click('#radTalk'); await s.f.waitForFunction(() => !RAD.state().talk); l = await s.sent();
   ok(l.length === 1 && /webm|ogg/.test(l[0].type) && (await s.p.evaluate(() => window.__made)).some(x => /mp4/.test(x)), 'a computer whose AAC recorder fails: the next kind of sound is taken in the same recording (' + (l[0] || {}).type + ')'); await s.c.close();
 
-  s = await open(BASE + 'board/', { gum: 'NotAllowedError' });
+  s = await open(BASE + 'board/' + OLD, { gum: 'NotAllowedError' });
   await s.f.waitForFunction(() => /browser blocks the microphone/.test(document.getElementById('radSay').textContent)); await s.p.screenshot({ path: 'shots/b261-radio-microphone-blocked.png' });
   ok(await s.f.evaluate(() => document.getElementById('radSay').className.indexOf('bad') > -1 && PB.q.some(x => /radio: microphone/.test(x.fn) && /NotAllowedError/.test(x.msg))), 'the browser refuses: it says so in red and in the problem log'); await s.c.close();
-  s = await open(BASE + 'board/', { gum: 'NotFoundError' });
+  s = await open(BASE + 'board/' + OLD, { gum: 'NotFoundError' });
   await s.f.click('#radTalk'); await s.f.waitForFunction(() => /No microphone was found/.test(document.getElementById('radSay').textContent)); ok(true, 'a computer without a microphone: it says so'); await s.c.close();
 
   s = await open(API + '?page=board');

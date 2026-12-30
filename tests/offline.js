@@ -12,7 +12,7 @@ vm.runInThisContext(fs.readFileSync('../app/Code.gs', 'utf8'));
 global.__memoCheck = undefined;
 setupPortal(); DRIVER_STARTS_TRIPS = true; OFFICE_ONLY_TRIP_TYPES = []; PRETRIP_ON = false; LIVE_ON = false;
 global.__indexHtml = fs.readFileSync('../app/Index.html', 'utf8');
-const ROOT = path.resolve('..'), API = (fs.readFileSync('../docs/make_pages.py', 'utf8').match(/APP_URL = '([^']+)'/) || [])[1];
+const ROOT = path.resolve('..'), MP = fs.readFileSync('../docs/make_pages.py', 'utf8'), API = (MP.match(/^USE_NEW = True/m) ? MP.match(/NEW_URL = '([^']+)'/) : MP.match(/APP_URL = '([^']+)'/) || [])[1];      // the server every page opens: the new one after the switch
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
@@ -59,7 +59,7 @@ let calls = [], down = false, slowFn = {}, refuse = {};
   const name = (await f.textContent('#hName')).trim();
   ok(name === 'JUAN DELA CRUZ' && calls.indexOf('portalSignIn') > -1 && calls.indexOf('changePassword') > -1, 'log-in, password change and the start of the app went through doPost: ' + name);
   await p.screenshot({ path: 'shots/o1-online.png' });
-  const kept = await p.evaluate(async () => { const c = await caches.open('2c-app'); const r = await c.match('./app-v1'); return r ? (await r.text()).slice(0, 40) : ''; });
+  const kept = await p.evaluate(async (suf) => { const c = await caches.open('2c-app'); const r = await c.match('./app-v1' + suf); return r ? (await r.text()).slice(0, 40) : ''; }, /^USE_NEW = True/m.test(MP) ? '-new' : '');      // one kept copy per server
   ok(/^<!--2C-RAW \d+-->/.test(kept), 'the app is kept on the device (Cache Storage "2c-app"): ' + kept.slice(0, 20));
   await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 10000 }).catch(() => {});
   ok(await p.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)), 'the service worker keeps the page itself');
