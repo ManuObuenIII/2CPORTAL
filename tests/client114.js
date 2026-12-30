@@ -1,0 +1,78 @@
+// Update 114 (December 27): the columns of the Available list on Booking as in MANU's mark-up: Client (code and name), the gate pass with the storage and
+// demurrage days, the port and the gatepass remark under the port storage fee.
+// Run: python3 build.py && node client114.js   (pictures shots/b300 and b301)
+const { chromium } = require('playwright');
+const path = require('path');
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch();
+  const run = async (size, phone) => {
+    const c = await b.newContext({ reducedMotion:'reduce', deviceScaleFactor:2, viewport:size, timezoneId:'Asia/Manila', isMobile:!!phone, hasTouch:!!phone });
+    await c.addInitScript(()=>{ window.__queue=true; window.__short=true; ['57','61','62','63','64','65','66','67','70','72','73','74','75','76','78','79','81','82','87','89','90','92','96','100','109','110','112','113'].forEach(n=>{ window['__step'+n]=true; }); });
+    const s = await c.newPage(), errs=[];
+    s.on('pageerror', x=>errs.push('PAGEERR '+x.message)); s.on('console', x=>{ if(/SERVER ERR/.test(x.text())) errs.push(x.text()); });
+    await s.route(/googleapis|gstatic|openstreetmap|unpkg/, r=>r.abort());
+    await s.goto('file://' + path.resolve('boardtest.html')); await s.waitForSelector('#loginView:not([hidden])');
+    await s.addScriptTag({ path:'mlsample.js' });
+    await s.evaluate(()=>{ setupPortal(); mlSample(); __props.MLIST_SHEET_ID='MLTEST'; __props.INCOMING_SHEET_ID='OFF'; propsStale_(); SHIP_BUDGET_ON=false;
+      const kc=mlRead_; mlRead_=src=>/^client$/i.test(src)?[{ 'CLIENT NAME':'Sample Client One', 'CLIENT CODE':'SC1' }]:kc(src);
+      const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS), day=n=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+n); return d; };
+      const add=o=>{ const r=SHIP_HEADERS.map(()=> ''); Object.keys(o).forEach(k=>{ r[SHC[k]]=o[k]; }); r[SHC['ADDED AT']]=new Date(); r[SHC['STATUS']]='AVAILABLE'; sh.appendRow(r); };
+      const inc={ 'KIND':'LOADED', 'SOURCE':'INCOMING', 'BROKER':INCOMING_BROKER, 'SIZE':'40', 'SHIPPING LINE':'SAMPLE LINE', 'WEIGHT':'85500', 'ITEM':'Sample goods' };
+      add(Object.assign({}, inc, { 'SHIPMENT ID':'SH-114-1', 'CONTAINER NO.':'PRTU1140001', 'PORT':'ATI', 'CLIENT':'SAMPLE CLIENT ONE', 'CLIENT CODE':'SC1', 'REMARKS':'DEA 12/16 UNLOAD', 'GATE PASS':day(-13), 'STORAGE VALIDITY':day(-11), 'DEMURRAGE':day(-7), 'PORT DATE':day(-20) }));
+      add(Object.assign({}, inc, { 'SHIPMENT ID':'SH-114-2', 'CONTAINER NO.':'PRTU1140002', 'PORT':'MICT', 'CLIENT':'XYZ', 'CLIENT CODE':'XYZ', 'STORAGE VALIDITY':day(3), 'PORT DATE':day(-2) }));
+      const w=ownSheet_(WH_SHEET, WH_HEADERS); [['W1','MAIN WAREHOUSE','1 Sample St','Valenzuela'],['W2','SECOND WAREHOUSE','2 Sample St','Caloocan']].forEach(q=>w.appendRow([q[0],'SAMPLE CLIENT ONE',q[1],q[2],q[3],'','','','ACTIVE',new Date(),'x',new Date(),'','','']));
+      add({ 'SHIPMENT ID':'SH-114-3', 'KIND':'EMPTY', 'CONTAINER NO.':'PRTU1140003', 'SIZE':'20', 'SHIPPING LINE':'SAMPLE LINE', 'DESTINATION':'MICT', 'CLIENT':'OCL', 'LCT':day(2) }); });
+    await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
+    await s.evaluate(()=>go('ship')); await s.waitForSelector('#spList tr[data-id="SH-114-1"]');
+    const head = await s.$$eval('#spList th', l=>l.map(x=>x.textContent).join('|'));
+    ok(head==='|Client|Container|Trip|LCT / storage|Port storage fee|Booking date & time|Remarks' || head==='|Client|Container|Trip|LCT|Port storage fee|Booking date & time|Remarks', 'the headings: '+head);
+    const cells = id => s.$$eval('#spList tr[data-id="'+id+'"] td', l=>l.map(x=>x.innerText.replace(/\s+/g,' ').trim()));
+    const a = await cells('SH-114-1'), n = await cells('SH-114-2'), e = await cells('SH-114-3'), at = phone ? 2 : 5;
+    ok(/^Client code: SC1 Client name: SAMPLE CLIENT ONE Sample goods · 85500 kg/.test(a[1]) && !/GATE|From|DEA/.test(a[1]), 'Client: the code, the name, the item, the weight: '+a[1]);
+    ok(/^Gatepass: \w{3} \d+ Storage: \w{3} \d+ EXPIRED STORAGE Demurrage: \w{3} \d+ \(expired\) 12\/16 UNLOAD$/.test(a[4]), 'update 116: the gate pass, the storage, the demurrage, then the circle and its note: '+a[4]);
+    ok(/₱[\d,.]+ Day 21 · ₱10,000\.00 a day From: ATI( South Harbor)?$/.test(a[at]), 'the port stands under the fee: '+a[at]);
+    ok(/^Client code: XYZ Client name: not in the Masterlist/.test(n[1]) && /^Storage: /.test(n[4]) && /From: MICT$/.test(n[at]), 'a code the Masterlist does not know, no gate pass yet: '+n[1]+' / '+n[4]);
+    ok(!/Client/.test(e[1]) && /To: MICT$/.test(e[at]), 'an empty of the yard report: no client lines, the port it goes to: '+e[1]+' / '+e[at]);
+    ok(/^PRTU1140001 40' · SAMPLE LINE/.test(a[2]) && /^PRTU1140003 20' · SAMPLE LINE/.test(e[2]) && /^Incoming Loaded Broker: ONE CRYSTAL LOGISTICS OPC$/.test(a[0]) && /^Outgoing Empty$/.test(e[0]) && /^ATI( South Harbor)? → TCSI or warehouse/.test(a[3]) && /Destination$/.test(e[3]), 'update 115: the size and the shipping line under the container number, the condition and the broker under the tag, the trip in its own column: '+a[3]+' / '+e[3]+' / '+a[2]+' / '+a[0]+' / '+e[0]);
+    ok(await s.evaluate(()=>['DEA','ORANGE','XRAY 12/28','CLEARED','GREEN','YELLOW','TBA'].map(x=>gateKey(x)+':'+gateRest(x)).join('|'))==='RED:|ORANGE:|ORANGE:12/28|GREEN:|GREEN:|GREEN:|:TBA' && await s.$$eval('#spList .sp-gate .gate.RED', l=>l.length)>0 && !/DEA|X-?Ray/i.test(await s.innerText('#spList')), 'update 115: red is DEA, orange is X-Ray, clear is green, and only the circle says so');
+    // update 115: Port to TCSI or Port to warehouse on Booking, the same choice as on Planner
+    const sd = (id,k) => k==='dest' ? '#spList tr[data-id="'+id+'"] [data-sd="dest"]' : '#spList tr[data-of="'+id+'"] [data-sd="'+k+'"]', kept = id => s.evaluate(i=>{ const x=shipRows_().find(q=>q.id===i); return x.tripTo+'|'+x.deliverTo; }, id), idle = () => s.waitForFunction(()=>!Object.keys(PLQ).length);
+    ok(await s.$(sd('SH-114-1','dest')) && !(await s.$(sd('SH-114-3','dest'))) && await s.inputValue(sd('SH-114-1','dest'))==='', 'a loaded container at a port has the choice, nothing picked yet; an empty has none');
+    await s.selectOption(sd('SH-114-1','dest'),'WH'); await idle();
+    ok(await s.inputValue(sd('SH-114-1','wh'))==='WH' && await kept('SH-114-1')==='|', 'Port to warehouse with two warehouses: which one is asked, nothing is kept yet');
+    await s.selectOption(sd('SH-114-1','wh'),'W2'); await idle();
+    ok(await kept('SH-114-1')==='W2|SECOND WAREHOUSE, 2 Sample St, Caloocan', 'the warehouse is kept in SHIPMENTS: '+await kept('SH-114-1'));
+    const box = q => s.$eval(q, e=>{ const b=e.getBoundingClientRect(); return { l:Math.round(b.left), r:Math.round(b.right), t:Math.round(b.top), b:Math.round(b.bottom) }; });
+    const cd = await box('#spList tr[data-id="SH-114-1"] td:nth-child(3)'), td = await box('#spList tr[data-id="SH-114-1"] td:nth-child(4)'), wd = await box(sd('SH-114-1','wh')), pd = await box(sd('SH-114-1','dest')), go = await box('#spList tr[data-id="SH-114-1"] .sp-go b'), wt = await box('#spList tr[data-id="SH-114-1"] .sp-want');
+    ok(wd.l>=cd.l && wd.l<cd.l+16 && wd.r<=td.r && wd.r>td.r-16 && wt.t>=pd.b && wd.t>=wt.b && (phone || wd.t-wt.b<20), 'update 117: the address goes from Container to Trip, under the choice and (update 139) the preferred delivery: '+JSON.stringify([cd,td,wd,pd]));
+    ok(go.t<pd.b && go.b>pd.t && go.r<=pd.l && go.b-go.t<26, 'the port and the choice stand on one line');
+    ok(await s.evaluate(()=>{ const x=dpShipOf('SH-114-1'), d=plDest(x); return d.v==='W2'&&d.tripType==='PORT_WH'; }), 'Planner reads the choice of Booking');
+    await s.evaluate(async()=>{ await loadShip(); await load(false); }); ok(await s.inputValue(sd('SH-114-1','wh'))==='W2' && await s.evaluate(()=>plDest(dpShipOf('SH-114-1')).v)==='W2', 'it is still there after the lists are read again');
+    await s.selectOption(sd('SH-114-2','dest'),'WH'); await idle(); await s.fill(sd('SH-114-2','destTx'),'NEW WAREHOUSE, Pasig'); await s.press(sd('SH-114-2','destTx'),'Tab'); await idle();
+    ok(await kept('SH-114-2')==='OTHER|NEW WAREHOUSE, Pasig', 'a client with no warehouse: the address is typed: '+await kept('SH-114-2'));
+    await s.selectOption(sd('SH-114-2','dest'),'TALA'); await idle(); ok(await kept('SH-114-2')==='TCSI|', 'Port to TCSI is kept, without the address');
+    await s.evaluate(()=>{ PLT.dest['SH-114-2']='W1'; return plDestSave('SH-114-2'); }); ok(await kept('SH-114-2')==='TCSI|' && /not on the list of the client/.test(await s.textContent('#toasts')), 'a warehouse of another client is refused');
+    ok(!errs.some(x=>!/not on the list of the client/.test(x)), 'no other server error'); errs.length=0;
+    ok((await s.textContent('#spAsCard h3')).trim()==='With a driver' && /No shipment is with a driver right now/.test(await s.textContent('#spAssigned')), 'update 115: the second list is called With a driver');
+    const said = await s.evaluate(()=>{ const t=[...document.querySelectorAll('body *')].filter(x=>!/^(SCRIPT|STYLE)$/.test(x.tagName)); return { old:t.filter(x=>[...x.childNodes].some(k=>k.nodeType===3&&/Incoming sheet/i.test(k.nodeValue))||/Incoming sheet/i.test(x.title||'')).length, tag:document.querySelector('#spList tr[data-id="SH-114-1"] td:last-child').textContent, card:document.querySelector('#spIncRead').closest('.row').textContent, kept:SP.data.available[0].source }; });
+    ok(said.old===0 && /Dispatching sheet$/.test(said.tag) && /^Dispatching sheet/.test(said.card) && said.kept==='INCOMING', 'the board says Dispatching sheet, nowhere Incoming sheet: '+JSON.stringify(said));
+    ok(/Dispatching sheet cannot/.test(await s.evaluate(async()=>{ toast('The Incoming sheet cannot be opened.', true); await new Promise(r=>setTimeout(r,50)); return document.querySelector('#toasts').textContent; })), 'a message of the server too');
+    ok(!(await s.$('#spList [data-pa]')) && !/pre-advised/i.test(await s.innerText('#spList')), 'update 118: no button Pre-advised');
+    ok(await s.evaluate(async()=>{ const sh=ownSheet_(SHIP_SHEET, SHIP_HEADERS); boardShipPreadvise(B.token,{ id:'SH-114-1' }); await loadShip(true); return true; }) && await s.$$eval('#spList [data-pa]', l=>l.map(x=>x.textContent+x.getAttribute('data-pa')).join())==='UndoSH-114-1' && await s.$$eval('#spList .sp-pad', l=>l.length)===1, 'a container marked before still shows PRE-ADVISED, with Undo');
+    await s.evaluate(async()=>{ boardShipPreadvise(B.token,{ id:'SH-114-1', clear:true }); await loadShip(true); });
+    await s.fill('#spFind','sc1'); const f1 = await s.$$eval('#spList tr[data-id]', l=>l.length); await s.fill('#spFind','sample client one'); const f2 = await s.$$eval('#spList tr[data-id]', l=>l.length); await s.fill('#spFind','');
+    ok(f1===1 && f2===1, 'the search finds a container by the client code and by the client name');
+    ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'the page does not scroll sideways');
+    await s.evaluate(()=>document.querySelectorAll('.toast').forEach(x=>x.remove())); await s.locator('#spList').scrollIntoViewIfNeeded();
+    if (phone) await s.evaluate(()=>{ $('spList').scrollLeft=document.querySelector('#spList td.sp-mv').offsetLeft-10; });
+    await s.locator('#spList').screenshot({ path: phone ? 'shots/b301-booking-client-phone.png' : 'shots/b300-booking-client-column.png' });
+    ok(errs.length===0, 'no page error: '+errs.join(' | '));
+    await c.close();
+  };
+  console.log('— a computer'); await run({width:1440,height:900}, false);
+  console.log('— a phone'); await run({width:390,height:844}, true);
+  console.log(fails ? ('\n'+fails+' FAILED') : '\nBOOKING CLIENT COLUMN: ALL PASSED');
+  await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e=>{ console.log('CRASH', e.message.split('\n').slice(0,8).join('\n')); process.exit(1); });

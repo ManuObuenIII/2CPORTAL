@@ -4,6 +4,13 @@
 var say = function (k, v) { return fetch("/log?k=" + k + "&v=" + encodeURIComponent(v)); };
 say("open", navigator.userAgent + " | kept=" + localStorage.getItem("kept")); localStorage.setItem("kept", "yes");
 </script>
+<script>
+var P = window.Shell2C;
+if (P) P.onmessage = function (e) { var d = JSON.parse(e.data); if (d.open) say("tapped", d.open); if (d.st) say("push", JSON.stringify(d.st)); };
+say("address", location.search);
+function push(w) { P.postMessage(JSON.stringify({ k: "push", what: w, id: w })); }
+</script>
+<button style="font-size:20px;padding:14px" onclick="push('state')">PUSHSTATE</button><button style="font-size:20px;padding:14px" onclick="push('on')">PUSHON</button>
 <iframe id="f" style="width:95%;height:420px" allow="geolocation *" srcdoc='
 <button id="save" style="font-size:20px;padding:14px" onclick="var a=document.createElement(&apos;a&apos;);a.href=window.URL.createObjectURL(new Blob([&apos;hello 2C&apos;],{type:&apos;text/plain&apos;}));a.download=&apos;payslip test.txt&apos;;document.body.appendChild(a);a.click();setTimeout(function(){window.URL.revokeObjectURL(a.href)},2000)">SAVEFILE</button>
 <button style="font-size:20px;padding:14px" onclick="navigator.geolocation.getCurrentPosition(function(p){parent.say(&apos;gps&apos;,&apos;ok&apos;)},function(e){parent.say(&apos;gps&apos;,&apos;code &apos;+e.code)})">WHEREAMI</button>

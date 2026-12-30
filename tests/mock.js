@@ -2,9 +2,9 @@
 (function(g){
   // update 84: a read answered from the rows kept in a request (rowsOf_) is compared with a fresh read; a difference is a stale read
   // December 21: Google Maps directions (the distance of an address from the port); __mapsKm = the km of the route, 0 = no route
-  g.__mapsKm=0; g.__mapsAsked=[];
+  g.__mapsKm=0; g.__mapsAsked=[]; g.__mapsMin=0; g.__mapsFail=false;      // update 124: __mapsMin = the minutes of the route (a number, or a function of origin and destination); __mapsFail = Google refuses
   g.Maps={ DirectionFinder:{ Mode:{ DRIVING:'driving' }, Avoid:{ TOLLS:'tolls' } }, newDirectionFinder:()=>{ const q={}; const f={ setOrigin:o=>{q.o=o;return f;}, setDestination:d=>{q.d=d;return f;}, setRegion:()=>f, setMode:()=>f, addWaypoint:()=>f, setAlternatives:()=>f, setAvoid:()=>f,
-    getDirections:()=>{ g.__mapsAsked.push(q.o+' → '+q.d); return g.__mapsKm ? { routes:[{ legs:[{ distance:{ value: Math.round(g.__mapsKm*1000) } }] }] } : { routes:[] }; } }; return f; } };
+    getDirections:()=>{ g.__mapsAsked.push(q.o+' → '+q.d); if (g.__mapsFail) throw new Error('Service invoked too many times for one day: route.'); return g.__mapsKm || g.__mapsMin ? { routes:[{ legs:[{ distance:{ value: Math.round((g.__mapsKm||0)*1000) }, duration:{ value: Math.round((typeof g.__mapsMin==='function' ? g.__mapsMin(q.o,q.d) : g.__mapsMin||0)*60) } }] }] } : { routes:[] }; } }; return f; } };
   g.__memoBad=[]; g.__memoHits=0; g.__memoCheck=function(k,a,b){ g.__memoHits++; const f=x=>JSON.stringify(x,(kk,v)=>v instanceof Date?'D'+v.getTime():v); if(f(a)!==f(b)) g.__memoBad.push(k+' '+(new Error().stack||'').split('\n').slice(2,7).join(' | ')); };
   function fmtDisp(v){ if (v instanceof Date) return (v.getMonth()+1)+"/"+v.getDate()+"/"+v.getFullYear()+" "+v.getHours()+":"+String(v.getMinutes()).padStart(2,"0"); return v==null?"":String(v); }
   function Sheet(name, rows){ this.name=name; this.rows=rows||[]; this.maxCols=Math.max(26, ...(this.rows.map(r=>r.length)),1); }
@@ -90,6 +90,7 @@
   g.Session={ getScriptTimeZone(){ return "Asia/Manila"; }, getActiveUser(){ return { getEmail(){ return g.__webCall ? "" : (g.__activeUser===undefined ? g.__owner : g.__activeUser); } }; }, getEffectiveUser(){ return { getEmail(){ return g.__owner; } }; } };
   const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DAY=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   function fmt(d,p){ const p2=n=>String(n).padStart(2,"0"); const h=d.getHours();
+    if (p==="Z") { const o=-d.getTimezoneOffset(), q=Math.abs(o); return (o<0?"-":"+")+p2(Math.floor(q/60))+p2(q%60); }      // update 124: the offset of the time zone, as Google writes it
     return p.replace(/yyyy|yy|MMM|MM|EEE|dd|d|HH|hh|h|mm|ss|a/g, t=>({yyyy:d.getFullYear(),yy:String(d.getFullYear()).slice(2),MMM:MON[d.getMonth()],MM:p2(d.getMonth()+1),EEE:DAY[d.getDay()],dd:p2(d.getDate()),d:d.getDate(),HH:p2(h),hh:p2(h%12||12),h:(h%12||12),mm:p2(d.getMinutes()),ss:p2(d.getSeconds()),a:h<12?"AM":"PM"})[t]); }
 
   function sha256(str){
@@ -115,6 +116,7 @@
     computeDigest:(alg,str)=>sha256(str),
     base64Encode:(x)=>{ if(typeof x==='string') return btoa(unescape(encodeURIComponent(x))); let s=''; for(let i=0;i<x.length;i+=8000) s+=String.fromCharCode.apply(null,x.slice(i,i+8000).map(b=>(b+256)%256)); return btoa(s); },
     computeHmacSha256Signature:(payload,secret)=>{ let h=0; const s=secret+payload; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return String(h); },
+    computeRsaSha256Signature:(v,pem)=>{ if(!/BEGIN PRIVATE KEY/.test(pem)||/damaged/.test(pem)) throw new Error('Invalid argument: key'); return sha256(v+pem); },
     ungzip:(blob)=>{ if(typeof g.__req!=="function") throw new Error("ungzip is not in the browser stand-in"); return g.Utilities.newBlob(g.__req("zlib").gunzipSync(Buffer.from(blob.getBytes())).toString("utf8"),"text/plain"); },
     newBlob:(data,type,name)=>({ data, type, name, getDataAsString(){ return typeof data==="string"?data:String(data);}, getBytes(){ return data; }, getContentType(){ return type; },
       getName(){ return this.name; }, setName(n){ this.name=n; return this; },
@@ -155,8 +157,34 @@
       if(m&&String(o.method).toLowerCase()==="delete"){ g.__ocrDeleted.push(m[1]); return resp(204,""); }
       return resp(404,"{}");
     }
+    if(/^https:\/\/api\.sms-gate\.app\//.test(u)) return smsGate(u,o);
+    if(/^https:\/\/(oauth2|fcm)\.googleapis\.com\//.test(u)) return fcm(u,o);
     if(/script\.google\.com\/macros\/s\//.test(u)) return mekaniko(o);
-    g.__viber.push(o.payload); return resp(200,JSON.stringify({status:0})); } };
+    g.__viber.push(o.payload); return resp(200,JSON.stringify({status:0})); },
+    fetchAll:(l)=>l.map(x=>g.UrlFetchApp.fetch(x.url,x)) };
+  // Google's log-in for a service account and Firebase Cloud Messaging (update 144). __fcmGone: phones whose app was removed; __fcmPass: the pass that is good now
+  g.__fcm=[]; g.__fcmGone={}; g.__fcmPass="pass-1"; g.__fcmAuths=0; g.__fcmRefuse=false; g.__fcmDown=false;
+  function fcm(u,o){
+    if(g.__fcmDown) throw new Error("Address unavailable: "+u);
+    if(/oauth2/.test(u)){ const p=(o.payload||{}), a=String(p.assertion||"").split("."); g.__fcmAuths++;
+      if(g.__fcmRefuse||p.grant_type!=="urn:ietf:params:oauth:grant-type:jwt-bearer"||a.length!==3||a.some(x=>!x||/=/.test(x))) return resp(400,'{"error":"invalid_grant"}');
+      return resp(200,JSON.stringify({access_token:g.__fcmPass,expires_in:3599})); }
+    if(((o.headers||{}).Authorization||"")!=="Bearer "+g.__fcmPass) return resp(401,'{"error":{"status":"UNAUTHENTICATED"}}');
+    const m=JSON.parse(o.payload).message; if(!m||!m.token||Object.values(m.data).some(v=>typeof v!=="string")) return resp(400,'{"error":{"status":"INVALID_ARGUMENT"}}');
+    if(g.__fcmGone[m.token]) return resp(404,'{"error":{"code":404,"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}');
+    g.__fcm.push(Object.assign({url:u},m)); return resp(200,'{"name":"projects/x/messages/1"}'); }
+  // The server of the texting app (update 143), after its published API: Basic log-in, POST /messages (202, 409 for a known id), GET /messages/{id}, GET /devices
+  g.__sms=[]; g.__smsDown=false; g.__smsUser="GW1234"; g.__smsPass="pw-made-up"; g.__smsState="Delivered"; g.__smsSeen=null;
+  function smsGate(u,o){
+    if(g.__smsDown) throw new Error("Address unavailable: "+u);
+    if(((o.headers||{}).Authorization||"")!=="Basic "+g.Utilities.base64Encode(g.__smsUser+":"+g.__smsPass)) return resp(401,'{"message":"Unauthorized"}');
+    const m=String(o.method||"get").toLowerCase(), path=u.replace(/^.*\/3rdparty\/v1/,"");
+    if(m==="get"&&path==="/devices") return resp(200,JSON.stringify([{id:"dev1",name:"Phone",lastSeen:g.__smsSeen||new Date().toISOString()}]));
+    if(m==="get"&&path.indexOf("/messages/")===0){ const x=g.__sms.find(y=>y.id===decodeURIComponent(path.slice(10))); return x?resp(200,JSON.stringify({id:x.id,state:g.__smsState,recipients:[{phoneNumber:x.phoneNumbers[0],state:g.__smsState,error:g.__smsState==="Failed"?"RESULT_ERROR_GENERIC_FAILURE":""}]})):resp(404,"{}"); }
+    if(m==="post"&&path==="/messages"){ const b=JSON.parse(o.payload); if(o.contentType!=="application/json"||!b.textMessage||!b.textMessage.text||!(b.phoneNumbers||[]).length||String(b.id).length>36) return resp(400,"{}");
+      if(g.__sms.some(y=>y.id===b.id)) return resp(409,"{}"); g.__sms.push(b); return resp(202,JSON.stringify({id:b.id,state:"Pending"})); }
+    return resp(404,"{}");
+  }
   // MyMekaniko's web app (doPost), as Code.gs calls it. Tests set __mmKey, __mmUnits (the motorpool's units) and __mmDown.
   g.__mmKey="KEY-2C-TEST-1234567890"; g.__mmUnits=[]; g.__mmCalls=[]; g.__mmDown=false; let joN=0;
   function mekaniko(o){
