@@ -42,8 +42,13 @@ adb("reverse", "tcp:8000", "tcp:8000")      # "localhost" on the phone is this s
 
 def nodes():
     adb("shell", "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", t=20)
-    try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
+    try: got = list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
     except ET.ParseError: return []
+    slow = [n.get("text") for n in got if "isn't responding" in (n.get("text") or "")]
+    if slow and "2C" not in slow[0]:      # a slow test phone's own launcher, over the app
+        for n in got:
+            if n.get("text") == "Wait": print("  waited for:", slow[0]); tap(n); return []
+    return got
 
 
 def find(*words, wait=30):
@@ -162,10 +167,11 @@ def pages():
         start(p)
         for more in (15, 10, 10):      # the log-in page is there when it has a field to type in
             time.sleep(more); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
-            if any("EditText" in n.get("class", "") for n in ns): break
+            field = any("EditText" in n.get("class", "") and n.get("package") == p for n in ns)
+            if field: break
         crash = "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E")
         shot("app-" + a["id"])
-        check(a["name"], not crash and len(text) > 1 and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
+        check(a["name"], not crash and field and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
         adb("uninstall", p)
 
 
