@@ -12,7 +12,7 @@ No code of the other apps, no key and no file id belongs in this folder: the rep
 
 ## Install
 
-A machine of its own: Ubuntu 24.04, 2 vCPU, 8 GB, 30 GB disk, Singapore, HTTP and HTTPS allowed, a **static** IP address.
+A machine of its own: Ubuntu 24.04, 2 vCPU, 4 GB (e2-medium) or more, 30 GB disk, Singapore, HTTP and HTTPS allowed, a **static** IP address.
 
 ```
 git clone https://github.com/ManuObuenIII/2CPORTAL.git && sudo bash 2CPORTAL/server/deploy/install.sh

@@ -2,6 +2,8 @@
 # Writes the services, the timers and the web addresses from /etc/2c.env and starts them (install.sh and `2c address` call it).
 set -euo pipefail
 APP=/opt/2c; DATA=/var/lib/2c; ENVF=/etc/2c.env; NODE=$(command -v node); set -a; . $ENVF; set +a
+# half of the machine's memory for the server, the rest for Postgres and the system (4 GB at most)
+HEAP=$(awk '/MemTotal/ {m=int($2/2048); print (m>4096?4096:m)}' /proc/meminfo)
 unit() { cat > "/etc/systemd/system/$1"; }
 unit 2c.service <<X
 [Unit]
@@ -12,7 +14,7 @@ Wants=network-online.target
 User=c2server
 EnvironmentFile=$ENVF
 WorkingDirectory=$APP
-ExecStart=$NODE --max-old-space-size=4096 src/server.js
+ExecStart=$NODE --max-old-space-size=$HEAP src/server.js
 Restart=always
 RestartSec=2
 TimeoutStopSec=60
