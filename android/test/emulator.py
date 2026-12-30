@@ -115,7 +115,10 @@ def update():
     press("Ituloy")
     sw = find("Allow from this source", wait=20)
     if check("Android's permission screen opens", sw is not None):
-        shot("3-allow"); tap(sw)
+        shot("3-allow")
+        adb("shell", "am", "kill", D); time.sleep(1)      # as Android does when it needs memory; the "yes" must not be lost
+        print("  the app is closed meanwhile:", adb("shell", "pidof", D).strip() == "")
+        tap(sw)
         if version(D) == "1" and find("Do you want to update", "Update", wait=3) is None: adb("shell", "input", "keyevent", "4")
     check("Android asks to install the update", find("update this app", "want to update", wait=30) is not None); shot("4-install")
     n = [x for x in nodes() if (x.get("text") or "").lower() in ("update", "install")]

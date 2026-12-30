@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -35,16 +36,31 @@ final class Updater {
     private long lastCheck = -EVERY;      // time since the phone started
     private boolean busy;                 // checking, asking or downloading
     private volatile boolean cancelled;
-    private File waiting;                 // downloaded; the user is on the "Allow from this source" screen
 
     Updater(Activity a) { act = a; }
 
+    private File file() { return new File(new File(act.getCacheDir(), "update"), BuildConfig.APP_FILE); }
+
+    /** The update is downloaded and the user is on the "Allow from this source" screen. Kept on the phone, not in memory:
+     *  Android may close the app meanwhile, and the user has already said yes. */
+    private void waiting(boolean on) {
+        SharedPreferences.Editor e = act.getSharedPreferences("update", 0).edit();
+        if (on) e.putLong("at", System.currentTimeMillis()).putInt("from", BuildConfig.VERSION_CODE); else e.clear();
+        e.commit();
+    }
+
+    private boolean wasWaiting() {
+        SharedPreferences s = act.getSharedPreferences("update", 0);
+        long at = s.getLong("at", 0), ago = System.currentTimeMillis() - at;
+        if (at == 0) return false;
+        boolean ok = ago >= 0 && ago < 15 * 60_000L && s.getInt("from", 0) == BuildConfig.VERSION_CODE && file().isFile();
+        waiting(false);
+        return ok;
+    }
+
     /** App opened, or came back to the screen. */
     void onResume() {
-        if (waiting != null) {
-            File f = waiting; waiting = null;
-            if (canInstall()) { install(f); return; }
-        }
+        if (wasWaiting() && canInstall()) { install(file()); return; }
         long now = SystemClock.elapsedRealtime();
         if (busy || now - lastCheck < EVERY) return;
         lastCheck = now; busy = true;
@@ -89,11 +105,10 @@ final class Updater {
         new Thread(() -> {
             File ok = null;
             try {
-                File dir = new File(act.getCacheDir(), "update");
+                File f = file(), dir = f.getParentFile();
                 File[] old = dir.listFiles();
-                if (old != null) for (File f : old) f.delete();
+                if (old != null) for (File x : old) x.delete();
                 dir.mkdirs();
-                File f = new File(dir, BuildConfig.APP_FILE);
                 // the file of that very release, also when a newer one comes out in the meantime
                 String sum = fetch(BuildConfig.RELEASES + "download/" + Uri.encode(j.getString("tag")) + "/" + BuildConfig.APP_FILE, f, a.getLong("size"), p);
                 if (!sum.equalsIgnoreCase(a.getString("sha256"))) throw new IOException("not the whole file");
@@ -122,9 +137,9 @@ final class Updater {
                 .setTitle(T.ALLOW_TITLE)
                 .setMessage(String.format(T.ALLOW_TEXT, act.getString(R.string.app_name)))
                 .setPositiveButton(T.GO_ON, (d, w) -> {
-                    waiting = f;
+                    waiting(true);
                     try { act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName()))); }
-                    catch (Exception e) { waiting = null; install(f); }
+                    catch (Exception e) { waiting(false); install(f); }
                 })
                 .setNegativeButton(T.LATER, (d, w) -> later())
                 .setOnCancelListener(d -> later())
