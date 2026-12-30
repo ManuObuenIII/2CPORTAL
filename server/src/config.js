@@ -40,6 +40,7 @@ module.exports = {
   mapsHelperUrl: process.env.MAPS_HELPER_URL || '', mapsHelperKey: process.env.MAPS_HELPER_KEY || '',
   chrome: process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium'].find(f => fs.existsSync(f)) || '',
   sheetsPollSeconds: Number(process.env.SHEETS_POLL_SECONDS || 20),
+  remoteKeepHours: Number(process.env.REMOTE_KEEP_HOURS || 26),      // a sheet that stays in Google is kept ready this long after its last use
   webTimeoutMs: Number(process.env.WEB_TIMEOUT_MS || 120000), jobTimeoutMs: Number(process.env.JOB_TIMEOUT_MS || 330000),
   api: {   // only the tests change these
     token: process.env.OAUTH_TOKEN_URL || 'https://oauth2.googleapis.com/token',

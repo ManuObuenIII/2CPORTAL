@@ -67,6 +67,9 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     ok((await call('one', 'other')).v[2][1] === 3, 'a sheet that stays in Google is read from there'); await call('one', 'otherSet', 9); ok(g.cell(R1, 'Rates', 'B2').v === 2 && g.writes === w0, 'and a rehearsal writes nothing to Google');
     r = await call('one', 'fail'); ok(!r.ok && r.error === 'stop' && (await call('one', 'read')).v.v[1][0] === 'half', 'an error reaches the page; what was written before it stays, as in Apps Script', r);
     const before = JSON.stringify((await call('one', 'read')).v); await down(); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'after a restart everything is still there');
+    for (let i = 0; i < 50 && !/sheets in Google ready/.test(srv.log); i++) await wait(100);
+    { const n0 = g.reads; r = await call('one', 'other'); ok(/sheets in Google ready: 1 tabs of 1 spreadsheets/.test(srv.log) && r.v[2][1] === 3 && g.reads === n0, 'a sheet in Google that was in use is read again at the start, so the first request does not wait for it', [srv.log.split('\n').filter(l => /sheets/.test(l)), g.reads - n0]); }
+    g.cell(R1, 'Rates', 'A1').v = 'changed'; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== 'changed'; i++) await wait(150); ok((await call('one', 'other')).v[0][0] === 'changed', 'and a change made there afterwards is still seen'); g.cell(R1, 'Rates', 'A1').v = 'a'; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== 'a'; i++) await wait(150);
     srv.kill('SIGKILL'); await wait(300); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'and after a crash');
     r = await Promise.all(Array.from({ length: 60 }, (_, i) => call('one', 'add', 'P' + i, i))); ok(new Set(r.map(x => x.v)).size === 60, '60 people saving at the same moment get 60 rows'); await down();
 

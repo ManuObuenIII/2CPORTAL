@@ -4,7 +4,7 @@ const http = require('http');
 const G = require('../src/gas'), grid = require('../src/grid');
 const TZ = 'Asia/Manila', num = s => G.colNum(s);
 function start(port) {
-  const w = { books: {}, files: {}, sent: [], n: 0, writes: 0, refuse: 0 };
+  const w = { books: {}, files: {}, sent: [], n: 0, writes: 0, refuse: 0, reads: 0 };
   // a cell: { v: value, f: formula, nf: {type, pattern}, note }
   w.book = (id, title, tabs, owner) => { w.books[id] = { title, tz: TZ, mod: ++w.n, tabs: tabs.map((t, i) => Object.assign({ id: i + 1, rows: 20, cols: 8, frozen: 1, cells: {} }, t)) }; return w.books[id]; };
   w.cell = (id, tab, a) => { const t = w.books[id].tabs.find(x => x.title === tab), m = /^([A-Z]+)(\d+)$/.exec(a); return t.cells[m[2] + ':' + num(m[1])] || {}; };
@@ -32,6 +32,7 @@ function start(port) {
           const b = w.books[m[1]]; if (!b) return say(404, { error: { message: 'Requested entity was not found.' } });
           if (req.method === 'GET' && !u.searchParams.get('includeGridData')) return say(200, { properties: { title: b.title, timeZone: b.tz, locale: 'en_GB' }, sheets: b.tabs.map(t => ({ properties: { sheetId: t.id, title: t.title, hidden: t.hidden, sheetType: 'GRID', gridProperties: { rowCount: t.rows, columnCount: t.cols, frozenRowCount: t.frozen } } })) });
           if (req.method === 'GET') {
+            w.reads++;
             const { t, r0, r1, c1 } = range(b, u.searchParams.get('ranges')), rows = []; let last = 0; for (const k in t.cells) last = Math.max(last, +k.split(':')[0]);
             for (let r = r0; r <= Math.min(r1, last); r++) { const vals = []; for (let c = 1; c <= c1; c++) vals.push(out(t.cells[r + ':' + c] || {})); while (vals.length && !Object.keys(vals[vals.length - 1]).length) vals.pop(); rows.push(vals.length ? { values: vals } : {}); }
             return say(200, { sheets: [{ data: [{ startRow: r0 - 1 || undefined, rowData: rows, rowMetadata: rows.map((_, i) => (t.hiddenRows || []).includes(r0 + i) ? { hiddenByUser: true } : {}) }] }] });

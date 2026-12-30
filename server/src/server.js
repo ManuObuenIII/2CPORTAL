@@ -108,7 +108,9 @@ async function handle(req, res) {
   const server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { if (!res.headersSent) send(res, e.status || 500, JSON.stringify({ ok: false, error: 'Server error' })); } catch (x) { } }); });
   server.keepAliveTimeout = 65000; server.listen(cfg.port, process.env.LISTEN || '127.0.0.1', () => console.log('listening on', cfg.port));
   if (cfg.live) new Scheduler(rt).start();
-  let polling = false; setInterval(async () => { if (polling) return; polling = true; try { await rt.remotes.poll(f => rt.inLine(f)); } catch (e) { console.error('sheets', e.message); } polling = false; }, cfg.sheetsPollSeconds * 1000).unref();
-  const stop = async () => { console.log('stopping'); server.close(); try { await rt.chainP; await rt.save(); } catch (e) { console.error(e); } process.exit(0); };
+  // the sheets that stay in Google and were in use before the stop are read again now, in the background, so that no request waits for them
+  rt.remotes.warm(pool, f => rt.inLine(f)).then(i => { if (i.tabs) console.log(new Date().toISOString(), 'sheets in Google ready:', i.tabs, 'tabs of', i.books, 'spreadsheets in', i.ms, 'ms'); }, e => console.error('sheets', e.message));
+  let polling = false; setInterval(async () => { if (polling) return; polling = true; try { await rt.remotes.poll(f => rt.inLine(f)); await rt.remotes.remember(pool); } catch (e) { console.error('sheets', e.message); } polling = false; }, cfg.sheetsPollSeconds * 1000).unref();
+  const stop = async () => { console.log('stopping'); server.close(); try { await rt.chainP; await rt.save(); await rt.remotes.remember(pool); } catch (e) { console.error(e); } process.exit(0); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 })().catch(e => { console.error(e); process.exit(1); });
