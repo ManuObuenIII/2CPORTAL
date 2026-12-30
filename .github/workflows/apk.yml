@@ -58,7 +58,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 android/test/emulator.py ${{ matrix.part }} "$RUNNER_TEMP/apk" shots
+          script: which convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick); python3 android/test/emulator.py ${{ matrix.part }} "$RUNNER_TEMP/apk" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screenshots-${{ matrix.part }}", path: shots }

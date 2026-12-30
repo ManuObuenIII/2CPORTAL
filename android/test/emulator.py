@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tries the test builds on a running emulator: emulator.py update|pages <folder of the APKs> <screenshots>.
 update: one.apk is offered two.apk and installs it, then what a page asks of the app. pages: every app on its real page."""
-import hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
+import base64, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
 part = sys.argv[1]
@@ -42,13 +42,13 @@ def nodes():
     except ET.ParseError: return []
 
 
-def find(*words, wait=30, cls=None):
+def find(*words, wait=30):
     end = time.time() + wait
     while time.time() < end:
-        for w in words or ("",):
+        for w in words:
             for n in nodes():
                 s = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
-                if (cls and cls in n.get("class", "") and n.get("checkable") == "true") or (not cls and w.lower() in s.lower()): return n
+                if w.lower() in s.lower(): return n
         time.sleep(1)
 
 
@@ -57,7 +57,12 @@ def tap(n):
     adb("shell", "input", "tap", str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(1.5)
 
 
-def shot(name): (shots / (name + ".png")).write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+def shot(name):
+    """Also as a small picture in the log, for who can read the log but not the artifacts."""
+    f = shots / (name + ".png")
+    f.write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    small = subprocess.run(["convert", str(f), "-resize", "360x", "-quality", "55", "jpg:-"], capture_output=True).stdout
+    print("SHOT", name, base64.b64encode(small).decode(), flush=True)
 
 
 def check(name, ok, more=""):
@@ -91,11 +96,12 @@ def update():
     start(D)
     ua = heard("open", 60)
     check("the page opens and knows the app", bool(ua) and "2CApp/1.1 (driver)" in ua and "; wv" not in ua, ua or "")
+    print("  opened", len([1 for k, v in log if k == "open"]), "times;", [l[-160:] for l in adb("logcat", "-d").splitlines() if "Render process" in l or "FATAL" in l][:4])
     check("an older app offers the update", find("May bagong update", wait=40) is not None); shot("1-update-question")
     press("I-install ang update")
     check("asks for the permission to install", find("Isang pahintulot muna", wait=40) is not None); shot("2-permission")
     press("Ituloy")
-    sw = find(wait=20, cls="Switch")
+    sw = find("Allow from this source", wait=20)
     if check("Android's permission screen opens", sw is not None):
         shot("3-allow"); tap(sw)
         if version(D) == "1" and find("Do you want to update", "Update", wait=3) is None: adb("shell", "input", "keyevent", "4")
