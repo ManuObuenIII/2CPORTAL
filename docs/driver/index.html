@@ -40,9 +40,13 @@
 (function () {
   var T = {"going": "Binubuksan ang 2C Driver…", "updating": "Binubuksan ang bagong version ng 2C Driver…", "slow": "Matagal bumukas. Tingnan ang internet, o buksan nang diretso:", "offline": "Walang internet. Subukan muli kapag may signal.", "direct": "Buksan nang diretso", "install": "I-install ang 2C Driver sa device na ito", "installBtn": "I-install", "ios": "Para i-install: pindutin ang Share (⬆︎) at piliin ang Add to Home Screen.", "inapp": "Mas maayos ang camera at GPS sa Chrome.", "chrome": "Buksan sa Chrome", "close": "Isara"}, ID = "2c-driver", ua = navigator.userAgent || "";
   var $ = function (id) { return document.getElementById(id); };
+  // the server of the app inside: Apps Script ("old") or the 2C server on Google Cloud ("new"). ?server=new or ?server=old on the address picks one, to try it
+  var SRVS = { old: "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", "new": "https://portal.35-240-145-129.sslip.io/exec" }, pick = (location.search.match(/[?&]server=(new|old)(&|$)/) || [])[1] || "", SRV = pick || "old";
+  var BASE = SRVS[SRV], APP = BASE + "?pwa=1", SUF = SRV === "new" ? "-new" : "", NEW_ORIGIN = SRV === "new" ? new URL(BASE).origin : "";
+  if (pick && pick !== "old") { $("direct").href = BASE + ""; }
   // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
   var go = (location.search.match(/[?&]go=([A-Za-z0-9]{24,64})(&|$)/) || [])[1];
-  if (go) { var u0 = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1"; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + location.hash); } catch (x) {} }
+  if (go) { var u0 = APP; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + (pick ? "?server=" + pick : "") + location.hash); } catch (x) {} }
   var mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
@@ -120,9 +124,9 @@
   })();
   // ---- update 84: the driver app kept on this device, so that it opens and works without signal ----
   (function () {
-    var API = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", LEGACY = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1", CN = "2c-app", KEY = "./app-v1", MARK = "<!--2C-RAW ";
+    var API = BASE, LEGACY = APP, CN = "2c-app", KEY = "./app-v1" + SUF, MARK = "<!--2C-RAW ";
     var bad = 0, kept = "", newer = "", gone = false;
-    try { bad = Number(localStorage.getItem("2c_api_bad") || 0); } catch (e) {}
+    try { bad = Number(localStorage.getItem("2c_api_bad" + SUF) || 0); } catch (e) {}
     var legacy = function () { if (gone) return; gone = true; window.__offApp = null; loaded = false; $("app").removeAttribute("srcdoc"); $("app").src = LEGACY + (go ? "&go=" + go : ""); };
     if (!window.fetch || !window.Proxy || Date.now() - bad < 6 * 3600000) { legacy(); return; }      // an old browser, or the server refused a moment ago
     var qs = "?pwa=1&offapp=1" + (go ? "&go=" + go : "");
@@ -148,16 +152,16 @@
     };
     var SHIM = "<script>(" + shim.toString() + ")(" + JSON.stringify(API) + "," + JSON.stringify(qs) + ");<\/script>";
     var getKept = function () {
-      var ls = function () { try { return localStorage.getItem("2c_app_html") || ""; } catch (e) { return ""; } };
+      var ls = function () { try { return localStorage.getItem("2c_app_html" + SUF) || ""; } catch (e) { return ""; } };
       if (!window.caches) return Promise.resolve(ls());
       return caches.open(CN).then(function (c) { return c.match(KEY); }).then(function (r) { return r ? r.text() : ""; }).catch(function () { return ""; }).then(function (t) { return t || ls(); });
     };
     var keep = function (t) {
-      var ls = function () { try { localStorage.setItem("2c_app_html", t); } catch (e) {} };
+      var ls = function () { try { localStorage.setItem("2c_app_html" + SUF, t); } catch (e) {} };
       if (!window.caches) return ls();
-      caches.open(CN).then(function (c) { return c.put(KEY, new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })); }).then(function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} }, ls);
+      caches.open(CN).then(function (c) { return c.put(KEY, new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })); }).then(function () { try { localStorage.removeItem("2c_app_html" + SUF); } catch (e) {} }, ls);
     };
-    var drop = function () { try { localStorage.removeItem("2c_app_html"); } catch (e) {} if (window.caches) caches.delete(CN).catch(function () {}); };
+    var drop = function () { try { localStorage.removeItem("2c_app_html" + SUF); } catch (e) {} if (window.caches) caches.delete(CN).catch(function () {}); };
     var mount = function (t) {
       var h = t.slice(t.indexOf("-->") + 3), m = /<head[^>]*>/i.exec(h);
       h = m ? h.slice(0, m.index + m[0].length) + SHIM + h.slice(m.index + m[0].length) : SHIM + h;
@@ -180,26 +184,26 @@
         if (rawOk && apiOk) { if (t !== have) { keep(t); if (have) newer = t; else mount(t); } return; }
         if (t === null && !p) { if (!have) { $("msg").textContent = T.offline; $("direct").hidden = false; } return; }      // no signal: the kept app, or nothing yet
         // the server answered, but not as an offline app (older version, OFFLINE_APP = false, doPost refused): the app from Apps Script, as before
-        if (!rawOk || p) { try { localStorage.setItem("2c_api_bad", String(Date.now())); } catch (e) {} drop(); legacy(); }
+        if (!rawOk || p) { try { localStorage.setItem("2c_api_bad" + SUF, String(Date.now())); } catch (e) {} drop(); legacy(); }
       });
     });
   })();
   $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
   setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
-  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
+  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script, or the 2C server when it is the one in use, may ask.
   window.addEventListener("message", function (e) {
     var d = e.data, h = "";
     try { h = new URL(e.origin).hostname; } catch (x) {}
-    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (NEW_ORIGIN && e.origin === NEW_ORIGIN) || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
     if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
       var base = new URL("../", location.href).href, to = String(d.url || "");
-      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
+      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to + (pick ? "&server=" + pick : "");
       return;
     }
     if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
-    var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?pwa=1";
+    var u = APP;
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
   });
