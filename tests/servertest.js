@@ -11226,6 +11226,49 @@ console.log('— December 28 (step 125): an answer of Google Maps is held agains
   boardSmsSet(adm,{do:'save',mode:'OFF'}); ok(smsTrip_(JU,D('DP-10',JU))==='', 'Off again');
   man(JU)[cc]=old[0]; man(PE)[cc]=old[1]; ['SMS_SET','SMS_USER','SMS_PASS'].forEach(k=>delete __props[k]); propsStale_();
 }
+// ---------- step 144: notifications on the phone
+{
+  console.log('— update 144: notifications on the phone');
+  const adm=officeLogin('dispatch','test-pass-1').token, bad=(f,re,m)=>{ let e=''; try{ f(); }catch(x){ e=x.message; } ok(re.test(e), m+': '+e); };
+  const JU='JUAN DELA CRUZ', PE='PEDRO SANTOS', tk=n=>makeToken_(n,7), T=c=>c.repeat(60), box=()=>__fcm.splice(0), pd=()=>tab('PUSH DEVICES').rows.slice(1).filter(r=>r[6]);
+  const key=o=>JSON.stringify(Object.assign({type:'service_account',project_id:'c-test-1',client_email:'x@c-test-1.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\nmade-up\n-----END PRIVATE KEY-----\n'},o||{}));
+  const D=(id,drv)=>({ id, driver:drv, tripType:'PORT_TALA', work:'BYAHERO', pickup:PORTS[0], drop:TALA_YARD_NAME, containerNo:'TCLU1234567', size:'40', notes:'' });
+  ok(boardPush(adm).on===false && getInitialAppData(tk(JU)).push===false && pushSave(tk(JU),{token:T('a')}).off===true && !tab('PUSH DEVICES') && /^email sent$|^no email on file$/.test(notifyDriver_(JU,'2C: x','y')), 'as delivered: off, the office reads the same words as before');
+  bad(()=>boardPushSet(adm,{on:true}),/Paste the key file/,'On without a key'); bad(()=>boardPushSet(adm,{key:'hello'}),/not the key file/,'something else pasted'); bad(()=>boardPushSet(adm,{key:key({type:'authorized_user'})}),/not the key file/,'another kind of file');
+  __fcmRefuse=true; bad(()=>boardPushSet(adm,{key:key()}),/Not saved: Google refused the key/,'a key that does not work'); __fcmRefuse=false; bad(()=>boardPushSet(adm,{key:key({private_key:'-----BEGIN PRIVATE KEY----- damaged'})}),/damaged/,'a damaged key'); ok(!__props.PUSH_KEY,'nothing kept');
+  let r=boardPushSet(adm,{key:key()}); ok(r.push.key && !r.push.on && r.push.project==='c-test-1' && !/PRIVATE KEY|made-up|gserviceaccount/.test(JSON.stringify([r,boardPush(adm),tab('BOARD LOG').rows])), 'saved, still off; the key does not come back and is not in the log');
+  ok(pushBoard_(officeCtx_(adm)).all===false && pushSave(tk(JU),{token:T('a')}).off===true && boardPushPhone(adm,{token:T('o'),device:'iPhone'}).ok===true, 'before it is on, only an Admin can try it');
+  ok(boardPushTest(adm).sent===1 && box()[0].token===T('o') && boardPushTest(adm).sent===1 && box().length===0, 'the test goes to the own phone, once in 10 seconds');
+  const other=officeLogin('hr1','test-pass-3').token; ok(pushBoard_(officeCtx_(other))===null && boardPushPhone(other,{token:T('h')}).off===true, 'nobody else yet');
+  boardPushSet(adm,{on:true}); ok(boardPush(adm).on && getInitialAppData(tk(JU)).push===true, 'On, with the saved key');
+  bad(()=>pushSave('x',{token:T('a')}),/session/i,'no log-in'); bad(()=>pushSave(adm,{token:T('a')}),/session/i,'an office log-in on the driver app'); bad(()=>pushSave(tk(JU),{token:'<b>'}),/no address/,'a bad address');
+  pushSave(tk(JU),{token:T('a'),device:'Android app'}); pushSave(tk(JU),{token:T('b'),device:'iPhone'}); pushSave(tk(JU),{token:T('a'),device:'Android app'}); pushSave(tk(PE),{token:T('p')});
+  ok(pd().length===4 && pd().filter(v=>v[1]===JU).map(v=>v[3]).sort().join()==='Android app,iPhone', 'one row per phone, the same phone once');
+  const w=tripTell_(JU,D('DP-1',JU)), g=box(); ok(/, notification sent$/.test(w) && g.length===2 && g.every(m=>m.data.go==='status' && m.data.app==='driver' && /TCLU1234567/.test(m.data.b) && !/Nasa Status tab|http/.test(m.data.b) && m.data.t==='May bagong byahe para sa iyo' && m.android.priority==='HIGH' && m.webpush.headers.Urgency==='high' && !m.notification), 'a new trip reaches both phones of the driver and no other: '+g[0].data.b);
+  notifyDriver_(JU,'2C: Aprubado ang cash advance mo','Halaga: ₱1,500.00\nReleased: ₱ 500','','pay'); ok(box().every(m=>!/\d/.test(m.data.b) && m.data.go==='pay'), 'no amount on a locked screen');
+  const MODE=__props.DRIVER_ALERTS; __props.DRIVER_ALERTS='OFF'; propsStale_(); ok(/^alerts off, notification sent$/.test(notifyDriver_(JU,'2C: x','y')) && box().length===2, 'the emails off: the notification still goes'); if(MODE===undefined) delete __props.DRIVER_ALERTS; else __props.DRIVER_ALERTS=MODE; propsStale_();
+  // chat
+  boardSendChat(adm,JU,'Balik ka muna','DEPT:DISPATCH'); boardSendChat(adm,JU,'Tawag ka','DEPT:DISPATCH'); let c=box(); ok(c.length===4 && c.every(m=>m.data.go==='chat' && m.data.tag==='chat') && /Tawag ka/.test(c[3].data.b), 'every message of the office, not one in 10 minutes as the email');
+  sendChat({token:tk(JU),qid:'pu1',text:'Hello lahat',room:CHAT_GROUP}); c=box(); ok(c.filter(m=>m.data.app==='driver').map(m=>m.token).join()===T('p') && c.some(m=>m.token===T('o')), 'the group: the other drivers and the office, not the sender');
+  const id=chatDir_().byName, room=chatDmKey_(id[JU],id[PE]); sendChat({token:tk(JU),qid:'pu2',text:'Pre nasaan ka',room}); c=box(); ok(c.length===1 && c[0].token===T('p') && /^JUAN/.test(c[0].data.t), 'driver to driver: only the other driver, the office gets nothing');
+  // the office: topics and rights
+  logDriver_(JU,'NAA 1234','STATUS','On The Way'); ok(box().length===0, 'a status update: not chosen at first'); logDriver_(JU,'NAA 1234','SOS','SOS: Accident'); c=box(); ok(c.length===1 && /^🆘 SOS · JUAN/.test(c[0].data.t) && c[0].data.go==='sos', 'an SOS');
+  boardPushPhone(other,{token:T('h'),what:'ASK MONEY TRIPS NOPE'}); ok(pd().find(v=>v[1]==='hr1')[4]==='ASK MONEY TRIPS', 'chosen topics, an unknown one is left out');
+  const may=k=>{ const x=BELL_KINDS[k]; return !x.perm || officeCtx_(other).perms.indexOf(x.perm)>-1; };
+  ['ASKBACK','CASH','STATUS','ROUTE'].forEach(k=>{ box(); logDriver_(JU,'NAA 1234',k,'Test ₱900'); c=box(); ok(c.some(m=>m.token===T('h'))===may(k) && !/900/.test(JSON.stringify(c)), k+' for HR: '+may(k)); });
+  boardPushPhone(other,{token:T('h'),what:''}); logDriver_(JU,'','SOS','x'); ok(!box().some(m=>m.token===T('h')), 'nothing chosen: nothing');
+  // another person on the same phone, log out, app removed, phone long gone, pass that ran out, Google down
+  pushSave(tk(PE),{token:T('a')}); ok(pd().filter(v=>v[6]===T('a')).length===1 && pd().find(v=>v[6]===T('a'))[1]===PE, 'another driver on the same phone takes it over'); pushOff(tk(PE),{token:T('a')}); ok(!pd().some(v=>v[6]===T('a')), 'logged out: off the list');
+  const n=tab('PUSH DEVICES').rows.length; pushSave(tk(JU),{token:T('a')}); ok(tab('PUSH DEVICES').rows.length===n, 'the empty row is used again');
+  __fcmGone[T('b')]=1; notifyDriver_(JU,'2C: x','y'); ok(box().length===1 && !pd().some(v=>v[6]===T('b')) && !boardPush(adm).last, 'an app that was removed leaves the list, and is no fault');
+  __fcmPass='pass-2'; const a0=__fcmAuths; ok(/notification sent/.test(notifyDriver_(JU,'2C: x','y')) && box().length===1 && __fcmAuths===a0+1, 'a pass that ran out is asked again, once');
+  __fcmDown=true; ok(/notification failed/.test(notifyDriver_(JU,'2C: x','y')) && boardPush(adm).last && sheetCheck_().some(x=>x.area==='Phone notifications'&&x.level==='warn'), 'Google does not answer: the rest goes on, and Check says so'); logDriver_(JU,'NAA 1234','SOS','x'); __fcmDown=false; notifyDriver_(JU,'2C: x','y'); box(); ok(!boardPush(adm).last, 'gone after the next good one');
+  tab('PUSH DEVICES').rows.forEach(v=>{ if(v[6]===T('a')) v[5]=new Date(Date.now()-61*86400000); }); pushForget_(); notifyDriver_(JU,'2C: x','y'); ok(box().length===0, 'a phone not used for 60 days gets nothing');
+  bad(()=>boardPushSet(other,{on:false}),/./,'HR cannot turn it off'); bad(()=>boardPush(tk(JU)),/expired/i,'a driver on the card');
+  ok(['pushSave','pushOff','pushTest'].every(f=>DRIVER_API.indexOf(f)>-1), 'the installed driver app may call them');
+  PUSH_ON=false; ok(!pushReady_() && pushBoard_(officeCtx_(adm))===null && notifyDriver_(JU,'2C: x','y').indexOf('notification')<0, 'PUSH_ON = false'); PUSH_ON=true;
+  boardPushSet(adm,{on:false}); ['PUSH_SET','PUSH_KEY'].forEach(k=>delete __props[k]); propsStale_(); tab('PUSH DEVICES').rows.length=1; pushForget_();
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

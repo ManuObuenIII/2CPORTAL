@@ -14,13 +14,17 @@ two = (up / "two.apk").read_bytes() if part != "pages" else b""
 log, bad = [], []
 LATEST = {"code": 2, "name": "1.2", "tag": "apk-1.2", "apps": {"driver": {"file": "2C-Driver.apk", "size": len(two), "sha256": hashlib.sha256(two).hexdigest()}}}
 
+# made-up numbers: this phone has no Google Play services, so what is tried is everything but Google's own part
+PUSH = {"apiKey": "AIza" + "x" * 35, "projectId": "made-up", "senderId": "123456789012", "android": {"driver": "1:123456789012:android:0123456789abcdef"}}
+
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
         body = {"/page/": (here / "page.html").read_bytes(), "/releases/latest/download/latest.json": json.dumps(LATEST).encode(),
-                "/releases/download/apk-1.2/2C-Driver.apk": two, "/log": b"ok"}.get(u.path)
+                "/releases/download/apk-1.2/2C-Driver.apk": two, "/log": b"ok",
+                "/push/config.json": json.dumps(PUSH).encode()}.get(u.path)
         if u.path == "/log": log.append((q.get("k"), q.get("v"))); print("  page says:", q)
         self.send_response(200 if body is not None else 404)
         self.send_header("Content-Type", "text/html; charset=utf-8" if u.path == "/page/" else "application/octet-stream")
@@ -166,7 +170,38 @@ def asks():
     press("Choose File", 10); press("While using the app", 8)
     check("choosing a photo offers the camera and files", find("Pumili ng file", "Camera", wait=15) is not None); shot("7-photo")
     adb("shell", "input", "keyevent", "4")
+    pushes(D)
     adb("uninstall", D)
+
+
+
+def pushes(D):
+    """Notifications: the question, one while the phone is locked, and the tap on it with the app open and closed."""
+    print("== notifications")
+    at = len(log); adb("shell", "am", "force-stop", D); start(D); heard("open", 40, at); time.sleep(2)
+    press("PUSHSTATE"); st = json.loads(heard("push", 30) or "{}")
+    check("nothing is on, and it can be turned on", st.get("can") is True and st.get("on") is False and st.get("kind") == "Android app", str(st))
+    at = len(log); press("PUSHON")
+    check("Android asks for the permission", find("send you notifications", wait=20) is not None); shot("8-push-question"); press("Allow", 10)
+    st = json.loads(heard("push", 90, at) or "{}")
+    check("allowed; without Google Play services the page hears that there is no address", st.get("on") is False and (st.get("why") in ("noplay", "fail")), str(st))
+    check("... and Android keeps the yes", "granted=true" in "".join(l for l in adb("shell", "dumpsys", "package", D).splitlines() if "POST_NOTIFICATIONS" in l))
+    say = lambda title, go: adb("shell", "am broadcast -n %s/ph.twoc.shell.TestPush --es t '%s' --es b 'MICT to TCSI, 40 footer' --es go %s" % (D, title, go))
+    adb("shell", "locksettings", "set-disabled", "false")
+    adb("shell", "input", "keyevent", "KEYCODE_SLEEP"); time.sleep(2)
+    say("May bagong byahe para sa iyo", "status"); time.sleep(2)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); time.sleep(2)
+    check("the notification is on the locked screen", find("May bagong byahe", wait=15) is not None); shot("9-push-locked")
+    at = len(log); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2); adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(2)
+    press("May bagong byahe", 15)
+    check("a tap opens that screen in the page that is open", heard("tapped", 20, at) == "status", str(log[at:]))
+    adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(2); adb("shell", "am", "kill", D); time.sleep(2)
+    print("  the app is closed:", adb("shell", "pidof", D).strip() == "")
+    say("Mensahe mula sa opisina", "chat"); time.sleep(2)
+    at = len(log); adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(2); shot("10-push-closed")
+    press("Mensahe mula sa opisina", 15)
+    got = heard("address", 40, at) or heard("tapped", 5, at)
+    check("a tap opens the closed app on that screen", got in ("?open=chat", "chat"), str(log[at:]))
 
 
 def online():

@@ -193,6 +193,7 @@ class Runtime {
       newBlob: (d, type, name) => new G.Blob(d === undefined ? Buffer.alloc(0) : G.toBuf(d), type || (typeof d === 'string' ? 'text/plain' : null), name),
       computeDigest: (a, v) => G.toSigned(crypto.createHash(algo[a] || 'md5').update(G.toBuf(v)).digest()),
       computeHmacSha256Signature: (v, k) => hmac('sha256', v, k), computeHmacSignature: hmac,
+      computeRsaSha256Signature: (v, pem) => G.toSigned(crypto.createSign('RSA-SHA256').update(G.toBuf(v)).sign(String(pem))),
       sleep: ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(Number(ms) || 0, 5000)); },
       gzip: (b, name) => new G.Blob(zlib.gzipSync(G.toBuf(b)), 'application/x-gzip', name || ((b && b.getName && b.getName()) ? b.getName() + '.gz' : 'archive.gz')), ungzip: b => new G.Blob(zlib.gunzipSync(G.toBuf(b), { maxOutputLength: 300e6 }), null, (b && b.__name || '').replace(/\.gz$/, '') || null),
       unzip: b => unzip(G.toBuf(b)).map(f => new G.Blob(f.data, null, f.name)), parseCsv: (s, d) => G.parseCsv(String(s), d || ','), jsonStringify: JSON.stringify, jsonParse: JSON.parse,

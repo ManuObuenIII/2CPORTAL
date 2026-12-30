@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 143;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 144;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 144, date: "Dec 30, 2026",
+    o: ["Notifications on the phone, also when it is locked or 2C Board is closed: SOS, repairs and questions of drivers, chat, money requests and storage days that are near. Each person turns them on for their own phone, under the bell, and chooses what to get. An Admin first turns them on for everybody: Check, the card Phone notifications."],
+    d: ["Abiso sa phone kahit naka-lock o sarado ang app: bagong byahe, mensahe sa chat, at sagot ng opisina. Pindutin ang 🔔 at i-on ang abiso sa phone na ito."] },
   { v: 143, date: "Dec 30, 2026",
     o: ["Trip texts: the portal can text a driver's phone when a trip is given to them, through 2C's own Android phone and SIM. It is off until an Admin turns it on: Check, the card Texts to drivers. The card also sends a test text and shows when the phone was last online."],
     d: [] },
@@ -1103,6 +1106,8 @@ var DEPOT_HEADERS = ["DEPOT", "NOTES", "ADDED AT", "ADDED BY"];
 // The bell of the office board: every change a driver makes in the app is written to the DRIVER ACTIVITY tab and listed under the bell.
 var BELL_ON = true;                       // false → no bell, and nothing is written
 var BELL_MAX = 80;                        // how many of the latest changes the bell holds
+var PUSH_SHEET = "PUSH DEVICES";      // update 144: the phones and computers that get notifications, one row each
+var PUSH_HEADERS = ["ADDED", "WHO", "APP", "DEVICE", "WHAT", "LAST SEEN", "TOKEN"];
 var ACT_SHEET = "DRIVER ACTIVITY";
 var ACT_HEADERS = ["TIMESTAMP", "DRIVER", "PLATE", "KIND", "WHAT", "REF", "FOR"];
 // kind → group = the filter it falls under · perm = who sees it ("" = everyone on the board) · go = the screen it opens
@@ -1505,7 +1510,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -2417,7 +2422,7 @@ var DRIVER_API = ["apiPing", "pulse", "logProblem", "budgetNotReceived", "cancel
   "getChat", "getChatMedia", "getChatRooms", "getFresh", "getInbox", "getInitialAppData", "getLatestStatus", "getMyCaProof", "getMyCashAdvances", "getMyFile", "getMyMaintenance", "getMyHours", "getMyReviews", "radioPoll", "radioSend",
   "getMyNotifications", "getMyPay", "getMyPayslip", "getMyPayslipPdf", "getMyPendingReports", "getMyProfile", "getMyReturnPdf", "getMyReturns", "getMyTrips", "getStart",
   "forgotPassword", "forgotPasswordReset", "getTruckBans", "portalGo", "portalSignIn", "readContainerPhoto", "recordProofOfReturn", "recordStatus", "recordTripReport", "reportWrongContainer", "requestCashAdvance",
-  "requestWithdrawal", "saveEmptyPhoto", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
+  "pushSave", "pushOff", "pushTest", "requestWithdrawal", "saveEmptyPhoto", "saveMyProfile", "sendChat", "sendSos", "submitMaintenanceRequest", "submitPretrip", "updateLiveLocation"];
 var APP_RAW_MARK = "<!--2C-RAW ";
 // The 2C Driver page asks this first: is the server new enough to be called by doPost
 // The number of a version as people read it: 102 is 1.0.2 (the same as verNo on the pages)
@@ -3772,7 +3777,7 @@ function initData_() {
     caGcash: CA_GCASH_REQUIRED,      // a cash advance request needs the GCash number to send it to
     consignees: m.suggest.consignees, shippingLines: m.suggest.shippingLines,
     pretrip: { on: PRETRIP_ON, items: PRETRIP_ITEMS.map(function(x) { return { id: x.id, label: x.label }; }) },
-    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, emptyPhotos: { on: EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length > 0, need: EMPTY_PHOTOS_REQUIRED, spots: EMPTY_PHOTOS.map(function(x) { return { id: x.id, label: x.label }; }) }, returnAsk: returnAskOn_(), yardEnds: !!(YARD_ENDS_TRIP && CY_ON), yardStarts: !!(YARD_STARTS_TRIP && CY_ON), notifications: NOTIF_ON, driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
+    tripTypes: types, statuses: S, podRequired: POD_REQUIRED, containerPhotoRequired: CONTAINER_PHOTO_REQUIRED, emptyPhotos: { on: EMPTY_PHOTOS_ON && EMPTY_PHOTOS.length > 0, need: EMPTY_PHOTOS_REQUIRED, spots: EMPTY_PHOTOS.map(function(x) { return { id: x.id, label: x.label }; }) }, returnAsk: returnAskOn_(), yardEnds: !!(YARD_ENDS_TRIP && CY_ON), yardStarts: !!(YARD_STARTS_TRIP && CY_ON), notifications: NOTIF_ON, push: pushReady_(), driverStarts: DRIVER_STARTS_TRIPS, queue: queueOn_(),
     sosTypes: SOS_TYPES, maintCategories: MAINT_CATEGORIES, maintUrgency: MAINT_URGENCY,
     office: { name: propGet_("OFFICE_NAME") || "2C Dispatch",
               phone: propGet_("OFFICE_PHONE") || "" },
@@ -5828,6 +5833,7 @@ function logDriver_(driver, plate, kind, what, ref, dept) {
   try {
     ownSheet_(ACT_SHEET, ACT_HEADERS, "#7c3aed").appendRow([new Date(), clean_(driver), up_(plate), kind, clean_(what).slice(0, 300), clean_(ref).slice(0, 80), clean_(dept)]);
   } catch (e) {}
+  pushOffice_(driver, plate, kind, what, dept);      // update 144: also on the phones of the office
 }
 // The latest changes this account may see, newest first
 function bell_(ctx) {
@@ -12078,6 +12084,7 @@ function sendChat(p) {
   return withLock_(function() {
     var res = { ok: true, room: r.room, id: chatAdd_({ thread: r.thread, from: "DRIVER", sender: name, text: text, plate: up_(p.plate),
       at: clientTime_(p.at) || new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
+    if (r.kind !== "dept") pushChat_(r.kind === "dm" ? [r.other] : null, name, text);      // update 144: the drivers in the conversation
     if (r.kind !== "dm") logDriver_(name, p.plate, "CHAT", "Message " + (r.kind === "dept" ? "to " + CHAT_DEPTS[r.room.slice(5)].label : "in the drivers' group") + ": " + text.slice(0, 90), "", r.kind === "dept" ? r.room.slice(5) : "");
     markSent_(p.qid, res);
     return res;
@@ -12771,7 +12778,7 @@ var EDIT_CALLS = {
   boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
   boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
   boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
-  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
+  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardPushSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
 };
 // Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
 var EDIT_GRANTS = ["boardSetStatusTime", "boardTruckDriverSave", "boardChassisSave", "boardChassisRemove", "boardTruckWorkSet", "boardDepotSave", "boardDepotRemove"];
@@ -13300,7 +13307,7 @@ function boardDataRo_(token) {
   }
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
-    idleHours: idleH, mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
+    idleHours: idleH, push: pushBoard_(ctx), mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
     sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
@@ -14359,7 +14366,7 @@ function boardDecideCA(token, id, approve, amount, note, pay) {
       res.chat = true;
     } catch (e) { res.chat = false; res.chatError = String(e && e.message || e); }
   }
-  res.alert = notifyDriver_(res.driver, approve ? "2C: Aprubado ang cash advance mo" : "2C: Hindi naaprubahan ang cash advance", text);
+  res.alert = notifyDriver_(res.driver, approve ? "2C: Aprubado ang cash advance mo" : "2C: Hindi naaprubahan ang cash advance", text, "", "pay");
   logBoard_(who, approve ? "CASH ADVANCE APPROVED" : "CASH ADVANCE DENIED", clean_(id) + " · " + res.driver + " · asked " + res.asked + (approve ? " · released " + res.released : "") +
     (method ? " · " + method.toLowerCase() : "") + (ref ? " · ref " + ref : "") + (word ? " · photo: " + word : ""));
   return res;
@@ -14450,14 +14457,18 @@ function boardSendChat(token, driver, text, room, media) {
   try { md = chatMedia_(has ? media : null, who); }
   catch (e) { throw new Error(/litrato lang/i.test(e.message) ? "Only a photo (JPG or PNG) can be sent." : /audio/i.test(e.message) ? "That file is not a sound file." : /mahaba/i.test(e.message) ? "The voice message is too long." : /naka-off/i.test(e.message) ? "Photos or voice messages are switched off." : e.message); }
   if (!msg) msg = chatMediaText_(md, false);
-  if (r.kind === "group") return withLock_(function() {
-    return { ok: true, room: r.room, id: chatAdd_({ thread: CHAT_GROUP_THREAD, from: "OFFICE", sender: who, text: msg, at: new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
-  }, true);
+  if (r.kind === "group") {
+    var gr = withLock_(function() {
+      return { ok: true, room: r.room, id: chatAdd_({ thread: CHAT_GROUP_THREAD, from: "OFFICE", sender: who, text: msg, at: new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
+    }, true);
+    pushChat_(null, who, msg);      // update 144
+    return gr;
+  }
   var res = withLock_(function() {
     return { ok: true, room: r.room, id: chatAdd_({ thread: name, from: "OFFICE", sender: who, text: msg, at: new Date(), room: r.room, photo: md.photo, voice: md.voice, secs: md.secs }) };
   }, true);
   // at most one email per driver every 10 minutes, so a long chat does not flood the inbox
-  res.alert = notifyDriver_(name, "2C: May mensahe mula sa opisina", who + " (" + CHAT_DEPTS[r.dept].label + "): " + msg, "chat_" + name);
+  res.alert = notifyDriver_(name, "2C: May mensahe mula sa opisina", who + " (" + CHAT_DEPTS[r.dept].label + "): " + msg, "chat_" + name, "chat");
   return res;
 }
 // weeksAgo: 0 = this week so far, 1 = last week
@@ -14589,7 +14600,12 @@ function podOut_(v) {
 function appUrl_() { try { return ScriptApp.getService().getUrl() || ""; } catch (e) { return ""; } }
 function driverAlertMode_() { var m = up_(prop_("DRIVER_ALERTS")) || "EMAIL"; return /^(OFF|NO|NONE|FALSE|0)$/.test(m) ? "OFF" : m; }
 // → a short word for the office ("email sent", "no email on file", "off" …). Never throws.
-function notifyDriver_(name, subject, text, throttleKey) {
+// go = the screen of the driver app that a tap on the phone's notification opens (update 144)
+function notifyDriver_(name, subject, text, throttleKey, go) {
+  var mail = mailDriver_(name, subject, text, throttleKey), push = pushDriver_(name, subject, text, go);
+  return push ? mail + ", " + push : mail;
+}
+function mailDriver_(name, subject, text, throttleKey) {
   try {
     if (driverAlertMode_() === "OFF") return "alerts off";
     var who = clean_(name), person = null;
@@ -14681,7 +14697,7 @@ function smsTrip_(name, d, pick) {
 }
 // Tells the driver of a trip by email and by text. → the short words of both
 function tripTell_(driver, d, pick, follows) {
-  var mail = notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(d, pick, follows)), sms = smsTrip_(driver, d, pick);
+  var mail = notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(d, pick, follows), "", "status"), sms = smsTrip_(driver, d, pick);
   return sms ? mail + ", " + sms : mail;
 }
 // The card "Texts to drivers" on Check. Only an Admin; the password never goes to the page, only whether there is one.
@@ -14752,6 +14768,237 @@ function smsLook_(m) {
   }
   return said.join(" ");
 }
+/* ------------------------------------------------------------------ */
+/* Notifications on the phone (update 144)                             */
+/* MANU, December 30: "i also want notifications on the mobile apps    */
+/* while the phone is locked or in the background".                    */
+/* Google's Firebase Cloud Messaging carries them to the Android apps, */
+/* to the iPhone (2C on the home screen, iOS 16.4 or newer) and to     */
+/* Chrome on a computer. The page on app.2ctechsystems.com or the      */
+/* Android app asks the person, gets the address of the phone from     */
+/* Google (a "token") and the app inside gives it to pushSave or       */
+/* boardPushPhone. The tab PUSH DEVICES keeps one row per phone.        */
+/* The key of the Firebase project (Script Property PUSH_KEY) is typed */
+/* on the board (Check, "Phone notifications"), Admin only, and never  */
+/* goes back to a page. Off until an Admin turns it on.                */
+/* A notification shows on a locked screen, so no amount is in it.     */
+/* ------------------------------------------------------------------ */
+var PUSH_ON = true;                       // false → no notifications on phones and no card on Check
+var PUSH_TTL_SECONDS = 12 * 3600;         // a phone that is off for longer than this does not get the old ones
+var PUSH_KEEP_DAYS = 60;                  // a phone on which the app was not opened for this long gets no more
+var PUSH_DEVS_KEY = "2c_push_devs_v1", PUSH_AUTH_KEY = "2c_push_auth_v1", PUSH_ERR_KEY = "2c_push_err_v1";
+// What an office account can choose on its phone, and which kinds of the bell (BELL_KINDS) are in it. on = chosen at first.
+var PUSH_TOPICS = [
+  { id: "ASK", name: "SOS, repairs and questions", on: true, kinds: ["SOS", "REPAIR", "ASKBACK", "CONTAINER", "ROUTE"] },
+  { id: "CHAT", name: "Chat messages", on: true, kinds: ["CHAT"] },
+  { id: "MONEY", name: "Cash advance, withdrawals, budgets", on: true, kinds: ["CASH", "WALLET", "BUDGET"] },
+  { id: "DUE", name: "Storage days and papers that are near", on: true, kinds: ["DUE", "UPKEEP"] },
+  { id: "TRIPS", name: "Every trip update and report", on: false, kinds: ["STATUS", "DELIVERY", "LEAVE", "REPORT", "RETURN"] },
+  { id: "PROFILE", name: "Profile and password changes", on: false, kinds: ["PROFILE", "ACCOUNT"] }
+];
+var PUSH_WORDS = { SOS: "SOS", REPAIR: "Repair request", ASKBACK: "Asks where to bring the empty", CONTAINER: "Wrong container", ROUTE: "Truck route", CHAT: "Chat", CASH: "Cash advance", WALLET: "Withdrawal", BUDGET: "Trip budget",
+  DUE: "Storage day near", UPKEEP: "Fleet upkeep", STATUS: "Trip update", DELIVERY: "Delivery", LEAVE: "Left a place", REPORT: "Trip report", RETURN: "Proof of return", PROFILE: "Profile", ACCOUNT: "Account" };
+function pushKey_() {
+  try { var k = JSON.parse(propGet_("PUSH_KEY") || "null"); return k && k.project && k.email && k.pem ? k : null; } catch (e) { return null; }
+}
+function pushSet_() { try { return JSON.parse(propGet_("PUSH_SET") || "{}") || {}; } catch (e) { return {}; } }
+function pushReady_() { return !!(PUSH_ON && propGet_("PUSH_KEY") && pushSet_().on === true); }
+// The phones, kept in the cache so that a status tap of a driver does not read the tab: [{ who, app, what, seen, token }]
+function pushDevs_() {
+  var cache = CacheService.getScriptCache(), hit = null, out = [];
+  try { hit = cache.get(PUSH_DEVS_KEY); if (hit) return JSON.parse(hit); } catch (e) {}
+  var sh = tab_(PUSH_SHEET), last = sh ? sh.getLastRow() : 0;
+  if (last > 1) sh.getRange(2, 1, last - 1, PUSH_HEADERS.length).getValues().forEach(function(v) {
+    if (clean_(v[6])) out.push({ who: clean_(v[1]), app: clean_(v[2]), what: clean_(v[4]), seen: ms_(v[5]), token: clean_(v[6]) });
+  });
+  try { cache.put(PUSH_DEVS_KEY, JSON.stringify(out), 21600); } catch (e2) {}      // too many for the cache: read each time
+  return out;
+}
+function pushForget_() { try { CacheService.getScriptCache().remove(PUSH_DEVS_KEY); } catch (e) {} }
+// Keeps one phone. The same phone and app never has two rows: who logs in last on it gets the notifications.
+function pushKeep_(who, app, p) {
+  p = p || {};
+  var token = clean_(p.token), device = ["Android app", "iPhone", "Browser"].indexOf(p.device) > -1 ? p.device : "Browser", what = p.what;
+  if (!/^[A-Za-z0-9_:\-]{40,1000}$/.test(token)) throw new Error("The phone gave no address for notifications.");
+  if (what !== undefined && what !== null) { what = PUSH_TOPICS.filter(function(t) { return String(p.what).split(/[\s,]+/).indexOf(t.id) > -1; }).map(function(t) { return t.id; }).join(" ") || "NONE"; }
+  return withLock_(function() {
+    var sh = ownSheet_(PUSH_SHEET, PUSH_HEADERS, "#0f766e"), last = sh.getLastRow(), vals = last > 1 ? sh.getRange(2, 1, last - 1, PUSH_HEADERS.length).getValues() : [], at = -1, free = -1;
+    vals.forEach(function(v, i) { if (clean_(v[2]) === app && clean_(v[6]) === token) at = i; else if (!clean_(v[6]) && free < 0) free = i; });
+    var same = at > -1 && clean_(vals[at][1]) === who, now = new Date(), topics = what || (same ? clean_(vals[at][4]) : "") || (app === "board" ? PUSH_TOPICS.filter(function(t) { return t.on; }).map(function(t) { return t.id; }).join(" ") : "ALL");
+    var row = [same && vals[at][0] instanceof Date ? vals[at][0] : now, who, app, device, topics, now, token], put = at > -1 ? at : free;
+    sh.getRange(put > -1 ? put + 2 : last + 1, 1, 1, row.length).setValues([row]);
+    pushForget_();
+    return { ok: true, what: topics };
+  }, true);
+}
+// Takes phones off the list: the ones whose address is in tokens (and, when given, of this app only). The rows stay, empty, and are used again.
+function pushDrop_(tokens, app) {
+  var sh = tab_(PUSH_SHEET), last = sh ? sh.getLastRow() : 0, n = 0;
+  if (last < 2 || !tokens.length) return 0;
+  sh.getRange(2, 1, last - 1, PUSH_HEADERS.length).getValues().forEach(function(v, i) {
+    if (!clean_(v[6]) || tokens.indexOf(clean_(v[6])) < 0 || (app && clean_(v[2]) !== app)) return;
+    sh.getRange(i + 2, 2, 1, 6).setValues([["", "", "", "", "", ""]]); n++;
+  });
+  if (n) pushForget_();
+  return n;
+}
+// The pass for Google, good for an hour: asked with a note signed with the key
+function pushAuth_(k, fresh) {
+  var cache = CacheService.getScriptCache(), hit = fresh ? null : cache.get(PUSH_AUTH_KEY);
+  if (hit) return hit;
+  var b64 = function(v) { return Utilities.base64EncodeWebSafe(v).replace(/=+$/, ""); }, now = Math.floor(Date.now() / 1000), url = "https://oauth2.googleapis.com/token", sig, r, d = null;
+  var note = b64(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64(JSON.stringify({ iss: k.email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: url, iat: now, exp: now + 3600 }));
+  try { sig = b64(Utilities.computeRsaSha256Signature(note, k.pem)); } catch (e) { throw new Error("the key file is damaged"); }
+  try { r = UrlFetchApp.fetch(url, { method: "post", muteHttpExceptions: true, payload: { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: note + "." + sig } }); } catch (e2) { throw new Error("Google did not answer"); }
+  try { d = JSON.parse(r.getContentText()); } catch (e3) {}
+  if (r.getResponseCode() !== 200 || !d || !d.access_token) throw new Error("Google refused the key");
+  try { cache.put(PUSH_AUTH_KEY, d.access_token, 3000); } catch (e4) {}
+  return d.access_token;
+}
+function pushCut_(v, n) { v = String(v || "").trim(); return v.length > n ? v.slice(0, n - 1).trim() + "…" : v; }
+// The words as they may stand on a locked screen: one line, no amounts
+function pushText_(v) { return pushCut_(short_(v).replace(/₱\s?-?[\d,]+(?:\.\d+)?/g, "₱•••").replace(/\s*\n+\s*/g, " · "), 220); }
+// Sends one notification to these phones, all at the same time. → how many Google took. Never throws; what went wrong is kept for Check.
+function pushSend_(devs, m) {
+  var err = "", ok = 0;
+  try {
+    var k = pushKey_(), seen = {}, gone = [], old = Date.now() - PUSH_KEEP_DAYS * 86400000;
+    devs = devs.filter(function(d) { var id = d.app + "|" + d.token; if (seen[id] || (d.seen && d.seen < old)) return false; seen[id] = true; return true; }).slice(0, 300);
+    if (!k || !devs.length) return 0;
+    var data = { t: pushCut_(m.title, 90), b: m.body, go: /^[a-z]{2,12}$/.test(m.go || "") ? m.go : "", tag: clean_(m.tag).slice(0, 60) };
+    var ask = function(list, pass) {
+      return UrlFetchApp.fetchAll(list.map(function(d) {
+        return { url: "https://fcm.googleapis.com/v1/projects/" + k.project + "/messages:send", method: "post", contentType: "application/json", muteHttpExceptions: true, headers: { Authorization: "Bearer " + pass },
+          payload: JSON.stringify({ message: { token: d.token, data: { t: data.t, b: data.b, go: data.go, tag: data.tag, app: d.app }, android: { priority: "HIGH", ttl: PUSH_TTL_SECONDS + "s" }, webpush: { headers: { Urgency: "high", TTL: String(PUSH_TTL_SECONDS) } } } }) };
+      }));
+    };
+    var res = ask(devs, pushAuth_(k));
+    if (res.some(function(r) { return r.getResponseCode() === 401; })) {      // the pass ran out early: a new one, once, for those it refused
+      var again = devs.map(function(d, i) { return i; }).filter(function(i) { return res[i].getResponseCode() === 401; }), r2 = ask(again.map(function(i) { return devs[i]; }), pushAuth_(k, true));
+      again.forEach(function(i, j) { res[i] = r2[j]; });
+    }
+    res.forEach(function(r, i) {
+      var c = r.getResponseCode(), t = c === 200 ? "" : String(r.getContentText() || "");
+      if (c === 200) ok++;
+      else if (/UNREGISTERED/.test(t) || (c === 400 && /registration token/i.test(t))) gone.push(devs[i].token);      // the app was removed, or notifications were turned off in the phone
+      else err = "Google answered " + c + (c === 403 ? " (the key may not send for this project)" : "");
+    });
+    if (gone.length) pushDrop_(gone);
+  } catch (e) { err = e.message; }
+  try { var ca = CacheService.getScriptCache(); if (err) ca.put(PUSH_ERR_KEY, err, 21600); else if (ok) ca.remove(PUSH_ERR_KEY); } catch (e2) {}
+  return ok;
+}
+// To the phones of one driver. → "notification sent", or "" when it is off or the driver has no phone that gets them. Never throws.
+function pushDriver_(name, subject, text, go) {
+  try {
+    if (!pushReady_()) return "";
+    var who = clean_(name), devs = who ? pushDevs_().filter(function(d) { return d.app === "driver" && (d.who === who || sameName_(d.who, who)); }) : [];
+    if (!devs.length) return "";
+    var body = String(text || "").replace(/^May bagong byahe mula sa dispatcher\.\s*/, "").replace(/\s*Nasa Status tab na ng app ang byahe\.[\s\S]*$/, "");
+    return pushSend_(devs, { title: short_(subject).replace(/^2C:\s*/, ""), body: pushText_(body), go: go || "bell", tag: go === "chat" ? "chat" : "" }) ? "notification sent" : "notification failed";
+  } catch (e) { return "notification failed"; }
+}
+// A chat message to other drivers: ids = the drivers of a private conversation (chatDir_), null = everybody in the drivers' group but the sender
+function pushChat_(ids, from, text) {
+  try {
+    if (!pushReady_()) return;
+    var list = chatDir_().list, names = {};
+    list.forEach(function(p) { if (p.name !== from && (!ids || ids.indexOf(p.id) > -1)) names[p.name] = true; });
+    pushSend_(pushDevs_().filter(function(d) { return d.app === "driver" && names[d.who]; }), { title: from + (ids ? "" : " · " + CHAT_GROUP_NAME), body: pushText_(text), go: "chat", tag: ids ? "dm-" + normKey_(from) : "group" });
+  } catch (e) {}
+}
+// A line of the bell, to the phones of the office accounts that may see it and chose its topic
+function pushOffice_(driver, plate, kind, what, dept) {
+  try {
+    if (!pushReady_()) return;
+    var topic = PUSH_TOPICS.filter(function(t) { return t.kinds.indexOf(kind) > -1; })[0], bell = BELL_KINDS[kind], may = {};
+    if (!topic || !bell) return;
+    var devs = pushDevs_().filter(function(d) { return d.app === "board" && (" " + d.what + " ").indexOf(" " + topic.id + " ") > -1; }).filter(function(d) {
+      if (may[d.who] === undefined) {
+        var c = pushCtx_(d.who);
+        may[d.who] = !!c && (!bell.perm || c.perms.indexOf(bell.perm) > -1) && (!clean_(dept) || chatDeptsOf_(c).indexOf(clean_(dept)) > -1);
+      }
+      return may[d.who];
+    });
+    if (!devs.length) return;
+    pushSend_(devs, { title: (kind === "SOS" ? "🆘 " : "") + PUSH_WORDS[kind] + (clean_(driver) ? " · " + clean_(driver) : "") + (clean_(plate) ? " · " + up_(plate) : ""), body: pushText_(what), go: bell.go, tag: kind === "STATUS" || kind === "CHAT" ? kind + "-" + normKey_(driver) + "-" + clean_(dept) : "" });
+  } catch (e) {}
+}
+// What an office account may see now (as officeCtx_, without its log-in): an account that was removed gets nothing more
+function pushCtx_(user) {
+  var u = officeRoles_()[String(user || "").toLowerCase()];
+  if (!u) return null;
+  var base = permsFor_(u.accounts, u.user), row = uscrRow_(u.user, u.accounts, base);
+  return { user: u.user, accounts: u.accounts, perms: row ? row.perms : base };
+}
+// ---- the driver app ----
+function pushSave(token, p) {
+  var name = needUser_(token);
+  if (!pushReady_()) return { ok: false, off: true };
+  return pushKeep_(name, "driver", { token: (p || {}).token, device: (p || {}).device });
+}
+function pushOff(token, p) { needUser_(token); pushDrop_([clean_((p || {}).token)], "driver"); return { ok: true }; }
+function pushTest(token) { return pushTry_("driver", needUser_(token), "Gumagana ang abiso", "Makikita mo ang ganito kahit naka-lock ang phone."); }
+// One test to the person's own phones, at most every 10 seconds
+function pushTry_(app, who, title, body) {
+  var cache = CacheService.getScriptCache(), k = "push_try_" + app + "_" + normKey_(who).slice(0, 80);
+  if (cache.get(k)) return { ok: true, sent: 1 };
+  cache.put(k, "1", 10);
+  return { ok: true, sent: pushSend_(pushDevs_().filter(function(d) { return d.app === app && d.who === who; }), { title: title, body: body, go: "bell", tag: "test" }) };
+}
+// ---- the office board ----
+function pushOfficeUser_(token) {
+  var ctx = needOfficeCtx_(token);
+  if (!ctx.user) throw new Error("Log in with your own account to get notifications. The shared password cannot.");
+  return ctx;
+}
+// What the bell of the board shows about it. An Admin can already try it on their own phone before it is turned on for everybody.
+function pushBoard_(ctx) {
+  if (!PUSH_ON || !ctx.user || !(pushReady_() || (propGet_("PUSH_KEY") && ctx.perms.indexOf("users") > -1))) return null;
+  return { on: true, who: ctx.user, all: pushReady_(), topics: PUSH_TOPICS.filter(function(t) { return t.kinds.some(function(k) { var b = BELL_KINDS[k]; return !b.perm || ctx.perms.indexOf(b.perm) > -1; }); }).map(function(t) { return { id: t.id, name: t.name, on: t.on }; }) };
+}
+function boardPushPhone(token, p) {
+  var ctx = pushOfficeUser_(token);
+  if (!pushBoard_(ctx)) return { ok: false, off: true };
+  return pushKeep_(ctx.user, "board", p);
+}
+function boardPushOff(token, p) { pushOfficeUser_(token); pushDrop_([clean_((p || {}).token)], "board"); return { ok: true }; }
+function boardPushTest(token) { return pushTry_("board", pushOfficeUser_(token).user, "Notifications work", "This is how a notification looks, also when the phone is locked."); }
+// The card "Phone notifications" on Check. Only an Admin; the key never goes to the page.
+function pushNeed_(token) {
+  screenNeed_(token, "check");
+  var ctx = needOfficeCtx_(token, "check");
+  if (ctx.perms.indexOf("users") < 0) throw new Error("Only an Admin sets up the notifications.");
+  if (!PUSH_ON) throw new Error("The notifications are turned off (PUSH_ON in Code.gs).");
+  return ctx;
+}
+function pushView_() {
+  var k = pushKey_(), s = pushSet_(), d = {}, o = {}, last = "";
+  pushDevs_().forEach(function(x) { (x.app === "driver" ? d : o)[x.who] = 1; });
+  try { last = CacheService.getScriptCache().get(PUSH_ERR_KEY) || ""; } catch (e) {}
+  return { on: pushReady_(), key: !!k, project: k ? k.project : "", by: clean_(s.by), at: s.at ? fmt_(new Date(s.at), "MMM d, h:mm a") : "", drivers: Object.keys(d).length, office: Object.keys(o).length, last: last };
+}
+function boardPush(token) { pushNeed_(token); return pushView_(); }
+/* p: { key: the text of the key file of Firebase (empty = keep the saved one), on: true or false } */
+function boardPushSet(token, p) {
+  editNeed_(token, "boardPushSet");
+  p = p || {};
+  var ctx = pushNeed_(token), text = String(p.key || "").trim(), on = p.on === true, k = null;
+  if (text) {
+    var j = null;
+    try { j = JSON.parse(text); } catch (e) {}
+    if (!j || j.type !== "service_account" || !/^[a-z0-9\-:.]{4,64}$/.test(j.project_id || "") || !/@[a-z0-9.\-]+\.gserviceaccount\.com$/.test(j.client_email || "") || !/-----BEGIN PRIVATE KEY-----/.test(j.private_key || ""))
+      throw new Error("This is not the key file of Firebase. Open the .json file you downloaded, copy all of it and paste it here.");
+    k = { project: j.project_id, email: j.client_email, pem: j.private_key };
+    try { pushAuth_(k, true); } catch (e2) { throw new Error("Not saved: " + e2.message + "."); }      // a key that does not work is not saved
+    propSet_("PUSH_KEY", JSON.stringify(k));
+    try { CacheService.getScriptCache().remove(PUSH_ERR_KEY); } catch (e3) {}
+  }
+  if (on && !pushKey_()) throw new Error("Paste the key file of Firebase first.");
+  propSet_("PUSH_SET", JSON.stringify({ on: on, by: ctx.name, at: Date.now() }));
+  logBoard_(ctx.name, "PHONE NOTIFICATIONS " + (on ? "ON" : "OFF"), k ? "new key of the project " + k.project : ""); liveBump_("o");
+  return { ok: true, push: pushView_(), message: on ? "On: each person can now turn them on for their own phone, under the bell." : k ? "The key works and is saved. The notifications are off: only an Admin can try them." : "Saved. The notifications are off." };
+}
 // The details of a trip the office sent, as the driver reads them in the email and in the chat.
 // pick = the pick-up loaded sent with it (a double transaction: one trip, two parts); follows = it is the pick-up of a return the driver already has
 function dispatchDetails_(d, pick, follows) {
@@ -14786,7 +15033,7 @@ function dispatchChat_(driver, details, who) {
 // Trips typed straight into the DISPATCH tab get their alert here (every 30 minutes, from portalTick)
 function alertTypedDispatches_() {
   if (queueOn_()) return queueSweep_();      // one trip at a time: a trip is told when it shows to the driver
-  if (driverAlertMode_() === "OFF" && smsCfg_().mode === "OFF") return "Driver alerts are off.";
+  if (driverAlertMode_() === "OFF" && smsCfg_().mode === "OFF" && !pushReady_()) return "Driver alerts are off.";
   var m = null, n = 0, cutoff = Date.now() - 5 * 86400000;
   dispatchList_().forEach(function(d) {
     if (d.status !== "ASSIGNED" || (d.alert && !/^planned$/i.test(d.alert)) || !TRIP_TYPES[d.tripType] || (d.createdMs && d.createdMs < cutoff)) return;
@@ -15430,6 +15677,12 @@ function sheetCheck_() {
       if (smsM === "OFF") add("ok", "Texts to drivers", "The texts to drivers are off." + (noCell.length ? " " + noCell.length + " driver(s) have no good mobile number in MANPOWER." : ""));
       else if (noCell.length) add("warn", "Texts to drivers", noCell.length + " driver(s) have no good mobile number, so they get no text: " + some(noCell) + ".", "Write their number in the contact column of MANPOWER as 09XX XXX XXXX.");
       else add("ok", "Texts to drivers", (smsM === "TEST" ? "On test: every text goes to the test number." : "On.") + " Every driver has a mobile number.");
+    }
+    if (PUSH_ON) {      // update 144
+      var pv = pushView_();
+      if (!pv.key) add("ok", "Phone notifications", "Not set up yet (Check, the card Phone notifications).");
+      else if (pv.last) add("warn", "Phone notifications", "The last notification could not be sent: " + pv.last, "Open the card Phone notifications above and press Send a test.");
+      else add("ok", "Phone notifications", (pv.on ? "On. " : "Off. ") + pv.drivers + " driver(s) and " + pv.office + " office account(s) have a phone that gets them.");
     }
   }
 
@@ -17201,7 +17454,7 @@ function disbTellDriver_(driver, text, photoUrl, who) {
   try {
     var dept = CHAT_DEPTS[DISB_CHAT_DEPT] ? DISB_CHAT_DEPT : CHAT_DEFAULT_DEPT;
     withLock_(function() { chatAdd_({ thread: driver, from: "OFFICE", sender: who, text: text, at: new Date(), room: "DEPT:" + dept, photo: photoUrl || "" }); });
-    return notifyDriver_(driver, "2C: May ipinadala ang opisina", text, "disb_" + driver);
+    return notifyDriver_(driver, "2C: May ipinadala ang opisina", text, "disb_" + driver, "status");
   } catch (e) { return "chat failed: " + e.message; }
 }
 // p = { name, amount, purpose, date, plate, dest, gcash, ref, remarks, photo: { data, type }, sameRef, trip, method }
@@ -22489,7 +22742,7 @@ function boardContainerAnswer(token, id, how, note) {
     : "Sagot ng dispatch: tama ang naka-assign na container (" + f.containerNo + "); mali lang ang basa ng litrato. Ituloy ang byahe.";
   try {
     withLock_(function() { chatAdd_({ thread: f.driver, from: "OFFICE", sender: who, text: text + (why ? "\nNote: " + why : ""), at: new Date(), room: "DEPT:" + (CHAT_DEPTS.DISPATCH ? "DISPATCH" : CHAT_DEFAULT_DEPT) }); });
-    notifyDriver_(f.driver, "2C: Sagot ng dispatch sa container", text, "wc_" + f.id);
+    notifyDriver_(f.driver, "2C: Sagot ng dispatch sa container", text, "wc_" + f.id, "status");
   } catch (e) {}
   return { ok: true, id: f.id, status: how, message: how === "SWAP" ? "The driver is told the right container (" + f.containerNo + ") will be given." : how === "USE" ? "The driver goes on with " + (f.read || "the container on the photo") + "." : "The driver goes on with the assigned container." };
 }

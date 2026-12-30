@@ -16,6 +16,7 @@ import android.os.Environment;
 import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.Settings;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
@@ -41,9 +42,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -76,6 +81,7 @@ public class MainActivity extends Activity {
     private int renderGone;
     private Updater updater;
     private final Chrome chrome = new Chrome();
+    private JavaScriptReplyProxy page;          // the open page, once it asked about notifications
 
     private interface Answer { void got(boolean yes); }
     private static final class Ask { String[] what; Answer then; }
@@ -88,10 +94,26 @@ public class MainActivity extends Activity {
         box = new FrameLayout(this);
         setContentView(box);
         buildWeb();
-        web.loadUrl(BuildConfig.APP_URL);
+        // opened by a tap on a notification; not when Android brings the app back later with that old tap
+        web.loadUrl(state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 ? address(getIntent()) : BuildConfig.APP_URL);
     }
 
     // ---- the page ----
+
+    /** The page, on the screen that a tapped notification is about (?open=…). */
+    private String address(Intent i) {
+        String go = Push.screen(i.getStringExtra("go"));
+        return BuildConfig.APP_URL + (go.isEmpty() ? "" : (BuildConfig.APP_URL.contains("?") ? "&" : "?") + "open=" + go);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String go = Push.screen(i.getStringExtra("go"));
+        if (go.isEmpty()) return;
+        if (page == null) { web.loadUrl(address(i)); return; }
+        try { page.postMessage(new JSONObject().put("k", "push").put("open", go).toString()); } catch (JSONException ignored) { }
+    }
 
     private void buildWeb() {
         if (web != null) { box.removeView(web); web.destroy(); }
@@ -115,7 +137,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(chrome);
         web.setDownloadListener((url, agent, disposition, type, length) -> { if (url.startsWith("http")) openOutside(Uri.parse(url)); });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addWebMessageListener(web, "Shell2C", Hosts.rules(), (view, message, origin, mainFrame, reply) -> fromPage(message.getData()));
+            WebViewCompat.addWebMessageListener(web, "Shell2C", Hosts.rules(), (view, message, origin, mainFrame, reply) -> fromPage(message.getData(), mainFrame ? reply : null));
             WebViewCompat.addDocumentStartJavaScript(web, asset("shell.js"), Hosts.rules());
         }
     }
@@ -143,7 +165,7 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onPageStarted(WebView view, String url, Bitmap icon) { failed = false; }
+        public void onPageStarted(WebView view, String url, Bitmap icon) { failed = false; page = null; }
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest r, WebResourceError e) {
@@ -376,7 +398,8 @@ public class MainActivity extends Activity {
 
     // ---- what the page asks of the app (assets/shell.js) ----
 
-    private void fromPage(String json) {
+    /** reply: only for the page itself, not for a frame in it. */
+    private void fromPage(String json, JavaScriptReplyProxy reply) {
         try {
             JSONObject m = new JSONObject(json);
             switch (m.optString("k")) {
@@ -387,6 +410,7 @@ public class MainActivity extends Activity {
                 case "save": save(m.optString("name"), m.optString("type"), m.optString("data")); break;
                 case "saveFailed": Toast.makeText(this, T.SAVE_FAILED, Toast.LENGTH_LONG).show(); break;
                 case "print": print(m.optString("title"), m.optString("base"), m.optString("html")); break;
+                case "push": if (reply != null) push(m.optString("what"), m.optString("id"), reply); break;
                 default:
             }
         } catch (Exception ignored) { }
@@ -447,6 +471,57 @@ public class MainActivity extends Activity {
             }
         });
         printing.loadDataWithBaseURL(base.isEmpty() ? null : base, html, "text/html", StandardCharsets.UTF_8.name(), null);
+    }
+
+    // ---- notifications (Push.java): the page asks "state", "on", "off" or "settings" and hears how it stands ----
+
+    private void push(String what, String id, JavaScriptReplyProxy reply) {
+        page = reply;
+        if (what.equals("off")) Push.kept(this).edit().putBoolean("on", false).apply();
+        if (what.equals("settings")) {
+            Intent i = Build.VERSION.SDK_INT >= 26 ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            try { startActivity(i); } catch (Exception ignored) { }
+        }
+        Push.config(this, ready -> {
+            if (isDestroyed()) return;
+            if (!ready) { pushSay(id, reply, false, "nocfg", null); return; }
+            if (!what.equals("on") || pushRefused()) { pushState(id, reply); return; }
+            Answer then = yes -> {
+                if (yes) Push.kept(this).edit().putBoolean("on", true).apply();
+                pushState(id, reply);
+            };
+            if (Build.VERSION.SDK_INT < 33) { then.got(true); return; }
+            Push.kept(this).edit().putBoolean("asked", true).apply();
+            need(then, Manifest.permission.POST_NOTIFICATIONS);
+        });
+    }
+
+    /** Android does not ask a third time: from then on only the phone's settings can allow it. */
+    private boolean pushRefused() {
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS))
+            return Push.kept(this).getBoolean("asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
+        return Push.blocked(this);
+    }
+
+    private void pushState(String id, JavaScriptReplyProxy reply) {
+        if (pushRefused()) { pushSay(id, reply, false, "blocked", null); return; }
+        if (!Push.on(this) || Push.blocked(this)) { pushSay(id, reply, true, null, null); return; }
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
+            if (t.isSuccessful()) { pushSay(id, reply, true, null, t.getResult()); return; }
+            String why = String.valueOf(t.getException());
+            android.util.Log.w("2C", "no address for notifications: " + why);
+            boolean noPlay = why.contains("MISSING_INSTANCEID_SERVICE");
+            pushSay(id, reply, !noPlay, noPlay ? "noplay" : "fail", null);
+        });
+    }
+
+    private void pushSay(String id, JavaScriptReplyProxy reply, boolean can, String why, String token) {
+        try {
+            JSONObject st = new JSONObject().put("kind", "Android app").put("can", can).put("on", token != null).put("why", why).put("token", token);
+            if ("fail".equals(why)) st.put("fail", true);
+            reply.postMessage(new JSONObject().put("k", "push").put("id", id).put("st", st).toString());
+        } catch (Exception ignored) { }      // the page is gone
     }
 
     // ---- the app itself ----

@@ -116,6 +116,7 @@
     computeDigest:(alg,str)=>sha256(str),
     base64Encode:(x)=>{ if(typeof x==='string') return btoa(unescape(encodeURIComponent(x))); let s=''; for(let i=0;i<x.length;i+=8000) s+=String.fromCharCode.apply(null,x.slice(i,i+8000).map(b=>(b+256)%256)); return btoa(s); },
     computeHmacSha256Signature:(payload,secret)=>{ let h=0; const s=secret+payload; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return String(h); },
+    computeRsaSha256Signature:(v,pem)=>{ if(!/BEGIN PRIVATE KEY/.test(pem)||/damaged/.test(pem)) throw new Error('Invalid argument: key'); return sha256(v+pem); },
     ungzip:(blob)=>{ if(typeof g.__req!=="function") throw new Error("ungzip is not in the browser stand-in"); return g.Utilities.newBlob(g.__req("zlib").gunzipSync(Buffer.from(blob.getBytes())).toString("utf8"),"text/plain"); },
     newBlob:(data,type,name)=>({ data, type, name, getDataAsString(){ return typeof data==="string"?data:String(data);}, getBytes(){ return data; }, getContentType(){ return type; },
       getName(){ return this.name; }, setName(n){ this.name=n; return this; },
@@ -157,8 +158,21 @@
       return resp(404,"{}");
     }
     if(/^https:\/\/api\.sms-gate\.app\//.test(u)) return smsGate(u,o);
+    if(/^https:\/\/(oauth2|fcm)\.googleapis\.com\//.test(u)) return fcm(u,o);
     if(/script\.google\.com\/macros\/s\//.test(u)) return mekaniko(o);
-    g.__viber.push(o.payload); return resp(200,JSON.stringify({status:0})); } };
+    g.__viber.push(o.payload); return resp(200,JSON.stringify({status:0})); },
+    fetchAll:(l)=>l.map(x=>g.UrlFetchApp.fetch(x.url,x)) };
+  // Google's log-in for a service account and Firebase Cloud Messaging (update 144). __fcmGone: phones whose app was removed; __fcmPass: the pass that is good now
+  g.__fcm=[]; g.__fcmGone={}; g.__fcmPass="pass-1"; g.__fcmAuths=0; g.__fcmRefuse=false; g.__fcmDown=false;
+  function fcm(u,o){
+    if(g.__fcmDown) throw new Error("Address unavailable: "+u);
+    if(/oauth2/.test(u)){ const p=(o.payload||{}), a=String(p.assertion||"").split("."); g.__fcmAuths++;
+      if(g.__fcmRefuse||p.grant_type!=="urn:ietf:params:oauth:grant-type:jwt-bearer"||a.length!==3||a.some(x=>!x||/=/.test(x))) return resp(400,'{"error":"invalid_grant"}');
+      return resp(200,JSON.stringify({access_token:g.__fcmPass,expires_in:3599})); }
+    if(((o.headers||{}).Authorization||"")!=="Bearer "+g.__fcmPass) return resp(401,'{"error":{"status":"UNAUTHENTICATED"}}');
+    const m=JSON.parse(o.payload).message; if(!m||!m.token||Object.values(m.data).some(v=>typeof v!=="string")) return resp(400,'{"error":{"status":"INVALID_ARGUMENT"}}');
+    if(g.__fcmGone[m.token]) return resp(404,'{"error":{"code":404,"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}');
+    g.__fcm.push(Object.assign({url:u},m)); return resp(200,'{"name":"projects/x/messages/1"}'); }
   // The server of the texting app (update 143), after its published API: Basic log-in, POST /messages (202, 409 for a known id), GET /messages/{id}, GET /devices
   g.__sms=[]; g.__smsDown=false; g.__smsUser="GW1234"; g.__smsPass="pw-made-up"; g.__smsState="Delivered"; g.__smsSeen=null;
   function smsGate(u,o){

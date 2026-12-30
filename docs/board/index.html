@@ -123,6 +123,102 @@
       });
     };
   })();
+  // ---- update 144: notifications while the phone is locked or the app is closed ----
+  // The app inside asks ("2c-push": state, on, off, settings). The Android app (APK) answers by itself (Push.java); in a browser and on an iPhone this page
+  // asks the person and gets the phone's address from Google (Firebase, ../push/). Only the app in this page's own frame is answered.
+  (function () {
+    var TL = document.documentElement.lang === "tl", K = "2c_push_on_" + ID, SITE = new URL("../", location.href).href, W = navigator.serviceWorker, N = window.Notification;
+    var shell = window.Shell2C, native = !!shell && /2CApp\//.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    var cfg = null, sdk = null, app0 = null, wait = {}, seq = 0, open = "", talk = null;
+    var good = function (g) { return /^[a-z]{2,12}$/.test(String(g || "")) ? String(g) : ""; };
+    var inside = function (w) { for (var i = 0; w && i < 8; i++) { if (w === $("app").contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
+    var isOn = function () { try { return localStorage.getItem(K) === "1"; } catch (x) { return false; } };
+    var setOn = function (v) { try { localStorage.setItem(K, v ? "1" : "0"); } catch (x) {} };
+    var send = function (x) { x.type = "2c-push"; try { talk.w.postMessage(x, talk.o); return true; } catch (err) { return false; } };
+    // a notification was tapped: the screen it is about, for the app inside (at once, or when it first asks)
+    var tapped = function (g) { g = good(g); if (g && !(talk && send({ open: g }))) open = g; };
+    var P = new URLSearchParams(location.search);
+    if (P.has("open")) { open = good(P.get("open")); P["delete"]("open"); try { history.replaceState(null, "", location.pathname + (String(P) ? "?" + P : "") + location.hash); } catch (x) {} }
+    if (W) W.addEventListener("message", function (e) { if (e.data && e.data.type === "2c-push-open") tapped(e.data.go); });
+    // the Android app
+    if (native) shell.onmessage = function (e) {
+      var d = null; try { d = JSON.parse(e.data); } catch (x) {}
+      if (!d || d.k !== "push") return;
+      if (d.open) tapped(d.open);
+      if (wait[d.id]) { wait[d.id](d.st); delete wait[d.id]; }
+    };
+    var ask = function (what) {
+      return new Promise(function (done) {
+        var id = "n" + (++seq); wait[id] = done;
+        shell.postMessage(JSON.stringify({ k: "push", what: what, id: id }));
+        if (what === "state") setTimeout(function () { if (wait[id]) { delete wait[id]; done({ can: false, why: "oldapk" }); } }, 12000);      // an Android app from before this
+      });
+    };
+    // a browser, or 2C on the home screen of an iPhone
+    var config = function () { return cfg ? Promise.resolve(cfg) : fetch(SITE + "push/config.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (c) { return (cfg = c); }, function () { return {}; }); };
+    var ready = function (c) { return !!(c && c.apiKey && c.projectId && c.senderId && c.web && c.web.appId && c.web.vapidKey); };
+    var script = function (f) { return new Promise(function (yes, no) { var s = document.createElement("script"); s.src = SITE + "push/" + f; s.onload = yes; s.onerror = function () { no(new Error("load")); }; document.head.appendChild(s); }); };
+    var address = function (c) {
+      sdk = sdk || script("firebase-app-compat.js").then(function () { return script("firebase-messaging-compat.js"); });
+      sdk["catch"](function () { sdk = null; });
+      return Promise.all([sdk, W.ready]).then(function (r) {
+        app0 = app0 || firebase.initializeApp({ apiKey: c.apiKey, projectId: c.projectId, messagingSenderId: c.senderId, appId: c.web.appId });
+        return firebase.messaging().getToken({ vapidKey: c.web.vapidKey, serviceWorkerRegistration: r[1] });
+      });
+    };
+    var web = function () {
+      return config().then(function (c) {
+        var st = { can: false, on: false, kind: ios ? "iPhone" : "Browser" };
+        if (!ready(c)) { st.why = "nocfg"; return st; }
+        if (ios && !installed) { st.why = "install"; return st; }
+        if (!N || !W || !window.PushManager) { st.why = ios ? "update" : "browser"; return st; }
+        if (N.permission === "denied") { st.why = "blocked"; return st; }
+        st.can = true;
+        if (N.permission !== "granted" || !isOn()) return st;
+        return address(c).then(function (t) { st.on = !!t; st.token = t; return st; }, function () { st.fail = true; return st; });
+      });
+    };
+    // Apple asks that the question follows a tap on this very page. Where the tap on the app inside counts (Chrome), the question comes at once.
+    var allow = function () {
+      if (N.permission === "granted") return Promise.resolve(true);
+      var q = function () { return new Promise(function (done) { var p = N.requestPermission(done); if (p && p.then) p.then(done, function () { done("default"); }); }).then(function (r) { return r === "granted"; }); };
+      if (!ios && navigator.userActivation && navigator.userActivation.isActive) return q();
+      return new Promise(function (done) {
+        var bg = document.createElement("div"), box = document.createElement("div");
+        bg.id = "pushAsk"; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); bg.setAttribute("aria-labelledby", "pushAskT");
+        bg.style.cssText = "position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px";
+        box.style.cssText = "background:#fff;color:#18181b;border-radius:18px;padding:22px 20px;max-width:360px;width:100%;box-sizing:border-box;font-size:16px;line-height:1.45;text-align:center";
+        box.innerHTML = '<b id="pushAskT" style="font-size:19px"></b><p style="margin:8px 0 16px;color:#3f3f46"></p>';
+        box.children[0].textContent = TL ? "Payagan ang abiso" : "Allow notifications";
+        box.children[1].textContent = TL ? "Pindutin ang Ituloy, tapos Allow sa tanong ng phone." : "Tap Continue, then Allow when the phone asks.";
+        var mk = function (text, css, v) {
+          var b = document.createElement("button"); b.type = "button"; b.textContent = text;
+          b.style.cssText = "display:block;width:100%;min-height:48px;border:0;border-radius:12px;font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer;" + css;
+          b.onclick = function () { bg.remove(); if (v) q().then(done); else done(false); };
+          box.appendChild(b); return b;
+        };
+        mk(TL ? "Ituloy" : "Continue", "background:" + getComputedStyle($("bar")).backgroundColor + ";color:#fff", true).id = "pushYes";
+        mk(TL ? "Huwag muna" : "Not now", "background:transparent;color:#52525b;margin-top:6px", false);
+        bg.appendChild(box); document.body.appendChild(bg); $("pushYes").focus();
+      });
+    };
+    var turnOn = function () {
+      return web().then(function (st) { return !st.can ? st : allow().then(function (yes) { if (yes) setOn(true); return web().then(function (s2) { if (!yes && s2.can) s2.no = true; return s2; }); }); });
+    };
+    window.__push = function (e, d) {
+      var id = String(d.id || "").slice(0, 40), what = String(d.what || "");
+      if (!id || !inside(e.source) || ["state", "on", "off", "settings"].indexOf(what) < 0) return;
+      talk = { w: e.source, o: e.origin };
+      var from = talk, p;
+      if (native) p = ask(what);
+      else if (what === "off") { setOn(false); p = web(); }
+      else p = what === "on" ? turnOn() : web();
+      p.then(null, function () { return { can: false, why: "browser" }; }).then(function (st) {
+        var x = { type: "2c-push", id: id, st: st }; if (open) { x.open = open; open = ""; }
+        try { from.w.postMessage(x, from.o); } catch (err) {}
+      });
+    };
+  })();
   $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
   setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
   // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script, or the 2C server when it is the one in use, may ask.
@@ -136,6 +232,7 @@
       return;
     }
     if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
+    if (d.type === "2c-push") { if (window.__push) window.__push(e, d); return; }      // update 144: notifications
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
     var u = APP;

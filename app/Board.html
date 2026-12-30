@@ -553,6 +553,9 @@
     .bell-item b { display:block; font-size:13px; } .bell-item b i { font-style:normal; font-weight:600; color:var(--sub); margin-left:4px; }
     .bell-item .t { display:block; font-size:12.5px; color:var(--sub); overflow-wrap:anywhere; } .bell-item small { flex:none; color:var(--sub); font-size:11.5px; white-space:nowrap; }
     .bell-item.new small::before { content:""; display:inline-block; width:7px; height:7px; border-radius:999px; background:var(--brand2); margin-right:5px; }
+    .pn { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); font-size:12.5px; line-height:1.4; }
+    .pn[hidden] { display:none; } .pn .grow { flex:1 1 200px; }
+    .pn-tops { padding:9px 14px 10px; border-bottom:1px solid var(--line); font-size:12.5px; } .pn-tops label { display:flex; gap:8px; align-items:center; min-height:30px; color:inherit; font-weight:400; margin:0; } .pn-tops input { width:auto; margin:0; }
     .bell-foot { padding:8px 14px 10px; border-top:1px solid var(--line); font-size:11.5px; }
     .sp-sum { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
     .sp-det { color:var(--sub); font-size:12px; margin-top:2px; font-weight:400; }
@@ -1289,6 +1292,8 @@
   <div class="bell-bg" id="bellBg" hidden></div>
   <div class="bell-panel" id="bellPanel" role="dialog" aria-label="Changes by drivers" hidden>
     <div class="bell-head"><b class="grow">Changes by drivers</b><label class="bell-snd" title="A short sound when a driver changes something while the board is open"><input type="checkbox" id="bellSound"> Sound</label><button class="btn sm ghost" id="bellClose" aria-label="Close the list">✕</button></div>
+    <div class="pn" id="pnBox" hidden></div>
+    <details class="pn-tops" id="pnTops" hidden><summary>Choose what this device shows</summary><div id="pnTopList"></div></details>
     <div class="bell-chips" id="bellChips"></div>
     <div class="bell-list" id="bellList"></div>
     <div class="bell-foot muted" id="bellFoot"></div>
@@ -2111,6 +2116,12 @@
         <div id="smForm"></div>
         <p class="sub" id="smMsg" role="status"></p>
       </div>
+      <div class="card" id="puCard" hidden>
+        <h3>Phone notifications</h3>
+        <p class="sub" id="puLead"></p>
+        <div id="puForm"></div>
+        <p class="sub" id="puMsg" role="status"></p>
+      </div>
       <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <p class="muted">The check only reads DATABASE 2C and the portal's settings. It changes nothing. The same check runs from the Apps Script editor with checkSheet.</p>
     </div>
@@ -2740,6 +2751,7 @@ $("liFp").onclick = function(e) {
 };
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
+  PN.tok = B.token; pnOut(function() { PN.at = 0; });      // update 144: this phone gets nothing more for this account
   bookLockOff();      // update 100: the booker's window goes with the log-in
   RAD.logout();      // update 102
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
@@ -2764,6 +2776,7 @@ $("logoutBtn").onclick = function() {
   PR.data = null; PR.find = ""; $("prFind").value = ""; WD.open = ""; B.fleet = { filter: "ALL", q: "", view: "cards" }; B.mapFilter = ""; $("flSearch").value = ""; menu(false);
   $("chatTitle").textContent = "Choose a conversation"; $("chatSub").textContent = ""; $("chatIn").value = ""; $("chatIn").disabled = $("chatSend").disabled = true;
   PY.week = 0; PY.data = null; PY.open = {}; PY.adj = ""; FU.data = null; WT.data = null; WT.rows = null; WT.free = null; CK.data = null; SMS.data = null; $("smForm").innerHTML = $("smMsg").textContent = ""; $("smCard").hidden = true;
+  PU.data = null; $("puForm").innerHTML = $("puMsg").textContent = ""; $("puCard").hidden = true;
   go("live"); show("loginView"); $("liUser").value = ""; $("liUser").focus();
 };
 // The version beside the title: what each version added, newest first (asked once, then kept until the page is reloaded)
@@ -2796,7 +2809,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 143;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 144;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3144,7 +3157,7 @@ function go(tab) {
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadPush(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -3791,6 +3804,7 @@ function applyPerms() {
   $("navPor").hidden = !(B.data && B.data.porOn);            // POR_ON in Code.gs
   $("navHours").hidden = !(B.data && B.data.hoursOn); $("navUpkeep").hidden = !(B.data && B.data.upkeepOn);      // HOURS_ON, UPKEEP_ON in Code.gs
   radioSetup();                                              // RADIO_ON in Code.gs
+  pushSetup();                                               // PUSH_ON in Code.gs
   $("navTrack").hidden = !(B.data && B.data.trackScreen);    // TRACK_SCREEN in Code.gs
   var yd = (B.data && B.data.yard) || null;                  // CY_ON in Code.gs: the container yard; a checker sees that screen only
   $("navYard").hidden = !(yd && yd.on);
@@ -11104,6 +11118,7 @@ function bellOpen() {
   if (B.data.bell.latest) store.set(bellKey(), String(Math.max(B.data.bell.latest, NB.mark)));
   $("bellPanel").hidden = $("bellBg").hidden = false; $("nBell").hidden = true; $("bellBtn").title = "Changes by drivers";
   $("bellSound").checked = store.get("2c_bell_sound") === "1";
+  pnDraw();
   drawBell();
 }
 function bellClose() { NB.open = false; $("bellPanel").hidden = $("bellBg").hidden = true; }
@@ -13165,12 +13180,144 @@ async function smsDo(p, b) {
   catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); $("smMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
 }
 
+/* ---- update 144: notifications on this phone, also while it is locked. The same lines stand in Index.html and in Board.html. ----
+   The page around the app (docs/make_pages.py) or the Android app asks the person and gets the phone's address; this part keeps it with the portal
+   and shows the row under the bell. PN.o = { tl, who(): the account, "" when it cannot have them, save(p), off(token), test(), go(screen), drawn() } */
+var PN = { o: null, st: null, n: 0, busy: false, err: "", note: "", at: 0 };
+function pnKept() { try { return JSON.parse(localStorage.getItem("2c_push_saved") || "null") || {}; } catch (e) { return {}; } }
+function pnKeep(x) { try { if (x) localStorage.setItem("2c_push_saved", JSON.stringify(x)); else localStorage.removeItem("2c_push_saved"); } catch (e) {} }
+function pnAsk(what) {
+  return new Promise(function(done) {
+    var id = "p" + Date.now() + "_" + (++PN.n), t = 0;
+    var hear = function(e) {
+      var d = e.data;
+      if (e.source !== window.top || !d || d.type !== "2c-push" || d.id !== id) return;
+      end(d.st || null); if (d.open) PN.o.go(String(d.open));
+    };
+    var end = function(st) { window.removeEventListener("message", hear); clearTimeout(t); done(st); };
+    window.addEventListener("message", hear);
+    t = setTimeout(function() { end(null); }, what === "on" ? 180000 : 25000);      // a page of 2C from before this does not answer
+    try { window.top.postMessage({ type: "2c-push", what: what, id: id }, "*"); } catch (e) { end(null); }
+  });
+}
+async function pnRun(what) {
+  var who = PN.o && PN.o.who();
+  if (!who) { PN.st = null; pnDraw(); return; }
+  if (PN.busy) return;
+  PN.busy = true; PN.err = PN.note = ""; if (what !== "state") pnDraw();
+  var st = await pnAsk(what), k = pnKept();
+  if (st && st.on && st.token) {
+    if (what === "on" || k.t !== st.token || k.u !== who || !(Date.now() - k.at < 86400000)) await pnSave(st, k.u === who ? undefined : null);
+  } else if (what === "off" && k.t) { try { await PN.o.off(k.t); } catch (e) { PN.err = e.message; } pnKeep(null); }
+  PN.st = st; PN.busy = false; PN.at = Date.now(); pnDraw();
+}
+async function pnSave(st, what) {
+  var who = PN.o.who();
+  try {
+    var r = await PN.o.save({ token: st.token, device: st.kind, what: what || undefined });
+    if (r && r.ok) pnKeep({ t: st.token, u: who, at: Date.now(), w: r.what }); else st.on = false;
+  } catch (e) { PN.err = e.message; if (pnKept().u !== who) st.on = false; }
+}
+// The person logs out: this phone gets nothing more for them. Goes on by itself after 2 seconds, with or without signal.
+function pnOut(then) {
+  var k = pnKept(), gone = false, on = function() { if (!gone) { gone = true; then(); } };
+  PN.st = null; pnKeep(null); pnDraw();
+  if (!k.t || !PN.o) return on();
+  setTimeout(on, 2000);
+  try { PN.o.off(k.t).then(on, on); } catch (e) { on(); }
+}
+// What to say and which button to show: [words, button, what it does]
+function pnSays() {
+  var s = PN.st, L = PN.o.tl ? 1 : 0, w = function(en, tl) { return L ? tl : en; };
+  if (!s || s.why === "nocfg") return null;
+  if (s.on) return [w("On: this device shows notifications, also when it is locked.", "Naka-on: may abiso sa phone na ito kahit naka-lock."), w("Turn off", "I-off"), "off"];
+  if (s.can) return [s.no ? w("Not allowed yet. Press the button and choose Allow.", "Hindi pa pinayagan. Pindutin ang button at piliin ang Allow.") : s.fail ? w("Google did not answer. Check the internet and try again.", "Hindi sumagot ang Google. Tingnan ang internet at subukan muli.")
+    : w("Get notifications on this device, also when it is locked.", "Makakuha ng abiso sa phone na ito kahit naka-lock."), w("Turn on notifications", "I-on ang abiso"), "on"];
+  return ({
+    install: [w("On an iPhone, first put 2C Board on the home screen: Share (⬆︎), then Add to Home Screen. Open it from there and turn on notifications here.", "Sa iPhone, ilagay muna ang 2C Driver sa home screen: Share (⬆︎), tapos Add to Home Screen. Buksan ito mula roon at i-on dito ang abiso.")],
+    update: [w("Notifications need iOS 16.4 or newer. Update this iPhone in Settings, General, Software Update.", "Kailangan ng iOS 16.4 o mas bago. I-update ang iPhone sa Settings, General, Software Update.")],
+    oldapk: [w("Install the new version of the 2C Board app first. Close the app and open it again; it asks to update.", "I-install muna ang bagong version ng 2C Driver app. Isara at buksan muli ang app; magtatanong ito ng update.")],
+    noplay: [w("This phone has no Google Play services, so it cannot get notifications.", "Walang Google Play services ang phone na ito, kaya hindi ito makakakuha ng abiso.")],
+    blocked: [w("Notifications of 2C are blocked in the settings of this device. Allow them there, then open 2C again.", "Naka-block ang abiso ng 2C sa settings ng phone. I-allow doon, tapos buksan muli ang 2C."), s.kind === "Android app" ? w("Open the settings", "Buksan ang settings") : "", "settings"],
+    browser: [w("This browser cannot show notifications. Open 2C Board in Chrome.", "Hindi kaya ng browser na ito ang abiso. Buksan ang 2C Driver sa Chrome.")]
+  })[s.why] || null;
+}
+function pnDraw() {
+  var box = $("pnBox"), s = pnSays_();
+  if (box) {
+    box.hidden = !s;
+    box.innerHTML = !s ? "" : '<span class="grow" role="status">' + (PN.st.on ? "🔔 " : "🔕 ") + esc(PN.busy ? (PN.o.tl ? "Sandali lang…" : "One moment…") : PN.err || PN.note || s[0]) + '</span>' +
+      (PN.st.on ? '<button type="button" class="btn small sm ghost plain" data-pn="test">' + (PN.o.tl ? "Subukan" : "Test") + '</button>' : "") + (s[1] ? '<button type="button" class="btn small sm' + (PN.st.on ? " ghost plain" : "") + '" data-pn="' + s[2] + '">' + esc(s[1]) + '</button>' : "");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pn]"), function(b) { b.disabled = PN.busy; b.onclick = function() { pnTap(b.getAttribute("data-pn")); }; });
+  }
+  if (PN.o && PN.o.drawn) PN.o.drawn();
+}
+function pnSays_() { return PN.o && PN.st && PN.o.who() ? pnSays() : null; }
+async function pnTap(what) {
+  if (what !== "test") return pnRun(what);
+  PN.busy = true; PN.err = PN.note = ""; pnDraw();
+  try {
+    var r = await PN.o.test(), n = r && r.sent;
+    if (!n) pnKeep(null);      // the portal has no working address of this phone: given again the next time
+    PN.note = n ? (PN.o.tl ? "Naipadala. Lalabas ito sa phone sa loob ng ilang segundo." : "Sent. It shows on the device in a few seconds.") : (PN.o.tl ? "Hindi naipadala. Isara at buksan muli ang app, tapos subukan ulit." : "It could not be sent. Close and open the app, then try again.");
+  } catch (e) { PN.err = e.message; }
+  PN.busy = false; pnDraw();
+}
+function pnSetup(o) {
+  PN.o = o;
+  if (pnSetup.on) return; pnSetup.on = true;
+  window.addEventListener("message", function(e) { var d = e.data; if (e.source === window.top && d && d.type === "2c-push" && !d.id && d.open && PN.o.who()) PN.o.go(String(d.open)); });
+  document.addEventListener("visibilitychange", function() { if (!document.hidden && PN.st && !PN.st.on && !PN.busy && Date.now() - PN.at > 3000) pnRun("state"); });      // back from the phone's settings
+}
+// The board's side: the row and the choice of topics in the bell, and the screen a tapped notification opens
+function pushSetup() {
+  if (!PN.o) pnSetup({ tl: false, who: function() { return UPD.pwa && !CHK.on && B.token && B.data && B.data.push ? "b:" + B.data.push.who : ""; },
+    save: function(p) { return call("boardPushPhone", B.token, p); }, off: function(t) { return call("boardPushOff", B.token || PN.tok, { token: t }); }, test: function() { return call("boardPushTest", B.token); },
+    go: function(g) { bellClose(); if (g === "bell") bellOpen(); else if (g === "chat") { if (can("chat")) toggleChat(true); } else if (g !== "profile") go(g); }, drawn: pushTops });
+  if (PN.o.who() && (!PN.at || PN.for !== PN.o.who())) { PN.for = PN.o.who(); pnRun("state"); }
+}
+function pushTops() {
+  var on = !!(PN.st && PN.st.on && PN.o.who()), k = pnKept();
+  $("pnTops").hidden = !on; if (!on) return;
+  $("pnTopList").innerHTML = B.data.push.topics.map(function(t) { return '<label><input type="checkbox" value="' + t.id + '"' + ((" " + (k.w || "") + " ").indexOf(" " + t.id + " ") > -1 ? " checked" : "") + (PN.busy ? " disabled" : "") + '> ' + esc(t.name) + '</label>'; }).join("");
+  Array.prototype.forEach.call($("pnTopList").querySelectorAll("input"), function(i) { i.onchange = async function() {
+    var w = Array.prototype.filter.call($("pnTopList").querySelectorAll("input"), function(x) { return x.checked; }).map(function(x) { return x.value; }).join(" ") || "NONE";
+    PN.busy = true; PN.err = ""; Array.prototype.forEach.call($("pnTopList").querySelectorAll("input"), function(x) { x.disabled = true; });
+    await pnSave(PN.st, w); PN.busy = false; PN.note = PN.err ? "" : "Saved."; pnDraw();
+  }; });
+}
+
+/* ---------- phone notifications (update 144): the card on Check, Admin only ---------- */
+var PU = { data: null };
+async function loadPush() {
+  if (!can("users") || !mayDo("boardPushSet")) { $("puCard").hidden = true; return; }
+  if (PU.data) return;
+  try { PU.data = await call("boardPush", B.token); renderPush(); } catch (e) { $("puCard").hidden = true; }      // an older server, or turned off
+}
+function renderPush() {
+  var d = PU.data, n = d.drivers + " driver" + (d.drivers === 1 ? "" : "s") + " and " + d.office + " office account" + (d.office === 1 ? "" : "s");
+  $("puCard").hidden = false;
+  $("puLead").textContent = (d.on ? "On: 2C sends notifications to phones, also when they are locked. " + n + " turned them on for their phone." : d.key ? "Off. The key of the project " + d.project + " is saved, so an Admin can already try it on their own phone, under the bell." : "Not set up yet. It needs the key file of 2C's Firebase project (Google, free).") +
+    (d.at ? " Set by " + d.by + ", " + d.at + "." : "") + (d.last ? " The last one could not be sent: " + d.last + "." : "");
+  $("puForm").innerHTML = '<label for="puKey">Key file of Firebase</label><textarea id="puKey" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (d.key ? "Saved. Paste a new one only to change it" : "Open the .json file you downloaded, copy all of it and paste it here") + '"></textarea>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">' + (d.on ? '<button class="btn sm" id="puSave">Save the new key</button><button class="btn sm plain" id="puOff">Turn off for everybody</button>' : '<button class="btn sm" id="puSave">Save the key</button><button class="btn sm plain" id="puOn"' + (d.key ? "" : " disabled") + '>Turn on for everybody</button>') + '</div>';
+  $("puSave").onclick = function() { if (!$("puKey").value.trim()) { $("puMsg").textContent = "Paste the key file first."; return; } puDo({ key: $("puKey").value, on: d.on }, this); };
+  if ($("puOn")) $("puOn").onclick = function() { if (pressTwice(this, "Press again: turn on for everybody")) puDo({ on: true }); };
+  if ($("puOff")) $("puOff").onclick = function() { if (pressTwice(this, "Press again: turn off")) puDo({ on: false }); };
+}
+async function puDo(p) {
+  var all = $("puForm").querySelectorAll("button"), set = function(v) { Array.prototype.forEach.call(all, function(x) { x.disabled = v; }); };
+  set(true); $("puMsg").textContent = "One moment…";
+  try { var r = await call("boardPushSet", B.token, p); PU.data = r.push; renderPush(); $("puMsg").textContent = r.message; }
+  catch (e) { set(false); if ($("puOn")) $("puOn").disabled = !PU.data.key; $("puMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
+}
+
 /* ---------- sheet check ---------- */
 var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
   if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
-  loadSms();
+  loadSms(); loadPush();
   loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };
@@ -13232,7 +13379,7 @@ try {
   google.script.url.getLocation(function(loc) {
     var q = (loc && loc.parameter) || {};
     if (/^(1|yes|true)$/i.test(String(q.embed || ""))) { document.body.classList.add("embed"); UPD.embed = true; }
-    if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) UPD.pwa = true;      // update 74: inside the installed 2C Board
+    if (/^(1|yes|true)$/i.test(String(q.pwa || ""))) { UPD.pwa = true; if (B.data) pushSetup(); }      // update 74: inside the installed 2C Board
     if (/^(checker|cy|yard)$/i.test(String(q.page || ""))) chkMode();      // update 85: 2C Checker
     else if (/^(rider|riders)$/i.test(String(q.page || ""))) chkMode("rider");      // update 99: 2C Rider
     if (/^[A-Za-z0-9]{24,64}$/.test(String(q.go || ""))) liGo(String(q.go));      // update 78: logged in on another app
