@@ -17,6 +17,7 @@
 # app from Apps Script (…/exec?page=app&raw=1), keeps it (Cache Storage) and opens it from there in the frame, with or without signal; the app then
 # calls the portal by doPost (OFFLINE_JS, a stand-in for google.script.run). A server that is older, has OFFLINE_APP = false, or refuses doPost:
 # the page opens the app from Apps Script as before.
+# On an Android phone ../apk.js asks to install the Android app (APK) instead: android/README.md.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
 import hashlib, json, os, re, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,6 +75,7 @@ PAGE = '''<!DOCTYPE html>
 <title>{name}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="{color}">
+<script src="../apk.js" data-app="{id}"></script>
 <meta name="application-name" content="{name}">
 <meta name="apple-mobile-web-app-title" content="{name}">
 <meta name="apple-mobile-web-app-capable" content="yes">

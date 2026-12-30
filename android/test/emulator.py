@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Tries the test builds on a running emulator: emulator.py update|asks|pages[-1..-4] <folder of the APKs> <screenshots>.
+update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. pages: every app on its real page."""
+import base64, functools, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
+import xml.etree.ElementTree as ET
+
+print = functools.partial(print, flush=True)      # the times in the log are then the real ones
+part, _, share = sys.argv[1].partition("-")      # pages-1 to pages-4: each a quarter of the apps
+up = real = pathlib.Path(sys.argv[2])
+shots = pathlib.Path(sys.argv[3])
+shots.mkdir(parents=True, exist_ok=True)
+here = pathlib.Path(__file__).resolve().parent
+two = (up / "two.apk").read_bytes() if part != "pages" else b""
+log, bad = [], []
+LATEST = {"code": 2, "name": "1.2", "tag": "apk-1.2", "apps": {"driver": {"file": "2C-Driver.apk", "size": len(two), "sha256": hashlib.sha256(two).hexdigest()}}}
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(u.query))
+        body = {"/page/": (here / "page.html").read_bytes(), "/releases/latest/download/latest.json": json.dumps(LATEST).encode(),
+                "/releases/download/apk-1.2/2C-Driver.apk": two, "/log": b"ok"}.get(u.path)
+        if u.path == "/log": log.append((q.get("k"), q.get("v"))); print("  page says:", q)
+        self.send_response(200 if body is not None else 404)
+        self.send_header("Content-Type", "text/html; charset=utf-8" if u.path == "/page/" else "application/octet-stream")
+        self.send_header("Content-Length", str(len(body or b""))); self.end_headers(); self.wfile.write(body or b"")
+
+    def log_message(self, *a): pass
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever, daemon=True).start()
+
+
+def adb(*a, t=90):
+    try: return subprocess.run(["adb", *a], capture_output=True, timeout=t).stdout.decode("utf8", "replace")
+    except subprocess.TimeoutExpired: return ""
+
+
+adb("reverse", "tcp:8000", "tcp:8000")      # "localhost" on the phone is this server: a page there may ask for the location
+
+
+def nodes():
+    adb("shell", "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", t=20)
+    try: got = list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
+    except ET.ParseError: return []
+    slow = [n.get("text") for n in got if "isn't responding" in (n.get("text") or "")]
+    if slow and "2C" not in slow[0]:      # a slow test phone's own launcher, over the app
+        for n in got:
+            if n.get("text") == "Wait": print("  waited for:", slow[0]); tap(n); return []
+    return got
+
+
+def find(*words, wait=30):
+    end = time.time() + wait
+    while time.time() < end:
+        now = nodes()
+        for w in words:
+            for n in now:
+                s = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
+                if w.lower() in s.lower(): return n
+        time.sleep(1)
+
+
+def tap(n):
+    a = list(map(int, re.findall(r"\d+", n.get("bounds"))))
+    adb("shell", "input", "tap", str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(1.5)
+
+
+def shot(name):
+    """Also as a small picture in the log, for who can read the log but not the artifacts."""
+    f = shots / (name + ".png")
+    f.write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    small = subprocess.run(["convert", str(f), "-resize", "360x", "-quality", "55", "jpg:-"], capture_output=True).stdout
+    print("SHOT", name, base64.b64encode(small).decode(), flush=True)
+
+
+last = open("/tmp/logcat.txt", "w")      # what the phone wrote until its last moment
+subprocess.Popen(["adb", "logcat", "-v", "time"], stdout=last, stderr=subprocess.DEVNULL)
+
+
+def alive():
+    """The test phone itself, not the app: when it is gone the rest cannot be tried."""
+    if adb("get-state", t=20).strip() == "device": return
+    print("The emulator itself stopped."); print(subprocess.run("free -m; ps aux --sort=-rss | head -5 | cut -c1-150; sudo dmesg | grep -iE 'segf|qemu|trap|oom' | tail -5; tail -90 /tmp/logcat.txt | cut -c1-260", shell=True, capture_output=True, text=True).stdout); sys.exit(2)
+
+
+def check(name, ok, more=""):
+    if not ok: alive()
+    print(("PASS " if ok else "FAIL ") + name, more, flush=True)
+    if not ok:
+        bad.append(name); shot("FAIL-" + re.sub(r"\W+", "-", name))
+        print("   crashes:", crashes())
+        print("   on screen:", [n.get("text") for n in nodes() if n.get("text")][:20])
+    return ok
+
+
+def heard(k, wait=30, n=0):
+    end = time.time() + wait
+    while time.time() < end:
+        got = [v for a, v in log[n:] if a == k]
+        if got: return got[-1]
+        time.sleep(.5)
+
+
+def start(p): print("  start:", adb("shell", "am", "start", "-W", "-n", p + "/ph.twoc.shell.MainActivity").replace("\n", " | "))
+
+
+def crashes():
+    """What Android wrote down about the app: crashes, and why it was stopped or left the screen."""
+    ev = [l[6:220] for l in adb("logcat", "-d", "-b", "events").splitlines() if re.search(r"(am_kill|am_proc_died|am_crash|am_anr|wm_finish|wm_destroy|wm_relaunch|wm_create|wm_set_resumed|am_wtf)", l)]
+    return "\n      ".join([l[33:300] for l in adb("logcat", "-d", "-b", "crash").splitlines()][:12] + ev[-25:])
+def version(p): return (re.findall(r"versionCode=(\d+)", adb("shell", "dumpsys", "package", p)) or ["0"])[0]
+def press(word, wait=30):
+    n = find(word, wait=wait)
+    if n is not None: tap(n)
+    return n is not None
+
+
+def update():
+    D = "ph.twoc.driver"
+    print("== update")
+    print(adb("install", "-r", str(up / "one.apk")).strip())
+    start(D)
+    ua = heard("open", 60)
+    check("the page opens and knows the app", bool(ua) and "2CApp/1.1 (driver)" in ua and "; wv" not in ua, ua or "")
+    print("  opened", len([1 for k, v in log if k == "open"]), "times;", [l[-160:] for l in adb("logcat", "-d").splitlines() if "Render process" in l or "FATAL" in l][:4])
+    check("an older app offers the update", find("May bagong update", wait=40) is not None); shot("1-update-question")
+    press("I-install ang update")
+    check("asks for the permission to install", find("Isang pahintulot muna", wait=40) is not None); shot("2-permission")
+    press("Ituloy")
+    sw = find("Allow from this source", wait=20)
+    if check("Android's permission screen opens", sw is not None):
+        shot("3-allow")
+        adb("shell", "am", "kill", D); time.sleep(1)      # as Android does when it needs memory; the "yes" must not be lost
+        print("  the app is closed meanwhile:", adb("shell", "pidof", D).strip() == "")
+        tap(sw)
+        if version(D) == "1" and find("Do you want to update", "Update", wait=3) is None: adb("shell", "input", "keyevent", "4")
+    check("Android asks to install the update", find("update this app", "want to update", wait=30) is not None); shot("4-install")
+    n = [x for x in nodes() if (x.get("text") or "").lower() in ("update", "install")]
+    if n: tap(n[-1])
+    end = time.time() + 60
+    while version(D) != "2" and time.time() < end: time.sleep(1)
+    check("the new version is installed", version(D) == "2", version(D))
+    press("Done", 10)      # Android's "App installed."
+    at = len(log)
+    adb("shell", "am", "force-stop", D); start(D)
+    ua = heard("open", 40, at)
+    check("it opens, and what the page kept is still there", bool(ua) and "2CApp/1.2" in ua and "kept=yes" in ua, ua or "")
+    check("the newest version does not ask", find("May bagong update", wait=8) is None)
+
+
+def asks():
+    D = "ph.twoc.driver"
+    adb("install", "-r", str(up / "two.apk")); start(D); heard("open", 60)
+    print("== what the page asks of the app")
+    press("SAVEFILE"); check("a file the page makes is saved", find("payslip test.txt", wait=15) is not None); shot("5-saved")
+    check("... whole", "hello 2C" in adb("shell", "cat '/sdcard/Download/payslip test.txt'"))
+    press("OK")
+    press("STAYON"); check("the screen can be kept on", heard("awake", 10) == "on" and "KEEP_SCREEN_ON" in adb("shell", "dumpsys", "window", "windows"))
+    press("WHEREAMI")
+    check("location asks for the phone's permission", press("While using the app", 15))
+    check("... and the page hears an answer", heard("gps", 40) is not None, heard("gps", 1) or "")
+    press("PRINTIT"); check("printing opens Android's print screen", find("Save as PDF", "Select a printer", "Paper size", "Copies", wait=25) is not None); shot("6-print")
+    adb("shell", "input", "keyevent", "4"); time.sleep(2)
+    press("Choose File", 10); press("While using the app", 8)
+    check("choosing a photo offers the camera and files", find("Pumili ng file", "Camera", wait=15) is not None); shot("7-photo")
+    adb("shell", "input", "keyevent", "4")
+    adb("uninstall", D)
+
+
+def pages():
+    print("== every app on its real page")
+    apps = json.loads((here.parent / "apps.json").read_text())["apps"]
+    for a in apps[int(share) - 1::4] if share.isdigit() else [a for a in apps if share in ("", a["id"])]:
+        p = "ph.twoc." + a["id"]
+        adb("logcat", "-c")
+        adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
+        start(p)
+        for more in (15, 10, 10):      # the log-in page is there when it has a field to type in
+            time.sleep(more); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
+            field = any("EditText" in n.get("class", "") and n.get("package") == p for n in ns)
+            if field: break
+        crash = "Process: " + p in adb("logcat", "-d", "-s", "AndroidRuntime:E")
+        shot("app-" + a["id"])
+        check(a["name"], not crash and field and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
+        adb("uninstall", p)
+
+
+{"update": update, "asks": asks, "pages": pages}[part]()
+print("\n%d failed" % len(bad), bad)
+sys.exit(1 if bad else 0)
