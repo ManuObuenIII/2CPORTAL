@@ -169,8 +169,18 @@ def asks():
     adb("uninstall", D)
 
 
+def online():
+    """The test phone's own internet: now and then its wifi does not come up by itself."""
+    for n in range(12):
+        if "yes" in adb("shell", "echo | nc -w 5 app.2ctechsystems.com 443 >/dev/null 2>&1 && echo yes", t=20): print("  internet after", n, "tries"); return
+        if n in (3, 7): adb("shell", "svc wifi disable"); time.sleep(2); adb("shell", "svc wifi enable")
+        time.sleep(4)
+    print("  the test phone has no internet:", adb("shell", "ip addr show wlan0; getprop | grep dns")[:600])
+
+
 def pages():
     print("== every app on its real page")
+    online()
     apps = json.loads((here.parent / "apps.json").read_text())["apps"]
     for a in apps[int(share) - 1::4] if share.isdigit() else [a for a in apps if share in ("", a["id"])]:
         p = "ph.twoc." + a["id"]
@@ -178,7 +188,10 @@ def pages():
         adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
         start(p)
         for more in (15, 10, 10):      # the log-in page is there when it has a field to type in
-            time.sleep(more); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
+            time.sleep(more); ns = nodes()
+            later = [n for n in ns if (n.get("text") or "").lower() in ("later", "mamaya")]
+            if later: print("  asks to install the newest release"); tap(later[0]); ns = nodes()      # test builds are older than any release
+            text = [n.get("text") for n in ns if n.get("text")]
             field = any("EditText" in n.get("class", "") and n.get("package") == p for n in ns)
             if field: break
         crash = "Process: " + p in adb("logcat", "-d", "-s", "AndroidRuntime:E")

@@ -8,9 +8,9 @@
     { "id": "broker",     "name": "2C Broker",        "file": "2C-Broker.apk",     "url": "https://app.2ctechsystems.com/broker/",              "lang": "en", "color": "#1e40af", "who": "Brokers" },
     { "id": "shipper",    "name": "2C Shipper",       "file": "2C-Shipper.apk",    "url": "https://app.2ctechsystems.com/shipper/",             "lang": "en", "color": "#047857", "who": "Clients" },
     { "id": "portal",     "name": "2C Portal",        "file": "2C-Portal.apk",     "url": "https://app.2ctechsystems.com/login/",               "lang": "en", "color": "#7f1d1d", "who": "One log-in for every 2C account" },
-    { "id": "yard",       "name": "2C Yard",          "file": "2C-Yard.apk",       "url": "https://manuobueniii.github.io/2CYARD/",             "lang": "en", "color": "#db3124", "who": "Yard portal" },
-    { "id": "security",   "name": "2C Security",      "file": "2C-Security.apk",   "url": "https://manuobueniii.github.io/2CSECURITY/",         "lang": "en", "color": "#a00000", "who": "Security guards" },
-    { "id": "mymekaniko", "name": "MyMekaniko",       "file": "MyMekaniko.apk",    "url": "https://manuobueniii.github.io/MyMekaniko/",         "lang": "en", "color": "#0b2f7a", "who": "Motorpool" },
-    { "id": "calculator", "name": "2C Calculator",    "file": "2C-Calculator.apk", "url": "https://manuobueniii.github.io/2CRateCalculator/?source=app", "lang": "en", "color": "#d93126", "who": "Rates and proposals" }
+    { "id": "yard",       "name": "2C Yard",          "file": "2C-Yard.apk",       "url": "https://app.2ctechsystems.com/yard/",             "lang": "en", "color": "#db3124", "who": "Yard portal" },
+    { "id": "security",   "name": "2C Security",      "file": "2C-Security.apk",   "url": "https://app.2ctechsystems.com/security/",         "lang": "en", "color": "#a00000", "who": "Security guards" },
+    { "id": "mymekaniko", "name": "MyMekaniko",       "file": "MyMekaniko.apk",    "url": "https://app.2ctechsystems.com/mymekaniko/",         "lang": "en", "color": "#0b2f7a", "who": "Motorpool" },
+    { "id": "calculator", "name": "2C Calculator",    "file": "2C-Calculator.apk", "url": "https://app.2ctechsystems.com/calculator/?source=app", "lang": "en", "color": "#d93126", "who": "Rates and proposals" }
   ]
 }
