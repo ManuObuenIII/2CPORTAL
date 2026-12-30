@@ -11189,6 +11189,43 @@ console.log('— December 28 (step 125): an answer of Google Maps is held agains
     TICK_FILL_UNTIL=U; tk=portalTick(); ok(U===280 && row('TICK BOX')[4]===30 && row('TICK BOX')[3]===75 && /2 travel time\(s\) filled/.test(tk), 'the next run fills it: '+String(tk).slice(-50)); }
   delete global.Maps; __mapsMin=0; __mapsAsked.length=0; TRAVEL_ON=false; restore();
 }
+// ---------- step 143: texts to the drivers
+{
+  console.log('— update 143: texts to drivers');
+  const no=v=>smsNo_(v);
+  ok(no('09171234567')==='+639171234567' && no('0917 123-4567')==='+639171234567' && no('9171234567')==='+639171234567' && no('+63 917 123 4567')==='+639171234567' && no('639171234567')==='+639171234567' && no('(02) 8123 4567 / 0918.765.4321')==='+639187654321', 'the ways a mobile number is written in MANPOWER');
+  ok(['','n/a','091712345678','0917123456','8123-4567','09171234567 09187654321','+1 917 123 4567',null].every(v=>no(v)===''), 'a wrong number is never guessed');
+  const t=smsText_('TCSI → MICT · ₱500 Piña “A” 2×20 https://x.example/abc ok'); ok(t==='TCSI to MICT - P500 Pina "A" 2x20 ok', 'plain letters, no arrow and no link: '+t);
+  const adm=officeLogin('dispatch','test-pass-1').token, bad=(f,re,m)=>{ let e=''; try{ f(); }catch(x){ e=x.message; } ok(re.test(e), m+': '+e); };
+  const mp=tab('MANPOWER'), cc=mp.rows[0].findIndex(h=>/CONTACT/i.test(h)), nc=mp.rows[0].indexOf('NAME'), man=n=>mp.rows.find(r=>r[nc]===n), JU='JUAN DELA CRUZ', PE='PEDRO SANTOS', old=[man(JU)[cc],man(PE)[cc]];
+  man(JU)[cc]='0917 000 0001'; man(PE)[cc]='wala';
+  const D=(id,drv)=>({ id, driver:drv, tripType:'PORT_TALA', work:'BYAHERO', pickup:PORTS[0], drop:TALA_YARD_NAME, containerNo:'TCLU1234567', size:'40', notes:'secret note' });
+  const nm=__mail.length;
+  ok(boardSms(adm).mode==='OFF' && smsTrip_(JU,D('DP-1',JU))==='' && __sms.length===0, 'as delivered: off, nothing is sent');
+  ok(!/,/.test(tripTell_(JU,D('DP-1',JU))) && __mail.length===nm+1, 'off: the email goes out as before, with the same word');
+  bad(()=>boardSmsSet(adm,{do:'save',mode:'ON'}),/username and password/,'On without the log-in of the app');
+  bad(()=>boardSmsSet(adm,{do:'save',mode:'TEST',user:'GW1234',pass:'wrong',test:'09170000009'}),/refused the username or password/,'a wrong password is not saved'); ok(!__props.SMS_PASS, 'nothing kept');
+  bad(()=>boardSmsSet(adm,{do:'save',mode:'TEST',user:'GW1234',pass:'pw-made-up'}),/gets the test texts/,'Test without a number');
+  let r=boardSmsSet(adm,{do:'save',mode:'TEST',user:'GW1234',pass:'pw-made-up',test:'0917 000 0009'});
+  ok(r.sms.mode==='TEST' && r.sms.login===true && !/pw-made-up|GW1234/.test(JSON.stringify([r,boardSms(adm),tab('BOARD LOG').rows])), 'saved; neither the username nor the password comes back or is written in the log');
+  ok(smsTrip_(JU,D('DP-2',JU))==='test text queued' && __sms[0].phoneNumbers[0]==='+639170000009' && /^TEST para kay JUAN DELA CRUZ\. 2C: May bagong byahe ka\./.test(__sms[0].textMessage.text), 'Test: the text goes to the test number only: '+__sms[0].textMessage.text);
+  boardSmsSet(adm,{do:'test'}); ok(__sms.length===2 && __sms[1].phoneNumbers[0]==='+639170000009', 'the button sends one text to the test number'); bad(()=>boardSmsSet(adm,{do:'test'}),/moment ago/,'pressed twice');
+  r=boardSmsSet(adm,{do:'look'}); ok(/last online/.test(r.message) && /last test was delivered/.test(r.message), r.message);
+  __smsState='Failed'; ok(/failed on the phone \(RESULT_ERROR_GENERIC_FAILURE\)\. Check the load/.test(boardSmsSet(adm,{do:'look'}).message), 'a text the SIM could not send says so');
+  r=boardSmsSet(adm,{do:'save',mode:'ON',test:'09170000009'}); ok(r.sms.mode==='ON', 'On, with the saved log-in');
+  const n0=__sms.length, w=tripTell_(JU,D('DP-3',JU)), s=__sms[n0];
+  ok(/^email sent, text queued$/.test(w) && s.phoneNumbers.join()==='+639170000001' && s.ttl===21600 && /TCLU1234567/.test(s.textMessage.text) && !/secret|http|→/.test(s.textMessage.text) && s.textMessage.text.length<=160, 'On: the driver gets it: '+s.textMessage.text.length+' letters: '+s.textMessage.text);
+  ok(smsTrip_(JU,D('DP-3',JU))==='text already sent' && __sms.length===n0+1, 'the same trip is not texted twice');
+  ok(smsTrip_(PE,D('DP-4',PE))==='no mobile number on file' && __sms.length===n0+1, 'no good number: no text, and the office is told');
+  smsTrip_(JU,D('DP-5',JU),Object.assign(D('DP-6',JU),{containerNo:'MSKU7654321'})); ok(/DOUBLE: 1\) .*TCLU1234567\. 2\) .*MSKU7654321/.test(__sms[__sms.length-1].textMessage.text), 'a double transaction is one text');
+  __smsDown=true; const dn=tripTell_(JU,D('DP-7',JU)); ok(/^email sent, text failed: the texting service did not answer$/.test(dn), 'the service is down: the trip and the email go on: '+dn); __smsDown=false;
+  __smsPass='changed'; ok(/refused the username/.test(smsTrip_(JU,D('DP-8',JU))), 'the password was changed in the app'); __smsPass='pw-made-up';
+  ok(sheetCheck_().some(x=>x.area==='Texts to drivers' && x.level==='warn' && /PEDRO SANTOS/.test(x.text)), 'the sheet check names the drivers without a good number');
+  bad(()=>boardSms(officeLogin('hr1','test-pass-3').token||'x'),/./,'an account that is not an Admin'); bad(()=>boardSmsSet('x',{do:'test'}),/expired/i,'no log-in');
+  SMS_ON=false; ok(smsTrip_(JU,D('DP-9',JU))==='', 'SMS_ON = false'); SMS_ON=true;
+  boardSmsSet(adm,{do:'save',mode:'OFF'}); ok(smsTrip_(JU,D('DP-10',JU))==='', 'Off again');
+  man(JU)[cc]=old[0]; man(PE)[cc]=old[1]; ['SMS_SET','SMS_USER','SMS_PASS'].forEach(k=>delete __props[k]); propsStale_();
+}
 ok(__memoBad.length===0, 'update 84: no read answered from kept rows differs from a fresh read ('+__memoHits+' answered from memory)'+(__memoBad.length?' :: '+__memoBad.slice(0,3).join(' ## '):''));
 console.log(fails?('\n'+fails+' FAILED'):'\nALL PASSED');
 process.exit(fails?1:0);

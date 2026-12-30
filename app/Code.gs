@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 142;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 143;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 143, date: "Dec 30, 2026",
+    o: ["Trip texts: the portal can text a driver's phone when a trip is given to them, through 2C's own Android phone and SIM. It is off until an Admin turns it on: Check, the card Texts to drivers. The card also sends a test text and shows when the phone was last online."],
+    d: [] },
   { v: 142, date: "Dec 30, 2026",
     o: ["Assign trips on a phone: the drivers fill the bottom half of the screen, two in a row, and their list scrolls up and down."],
     d: [] },
@@ -11459,7 +11462,7 @@ function queueTell_(name, plate, lt) {
     });
     var say = function(d, pick, follows) {
       var driver = d.driver || clean_(name);
-      out.alert = notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(d, pick, follows));
+      out.alert = tripTell_(driver, d, pick, follows);
       out.chat = dispatchChat_(driver, dispatchDetails_(d, pick, follows), d.createdBy);
       [d, pick].forEach(function(x) { if (x) { out.told.push(x.id); try { tab_(DISPATCH_SHEET).getRange(x.row, DC["DRIVER ALERT"] + 1).setValue(out.alert); } catch (e) {} } });
     };
@@ -12768,7 +12771,7 @@ var EDIT_CALLS = {
   boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
   boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
   boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
-  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
+  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
 };
 // Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
 var EDIT_GRANTS = ["boardSetStatusTime", "boardTruckDriverSave", "boardChassisSave", "boardChassisRemove", "boardTruckWorkSet", "boardDepotSave", "boardDepotRemove"];
@@ -14145,7 +14148,7 @@ function dispatchCreate_(who, d, o) {
   }
   // The details of the trip go to the driver by email and in the chat (Dispatch). A double transaction is told as one trip with two parts.
   var sentPick = pick ? pick.sent : null, follows = !pick && res.double;
-  res.alert = notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(row, sentPick, follows));
+  row.id = res.id; res.alert = tripTell_(driver, row, sentPick, follows);
   res.chat = dispatchChat_(driver, dispatchDetails_(row, sentPick, follows), who);
   try {
     var dsh = tab_(DISPATCH_SHEET);
@@ -14604,6 +14607,151 @@ function notifyDriver_(name, subject, text, throttleKey) {
     return "email sent";
   } catch (e) { return "alert failed: " + e.message; }
 }
+/* ------------------------------------------------------------------ */
+/* Texts to the drivers (update 143)                                   */
+/* An Android phone of 2C with a SIM sends them: the app "SMS Gateway  */
+/* for Android" (capcom6) in Cloud Server mode. The portal gives the   */
+/* text to the app's server, and the phone picks it up there: that     */
+/* server sees the mobile number and the words, so no password, amount */
+/* or link goes into a text. The user name and password of the app are */
+/* the Script Properties SMS_USER and SMS_PASS, typed on the board     */
+/* (Check, "Texts to drivers"), and are never sent back to the board.  */
+/* OFF until an Admin turns it on. TEST: every text goes to one number.*/
+/* ------------------------------------------------------------------ */
+var SMS_ON = true;                        // false → no texts and no card on Check
+var SMS_API = "https://api.sms-gate.app/3rdparty/v1";
+var SMS_TTL_SECONDS = 6 * 3600;           // a text the phone could not send within this time (off, no signal) is dropped: an old trip text would mislead
+function smsCfg_() {
+  var o = {};
+  try { o = JSON.parse(propGet_("SMS_SET") || "{}") || {}; } catch (e) {}
+  var user = clean_(propGet_("SMS_USER")), pass = String(propGet_("SMS_PASS") || "").trim(), test = smsNo_(o.test), mode = o.mode === "ON" || (o.mode === "TEST" && test) ? o.mode : "OFF";
+  return { mode: SMS_ON && user && pass ? mode : "OFF", user: user, pass: pass, test: test, by: clean_(o.by), at: Number(o.at) || 0, last: clean_(o.last), lastAt: Number(o.lastAt) || 0 };
+}
+// A Philippine mobile number as +639XXXXXXXXX, or "" when the cell holds none. Two numbers in one cell: the first good one.
+// A number with a digit too many or too few is not guessed: the text would reach a stranger.
+function smsNo_(v) {
+  var parts = String(v === null || v === undefined ? "" : v).split(/[\/,;&\n]|\bor\b/i);
+  for (var i = 0; i < parts.length; i++) {
+    var m = parts[i].replace(/[\s().\-]/g, "").match(/(?:^|[^\d+])(?:\+?63|0)?(9\d{9})(?!\d)/);
+    if (m) return "+63" + m[1];
+  }
+  return "";
+}
+// The words as every phone shows them in one plain text: no arrows, accents or links (the networks may stop a text with a link)
+function smsText_(v) {
+  return String(v || "").replace(/\s*(?:→|->)\s*/g, " to ").replace(/₱/g, "P").replace(/×/g, "x").replace(/[–—·]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .normalize("NFD").replace(/[^\x20-\x7e\n]/g, "").replace(/(?:https?:\/\/|www\.)\S+/gi, "").replace(/\s+/g, " ").trim().slice(0, 300);
+}
+// Asks the server of the texting app. → { code, data }. Throws in words that hold neither the user name nor the password.
+function smsAsk_(m, method, path, body) {
+  var o = { method: method, muteHttpExceptions: true, headers: { Authorization: "Basic " + Utilities.base64Encode(m.user + ":" + m.pass) } }, r, d = null;
+  if (body) { o.contentType = "application/json"; o.payload = JSON.stringify(body); }
+  try { r = UrlFetchApp.fetch(SMS_API + path, o); } catch (e) { throw new Error("the texting service did not answer"); }
+  try { d = JSON.parse(r.getContentText()); } catch (e) {}
+  var code = r.getResponseCode();
+  if (code === 401 || code === 403) throw new Error("the texting app refused the username or password");
+  if (code === 429) throw new Error("too many texts at once");
+  return { code: code, data: d };
+}
+// Gives one text to the phone. The same id is never texted twice. → "text queued" (the phone has yet to send it) or "text already sent"
+function smsSend_(m, no, text, id) {
+  var r = smsAsk_(m, "post", "/messages", { id: id, textMessage: { text: smsText_(text) }, phoneNumbers: [no], ttl: SMS_TTL_SECONDS, withDeliveryReport: true });
+  if (r.code === 409) return "text already sent";
+  if (r.code < 200 || r.code > 299) throw new Error("the texting service answered " + r.code);
+  return "text queued";
+}
+function smsTripText_(d, pick) {
+  var leg = function(x) { return short_(x.pickup + " → " + x.drop) + (x.drop2 ? " → " + short_(x.drop2) : "") + (x.containerNo ? ", " + x.containerNo + (x.containerNo2 ? " + " + x.containerNo2 : "") : ""); };
+  return "2C: May bagong byahe ka. " + (pick ? "DOUBLE: 1) " + leg(d) + ". 2) " + leg(pick) : leg(d)) + ". Buksan ang 2C Driver app para sa detalye.";
+}
+// The text of a trip that was just given to its driver. → a short word for the office, "" while the texts are off. Never throws.
+function smsTrip_(name, d, pick) {
+  try {
+    var m = smsCfg_(), who = clean_(name), person = null;
+    if (m.mode === "OFF") return "";
+    if (!who) return "no driver named for the text";
+    loadManpower_(db_()).people.forEach(function(p) { if (!person && (p.name === who || sameName_(p.name, who))) person = p; });
+    var no = person ? smsNo_(person.contact) : "", test = m.mode === "TEST";
+    if (!no) return "no mobile number on file";
+    var key = clean_(d.id).replace(/[^A-Za-z0-9\-]/g, "").slice(0, 24);
+    if (!key) return "text failed: the trip has no number";
+    var said = smsSend_(m, test ? m.test : no, (test ? "TEST para kay " + who + ". " : "") + smsTripText_(d, pick), (test ? "x-" : "t-") + key + "-" + no.slice(-4));
+    return test ? said.replace("text", "test text") : said;
+  } catch (e) { return "text failed: " + e.message; }
+}
+// Tells the driver of a trip by email and by text. → the short words of both
+function tripTell_(driver, d, pick, follows) {
+  var mail = notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(d, pick, follows)), sms = smsTrip_(driver, d, pick);
+  return sms ? mail + ", " + sms : mail;
+}
+// The card "Texts to drivers" on Check. Only an Admin; the password never goes to the page, only whether there is one.
+function smsNeed_(token) {
+  screenNeed_(token, "check");
+  var ctx = needOfficeCtx_(token, "check");
+  if (ctx.perms.indexOf("users") < 0) throw new Error("Only an Admin sets up the texts to drivers.");
+  if (!SMS_ON) throw new Error("The texts to drivers are turned off (SMS_ON in Code.gs).");
+  return ctx;
+}
+function smsView_() {
+  var m = smsCfg_();
+  return { mode: m.mode, login: !!(m.user && m.pass), test: m.test, by: m.by, at: m.at ? fmt_(new Date(m.at), "MMM d, h:mm a") : "", last: !!m.last };
+}
+function boardSms(token) { smsNeed_(token); return smsView_(); }
+/* p.do: "save" { mode, test, user, pass } (an empty user and pass keep the saved ones) · "test" (one text to the test number) · "look" (the phone, and what became of the last test) */
+function boardSmsSet(token, p) {
+  editNeed_(token, "boardSmsSet");
+  p = p || {};
+  var ctx = smsNeed_(token), what = clean_(p.do), m = smsCfg_(), out = "";
+  var put = function(o) { propSet_("SMS_SET", JSON.stringify({ mode: o.mode, test: o.test, by: o.by, at: o.at, last: o.last, lastAt: o.lastAt })); };
+  if (what === "save") {
+    var mode = ["OFF", "TEST", "ON"].indexOf(p.mode) > -1 ? p.mode : "", test = smsNo_(p.test), user = clean_(p.user), pass = String(p.pass || "").trim();
+    if (!mode) throw new Error("Choose Off, Test or On.");
+    if (clean_(p.test) && !test) throw new Error("The test number is not a mobile number. Type it as 09XX XXX XXXX.");
+    if (!!user !== !!pass) throw new Error("Type both the username and the password of the texting app.");
+    if (mode !== "OFF" && !(user || (m.user && m.pass))) throw new Error("Type the username and password that the texting app shows under Cloud Server.");
+    if (mode === "TEST" && !test) throw new Error("Type the mobile number that gets the test texts.");
+    if (user) smsAskOk_({ user: user, pass: pass });      // a wrong pair is not saved
+    if (user) { propSet_("SMS_USER", user); propSet_("SMS_PASS", pass); }
+    put({ mode: mode, test: test, by: ctx.name, at: Date.now(), last: m.last, lastAt: m.lastAt });
+    logBoard_(ctx.name, "TEXTS TO DRIVERS " + mode, user ? "new log-in of the texting app" : ""); liveBump_("o");
+    out = mode === "ON" ? "On: a driver gets a text when a trip is given to them." : mode === "TEST" ? "Test: every trip text goes to the test number, none to a driver." : "Saved. The texts are off.";
+  } else if (what === "test") {
+    if (!m.user || !m.pass) throw new Error("Save the username and password of the texting app first.");
+    if (!m.test) throw new Error("Save a test number first.");
+    if (Date.now() - m.lastAt < 20000) throw new Error("A test was sent a moment ago. Wait a little.");
+    var id = "test-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 9000 + 1000);
+    try { smsSend_(m, m.test, "2C: Test ito ng text mula sa 2C Portal. Kung nabasa mo ito, gumagana na.", id); } catch (e) { throw new Error("The test was not sent: " + e.message + "."); }
+    var o = {}; try { o = JSON.parse(propGet_("SMS_SET") || "{}") || {}; } catch (e2) {}
+    put({ mode: o.mode || "OFF", test: m.test, by: m.by, at: m.at, last: id, lastAt: Date.now() });
+    logBoard_(ctx.name, "TEXTS TO DRIVERS TEST", "one test text");
+    out = "The test was handed to the phone. It should arrive within a minute.";
+  } else if (what === "look") {
+    if (!m.user || !m.pass) throw new Error("Save the username and password of the texting app first.");
+    out = smsLook_(m);
+  } else throw new Error("Unknown step.");
+  propsStale_();
+  return { ok: true, message: out, sms: smsView_() };
+}
+function smsAskOk_(m) {
+  var r;
+  try { r = smsAsk_(m, "get", "/devices"); } catch (e) { throw new Error("Not saved: " + e.message + "."); }
+  if (r.code !== 200 || !Array.isArray(r.data)) throw new Error("Not saved: the texting service answered " + r.code + ".");
+  return r.data;
+}
+function smsLook_(m) {
+  var said = [], list;
+  try { list = smsAsk_(m, "get", "/devices"); } catch (e) { throw new Error("The phone could not be checked: " + e.message + "."); }
+  if (list.code !== 200 || !Array.isArray(list.data)) throw new Error("The phone could not be checked: the texting service answered " + list.code + ".");
+  var seen = list.data.filter(function(x) { return x && !x.deletedAt; }).map(function(x) { return new Date(x.lastSeen).getTime() || 0; }).sort(function(a, b) { return b - a; });
+  said.push(!seen.length ? "No phone is signed in to this account." : seen[0] ? "The phone was last online " + fmt_(new Date(seen[0]), "MMM d, h:mm a") + "." : "A phone is signed in, but it was never online.");
+  if (m.last) {
+    var r = null; try { r = smsAsk_(m, "get", "/messages/" + encodeURIComponent(m.last)); } catch (e) {}
+    var st = r && r.code === 200 && r.data ? clean_(r.data.state) : "", rc = st && (r.data.recipients || [])[0];
+    var words = { Pending: "is still waiting for the phone", Processed: "is on the phone, not sent yet", Sent: "was sent by the phone", Delivered: "was delivered", Failed: "failed on the phone", Cancelled: "was cancelled", Cancelling: "is being cancelled" };
+    said.push(st ? "The last test " + (words[st] || "is " + st) + (st === "Failed" && rc && rc.error ? " (" + clean_(rc.error).slice(0, 80) + "). Check the load and the signal of the SIM" : "") + "." : "What became of the last test could not be read.");
+  }
+  return said.join(" ");
+}
 // The details of a trip the office sent, as the driver reads them in the email and in the chat.
 // pick = the pick-up loaded sent with it (a double transaction: one trip, two parts); follows = it is the pick-up of a return the driver already has
 function dispatchDetails_(d, pick, follows) {
@@ -14638,13 +14786,13 @@ function dispatchChat_(driver, details, who) {
 // Trips typed straight into the DISPATCH tab get their alert here (every 30 minutes, from portalTick)
 function alertTypedDispatches_() {
   if (queueOn_()) return queueSweep_();      // one trip at a time: a trip is told when it shows to the driver
-  if (driverAlertMode_() === "OFF") return "Driver alerts are off.";
+  if (driverAlertMode_() === "OFF" && smsCfg_().mode === "OFF") return "Driver alerts are off.";
   var m = null, n = 0, cutoff = Date.now() - 5 * 86400000;
   dispatchList_().forEach(function(d) {
     if (d.status !== "ASSIGNED" || (d.alert && !/^planned$/i.test(d.alert)) || !TRIP_TYPES[d.tripType] || (d.createdMs && d.createdMs < cutoff)) return;
     var driver = d.driver;
     if (!driver) { m = m || master_(); var a = m.assign[normPlate_(d.plate)]; driver = a ? a.driver : ""; }
-    dispatchMark_(d.row, { "DRIVER ALERT": notifyDriver_(driver, "2C: May bagong byahe para sa iyo", dispatchAlertText_(d)) });
+    dispatchMark_(d.row, { "DRIVER ALERT": tripTell_(driver, d) });
     dispatchChat_(driver, dispatchDetails_(d), d.createdBy);
     n++;
   });
@@ -15277,6 +15425,12 @@ function sheetCheck_() {
         else add("ok", "Driver alerts", "Every driver has an email address for alerts.");
       }
     } else add("ok", "Driver alerts", "Alerts to drivers are switched off (DRIVER_ALERTS = OFF).");
+    if (SMS_ON) {      // update 143
+      var smsM = smsCfg_().mode, noCell = drivers.filter(function(p) { return !smsNo_(p.contact); }).map(function(p) { return p.name; });
+      if (smsM === "OFF") add("ok", "Texts to drivers", "The texts to drivers are off." + (noCell.length ? " " + noCell.length + " driver(s) have no good mobile number in MANPOWER." : ""));
+      else if (noCell.length) add("warn", "Texts to drivers", noCell.length + " driver(s) have no good mobile number, so they get no text: " + some(noCell) + ".", "Write their number in the contact column of MANPOWER as 09XX XXX XXXX.");
+      else add("ok", "Texts to drivers", (smsM === "TEST" ? "On test: every text goes to the test number." : "On.") + " Every driver has a mobile number.");
+    }
   }
 
   // ---- PLATE + TRUCK ASSIGN

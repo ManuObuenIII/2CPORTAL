@@ -156,8 +156,21 @@
       if(m&&String(o.method).toLowerCase()==="delete"){ g.__ocrDeleted.push(m[1]); return resp(204,""); }
       return resp(404,"{}");
     }
+    if(/^https:\/\/api\.sms-gate\.app\//.test(u)) return smsGate(u,o);
     if(/script\.google\.com\/macros\/s\//.test(u)) return mekaniko(o);
     g.__viber.push(o.payload); return resp(200,JSON.stringify({status:0})); } };
+  // The server of the texting app (update 143), after its published API: Basic log-in, POST /messages (202, 409 for a known id), GET /messages/{id}, GET /devices
+  g.__sms=[]; g.__smsDown=false; g.__smsUser="GW1234"; g.__smsPass="pw-made-up"; g.__smsState="Delivered"; g.__smsSeen=null;
+  function smsGate(u,o){
+    if(g.__smsDown) throw new Error("Address unavailable: "+u);
+    if(((o.headers||{}).Authorization||"")!=="Basic "+g.Utilities.base64Encode(g.__smsUser+":"+g.__smsPass)) return resp(401,'{"message":"Unauthorized"}');
+    const m=String(o.method||"get").toLowerCase(), path=u.replace(/^.*\/3rdparty\/v1/,"");
+    if(m==="get"&&path==="/devices") return resp(200,JSON.stringify([{id:"dev1",name:"Phone",lastSeen:g.__smsSeen||new Date().toISOString()}]));
+    if(m==="get"&&path.indexOf("/messages/")===0){ const x=g.__sms.find(y=>y.id===decodeURIComponent(path.slice(10))); return x?resp(200,JSON.stringify({id:x.id,state:g.__smsState,recipients:[{phoneNumber:x.phoneNumbers[0],state:g.__smsState,error:g.__smsState==="Failed"?"RESULT_ERROR_GENERIC_FAILURE":""}]})):resp(404,"{}"); }
+    if(m==="post"&&path==="/messages"){ const b=JSON.parse(o.payload); if(o.contentType!=="application/json"||!b.textMessage||!b.textMessage.text||!(b.phoneNumbers||[]).length||String(b.id).length>36) return resp(400,"{}");
+      if(g.__sms.some(y=>y.id===b.id)) return resp(409,"{}"); g.__sms.push(b); return resp(202,JSON.stringify({id:b.id,state:"Pending"})); }
+    return resp(404,"{}");
+  }
   // MyMekaniko's web app (doPost), as Code.gs calls it. Tests set __mmKey, __mmUnits (the motorpool's units) and __mmDown.
   g.__mmKey="KEY-2C-TEST-1234567890"; g.__mmUnits=[]; g.__mmCalls=[]; g.__mmDown=false; let joN=0;
   function mekaniko(o){

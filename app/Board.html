@@ -2105,6 +2105,12 @@
         <p class="sub" id="pbLead"></p>
         <div class="scroll" id="pbList"></div>
       </div>
+      <div class="card" id="smCard" hidden>
+        <h3>Texts to drivers</h3>
+        <p class="sub" id="smLead"></p>
+        <div id="smForm"></div>
+        <p class="sub" id="smMsg" role="status"></p>
+      </div>
       <div class="card"><h3>Sheet check</h3><div id="ckList"></div></div>
       <p class="muted">The check only reads DATABASE 2C and the portal's settings. It changes nothing. The same check runs from the Apps Script editor with checkSheet.</p>
     </div>
@@ -2757,7 +2763,7 @@ $("logoutBtn").onclick = function() {
   ["dtBoardCount", "dtTaskCount", "dtAttCount", "dtAttSum", "tkMsg"].forEach(function(id) { $(id).textContent = ""; });
   PR.data = null; PR.find = ""; $("prFind").value = ""; WD.open = ""; B.fleet = { filter: "ALL", q: "", view: "cards" }; B.mapFilter = ""; $("flSearch").value = ""; menu(false);
   $("chatTitle").textContent = "Choose a conversation"; $("chatSub").textContent = ""; $("chatIn").value = ""; $("chatIn").disabled = $("chatSend").disabled = true;
-  PY.week = 0; PY.data = null; PY.open = {}; PY.adj = ""; FU.data = null; WT.data = null; WT.rows = null; WT.free = null; CK.data = null;
+  PY.week = 0; PY.data = null; PY.open = {}; PY.adj = ""; FU.data = null; WT.data = null; WT.rows = null; WT.free = null; CK.data = null; SMS.data = null; $("smForm").innerHTML = $("smMsg").textContent = ""; $("smCard").hidden = true;
   go("live"); show("loginView"); $("liUser").value = ""; $("liUser").focus();
 };
 // The version beside the title: what each version added, newest first (asked once, then kept until the page is reloaded)
@@ -2790,7 +2796,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 142;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 143;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3138,7 +3144,7 @@ function go(tab) {
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check") { if (!CK.data) loadCheck(); else loadProblems(true); }      // update 94: the kept list shows at once and is brought up to date
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -13127,11 +13133,44 @@ $("wtCsv").onclick = function() {
     .concat(WT.rows.map(function(x) { var r = x.r; return [r.date, r.consignee, r.plate, r.driver, r.containerNo, r.size, r.arrived, r.start, r.end, r.queue, r.unload, r.hours, WT.free, x.over, r.receivedBy, r.tripId]; })));
 };
 
+/* ---------- texts to drivers (update 143): the card on Check, Admin only ---------- */
+var SMS = { data: null };
+async function loadSms() {
+  var card = $("smCard");
+  if (!can("users") || !mayDo("boardSmsSet")) { card.hidden = true; return; }
+  if (SMS.data) return;
+  try { SMS.data = await call("boardSms", B.token); renderSms(); } catch (e) { card.hidden = true; }      // an older server, or turned off
+}
+function renderSms() {
+  var d = SMS.data, opt = function(v, t) { return '<option value="' + v + '"' + (d.mode === v ? " selected" : "") + '>' + t + '</option>'; };
+  $("smCard").hidden = false;
+  $("smLead").textContent = (d.mode === "ON" ? "On: a driver gets a text when a trip is given to them." : d.mode === "TEST" ? "Test: every trip text goes to the test number, none to a driver." : "Off: no texts are sent.") + (d.at ? " Set by " + d.by + ", " + d.at + "." : "");
+  $("smForm").innerHTML = '<div class="grid2">' +
+    '<div><label for="smUser">Username in the texting app</label><input id="smUser" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (d.login ? "Saved. Type only to change it" : "Shown in the app under Cloud Server") + '"></div>' +
+    '<div><label for="smPass">Password in the texting app</label><input id="smPass" type="password" autocomplete="new-password" placeholder="' + (d.login ? "Saved. Type only to change it" : "Shown in the app under Cloud Server") + '"></div>' +
+    '<div><label for="smTest">Test number</label><input id="smTest" type="tel" inputmode="tel" autocomplete="off" placeholder="09XX XXX XXXX" value="' + esc(d.test.replace(/^\+63/, "0")) + '"></div>' +
+    '<div><label for="smMode">Trip texts</label><select id="smMode">' + opt("OFF", "Off") + opt("TEST", "Test only") + opt("ON", "On") + '</select></div></div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn sm" id="smSave">Save</button><button class="btn sm plain" id="smTry"' + (d.login && d.test ? "" : " disabled") + '>Send a test text</button><button class="btn sm plain" id="smLook"' + (d.login ? "" : " disabled") + '>Check the phone</button></div>';
+  $("smSave").onclick = function() {
+    if ($("smMode").value === "ON" && d.mode !== "ON" && !pressTwice(this, "Press again: text the drivers from now on")) return;
+    smsDo({ do: "save", mode: $("smMode").value, test: $("smTest").value, user: $("smUser").value, pass: $("smPass").value }, this);
+  };
+  $("smTry").onclick = function() { smsDo({ do: "test" }, this); };
+  $("smLook").onclick = function() { smsDo({ do: "look" }, this); };
+}
+async function smsDo(p, b) {
+  var all = $("smForm").querySelectorAll("button"), was = Array.prototype.map.call(all, function(x) { return x.disabled; });
+  Array.prototype.forEach.call(all, function(x) { x.disabled = true; }); $("smMsg").textContent = "One moment…";
+  try { var r = await call("boardSmsSet", B.token, p); if (p.do === "save") { SMS.data = r.sms; renderSms(); } else Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); $("smMsg").textContent = r.message; }
+  catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); $("smMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
+}
+
 /* ---------- sheet check ---------- */
 var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
   if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
+  loadSms();
   loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };
