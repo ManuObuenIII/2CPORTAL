@@ -165,9 +165,13 @@ function numberText(v, pat) {
   if (d !== undefined) { const keep = (dec.match(/0/g) || []).length; while (d.length > keep && d.endsWith('0')) d = d.slice(0, -1); }
   return (neg && t !== 0 ? '-' : '') + plain(p.slice(0, m.index)) + i + (d ? '.' + d : dot >= 0 && d === '' && !dec ? '.' : '') + plain(p.slice(m.index + core.length));
 }
-const general = v => { let t = String(Number(v.toPrecision(15))); if (Math.abs(v) >= 1e15 || (v !== 0 && Math.abs(v) < 1e-5)) return v.toExponential().replace('e', 'E').replace(/E([+-])(\d)$/, 'E$10$2'); return String(Math.round(Number(t) * 1e10) / 1e10); };
+// Automatic format of Google Sheets: at most 10 significant digits (28599.8133333 shows as 28599.81333), a whole number in full
+const general = v => { if (Math.abs(v) >= 1e15 || (v !== 0 && Math.abs(v) < 1e-5)) return v.toExponential().replace('e', 'E').replace(/E([+-])(\d)$/, 'E$10$2'); if (Number.isInteger(v)) return String(v); const ints = Math.floor(Math.log10(Math.abs(v))) + 1; return String(Number(v.toPrecision(Math.min(15, Math.max(10, ints))))); };
 function display(v, pat, tz) {
-  if (v instanceof Date) { const p = pat && pat !== '@' && isDatePat(pat) ? pat : DEFAULT_DATE; try { return formatDate(v, tz || TZ, datePattern(p)); } catch (e) { return formatDate(v, tz || TZ, 'dd/MM/yyyy HH:mm:ss'); } }
+  if (v instanceof Date) {          // Google shows a time rounded to the nearest second (10:56:38.7 shows as 10:56:39), unless the format shows parts of a second
+    const p = pat && pat !== '@' && isDatePat(pat) ? pat : DEFAULT_DATE, whole = new Date(Math.round(v.getTime() / 1000) * 1000);
+    try { const sp = datePattern(p); return formatDate(/s\.0/i.test(p) ? v : whole, tz || TZ, sp); } catch (e) { return formatDate(whole, tz || TZ, 'dd/MM/yyyy HH:mm:ss'); }
+  }
   if (v === true) return 'TRUE'; if (v === false) return 'FALSE';
   if (typeof v === 'number') return pat && pat !== '@' && !/^general$/i.test(pat) && /[#0?]/.test(pat) ? numberText(v, pat) : general(v);
   return String(v === null || v === undefined ? '' : v);

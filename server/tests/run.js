@@ -30,6 +30,10 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
   const http = (p, o) => fetch('http://127.0.0.1:' + port + p, o), call = async (app, fn, ...args) => (await http('/a/' + app + '/run', { method: 'POST', body: JSON.stringify({ fn, args }) })).json();
   const byHost = (host, p, h) => new Promise(done => require('http').get({ port, path: p, headers: Object.assign({ Host: host }, h) }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => done({ code: r.statusCode, b, h: r.headers })); }));
   try {
+    console.log('— a cell shows as in Google (values seen in the real sheets)');
+    { const sh = (v, p) => require('../src/gas').display(v, p, 'Asia/Manila');
+      ok(sh(28599.8133333333, '') === '28599.81333' && sh(20.0000051553, '') === '20.00000516' && sh(28.3618837019, '') === '28.3618837' && sh(1234567890123, '') === '1234567890123' && sh(0.5, '') === '0.5', 'a number without a format shows 10 significant digits');
+      ok(sh(new Date('2026-12-29T02:56:38.731Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:39' && sh(new Date('2026-12-29T02:56:38.231Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:38', 'a time shows rounded to the nearest second'); }
     console.log('— the tools before the move');
     let r = await tool('copy-from-sheets'); ok(r.code === 1 && /get-code/.test(r.o), 'the copy says that the code comes first', r.o); setts();
     r = await tool('fetch-apps'); ok(r.code === 0 && fs.existsSync(path.join(dir, 'apps/one/Index.html')) && !fs.existsSync(path.join(dir, 'apps/one/ServerMove.gs')), 'the code comes from Drive, without the file of the old side', r.o);

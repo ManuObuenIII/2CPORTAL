@@ -74,7 +74,7 @@ run(process.argv.includes('--check') ? 'The check' : 'The copy', async () => {
       }
     }
     for (const s of here.sheets) if (!b.tabs.some(t => t.title === s.name)) diff.push(s.name + ': only on the server');
-    bad += diff.length; console.log(`${b.name}: ${b.tabs.length} tabs, ${rows} rows, ${cells} cells compared, ${diff.length} different`); diff.slice(0, 25).forEach(d => console.log('  ' + d)); if (diff.length > 25) console.log('  …');
+    bad += diff.length; console.log(`${b.name}: ${b.tabs.length} tabs, ${rows} rows, ${cells} cells compared, ${diff.length} different`); diff.slice(0, 25).forEach(d => console.log('  ' + d)); if (diff.length > 25) { const by = {}; for (const d of diff) { const k = d.split(/!R\d+C\d+: |: /)[0]; by[k] = (by[k] || 0) + 1; } console.log('  … by tab: ' + Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => k + ' ' + n).join(', ')); }
   }
   console.log(check ? (bad ? 'CHECK: ' + bad + ' differences (work done in the Sheets since the copy also shows here)' : 'CHECK: everything is the same') : 'COPY DONE');
   if (!check) await state.set('COPIED_AT', new Date().toISOString());
