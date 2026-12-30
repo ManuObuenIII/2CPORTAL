@@ -2811,7 +2811,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 148;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 149;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -10265,7 +10265,8 @@ function renderShip() {
     $("spIncOcl").hidden = !oc;
     if (oc) $("spIncOcl").innerHTML = '📥 New rows of <a target="_blank" rel="noopener" href="' + esc(oc.url) + '">OCL\'s sheet' + (ol && ol.name ? ' <b>' + esc(ol.name) + '</b>' : '') + '</a> (Trucking ' + esc((oc.trucking || []).join(" or ") || "any") +
       ', no Gateout yet) are copied into this sheet each time it is read; only empty cells are filled, and nothing is written into OCL\'s sheet. ' +
-      (!ol ? 'Not copied yet.' : !ol.ok ? '<b style="color:#b91c1c">Copy failed: ' + esc(ol.error) + '</b>' : 'Last copy ' + esc(ol.at) + ': ' + ol.waiting + ' waiting for 2C, ' + ol.added + ' row' + (ol.added === 1 ? '' : 's') + ' added, ' + ol.filled + ' empty cell' + (ol.filled === 1 ? '' : 's') + ' filled.');
+      (!ol ? 'Not copied yet.' : !ol.ok ? '<b style="color:#b91c1c">Copy failed: ' + esc(ol.error) + '</b>' : 'Last copy ' + esc(ol.at) + ': ' + ol.waiting + ' waiting for 2C, ' + ol.added + ' row' + (ol.added === 1 ? '' : 's') + ' added, ' + ol.filled + ' empty cell' + (ol.filled === 1 ? '' : 's') + ' filled.') +
+      othersLine(inc.others || []);
     $("spIncMsg").textContent = (inc.at ? "Read " + inc.at + " · " : "") + inc.rows + " container" + (inc.rows === 1 ? "" : "s") + " in the sheet · " + inc.waiting + (inc.waiting === 1 ? " waits" : " wait") + " at the port. It is read again every " + inc.every +
       " minutes while the board is open." + (inc.hidden ? " " + inc.hidden + (inc.hidden === 1 ? " row is" : " rows are") + " hidden in the sheet and left out (" + rowRuns(inc.hiddenRows) +
         (inc.hidden > inc.hiddenRows.length ? " and more" : "") + "): show a row again there and its container is listed again." : "") +
@@ -11070,6 +11071,13 @@ function shipBudget(list) {
   var off = el.querySelector("#tbOff");
   if (off) off.onclick = function() { if (!pressTwice(off, "Press again to take it off")) return; send(off, { ids: ids, clear: true }); };
   el.querySelector("#tbAmt").focus();
+}
+// Update 149: the containers whose Trucking in OCL's sheet is no longer 2C
+function othersLine(l) {
+  var say = function(a) { return a.slice(0, 20).map(function(x) { return '<b>' + esc(x.no) + '</b> (' + esc(x.trucking === "nobody" ? "Trucking empty" : x.trucking) + ')'; }).join(", ") + (a.length > 20 ? ' and ' + (a.length - 20) + ' more' : ''); };
+  var off = l.filter(function(x) { return !x.trip; }), on = l.filter(function(x) { return x.trip; });
+  return (off.length ? '<br><span id="spIncOthers">🚚 Not on Booking, another trucker takes ' + (off.length === 1 ? 'it' : 'them') + ' now: ' + say(off) + '. Back on the list when Trucking says 2C again.</span>' : '') +
+    (on.length ? '<br><span id="spIncOthersTrip" style="color:#b45309">⚠️ Has a trip in the portal, but its Trucking is no longer 2C: ' + say(on) + '. Cancel the trip if another trucker takes it.</span>' : '');
 }
 $("spIncRead").onclick = async function() {
   var b = this; b.disabled = true;
