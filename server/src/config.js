@@ -40,6 +40,9 @@ module.exports = {
   mapsHelperUrl: process.env.MAPS_HELPER_URL || '', mapsHelperKey: process.env.MAPS_HELPER_KEY || '',
   chrome: process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium'].find(f => fs.existsSync(f)) || '',
   sheetsPollSeconds: Number(process.env.SHEETS_POLL_SECONDS || 20),
+  // The cells of a sheet that stays in Google are asked for again after this long even when Google says that nobody changed it: rows that a
+  // formula brings in (IMPORTRANGE, as in OCL's dispatch sheet) do not change the file's time. With such a formula in a used tab: the second number. 0 = never.
+  sheetsRereadSeconds: Number(process.env.SHEETS_REREAD_SECONDS || 600), sheetsImportSeconds: Number(process.env.SHEETS_IMPORT_SECONDS || 60),
   remoteKeepHours: Number(process.env.REMOTE_KEEP_HOURS || 26),      // a sheet that stays in Google is kept ready this long after its last use
   webTimeoutMs: Number(process.env.WEB_TIMEOUT_MS || 120000), jobTimeoutMs: Number(process.env.JOB_TIMEOUT_MS || 330000),
   api: {   // only the tests change these

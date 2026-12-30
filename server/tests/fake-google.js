@@ -10,7 +10,7 @@ function start(port) {
   w.cell = (id, tab, a) => { const t = w.books[id].tabs.find(x => x.title === tab), m = /^([A-Z]+)(\d+)$/.exec(a); return t.cells[m[2] + ':' + num(m[1])] || {}; };
   const shown = c => { const v = c.v; if (v === undefined || v === '') return undefined; if (typeof v === 'number') { const p = c.nf && (c.nf.pattern || { DATE: 'dd/mm/yyyy', DATE_TIME: 'dd/mm/yyyy hh:mm:ss' }[c.nf.type]); return p && G.isDatePat(p) ? G.display(grid.serialDate(v, TZ), p, TZ) : G.display(v, p || '', TZ); } return v === true ? 'TRUE' : v === false ? 'FALSE' : String(v); };
   const out = c => { const o = {}; if (c.v !== undefined && c.v !== '') { o.effectiveValue = typeof c.v === 'number' ? { numberValue: c.v } : typeof c.v === 'boolean' ? { boolValue: c.v } : { stringValue: c.v }; o.formattedValue = shown(c); } if (c.f) o.userEnteredValue = { formulaValue: c.f }; if (c.note) o.note = c.note; if (c.nf) o.userEnteredFormat = o.effectiveFormat = { numberFormat: c.nf }; return o; };
-  const range = (b, a) => { const m = /^'((?:[^']|'')*)'!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(a), t = b.tabs.find(x => x.title === m[1].replace(/''/g, "'")); if (!t) throw Object.assign(new Error('Unable to parse range: ' + a), { code: 400 }); return { t, r0: +m[3], c0: num(m[2]), r1: +(m[5] || m[3]), c1: num(m[4] || m[2]) }; };
+  const range = (b, a) => { const m = /^'((?:[^']|'')*)'(?:!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?)?$/.exec(a), t = m && b.tabs.find(x => x.title === m[1].replace(/''/g, "'")); if (!t) throw Object.assign(new Error('Unable to parse range: ' + a), { code: 400 }); return m[2] ? { t, r0: +m[3], c0: num(m[2]), r1: +(m[5] || m[3]), c1: num(m[4] || m[2]) } : { t, r0: 1, c0: 1, r1: t.rows, c1: t.cols }; };      // a tab's name alone: the whole tab
   const at = (t, r, c) => { if (r > t.rows || c > t.cols) throw Object.assign(new Error('Range exceeds grid limits'), { code: 400 }); return t.cells[r + ':' + c] = t.cells[r + ':' + c] || {}; };
   const typed = (c, v) => {      // USER_ENTERED
     delete c.f; if (typeof v !== 'string') { c.v = v; return; } if (v[0] === "'") { c.v = v.slice(1); return; } if (v[0] === '=') { c.f = v; c.v = 0; return; }
@@ -21,6 +21,9 @@ function start(port) {
       const buf = Buffer.concat(list), u = new URL(req.url, 'http://x'), P = u.pathname, say = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(typeof j === 'string' ? j : JSON.stringify(j)); };
       try {
         if (P === '/token') { const f = new URLSearchParams(buf.toString()); return say(200, { access_token: f.get('refresh_token'), expires_in: 3600 }); }
+        if (P === '/hop') { res.writeHead(302, { Location: '/landed' }); return res.end(); }      // a Google web app answers a POST with a 302, and gives its answer only to a GET there
+        if (P === '/landed') { if (req.method === 'GET') return say(200, { ok: true, v: 'pong' }); res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!DOCTYPE html><html>Page not found</html>'); }
+        if (P === '/echo') return say(200, { method: req.method, body: buf.toString(), type: req.headers['content-type'] || '' });
         if (!/^Bearer (owner|mail)$/.test(req.headers.authorization || '')) return say(401, { error: { message: 'no sign-in' } });
         if (w.refuse > 0) { w.refuse--; return say(429, { error: { message: 'Quota exceeded' } }); }
         const who = req.headers.authorization.slice(7), J = () => JSON.parse(buf.toString() || '{}'); let m;

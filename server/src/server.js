@@ -99,7 +99,7 @@ async function admin(req, res) {
 const state = () => ({
   live: cfg.live, google: cfg.googleRefreshToken ? 'connected' : 'NOT connected', mail: cfg.mail.googleRefreshToken ? 'connected' : 'NOT connected', mailAddressesNotAllowedYet: rt.mail.missing(), maps: cfg.mapsHelperUrl ? 'helper' : cfg.mapsKey ? 'key' : 'NOT set', chrome: !!cfg.chrome,
   apps: Object.fromEntries([...rt.apps.values()].map(a => [a.key, a.error ? 'ERROR ' + a.error : { code: a.version, settings: a.props.size, address: a.cfg.publicUrl }])),
-  sheetsHere: [...rt.store.books.values()].map(b => b.name + ' (' + b.sheets.length + ' tabs)'), sheetsInGoogle: [...rt.remotes.books.values()].map(b => b.name + (b.error ? ' ERROR ' + b.error : '')),
+  sheetsHere: [...rt.store.books.values()].map(b => b.name + ' (' + b.sheets.length + ' tabs)'), sheetsInGoogle: [...rt.remotes.books.values()].map(b => b.name + (b.readAt ? ' (cells read ' + new Date(b.readAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila' }) + ')' : '') + (b.error ? ' ERROR ' + b.error : '')),
   timers: [...rt.triggers.values()].map(t => ({ app: t.app, fn: t.fn, next: isFinite(nextRun(t)) ? new Date(nextRun(t)).toString().slice(0, 21) : 'when its sheet changes', error: t.error || undefined })),
 });
 

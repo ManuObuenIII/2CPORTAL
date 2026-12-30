@@ -79,12 +79,29 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     srv.kill('SIGKILL'); await wait(300); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'and after a crash');
     r = await Promise.all(Array.from({ length: 60 }, (_, i) => call('one', 'add', 'P' + i, i))); ok(new Set(r.map(x => x.v)).size === 60, '60 people saving at the same moment get 60 rows'); await down();
 
+    console.log('— a sheet in Google whose rows change while its time in Drive stays (OCL\'s dispatch sheet: IMPORTRANGE)');
+    { const A1 = () => g.cell(R1, 'Rates', 'A1'), warm = async () => { for (let i = 0; i < 50 && !/sheets in Google ready/.test(srv.log); i++) await wait(100); };
+      const seen = async want => { for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== want; i++) await wait(150); return (await call('one', 'other')).v[0][0]; };
+      env.SHEETS_REREAD_SECONDS = '1'; env.SHEETS_IMPORT_SECONDS = '0'; await up(false); await warm();
+      A1().v = 'late'; r = await seen('late'); ok(r === 'late', 'a change that leaves the time in Drive as it was is seen after the set time', r);
+      await wait(2500); let r0 = g.reads, a0 = g.asks; await wait(2500); ok(g.reads === r0 && g.asks > a0, 'while nothing changes, a tab costs one light request and is not read again', [g.reads - r0, g.asks - a0]); await down();
+      env.SHEETS_REREAD_SECONDS = '0'; env.SHEETS_IMPORT_SECONDS = '1'; await up(false); await warm();
+      A1().v = 'quiet'; await wait(2500); r = (await call('one', 'other')).v[0][0]; ok(r === 'late', 'with that check switched off, only the time in Drive counts', r);
+      r0 = g.reads; g.books[R1].tabs[0].cells['1:4'] = { v: 'x', f: '=IMPORTRANGE("abc","Dispatching!A30000:U100000")' }; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && g.reads === r0; i++) await wait(150); await wait(300);
+      A1().v = 'imported'; r = await seen('imported'); ok(r === 'imported', 'a spreadsheet with IMPORTRANGE in a used tab is checked on its own, shorter time', r);
+      delete g.books[R1].tabs[0].cells['1:4']; A1().v = 'a'; g.books[R1].mod = ++g.n; await seen('a'); await down(); delete env.SHEETS_REREAD_SECONDS; delete env.SHEETS_IMPORT_SECONDS; }
+
     console.log('— the switch'); setts(); g.cell(B1, 'Trips', 'A2').v = 'ANA MARIE';
     r = await tool('go-live', '--check'); ok(r.code === 0 && /READY/.test(r.o), 'the last check says ready', r.o);
     r = await tool('copy-from-sheets'); ok(r.code === 0, 'the last copy replaces the rehearsal', r.o); r = await tool('copy-from-sheets', '--check'); ok(/everything is the same/.test(r.o), 'and is the same as Google again', r.o);
     r = await tool('go-live'); ok(r.code === 0 && /MARKED LIVE/.test(r.o), 'it goes live', r.o); setts(); r = await tool('copy-from-sheets'); ok(r.code === 1 && /erase/.test(r.o) && g.files.s1, 'after that a copy from Google is refused', r.o);
     await up(true); ok(/ LIVE /.test(srv.log), 'the server is live'); await http('/admin/run', { method: 'POST', headers: { 'x-admin-key': fs.readFileSync(path.join(dir, 'setup-key'), 'utf8') }, body: JSON.stringify({ app: 'one', fn: 'setup' }) });
     r = (await pool.query('select fn, spec from app_triggers order by fn')).rows; ok(r.length === 2 && r[0].spec.book === B1 && r[1].spec.everyMinutes === 1, 'its timers are the ones the old app had', r);
+    r = await call('one', 'post', base + '/hop', '{"op":"ping"}', 'text/plain'); ok(r.ok && /"v":"pong"/.test(r.v), 'a POST that Google answers with a 302 gets its answer (the maps helper)', r);
+    r = await call('one', 'post', base + '/echo', '{"a":1}', 'application/json'); let e = r.ok ? JSON.parse(r.v) : {}; ok(e.method === 'POST' && e.body === '{"a":1}' && e.type === 'application/json', 'a plain POST still carries its text and type', r);
+    r = await call('one', 'post', base + '/echo', { a: '1', b: 'x y' }); e = r.ok ? JSON.parse(r.v) : {}; ok(e.method === 'POST' && e.body === 'a=1&b=x+y' && /x-www-form-urlencoded/.test(e.type), 'and a form', r);
+    r = await call('one', 'post', base + '/echo', null); e = r.ok ? JSON.parse(r.v) : {}; ok(e.method === 'POST' && e.body === '' && e.type === '', 'a POST with nothing in it stays a POST', r);
+    r = await call('one', 'put', base + '/echo'); e = r.ok ? JSON.parse(r.v) : {}; ok(e.method === 'PUT' && e.body === 'p', 'a PUT stays a PUT', r);
     await call('one', 'mail'); for (let i = 0; i < 30 && !g.sent.length; i++) await wait(100); ok(g.sent.length === 1 && /To: client@example.com/i.test(g.sent[0]) && /From: .*mail@example.com/i.test(g.sent[0]) && /x\.csv/.test(g.sent[0]), 'an email leaves from the mailbox, once; the held one of the rehearsal does not', g.sent.length);
     const last = () => g.sent[g.sent.length - 1]; await call('one', 'ask'); ok(/From: <mail@example.com>/.test(last()), 'an address the mailbox may not use yet: the email leaves from the mailbox', last());
     r = await byHost('localhost', '/admin/state', { 'x-admin-key': fs.readFileSync(path.join(dir, 'setup-key'), 'utf8') }); ok(JSON.parse(r.b).mailAddressesNotAllowedYet.join() === 'pre@example.com', 'and the status names it');

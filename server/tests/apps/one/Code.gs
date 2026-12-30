@@ -13,6 +13,8 @@ function other() { return SpreadsheetApp.openById('REMOTE00000000000000000000000
 function otherSet(v) { SpreadsheetApp.openById('REMOTE000000000000000000000001').getSheetByName('Rates').getRange('B2').setValue(v); return true; }
 function mail() { MailApp.sendEmail({ to: 'client@example.com', subject: 'Trip', body: 'Hello', attachments: [Utilities.newBlob('a,b', 'text/csv', 'x.csv')] }); return MailApp.getRemainingDailyQuota(); }
 function sister() { return UrlFetchApp.fetch('https://script.google.com/macros/s/OLDTWO/exec', { method: 'post', contentType: 'application/json', payload: '{"x":5}' }).getContentText(); }
+function post(url, payload, type) { var o = { method: 'post', headers: { 'X-Test': '1' } }; if (payload !== null) o.payload = payload; if (type) o.contentType = type; return UrlFetchApp.fetch(url, o).getContentText(); }
+function put(url) { return UrlFetchApp.fetch(url, { method: 'put', payload: 'p', contentType: 'text/plain' }).getContentText(); }
 function outside() { return UrlFetchApp.fetch('https://example.com/').getResponseCode(); }
 function tick() { var p = PropertiesService.getScriptProperties(); p.setProperty('TICKS', String(Number(p.getProperty('TICKS') || 0) + 1)); }
 function ticks() { return PropertiesService.getScriptProperties().getProperty('TICKS'); }
