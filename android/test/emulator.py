@@ -182,7 +182,9 @@ def pushes(D):
     press("PUSHSTATE"); st = json.loads(heard("push", 30) or "{}")
     check("nothing is on, and it can be turned on", st.get("can") is True and st.get("on") is False and st.get("kind") == "Android app", str(st))
     at = len(log); press("PUSHON")
-    check("Android asks for the permission", find("send you notifications", wait=20) is not None); shot("8-push-question"); press("Allow", 10)
+    check("Android asks for the permission", find("send you notifications", wait=20) is not None); shot("8-push-question")
+    yes = [n for n in nodes() if (n.get("text") or "").lower() == "allow"]      # the button, not the question that starts with the same word
+    if yes: tap(yes[0])
     st = json.loads(heard("push", 90, at) or "{}")
     check("allowed; without Google Play services the page hears that there is no address", st.get("on") is False and (st.get("why") in ("noplay", "fail")), str(st))
     check("... and Android keeps the yes", "granted=true" in "".join(l for l in adb("shell", "dumpsys", "package", D).splitlines() if "POST_NOTIFICATIONS" in l))
