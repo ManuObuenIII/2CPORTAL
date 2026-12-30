@@ -1007,7 +1007,7 @@
     .asg-col { display:grid; gap:12px; } .asg-tr { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--ln); align-items:flex-start; } .asg-tr:last-child { border:0; padding-bottom:0; }
     .asg-leg { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; padding-left:10px; border-left:3px solid var(--ln); } .asg-leg.in { border-color:var(--rd); } #asg .asg-leg button { flex:none; min-height:44px; padding:0 6px; text-decoration:underline; color:var(--s2); font-size:13.5px; }
     .asg-mh { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:12px; } #asg .asg-go { flex:none; min-height:46px; padding:0 16px; border-radius:11px; background:var(--rd); color:#fff; font-weight:700; } #asg .asg-go.out { background:#fff; color:var(--rd); border:1.5px solid var(--rd); align-self:center; }
-    #asgMt .asg-tr { border-top:1px solid var(--ln); border-bottom:0; padding:14px 0; } .asg-why { font-size:13.5px; margin:6px 0 0 13px !important; font-weight:600; } .asg-nm { border-top:1px solid var(--ln); padding-top:12px; } .asg-nl { padding:6px 0; } .asg-nl .sub { display:block; } .asg-hint { font-size:13.5px; margin-top:3px; }
+    #asgMt .asg-tr { border-top:1px solid var(--ln); border-bottom:0; padding:14px 0; } .asg-why { font-size:13.5px; margin:6px 0 0 13px !important; font-weight:600; } .asg-nm { border-top:1px solid var(--ln); padding-top:12px; } .asg-nl { padding:6px 0; } .asg-nl .sub { display:block; } .asg-hint { font-size:13.5px; margin-top:3px; } #asg .asg-set { min-height:44px; margin-top:6px; padding:0 16px; border:1.5px solid var(--rd); border-radius:11px; color:var(--rd); background:#fff; font-weight:700; }
     .asg-dbl { display:inline-block; background:var(--k); color:#fff; border-radius:99px; font-size:12.5px; font-weight:700; padding:1px 9px; white-space:nowrap; } .asg .fc-face, #asg .fc-face { width:42px; height:42px; border-radius:10px; box-shadow:none; background:#ece7e8; color:var(--s2); }
     .asg-trk { display:grid; gap:8px; margin-top:10px; } #asg .asg-drv { display:flex; gap:10px; align-items:center; width:100%; text-align:left; border:1px solid var(--ln); border-radius:12px; padding:9px 10px; background:#fff; } .asg-drv b, .asg-drv small { display:block; } .asg-drv small { color:var(--s2); font-size:13.5px; line-height:1.3; } .asg-drv .nm { min-width:0; overflow-wrap:anywhere; line-height:1.25; }
     .asg-drv .eta { margin-left:auto; text-align:right; flex:none; } .asg-drv .eta small { white-space:nowrap; } #asg .asg-drv.over { border:1px solid var(--rd); box-shadow:inset 0 0 0 1px var(--rd); background:var(--sf); } #asg.drag .asg-drv:not(.lt), #asg.pick .asg-drv:not(.lt) { border-style:dashed; border-color:#a8979b; } #asg .asg-drv.lt { background:#f7f5f5; color:var(--s2); }
@@ -1016,7 +1016,7 @@
     .asg-toast { position:fixed; z-index:95; left:50%; top:72px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 28px); background:#1c1416; color:#fff; border-radius:12px; padding:6px 8px 6px 16px; display:flex; gap:10px; align-items:center; } #asg .asg-toast button { min-height:44px; padding:0 10px; font-weight:700; text-decoration:underline; }
     #asg.mm .asg-work { grid-template-columns:minmax(0,1fr) minmax(0,420px); } #asg.mm .asg-work:has(#asgDone[hidden]) { grid-template-columns:minmax(0,1fr); } #asg.mm .asg-col { display:contents; } #asg.mm .asg-nav, #asg.mm .asg-side { display:none; }
     .fp-tab { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:4px 0; }
-    @media (max-width:1080px) and (min-width:781px) { .asg-work { grid-template-columns:160px minmax(0,1fr) 260px; } #asg .asg-drv { flex-wrap:wrap; row-gap:2px; } .asg-drv .nm { flex:1; } .asg-drv .eta { margin-left:52px; display:flex; gap:8px; flex-basis:100%; } }
+    @media (max-width:1080px) and (min-width:781px) { .asg-work { grid-template-columns:160px minmax(0,1fr) 260px; } #asg .asg-trk { grid-template-columns:minmax(0,1fr); } #asg .asg-drv { flex-wrap:wrap; row-gap:2px; min-width:0; box-sizing:border-box; } .asg-drv .nm { flex:1; } #asg .asg-drv .eta { flex:1 0 100%; min-width:0; box-sizing:border-box; margin:0; padding-left:52px; display:flex; flex-wrap:wrap; gap:0 8px; text-align:left; } #asg:not(.mm) { padding-bottom:84px; } }      /* update 148: the cards stay inside their panel, the last one can be scrolled clear of the chat button */
     @media (max-width:1080px) { #asg.mm .asg-work { grid-template-columns:minmax(0,1fr); } }
     @media (max-width:780px) {
       #asg { padding-bottom:200px; } #asg.mm { padding-bottom:90px; } .asg-top { flex-wrap:nowrap; gap:8px; margin-bottom:10px; } .asg-vw { flex:1.35; width:auto; min-width:0; font-size:14px; } .asg-vw button { white-space:nowrap; padding:0 3px; } .asg-date { flex:1; min-width:0; font-size:14px; } .asg-date span { min-width:0; white-space:nowrap; } .asg-date button { width:30px; flex:none; } .asg-date i { display:none; } .asg-work { grid-template-columns:minmax(0,1fr); gap:10px; } .asg-box { padding:10px; } #asgMt .asg-tr { flex-wrap:wrap; } #asgMt .asg-tr .asg-go { width:100%; } #asgMt .asg-tr .asg-w { flex:1 1 60%; }
@@ -1038,6 +1038,7 @@
       #asg .asg-box { border:0; box-shadow:0 1px 3px rgba(28,20,22,.09); } #asg .asg-date { border:0; box-shadow:0 1px 3px rgba(28,20,22,.09); } #asg .asg-seg { background:#eceaeb; } #asg .asg-vw { background:#e2dfe1; } #asg .asg-seg button { color:var(--s2); font-weight:600 !important; } #asg .asg-seg [aria-pressed=true] { background:#fff !important; color:var(--k) !important; font-weight:700 !important; box-shadow:0 1px 3px rgba(28,20,22,.18); } #asg .asg-seg [aria-pressed=true] b { color:var(--rd); }
       #asg .asg-nav { display:flex; gap:7px; align-items:center; } #asg #asgAp { flex:0 0 104px; } #asg #asgAp button { padding:0 2px; } #asg .asg-hrs { flex:1; min-width:0; margin:0; } #asg .asg-hrs button { border-color:transparent !important; background:#f5f3f4; } #asg .asg-hrs [aria-pressed=true] { background:var(--rd); } #asg .asg-hrs b { background:#fff; }
       #asg .asg-mid h2 { display:none; } #asg .asg-row { margin:0 -8px; padding:7px 10px 7px 2px; } #asg .asg-row.off { padding-left:10px; } #asg .asg-no { display:flex; align-items:baseline; gap:4px; letter-spacing:.01em; } #asg .asg-no .asg-dot { margin-left:auto; font-weight:600; } #asg .asg-row .asg-ln { display:inline; } #asg .asg-row .asg-ln + .asg-ln::before { content:" · "; } #asg .asg-hint { margin-top:1px; }
+      #asg .asg-set { display:block; min-height:34px; margin-top:4px; padding:0 12px; border:0; border-radius:9px; background:#faecec; }
       #asgMt .asg-tr { flex-wrap:nowrap; } #asgMt .asg-tr .asg-w { flex:1 1 0; } #asgMt .asg-tr .asg-go { width:auto; min-height:34px; align-self:flex-start; } #asg .asg-go.out { border:0; background:#faecec; } #asg.mm .asg-leg.in { border-color:var(--rd); } #asg .asg-leg { border-left-width:2px; }
       #asg .asg-side { padding:14px 8px 9px; box-shadow:0 -4px 18px rgba(28,20,22,.14); } #asg .asg-side::before { content:""; position:absolute; top:5px; left:50%; width:30px; height:3px; margin-left:-15px; border-radius:9px; background:#d8d3d5; } #asg .asg-drv { flex-wrap:wrap; row-gap:3px; width:164px; border-color:transparent; background:#f6f4f5; } #asg .asg-drv .nm { flex:1; max-width:none; } #asg .asg-drv .nm b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #asg .asg-drv .eta { flex:1 0 100%; margin:0; display:flex; justify-content:space-between; gap:4px; text-align:left; } #asg .asg-drv .eta small:first-child { color:var(--k); font-weight:600; } #asg .asg-drv.lt { opacity:.7; }
       /* update 142, MANU: "driver list should take bottom half of the screen": two cards a row, the list scrolls by itself */
@@ -2810,7 +2811,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 147;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 148;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3475,17 +3476,21 @@ function asgAt(ms, day) { ms = Math.round(ms / 300000) * 300000; return (asgDay(
 function asgDur(ms) { var m = Math.max(5, Math.round(ms / 300000) * 5), h = Math.floor(m / 60); return h > 47 ? Math.floor(h / 24) + " days" : (h ? h + " h" : "") + (h && m % 60 ? " " : "") + (m % 60 ? m % 60 + " min" : ""); }
 function asgOne(n, w) { return n + " " + (w || "container") + (n === 1 ? "" : "s"); }
 // one booked container as the screen needs it
+// Update 148: what the preferred delivery still lacks, "" = nothing. A date alone is said as such (MANU: "already have preferred delivery date, but remarks still says set")
+function asgWant(x) { return !B.data.assignDlv ? "" : !x.wish ? "it has no preferred delivery date yet" : B.data.assignDlvTime !== false && !/\d:\d\d/.test(x.wish) ? "the preferred delivery date is set, only the time is missing" : ""; }
+function asgSet(c) { return c.want && mayDo("boardShipDelivery") ? '<button type="button" class="asg-set" data-want="' + esc(c.id) + '" aria-label="' + (c.want === "time" ? "Set the time" : "Set the preferred delivery") + ' of ' + esc(c.no) + '">' + (c.want === "time" ? "Set the time" : B.data.assignDlvTime !== false ? "Set date and time" : "Set the date") + '</button>' : ""; }
 function asgBox(x) {
   var R = x.kind === "EMPTY", d = R ? { v: "-", to: x.drop } : plDest(x), timed = /\d:\d\d/.test(x.booking || ""), ms = x.bookingMs, now = tvNow(), u = 2, tag = "", at = R ? x.lctMs : x.storageMs, lct = R && !x.booking, late = R && at && at + (asgTimed(at) ? 0 : 86340000) < now;
   if (lct) { ms = at; timed = asgTimed(at); }      // update 146: an empty with no booking stands at its LCT, the last time it may be returned
-  var off = !ms ? "its booking date cannot be read" : R ? (late ? "its LCT has passed" : !x.tripType || !x.drop || flPlaceName(x.drop) === "TCSI" ? "it has no return place yet" : "") : !x.tripType ? "its trip is not known" : dpNoBudget(x) ? "set its trip budget on Booking first" : plDestOpen(d) ? "pick its trip on Booking first" : !x.pickup ? "it has no port yet" : B.data.assignDlv && !/\d:\d\d/.test(x.wish || "") ? (x.wish ? "set the time of its preferred delivery on Booking first" : "set its preferred delivery date and time on Booking first") : "";
+  var off = !ms ? "its booking date cannot be read" : R ? (late ? "its LCT has passed" : !x.tripType || !x.drop || flPlaceName(x.drop) === "TCSI" ? "it has no return place yet" : "") : !x.tripType ? "its trip is not known" : dpNoBudget(x) ? "set its trip budget on Booking first" : plDestOpen(d) ? "pick its trip on Booking first" : !x.pickup ? "it has no port yet" : asgWant(x);
+  var want = !R && off && off === asgWant(x) ? (x.wish ? "time" : "day") : "";
   if (at) {
     var left = Math.round((asgDayMs(asgDay(at)) - asgDayMs(asgDay(now))) / 86400000);
     if (R) { if (!late && at - now < 86400000) { u = 1; tag = "LCT in 24 h"; } else if (late) { u = 0; tag = "LCT passed"; } }
     else if (left < 0) { u = 0; tag = "Overstaying +" + (-left) + (left === -1 ? " day" : " days"); }
     else if (left < 2) { u = 1; tag = left ? "Storage ends tomorrow" : "Storage ends today"; }
   }
-  return { id: x.id, no: x.containerNo, size: x.size, R: R, I: !R, a: x.pickup, b: d.to, bTx: R ? flPlaceName(x.drop) : flPlaceName(d.v && d.v !== "ELSE" && d.v !== "TALA" && d.v !== "-" ? whShort(x, { id: d.v, to: d.to }) : d.to), cl: x.client || x.consignee || "", ms: ms || 0, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", h: ms && timed ? asgDate(ms).getUTCHours() : null, off: off, u: u, tag: tag, lct: lct, wish: R ? "" : x.wish || "" };
+  return { id: x.id, no: x.containerNo, size: x.size, R: R, I: !R, a: x.pickup, b: d.to, bTx: R ? flPlaceName(x.drop) : flPlaceName(d.v && d.v !== "ELSE" && d.v !== "TALA" && d.v !== "-" ? whShort(x, { id: d.v, to: d.to }) : d.to), cl: x.client || x.consignee || "", ms: ms || 0, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", h: ms && timed ? asgDate(ms).getUTCHours() : null, off: off, u: u, tag: tag, lct: lct, wish: R ? "" : x.wish || "", want: want };
 }
 function asgTimed(ms) { var d = asgDate(ms); return !!(d.getUTCHours() || d.getUTCMinutes()); }
 function asgIn(x) { return !!x.booking || (x.kind === "EMPTY" && !!x.lctMs); }
@@ -3608,7 +3613,7 @@ function asgDrawMatch(day, may) {
       return '<div class="asg-tr">' + asgFace(m.d) + '<div class="asg-w"><b>' + esc(m.d.name) + '</b> <span class="sub">' + esc(m.d.plate) + '</span>' + (b || m.dbl ? ' <span class="asg-dbl">Double transaction</span>' : '') + asgLeg(a, !!b || m.dbl) +
         (b ? '<p class="asg-why">' + (a.bTx === flPlaceName(b.a) ? 'Same place, ' + esc(a.bTx) : esc(a.bTx) + ' to ' + esc(flPlaceName(b.a)) + ': ' + (m.n ? asgDur(m.n * 60000) : 'both at the port')) + (m.both ? ' · ' + (m.w >= .08 ? asgDur(m.w * 3600000) + ' wait' : 'no wait') : '') + '</p>' + asgLeg(b, true) : '') +
         '<p class="sub" style="margin-top:6px">ETA ' + esc(asgAt(m.at, ASG.day)) + ' at ' + esc(a.R ? a.bTx : flPlaceName(a.a)) + (a.timed ? ', ' + (early > 150000 ? asgDur(early) + ' early' : 'on time') : '') + '</p></div>' + (may ? '<button type="button" class="asg-go out" data-m="' + i + '">Assign</button>' : '') + '</div>'; }).join("") +
-    (no.length ? '<h2 class="asg-nm">No match: ' + asgOne(no.length) + '</h2>' + no.map(function(c) { return '<p class="asg-nl"><b>' + asgWhen(c) + '</b> ' + esc(c.no) + ' <span class="sub">' + esc(asgNo(c)) + '</span></p>'; }).join("") : '');
+    (no.length ? '<h2 class="asg-nm">No match: ' + asgOne(no.length) + '</h2>' + no.map(function(c) { return '<p class="asg-nl"><b>' + asgWhen(c) + '</b> ' + esc(c.no) + ' <span class="sub">' + esc(asgNo(c)) + '</span>' + asgSet(c) + '</p>'; }).join("") : '');
 }
 function asgHint(c) { var m = ASG.M.filter(function(q) { return q.l.indexOf(c) > -1; })[0], o = m && m.l.filter(function(q) { return q !== c; })[0]; return m ? '<div class="asg-hint"><b>Match:</b> ' + esc(m.d.name) + (o ? ' with ' + (o.R ? 'return ' : 'import ') + esc(o.no) + ', ' + asgWhen(o) : '') + '</div>' : ''; }
 // The drivers for what is picked, or for the containers that show
@@ -3648,7 +3653,7 @@ function asgDraw() {
   var at = ASG.at = all.filter(asgHit), l = at.filter(function(c) { return (c.R ? "R" : "I") === ASG.k; }).sort(function(x, y) { return (x.off ? 1 : 0) - (y.off ? 1 : 0) || x.u - y.u || x.ms - y.ms; }), noBk = dpShipList().filter(function(x) { return !x.booking && x.kind !== "EMPTY"; }).length, noLct = dpShipList().filter(function(x) { return x.kind === "EMPTY" && !asgIn(x); }).length;
   $("asgMid").innerHTML = (ASG.h === null ? '<p class="asg-none">' + (day.length ? 'No container is booked in the ' + (ASG.pm ? 'PM' : 'AM') + '.' : 'No container is booked on this day.') + '</p>' :
     '<h2>' + (ASG.h === "x" ? 'No time yet' : asgHr(ASG.h)) + ': ' + asgOne(at.length) + '</h2><div class="asg-seg">' + [["I", "Import delivery"], ["R", "Empty return"]].map(function(t) { return '<button type="button" data-k="' + t[0] + '" aria-pressed="' + (ASG.k === t[0]) + '">' + t[1] + ' <b>' + at.filter(function(c) { return (c.R ? "R" : "I") === t[0]; }).length + '</b></button>'; }).join("") + '</div>' +
-    (l.map(function(c) { var off = !!c.off || !may; return '<div class="asg-row' + (off ? ' off' : '') + '" data-c="' + esc(c.id) + '"' + (off ? '' : ' role="button" tabindex="0" aria-pressed="' + (ASG.sel === c.id) + '"') + '><span class="asg-grab" aria-hidden="true">⠿</span><div class="asg-w"><div class="asg-no">' + esc(c.no) + (c.size ? ' <small>' + esc(c.size) + "'</small>" : '') + asgTag(c) + '</div><div class="asg-ln">' + (c.lct ? '<b>' + asgWhen(c) + '</b> · ' : c.timed && asgDate(c.ms).getUTCMinutes() ? '<b>' + asgTm(c.ms) + '</b> · ' : '') + (c.b ? asgWay(c) : esc(flPlaceName(c.a))) + '</div>' + (c.cl ? '<div class="asg-ln">' + esc(c.cl) + '</div>' : '') + (c.R || !B.data.assignDlv ? '' : '<div class="asg-ln">Preferred delivery: ' + (c.wish ? '<b>' + esc(c.wish) + '</b>' : 'none yet') + '</div>') + (c.off ? '<div class="asg-hint">Not yet: ' + esc(c.off) + '.</div>' : asgHint(c)) + '</div></div>'; }).join("") || '<p class="asg-none">No ' + (ASG.k === "I" ? 'import delivery' : 'empty return') + ' left at this hour.</p>')) +
+    (l.map(function(c) { var off = !!c.off || !may; return '<div class="asg-row' + (off ? ' off' : '') + '" data-c="' + esc(c.id) + '"' + (off ? '' : ' role="button" tabindex="0" aria-pressed="' + (ASG.sel === c.id) + '"') + '><span class="asg-grab" aria-hidden="true">⠿</span><div class="asg-w"><div class="asg-no">' + esc(c.no) + (c.size ? ' <small>' + esc(c.size) + "'</small>" : '') + asgTag(c) + '</div><div class="asg-ln">' + (c.lct ? '<b>' + asgWhen(c) + '</b> · ' : c.timed && asgDate(c.ms).getUTCMinutes() ? '<b>' + asgTm(c.ms) + '</b> · ' : '') + (c.b ? asgWay(c) : esc(flPlaceName(c.a))) + '</div>' + (c.cl ? '<div class="asg-ln">' + esc(c.cl) + '</div>' : '') + (c.R || !B.data.assignDlv ? '' : '<div class="asg-ln">Preferred delivery: ' + (c.wish ? '<b>' + esc(c.wish) + '</b>' : 'none yet') + '</div>') + (c.off ? '<div class="asg-hint">Not yet: ' + esc(c.off) + '.</div>' + asgSet(c) : asgHint(c)) + '</div></div>'; }).join("") || '<p class="asg-none">No ' + (ASG.k === "I" ? 'import delivery' : 'empty return') + ' left at this hour.</p>')) +
     (noBk ? '<p class="sub" style="padding-top:10px">' + asgOne(noBk) + (noBk === 1 ? ' has' : ' have') + ' no booking yet, so ' + (noBk === 1 ? 'it is' : 'they are') + ' not listed here.</p>' : '') +
     (noLct ? '<p class="sub">' + asgOne(noLct, "empty return") + ' with no LCT and no booking yet, not listed here.</p>' : '');
   asgSide();
@@ -3725,6 +3730,7 @@ function asgAct(e) {
     else if (b.hasAttribute("data-k")) { ASG.k = at("data-k"); ASG.sel = ""; }
     else if (b.hasAttribute("data-all") || b.hasAttribute("data-m")) { var l = b.hasAttribute("data-all") ? ASG.M : [ASG.M[Number(at("data-m"))]], o = []; l.forEach(function(m) { m.v.forEach(function(c) { o.push({ c: c, d: m.d }); }); }); if (o.length) asgPut(o); return; }
     else if (b.hasAttribute("data-late")) ASG.late = !ASG.late;
+    else if (b.hasAttribute("data-want")) { var wx = dpShipOf(at("data-want")); if (wx) shipWantForm(wx, true); return; }
     else if (b.hasAttribute("data-rm")) { asgRemove(at("data-rm")); return; }
     else if (b.hasAttribute("data-v")) { if (ASG.sel) asgGive(ASG.sel, at("data-v")); else asgToast("Tap a container first, or drag it here."); return; }
     else return;
@@ -10936,27 +10942,29 @@ function wantCell(x) {
   return '<div class="sp-want"><div class="muted">Preferred delivery</div>' + (w ? '<div><b>' + esc(w.on) + '</b></div><div class="muted">' + (w.by ? 'typed by ' + esc(w.by) : 'chosen by the client') + '</div>' : '') +
     (mayDo("boardShipDelivery") ? '<button class="btn sm plain" data-want="' + esc(x.id) + '" aria-label="' + (w ? 'Change' : 'Set') + ' the preferred delivery of ' + esc(x.containerNo) + '">' + (w ? 'Change' : 'Set date') + '</button>' : w ? '' : '<div class="muted">—</div>') + '</div>';
 }
-function shipWantForm(x) {
-  var w = x.want;
+// plan (update 148): opened on Assign trips, where the time may be needed too
+function shipWantForm(x, plan) {
+  var w = x.want, need = !!plan && !!B.data.assignDlv && B.data.assignDlvTime !== false;
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🚚 Preferred delivery</b><div class="muted">' + esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + (x.clientName || x.clientCode ? " · " + esc(x.clientName || x.clientCode) : "") + '</div></div><button class="btn sm plain" id="wnClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="wnDay">Delivery date</label><input type="date" id="wnDay" value="' + esc(w ? w.day : "") + '"></div>' +
-    '<div><label for="wnTime">Time <span class="muted">(optional)</span></label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
+    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
     '<p class="muted" style="margin-top:10px">' + (w && !w.by ? 'The client chose <b>' + esc(w.on) + '</b> on 2C Shipper. A date typed here replaces it.' : 'The client can also choose it on 2C Shipper.') + ' The newest one counts, and the client sees it on its page.</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="wnMsg" role="status"></span>' + (w ? '<button class="btn sm plain" id="wnOff">Take the date off</button>' : '') + '<button class="btn" id="wnSave">Save</button></div>');
   var q = function(s) { return el.querySelector(s); };
   var send = async function(b, p) {
     b.disabled = true; q("#wnMsg").textContent = "Saving…";
-    try { var r = await call("boardShipDelivery", B.token, p); toast(r.message); closeModal(); await shipChanged(); }
-    catch (e) { q("#wnMsg").textContent = ""; b.disabled = false; fail(e); }
+    try { var r = await call("boardShipDelivery", B.token, p); toast(r.message); closeModal(); if (!plan) await shipChanged(); else { await load(false); if (SP.data) loadShip(true); if (B.tab === "assign") asgDraw(); } }
+    catch (e) { if (!q("#wnMsg").isConnected) throw e; q("#wnMsg").textContent = ""; b.disabled = false; fail(e); }
   };
   q("#wnClose").onclick = closeModal;
   q("#wnSave").onclick = function() {
     if (!q("#wnDay").value) { q("#wnMsg").textContent = "Choose the delivery date."; q("#wnDay").focus(); return; }
+    if (need && !q("#wnTime").value) { q("#wnMsg").textContent = "Choose the time too."; q("#wnTime").focus(); return; }
     send(this, { id: x.id, day: q("#wnDay").value, time: q("#wnTime").value });
   };
   ["#wnDay", "#wnTime"].forEach(function(s) { q(s).onkeydown = function(e) { if (e.key === "Enter") q("#wnSave").click(); }; q(s).oninput = function() { q("#wnMsg").textContent = ""; }; });
   if (q("#wnOff")) q("#wnOff").onclick = function() { if (pressTwice(this, "Press again to take it off")) send(this, { id: x.id, clear: true }); };
-  q("#wnDay").focus();
+  q(need && w && !w.time ? "#wnTime" : "#wnDay").focus();
 }
 function tabsWhen(r) {
   var t = function(v) { var h = +v.slice(0, 2); return (h % 12 || 12) + ":" + v.slice(3) + (h < 12 ? " AM" : " PM"); }, d = r.day.split("-");
