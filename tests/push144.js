@@ -25,7 +25,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
   const device = async (o = {}) => {
     const c = await b.newContext(Object.assign({ reducedMotion: 'reduce', deviceScaleFactor: 2, viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Manila' }, o.ctx));
     if (o.init) await c.addInitScript(o.init);
-    await c.route(/^https:\/\/script\.google\.com\//, r => {
+    await c.route(/^https:\/\/(script\.google\.com|portal\.srv\.2ctechsystems\.com)\//, r => {
       const u = new URL(r.request().url()), f = u.pathname.split('/').pop();
       if (r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'text/html', body: '<html>old</html>' });
       if (/\.js$/.test(f)) return r.fulfill({ path: path.resolve(f), contentType: MIME.js });
@@ -36,7 +36,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
     c.setDefaultTimeout(20000);
     return c;
   };
-  const inner = async p => { for (let i = 0; i < 100; i++) { const f = p.frames().find(x => /^https:\/\/script\.google\.com/.test(x.url())); if (f && await f.evaluate(() => typeof PN !== 'undefined' && !!window.google).catch(() => false)) return f; await p.waitForTimeout(100); } throw new Error('the app did not open'); };
+  const inner = async p => { for (let i = 0; i < 100; i++) { const f = p.frames().find(x => /^https:\/\/(script\.google\.com|portal\.srv\.2ctechsystems\.com)/.test(x.url())); if (f && await f.evaluate(() => typeof PN !== 'undefined' && !!window.google).catch(() => false)) return f; await p.waitForTimeout(100); } throw new Error('the app did not open'); };
   const open = async (c, url) => { const p = await c.newPage(); p.on('pageerror', x => errs.push(x.message)); await p.goto(SITE + url); const f = await inner(p); await p.waitForSelector('#splash', { state: 'hidden' }); return [p, f]; };
   const KEYON = () => { __props.PUSH_KEY = JSON.stringify({ project: 'made-up', email: 'x@made-up.iam.gserviceaccount.com', pem: '-----BEGIN PRIVATE KEY-----' }); __props.PUSH_SET = JSON.stringify({ on: true }); propsStale_(); };
   const DRV = async (f, on = true) => {
