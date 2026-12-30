@@ -26,8 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [pages-security, pages-mymekaniko]
-        gpu: [swiftshader_indirect, swangle_indirect, guest]      # the update; what a page asks of the app; every app on its real page
+        part: [update, asks, pages-1, pages-2, pages-3, pages-4]      # the update; what a page asks of the app; every app on its real page
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -61,11 +60,12 @@ jobs:
           disable-animations: true
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          # swangle: with the usual swiftshader the emulator itself stops on the log-in pages of Security and MyMekaniko
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: which convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick); python3 android/test/emulator.py ${{ matrix.part }} "$RUNNER_TEMP/apk" shots
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "screenshots-${{ matrix.part }}-${{ matrix.gpu }}", path: shots }
+        with: { name: "screenshots-${{ matrix.part }}", path: shots }
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -181,7 +181,7 @@ def pages():
             time.sleep(more); ns = nodes(); text = [n.get("text") for n in ns if n.get("text")]
             field = any("EditText" in n.get("class", "") and n.get("package") == p for n in ns)
             if field: break
-        crash = "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E")
+        crash = "Process: " + p in adb("logcat", "-d", "-s", "AndroidRuntime:E")
         shot("app-" + a["id"])
         check(a["name"], not crash and field and not any("could not open" in t or "Hindi mabuksan" in t for t in text), str(text[:12]))
         adb("uninstall", p)
