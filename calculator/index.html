@@ -19,7 +19,8 @@
     body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink);
       background: linear-gradient(160deg, #fff5f4 0%, #ffffff 45%, #fde9e7 100%); }
     /* The calculator fills the window; the landing card shows until it has loaded */
-    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; opacity: 0; transition: opacity .3s; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; opacity: 0; transition: opacity .3s;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     #app.on { opacity: 1; }
     #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; transition: opacity .3s; }
     #splash.off { opacity: 0; pointer-events: none; }
@@ -67,7 +68,7 @@
     // At the switch set USE_NEW to true: from then on everybody gets the new server (?server=old still opens the old one).
     var OLD_URL = 'https://script.google.com/macros/s/AKfycbwayUIlMOZnLgQ7H-FiThryPfalQtvMfg-D3LUywyMduXx1y00i7pXtSf1e4goPojx_/exec';
     var NEW_URL = 'https://calculator.srv.2ctechsystems.com/exec';
-    var USE_NEW = false;
+    var USE_NEW = true;
     var pick = /[?&]server=(new|old)(&|$)/.exec(location.search);
     var useNew = pick ? pick[1] === 'new' : USE_NEW;
     var APP_URL = useNew ? NEW_URL : OLD_URL;
@@ -77,12 +78,15 @@
     var ua = navigator.userAgent;
     var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
       || /[?&]source=app/.test(location.search);
-    // Safari / iPhone / iPad and in-app browsers (Messenger, Facebook, Instagram, Viber, Line) block Google's sign-in
-    // cookies inside an embedded frame (Google answers "401 malformed"), so there the calculator opens as its own page.
+    // Installed (also on iPhone) the calculator always opens inside this page. Never send an installed app to APP_URL:
+    // iPhone then shows the script.google.com address on top and browser buttons below. The frame needs no Google
+    // sign-in, because the web app runs as its owner and people sign in on the calculator's own form.
+    // In a Safari or in-app browser tab this page shows how to install, with a button that opens the calculator.
     var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var inApp = /FBAN|FBAV|FB_IAB|Messenger|Instagram|Viber|Line\/|MicroMessenger|Snapchat|Twitter/i.test(ua);
     var safari = /Safari/.test(ua) && !/Chrome|CriOS|Chromium|Edg|Android/.test(ua);
-    var embed = !(ios || inApp || safari);
+    var tabOnly = ios || inApp || safari;
+    var embed = standalone || !tabOnly;
 
     var shown = false;
     function showApp() {
@@ -90,14 +94,12 @@
       shown = true;
       app.classList.add('on');
       splash.classList.add('off');
-      document.getElementById('out').classList.add('on');
+      if (!tabOnly) document.getElementById('out').classList.add('on');
     }
     if (embed) {
       app.addEventListener('load', showApp);
       app.src = APP_URL;
       setTimeout(showApp, 6000);   // still waiting after 6 s: show the frame anyway (it may be asking for sign-in)
-    } else if (standalone) {
-      location.replace(APP_URL);   // installed on iPhone: go straight to the calculator
     } else {
       document.getElementById('spin').hidden = true;
       lead.innerHTML = inApp
