@@ -20,6 +20,8 @@ git clone https://github.com/ManuObuenIII/2CPORTAL.git && sudo bash 2CPORTAL/ser
 
 It asks for the two Google accounts and the domain. DNS: an A record for `portal`, `yard`, `mekaniko`, `security`, `calculator` and `server` under that domain, all to the machine's address. With no domain it uses a free test address (sslip.io).
 
+Moving to other names later: put the new domain in `DOMAIN=` and the old one in `ALSO_DOMAIN=` in `/etc/2c.env`, then `2c address`. The server answers on both sets of names; the links the apps make themselves use `DOMAIN`. The OAuth client needs the redirect address of each name on which the setup page is used.
+
 1. `2c setup-link` opens the page where the OAuth client is saved and the two Google sign-ins are made (one for Sheets and Drive, one for email). APIs to turn on: Sheets, Drive, Gmail. While the OAuth app is in "Testing", Google ends each sign-in after 7 days, so it has to be "In production" or "Internal".
 2. `2c get-code`
 3. Add `google/ServerMove.gs` as the last file of each Apps Script project, make a new version of each deployment, run `exportSettings`.

@@ -93,10 +93,11 @@ async function handle(req, res) {
     return send(res, 200, JSON.stringify({ ok: true, warn, live: cfg.live, up: Math.round((Date.now() - rt.started) / 1000), ...stats, waiting: rt.waiting, mail: bad, appErrors: [...rt.apps.values()].filter(a => a.error).length, sheetErrors: [...rt.remotes.books.values()].filter(b => b.error).length, memMB: Math.round(process.memoryUsage().rss / 1048576) })); }
   if (p === '/admin/run' && req.method === 'POST') return admin(req, res);
   if (p === '/admin/state') { if (req.headers['x-admin-key'] !== setupKey(cfg) || req.headers['x-forwarded-for']) return send(res, 403, 'no', 'text/plain'); return send(res, 200, JSON.stringify(state(), null, 1)); }
-  for (const a of rt.apps.values()) if (a.cfg.host && a.cfg.host === host) return appRequest(a.key, '', p, req, res, url);
-  if (!cfg.adminHost || host === cfg.adminHost || /^(localhost|127\.0\.0\.1)$/.test(host)) {
+  for (const a of rt.apps.values()) if (a.cfg.hosts.includes(host)) return appRequest(a.key, '', p, req, res, url);
+  const onAdmin = host === cfg.adminHost || (!!cfg.adminAlso && host === cfg.adminAlso);
+  if (!cfg.adminHost || onAdmin || /^(localhost|127\.0\.0\.1)$/.test(host)) {
     if (p === '/setup' || p.startsWith('/setup/')) return handleSetup(req, res, url, cfg, send, readBody);
-    const m = /^\/a\/([a-z]+)(\/.*)?$/.exec(p); if (m && rt.apps.has(m[1]) && (!cfg.adminHost || host !== cfg.adminHost)) return appRequest(m[1], '/a/' + m[1], m[2] || '/', req, res, url);
+    const m = /^\/a\/([a-z]+)(\/.*)?$/.exec(p); if (m && rt.apps.has(m[1]) && (!cfg.adminHost || !onAdmin)) return appRequest(m[1], '/a/' + m[1], m[2] || '/', req, res, url);
   }
   return send(res, 404, 'Not found', 'text/plain');
 }

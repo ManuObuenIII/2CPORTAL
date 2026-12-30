@@ -53,6 +53,8 @@ job writeback "nightly copy back to the Google Sheets" "*-*-* 00:40:00" "$APP/de
 job check "hourly check" "*-*-* *:05:00" "$APP/deploy/check.sh" root
 {
   for a in portal yard mekaniko security calculator; do h=HOST_${a^^}; echo "${!h:-$a.$DOMAIN}"; done; echo "${ADMIN_HOST:-server.$DOMAIN}"
+  # ALSO_DOMAIN: a second set of names the server answers on as well (a move from one domain to another)
+  if [ -n "${ALSO_DOMAIN:-}" ]; then for a in portal yard mekaniko security calculator server; do echo "$a.$ALSO_DOMAIN"; done; fi
 } | sort -u | paste -sd, | sed 's/,/, /g' > /tmp/2c-hosts
 cat > /etc/caddy/Caddyfile <<X
 $(cat /tmp/2c-hosts) {

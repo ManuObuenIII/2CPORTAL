@@ -19,7 +19,8 @@ const same = (a, b) => { a = Buffer.from(String(a || '')); b = Buffer.from(b); r
 
 async function handleSetup(req, res, url, cfg, send, readBody) {
   const key = setupKey(cfg), html = (code, b) => send(res, code, page(b), 'text/html; charset=utf-8'), at = f => path.join(cfg.dataDir, f), read = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch (e) { return null; } };
-  const origin = cfg.adminHost ? 'https://' + cfg.adminHost : 'http://' + req.headers.host, redirect = origin + '/setup/callback', client = read('google-client.json') || (cfg.googleClientId ? { id: cfg.googleClientId, secret: cfg.googleClientSecret } : null);
+  const onAlso = !!cfg.adminAlso && String(req.headers.host || '').split(':')[0].toLowerCase() === cfg.adminAlso;   // the setup page opened on the second set of names
+  const origin = cfg.adminHost ? 'https://' + (onAlso ? cfg.adminAlso : cfg.adminHost) : 'http://' + req.headers.host, redirect = origin + '/setup/callback', client = read('google-client.json') || (cfg.googleClientId ? { id: cfg.googleClientId, secret: cfg.googleClientSecret } : null);
   if (url.pathname !== '/setup/callback' && !same(url.searchParams.get('key'), key)) return html(403, '<h2>Setup key needed</h2><p>Open the link that <code>2c setup-link</code> prints.</p>');
   if (url.pathname === '/setup' && req.method === 'GET') return html(200, `<h2>Connect Google to the 2C server</h2>
 ${client ? Object.entries(KINDS).map(([k, x]) => `<h3>${k === 'data' ? '1' : '2'}. For ${x.what}: ${esc(x.who(cfg) || '(address not set)')}</h3><p>${x.have(cfg) ? '<b class="ok">Connected.</b>' : 'Not connected yet.'}</p><form method="post" action="/setup/go?key=${esc(key)}&kind=${k}"><button>${x.have(cfg) ? 'Connect again' : 'Sign in as ' + esc(x.who(cfg))}</button></form>`).join('') : ''}

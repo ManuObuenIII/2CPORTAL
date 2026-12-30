@@ -7,11 +7,14 @@ const gj = saved('google.json'), mj = saved('google-mail.json');   // the owner 
 const appsDir = process.env.APPS_DIR || path.join(dataDir, 'apps');
 const spec = JSON.parse(fs.readFileSync(process.env.APPS_JSON || path.join(__dirname, '..', 'apps.json'), 'utf8'));
 const domain = String(process.env.DOMAIN || '').toLowerCase();
+// ALSO_DOMAIN: a second domain the server answers on as well (<app>.<also> and server.<also>), for a move from one set of names to another.
+// The links that the apps make themselves keep using DOMAIN.
+const also = String(process.env.ALSO_DOMAIN || '').toLowerCase();
 const apps = {};
 for (const [key, a] of Object.entries(spec)) {
   const host = String(process.env['HOST_' + key.toUpperCase()] || (domain ? key + '.' + domain : '')).toLowerCase();
   apps[key] = Object.assign({}, a, {
-    key, dir: path.join(appsDir, key), host,
+    key, dir: path.join(appsDir, key), host, hosts: [host, also ? key + '.' + also : ''].filter(Boolean),
     publicUrl: host ? 'https://' + host : (process.env.PUBLIC_URL || '') + '/a/' + key,
     // links of the old Apps Script deployments (OLD_<APP>=id,id): a call from one app to another is answered here
     old: String(process.env['OLD_' + key.toUpperCase()] || '').split(/[\s,]+/).filter(Boolean),
@@ -22,6 +25,7 @@ module.exports = {
   dataDir, appsDir, apps, domain,
   port: Number(process.env.PORT || 8080),
   adminHost: String(process.env.ADMIN_HOST || (domain ? 'server.' + domain : '')).toLowerCase(),
+  adminAlso: also ? 'server.' + also : '',
   // Until `2c go-live` the server is a rehearsal: it reads Google but never changes a Sheet or a Drive file there, sends no email,
   // calls no outside system and runs no timer.
   live: process.env.LIVE === '1',

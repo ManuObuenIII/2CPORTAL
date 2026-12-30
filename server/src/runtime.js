@@ -123,7 +123,7 @@ class Runtime {
   inside(url) {
     for (const a of this.apps.values()) {
       if (a.error) continue;
-      if ((a.cfg.publicUrl && url.startsWith(a.cfg.publicUrl + '/')) || a.cfg.old.some(id => url.includes('/macros/s/' + id + '/')) || (a.cfg.old.length && /\/macros\/a\/[^/]+\/s\//.test(url) && a.cfg.old.some(id => url.includes(id)))) return a;
+      if ((a.cfg.publicUrl && url.startsWith(a.cfg.publicUrl + '/')) || a.cfg.hosts.some(h => url.startsWith('https://' + h + '/')) || a.cfg.old.some(id => url.includes('/macros/s/' + id + '/')) || (a.cfg.old.length && /\/macros\/a\/[^/]+\/s\//.test(url) && a.cfg.old.some(id => url.includes(id)))) return a;
     }
     return null;
   }

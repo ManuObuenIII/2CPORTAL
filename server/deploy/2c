@@ -8,7 +8,7 @@
 # 2c run <app> <function> [arguments]   run a function as the owner, as in the Apps Script editor
 # 2c backup | writeback        a backup to Drive now | copy the data back to the Google Sheets now
 # 2c maps-key | maps-helper <link>      the key for the Maps helper | its link
-# 2c address                   use the DOMAIN / HOST_… lines of /etc/2c.env again after changing them
+# 2c address                   use the DOMAIN / ALSO_DOMAIN / HOST_… lines of /etc/2c.env again after changing them
 # 2c logs | restart | update [branch]
 set -euo pipefail
 if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
