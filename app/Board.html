@@ -2809,7 +2809,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 144;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 145;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -13162,7 +13162,7 @@ function renderSms() {
   $("smLead").textContent = (d.mode === "ON" ? "On: a driver gets a text when a trip is given to them." : d.mode === "TEST" ? "Test: every trip text goes to the test number, none to a driver." : "Off: no texts are sent.") + (d.at ? " Set by " + d.by + ", " + d.at + "." : "");
   $("smForm").innerHTML = '<div class="grid2">' +
     '<div><label for="smUser">Username in the texting app</label><input id="smUser" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (d.login ? "Saved. Type only to change it" : "Shown in the app under Cloud Server") + '"></div>' +
-    '<div><label for="smPass">Password in the texting app</label><input id="smPass" type="password" autocomplete="new-password" placeholder="' + (d.login ? "Saved. Type only to change it" : "Shown in the app under Cloud Server") + '"></div>' +
+    '<div><label for="smPass">Password in the texting app</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="smPass" class="grow" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="' + (d.login ? "Saved. Type only to change it" : "Shown in the app under Cloud Server") + '"><button class="btn sm plain" type="button" id="smShow" aria-controls="smPass">Show</button></div></div>' +
     '<div><label for="smTest">Test number</label><input id="smTest" type="tel" inputmode="tel" autocomplete="off" placeholder="09XX XXX XXXX" value="' + esc(d.test.replace(/^\+63/, "0")) + '"></div>' +
     '<div><label for="smMode">Trip texts</label><select id="smMode">' + opt("OFF", "Off") + opt("TEST", "Test only") + opt("ON", "On") + '</select></div></div>' +
     '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn sm" id="smSave">Save</button><button class="btn sm plain" id="smTry"' + (d.login && d.test ? "" : " disabled") + '>Send a test text</button><button class="btn sm plain" id="smLook"' + (d.login ? "" : " disabled") + '>Check the phone</button></div>';
@@ -13170,6 +13170,7 @@ function renderSms() {
     if ($("smMode").value === "ON" && d.mode !== "ON" && !pressTwice(this, "Press again: text the drivers from now on")) return;
     smsDo({ do: "save", mode: $("smMode").value, test: $("smTest").value, user: $("smUser").value, pass: $("smPass").value }, this);
   };
+  $("smShow").onclick = function() { var i = $("smPass"), hid = i.type === "password"; i.type = hid ? "text" : "password"; this.textContent = hid ? "Hide" : "Show"; };      // update 145
   $("smTry").onclick = function() { smsDo({ do: "test" }, this); };
   $("smLook").onclick = function() { smsDo({ do: "look" }, this); };
 }

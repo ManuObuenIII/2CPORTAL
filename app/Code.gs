@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 144;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 145;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 145, date: "Dec 30, 2026",
+    o: ["Check, the card Texts to drivers: a button Show for the password you type, and when the texting service refuses the log-in, the card shows its exact answer."],
+    d: [] },
   { v: 144, date: "Dec 30, 2026",
     o: ["Notifications on the phone, also when it is locked or 2C Board is closed: SOS, repairs and questions of drivers, chat, money requests and storage days that are near. Each person turns them on for their own phone, under the bell, and chooses what to get. An Admin first turns them on for everybody: Check, the card Phone notifications."],
     d: ["Abiso sa phone kahit naka-lock o sarado ang app: bagong byahe, mensahe sa chat, at sagot ng opisina. Pindutin ang 🔔 at i-on ang abiso sa phone na ito."] },
@@ -14659,13 +14662,22 @@ function smsText_(v) {
     .normalize("NFD").replace(/[^\x20-\x7e\n]/g, "").replace(/(?:https?:\/\/|www\.)\S+/gi, "").replace(/\s+/g, " ").trim().slice(0, 300);
 }
 // Asks the server of the texting app. → { code, data }. Throws in words that hold neither the user name nor the password.
+/** Update 145: what the service answered, in its own words, for the Admin on Check: " (answer 401: Unauthorized)". Never the username or the password. */
+function smsSaid_(code, r, d, m) {
+  var t = "";
+  try { t = d && typeof d === "object" ? clean_(d.message || d.error) : String(r.getContentText() || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " "); } catch (e) {}
+  [m.pass, m.user].forEach(function(x) { if (x) t = t.split(x).join("***"); });
+  t = t.replace(/\s+/g, " ").trim().slice(0, 120);
+  return " (answer " + code + (t ? ": " + t : "") + ")";
+}
 function smsAsk_(m, method, path, body) {
   var o = { method: method, muteHttpExceptions: true, headers: { Authorization: "Basic " + Utilities.base64Encode(m.user + ":" + m.pass) } }, r, d = null;
   if (body) { o.contentType = "application/json"; o.payload = JSON.stringify(body); }
   try { r = UrlFetchApp.fetch(SMS_API + path, o); } catch (e) { throw new Error("the texting service did not answer"); }
   try { d = JSON.parse(r.getContentText()); } catch (e) {}
   var code = r.getResponseCode();
-  if (code === 401 || code === 403) throw new Error("the texting app refused the username or password");
+  if (code === 401) throw new Error("the texting app refused the username or password" + smsSaid_(code, r, d, m));
+  if (code === 403) throw new Error("the texting service did not let the portal in" + smsSaid_(code, r, d, m));      // update 145: not a wrong password
   if (code === 429) throw new Error("too many texts at once");
   return { code: code, data: d };
 }
