@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Tries the test builds on a running emulator: emulator.py update|asks|pages <folder of the APKs> <screenshots>.
+"""Tries the test builds on a running emulator: emulator.py update|asks|pages[-1|-2|-3] <folder of the APKs> <screenshots>.
 update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. pages: every app on its real page."""
-import base64, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
+import base64, functools, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
-part = sys.argv[1]
+print = functools.partial(print, flush=True)      # the times in the log are then the real ones
+part, _, share = sys.argv[1].partition("-")      # pages-1, pages-2, pages-3: each a third of the apps
 up = real = pathlib.Path(sys.argv[2])
 shots = pathlib.Path(sys.argv[3])
 shots.mkdir(parents=True, exist_ok=True)
@@ -70,6 +71,7 @@ def check(name, ok, more=""):
     print(("PASS " if ok else "FAIL ") + name, more, flush=True)
     if not ok:
         bad.append(name); shot("FAIL-" + re.sub(r"\W+", "-", name))
+        print("   crashes:", crashes())
         print("   on screen:", [n.get("text") for n in nodes() if n.get("text")][:20])
     return ok
 
@@ -82,7 +84,13 @@ def heard(k, wait=30, n=0):
         time.sleep(.5)
 
 
-def start(p): adb("shell", "monkey", "-p", p, "-c", "android.intent.category.LAUNCHER", "1")
+def start(p): print("  start:", adb("shell", "am", "start", "-W", "-n", p + "/ph.twoc.shell.MainActivity").replace("\n", " | "))
+
+
+def crashes():
+    """What Android wrote down about the app: crashes, and why it was stopped or left the screen."""
+    ev = [l[6:220] for l in adb("logcat", "-d", "-b", "events").splitlines() if re.search(r"(am_kill|am_proc_died|am_crash|am_anr|wm_finish|wm_destroy|wm_relaunch|wm_create|wm_set_resumed|am_wtf)", l)]
+    return "\n      ".join([l[33:300] for l in adb("logcat", "-d", "-b", "crash").splitlines()][:12] + ev[-25:])
 def version(p): return (re.findall(r"versionCode=(\d+)", adb("shell", "dumpsys", "package", p)) or ["0"])[0]
 def press(word, wait=30):
     n = find(word, wait=wait)
@@ -141,7 +149,7 @@ def asks():
 
 def pages():
     print("== every app on its real page")
-    for a in json.loads((here.parent / "apps.json").read_text())["apps"]:
+    for a in json.loads((here.parent / "apps.json").read_text())["apps"][int(share or 1) - 1::3 if share else 1]:
         p = "ph.twoc." + a["id"]
         adb("logcat", "-c")
         adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))

@@ -10,7 +10,7 @@ import java.util.Set;
  *  the location and the app's own functions (shell.js). Every other address opens in the phone's browser. */
 final class Hosts {
     private static final String[] EXACT = {"2ctechsystems.com", "manuobueniii.github.io", "script.google.com"};
-    private static final String[] UNDER = {".2ctechsystems.com", ".googleusercontent.com", ".35-240-145-129.sslip.io"};
+    private static final String[] UNDER = {".2ctechsystems.com", ".googleusercontent.com"};
 
     static boolean ours(Uri u) {
         if (u == null || u.getScheme() == null || u.getHost() == null) return false;
