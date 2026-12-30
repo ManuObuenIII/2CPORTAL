@@ -69,7 +69,7 @@
     // At the switch set USE_NEW to true: from then on everybody gets the new server (?server=old still opens the old one).
     var OLD_URL = 'https://script.google.com/macros/s/AKfycbwayUIlMOZnLgQ7H-FiThryPfalQtvMfg-D3LUywyMduXx1y00i7pXtSf1e4goPojx_/exec';
     var NEW_URL = 'https://calculator.srv.2ctechsystems.com/exec';
-    var USE_NEW = false;
+    var USE_NEW = true;
     var pick = /[?&]server=(new|old)(&|$)/.exec(location.search);
     var useNew = pick ? pick[1] === 'new' : USE_NEW;
     var onNew = function (u) { return u === NEW_URL || u.indexOf(NEW_URL + '?') === 0; };

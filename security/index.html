@@ -171,7 +171,7 @@
   // The same portal on the 2C server on Google Cloud. Add ?server=new to this page's address to open it from there (to try it).
   // At the switch set USE_NEW to true: from then on everybody gets the new server (?server=old still opens the old one).
   const NEW_URL = 'https://security.srv.2ctechsystems.com/exec';
-  const USE_NEW = false;
+  const USE_NEW = true;
   const pick = /[?&]server=(new|old)(&|$)/.exec(location.search);
   const useNew = pick ? pick[1] === 'new' : USE_NEW;
   const APP_URL = useNew ? NEW_URL : OLD_URL;
