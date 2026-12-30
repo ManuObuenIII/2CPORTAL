@@ -79,6 +79,18 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     srv.kill('SIGKILL'); await wait(300); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'and after a crash');
     r = await Promise.all(Array.from({ length: 60 }, (_, i) => call('one', 'add', 'P' + i, i))); ok(new Set(r.map(x => x.v)).size === 60, '60 people saving at the same moment get 60 rows'); await down();
 
+    console.log('— a sheet in Google whose rows change while its time in Drive stays (OCL\'s dispatch sheet: IMPORTRANGE)');
+    { const A1 = () => g.cell(R1, 'Rates', 'A1'), warm = async () => { for (let i = 0; i < 50 && !/sheets in Google ready/.test(srv.log); i++) await wait(100); };
+      const seen = async want => { for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== want; i++) await wait(150); return (await call('one', 'other')).v[0][0]; };
+      env.SHEETS_REREAD_SECONDS = '1'; env.SHEETS_IMPORT_SECONDS = '0'; await up(false); await warm();
+      A1().v = 'late'; r = await seen('late'); ok(r === 'late', 'a change that leaves the time in Drive as it was is seen after the set time', r);
+      await wait(2500); let r0 = g.reads, a0 = g.asks; await wait(2500); ok(g.reads === r0 && g.asks > a0, 'while nothing changes, a tab costs one light request and is not read again', [g.reads - r0, g.asks - a0]); await down();
+      env.SHEETS_REREAD_SECONDS = '0'; env.SHEETS_IMPORT_SECONDS = '1'; await up(false); await warm();
+      A1().v = 'quiet'; await wait(2500); r = (await call('one', 'other')).v[0][0]; ok(r === 'late', 'with that check switched off, only the time in Drive counts', r);
+      r0 = g.reads; g.books[R1].tabs[0].cells['1:4'] = { v: 'x', f: '=IMPORTRANGE("abc","Dispatching!A30000:U100000")' }; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && g.reads === r0; i++) await wait(150); await wait(300);
+      A1().v = 'imported'; r = await seen('imported'); ok(r === 'imported', 'a spreadsheet with IMPORTRANGE in a used tab is checked on its own, shorter time', r);
+      delete g.books[R1].tabs[0].cells['1:4']; A1().v = 'a'; g.books[R1].mod = ++g.n; await seen('a'); await down(); delete env.SHEETS_REREAD_SECONDS; delete env.SHEETS_IMPORT_SECONDS; }
+
     console.log('— the switch'); setts(); g.cell(B1, 'Trips', 'A2').v = 'ANA MARIE';
     r = await tool('go-live', '--check'); ok(r.code === 0 && /READY/.test(r.o), 'the last check says ready', r.o);
     r = await tool('copy-from-sheets'); ok(r.code === 0, 'the last copy replaces the rehearsal', r.o); r = await tool('copy-from-sheets', '--check'); ok(/everything is the same/.test(r.o), 'and is the same as Google again', r.o);

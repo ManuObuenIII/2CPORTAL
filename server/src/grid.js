@@ -63,4 +63,6 @@ function reader(p, tz, api, ss) {
   };
 }
 const metaUrl = (api, ss) => `${api}/v4/spreadsheets/${ss}?fields=properties(title,timeZone,locale),sheets.properties`;
-module.exports = { reader, metaUrl, q, serialDate, dateSerial, F };
+/** The plain values of a whole tab, in one light request: enough to tell whether anything in it changed. */
+const valuesUrl = (api, ss, title) => `${api}/v4/spreadsheets/${ss}/values/${encodeURIComponent(q(title))}?valueRenderOption=UNFORMATTED_VALUE&fields=values`;
+module.exports = { reader, metaUrl, valuesUrl, q, serialDate, dateSerial, F };

@@ -3,9 +3,15 @@
 // A tab is read when a script first asks for it and kept in memory. Between requests the server asks Google whether the
 // spreadsheet changed and reads the used tabs again, so a script hardly ever waits. What a script writes is noted cell by cell and
 // sent to Google before the request answers; no other cell is touched, so the formulas there stay.
+// Rows that a formula brings in from another spreadsheet (IMPORTRANGE: OCL's dispatch sheet) do not change the file's time in Drive.
+// So asking Google "did it change" is not enough: after a set time (a minute for a spreadsheet with such a formula in a used tab) the
+// plain values of the used tabs are asked for, one light request a tab, and when they differ from the last time the tabs are read
+// again. As in Apps Script, rows that come in this way do not fire an "On change" trigger.
+const crypto = require('crypto');
 const G = require('./gas');
 const { Sheet, Book } = require('./store');
 const grid = require('./grid');
+const IMPORTS = /\b(IMPORTRANGE|IMPORTDATA|IMPORTXML|IMPORTHTML|IMPORTFEED|GOOGLEFINANCE)\s*\(/i;      // what they show changes without anyone editing the file
 
 class RemoteSheet extends Sheet {
   need() { if (!this.loaded) this.book.loadSync(this); this.usedAt = Date.now(); return this; }
@@ -43,7 +49,7 @@ class RemoteBook extends Book {
       return s;
     });
   }
-  take(s, o) { s.rows = o.rows; s.fmt = o.fmt; s.forms = o.forms; s.notes = o.notes; s.hiddenRows = o.hiddenRows; s.shown = o.shown; s.maxRows = o.maxRows; s.maxCols = o.maxCols; s.frozen = o.frozen; s.loaded = true; }
+  take(s, o) { s.rows = o.rows; s.fmt = o.fmt; s.forms = o.forms; s.notes = o.notes; s.hiddenRows = o.hiddenRows; s.shown = o.shown; s.maxRows = o.maxRows; s.maxCols = o.maxCols; s.frozen = o.frozen; s.loaded = true; s.seen = undefined; s.imports = false; for (const f of o.forms.values()) if (IMPORTS.test(f)) { s.imports = true; break; } }
   openSync() { this.takeMeta(this.R.google.sync('get', grid.metaUrl(this.R.api.sheets, this.id))); this.checked = Date.now(); this.modified = ''; return this; }
   loadSync(s) {
     if (s.isNew) { s.loaded = true; return; }
@@ -120,7 +126,7 @@ class RemoteBook extends Book {
 }
 
 class Remotes {
-  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; this.keepMs = (Number(cfg.remoteKeepHours) || 26) * 3600000; this.warmed = false; this.usedSaved = ''; this.lost = {}; }
+  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; this.keepMs = (Number(cfg.remoteKeepHours) || 26) * 3600000; const sec = (v, d) => (v === undefined || v === null || isNaN(Number(v)) ? d : Math.max(0, Number(v))) * 1000; this.rereadMs = sec(cfg.sheetsRereadSeconds, 600); this.importMs = sec(cfg.sheetsImportSeconds, 60); this.warmed = false; this.usedSaved = ''; this.lost = {}; }
   open(id) {
     let b = this.books.get(id); if (b) { b.usedAt = Date.now(); return b; }
     if (!this.google.connected) throw new Error('The spreadsheet ' + id + ' is not on this server and Google is not connected.');
@@ -157,7 +163,7 @@ class Remotes {
     if (this.google.connected) await Promise.all(Object.keys(saved).map(async id => {
       const want = saved[id] || {}; if (!near(want.at) || this.books.has(id)) return;
       try {
-        const m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
+        const t1 = Date.now(), m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
         const meta = await this.google.call('get', grid.metaUrl(this.api.sheets, id)), got = [];
         for (const x of meta.sheets || []) {
           const at = (want.tabs || {})[x.properties.sheetId]; if (!near(at)) continue;
@@ -167,7 +173,7 @@ class Remotes {
         await inLine(() => {
           let b = this.books.get(id);
           if (b) { if (b.writes || b.log.length) return; }      // a request opened it meanwhile and wrote in it: left as it is
-          else { b = new RemoteBook(this, id); b.takeMeta(meta); b.checked = Date.now(); b.modified = m; b.usedAt = Math.min(Date.now(), (want.at || 0) + 3600000); this.books.set(id, b); }
+          else { b = new RemoteBook(this, id); b.takeMeta(meta); b.checked = Date.now(); b.modified = m; b.readAt = t1; b.usedAt = Math.min(Date.now(), (want.at || 0) + 3600000); this.books.set(id, b); }
           for (const [sid, o, at] of got) { const s = b.sheets.find(y => y.id === sid); if (s && !s.loaded) { b.take(s, o); s.usedAt = Math.min(Date.now(), at + 3600000); tabs++; } }
           books++;
         });
@@ -183,6 +189,8 @@ class Remotes {
       await b.send(); this.dirty.delete(b); b.modified = '';
     }
   }
+  /** After how long the cells of a spreadsheet are asked for again although Google says that nobody changed it; 0 = never. */
+  rereadAfter(b) { return b.sheets.some(s => s.loaded && s.imports) && this.importMs ? this.importMs : this.rereadMs; }
   /** Between requests: which spreadsheets changed, and their used tabs again. `inLine(fn)` runs fn when no script is running. */
   async poll(inLine) {
     if (!this.google.connected) return;
@@ -190,15 +198,25 @@ class Remotes {
       if (b.local) continue;
       if (Date.now() - b.usedAt > this.keepMs) { if (!b.log.length) this.books.delete(b.id); continue; }
       try {
-        const w = b.writes, m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${b.id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
-        if (m === b.modified) continue;
+        const w = b.writes, t0 = Date.now(), m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${b.id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
+        const same = m === b.modified, every = this.rereadAfter(b), seen = new Map();
+        if (same) {      // nobody edited it, yet a formula may have brought in new rows: the plain values of each used tab tell
+          if (!every || t0 - (b.readAt || 0) < every) continue;
+          let differs = false;
+          for (const s of b.sheets) {
+            if (!s.loaded || s.isNew || Date.now() - (s.usedAt || 0) > this.keepMs) continue;
+            const j = await this.google.call('get', grid.valuesUrl(this.api.sheets, b.id, s.name)), h = crypto.createHash('sha1').update(JSON.stringify(j.values || [])).digest('base64');
+            seen.set(s, h); if (h !== s.seen) differs = true;
+          }
+          if (!differs) { b.readAt = t0; b.error = ''; continue; }
+        }
         const first = !b.modified, meta = await this.google.call('get', grid.metaUrl(this.api.sheets, b.id)), got = [];
         for (const x of meta.sheets || []) {
           const s = b.sheets.find(y => y.id === x.properties.sheetId); if (!s || !s.loaded || Date.now() - (s.usedAt || 0) > this.keepMs) { if (s) got.push([s, null]); continue; }
           const rd = grid.reader(x.properties, meta.properties.timeZone, this.api.sheets, b.id); let u; while ((u = rd.next())) rd.add(await this.google.call('get', u));
           got.push([s, rd.done()]);
         }
-        await inLine(() => { if (b.writes !== w || b.log.length) return; b.takeMeta(meta); got.forEach(([s, o]) => { if (o) b.take(s, o); else s.loaded = false; }); b.modified = m; if (!first) this.onChange(b.id); });
+        await inLine(() => { if (b.writes !== w || b.log.length) return; b.takeMeta(meta); got.forEach(([s, o]) => { if (o) { b.take(s, o); s.seen = seen.get(s); } else s.loaded = false; }); b.modified = m; b.readAt = t0; if (!first && !same) this.onChange(b.id); });
         b.error = '';
       } catch (e) { b.error = String(e.message || e); console.error(new Date().toISOString(), 'sheet', b.name, 'could not be read again:', b.error); }
     }
