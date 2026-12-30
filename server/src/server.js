@@ -14,7 +14,7 @@ const pool = new Pool({ connectionString: cfg.databaseUrl, max: 5 }); pool.on('e
 const rt = new Runtime(pool, cfg), stats = { requests: 0, errors: 0, slow: 0 };
 const times = new Map();      // how long each function took since the start, for `2c speed`
 function took(app, fn, ms, failed) {
-  if (!/^[A-Za-z_$][\w$]{0,60}$/.test(fn)) return;
+  if (!/^[A-Za-z_$][\w$]{0,60}(:[A-Za-z_][\w.-]{0,40})?$/.test(fn)) return;
   const k = app + ' ' + fn; let s = times.get(k);
   if (!s) { if (times.size >= 3000) return; times.set(k, s = { app, fn, n: 0, sum: 0, max: 0, errors: 0, last: [] }); }
   s.n++; s.sum += ms; if (ms > s.max) s.max = ms; if (failed) s.errors++; s.last.push(ms); if (s.last.length > 300) s.last.shift();
@@ -46,11 +46,14 @@ function readBody(req, limit) {
 }
 const plain = e => String(e && e.message || e);
 const banner = () => cfg.live ? '' : 'REHEARSAL on the new server. Nothing here changes the real sheets, and no email is sent.';
-async function timed(app, fn, f) {
+// One function that serves many actions (MyMekaniko's api(token, action, …), a posted {fn} or {action}) is listed per action
+const named = (fn, args) => fn === 'api' && Array.isArray(args) && typeof args[1] === 'string' && /^[A-Za-z_][\w.-]{0,40}$/.test(args[1]) ? fn + ':' + args[1] : fn;
+const posted = body => { const m = /"(?:fn|action)"\s*:\s*"([A-Za-z_][\w.-]{0,40})"/.exec(String(body || '').slice(0, 400)); return m ? 'doPost:' + m[1] : 'doPost'; };
+async function timed(app, fn, f, as) {
   const t0 = Date.now(), w = rt.waiting; stats.requests++;
   let failed = false;
   try { return await f(); } catch (e) { stats.errors++; failed = true; throw e; }
-  finally { const ms = Date.now() - t0; took(app, String(fn), ms, failed); if (ms > 3000) { stats.slow++; console.log(new Date().toISOString(), 'slow', app, fn, ms + 'ms', w ? w + ' were waiting' : ''); } }
+  finally { const ms = Date.now() - t0; took(app, String(as || fn), ms, failed); if (ms > 3000) { stats.slow++; console.log(new Date().toISOString(), 'slow', app, fn, ms + 'ms', w ? w + ' were waiting' : ''); } }
 }
 
 async function appRequest(app, base, p, req, res, url) {
@@ -60,7 +63,7 @@ async function appRequest(app, base, p, req, res, url) {
     if (rt.waiting > 300) return send(res, 503, JSON.stringify({ ok: false, error: 'The server is busy. Try again in a moment.' }));
     let q; try { q = JSON.parse(await readBody(req, 60 * 1048576)); } catch (e) { return send(res, e.status || 400, JSON.stringify({ ok: false, error: 'The request could not be read.' })); }
     const t0 = Date.now();
-    let out; try { out = '{"ok":true,"v":' + await timed(app, q.fn, () => rt.call({ app, fn: String(q.fn), json: JSON.stringify(Array.isArray(q.args) ? q.args : []), who: 'web' })) + '}'; }
+    let out; try { out = '{"ok":true,"v":' + await timed(app, q.fn, () => rt.call({ app, fn: String(q.fn), json: JSON.stringify(Array.isArray(q.args) ? q.args : []), who: 'web' }), named(String(q.fn), q.args)) + '}'; }
     catch (e) { out = JSON.stringify({ ok: false, error: plain(e) }); }
     return send(res, 200, out, undefined, { 'Server-Timing': 'run;dur=' + (Date.now() - t0) });      // the browser's tools show the server's own share of the wait
   }
@@ -69,7 +72,7 @@ async function appRequest(app, base, p, req, res, url) {
     const post = req.method === 'POST'; if (!post && req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, '', 'text/plain');
     if (p === '/' && !post) { res.writeHead(302, { Location: base + '/exec' + url.search, 'Cache-Control': 'no-store' }); return res.end(); }
     const body = post ? await readBody(req, 60 * 1048576) : null, fn = post ? 'doPost' : 'doGet';
-    let r; try { r = await timed(app, fn, () => rt.call({ app, fn, page: true, args: [webEvent(url.searchParams, body, req.headers['content-type'])], who: 'web' })); }
+    let r; try { r = await timed(app, fn, () => rt.call({ app, fn, page: true, args: [webEvent(url.searchParams, body, req.headers['content-type'])], who: 'web' }), post ? posted(body) : fn); }
     catch (e) { return send(res, 200, post ? JSON.stringify({ ok: false, error: plain(e) }) : '<!DOCTYPE html><meta charset="utf-8"><p style="font:16px system-ui;margin:40px">' + plain(e).replace(/</g, '&lt;') + '</p>', post ? undefined : 'text/html; charset=utf-8', CORS); }
     if (r && r.__html) return send(res, 200, page.build(r, base, url.search, banner()), 'text/html; charset=utf-8');
     if (r && r.getContent) return send(res, 200, r.getContent(), r.__mime + '; charset=utf-8', Object.assign({}, CORS, r.__file ? { 'Content-Disposition': `attachment; filename="${encodeURIComponent(r.__file)}"` } : {}));
