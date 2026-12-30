@@ -37,6 +37,12 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
       ok(sh(805920, '0.00E+00') === '8.06E+05' && sh(0.000123, '0.00E+00') === '1.23E-04', 'a scientific format shows as in Google');
       const F = require('../src/formula'), cell = (r, c) => r === 28 ? 0 : '';
       ok(F.value('=S29', cell) === '' && F.value('=S28', cell) === 0 && F.value('=S29+0', cell) === 0, 'a formula that only points at an empty cell stays empty'); }
+    console.log('— a tab far longer than what is filled');
+    { const L = 'LONG00000000000000000000000001', H = { headers: { Authorization: 'Bearer owner' } }, grid = require('../src/grid');
+      g.book(L, 'Long', [{ title: "Big 'one'", rows: 40000, cols: 8, cells: Object.assign(cells([['h1', 'h2'], ['a', 1]]), { '30000:2': { v: 'far' } }) }]);
+      const read = async () => { const meta = await (await fetch(base + '/v4/spreadsheets/' + L, H)).json(), rd = grid.reader(meta.sheets[0].properties, 'Asia/Manila', base, L); let u, asked = 0; while ((u = rd.next())) { asked++; rd.add(await (await fetch(u, H)).json()); } return { o: rd.done(), asked }; };
+      let x = await read(); ok(x.o.rows[1][0] === 'a' && x.o.rows[29999][1] === 'far' && x.o.maxRows === 40000 && x.asked === 5, 'a cell far below an empty stretch is still read', [x.asked, x.o.rows.length]);
+      delete g.books[L].tabs[0].cells['30000:2']; x = await read(); ok(x.o.rows.length === 2 && x.o.rows[1][1] === 1 && x.o.maxRows === 40000 && x.asked === 3, 'the reading stops where the filled rows end (3 requests, not 6)', [x.asked, x.o.rows.length]); delete g.books[L]; }
     console.log('— the tools before the move');
     let r = await tool('copy-from-sheets'); ok(r.code === 1 && /get-code/.test(r.o), 'the copy says that the code comes first', r.o); setts();
     r = await tool('fetch-apps'); ok(r.code === 0 && fs.existsSync(path.join(dir, 'apps/one/Index.html')) && !fs.existsSync(path.join(dir, 'apps/one/ServerMove.gs')), 'the code comes from Drive, without the file of the old side', r.o);
@@ -67,6 +73,9 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     ok((await call('one', 'other')).v[2][1] === 3, 'a sheet that stays in Google is read from there'); await call('one', 'otherSet', 9); ok(g.cell(R1, 'Rates', 'B2').v === 2 && g.writes === w0, 'and a rehearsal writes nothing to Google');
     r = await call('one', 'fail'); ok(!r.ok && r.error === 'stop' && (await call('one', 'read')).v.v[1][0] === 'half', 'an error reaches the page; what was written before it stays, as in Apps Script', r);
     const before = JSON.stringify((await call('one', 'read')).v); await down(); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'after a restart everything is still there');
+    for (let i = 0; i < 50 && !/sheets in Google ready/.test(srv.log); i++) await wait(100);
+    { const n0 = g.reads; r = await call('one', 'other'); ok(/sheets in Google ready: 1 tabs of 1 spreadsheets/.test(srv.log) && r.v[2][1] === 3 && g.reads === n0, 'a sheet in Google that was in use is read again at the start, so the first request does not wait for it', [srv.log.split('\n').filter(l => /sheets/.test(l)), g.reads - n0]); }
+    g.cell(R1, 'Rates', 'A1').v = 'changed'; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== 'changed'; i++) await wait(150); ok((await call('one', 'other')).v[0][0] === 'changed', 'and a change made there afterwards is still seen'); g.cell(R1, 'Rates', 'A1').v = 'a'; g.books[R1].mod = ++g.n; for (let i = 0; i < 40 && (await call('one', 'other')).v[0][0] !== 'a'; i++) await wait(150);
     srv.kill('SIGKILL'); await wait(300); await up(false); ok(JSON.stringify((await call('one', 'read')).v) === before, 'and after a crash');
     r = await Promise.all(Array.from({ length: 60 }, (_, i) => call('one', 'add', 'P' + i, i))); ok(new Set(r.map(x => x.v)).size === 60, '60 people saving at the same moment get 60 rows'); await down();
 
@@ -79,6 +88,13 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     await call('one', 'mail'); for (let i = 0; i < 30 && !g.sent.length; i++) await wait(100); ok(g.sent.length === 1 && /To: client@example.com/i.test(g.sent[0]) && /From: .*mail@example.com/i.test(g.sent[0]) && /x\.csv/.test(g.sent[0]), 'an email leaves from the mailbox, once; the held one of the rehearsal does not', g.sent.length);
     const last = () => g.sent[g.sent.length - 1]; await call('one', 'ask'); ok(/From: <mail@example.com>/.test(last()), 'an address the mailbox may not use yet: the email leaves from the mailbox', last());
     r = await byHost('localhost', '/admin/state', { 'x-admin-key': fs.readFileSync(path.join(dir, 'setup-key'), 'utf8') }); ok(JSON.parse(r.b).mailAddressesNotAllowedYet.join() === 'pre@example.com', 'and the status names it');
+    { const key = fs.readFileSync(path.join(dir, 'setup-key'), 'utf8'), h = await http('/a/one/run', { method: 'POST', body: JSON.stringify({ fn: 'noSuchFunctionForSpeed', args: [] }) });
+      const sp = JSON.parse((await byHost('localhost', '/admin/speed', { 'x-admin-key': key })).b), row = sp.rows.find(x => x.app === 'one' && x.fn === 'noSuchFunctionForSpeed'), ask = sp.rows.find(x => x.app === 'one' && x.fn === 'ask');
+      ok(/^run;dur=\d+$/.test(h.headers.get('server-timing') || '') && row && row.calls === 1 && row.errors === 1 && ask && ask.calls >= 1 && ask.errors === 0 && ask.longest >= ask.usual && sp.rows[0].total >= sp.rows[sp.rows.length - 1].total, 'every function\'s time is kept for `2c speed`, and the answer says how long the server took', JSON.stringify(sp).slice(0, 300));
+      await http('/a/one/run', { method: 'POST', body: JSON.stringify({ fn: 'api', args: ['t', 'timeIn', {}] }) }); await http('/a/one/exec', { method: 'POST', body: JSON.stringify({ action: 'status', x: 1 }) }); await http('/a/one/exec', { method: 'POST', body: JSON.stringify({ x: 2 }) });
+      const by = JSON.parse((await byHost('localhost', '/admin/speed', { 'x-admin-key': key })).b).rows.map(x => x.fn);
+      ok(by.includes('api:timeIn') && by.includes('doPost:status') && by.includes('doPost'), 'a function that serves many actions is listed per action', by.join());
+      ok((await byHost('localhost', '/admin/speed')).code === 403 && (await byHost('localhost', '/admin/speed', { 'x-admin-key': key, 'x-forwarded-for': '1.2.3.4' })).code === 403, 'the speed list asks for the key and is not given through the web'); }
     g.sendAs = ['pre@example.com']; await down(); await up(true); await call('one', 'ask'); ok(/From: <pre@example.com>/.test(last()), 'once it may, the pre-advice leaves from its own address', last());
     r = await call('one', 'thread'); ok(r.v.join() === 'mail@example.com,line@example.com', 'the script still knows its own email from the answer', r); await call('one', 'askAgain'); ok(/From: <pre@example.com>/.test(last()) && /To: line@example.com\r/.test(last()), 'a follow-up leaves from the same address and goes to the line only', last());
     await call('one', 'mail'); for (let i = 0; i < 30 && !/x\.csv/.test(last()); i++) await wait(100); ok(/From: .*<mail@example.com>/.test(last()), 'every other email still leaves from the mailbox', last());

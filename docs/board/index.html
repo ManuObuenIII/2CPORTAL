@@ -34,17 +34,17 @@
 <body>
 <div id="wrap">
   <div id="bar" role="region" aria-label="2C Board" hidden><span id="barText"></span><span id="barAct"></span><button id="barX" type="button" aria-label="Close">✕</button></div>
-  <iframe id="app" title="2C Board" src="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=board&pwa=1" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
+  <iframe id="app" title="2C Board" src="https://portal.srv.2ctechsystems.com/exec?page=board&pwa=1" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *; screen-wake-lock *; autoplay *" allowfullscreen></iframe>
 </div>
-<div id="splash"><img src="../icons/2c-board-512.png" alt="" width="120" height="120"><b>2C Board</b><span id="msg">Opening 2C Board…</span><a id="direct" href="https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=board" hidden>Open directly</a></div>
+<div id="splash"><img src="../icons/2c-board-512.png" alt="" width="120" height="120"><b>2C Board</b><span id="msg">Opening 2C Board…</span><a id="direct" href="https://portal.srv.2ctechsystems.com/exec?page=board" hidden>Open directly</a></div>
 <script>
 (function () {
   var T = {"going": "Opening 2C Board…", "updating": "Opening the new version of 2C Board…", "slow": "Taking long. Check the internet, or open it directly:", "offline": "No internet. Try again when connected.", "direct": "Open directly", "install": "Install 2C Board on this device", "installBtn": "Install", "ios": "To install: tap Share (⬆︎), then Add to Home Screen.", "inapp": "Works better in Chrome.", "chrome": "Open in Chrome", "close": "Close"}, ID = "2c-board", ua = navigator.userAgent || "";
   var $ = function (id) { return document.getElementById(id); };
   // the server of the app inside: Apps Script ("old") or the 2C server on Google Cloud ("new"). ?server=new or ?server=old on the address picks one, to try it
-  var SRVS = { old: "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", "new": "https://portal.srv.2ctechsystems.com/exec" }, pick = (location.search.match(/[?&]server=(new|old)(&|$)/) || [])[1] || "", SRV = pick || "old";
+  var SRVS = { old: "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", "new": "https://portal.srv.2ctechsystems.com/exec" }, pick = (location.search.match(/[?&]server=(new|old)(&|$)/) || [])[1] || "", SRV = pick || "new";
   var BASE = SRVS[SRV], APP = BASE + "?page=board&pwa=1", SUF = SRV === "new" ? "-new" : "", NEW_ORIGIN = SRV === "new" ? new URL(BASE).origin : "";
-  if (pick && pick !== "old") { $("direct").href = BASE + "?page=board"; $("app").src = APP; }
+  if (pick && pick !== "new") { $("direct").href = BASE + "?page=board"; $("app").src = APP; }
   // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
   var go = (location.search.match(/[?&]go=([A-Za-z0-9]{24,64})(&|$)/) || [])[1];
   if (go) { var u0 = APP; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + (pick ? "?server=" + pick : "") + location.hash); } catch (x) {} }
