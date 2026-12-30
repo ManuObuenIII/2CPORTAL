@@ -1037,6 +1037,9 @@
       #asg .asg-mid h2 { display:none; } #asg .asg-row { margin:0 -8px; padding:7px 10px 7px 2px; } #asg .asg-row.off { padding-left:10px; } #asg .asg-no { display:flex; align-items:baseline; gap:4px; letter-spacing:.01em; } #asg .asg-no .asg-dot { margin-left:auto; font-weight:600; } #asg .asg-row .asg-ln { display:inline; } #asg .asg-row .asg-ln + .asg-ln::before { content:" · "; } #asg .asg-hint { margin-top:1px; }
       #asgMt .asg-tr { flex-wrap:nowrap; } #asgMt .asg-tr .asg-w { flex:1 1 0; } #asgMt .asg-tr .asg-go { width:auto; min-height:34px; align-self:flex-start; } #asg .asg-go.out { border:0; background:#faecec; } #asg.mm .asg-leg.in { border-color:var(--rd); } #asg .asg-leg { border-left-width:2px; }
       #asg .asg-side { padding:14px 8px 9px; box-shadow:0 -4px 18px rgba(28,20,22,.14); } #asg .asg-side::before { content:""; position:absolute; top:5px; left:50%; width:30px; height:3px; margin-left:-15px; border-radius:9px; background:#d8d3d5; } #asg .asg-drv { flex-wrap:wrap; row-gap:3px; width:164px; border-color:transparent; background:#f6f4f5; } #asg .asg-drv .nm { flex:1; max-width:none; } #asg .asg-drv .nm b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #asg .asg-drv .eta { flex:1 0 100%; margin:0; display:flex; justify-content:space-between; gap:4px; text-align:left; } #asg .asg-drv .eta small:first-child { color:var(--k); font-weight:600; } #asg .asg-drv.lt { opacity:.7; }
+      /* update 142, MANU: "driver list should take bottom half of the screen": two cards a row, the list scrolls by itself */
+      #asg:has(.asg-side .asg-trk):not(.mm) { padding-bottom:calc(50vh + 12px); } #asg .asg-side:has(.asg-trk) { top:50%; display:flex; flex-direction:column; padding-bottom:0; } #asg .asg-side:has(.asg-trk) > * { flex:none; } #asg .asg-side .asg-trk { flex:1 1 0 !important; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+      #asg .asg-side .asg-drv { width:auto; min-width:0; max-width:none; align-content:start; } #asg .asg-side .asg-drv .nm b { white-space:normal; } #asg .asg-side .asg-drv .eta { min-width:0; flex-wrap:wrap; gap:0 6px; } #asg .asg-side .asg-more { grid-column:1 / -1; text-align:center; } #asg:has(.asg-side .asg-trk):not(.mm) .asg-toast { bottom:calc(50vh + 8px); }
     }
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
@@ -2787,7 +2790,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 141;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 142;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3552,7 +3555,7 @@ function asgDrawMatch(day, may) {
 function asgHint(c) { var m = ASG.M.filter(function(q) { return q.l.indexOf(c) > -1; })[0], o = m && m.l.filter(function(q) { return q !== c; })[0]; return m ? '<div class="asg-hint"><b>Match:</b> ' + esc(m.d.name) + (o ? ' with ' + (o.R ? 'return ' : 'import ') + esc(o.no) + ', ' + asgWhen(o) : '') + '</div>' : ''; }
 // The drivers for what is picked, or for the containers that show
 function asgSide() {
-  var el = $("asgSide"), trk = $("asgTrk"), y = trk ? trk.scrollLeft : 0, may = flPlanOn(), at = ASG.at || [], pick = at.filter(function(c) { return c.id === (ASG.D && ASG.D.g ? ASG.D.id : ASG.sel); }), L = pick.length ? pick : at.filter(function(c) { return !c.off && (c.R ? "R" : "I") === ASG.k; });
+  var el = $("asgSide"), trk = $("asgTrk"), y = trk ? trk.scrollTop : 0, may = flPlanOn(), at = ASG.at || [], pick = at.filter(function(c) { return c.id === (ASG.D && ASG.D.g ? ASG.D.id : ASG.sel); }), L = pick.length ? pick : at.filter(function(c) { return !c.off && (c.R ? "R" : "I") === ASG.k; });
   if (!L.length) { el.innerHTML = '<h2>Drivers</h2><p class="asg-none">' + (at.length ? "No container to assign here." : "Pick an hour that has containers.") + '</p>'; return; }
   var now = tvNow(), past = L.every(function(c) { return c.due < now; }), known = L.some(function(c) { return tvOf(c.a) && (!c.R || tvOf(c.b)); }), c0 = L[0];
   var all = ASG.D0.map(function(d) { var t = L.map(function(c) { return Object.assign(asgTry(d, c), { c: c }); }); return t.filter(function(q) { return q.ok; }).sort(function(a, b) { return (b.dbl ? 1 : 0) - (a.dbl ? 1 : 0); })[0] || t.filter(function(q) { return q.at != null; }).sort(function(a, b) { return a.at - a.c.due - b.at + b.c.due; })[0] || t[0]; });
@@ -3565,7 +3568,7 @@ function asgSide() {
   el.innerHTML = '<h2>' + (pick.length && may ? (ASG.D && ASG.D.g ? 'Drop ' : 'Tap a driver for ') + esc(c0.no) + (ASG.D && ASG.D.g ? ' on a driver' : '') : past ? 'Booking time has passed' : !known ? 'ETA not known' : asgOne(ok.length, "driver") + ' can reach ' + esc(place) + ' by ' + by) + '</h2>' +
     (past ? '<p class="sub">Who can still be there first is on top.</p>' : !known ? '<p class="sub">The Masterlist has no travel time for ' + esc(tvOf(c0.a) ? c0.bTx : flPlaceName(c0.a)) + '.</p>' : ok.length ? '' : '<p class="asg-none">No truck can be there in time.</p>') +
     '<div class="asg-trk" id="asgTrk">' + ok.map(function(q) { return card(q); }).join("") + (ASG.late ? no.map(function(q) { return card(q, true); }).join("") : '') + (no.length ? '<button type="button" class="asg-more" data-late>' + (ASG.late ? 'Hide' : 'Show') + ' ' + asgOne(no.length, "driver") + ' who cannot make it</button>' : '') + '</div>';
-  if ($("asgTrk")) $("asgTrk").scrollLeft = y;
+  if ($("asgTrk")) $("asgTrk").scrollTop = y;
 }
 function asgDraw() {
   if (!B.data || !B.data.assignTab || !ASG.day) return;
@@ -3680,8 +3683,9 @@ addEventListener("pointermove", function(e) {
   D.g.style.left = Math.min(innerWidth - 80, Math.max(80, e.clientX)) + "px"; D.g.style.top = e.clientY + "px";
   var el = document.elementFromPoint(e.clientX, e.clientY), v = el && el.closest ? el.closest(".asg-drv:not([disabled])") : null;
   if (v !== D.v) { if (D.v) D.v.classList.remove("over"); if (v) v.classList.add("over"); D.v = v; }
-  D.sp = v && innerWidth <= 780 ? (e.clientX > innerWidth - 50 ? 8 : e.clientX < 50 ? -8 : 0) : 0;
-  if (D.sp && !D.t) D.t = setInterval(function() { if (ASG.D && $("asgTrk")) $("asgTrk").scrollLeft += D.sp; }, 16);
+  var tr = $("asgTrk"), tb = tr && innerWidth <= 780 ? tr.getBoundingClientRect() : null;      // a phone: the list of drivers rolls on under the finger at its edges
+  D.sp = tb && e.clientY > tb.top ? (e.clientY > innerHeight - 55 ? 7 : e.clientY < tb.top + 30 ? -7 : 0) : 0;
+  if (D.sp && !D.t) D.t = setInterval(function() { if (ASG.D && $("asgTrk")) $("asgTrk").scrollTop += D.sp; }, 16);
 });
 function asgDrop(ok) {
   var D = ASG.D; if (!D) return; ASG.D = null; clearInterval(D.t); if (!D.g) return;
