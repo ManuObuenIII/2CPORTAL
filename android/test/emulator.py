@@ -75,10 +75,14 @@ def shot(name):
     print("SHOT", name, base64.b64encode(small).decode(), flush=True)
 
 
+last = open("/tmp/logcat.txt", "w")      # what the phone wrote until its last moment
+subprocess.Popen(["adb", "logcat", "-v", "time"], stdout=last, stderr=subprocess.DEVNULL)
+
+
 def alive():
     """The test phone itself, not the app: when it is gone the rest cannot be tried."""
     if adb("get-state", t=20).strip() == "device": return
-    print("The emulator itself stopped."); print(subprocess.run("free -m; ps aux --sort=-rss | head -5 | cut -c1-150; sudo dmesg | tail -15", shell=True, capture_output=True, text=True).stdout); sys.exit(2)
+    print("The emulator itself stopped."); print(subprocess.run("free -m; ps aux --sort=-rss | head -5 | cut -c1-150; sudo dmesg | grep -iE 'segf|qemu|trap|oom' | tail -5; tail -90 /tmp/logcat.txt | cut -c1-260", shell=True, capture_output=True, text=True).stdout); sys.exit(2)
 
 
 def check(name, ok, more=""):
@@ -167,7 +171,8 @@ def asks():
 
 def pages():
     print("== every app on its real page")
-    for a in json.loads((here.parent / "apps.json").read_text())["apps"][int(share or 1) - 1::4 if share else 1]:
+    apps = json.loads((here.parent / "apps.json").read_text())["apps"]
+    for a in apps[int(share) - 1::4] if share.isdigit() else [a for a in apps if share in ("", a["id"])]:
         p = "ph.twoc." + a["id"]
         adb("logcat", "-c")
         adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
