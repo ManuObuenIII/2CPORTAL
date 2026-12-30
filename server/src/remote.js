@@ -47,8 +47,9 @@ class RemoteBook extends Book {
   openSync() { this.takeMeta(this.R.google.sync('get', grid.metaUrl(this.R.api.sheets, this.id))); this.checked = Date.now(); this.modified = ''; return this; }
   loadSync(s) {
     if (s.isNew) { s.loaded = true; return; }
-    const rd = grid.reader(s.meta, this.tz, this.R.api.sheets, this.id); let u; while ((u = rd.next())) rd.add(this.R.google.sync('get', u));
+    const t0 = Date.now(), rd = grid.reader(s.meta, this.tz, this.R.api.sheets, this.id); let u; while ((u = rd.next())) rd.add(this.R.google.sync('get', u));
     this.take(s, rd.done());
+    if (Date.now() - t0 > 1000) console.log(new Date().toISOString(), 'sheet', this.name, 'tab', s.name, 'was read inside a request:', Date.now() - t0, 'ms');
   }
   // ---- writing
   op(o) { this.log.push(o); this.writes++; this.changed = Date.now(); this.R.dirty.add(this); }
@@ -119,7 +120,7 @@ class RemoteBook extends Book {
 }
 
 class Remotes {
-  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; }
+  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; this.keepMs = (Number(cfg.remoteKeepHours) || 26) * 3600000; this.warmed = false; this.usedSaved = ''; this.lost = {}; }
   open(id) {
     let b = this.books.get(id); if (b) { b.usedAt = Date.now(); return b; }
     if (!this.google.connected) throw new Error('The spreadsheet ' + id + ' is not on this server and Google is not connected.');
@@ -131,6 +132,49 @@ class Remotes {
     }
     const j = this.google.sync('post', this.api.sheets + '/v4/spreadsheets', { properties: { title: name, timeZone: 'Asia/Manila', locale: 'en_GB' } });
     const b = new RemoteBook(this, j.spreadsheetId); b.takeMeta(j); b.usedAt = Date.now(); this.books.set(b.id, b); return b;
+  }
+  /** The tabs in use, for the next start: { book: { at, tabs: { sheetId: at } } }. Times go by the hour, so that this changes seldom. */
+  used() {
+    const hour = t => Math.floor((t || 0) / 3600000) * 3600000, out = {};
+    for (const b of this.books.values()) {
+      if (b.local) continue;
+      const tabs = {}; for (const s of b.sheets) if (s.loaded && !s.isNew) tabs[s.id] = hour(s.usedAt || b.usedAt);
+      if (Object.keys(tabs).length) out[b.id] = { at: hour(b.usedAt), tabs };
+    }
+    for (const id in this.lost) if (!out[id] && Date.now() - (this.lost[id].at || 0) <= this.keepMs) out[id] = this.lost[id];      // Google did not answer at the start: tried again at the next one
+    return out;
+  }
+  async remember(pool) {
+    if (!this.warmed) return;                   // not before the start has read the list of the last run
+    const v = JSON.stringify(this.used()); if (v === this.usedSaved) return;
+    await pool.query("insert into server_state (k, v) values ('remote_used', $1) on conflict (k) do update set v = excluded.v", [v]); this.usedSaved = v;
+  }
+  /** At the start, in the background: the tabs that were in use before the stop are read again, so that the first request that needs
+   *  one does not wait for Google (a script waits with the whole server behind it). `inLine(fn)` runs fn when no script is running. */
+  async warm(pool, inLine) {
+    const t0 = Date.now(), near = at => Date.now() - (at || 0) <= this.keepMs + 3600000; let saved = {}, books = 0, tabs = 0;
+    try { const r = await pool.query("select v from server_state where k = 'remote_used'"); if (r.rows[0]) { this.usedSaved = r.rows[0].v; saved = JSON.parse(r.rows[0].v) || {}; } } catch (e) { saved = {}; }
+    if (this.google.connected) await Promise.all(Object.keys(saved).map(async id => {
+      const want = saved[id] || {}; if (!near(want.at) || this.books.has(id)) return;
+      try {
+        const m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
+        const meta = await this.google.call('get', grid.metaUrl(this.api.sheets, id)), got = [];
+        for (const x of meta.sheets || []) {
+          const at = (want.tabs || {})[x.properties.sheetId]; if (!near(at)) continue;
+          const rd = grid.reader(x.properties, (meta.properties || {}).timeZone || 'Asia/Manila', this.api.sheets, id); let u; while ((u = rd.next())) rd.add(await this.google.call('get', u));
+          got.push([x.properties.sheetId, rd.done(), at]);
+        }
+        await inLine(() => {
+          let b = this.books.get(id);
+          if (b) { if (b.writes || b.log.length) return; }      // a request opened it meanwhile and wrote in it: left as it is
+          else { b = new RemoteBook(this, id); b.takeMeta(meta); b.checked = Date.now(); b.modified = m; b.usedAt = Math.min(Date.now(), (want.at || 0) + 3600000); this.books.set(id, b); }
+          for (const [sid, o, at] of got) { const s = b.sheets.find(y => y.id === sid); if (s && !s.loaded) { b.take(s, o); s.usedAt = Math.min(Date.now(), at + 3600000); tabs++; } }
+          books++;
+        });
+      } catch (e) { this.lost[id] = want; console.error(new Date().toISOString(), 'sheet', id, 'was not read at the start:', String(e.message || e)); }
+    }));
+    this.warmed = true;
+    return { books, tabs, ms: Date.now() - t0 };
   }
   /** After each request. In a rehearsal the writes stay in this server's memory and are forgotten at the next reading. */
   async flush() {
@@ -144,13 +188,13 @@ class Remotes {
     if (!this.google.connected) return;
     for (const b of [...this.books.values()]) {
       if (b.local) continue;
-      if (Date.now() - b.usedAt > 26 * 3600000) { if (!b.log.length) this.books.delete(b.id); continue; }
+      if (Date.now() - b.usedAt > this.keepMs) { if (!b.log.length) this.books.delete(b.id); continue; }
       try {
         const w = b.writes, m = (await this.google.call('get', `${this.api.drive}/drive/v3/files/${b.id}?supportsAllDrives=true&fields=modifiedTime`)).modifiedTime;
         if (m === b.modified) continue;
         const first = !b.modified, meta = await this.google.call('get', grid.metaUrl(this.api.sheets, b.id)), got = [];
         for (const x of meta.sheets || []) {
-          const s = b.sheets.find(y => y.id === x.properties.sheetId); if (!s || !s.loaded || Date.now() - (s.usedAt || 0) > 26 * 3600000) { if (s) got.push([s, null]); continue; }
+          const s = b.sheets.find(y => y.id === x.properties.sheetId); if (!s || !s.loaded || Date.now() - (s.usedAt || 0) > this.keepMs) { if (s) got.push([s, null]); continue; }
           const rd = grid.reader(x.properties, meta.properties.timeZone, this.api.sheets, b.id); let u; while ((u = rd.next())) rd.add(await this.google.call('get', u));
           got.push([s, rd.done()]);
         }
