@@ -1,0 +1,107 @@
+# The Android apps (android/README.md). On a pull request: a test build of every app, tried on an Android emulator.
+# On main: with the signing key in the repository secrets (KEYSTORE_B64, KEYSTORE_PASSWORD) the signed apps are published as
+# a release, and every installed app asks its user to install the update. Without the key nothing is published.
+name: Android apps
+
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/apk.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [update, asks, pages-1, pages-2, pages-3, pages-4]      # the update; what a page asks of the app; every app on its real page
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Test builds
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          if [[ "${{ matrix.part }}" == pages* ]]; then
+            gradle --no-daemon -q assembleDebug
+            cp app/build/outputs/apk/*/debug/*.apk "$RUNNER_TEMP/apk/"
+          else
+            VERSION_CODE=1 VERSION_NAME=1.1 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://localhost:8000
+            cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/one.apk"
+            VERSION_CODE=2 VERSION_NAME=1.2 gradle --no-daemon -q assembleDriverDebug -PtestServer=http://localhost:8000
+            cp app/build/outputs/apk/driver/debug/app-driver-debug.apk "$RUNNER_TEMP/apk/two.apk"
+          fi
+      - name: Let the emulator use the machine's speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try the apps on an Android 14 phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default      # without Google Play services: on a fresh phone those restart and take open apps with them
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          # swangle: with the usual swiftshader the emulator itself stops on the log-in pages of Security and MyMekaniko
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          script: which convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick); python3 android/test/emulator.py ${{ matrix.part }} "$RUNNER_TEMP/apk" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screenshots-${{ matrix.part }}", path: shots }
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Signing key
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::The signing key is not in the repository secrets yet: nothing is published (android/README.md)."; exit 0
+          fi
+          PW=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          echo "::add-mask::$PW"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/2c.jks" || { echo "::error::KEYSTORE_B64 is not the whole value of the first file."; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/2c.jks" -storepass "$PW" -alias 2c > /dev/null || { echo "::error::KEYSTORE_PASSWORD does not open the key."; exit 1; }
+          echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build and publish
+        if: steps.key.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_FILE: ${{ runner.temp }}/2c.jks
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
+        run: |
+          (cd android && gradle --no-daemon -q assembleRelease)
+          python3 android/release.py out
+          gh release create "apk-$VERSION_NAME" out/* --latest --target "$GITHUB_SHA" --title "2C Android apps $VERSION_NAME" \
+            --notes "The Android apps of the 2C systems. How to install: https://app.2ctechsystems.com/apps/"

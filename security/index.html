@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2C Security</title>
+  <meta name="description" content="2C Trucking gate and garage security portal">
+
+  <!-- Android / Windows / Mac -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#a00000">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- iPhone / iPad -->
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="2C Security">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <style>
+    :root{
+      --red-metal:linear-gradient(100deg,#6e0000 0%,#b80000 30%,#e30d0d 52%,#a00000 76%,#4a0000 100%);
+      --chrome:linear-gradient(90deg,#8d8d8d 0%,#ffffff 28%,#b8b8b8 52%,#f5f5f5 76%,#7d7d7d 100%);
+      --chrome-v:linear-gradient(180deg,#ffffff 0%,#e3e3e3 45%,#b5b5b5 55%,#f1f1f1 100%);
+      --sa-t:env(safe-area-inset-top,0px); --sa-b:env(safe-area-inset-bottom,0px);
+      --sa-l:env(safe-area-inset-left,0px); --sa-r:env(safe-area-inset-right,0px);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+    body{background:#8a0000 var(--red-metal);color:#fff}
+
+    /* ---------- the app ---------- */
+    /* dvh follows the visible screen, so the portal still fills it when Safari's toolbar hides */
+    #app{position:fixed;top:var(--sa-t);left:var(--sa-l);
+         width:calc(100vw - var(--sa-l) - var(--sa-r));
+         height:calc(100vh - var(--sa-t) - var(--sa-b));
+         height:calc(100dvh - var(--sa-t) - var(--sa-b));
+         border:0;display:block;background:#e9e9ea;opacity:0;transition:opacity .45s ease}
+    #app.ready{opacity:1}
+
+    /* ---------- splash / offline / setup ---------- */
+    .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+            padding:calc(24px + var(--sa-t)) 24px calc(24px + var(--sa-b));background:#8a0000 var(--red-metal);text-align:center;
+            transition:opacity .5s ease,visibility .5s}
+    .screen::before{content:'';position:absolute;top:0;bottom:0;width:35%;left:-45%;
+            background:linear-gradient(100deg,transparent,rgba(255,255,255,.18),transparent);transform:skewX(-20deg);animation:sheen 2.6s ease-in-out infinite}
+    .screen.gone{opacity:0;visibility:hidden;pointer-events:none}
+    .screen[hidden]{display:none}
+    @keyframes sheen{0%{left:-45%}100%{left:140%}}
+    .badge{position:relative;width:min(62vw,260px);border-radius:26px;padding:5px;background:var(--chrome-v);
+           box-shadow:0 22px 50px rgba(0,0,0,.45);animation:pop .8s cubic-bezier(.2,.8,.2,1) both}
+    .badge .inner{border-radius:22px;background:#fff;padding:18px 16px}
+    .badge img{display:block;width:100%;height:auto}
+    @keyframes pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}to{opacity:1;transform:none}}
+    h1{margin:6px 0 0;font-size:22px;font-weight:900;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+    .sub{margin:0;font-size:14px;color:rgba(255,255,255,.85);max-width:320px;line-height:1.45}
+    .bar{position:relative;width:min(56vw,220px);height:5px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}
+    .bar::after{content:'';position:absolute;top:0;bottom:0;width:40%;border-radius:3px;background:var(--chrome);animation:load 1.15s ease-in-out infinite}
+    @keyframes load{0%{left:-40%}100%{left:100%}}
+    .btn{position:relative;border:0;border-radius:12px;padding:12px 22px;font:700 15px/1 inherit;font-family:inherit;color:#7a0000;
+         background:var(--chrome-v);box-shadow:0 8px 20px rgba(0,0,0,.3);cursor:pointer}
+    .btn:active{transform:scale(.97)}
+    .ic{font-size:42px;line-height:1}
+    code{background:rgba(0,0,0,.25);padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+
+
+    /* ---------- badge scanner (runs here so the phone allows the camera) ---------- */
+    #scanner{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);
+             opacity:0;transition:opacity .25s ease}
+    #scanner.show{opacity:1}
+    #scanner[hidden]{display:none}
+    .sc-sheet{width:100%;max-width:440px;background:#fff;color:#16181d;border-radius:22px 22px 0 0;overflow:hidden;
+              padding-bottom:var(--sa-b);transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+    #scanner.show .sc-sheet{transform:none}
+    @media (min-width:600px){#scanner{align-items:center}.sc-sheet{border-radius:22px;padding-bottom:0}}
+    .sc-head{position:relative;display:flex;align-items:center;justify-content:space-between;padding:15px 12px 17px 18px;background:var(--red-metal);color:#fff;font-weight:800;font-size:16px}
+    .sc-head::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--chrome)}
+    .sc-head span{display:flex;align-items:center;gap:9px}
+    .sc-head svg{width:20px;height:20px}
+    .sc-x{border:0;background:rgba(255,255,255,.15);color:#fff;width:36px;height:36px;border-radius:10px;font-size:22px;line-height:1;cursor:pointer}
+    .sc-stage{position:relative;width:100%;aspect-ratio:1/1;background:#000;overflow:hidden}
+    .sc-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .sc-frame{position:absolute;left:50%;top:50%;width:68%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:20px;box-shadow:0 0 0 2000px rgba(0,0,0,.42)}
+    .sc-frame i{position:absolute;width:34px;height:34px;border:4px solid #fff;filter:drop-shadow(0 0 6px rgba(0,0,0,.5));transition:border-color .2s,transform .25s}
+    .sc-frame .tl{top:-2px;left:-2px;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+    .sc-frame .tr{top:-2px;right:-2px;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+    .sc-frame .bl{bottom:-2px;left:-2px;border-right:0;border-top:0;border-radius:0 0 0 18px}
+    .sc-frame .br{bottom:-2px;right:-2px;border-left:0;border-top:0;border-radius:0 0 18px 0}
+    .sc-laser{position:absolute;left:8%;right:8%;top:10%;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,#ff3b3b,transparent);
+              box-shadow:0 0 14px 3px rgba(255,40,40,.7);animation:laser 1.9s ease-in-out infinite alternate}
+    @keyframes laser{from{top:8%}to{top:90%}}
+    .sc-frame.hit i{border-color:#22c55e;transform:scale(1.08)}
+    .sc-frame.hit .sc-laser{display:none}
+    .sc-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+             padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:700}
+    .sc-hint.ok{background:#16a34a}
+    .sc-error{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;
+              background:#111;color:#fff;font-size:14px;line-height:1.45}
+    .sc-error[hidden]{display:none}
+    .sc-error svg{width:42px;height:42px;color:#f87171}
+    .sc-big{border:0;border-radius:12px;padding:13px 20px;font:800 15px/1 inherit;font-family:inherit;color:#fff;background:var(--red-metal);box-shadow:0 8px 20px rgba(150,0,0,.4);cursor:pointer}
+    .sc-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px}
+    .sc-btn{border:1.5px solid #e3e5ea;background:#fff;border-radius:10px;padding:9px 14px;font:700 13px/1 inherit;font-family:inherit;color:#3c4250;cursor:pointer}
+    .sc-btn[hidden]{display:none}
+    .sc-btn.on{border-color:#f59e0b;background:#fff7e6;color:#a35a00}
+
+    @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  </style>
+<script async src="../apk.js" data-app="2c-security"></script>
+</head>
+<body>
+  <!-- Splash while the portal loads -->
+  <div class="screen" id="splash" role="status" aria-live="polite">
+    <div class="badge"><div class="inner"><img src="logo.png" alt="2C Trucking"></div></div>
+    <h1>Security Portal</h1>
+    <div class="bar" aria-hidden="true"></div>
+    <p class="sub" id="splashMsg">Loading…</p>
+    <button class="btn" id="splashRetry" hidden>Retry</button>
+  </div>
+
+  <!-- No internet -->
+  <div class="screen" id="offline" hidden>
+    <div class="ic" aria-hidden="true">📡</div>
+    <h1>You're offline</h1>
+    <p class="sub">The portal needs internet to log gate movements. It will reconnect automatically.</p>
+    <button class="btn" id="offlineRetry">Try again</button>
+  </div>
+
+  <!-- Shown only if APP_URL hasn't been set yet -->
+  <div class="screen" id="setup" hidden>
+    <div class="ic" aria-hidden="true">⚙️</div>
+    <h1>One step left</h1>
+    <p class="sub">Open <code>index.html</code> on GitHub and paste your Apps Script <code>/exec</code> link into <code>APP_URL</code>.</p>
+  </div>
+
+  <iframe id="app" title="2C Security Portal"
+          allow="camera *; clipboard-read *; clipboard-write *; autoplay *; fullscreen *"></iframe>
+
+  <!-- Badge scanner: opened by the portal's "Scan ID" button -->
+  <div id="scanner" hidden role="dialog" aria-modal="true" aria-label="Scan badge">
+    <div class="sc-sheet">
+      <div class="sc-head">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg> Scan Badge</span>
+        <button class="sc-x" id="scClose" aria-label="Close">×</button>
+      </div>
+      <div class="sc-stage">
+        <video id="scVideo" playsinline muted autoplay></video>
+        <div class="sc-frame" id="scFrame"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><span class="sc-laser"></span></div>
+        <div class="sc-hint" id="scHint">Starting camera…</div>
+        <div class="sc-error" id="scError" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M10.4 6H14l2 2h3a1 1 0 0 1 1 1v8.6M17 20H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2"/><circle cx="12" cy="13" r="3"/></svg>
+          <div id="scErrorMsg">Couldn't start the camera.</div>
+          <button class="sc-big" id="scPhotoBig">Take a photo instead</button>
+        </div>
+      </div>
+      <div class="sc-actions">
+        <button class="sc-btn" id="scTorch" hidden>💡 Light</button>
+        <button class="sc-btn" id="scFlip" hidden>🔄 Switch camera</button>
+        <button class="sc-btn" id="scPhoto">📷 Take photo instead</button>
+      </div>
+    </div>
+    <input type="file" id="scFile" accept="image/*" capture="environment" hidden>
+  </div>
+
+  <script>
+  // =====================================================================
+  //  PASTE YOUR SECURITY PORTAL LINK HERE (Apps Script → Deploy → Web app URL)
+  // =====================================================================
+  const OLD_URL = 'https://script.google.com/macros/s/AKfycbwKncLkdNSakLvP81q6UOLZHeg5-rKK3Mj3RNq2Z4ArORStlHxJNvQklgDIXPpg31qW/exec';
+  // The same portal on the 2C server on Google Cloud. Add ?server=new to this page's address to open it from there (to try it).
+  // At the switch set USE_NEW to true: from then on everybody gets the new server (?server=old still opens the old one).
+  const NEW_URL = 'https://security.srv.2ctechsystems.com/exec';
+  const USE_NEW = false;
+  const pick = /[?&]server=(new|old)(&|$)/.exec(location.search);
+  const useNew = pick ? pick[1] === 'new' : USE_NEW;
+  const APP_URL = useNew ? NEW_URL : OLD_URL;
+  const NEW_ORIGIN = NEW_URL.replace(/^(https:\/\/[^\/]+).*$/, '$1');
+  // =====================================================================
+
+  const $ = id => document.getElementById(id);
+  const frame = $('app');
+  const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let loaded = false, startedAt = 0;
+
+  function show(id) { ['splash', 'offline', 'setup'].forEach(s => { const el = $(s); if (s === id) { el.hidden = false; el.classList.remove('gone'); } else if (!el.hidden) { el.classList.add('gone'); } }); }
+  function hideAll() { ['splash', 'offline', 'setup'].forEach(s => $(s).classList.add('gone')); }
+
+  function revealPortal() {
+    if (loaded) return;
+    loaded = true;
+    frame.classList.add('ready');
+    hideAll();
+  }
+
+  function boot() {
+    if (!useNew && !/^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL)) { show('setup'); return; }
+    if (!navigator.onLine) { show('offline'); return; }
+    loaded = false; startedAt = Date.now();
+    $('splashMsg').textContent = 'Loading…'; $('splashRetry').hidden = true;
+    show('splash'); frame.classList.remove('ready');
+    frame.src = APP_URL + (APP_URL.includes('?') ? '&' : '?') + 'app=1';
+    
+    // FALLBACK: Forces the splash screen to hide after 3 seconds 
+    // even if Google swallows the load event.
+    setTimeout(revealPortal, 3000);
+  }
+
+  frame.addEventListener('load', () => {
+    if (!frame.src) return;
+    setTimeout(revealPortal, Math.max(0, 700 - (Date.now() - startedAt)));
+  });
+
+  $('splashRetry').onclick = boot;
+  $('offlineRetry').onclick = boot;
+  addEventListener('online', () => { if (!loaded || !$('offline').hidden) boot(); });
+  addEventListener('offline', () => { if (!loaded) show('offline'); });
+
+  // ---------- Badge scanner ----------
+  // Google's frames around the portal don't pass camera permission through (iPhone blocks it),
+  // so the portal asks this page to scan and gets the QR text back by message.
+  const PORTAL_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/;
+  const S = { client: null, origin: '', stream: null, track: null, timer: 0, det: null, facing: 'environment',
+              torch: false, done: false, gen: 0, open: false, canvas: null, ctx: null, jsqr: null };
+
+  addEventListener('message', e => {
+    if (!(PORTAL_ORIGIN.test(e.origin) || (useNew && e.origin === NEW_ORIGIN)) || !e.source) return;
+    const d = e.data || {};
+    if (d.type === '2c-hello') e.source.postMessage({ type: '2c-host', scan: true, v: 1 }, e.origin);
+    else if (d.type === '2c-scan') openScanner(e.source, e.origin);
+  });
+  function tell(msg) { try { if (S.client) S.client.postMessage(msg, S.origin); } catch (e) {} }
+  function scHint(t, ok) { const h = $('scHint'); h.textContent = t; h.classList.toggle('ok', !!ok); }
+  function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+  function loadJsQR() {
+    return S.jsqr = S.jsqr || new Promise((res, rej) => {
+      if (window.jsQR) return res();
+      const t = document.createElement('script'); t.src = 'jsQR.js'; t.onload = res;
+      t.onerror = () => { S.jsqr = null; rej(new Error('jsQR')); }; document.head.appendChild(t);
+    });
+  }
+  function loadDecoder() {
+    if (S.det || window.jsQR) return Promise.resolve();
+    if (!('BarcodeDetector' in window)) return loadJsQR();
+    return BarcodeDetector.getSupportedFormats().then(f => {
+      if (!f.includes('qr_code')) throw 0;
+      S.det = new BarcodeDetector({ formats: ['qr_code'] });
+    }).catch(loadJsQR);
+  }
+
+  function openScanner(client, origin) {
+    S.client = client; S.origin = origin; S.done = false; S.open = true;
+    $('scFrame').classList.remove('hit'); $('scError').hidden = true; $('scTorch').hidden = true; $('scFlip').hidden = true;
+    scHint('Starting camera…');
+    const el = $('scanner'); el.hidden = false; requestAnimationFrame(() => el.classList.add('show'));
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camError({ name: 'NoCamera' });
+    startCam();
+  }
+  function closeScanner(result) {
+    if (!S.open) return;
+    S.open = false; S.gen++; stopCam();
+    tell(result ? { type: '2c-scan-result', text: result } : { type: '2c-scan-closed' });
+    const el = $('scanner'); el.classList.remove('show'); setTimeout(() => { if (!S.open) el.hidden = true; }, 300);
+  }
+
+  async function startCam() {
+    stopCam();
+    const gen = ++S.gen, ready = loadDecoder();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+        video: { facingMode: { ideal: S.facing }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    } catch (err) { return camError(err); }
+    if (gen !== S.gen || !S.open) { stream.getTracks().forEach(t => t.stop()); return; }
+    S.stream = stream; S.track = stream.getVideoTracks()[0];
+    const v = $('scVideo'); v.srcObject = stream;
+    try { await v.play(); } catch (e) {}
+    let caps = {}; try { caps = S.track.getCapabilities ? S.track.getCapabilities() : {}; } catch (e) {}
+    S.torch = false; $('scTorch').hidden = !caps.torch; $('scTorch').classList.remove('on');
+    navigator.mediaDevices.enumerateDevices().then(d => { $('scFlip').hidden = d.filter(x => x.kind === 'videoinput').length < 2; }).catch(() => {});
+    try { await ready; } catch (e) { return camError({ name: 'NoDecoder' }); }
+    if (gen !== S.gen) return;
+    scHint('Point the camera at the badge QR');
+    tick(250);
+  }
+  function stopCam() {
+    clearTimeout(S.timer);
+    if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+    S.stream = null; S.track = null; $('scVideo').srcObject = null;
+  }
+  function tick(ms) { clearTimeout(S.timer); S.timer = setTimeout(scanFrame, ms); }
+
+  function readCanvas(src, sx, sy, sw, sh, size, both) {
+    if (!S.canvas) { S.canvas = document.createElement('canvas'); S.ctx = S.canvas.getContext('2d', { willReadFrequently: true }); }
+    const w = Math.round(sw * size / Math.max(sw, sh)), h = Math.round(sh * size / Math.max(sw, sh));
+    S.canvas.width = w; S.canvas.height = h;
+    S.ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+    const r = jsQR(S.ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: both ? 'attemptBoth' : 'dontInvert' });
+    return r && r.data;
+  }
+
+  async function scanFrame() {
+    if (!S.stream || S.done) return;
+    const v = $('scVideo');
+    if (v.readyState < 2 || !v.videoWidth) return tick(150);
+    let text = null;
+    try {
+      if (S.det) { const c = await S.det.detect(v); if (c && c.length) text = c[0].rawValue; }
+      else if (window.jsQR) {
+        const vw = v.videoWidth, vh = v.videoHeight, side = Math.min(vw, vh);
+        text = readCanvas(v, (vw - side) / 2, (vh - side) / 2, side, side, Math.min(560, side));
+      }
+    } catch (e) {}
+    if (text && String(text).trim()) return gotCode(String(text));
+    tick(S.det ? 120 : 180);
+  }
+  function gotCode(text) {
+    S.done = true;
+    $('scFrame').classList.add('hit'); scHint('Badge read ✓', true); buzz(90);
+    setTimeout(() => closeScanner(text), 500);
+  }
+
+  function camError(err) {
+    stopCam();
+    const n = (err && err.name) || '';
+    $('scErrorMsg').textContent =
+        n === 'NotAllowedError' || n === 'SecurityError' ? 'Camera access was denied. Allow the camera for this app in your phone settings, or take a photo instead.'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'NoCamera' ? 'No camera is available here. Take a photo instead.'
+      : n === 'NotReadableError' ? 'The camera is being used by another app. Close it and try again.'
+      : n === 'NoDecoder' ? 'The scanner could not load. Check the internet connection, or take a photo instead.'
+      : 'Couldn\'t start the camera.';
+    $('scError').hidden = false; $('scTorch').hidden = true; $('scFlip').hidden = true;
+  }
+
+  // Photo fallback: decode the picture here and send the text the same way
+  function takePhoto() { S.gen++; stopCam(); const f = $('scFile'); f.value = ''; f.click(); }
+  $('scFile').addEventListener('change', async () => {
+    const file = $('scFile').files && $('scFile').files[0]; if (!file) return;
+    scHint('Reading badge…');
+    let text = null;
+    try {
+      await loadDecoder();
+      const bmp = await createImageBitmap(file);
+      if (S.det) { const c = await S.det.detect(bmp); if (c && c.length) text = c[0].rawValue; }
+      if (!text && window.jsQR) text = readCanvas(bmp, 0, 0, bmp.width, bmp.height, Math.min(1200, Math.max(bmp.width, bmp.height)), true);
+      if (!text && !window.jsQR) { await loadJsQR(); text = readCanvas(bmp, 0, 0, bmp.width, bmp.height, Math.min(1200, Math.max(bmp.width, bmp.height)), true); }
+    } catch (e) {}
+    if (text) return gotCode(String(text));
+    $('scErrorMsg').textContent = 'No clear QR code in that photo. Use good lighting, hold steady, and try again.';
+    $('scError').hidden = false;
+  });
+
+  $('scClose').onclick = () => closeScanner(null);
+  $('scanner').addEventListener('click', e => { if (e.target.id === 'scanner') closeScanner(null); });
+  $('scPhoto').onclick = takePhoto; $('scPhotoBig').onclick = takePhoto;
+  $('scFlip').onclick = () => { S.facing = S.facing === 'environment' ? 'user' : 'environment'; scHint('Switching camera…'); startCam(); };
+  $('scTorch').onclick = () => {
+    if (!S.track) return; const want = !S.torch;
+    S.track.applyConstraints({ advanced: [{ torch: want }] }).then(() => { S.torch = want; $('scTorch').classList.toggle('on', want); })
+      .catch(() => { $('scTorch').hidden = true; });
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!S.open || S.done || !$('scError').hidden) return;
+    if (document.hidden) { S.gen++; stopCam(); } else startCam();
+  });
+
+  // ---------- Service worker (offline screen + installability) ----------
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+
+  boot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+#!/bin/bash
+# 2c status                    server, sign-ins, apps, timers, last backup
+# 2c setup-link                the page where Google is connected (keep the link private)
+# 2c get-code [app …]          the code of the Apps Script projects, from Google Drive
+# 2c copy-data                 the sheets and the settings, from Google (refused once live)
+# 2c check-data                compare every cell with Google, change nothing
+# 2c go-live [--check]         make this server the real one
+# 2c run <app> <function> [arguments]   run a function as the owner, as in the Apps Script editor
+# 2c backup | writeback        a backup to Drive now | copy the data back to the Google Sheets now
+# 2c maps-key | maps-helper <link>      the key for the Maps helper | its link
+# 2c address                   use the DOMAIN / ALSO_DOMAIN / HOST_… lines of /etc/2c.env again after changing them
+# 2c logs | restart | update [branch]
+set -euo pipefail
+if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
+APP=/opt/2c; ENVF=/etc/2c.env; set -a; . $ENVF; set +a; URL=http://127.0.0.1:${PORT:-8080}
+tool() { local t=$1; shift; (cd $APP && runuser -u c2server --preserve-environment -- env HOME=$DATA_DIR node "tools/$t.js" "$@"); }
+key() { cat $DATA_DIR/setup-key; }
+put() { grep -q "^$1=" $ENVF && sed -i "s|^$1=.*|$1=$2|" $ENVF || echo "$1=$2" >> $ENVF; }
+post() { curl -s --noproxy '*' -m 600 -H "x-admin-key: $(key)" -H 'content-type: application/json' --data-binary @- "$URL/admin/run"; echo; }
+off() { systemctl stop 2c; trap 'systemctl start 2c' EXIT; }
+c=${1:-}; [ $# -gt 0 ] && shift
+case "$c" in
+  status) systemctl is-active -q 2c && echo "Server: running" || echo "Server: NOT running"; curl -s --noproxy '*' -m 10 $URL/health; echo; curl -s --noproxy '*' -m 10 -H "x-admin-key: $(key)" $URL/admin/state; echo
+    df -h $DATA_DIR | awk 'END{print "Disk: "$5" used, "$4" free"}'; echo "Last backup: $(ls -1t $DATA_DIR/backups/*.dump 2>/dev/null | head -1)" ;;
+  setup-link) echo "https://${ADMIN_HOST:-server.$DOMAIN}/setup?key=$(key)" ;;
+  get-code) tool fetch-apps "$@"; echo '{"reload":true}' | post ;;
+  copy-data) off; tool copy-from-sheets ;;
+  check-data) tool copy-from-sheets --check ;;
+  go-live)
+    if [ "${1:-}" = --check ]; then tool go-live --check; exit; fi
+    off; tool go-live; put LIVE 1; put WRITEBACK 1; trap - EXIT; systemctl start 2c; sleep 8
+    psql "$DATABASE_URL" -qtA -F' ' -c "select substr(k,9), jsonb_array_elements_text(v::jsonb) from server_state where k like 'INSTALL\_%'" | while read -r a f; do echo "$a: $f"; echo "{\"app\":\"$a\",\"fn\":\"$f\"}" | post; done
+    echo "LIVE. Now openNew() in each old Apps Script project." ;;
+  run) node -e 'const [app,fn,...a]=process.argv.slice(1);console.log(JSON.stringify({app,fn,args:a.map(x=>{try{return JSON.parse(x)}catch(e){return x}})}))' -- "$@" | post ;;
+  backup) (cd $APP && runuser -u c2server --preserve-environment -- env HOME=$DATA_DIR deploy/backup.sh upload) ;;
+  writeback) tool writeback "$@" ;;
+  maps-key) [ -n "${MAPS_HELPER_KEY:-}" ] || { MAPS_HELPER_KEY=$(head -c 30 /dev/urandom | base64 | tr -dc A-Za-z0-9); put MAPS_HELPER_KEY "$MAPS_HELPER_KEY"; }; echo "$MAPS_HELPER_KEY" ;;
+  maps-helper) [[ "${1:-}" =~ ^https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec$ ]] || { echo "Give the /exec link of the helper."; exit 1; }; put MAPS_HELPER_URL "$1"; systemctl restart 2c; echo "Saved." ;;
+  address) $APP/deploy/units.sh ;;
+  logs) journalctl -u 2c -n 100 -f ;;
+  restart) systemctl restart 2c; sleep 4; exec "$0" status ;;
+  update) exec $APP/deploy/update.sh "$@" ;;
+  *) sed -n '2,14p' "$0" ;;
+esac

@@ -1,0 +1,113 @@
+{
+ "portal": {
+  "title": "2C Portal",
+  "project": "2C DRIVER PORTAL",
+  "files": [
+   "Code.gs",
+   "Index.html",
+   "Board.html"
+  ],
+  "timers": {
+   "portalTick": {
+    "everyMinutes": 30
+   },
+   "weeklySummaryJob": {
+    "everyWeeks": 1,
+    "weekDay": "SUNDAY",
+    "atHour": 6
+   },
+   "backupJob": {
+    "everyDays": 1,
+    "atHour": 2
+   },
+   "sheetChanged": null
+  },
+  "install": {
+   "sheetChanged": "installTriggers"
+  },
+  "runsAs": "mail",
+  "books": [
+   "code:DB_ID"
+  ],
+  "mail": {
+   "padvMailRequest_": "preadvise",
+   "padvMailFollow_": "preadvise"
+  }
+ },
+ "yard": {
+  "title": "2C Yard",
+  "project": "2C yard dashboard",
+  "files": [
+   "Code.gs",
+   "Index.html"
+  ],
+  "timers": {
+   "runNightlyBackup": {
+    "everyDays": 1,
+    "atHour": 1
+   },
+   "runHourlyChecks": null,
+   "runMorningSummary": null
+  },
+  "install": {
+   "runHourlyChecks": "setupEmailReports",
+   "runMorningSummary": "setupEmailReports"
+  },
+  "runsAs": "mail",
+  "mail": {
+   "talaGmailImport_": "tala"
+  }
+ },
+ "mekaniko": {
+  "title": "MyMekaniko",
+  "project": "MOTORPOOL DASH",
+  "files": [
+   "Code.gs",
+   "Index.html"
+  ],
+  "timers": {
+   "syncExternal": {
+    "everyMinutes": 5
+   },
+   "dailyAlerts": {
+    "everyDays": 1,
+    "atHour": 6
+   }
+  },
+  "runsAs": "owner",
+  "books": [
+   "prop:DB_ID"
+  ],
+  "mail": {
+   "*": "mekaniko"
+  }
+ },
+ "security": {
+  "title": "2C Security",
+  "project": "SECURITY LOG",
+  "files": [
+   "Code.gs",
+   "Index.html"
+  ],
+  "timers": {},
+  "runsAs": "owner"
+ },
+ "calculator": {
+  "title": "2C Calculator",
+  "project": "2C Truck Rate Calculator",
+  "files": [
+   "Code.gs",
+   "Index.html"
+  ],
+  "timers": {
+   "erpSyncTimer": {
+    "everyMinutes": 10
+   }
+  },
+  "runsAs": "owner",
+  "books": [
+   "code:SHEET_ID",
+   "code:DRIVER_MATRIX_ID"
+  ]
+ }
+}
