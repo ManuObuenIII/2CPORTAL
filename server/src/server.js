@@ -1,0 +1,114 @@
+'use strict';
+process.env.TZ = 'Asia/Manila';
+// The 2C server: the portal, the yard dashboard, MyMekaniko, the security portal and the calculator, each on its own address
+// (portal.<domain>, yard.<domain>, …) or under /a/<app> for tests.
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
+const { Pool } = require('pg');
+const cfg = require('./config');
+const { Runtime, webEvent } = require('./runtime');
+const { Scheduler, nextRun } = require('./scheduler');
+const { handleSetup, setupKey } = require('./setup');
+const page = require('./page');
+
+const pool = new Pool({ connectionString: cfg.databaseUrl, max: 5 }); pool.on('error', e => console.error('database', e.message));
+const rt = new Runtime(pool, cfg), stats = { requests: 0, errors: 0, slow: 0 };
+const zipped = new Map();      // the big pages, packed once
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' };
+
+function send(res, code, body, type, extra) {
+  const h = Object.assign({ 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' }, extra || {});
+  let buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
+  if (buf.length > 1024 && /gzip/.test(String(res.req.headers['accept-encoding'] || '')) && /json|text|javascript/.test(h['Content-Type'])) {
+    if (buf.length > 200000 && /html/.test(h['Content-Type'])) { const k = crypto.createHash('md5').update(buf).digest('hex'); let z = zipped.get(k); if (!z) { z = zlib.gzipSync(buf, { level: 7 }); zipped.set(k, z); if (zipped.size > 24) zipped.delete(zipped.keys().next().value); } buf = z; }
+    else buf = zlib.gzipSync(buf, { level: 4 });
+    h['Content-Encoding'] = 'gzip';
+  }
+  h['Content-Length'] = buf.length; res.writeHead(code, h); res.end(buf);
+}
+function readBody(req, limit) {
+  return new Promise((ok, no) => {
+    const list = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { no(Object.assign(new Error('Request too large'), { status: 413 })); req.destroy(); } else list.push(c); });
+    req.on('end', () => ok(Buffer.concat(list).toString('utf8'))); req.on('error', no);
+  });
+}
+const plain = e => String(e && e.message || e);
+const banner = () => cfg.live ? '' : 'REHEARSAL on the new server. Nothing here changes the real sheets, and no email is sent.';
+async function timed(app, fn, f) {
+  const t0 = Date.now(), w = rt.waiting; stats.requests++;
+  try { return await f(); } catch (e) { stats.errors++; throw e; }
+  finally { const ms = Date.now() - t0; if (ms > 3000) { stats.slow++; console.log(new Date().toISOString(), 'slow', app, fn, ms + 'ms', w ? w + ' were waiting' : ''); } }
+}
+
+async function appRequest(app, base, p, req, res, url) {
+  const a = rt.apps.get(app);
+  if (req.method === 'OPTIONS') return send(res, 204, '', 'text/plain', CORS);
+  if (req.method === 'POST' && p === '/run') {      // google.script.run
+    if (rt.waiting > 300) return send(res, 503, JSON.stringify({ ok: false, error: 'The server is busy. Try again in a moment.' }));
+    let q; try { q = JSON.parse(await readBody(req, 60 * 1048576)); } catch (e) { return send(res, e.status || 400, JSON.stringify({ ok: false, error: 'The request could not be read.' })); }
+    let out; try { out = '{"ok":true,"v":' + await timed(app, q.fn, () => rt.call({ app, fn: String(q.fn), json: JSON.stringify(Array.isArray(q.args) ? q.args : []), who: 'web' })) + '}'; }
+    catch (e) { out = JSON.stringify({ ok: false, error: plain(e) }); }
+    return send(res, 200, out);
+  }
+  if (p === '/' || p === '/exec' || p === '/dev') {
+    if (a.error) return send(res, 503, 'This app is not on the server yet.', 'text/plain');
+    const post = req.method === 'POST'; if (!post && req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, '', 'text/plain');
+    if (p === '/' && !post) { res.writeHead(302, { Location: base + '/exec' + url.search, 'Cache-Control': 'no-store' }); return res.end(); }
+    const body = post ? await readBody(req, 60 * 1048576) : null, fn = post ? 'doPost' : 'doGet';
+    let r; try { r = await timed(app, fn, () => rt.call({ app, fn, page: true, args: [webEvent(url.searchParams, body, req.headers['content-type'])], who: 'web' })); }
+    catch (e) { return send(res, 200, post ? JSON.stringify({ ok: false, error: plain(e) }) : '<!DOCTYPE html><meta charset="utf-8"><p style="font:16px system-ui;margin:40px">' + plain(e).replace(/</g, '&lt;') + '</p>', post ? undefined : 'text/html; charset=utf-8', CORS); }
+    if (r && r.__html) return send(res, 200, page.build(r, base, url.search, banner()), 'text/html; charset=utf-8');
+    if (r && r.getContent) return send(res, 200, r.getContent(), r.__mime + '; charset=utf-8', Object.assign({}, CORS, r.__file ? { 'Content-Disposition': `attachment; filename="${encodeURIComponent(r.__file)}"` } : {}));
+    return send(res, 200, '', 'text/plain');
+  }
+  if (req.method === 'GET' && p.startsWith('/drive/')) {      // files made before the server was live
+    const f = rt.drive.localFile(decodeURIComponent(p.slice(7))); if (!f) return send(res, 404, 'Not found', 'text/plain');
+    const safe = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(f.meta.mime || ''); return send(res, 200, fs.readFileSync(f.path), safe ? f.meta.mime : 'application/octet-stream', { 'Content-Security-Policy': 'sandbox' });
+  }
+  return send(res, 404, 'Not found', 'text/plain');
+}
+
+// Commands of the owner (`2c run …`): only from the machine itself, with the setup key
+async function admin(req, res) {
+  const ip = String(req.socket.remoteAddress || '');
+  if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip) || req.headers['x-forwarded-for'] || req.headers['x-admin-key'] !== setupKey(cfg)) return send(res, 403, JSON.stringify({ ok: false, error: 'forbidden' }));
+  const q = JSON.parse(await readBody(req, 1048576)), t0 = Date.now(); rt.said.length = 0;
+  try {
+    if (q.reload) { await rt.inLine(() => { for (const a of rt.apps.values()) rt.loadCode(a); }); return send(res, 200, JSON.stringify({ ok: true, v: state().apps })); }
+    let v = await rt.call({ app: q.app, fn: q.fn, args: q.args || [], code: q.code, who: 'owner' }); if (v && typeof v.getContent === 'function') v = v.getContent();
+    send(res, 200, JSON.stringify({ ok: true, ms: Date.now() - t0, v: v === undefined ? null : v, log: rt.said }));
+  } catch (e) { send(res, 200, JSON.stringify({ ok: false, ms: Date.now() - t0, error: e && e.stack || String(e), log: rt.said })); }
+}
+const state = () => ({
+  live: cfg.live, google: cfg.googleRefreshToken ? 'connected' : 'NOT connected', mail: cfg.mail.googleRefreshToken ? 'connected' : 'NOT connected', mailAddressesNotAllowedYet: rt.mail.missing(), maps: cfg.mapsHelperUrl ? 'helper' : cfg.mapsKey ? 'key' : 'NOT set', chrome: !!cfg.chrome,
+  apps: Object.fromEntries([...rt.apps.values()].map(a => [a.key, a.error ? 'ERROR ' + a.error : { code: a.version, settings: a.props.size, address: a.cfg.publicUrl }])),
+  sheetsHere: [...rt.store.books.values()].map(b => b.name + ' (' + b.sheets.length + ' tabs)'), sheetsInGoogle: [...rt.remotes.books.values()].map(b => b.name + (b.error ? ' ERROR ' + b.error : '')),
+  timers: [...rt.triggers.values()].map(t => ({ app: t.app, fn: t.fn, next: isFinite(nextRun(t)) ? new Date(nextRun(t)).toString().slice(0, 21) : 'when its sheet changes', error: t.error || undefined })),
+});
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x'), host = String(req.headers.host || '').split(':')[0].toLowerCase(); let p = url.pathname.replace(/\/+$/, '') || '/';
+  if (p === '/health') { const bad = (await pool.query("select count(*) filter (where state='failed') f, count(*) filter (where state='sending' and made < now() - interval '1 hour') s, count(*) filter (where state='wait' and made < now() - interval '1 hour') w from outbox")).rows[0]; const errs = [...rt.apps.values()].filter(a => a.error).map(a => a.cfg.title), sheets = [...rt.remotes.books.values()].filter(b => b.error).map(b => b.name), timers = [...rt.triggers.values()].filter(t => t.error).map(t => t.app + ' ' + t.fn);
+    const warn = !cfg.live ? '' : [errs.length && 'Not running: ' + errs.join(', ') + '.', sheets.length && 'Google Sheets that cannot be read: ' + sheets.join(', ') + '.', timers.length && 'Timers that failed: ' + timers.join(', ') + '.', (+bad.f || +bad.s || +bad.w) && 'Emails not sent: ' + (+bad.f + +bad.s + +bad.w) + '.', (!cfg.googleRefreshToken || !cfg.mail.googleRefreshToken) && 'A Google sign-in is missing.'].filter(Boolean).join(' ');
+    return send(res, 200, JSON.stringify({ ok: true, warn, live: cfg.live, up: Math.round((Date.now() - rt.started) / 1000), ...stats, waiting: rt.waiting, mail: bad, appErrors: [...rt.apps.values()].filter(a => a.error).length, sheetErrors: [...rt.remotes.books.values()].filter(b => b.error).length, memMB: Math.round(process.memoryUsage().rss / 1048576) })); }
+  if (p === '/admin/run' && req.method === 'POST') return admin(req, res);
+  if (p === '/admin/state') { if (req.headers['x-admin-key'] !== setupKey(cfg) || req.headers['x-forwarded-for']) return send(res, 403, 'no', 'text/plain'); return send(res, 200, JSON.stringify(state(), null, 1)); }
+  for (const a of rt.apps.values()) if (a.cfg.hosts.includes(host)) return appRequest(a.key, '', p, req, res, url);
+  const onAdmin = host === cfg.adminHost || (!!cfg.adminAlso && host === cfg.adminAlso);
+  if (!cfg.adminHost || onAdmin || /^(localhost|127\.0\.0\.1)$/.test(host)) {
+    if (p === '/setup' || p.startsWith('/setup/')) return handleSetup(req, res, url, cfg, send, readBody);
+    const m = /^\/a\/([a-z]+)(\/.*)?$/.exec(p); if (m && rt.apps.has(m[1]) && (!cfg.adminHost || !onAdmin)) return appRequest(m[1], '/a/' + m[1], m[2] || '/', req, res, url);
+  }
+  return send(res, 404, 'Not found', 'text/plain');
+}
+
+(async () => {
+  const t0 = Date.now(), info = await rt.init();
+  console.log(new Date().toISOString(), cfg.live ? 'LIVE' : 'REHEARSAL', JSON.stringify(info), 'ready in', Date.now() - t0, 'ms');
+  const server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { if (!res.headersSent) send(res, e.status || 500, JSON.stringify({ ok: false, error: 'Server error' })); } catch (x) { } }); });
+  server.keepAliveTimeout = 65000; server.listen(cfg.port, process.env.LISTEN || '127.0.0.1', () => console.log('listening on', cfg.port));
+  if (cfg.live) new Scheduler(rt).start();
+  let polling = false; setInterval(async () => { if (polling) return; polling = true; try { await rt.remotes.poll(f => rt.inLine(f)); } catch (e) { console.error('sheets', e.message); } polling = false; }, cfg.sheetsPollSeconds * 1000).unref();
+  const stop = async () => { console.log('stopping'); server.close(); try { await rt.chainP; await rt.save(); } catch (e) { console.error(e); } process.exit(0); };
+  process.on('SIGTERM', stop); process.on('SIGINT', stop);
+})().catch(e => { console.error(e); process.exit(1); });

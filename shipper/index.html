@@ -41,29 +41,33 @@
 (function () {
   var T = {"going": "Opening 2C Shipper…", "updating": "Opening the new version of 2C Shipper…", "slow": "Taking long. Check the internet, or open it directly:", "offline": "No internet. Try again when connected.", "direct": "Open directly", "install": "Install 2C Shipper on this device", "installBtn": "Install", "ios": "To install: tap Share (⬆︎), then Add to Home Screen.", "inapp": "Works better in Chrome.", "chrome": "Open in Chrome", "close": "Close"}, ID = "2c-shipper", ua = navigator.userAgent || "";
   var $ = function (id) { return document.getElementById(id); };
+  // the server of the app inside: Apps Script ("old") or the 2C server on Google Cloud ("new"). ?server=new or ?server=old on the address picks one, to try it
+  var SRVS = { old: "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec", "new": "https://portal.srv.2ctechsystems.com/exec" }, pick = (location.search.match(/[?&]server=(new|old)(&|$)/) || [])[1] || "", SRV = pick || "old";
+  var BASE = SRVS[SRV], APP = BASE + "?page=track&as=shipper&pwa=1", SUF = SRV === "new" ? "-new" : "", NEW_ORIGIN = SRV === "new" ? new URL(BASE).origin : "";
+  if (pick && pick !== "old") { $("direct").href = BASE + "?page=track&as=shipper"; $("app").src = APP; }
   // update 78: logged in on another app: the one-time code goes to the app inside, and off the address bar
   var go = (location.search.match(/[?&]go=([A-Za-z0-9]{24,64})(&|$)/) || [])[1];
-  if (go) { var u0 = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=track&as=shipper&pwa=1"; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + location.hash); } catch (x) {} }
+  if (go) { var u0 = APP; $("app").src = u0 + (u0.indexOf("?") < 0 ? "?" : "&") + "go=" + go; try { history.replaceState(null, "", location.pathname + (pick ? "?server=" + pick : "") + location.hash); } catch (x) {} }
   var mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
   var installed = mm("(display-mode: standalone)") || mm("(display-mode: window-controls-overlay)") || mm("(display-mode: minimal-ui)") || navigator.standalone === true;
   // the app inside: the splash goes once it has loaded; a way out when it does not
   var loaded = false;
   $("app").addEventListener("load", function () { loaded = true; $("splash").style.opacity = "0"; setTimeout(function () { $("splash").hidden = true; }, 320); });
   setTimeout(function () { if (!loaded) { $("msg").textContent = navigator.onLine === false ? T.offline : T.slow; $("direct").hidden = false; } }, 15000);
-  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script may ask.
+  // update 74: a new version of the app was deployed while it was open. The app inside asks for a fresh copy ("2c-reload"); only Apps Script, or the 2C server when it is the one in use, may ask.
   window.addEventListener("message", function (e) {
     var d = e.data, h = "";
     try { h = new URL(e.origin).hostname; } catch (x) {}
-    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
+    if (!d || !(h === "script.google.com" || h.slice(-22) === ".googleusercontent.com" || (NEW_ORIGIN && e.origin === NEW_ORIGIN) || (window.__offApp && e.origin === location.origin))) return;      // update 84: the app kept on the device runs on this site
     if (d.type === "2c-go") {      // update 78: an account of another app: its page on this site, nowhere else
       var base = new URL("../", location.href).href, to = String(d.url || "");
-      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to;
+      if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to + (pick ? "&server=" + pick : "");
       return;
     }
     if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
-    var u = "https://script.google.com/macros/s/AKfycbz1PzF-R9BIilic3cYtahcOgwipKzuzn73ZuiDrGViKYK9RkvIle8tkayaYkJM2JWo/exec?page=track&as=shipper&pwa=1";
+    var u = APP;
     loaded = false; $("msg").textContent = T.updating || T.going; $("splash").style.opacity = "1"; $("splash").hidden = false;
     $("app").src = u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + Date.now();
   });
