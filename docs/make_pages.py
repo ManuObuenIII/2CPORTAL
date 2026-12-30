@@ -18,6 +18,9 @@
 # calls the portal by doPost (OFFLINE_JS, a stand-in for google.script.run). A server that is older, has OFFLINE_APP = false, or refuses doPost:
 # the page opens the app from Apps Script as before.
 # Written to docs/ and to the repository's main folder, so either Pages folder works. Run from anywhere: python3 docs/make_pages.py
+# The pages of the other systems are kept by hand, not made here: yard/, security/, mymekaniko/ and calculator/ (with calculator/portal/) in the
+# root folder, the one GitHub Pages publishes (the file CNAME is there). They came from the repositories 2CYARD, 2CSECURITY, MyMekaniko and
+# 2CRateCalculator, so that every system opens under app.2ctechsystems.com. Each has its own small service worker for its own folder.
 import hashlib, json, os, re, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
@@ -178,12 +181,12 @@ HOME = '''<!DOCTYPE html>
 <meta http-equiv="refresh" content="0; url=driver/">
 <script>location.replace("driver/" + location.search + location.hash);</script>
 </head>
-<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a> · <a href="checker/">2C Checker</a> · <a href="rider/">2C Rider</a> · <a href="login/">2C Portal</a></p></body>
+<body><p><a href="driver/">2C Driver</a> · <a href="board/">2C Board</a> · <a href="broker/">2C Broker</a> · <a href="shipper/">2C Shipper</a> · <a href="checker/">2C Checker</a> · <a href="rider/">2C Rider</a> · <a href="login/">2C Portal</a> · <a href="yard/">2C Yard</a> · <a href="security/">2C Security</a> · <a href="mymekaniko/">MyMekaniko</a> · <a href="calculator/">2C Calculator</a></p></body>
 </html>
 '''
 SW = '''// The service worker of the 2C Driver, 2C Board, 2C Broker and 2C Shipper pages (made by docs/make_pages.py): it keeps the pages, their manifests and the icons,
 // so that the apps can be installed and open at once, also without signal. The 2C Driver page keeps the driver app itself in the cache "2c-app" (update 84),
-// which this worker leaves alone. Requests to Apps Script are not touched.
+// which this worker leaves alone, as it does the caches of the other 2C pages on this address (yard/, security/, mymekaniko/, calculator/). Requests to Apps Script are not touched.
 var CACHE = "2c-pages-{ver}";
 var FILES = ["./", "./driver/", "./board/", "./broker/", "./shipper/", "./checker/", "./rider/", "./login/", "./driver/manifest.webmanifest", "./board/manifest.webmanifest", "./broker/manifest.webmanifest", "./shipper/manifest.webmanifest", "./checker/manifest.webmanifest", "./rider/manifest.webmanifest", "./login/manifest.webmanifest",
   "./icons/2c-driver-192.png", "./icons/2c-driver-512.png", "./icons/2c-board-192.png", "./icons/2c-board-512.png", "./icons/2c-broker-192.png", "./icons/2c-broker-512.png",
@@ -193,7 +196,7 @@ self.addEventListener("install", function (e) {{
   self.skipWaiting();
 }});
 self.addEventListener("activate", function (e) {{
-  e.waitUntil(caches.keys().then(function (ks) {{ return Promise.all(ks.filter(function (k) {{ return k !== CACHE && k !== "2c-app"; }}).map(function (k) {{ return caches.delete(k); }})); }})
+  e.waitUntil(caches.keys().then(function (ks) {{ return Promise.all(ks.filter(function (k) {{ return k.indexOf("2c-pages-") === 0 && k !== CACHE; }}).map(function (k) {{ return caches.delete(k); }})); }})
     .then(function () {{ return self.clients.claim(); }}));
 }});
 // this site's own files: the newest from the network, the kept copy without signal; anything else (Apps Script) is not touched
