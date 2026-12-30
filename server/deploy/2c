@@ -6,6 +6,7 @@
 # 2c check-data                compare every cell with Google, change nothing
 # 2c go-live [--check]         make this server the real one
 # 2c run <app> <function> [arguments]   run a function as the owner, as in the Apps Script editor
+# 2c speed [app]               how long each function took for the users since the server started (milliseconds)
 # 2c backup | writeback        a backup to Drive now | copy the data back to the Google Sheets now
 # 2c maps-key | maps-helper <link>      the key for the Maps helper | its link
 # 2c address                   use the DOMAIN / ALSO_DOMAIN / HOST_… lines of /etc/2c.env again after changing them
@@ -32,6 +33,7 @@ case "$c" in
     psql "$DATABASE_URL" -qtA -F' ' -c "select substr(k,9), jsonb_array_elements_text(v::jsonb) from server_state where k like 'INSTALL\_%'" | while read -r a f; do echo "$a: $f"; echo "{\"app\":\"$a\",\"fn\":\"$f\"}" | post; done
     echo "LIVE. Now openNew() in each old Apps Script project." ;;
   run) node -e 'const [app,fn,...a]=process.argv.slice(1);console.log(JSON.stringify({app,fn,args:a.map(x=>{try{return JSON.parse(x)}catch(e){return x}})}))' -- "$@" | post ;;
+  speed) curl -s --noproxy '*' -m 10 -H "x-admin-key: $(key)" $URL/admin/speed | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{const j=JSON.parse(s),w=process.argv[1],r=j.rows.filter(x=>!w||x.app===w).map(x=>[x.app,x.fn,x.calls,x.usual,x.slow,x.longest,x.errors||""].map(String));console.log("Since "+j.since+", in milliseconds. The functions that took the most time in all come first.");if(!r.length)return console.log("Nothing has been asked yet.");r.unshift(["app","function","calls","usual","9 of 10 under","longest","errors"]);const n=r[0].map((_,i)=>Math.max(...r.map(x=>x[i].length)));r.forEach(x=>console.log(x.map((v,i)=>i<2?v.padEnd(n[i]):v.padStart(n[i])).join("  ")))})' -- "${1:-}" ;;
   backup) (cd $APP && runuser -u c2server --preserve-environment -- env HOME=$DATA_DIR deploy/backup.sh upload) ;;
   writeback) tool writeback "$@" ;;
   maps-key) [ -n "${MAPS_HELPER_KEY:-}" ] || { MAPS_HELPER_KEY=$(head -c 30 /dev/urandom | base64 | tr -dc A-Za-z0-9); put MAPS_HELPER_KEY "$MAPS_HELPER_KEY"; }; echo "$MAPS_HELPER_KEY" ;;
@@ -40,5 +42,5 @@ case "$c" in
   logs) journalctl -u 2c -n 100 -f ;;
   restart) systemctl restart 2c; sleep 4; exec "$0" status ;;
   update) exec $APP/deploy/update.sh "$@" ;;
-  *) sed -n '2,14p' "$0" ;;
+  *) sed -n '2,15p' "$0" ;;
 esac

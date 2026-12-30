@@ -12,6 +12,18 @@ const page = require('./page');
 
 const pool = new Pool({ connectionString: cfg.databaseUrl, max: 5 }); pool.on('error', e => console.error('database', e.message));
 const rt = new Runtime(pool, cfg), stats = { requests: 0, errors: 0, slow: 0 };
+const times = new Map();      // how long each function took since the start, for `2c speed`
+function took(app, fn, ms, failed) {
+  if (!/^[A-Za-z_$][\w$]{0,60}$/.test(fn)) return;
+  const k = app + ' ' + fn; let s = times.get(k);
+  if (!s) { if (times.size >= 3000) return; times.set(k, s = { app, fn, n: 0, sum: 0, max: 0, errors: 0, last: [] }); }
+  s.n++; s.sum += ms; if (ms > s.max) s.max = ms; if (failed) s.errors++; s.last.push(ms); if (s.last.length > 300) s.last.shift();
+}
+function speed() {
+  const at = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+  return [...times.values()].map(s => { const a = s.last.slice().sort((x, y) => x - y); return { app: s.app, fn: s.fn, calls: s.n, usual: at(a, 0.5), slow: at(a, 0.9), longest: s.max, total: s.sum, errors: s.errors }; })
+    .sort((x, y) => y.total - x.total);
+}
 const zipped = new Map();      // the big pages, packed once
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' };
 
@@ -36,8 +48,9 @@ const plain = e => String(e && e.message || e);
 const banner = () => cfg.live ? '' : 'REHEARSAL on the new server. Nothing here changes the real sheets, and no email is sent.';
 async function timed(app, fn, f) {
   const t0 = Date.now(), w = rt.waiting; stats.requests++;
-  try { return await f(); } catch (e) { stats.errors++; throw e; }
-  finally { const ms = Date.now() - t0; if (ms > 3000) { stats.slow++; console.log(new Date().toISOString(), 'slow', app, fn, ms + 'ms', w ? w + ' were waiting' : ''); } }
+  let failed = false;
+  try { return await f(); } catch (e) { stats.errors++; failed = true; throw e; }
+  finally { const ms = Date.now() - t0; took(app, String(fn), ms, failed); if (ms > 3000) { stats.slow++; console.log(new Date().toISOString(), 'slow', app, fn, ms + 'ms', w ? w + ' were waiting' : ''); } }
 }
 
 async function appRequest(app, base, p, req, res, url) {
@@ -46,9 +59,10 @@ async function appRequest(app, base, p, req, res, url) {
   if (req.method === 'POST' && p === '/run') {      // google.script.run
     if (rt.waiting > 300) return send(res, 503, JSON.stringify({ ok: false, error: 'The server is busy. Try again in a moment.' }));
     let q; try { q = JSON.parse(await readBody(req, 60 * 1048576)); } catch (e) { return send(res, e.status || 400, JSON.stringify({ ok: false, error: 'The request could not be read.' })); }
+    const t0 = Date.now();
     let out; try { out = '{"ok":true,"v":' + await timed(app, q.fn, () => rt.call({ app, fn: String(q.fn), json: JSON.stringify(Array.isArray(q.args) ? q.args : []), who: 'web' })) + '}'; }
     catch (e) { out = JSON.stringify({ ok: false, error: plain(e) }); }
-    return send(res, 200, out);
+    return send(res, 200, out, undefined, { 'Server-Timing': 'run;dur=' + (Date.now() - t0) });      // the browser's tools show the server's own share of the wait
   }
   if (p === '/' || p === '/exec' || p === '/dev') {
     if (a.error) return send(res, 503, 'This app is not on the server yet.', 'text/plain');
@@ -92,6 +106,7 @@ async function handle(req, res) {
     const warn = !cfg.live ? '' : [errs.length && 'Not running: ' + errs.join(', ') + '.', sheets.length && 'Google Sheets that cannot be read: ' + sheets.join(', ') + '.', timers.length && 'Timers that failed: ' + timers.join(', ') + '.', (+bad.f || +bad.s || +bad.w) && 'Emails not sent: ' + (+bad.f + +bad.s + +bad.w) + '.', (!cfg.googleRefreshToken || !cfg.mail.googleRefreshToken) && 'A Google sign-in is missing.'].filter(Boolean).join(' ');
     return send(res, 200, JSON.stringify({ ok: true, warn, live: cfg.live, up: Math.round((Date.now() - rt.started) / 1000), ...stats, waiting: rt.waiting, mail: bad, appErrors: [...rt.apps.values()].filter(a => a.error).length, sheetErrors: [...rt.remotes.books.values()].filter(b => b.error).length, memMB: Math.round(process.memoryUsage().rss / 1048576) })); }
   if (p === '/admin/run' && req.method === 'POST') return admin(req, res);
+  if (p === '/admin/speed') { if (req.headers['x-admin-key'] !== setupKey(cfg) || req.headers['x-forwarded-for']) return send(res, 403, 'no', 'text/plain'); return send(res, 200, JSON.stringify({ since: new Date(rt.started).toString().slice(0, 21), rows: speed() })); }
   if (p === '/admin/state') { if (req.headers['x-admin-key'] !== setupKey(cfg) || req.headers['x-forwarded-for']) return send(res, 403, 'no', 'text/plain'); return send(res, 200, JSON.stringify(state(), null, 1)); }
   for (const a of rt.apps.values()) if (a.cfg.hosts.includes(host)) return appRequest(a.key, '', p, req, res, url);
   const onAdmin = host === cfg.adminHost || (!!cfg.adminAlso && host === cfg.adminAlso);
