@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Tries the test builds on a running emulator: emulator.py update|asks|pages[-1|-2|-3] <folder of the APKs> <screenshots>.
+"""Tries the test builds on a running emulator: emulator.py update|asks|pages[-1..-4] <folder of the APKs> <screenshots>.
 update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. pages: every app on its real page."""
 import base64, functools, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
 print = functools.partial(print, flush=True)      # the times in the log are then the real ones
-part, _, share = sys.argv[1].partition("-")      # pages-1, pages-2, pages-3: each a third of the apps
+part, _, share = sys.argv[1].partition("-")      # pages-1 to pages-4: each a quarter of the apps
 up = real = pathlib.Path(sys.argv[2])
 shots = pathlib.Path(sys.argv[3])
 shots.mkdir(parents=True, exist_ok=True)
@@ -75,7 +75,14 @@ def shot(name):
     print("SHOT", name, base64.b64encode(small).decode(), flush=True)
 
 
+def alive():
+    """The test phone itself, not the app: when it is gone the rest cannot be tried."""
+    if adb("get-state", t=20).strip() == "device": return
+    print("The emulator itself stopped."); print(subprocess.run("free -m; ps aux --sort=-rss | head -5 | cut -c1-150; sudo dmesg | tail -15", shell=True, capture_output=True, text=True).stdout); sys.exit(2)
+
+
 def check(name, ok, more=""):
+    if not ok: alive()
     print(("PASS " if ok else "FAIL ") + name, more, flush=True)
     if not ok:
         bad.append(name); shot("FAIL-" + re.sub(r"\W+", "-", name))
@@ -160,7 +167,7 @@ def asks():
 
 def pages():
     print("== every app on its real page")
-    for a in json.loads((here.parent / "apps.json").read_text())["apps"][int(share or 1) - 1::3 if share else 1]:
+    for a in json.loads((here.parent / "apps.json").read_text())["apps"][int(share or 1) - 1::4 if share else 1]:
         p = "ph.twoc." + a["id"]
         adb("logcat", "-c")
         adb("install", "-r", str(real / ("app-%s-debug.apk" % a["id"])))
