@@ -1613,16 +1613,16 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /Current state - generated .* · uploaded .* by Dispatcher Ana/.test(await p.textContent('#spReport')) && await p.evaluate(()=>__DB.getSheetByName('SHIPMENTS').rows.length===10),
        'Add to the list saves them: 6 empty returns and 3 loaded are available, and the menu counts 9');
     const tE = (await rowOf(E20a).textContent()).replace(/\s+/g,' '), tCY = (await rowOf(ECY).textContent()).replace(/\s+/g,' '), tATI = (await rowOf(EATI).textContent()).replace(/\s+/g,' '), tL = (await rowOf(L1).textContent()).replace(/\s+/g,' '), t45 = (await rowOf(E45).textContent()).replace(/\s+/g,' ');
-    ok(/^ ?Outgoing ?Tala → Destination ?Empty ?to MICT \(Manila International Container Terminal\) ?XMPU1000018 ?20' ?SAMPLE LINE A/.test(tE) && /Empty ?to ATI South Harbor/.test(tATI) && !/\(Empty\)/.test(tE), 'an empty for MIP is an Outgoing, Tala → Destination, to MICT; one for ATI goes to ATI South Harbor');
-    ok(/Outgoing/.test(tCY) && /Empty ?to ESAFE · a CY that is not on the list of return depots yet/.test(tCY), 'an empty for another place is Outgoing to a designated CY: ' + tCY.slice(0,150));
-    ok(/^ ?Incoming ?Port → Tala ?Loaded ?The port is chosen on Dispatch\. ?Consignee: SAMPLE CONSIGNEE ONE · pre-advise: TALA ?XLDU3000018 ?40' ?SAMPLE LINE B/.test(tL) && !/\(Loaded\)/.test(tL),
+    ok(/^ ?Outgoing ?Empty ?(Client code: .*)?XMPU1000018 ?20' · SAMPLE LINE A ?To: MICT \(Manila International Container Terminal\) ?Tala → Destination/.test(tE) && /To: ATI South Harbor/.test(tATI) && !/\(Empty\)/.test(tE), 'an empty for MIP is an Outgoing, Tala → Destination, to MICT; one for ATI goes to ATI South Harbor');
+    ok(/Outgoing/.test(tCY) && /To: ESAFE · a CY that is not on the list of return depots yet/.test(tCY), 'an empty for another place is Outgoing to a designated CY: ' + tCY.slice(0,150));
+    ok(/^ ?Incoming ?Loaded ?(Client code: .*)?Consignee: SAMPLE CONSIGNEE ONE · pre-advise: TALA ?XLDU3000018 ?40' · SAMPLE LINE B ?The port is chosen on Dispatch\. ?(Port → Tala|[^|]*→ ?TCSI or warehouse\?TCSIWarehouse)/.test(tL) && !/\(Loaded\)/.test(tL),
        'a loaded container is Incoming, Port → Tala; its port is chosen on Dispatch');
     ok(/EXPIRED PREADVISE/.test(t45) && !/EXPIRED|PASSED/.test(tE) && !/PASSED/.test(t45) && await p.evaluate(()=>SP.data.available[0].containerNo==='XMPU1000065'), 'the list is in the order of the LCT, and an LCT that is over is marked EXPIRED PREADVISE');
     await p.click('#spSeg button[data-f="EMPTY"]'); const nE = (await p.$$('#spList tr')).length-1;
     await p.click('#spSeg button[data-f="LOADED"]'); const nL = (await p.$$('#spList tr')).length-1;
     await p.click('#spSeg button[data-f="ALL"]'); await p.fill('#spFind','esafe'); const nF = (await p.$$('#spList tr')).length-1, cnt = await p.textContent('#spCount'); await p.fill('#spFind','');
     ok(nE===6 && nL===3 && nF===1 && /1 of 9/.test(cnt), 'the list can show the empty returns only (6), the loaded only (3), or what a search finds');
-    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Condition|Movement|Container|Size|Shipping Line|LCT|' &&
+    ok(await p.locator('#spAssign').count()===0 && await p.locator('#spList select').count()===0 && await p.locator('#spPair, #spDouble, #spPortAll').count()===0 && (await p.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|')))==='|Client|Container|Trip|LCT|From / to|Remarks' &&
        /They are assigned on the Dispatch screen: choose the driver there, then the container\./.test((await p.textContent('#spLead')).replace(/\s+/g,' ')),
        'the list only shows what is available: no plate to choose and no Assign button, and it says the containers are assigned on the Dispatch screen');
     await quiet(); await p.screenshot({path:'shots/b40-shipments-list.png', fullPage:true});
@@ -2024,10 +2024,10 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const rowOf = async(no)=>((await q.$('#spList tr[data-id]:has-text("'+no+'")')) ? (await q.textContent('#spList tr[data-id]:has-text("'+no+'")')).replace(/\s+/g,' ').trim() : '');
     const r1 = await rowOf(I[0]), r4 = await rowOf(I[3]), r5 = await rowOf(I[4]);
     ok(/4Loaded waiting4 at the port \(Incoming sheet\)/.test(tiles) && /^· 4$/.test(await txt('#spCount')) && /LCT \/ storage/.test(await q.textContent('#spList tr')) &&
-       /^Incoming ?Port → Tala ?Loaded ?from MICT \(Manila International Container Terminal\) ?ORANGE = Xray · 24,000 kg ?Broker: SAMPLE BROKER A · SAMPLE GOODS ?INCU4000017 ?40' ?ONE ?Storage [A-Z][a-z]{2} \d+ ?Demurrage [A-Z][a-z]{2} \d+ ?Incoming sheet · row 3$/.test(r1) &&
-       (await q.getAttribute('#spList tr[data-id]:has-text("INCU4000017") td:nth-child(4)','title'))==='BL BL0001',
+       /^Incoming ?Loaded ?Broker: SAMPLE BROKER A ?Client code: — ?Client name: — ?SAMPLE GOODS · 24,000 kg ?INCU4000017 ?40' · ONE ?From: MICT \(Manila International Container Terminal\) ?(Port → Tala|[^|]*→ ?TCSI or warehouse\?TCSIWarehouse) ?Storage: [A-Z][a-z]{2} \d+ ?Demurrage: [A-Z][a-z]{2} \d+ ?From: MICT \(Manila International Container Terminal\) ?Incoming sheet · row 3$/.test(r1) &&
+       (await q.getAttribute('#spList tr[data-id]:has-text("INCU4000017") td:nth-child(3)','title'))==='BL BL0001',
        'its containers are on the Available list with every detail of the sheet: the port, the storage validity, the demurrage, the gatepass remarks, the broker, the item, the weight and the BL: ' + r1);
-    ok(/Storage [A-Z][a-z]{2} \d+ EXPIRED STORAGE/.test(r4) && !/PASSED/.test(r4) && /The port is chosen on Dispatch: the sheet says "X"\./.test(r5) && !(await rowOf(I[2])) && (await q.$$('#spList [data-rm]')).length===0 && await q.isHidden('#spClear'),
+    ok(/Storage: [A-Z][a-z]{2} \d+ EXPIRED STORAGE/.test(r4) && !/PASSED/.test(r4) && /The port is chosen on Dispatch: the sheet says "X"\./.test(r5) && !(await rowOf(I[2])) && (await q.$$('#spList [data-rm]')).length===0 && await q.isHidden('#spClear'),
        'a storage validity that is over is marked EXPIRED STORAGE, an unknown port is left to the dispatcher, the container that is out of the port is not listed, and there is no "Take off" for a container of the sheet');
     ok(/and the loaded containers of the Incoming sheet that wait at the port/.test(await txt('#spLead')), 'the list says where its containers come from');
     await q.fill('#spFind','orange'); 
@@ -2185,7 +2185,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        li[2].indexOf(W[0])===0 && /2 DAYS LEFT/.test(li[2]) && /no tractor yet/.test(li[2]) && due.indexOf(W[3])<0,
        'Shipments says which containers at the port have a storage or demurrage day that is near, the most urgent first: ' + li.map(x=>x.slice(12,60)).join(' | '));
     const cell = no=>w.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?tr.textContent.replace(/\s+/g,' '):''; }, no);
-    ok(/Storage .* 2 DAYS LEFT/.test(await cell(W[0])) && /Storage .* TODAY/.test(await cell(W[1])) && /\(1 day left\)/.test(await cell(W[1])) && /Storage .* EXPIRED STORAGE/.test(await cell(W[2])) && !/LEFT|TODAY|PASSED|EXPIRED/.test(await cell(W[3])),
+    ok(/Storage: .* 2 DAYS LEFT/.test(await cell(W[0])) && /Storage: .* TODAY/.test(await cell(W[1])) && /\(1 day left\)/.test(await cell(W[1])) && /Storage: .* EXPIRED STORAGE/.test(await cell(W[2])) && !/LEFT|TODAY|PASSED|EXPIRED/.test(await cell(W[3])),
        'each of them is marked in the list: 2 DAYS LEFT, TODAY, EXPIRED STORAGE; a day that is far away has no mark');
     await w.screenshot({path:'shots/b71-storage-demurrage-warnings.png'});
     // the half-hour check: a line on the bell for each, which opens Shipments
@@ -2903,7 +2903,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const hReady = ()=>h.waitForFunction(()=>SP.data && !SP.busy && !loading && !YR.busy);
     const hQuiet = async()=>{ await h.waitForFunction(()=>!document.querySelector('#toasts .toast'), null, {timeout:8000}).catch(()=>{}); };
     const htxt = async(sel)=>(await h.textContent(sel)).replace(/\s+/g,' ').trim();
-    const tags = ()=>h.$$eval('#spList tr[data-id]', trs=>trs.map(tr=>{ const a=tr.querySelector('td:last-child .pill'); return { no:(tr.querySelector('td:nth-child(4) b')||{}).textContent, tag:a?a.textContent:'', href:a?a.getAttribute('href')||'':'', target:a?a.getAttribute('target')||'':'', link:!!a&&a.tagName==='A' }; }));
+    const tags = ()=>h.$$eval('#spList tr[data-id]', trs=>trs.map(tr=>{ const a=tr.querySelector('td:last-child .pill'); return { no:(tr.querySelector('td:nth-child(3) b')||{}).textContent, tag:a?a.textContent:'', href:a?a.getAttribute('href')||'':'', target:a?a.getAttribute('target')||'':'', link:!!a&&a.tagName==='A' }; }));
     const readNow = async(re)=>{ await hQuiet(); await h.click('#spIncRead'); await h.waitForFunction(s=>new RegExp(s).test((document.getElementById('toasts')||{textContent:''}).textContent), re.source); await hReady(); return htxt('#toasts'); };
     await h.evaluate(()=>{ go('ship'); }); await hReady();
 
@@ -2917,6 +2917,9 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(/no Out date is a container that waits at the port: it is listed below and on the Dispatch form\. A row that is hidden in the sheet is left out\./.test(lead0) && /5 containers in the sheet · 5 wait at the port\. It is read again every 3 minutes while the board is open\.$/.test(msg0),
        'the card of the sheet says that a hidden row is left out; with no hidden row its line is as before');
     ok(/2 containers still at the port/.test(await htxt('#spDue')), 'the two old containers are on the storage note');
+    const dueOpen = ()=>h.isVisible('#spDue ul'); ok(await h.isVisible('#spDue summary') && !(await dueOpen()), 'update 115: the note is one line until it is opened');
+    await h.click('#spDue summary'); await h.waitForTimeout(80); const o1 = await dueOpen(); await h.evaluate(()=>renderShip()); const o2 = await dueOpen(); await h.click('#spDue summary'); await h.waitForTimeout(80); await h.evaluate(()=>renderShip());
+    ok(o1 && o2 && !(await dueOpen()), 'a press opens it, it stays open when the screen repaints, and a press closes it');
     await hQuiet(); await h.screenshot({path:'shots/b93-incoming-row-in-sheet.png', fullPage:true});
 
     // ---- somebody hides the rows of the two old containers in the sheet
@@ -3471,7 +3474,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
 
     // ---- the two screens
     const navs = await q.$$eval('#nav button[data-go]', bs=>bs.filter(x=>!x.hidden).map(x=>x.getAttribute('data-go')));
-    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Match containers to drivers for the day, in order' &&
+    ok(C.TQ===true && C.SHOWS==='TALA' && navs.indexOf('plan')>-1 && navs.indexOf('plan')===navs.indexOf('dispatch')-1 && (await qt('#navPlan .tx b'))==='Planner' && (await qt('#navPlan .tx small'))==='Booked reserved CVs without truck drivers' &&
        (await qt('#navDpSub'))==='What each driver sees now, and every trip sent' && (await qt('#sbTitle'))==='Planner',
        'as delivered one trip at a time is on, and the menu has Planning just before Dispatch');
     const how0 = await qt('#dpFormCard > p.muted');
@@ -3916,19 +3919,19 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
     const rE0 = await spRow(E[0]), rE1 = await spRow(E[1]), rL0 = await spRow(L[0]), rL1 = await spRow(L[1]), rL2 = await spRow(L[2]), rL3 = await spRow(L[3]);
-    ok(spHead==='|Condition|Movement|Container|Size|Shipping Line|LCT / storage|', 'the list of Shipments has the columns of the mock-up: tag, Condition, Movement, Container, Size, Shipping Line, LCT / storage: ' + spHead);
-    ok(new RegExp('^Outgoing ?Tala → Destination \\| Empty \\| to MICT \\(Manila International Container Terminal\\) \\| '+E[0]+' \\| 40\' \\| SAMPLE LINE A \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M EXPIRED PREADVISE \\| Take off$').test(rE0) &&
-       new RegExp('^Outgoing ?Tala → Destination \\| Empty \\| to SAMPLE DEPOT ONE \\| '+E[1]+' \\| 20\' \\| SAMPLE LINE A \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M \\| Take off$').test(rE1),
-       'an Outgoing is tagged "Outgoing · Tala → Destination", its condition is Empty, and its Movement is one line: the destination the empty is returned to. It shows its LCT, and an LCT that is over says EXPIRED PREADVISE: ' + rE0);
-    ok(new RegExp('^Incoming ?Port → Tala \\| Loaded \\| from MICT \\(Manila International Container Terminal\\) ?ORANGE = Xray · 24,000 kg ?Broker: SAMPLE BROKER A · SAMPLE GOODS \\| '+L[0]+' \\| 40\' \\| ONE \\| Storage [A-Z][a-z]{2} \\d+ ?Demurrage [A-Z][a-z]{2} \\d+ \\| Incoming sheet · row 2$').test(rL0),
-       'an Incoming is tagged "Incoming · Port → Tala", its condition is Loaded, and its Movement has three lines: the port it is picked up at, the gatepass remark with the weight, the broker with the item: ' + rL0);
-    ok(/from ATI South Harbor ?RED = DEA · 22 tons ?Broker: SAMPLE BROKER B · SAMPLE PARTS/.test(rL1) && /\| Storage [A-Z][a-z]{2} \d+ EXPIRED STORAGE ?Demurrage [A-Z][a-z]{2} \d+ \(1 day left\) \|/.test(rL1) && /YELLOW = Clear · 18,500 kg/.test(rL2) &&
-       /^Incoming ?Port → Tala \| Loaded \| from North Harbor \(MNHPI\) NOT MICT OR ATI SOUTH HARBOR ?9,000 kg ?Broker: SAMPLE BROKER B · SAMPLE PARTS \|/.test(rL3) && (await s.$$('#spList .pill.warn')).length===1,
-       'RED = DEA, ORANGE = Xray, YELLOW = Clear; a weight up to 100 is in tons; a loaded container shows its storage day, and one that is over says EXPIRED STORAGE; one at a port an Incoming trip cannot start from is marked: ' + rL1);
-    const spAll = await st('#spList'), dots = await s.$$eval('#spList .gate', gs=>gs.map(g=>g.className.replace('gate ','')).sort().join());
-    ok(!/PASSED|passed|\(Loaded\)|\(Empty\)|Storage until/.test(spAll + (await st('#spDue'))) && dots==='ORANGE,RED,YELLOW' && /or has expired\./.test(await st('#spDue')) && /EXPIRED/.test(await st('#spDue')) &&
-       (await s.getAttribute('#spList tr[data-id]:has-text("'+L[0]+'") td:nth-child(4)','title'))==='BL BL5001',
-       'the word is EXPIRED, never "passed"; the Movement column says neither Loaded nor Empty; each gatepass has its coloured dot; the BL no. is on the container number');
+    ok(spHead==='|Client|Container|Trip|LCT / storage|From / to|Remarks', 'the list of Booking has the columns of the mark-up of December 27: tag, Client, Container, Trip, LCT / storage, From / to: ' + spHead);
+    ok(new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[0]+' ?40\' · SAMPLE LINE A ?To: MICT \\(Manila International Container Terminal\\) \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M EXPIRED PREADVISE \\| To: MICT \\(Manila International Container Terminal\\) \\| Take off$').test(rE0) &&
+       new RegExp('^Outgoing ?Empty[^|]*\\| [^|]*\\| '+E[1]+' ?20\' · SAMPLE LINE A ?To: SAMPLE DEPOT ONE \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M \\| To: SAMPLE DEPOT ONE \\| Take off$').test(rE1),
+       'an Outgoing is tagged "Outgoing · Tala → Destination", its condition is Empty, and the last column says where the empty is returned to. It shows its LCT, and an LCT that is over says EXPIRED PREADVISE: ' + rE0);
+    ok(new RegExp('^Incoming ?Loaded ?Broker: SAMPLE BROKER A \\| Client code: — ?Client name: — ?SAMPLE GOODS · 24,000 kg \\| '+L[0]+' ?40\' · ONE ?From: MICT \\(Manila International Container Terminal\\) \\| (Port → Tala|[^|]*→ ?TCSI or warehouse\\?TCSIWarehouse) ?\\| Storage: [A-Z][a-z]{2} \\d+ ?Demurrage: [A-Z][a-z]{2} \\d+ \\| From: MICT \\(Manila International Container Terminal\\) \\| Incoming sheet · row 2$').test(rL0),
+       'an Incoming is tagged "Incoming · Port → Tala", its condition is Loaded, the broker stands under it, Client has the code, the name, the item and the weight, and the last columns the port it is picked up at with the gatepass remark: ' + rL0);
+    ok(/Broker: SAMPLE BROKER B \|.*SAMPLE PARTS · 22 tons/.test(rL1) && /\| From: ATI South Harbor ?\|/.test(rL1) && /\| Storage: [A-Z][a-z]{2} \d+ EXPIRED STORAGE ?Demurrage: [A-Z][a-z]{2} \d+ \(1 day left\) \|/.test(rL1) && /18,500 kg/.test(rL2) &&
+       /^Incoming ?Loaded ?Broker: SAMPLE BROKER B \| Client code: — ?Client name: — ?SAMPLE PARTS · 9,000 kg \|.*\| From: North Harbor \(MNHPI\) NOT MICT OR ATI SOUTH HARBOR \|/.test(rL3) && (await s.$$('#spList .sp-feec .pill.warn')).length===1,
+       'a weight up to 100 is in tons; a loaded container shows its storage day, and one that is over says EXPIRED STORAGE; one at a port an Incoming trip cannot start from is marked: ' + rL1);
+    const spAll = await st('#spList'), dots = await s.$$eval('#spList .sp-gate .gate', gs=>gs.map(g=>g.className.replace('gate ','')).sort().join());
+    ok(!/PASSED|passed|\(Loaded\)|\(Empty\)|Storage until/.test(spAll + (await st('#spDue'))) && dots==='GREEN,ORANGE,RED' && /or has expired\./.test(await st('#spDue')) && /EXPIRED/.test(await st('#spDue')) &&
+       (await s.getAttribute('#spList tr[data-id]:has-text("'+L[0]+'") td:nth-child(3)','title'))==='BL BL5001',
+       'the word is EXPIRED, never "passed"; the Client column says neither Loaded nor Empty; each gatepass has its coloured dot; the BL no. is on the container number');
     await s.fill('#spFind','dea'); const nDea = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','BL5003'); const nBl = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','');
     ok(nDea===0 && nBl===1, '(the search still finds a container by what its row holds: the BL no.)');
     await sq(); await s.evaluate(()=>document.getElementById('spList').scrollIntoView({ block:'center' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b114-shipments-list-as-mockup.png'});
@@ -3977,7 +3980,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(d1.cls==='dp-g1' && d2.cls==='dp-g2' && d2.at===d1.at+1 && d1.c[1]==='NBB 5678PEDRO SANTOS' && d1.c[2]==='EmptyEmpty' &&
        d1.c[3]==='Double Transaction Byahero– Outgoing– SAMPLE DEPOT ONE1st trip · then pick-up loaded from '+C.MICT.toUpperCase() && /^SL: SAMPLE LINE A \+ SAMPLE LINE BNote: LCT /.test(d1.c[4]) && !/EXPIRED/.test(d1.c[4]) &&
        d1.c[5]===E[1]+'Size: 20\''+E[2]+'Size: 20\'2 × 20' &&
-       d2.c[2]==='Loaded– Xray' && d2.c[3]==='Double Transaction Byahero– Incoming– '+C.MICT.toUpperCase()+'2nd trip · after the return to SAMPLE DEPOT ONE' &&
+       d2.c[2]==='Loaded– X-Ray' && d2.c[3]==='Double Transaction Byahero– Incoming– '+C.MICT.toUpperCase()+'2nd trip · after the return to SAMPLE DEPOT ONE' &&
        /^Client: SAMPLE BROKER A · SAMPLE GOODS · 24,000 kgStorage [A-Z][a-z]{2} \d+ · Demurrage [A-Z][a-z]{2} \d+Note: BL BL5001$/.test(d2.c[4]) && new RegExp('^'+L[0]+'Size: 40\'Overstaying: [A-Z][a-z]{2} \\d+$').test(d2.c[5]),
        'a double transaction of two 20-footers and a 40 is two rows that stand together, the first trip above: the two empties in one row marked 2 × 20, then the loaded container with its overstaying day: ' + d1.c[3] + ' / ' + d2.c[5]);
     ok(dCy.c[3]==='Single Transaction Hustling– Outgoing– SAMPLE DEPOT TWO' && (await s.$$('#dispatchList .dp-dbl')).length===2 && (await s.$$('#dispatchList .gate')).length===2 && !/PASSED|passed/.test(await st('#dispatchList')) &&
@@ -4087,15 +4090,15 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: the days stored under the condition, the booking under the LCT, and the line that says which tab is read
     const spRow = no=>s.evaluate(no=>{ const tr=[...document.querySelectorAll('#spList tr[data-id]')].filter(r=>r.textContent.indexOf(no)>-1)[0]; return tr?[...tr.cells].map(td=>td.textContent.replace(/\s+/g,' ').trim()).join(' | '):''; }, no);
     const rE3 = await spRow(E[3]), rE4 = await spRow(E[4]), rE5 = await spRow(E[5]), rE2 = await spRow(E[2]), outMsg = await st('#spOutMsg');
-    ok(new RegExp('^Outgoing ?Tala → Destination \\| Empty ?Days stored: 12 \\| to ATI South Harbor \\| '+E[3]+' \\| 40\' \\| SAMPLE LINE B \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M ?Booking Sep 9, 8:30 AM \\| Take off$').test(rE3),
+    ok(new RegExp('^Outgoing ?Empty ?Days stored: 12[^|]*\\| [^|]*\\| '+E[3]+' ?40\' · SAMPLE LINE B ?To: ATI South Harbor \\| Tala → Destination \\| [A-Z][a-z]{2} \\d+, \\d+:\\d\\d [AP]M ?Booking Sep 9, 8:30 AM \\| To: ATI South Harbor \\| Take off$').test(rE3),
        'Shipments: an empty shows the days it is stored under its condition and its booking under its LCT, as the Outgoing tab says: ' + rE3);
-    ok(new RegExp('\\| Empty \\| to SAMPLE DEPOT TWO \\| '+E[4]+' \\|').test(rE4) && !/Days stored|Booking/.test(rE4) && /\| Empty ?Days stored: 5 \|/.test(rE5) && !/Booking/.test(rE5) && /\| Empty ?Days stored: 0 \|/.test(rE2) && /\| — ?Booking Oct 8, 6:00 AM \|/.test(rE2),
+    ok(new RegExp('\\| '+E[4]+'[^|]*To: SAMPLE DEPOT TWO \\|').test(rE4) && !/Days stored|Booking/.test(rE4) && /^Outgoing[^|]*Empty ?Days stored: 5/.test(rE5) && !/Booking/.test(rE5) && /^Outgoing[^|]*Empty ?Days stored: 0/.test(rE2) && /\| — ?Booking Oct 8, 6:00 AM \|/.test(rE2),
        'an empty the tab does not list shows neither; one with days and no booking shows its days; 0 days is shown: ' + rE5);
     ok(outMsg==='Days stored and the booking are read from the tab "Outgoing" of the Movements sheet, by the container number. It lists 5 containers: 5 of the 6 empties that wait here. Open the tab' &&
        /\/d\/TESTMOVEMENTOUT00000000000029\/edit#gid=816$/.test(await s.getAttribute('#spOutMsg a','href')) && (await s.$$('#spList .sp-days')).length===5 && (await s.$$('#spList .sp-book')).length===4,
        'a line under the list says which tab gives the two and how many of the empties it lists, with a link that opens the tab: ' + outMsg);
     const spHead = await s.$$eval('#spList th', ts=>ts.map(t=>t.textContent).join('|'));
-    ok(spHead==='|Condition|Movement|Container|Size|Shipping Line|LCT / booking|', 'the last column of the list is headed "LCT / booking": ' + spHead);
+    ok(spHead==='|Client|Container|Trip|LCT / booking|From / to|Remarks', 'the LCT column of the list is headed "LCT / booking": ' + spHead);
     await s.fill('#spFind','sep 9'); const nBook = (await s.$$('#spList tr[data-id]')).length; await s.fill('#spFind','');
     ok(nBook===1, 'the search finds a container by its booking');
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b120-shipments-days-stored-booking.png'});
@@ -4794,7 +4797,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        'an account of the type Encoder has the right "budget" only: beside the screens every account can read, its menu has Shipments; it has no Dispatch form, no Planning, no money screens and no Users (' + navE + ')');
     await s.evaluate(()=>go('ship')); await shipReady(6);
     const head0 = await s.$$eval('#spList th', ts=>ts.map(x=>x.textContent).join('|')), tile0 = await st('#spBudTile');
-    ok(/\|Trip budget\|$/.test(head0) && tile0==='0 of 6Waiting containers budgeted' && await s.$eval('#spBudTile', e=>e.classList.contains('alert')) && (await s.$$('#spList .sp-bud')).length===6 && (await s.$$eval('#spList .sp-bud', a=>a.every(x=>x.textContent==='NO BUDGET'))) &&
+    ok(/\|Trip budget\|Remarks$/.test(head0) && tile0==='0 of 6Waiting containers budgeted' && await s.$eval('#spBudTile', e=>e.classList.contains('alert')) && (await s.$$('#spList .sp-bud')).length===6 && (await s.$$eval('#spList .sp-bud', a=>a.every(x=>x.textContent==='NO BUDGET'))) &&
        (await s.$$eval('#spList [data-bud]', a=>a.length===6 && a.every(x=>x.textContent==='Set budget'))) && /^A container is assigned on Dispatch only once it is tagged BUDGETED\. Set the trip budget of each one, or tick several and give them the same budget\.$/.test(await st('#spBudLead')) &&
        await s.isDisabled('#spBudMany') && (await st('#spBudMany'))==='Set budget for the ticked',
        'Shipments has a column "Trip budget": at first every waiting container is tagged NO BUDGET with a button "Set budget", and a tile counts "0 of 6" budgeted: ' + head0);
@@ -4886,9 +4889,9 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await s.click('#dpCont'); await s.waitForSelector('#dpContList:not([hidden])'); await s.locator('#dpContList .combo-opt[data-no="'+E[3]+'"]').click(); await s.waitForSelector('#dpShipInfo:not([hidden])');
     const info3 = await st('#dpShipInfo');
     await s.click('#dpGo'); await s.waitForFunction(()=>B.data.dispatch.length===1 && !loading);
-    const D3 = await s.evaluate(()=>{ const r=__DB.getSheetByName('DISPATCH').rows, h=r[0], v=r[r.length-1]; return { id:v[h.indexOf('DISPATCH ID')], budget:v[h.indexOf('TRIP BUDGET')], fixed:v[h.indexOf('FIXED EXPENSES')], cont:v[h.indexOf('CONTAINER NO.')], last:h.slice(-2).join() }; });
+    const D3 = await s.evaluate(()=>{ const r=__DB.getSheetByName('DISPATCH').rows, h=r[0], v=r[r.length-1]; return { id:v[h.indexOf('DISPATCH ID')], budget:v[h.indexOf('TRIP BUDGET')], fixed:v[h.indexOf('FIXED EXPENSES')], cont:v[h.indexOf('CONTAINER NO.')], last:h.slice(h.indexOf('TRIP BUDGET'), h.indexOf('TRIP BUDGET')+2).join() }; });      // update 123 put EMPTY DECISION after them
     ok(/Trip budget ?₱3,600\.00 · fixed expenses ₱1,200\.00 · BUDGETED/.test(info3) && D3.cont===E[3] && D3.budget===3600 && D3.fixed===1200 && D3.last==='TRIP BUDGET,FIXED EXPENSES',
-       'assigned: the trip takes the budget and the fixed expenses of its container, kept in two new last columns of DISPATCH');
+       'assigned: the trip takes the budget and the fixed expenses of its container, kept in two columns of DISPATCH');
     const refusedA = await s.evaluate((a)=>{ try { boardCreateDispatch(B.token,{driver:'JUAN DELA CRUZ',work:'HUSTLING',tripType:'TALA_PORT',pickup:a.TALA,drop:a.MICT,containerNo:a.no,size:'40'}); return 'made'; } catch (e) { return e.message; } }, { TALA:C.TALA, MICT:C.MICT, no:E[0] });
     ok(new RegExp('^'+E[0]+' has no trip budget yet\\. It is set on Booking \\("Set budget"\\); a container is assigned once it is tagged BUDGETED\\.$').test(refusedA), 'and the server refuses it too, whatever the screen sends: ' + refusedA);
 
@@ -5012,7 +5015,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        second===[L[1],L[4],L[5],L[6]].sort().join(), 'ticked: a field for the second 20 ft container, whose list has the other loaded 20-footers at the same port (not the 40 footer, not the one at ATI, not the first): ' + note20);
     await pick('#dpCont2','#dpCont2List',L[1]);
     const info2 = await st('#dpCont2Info');
-    ok((await s.inputValue('#dpCont2'))===L[1] && /^On the Incoming sheet: /.test(info2), 'the second container is chosen from the list, with its details under the field: ' + info2);
+    ok((await s.inputValue('#dpCont2'))===L[1] && /^On the Dispatching sheet: /.test(info2), 'the second container is chosen from the list, with its details under the field: ' + info2);
     await sq(); await s.screenshot({path:'shots/b147-incoming-second-20-footer.png'});
     await s.click('#dpGo');
     const t1 = await toastText(/Planned/); await s.waitForFunction(()=>!loading && B.data.plan.drivers.length===1); const id1 = await lastId();
@@ -5060,7 +5063,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(await s.isHidden('#dpDblAdd20Wrap') && await s.isHidden('#dpDblCont2Wrap') && await s.evaluate(()=>!document.getElementById('dpDblAdd20').checked), 'Size changed to 40: the option goes away');
     await s.selectOption('#dpDblSize','20'); await s.waitForTimeout(120); await s.check('#dpDblAdd20'); await s.waitForTimeout(120);
     await pick('#dpDblCont2','#dpDblCont2List',L[6]);
-    ok((await s.inputValue('#dpDblCont2'))===L[6] && /^On the Incoming sheet: /.test(await st('#dpDblInfo2')), 'the second incoming container is chosen from the list');
+    ok((await s.inputValue('#dpDblCont2'))===L[6] && /^On the Dispatching sheet: /.test(await st("#dpDblInfo2")), 'the second incoming container is chosen from the list');
     await sq(); await s.locator('#dpDblWrap').scrollIntoViewIfNeeded(); await s.screenshot({path:'shots/b149-double-transaction-second-incoming-20.png'});
     await s.click('#dpGo');
     const t3 = await toastText(/planned/i); await s.waitForFunction(()=>!loading && B.data.plan.drivers.length===2);
@@ -6024,7 +6027,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: buttons for the container size
     await s.evaluate(()=>go('ship')); await s.waitForFunction(()=>SP.data && !SP.busy && !loading && SP.data.available.length===3);
     const sz = await s.$$eval('#spSizeSeg button', a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-    ok(await s.isVisible('#spSizeSeg') && sz.join('|')==="All sizes|20' 1|40' 2", 'Shipments: All sizes, 20\' and 40\' with their counts: ' + sz.join(' | '));
+    ok(await s.isVisible('#spSizeSeg') && sz.join('|')==="All sizes|20' - 1|40' - 2", 'Shipments: All sizes, 20\' and 40\' with their counts: ' + sz.join(' | '));
     await s.click('#spSizeSeg button[data-z="20"]'); await s.waitForTimeout(150);
     const txt20 = await st('#spAvCard');
     ok(txt20.indexOf(E[0])>-1 && txt20.indexOf(E[1])<0 && txt20.indexOf(E[2])<0, '20\' shows the 20 footer only');
@@ -6307,12 +6310,12 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- Shipments: the containers still with the brokers, and the one whose gate pass is released
     await s.evaluate(()=>go('ship')); await s.waitForSelector('#spBrkCard:not([hidden]) #spBrkList table');
     let bkT = await s.$$eval('#spBrkList tr', rs=>rs.slice(1).map(r=>r.innerText.replace(/\s+/g,' ').trim()));
-    ok((await st('#spBrkCount'))==='· 3' && bkT.length===3, 'Shipments: the card "Coming from brokers" lists the 3 containers still with broker K: ' + bkT.join(' / '));
+    ok((await st('#spBrkCard h3'))==='Incoming · 3' && bkT.length===3, 'Booking: the card "Incoming"'+' lists the 3 containers still with broker K: ' + bkT.join(' / '));
     ok(bkT.some(x=>x.indexOf(A[0])===0 && /KBL7500001/.test(x) && /Broker K → KILO HARDWARE/i.test(x) && /\bATI\b/.test(x) && /Duties paid/.test(x) && /step 3 of 5/.test(x)) &&
        bkT.some(x=>x.indexOf(G[1])===0 && /KAPPA FOODS/.test(x) && /Released by customs/.test(x) && /step 4 of 5/.test(x)) && !bkT.some(x=>x.indexOf(G[0])===0),
        'each with its BL no., broker and client, consignee, port, ETA and status (step of 5); the one with its gate pass is not there');
     const av = (await s.textContent('#spList tr:has-text("'+G[0]+'")')).replace(/\s+/g,' ');
-    ok(/2C Broker/.test(av) && /Broker: .*KBL7500002/i.test(av) && /MADE-UP GOODS/.test(av) && /Storage/.test(av), 'the container whose gate pass is released waits on the Available list as a loaded container, tagged 2C Broker, with its BL, goods and storage date: ' + av.slice(0,220));
+    ok(/2C Broker/.test(av) && /Broker: SAMPLE BROKER K.*Client name: KAPPA FOODS.*KBL7500002/i.test(av) && /MADE-UP GOODS/.test(av) && /Storage/.test(av), 'the container whose gate pass is released waits on the Available list as a loaded container, tagged 2C Broker, with its BL, goods and storage date: ' + av.slice(0,220));
     await s.locator('#spBrkCard').scrollIntoViewIfNeeded(); await s.screenshot({ path:'shots/b199-shipments-from-brokers.png' });
 
     // ---- 2C Broker on a phone: the Shipments tab
@@ -7038,6 +7041,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     ok(!(await s.evaluate(()=>localStorage.getItem('2c_office_token'))), 'an HR account (no yard right) is told it works on 2C Board, and is not kept signed in');
     await s.fill('#liUser','checker1'); await s.fill('#liPw','test-pass-6'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
     await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy && document.querySelector('#cyDash [data-cyk^="din:"]'));
+    await s.click('[data-ymv="lists"]');      // update 132: 2C Checker opens on the yard map
     const v = await s.evaluate(()=>({ title: document.getElementById('appTitle').textContent, menu: getComputedStyle(document.getElementById('menuBtn')).display, link: getComputedStyle(document.getElementById('linkBtn')).display,
       chat: document.getElementById('chatFab').hidden, dash: !document.getElementById('cyDashCard').hidden }));
     ok(v.title==='2C Checker' && v.menu==='none' && v.link==='none' && v.chat && v.dash, 'signed in: 2C Checker opens on the dashboard, with no menu, no driver link, no chat: ' + JSON.stringify(v));
@@ -7114,11 +7118,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await logIn('dispatch','test-pass-1');
     await s.evaluate(()=>go('ship')); await shipReady(3,0);
     const head = await s.$$eval('#spList th', ts=>ts.map(x=>x.textContent.trim()).join('|'));
-    ok(C.col===false && C.ed===true && C.pre===true && head==='|Condition|Movement|Container|Size|Shipping Line|LCT|Booking date & time|' && (await s.$$('#spList td.sp-budc')).length===0 && await s.isHidden('#spBudBar'),
+    ok(C.col===false && C.ed===true && C.pre===true && head==='|Client|Container|Trip|LCT|From / to|Booking date & time|Remarks' && (await s.$$('#spList td.sp-budc')).length===0 && await s.isHidden('#spBudBar'),
        'update 87: the list of Shipments has no Trip budget column, and a column Booking date & time after the LCT: ' + head);
-    const mv1 = (await cells('#spList',E[1]))[2];
-    ok(await s.isVisible('#spRateTile') && /NOT IN THE RATE MATRIX$/.test(mv1) && (await s.$$('#spList .sp-norate')).length===1, 'a container whose movement is not in the rate matrix keeps its tag, now under Movement, and the tile still counts it: ' + mv1);
-    const k0 = await bkCell('#spList',E[0]), k2 = await bkCell('#spList',E[2]), lct2 = (await cells('#spList',E[2]))[6];
+    const mv1 = (await cells('#spList',E[1]))[1];
+    ok(await s.isVisible('#spRateTile') && /NOT IN THE RATE MATRIX$/.test(mv1) && (await s.$$('#spList .sp-norate')).length===1, 'a container whose movement is not in the rate matrix keeps its tag, now under Client, and the tile still counts it: ' + mv1);
+    const k0 = await bkCell('#spList',E[0]), k2 = await bkCell('#spList',E[2]), lct2 = (await cells('#spList',E[2]))[3];
     ok(k0==='Set booking' && /^Sep 7, 2:00 PM ?Outgoing tab ?Change$/.test(k2) && !/Booking/.test(lct2) && (await s.$$('#spList [data-book]')).length===3,
        'each row has Set booking; a container with a booking in the Outgoing tab shows it there, marked "Outgoing tab", no longer under the LCT: ' + k0 + ' / ' + k2);
 
@@ -7145,11 +7149,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     // ---- the Outgoing tab: a typed booking shows instead of it, taking it off brings it back
     await sq(); await openBook('#spList',E[2]);
     const note2 = await st('#bkNote');
-    ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\.$/.test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
+    ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\./.test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
     await s.fill('#bkDay',C.d4); await s.fill('#bkTime','09:15'); await s.keyboard.press('Enter'); await toastText(/Booking of/); await saved();
     ok(same(await bkCell('#spList',E[2]), C.w4+', 9:15 AM typed by Dispatcher Ana Change'), 'typed (Enter saves): the typed booking shows instead of the one of the tab: ' + await bkCell('#spList',E[2]));
     await sq(); await openBook('#spList',E[2]);
-    ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\.$/.test(await st('#bkNote')), 'the window still says what the tab says');
+    ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\./.test(await st('#bkNote')), 'the window still says what the tab says');
     await s.click('#bkOff'); ok(/Press again/.test(await st('#bkOff')), 'Take the booking off asks to be pressed twice');
     await s.click('#bkOff'); const t2 = await toastText(/taken off/); await saved();
     ok(/The typed booking of \S+ was taken off\. It shows the booking of the Outgoing tab again: Sep 7, 2:00 PM\./.test(t2) && /^Sep 7, 2:00 PM ?Outgoing tab ?Change$/.test(await bkCell('#spList',E[2])), 'taken off: the booking of the Outgoing tab shows again: ' + t2);
@@ -7188,7 +7192,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
       boardYardLift(ck,{kind:'IN',dash:true,containerNo:N,plate:'ABS1923'});
       return N; });
     await s.fill('#liUser','dispatch'); await s.fill('#liPw','test-pass-1'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])');
-    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy);
+    await s.waitForFunction(()=>B.tab==='yard' && YD.data && !YD.busy); await s.click('[data-ymv="lists"]');      // update 132
     const m = await s.evaluate(()=>({ money: YD.data.money, inCard: document.getElementById('cyInCard').hidden, br: document.getElementById('cyBrCard').hidden, rates: document.getElementById('cyRatesCard').hidden, peso: /₱/.test(document.querySelector('[data-tab="yard"]').innerText) }));
     ok(m.money===false && m.inCard && m.br && m.rates && !m.peso, 'an Admin (who handles money) on 2C Checker: no charges, no CY charges of the brokers, no rate matrix, no ₱ anywhere: ' + JSON.stringify(m));
     await s.click('#cyDashCard [data-cyt="out"]'); await s.waitForSelector('#cyDash .cy-stop');
@@ -7326,7 +7330,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     if(!(await s.evaluate(()=>document.body.classList.contains('menu-open')))) await s.click('#menuBtn'); await s.click('#nav button[data-go="ship"]'); await s.waitForTimeout(300);
     await s.waitForFunction(()=>SP.data && !SP.busy && !loading);
     const gp = await s.evaluate(()=>[...document.querySelectorAll('#spList .sp-gp')].map(x=>x.textContent));
-    ok(gp.length===2 && gp.every(x=>/^GATE PASS [A-Z][a-z]{2} \d{1,2}$/.test(x)), 'Shipments shows GATE PASS and the day on the two containers that have it: ' + JSON.stringify(gp));
+    ok(gp.length===2 && gp.every(x=>/^Gatepass: [A-Z][a-z]{2} \d{1,2}$/.test(x)), 'Booking shows Gatepass and the day on the two containers that have it: ' + JSON.stringify(gp));
     await s.locator('#spList tr', { hasText:'GPSU9200016' }).scrollIntoViewIfNeeded(); await s.screenshot({path:'shots/b235-shipments-gate-pass.png'});
     ok(serrs.length===0 && terrs.length===0, 'no page error: ' + serrs.concat(terrs).join(' | '));
     await c92.close(); }

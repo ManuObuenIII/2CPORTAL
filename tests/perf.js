@@ -17,6 +17,8 @@ global.window = global;
 vm.runInThisContext(fs.readFileSync('mock.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('seed.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('../app/Code.gs', 'utf8'));
+RETURN_ASK_ON = false;      // update 140: the same trips do not ask dispatch
+EMPTY_PHOTOS_ON = false;      // update 138: the made-up trips go from Unloading End straight to the empty return
 
 // ---- counters
 globalThis.__memoCheck = undefined;      // the comparison of the test copy reads every kept row again: it is not what Google is asked

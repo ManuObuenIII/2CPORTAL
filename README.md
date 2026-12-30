@@ -16,6 +16,8 @@ The web apps of 2C Crystal Trucking, in one Google Apps Script project bound to 
 2. Replace the content of `Code.gs`, `Index.html` and `Board.html` with the files of `app/` (same names in the editor).
 3. Deploy → Manage deployments → edit each deployment → Version: New version → Deploy, the drivers' link first.
 
+Without a computer: the workflow **Publish to Apps Script** does the same, after MANU's yes. See `publish/README.md`.
+
 The number at the top of both apps (for example **v71**) is the version; pressing it shows what changed.
 
 Since version 74 an app that is open while a new version is deployed updates itself: "Updating the system…", then "The system is updated" with what is new. The installed apps (below) reload by themselves; in a browser tab the last step takes one tap. For the next version, raise `APP_BUILD` in `Code.gs` and `PAGE_BUILD` in `Index.html` and `Board.html` (`tests/board.src.html`) together.
