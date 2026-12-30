@@ -1,1 +1,13 @@
-{}
+{
+  "apiKey": "AIzaSyBkcSdMD0HQr4cGhCfA5fBWebBAVcjfYfY",
+  "projectId": "c-notifications-a5f12",
+  "senderId": "193558910340",
+  "web": {
+    "appId": "1:193558910340:web:310d9cb964cf1d05e239d1",
+    "vapidKey": "BIBmrQoc_6oyrBGw1KcRcs5qFnsFIym0_LiSbTFa3eHsabhvoMFVVSgFVsa3VNJvwEoxfpxDJprY5KhjMUm8-tM"
+  },
+  "android": {
+    "driver": "1:193558910340:android:f431ec1f9540a06be239d1",
+    "board": "1:193558910340:android:d325fcb9b83859e2e239d1"
+  }
+}
