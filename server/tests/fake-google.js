@@ -21,6 +21,9 @@ function start(port) {
       const buf = Buffer.concat(list), u = new URL(req.url, 'http://x'), P = u.pathname, say = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(typeof j === 'string' ? j : JSON.stringify(j)); };
       try {
         if (P === '/token') { const f = new URLSearchParams(buf.toString()); return say(200, { access_token: f.get('refresh_token'), expires_in: 3600 }); }
+        if (P === '/hop') { res.writeHead(302, { Location: '/landed' }); return res.end(); }      // a Google web app answers a POST with a 302, and gives its answer only to a GET there
+        if (P === '/landed') { if (req.method === 'GET') return say(200, { ok: true, v: 'pong' }); res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!DOCTYPE html><html>Page not found</html>'); }
+        if (P === '/echo') return say(200, { method: req.method, body: buf.toString(), type: req.headers['content-type'] || '' });
         if (!/^Bearer (owner|mail)$/.test(req.headers.authorization || '')) return say(401, { error: { message: 'no sign-in' } });
         if (w.refuse > 0) { w.refuse--; return say(429, { error: { message: 'Quota exceeded' } }); }
         const who = req.headers.authorization.slice(7), J = () => JSON.parse(buf.toString() || '{}'); let m;

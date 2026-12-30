@@ -349,7 +349,9 @@ function curl(url, opt) {
   opt = opt || {};
   const args = ['-sS', '-g', '-L', '--max-time', String(opt.timeout || 60), '-o', '-', '-w', '\n%{http_code}', '-D', '-'];
   const method = (opt.method || (opt.payload !== undefined ? 'post' : 'get')).toUpperCase();
-  if (method !== 'GET') args.push('-X', method);
+  // A POST is not named with -X: curl would then POST again to the address a 302 sends it to, and a Google web app (the maps helper)
+  // answers that with a page of HTML instead of its answer. Left to curl, it follows as Apps Script does: GET after 301, 302 and 303.
+  if (method !== 'GET' && method !== 'POST') args.push('-X', method);
   const headers = Object.assign({}, opt.headers || {});
   let body = null; const tmps = [];
   if (opt.payload !== undefined && opt.payload !== null) {
@@ -367,6 +369,7 @@ function curl(url, opt) {
   }
   if (opt.contentType) headers['Content-Type'] = opt.contentType;
   for (const [k, v] of Object.entries(headers)) args.push('-H', `${k}: ${String(v).replace(/[\r\n]/g, '')}`);
+  if (method === 'POST' && body === null && !args.includes('-F') && !args.includes('--form-string')) { body = Buffer.alloc(0); if (!Object.keys(headers).some(k => /^content-type$/i.test(k))) args.push('-H', 'Content-Type:'); }   // a POST with nothing in it
   if (body !== null) args.push('--data-binary', '@-');
   if (opt.followRedirects === false) args.splice(args.indexOf('-L'), 1);
   if (!/^https?:\/\//i.test(url)) throw new Error('Invalid argument: ' + url.slice(0, 80));
