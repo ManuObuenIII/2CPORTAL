@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+}
+
+// One small Android app around each 2C web page. The list of apps (name, page, colour) is ../apps.json.
+def list = new groovy.json.JsonSlurper().parse(rootProject.file('apps.json'))
+
+// The signing key comes from the build (GitHub secrets). Without it only the test (debug) build is signed.
+def keystoreFile = System.getenv('KEYSTORE_FILE')
+def q = { String s -> '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+android {
+    namespace 'ph.twoc.shell'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName(System.getenv('VERSION_NAME') ?: '1.0')
+        // where the app asks for its newest version
+        buildConfigField 'String', 'RELEASES', q("https://github.com/${list.repo}/releases/")
+    }
+
+    buildFeatures { buildConfig true; resValues true }
+
+    signingConfigs {
+        release {
+            if (keystoreFile) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias '2c'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystoreFile) signingConfig signingConfigs.release
+        }
+        debug {
+            // the emulator test (test/emulator.py) serves the page and the update from the computer that runs it
+            if (project.hasProperty('testServer')) buildConfigField 'String', 'RELEASES', q(project.property('testServer') + '/releases/')
+        }
+    }
+
+    flavorDimensions = ['app']
+    productFlavors {
+        list.apps.each { a ->
+            create(a.id) {
+                dimension 'app'
+                applicationId "ph.twoc.${a.id}"
+                buildConfigField 'String', 'APP_ID', q(a.id)
+                buildConfigField 'String', 'APP_URL', q(project.hasProperty('testServer') ? project.property('testServer') + '/page/' : a.url)
+                buildConfigField 'String', 'APP_FILE', q(a.file)
+                buildConfigField 'boolean', 'TAGALOG', "${a.lang == 'tl'}"
+                resValue 'string', 'app_name', a.name
+                resValue 'color', 'bar', a.color
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    // one version of the Kotlin library (otherwise the build finds it twice)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+}
