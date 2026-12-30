@@ -156,6 +156,11 @@ function numberText(v, pat) {
   const m = /[#0?][#0?,]*(?:\.[#0?]*)?/.exec(p.replace(/"[^"]*"|\\./g, x => '\u0001'.repeat(x.length)));
   const plain = t => t.replace(/"([^"]*)"|\\(.)/g, (a, x, y) => x !== undefined ? x : y);
   if (!m) return plain(p);
+  const sci = /^([^E]*?)([#0?]+(?:\.[#0?]*)?)E([+-])(0+)(.*)$/.exec(p.replace(/"[^"]*"|\\./g, x => '\u0001'.repeat(x.length)));
+  if (sci && v !== 0 && isFinite(v)) {          // 0.00E+00: 805920 shows as 8.06E+05
+    const dec = (sci[2].split('.')[1] || '').length; let [mant, ex] = Math.abs(v).toExponential(dec).split('e'); ex = Number(ex);
+    return (neg ? '-' : '') + plain(p.slice(0, sci[1].length)) + mant + 'E' + (ex < 0 ? '-' : sci[3] === '+' ? '+' : '') + String(Math.abs(ex)).padStart(sci[4].length, '0') + plain(p.slice(p.length - sci[5].length));
+  }
   const core = m[0], dot = core.indexOf('.'), dec = dot < 0 ? '' : core.slice(dot + 1), ints = dot < 0 ? core : core.slice(0, dot);
   if (/%/.test(p)) v *= 100;
   let t = Math.abs(v); t = Number(Math.round(Number(t + 'e' + dec.length)) + 'e-' + dec.length); if (isNaN(t)) t = Math.abs(v);

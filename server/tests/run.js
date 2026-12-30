@@ -33,7 +33,10 @@ const D = (y, m, d, h, i, s) => Date.UTC(y, m - 1, d, h || 0, i || 0, s || 0) / 
     console.log('— a cell shows as in Google (values seen in the real sheets)');
     { const sh = (v, p) => require('../src/gas').display(v, p, 'Asia/Manila');
       ok(sh(28599.8133333333, '') === '28599.81333' && sh(20.0000051553, '') === '20.00000516' && sh(28.3618837019, '') === '28.3618837' && sh(1234567890123, '') === '1234567890123' && sh(0.5, '') === '0.5', 'a number without a format shows 10 significant digits');
-      ok(sh(new Date('2026-12-29T02:56:38.731Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:39' && sh(new Date('2026-12-29T02:56:38.231Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:38', 'a time shows rounded to the nearest second'); }
+      ok(sh(new Date('2026-12-29T02:56:38.731Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:39' && sh(new Date('2026-12-29T02:56:38.231Z'), 'dd/mm/yyyy hh:mm:ss') === '29/12/2026 10:56:38', 'a time shows rounded to the nearest second');
+      ok(sh(805920, '0.00E+00') === '8.06E+05' && sh(0.000123, '0.00E+00') === '1.23E-04', 'a scientific format shows as in Google');
+      const F = require('../src/formula'), cell = (r, c) => r === 28 ? 0 : '';
+      ok(F.value('=S29', cell) === '' && F.value('=S28', cell) === 0 && F.value('=S29+0', cell) === 0, 'a formula that only points at an empty cell stays empty'); }
     console.log('— the tools before the move');
     let r = await tool('copy-from-sheets'); ok(r.code === 1 && /get-code/.test(r.o), 'the copy says that the code comes first', r.o); setts();
     r = await tool('fetch-apps'); ok(r.code === 0 && fs.existsSync(path.join(dir, 'apps/one/Index.html')) && !fs.existsSync(path.join(dir, 'apps/one/ServerMove.gs')), 'the code comes from Drive, without the file of the old side', r.o);

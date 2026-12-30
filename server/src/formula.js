@@ -45,7 +45,7 @@ function run(toks, get) {
 }
 /** True when this server can work the text out as a formula. */
 function ok(f) { if (typeof f !== 'string' || f[0] !== '=' || f.length < 2) return false; const t = tokens(f); if (!t || !t.length) return false; try { run(t, () => 1); return true; } catch (e) { return e instanceof Bad; } }
-function value(f, get) { try { const v = run(tokens(f), get); return typeof v === 'number' ? Math.round(v * 1e10) / 1e10 : v === '' ? 0 : v; } catch (e) { if (e instanceof Bad) return e.message; if (e instanceof RangeError || e instanceof SyntaxError) return '#REF!'; throw e; } }
+function value(f, get) { try { const v = run(tokens(f), get); return typeof v === 'number' ? Math.round(v * 1e10) / 1e10 : v === undefined ? '' : v; } catch (e) { if (e instanceof Bad) return e.message; if (e instanceof RangeError || e instanceof SyntaxError) return '#REF!'; throw e; } }
 /** The formula after rows or columns moved. move(n) = the new number, or 0 when it is gone. */
 function shift(f, moveRow, moveCol) {
   return f.replace(/(\$?)([A-Za-z]{1,3})(\$?)(\d+)\b/g, (all, d1, c, d2, r) => { const nr = moveRow ? moveRow(+r) : +r, nc = moveCol ? moveCol(colNum(c)) : colNum(c); return nr && nc ? d1 + colName(nc) + d2 + nr : '#REF!'; });
