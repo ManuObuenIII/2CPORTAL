@@ -15,6 +15,7 @@ function mail() { MailApp.sendEmail({ to: 'client@example.com', subject: 'Trip',
 function sister() { return UrlFetchApp.fetch('https://script.google.com/macros/s/OLDTWO/exec', { method: 'post', contentType: 'application/json', payload: '{"x":5}' }).getContentText(); }
 function post(url, payload, type) { var o = { method: 'post', headers: { 'X-Test': '1' } }; if (payload !== null) o.payload = payload; if (type) o.contentType = type; return UrlFetchApp.fetch(url, o).getContentText(); }
 function put(url) { return UrlFetchApp.fetch(url, { method: 'put', payload: 'p', contentType: 'text/plain' }).getContentText(); }
+function backup() { var b = SpreadsheetApp.create('Backup of one'), first = b.getSheets()[0], sh = SpreadsheetApp.openById(BOOK_ID).getSheetByName('Trips'); sh.copyTo(b).setName(sh.getName()); b.deleteSheet(first); return b.getId(); }
 function outside() { return UrlFetchApp.fetch('https://example.com/').getResponseCode(); }
 function tick() { var p = PropertiesService.getScriptProperties(); p.setProperty('TICKS', String(Number(p.getProperty('TICKS') || 0) + 1)); }
 function ticks() { return PropertiesService.getScriptProperties().getProperty('TICKS'); }
