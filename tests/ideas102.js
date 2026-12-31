@@ -40,7 +40,7 @@ const seed = () => { __step102data=true; const t=officeLogin('dispatch','test-pa
   await d.evaluate(()=>{ setupPortal(); __appUrl='https://portal.test.invalid/exec'; }); await d.evaluate(seed);
   await d.fill('#liId','2c-0001'); await d.fill('#liPw','000000'); await d.click('#liBtn'); await d.waitForSelector('#pwNew'); await d.fill('#pwNew','secret1'); await d.fill('#pwNew2','secret1'); await d.click('#pwGo');
   await d.waitForFunction(()=>app.notifs && app.st && !document.querySelector('#sheetRoot .sheet')); await d.waitForTimeout(400);
-  ok(await d.evaluate(()=>!document.getElementById('radFab') && !RAD.state().on), 'the radio is off until the driver turns it on');
+  ok(await d.evaluate(()=>!!document.getElementById('radFab') && RAD.state().on), 'the radio of a driver is on by itself (update 151)');
   await d.click('.tabs button[data-go="menu"]'); await d.waitForSelector('#fbMenu .fb-tile');
   const tiles = await d.$$eval('#fbMenu .fb-tile b', x=>x.map(y=>y.textContent));
   ok(['Radyo','Musika','Mga review ko','Oras ng maneho'].every(x=>tiles.includes(x)), 'the Menu has the four new tiles: '+tiles.join(', '));

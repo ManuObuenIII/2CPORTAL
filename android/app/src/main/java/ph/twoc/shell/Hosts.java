@@ -15,7 +15,7 @@ final class Hosts {
     static boolean ours(Uri u) {
         if (u == null || u.getScheme() == null || u.getHost() == null) return false;
         String h = u.getHost().toLowerCase(java.util.Locale.ROOT);
-        if (BuildConfig.DEBUG && h.equals(Uri.parse(BuildConfig.APP_URL).getHost())) return true;
+        if (BuildConfig.DEBUG && (h.equals(Uri.parse(BuildConfig.APP_URL).getHost()) || h.equals("10.0.2.2"))) return true;      // the computer that runs the emulator
         if (!"https".equalsIgnoreCase(u.getScheme())) return false;
         for (String e : EXACT) if (h.equals(e)) return true;
         for (String e : UNDER) if (h.endsWith(e)) return true;

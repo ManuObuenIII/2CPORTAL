@@ -25,6 +25,8 @@ final class T {
     static final String SAVE_FAILED = t("The file could not be saved.", "Hindi na-save ang file.");
     static final String CHOOSE = t("Choose a file", "Pumili ng file");
     static final String CHANNEL = t("Notifications of 2C", "Mga abiso ng 2C");
+    static final String RADIO = t("2C radio", "Radyo ng 2C");
+    static final String RADIO_ON = t("Heard also while the phone is locked", "Maririnig kahit naka-lock ang phone");
     static final String NO_APP = t("No app on this phone can open this.", "Walang app sa phone na makakabukas nito.");
 
     private T() { }

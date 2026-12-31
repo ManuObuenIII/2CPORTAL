@@ -4,6 +4,7 @@
   var P = window.Shell2C;
   if (!P || window.__shell2c) return;
   window.__shell2c = 1;
+  window.__shell2cRadio = 1;      // this version of the app plays the radio while the phone is locked: RAD in the pages asks
   var post = function (o) { P.postMessage(JSON.stringify(o)); };
 
   function save(url, name) {

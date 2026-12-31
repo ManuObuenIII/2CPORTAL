@@ -295,10 +295,13 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
   { v: 151, date: "Dec 31, 2026",
-    o: ["The radio is live, like a call: hold the button and talk, and the others hear you while you speak. Let go and you are off. It is not recorded and not kept, so only those whose radio is on at that moment hear it.",
-        "The radio shows who has it on: a green dot beside the name of a driver, and how many hear you while you talk."],
+    o: ["The radio is live, like a call: hold the button and talk, and the others hear you while you speak. Let go and you are off. It is not recorded and not kept, so only those who are connected at that moment hear it.",
+        "The radio shows who is connected: a green dot beside the name of a driver, and how many hear you while you talk. Drivers cannot turn their radio off any more.",
+        "In the Android app the radio is heard also while the phone is locked or the app is closed (install the update of the app). On an iPhone and in a browser it is heard only while 2C is open on the screen.",
+        "The radio button is now just above the message button."],
     d: ["Live na ang radyo, parang tawag: pindutin nang matagal ang button habang nagsasalita, at maririnig ka agad. Bitawan kapag tapos na. Hindi ito nire-record.",
-        "Makikita kung sino ang naka-on ang radyo (berdeng bilog) at kung ilan ang nakakarinig sa iyo."] },
+        "Laging naka-on ang radyo, at nasa taas na ang button nito, katabi ng mensahe. Makikita kung sino ang naka-connect (berdeng bilog) at kung ilan ang nakakarinig sa iyo.",
+        "Sa Android app, maririnig ang radyo kahit naka-lock ang phone. I-install ang update ng app at pindutin ang Allow kapag nagtanong."] },
   { v: 150, date: "Dec 31, 2026",
     o: ["Fleet and Assign trips: the time a truck reaches the port is counted from the last GPS of its driver's phone, with the driving time of Google Maps from there. The row says so (from GPS, the place, and how old the GPS is).",
         "Fleet: a truck on the way to pick up at the port shows its ETA under Pick-up.",

@@ -566,6 +566,10 @@
     body.fb .ver-chip { background:var(--fb-gray); color:var(--ink); vertical-align:3px; }
     body.fb .bell, body.fb .brand .gc-fab { position:relative; inset:auto; z-index:auto; flex:none; width:40px; height:40px; padding:0; margin:0; border:0; border-radius:50%;
       background:var(--fb-gray); color:var(--ink); display:grid; place-items:center; box-shadow:none; transition:background-color .15s; cursor:pointer; }
+    body.fb .brand:has(#radFab) .brand-name { font-size:14px; white-space:nowrap; overflow:hidden; } body.fb .brand:has(#radFab) .ver-chip { display:block; margin:2px 0 0; }
+    body.fb .brand:has(#radFab) .ver-chip[hidden] { display:none; }      /* update 151: four round things in the bar now */
+    @media (max-width:385px) { body.fb .brand:has(#radFab) .brand-name { font-size:0; } }
+    @media (max-width:345px) { body.fb .brand:has(#radFab) .brand-logo { width:38px; } body.fb .brand:has(#radFab) .ver-chip { padding:2px 4px; } }
     body.fb .bell:active, body.fb .brand .gc-fab:active { background:var(--fb-press); filter:none; transform:none; }
     body.fb .bell .fbi { width:22px; height:22px; }
     body.fb .brand .gc-fab svg { width:22px; height:22px; fill:var(--ink); }
@@ -5832,26 +5836,35 @@ function hoursSheet() {
 /* =================================================================== */
 var RAD = (function() {
   var TX = {
-    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", others: " iba pa ang naka-on ang radyo", hold: "PINDUTIN NANG<br>MATAGAL AT<br>MAGSALITA", wait: "Sandali…", talk: "MAGSALITA NA<br><small>Bitawan kapag tapos</small>",
-      all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Live ito, parang tawag. Hindi nire-record: ang naka-on lang ang radyo ngayon ang makakarinig.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
-      how: "Pindutin nang matagal ang button habang nagsasalita. Bitawan kapag tapos na.", heard: "Live. Nakakarinig: ", nobody: "Walang nakikinig ngayon: naka-off ang radyo nila.", nobody1: "Hindi niya maririnig: naka-off ang radyo niya.",
+    tl: { title: "Radyo", off: "Naka-off ang radyo", on: "Naka-on. Kusang tutunog habang bukas ang app.", onLock: "Naka-on. Maririnig kahit naka-lock ang phone.", others: " iba pa ang naka-on ang radyo", hold: "PINDUTIN NANG<br>MATAGAL AT<br>MAGSALITA", wait: "Sandali…", talk: "MAGSALITA NA<br><small>Bitawan kapag tapos</small>",
+      all: "Lahat", office: "Dispatch", one: "Isang driver…", none: "Live ito, parang tawag. Hindi nire-record: ang naka-connect lang ngayon ang makakarinig.", turn: "I-on ang radyo", stop: "I-off", close: "Isara", tap: "Pindutin para marinig", says: "Nagsasalita", last: "Huling nagsalita",
+      how: "Pindutin nang matagal ang button habang nagsasalita. Bitawan kapag tapos na.", heard: "Live. Nakakarinig: ", nobody: "Walang nakikinig ngayon: walang ibang naka-connect.", nobody1: "Hindi niya maririnig ngayon: sarado ang app niya o walang signal.",
       busy4: "Marami nang nagsasalita. Sandali lang at subukan ulit.", long: "Naputol: hanggang isang minuto lang ang isang pindot.", who: "Pumili kung sino ang kakausapin.",
       blocked: "Nakaharang ang mikropono. Payagan ang mikropono sa settings ng browser, tapos subukan ulit.", nodev: "Walang makitang mikropono sa device na ito.", busy: "Ginagamit ng ibang app ang mikropono. Isara iyon at subukan ulit.",
       nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
-    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", others: " more with the radio on", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK NOW<br><small>Let go when done</small>",
-      all: "Everyone", office: "Dispatch", one: "One driver…", none: "Live, like a call. Nothing is recorded: only those whose radio is on now can hear it.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
-      how: "Hold the button (or the space bar) while you talk. Let go when you are done.", heard: "Live. Listening: ", nobody: "Nobody hears you: no other radio is on.", nobody1: "This driver does not hear you: the radio is off there.",
+    en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", onLock: "On. You hear it also while the phone is locked.", others: " more with the radio on", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK NOW<br><small>Let go when done</small>",
+      all: "Everyone", office: "Dispatch", one: "One driver…", none: "Live, like a call. Nothing is recorded: only those who are connected now can hear it.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
+      how: "Hold the button (or the space bar) while you talk. Let go when you are done.", heard: "Live. Listening: ", nobody: "Nobody hears you: nobody else is connected.", nobody1: "This driver does not hear you now: 2C Driver is closed there, or there is no signal.",
       busy4: "Several people are talking. Wait a moment and try again.", long: "Cut off: one minute at a time.", who: "Choose who to talk to.",
       blocked: "The browser blocks the microphone. Press the icon left of the web address, allow the microphone, and try again.", nodev: "No microphone was found on this device. Plug one in or switch it on, and try again.", busy: "Another program is using the microphone. Close it and try again.",
       nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
   };
   var LSK = "2c_radio", RATE = 16000, N = 640, FRAME = 324;      // one piece = 640 samples = 40 ms = 324 bytes
-  var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
+  var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, asked = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
   var ws = null, linked = false, tries = 0, retryT = 0, pingT = 0, heardAt = 0;
   var ctx = null, idleT = 0, talks = {}, held = [];      // talks: who is heard now { name, office, next, prev, ph, over }; held: pieces that wait for the sound to be allowed
   var mic = null, micT = 0;      // { s, nodes, sink }: the open microphone; it closes 15 seconds after the last talk, so that an answer starts at once
   var talk = null;      // { st: "wait" | "rec" | "end", d0, mic, go, heard }
+  // The Android app (from the version with RadioService on): it has a line of its own that is heard while this page is not on the screen (phone locked, another app).
+  // It is told where and as whom, when this page hears by itself, and when the radio is off.
+  var nat = !!(window.Shell2C && window.__shell2cRadio), told = "";
+  function app2(what) {
+    if (!nat) return; var m = { k: "radio", what: what };
+    if (what === "on") { m.url = o.cfg.url; m.token = o.token(); if (told === m.url + " " + m.token) return; told = m.url + " " + m.token; } else if (what === "off") told = "";
+    try { window.Shell2C.postMessage(JSON.stringify(m)); } catch (e) {}
+  }
   var el = function(id) { return document.getElementById(id); };
+  function always() { return !!o && !o.office; }      // MANU, December 31: "the radio should not be able to turn off on the driver side"
   function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
   function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
   function say(x, ms, bad) { note = x || ""; noteBad = !!bad; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; noteBad = false; paint(); }, ms); paint(); }
@@ -5882,6 +5895,7 @@ var RAD = (function() {
   function connect() {
     clearTimeout(retryT);
     if (!on || ws || !o || !o.token()) return;
+    app2("on"); if (nat && document.hidden) return;
     var w; try { w = ws = new WebSocket(o.cfg.url); } catch (e) { ws = null; return; }
     w.binaryType = "arraybuffer"; heardAt = Date.now();
     w.onopen = function() { if (w === ws) send({ k: "hi", token: o.token() }); };
@@ -5891,13 +5905,13 @@ var RAD = (function() {
       heardAt = Date.now();
       if (typeof e.data !== "string") { piece(e.data); return; }
       var m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (m.k === "in") { linked = true; tries = 0; myId = m.id; people = m.people || []; if (note === t.net || note === t.link) note = ""; paint(); }
+      if (m.k === "in") { app2("mine"); linked = true; tries = 0; myId = m.id; people = m.people || []; if (note === t.net || note === t.link) note = ""; paint(); }
       else if (m.k === "on") { online = m.ids || []; paint(); }
       else if (m.k === "talk") { talks[m.n] = { name: m.name, office: m.office, next: 0, prev: 0, ph: 0 }; paint(); }
       else if (m.k === "over") endOf(m.n);
       else if (m.k === "go") { if (talk) { talk.go = true; talk.heard = m.heard; ready(talk); if (!m.heard) say(to.indexOf("D:") === 0 ? t.nobody1 : t.nobody, 6000, true); } }
       else if (m.k === "no") { stopTalk(); say(m.why === "busy" ? t.busy4 : m.why === "long" ? t.long : t.who, 8000, true); }
-      else if (m.k === "out") { if (/does not use the radio|switched off/i.test(m.why)) turn(false); else halt(); }      // a log-in that ran out: the next request of the page itself shows the log-in
+      else if (m.k === "out") { if (/does not use the radio|switched off/i.test(m.why)) lsSet(false); halt(); }      // a log-in that ran out: the next request of the page itself shows the log-in
     };
     clearInterval(pingT);
     pingT = setInterval(function() {      // a phone that changed from Wi-Fi to data keeps a dead line for minutes unless it asks
@@ -6019,6 +6033,7 @@ var RAD = (function() {
   /* ---- on and off ---- */
   // Everything stops: the radio was turned off, or nobody is logged in any more
   function halt() {
+    if (on) app2("off");
     on = false; clearTimeout(retryT); drop(); closeMic(); held = []; talks = {}; tries = 0; waitTap = false; note = ""; noteBad = false; last = ""; people = []; to = "ALL"; rest(); paint();
   }
   function turn(v) {
@@ -6027,17 +6042,21 @@ var RAD = (function() {
     if (on) return;
     on = true; unlock(); connect(); paint();
     // the question for the microphone comes now, not when somebody wants to talk
+    askMic();
+  }
+  function askMic() {
     if (!micAllowed()) micSay("NoMic", "");
     else navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }, function(e) { if (on) micSay(e && e.name || "Error", e && e.message); });
   }
-  function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) connect(); paint(); }
+  function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) { connect(); if (always() && !asked) { asked = true; askMic(); } } paint(); }
 
   /* ---- what is on the screen ---- */
   function css() {
     if (el("radCss")) return;
     var s = document.createElement("style"); s.id = "radCss";
-    s.textContent = "#radFab{position:fixed;left:14px;bottom:calc(var(--rad-b,18px) + env(safe-area-inset-bottom));z-index:9998;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 100px);border:0;border-radius:999px;padding:11px 15px;background:#111827;color:#fff;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 10px 26px rgba(15,23,42,.32);cursor:pointer}" +
-      "#radFab span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#radFab.live{background:#059669}#radFab.tap{background:#d97706}" +
+    s.textContent = "#radFab{color:#fff;background:#111827}#radFab svg{fill:none!important;stroke:currentColor}#radFab.live{background:#059669!important;color:#fff!important}#radFab.tap{background:#d97706!important;color:#fff!important}" +
+      "#radFab span{position:absolute;display:none;max-width:210px;padding:8px 12px;border-radius:14px;background:inherit;color:#fff;font:700 13px/1.25 inherit;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 20px rgba(15,23,42,.28)}#radFab.live span,#radFab.tap span{display:block}" +
+      "#radFab span{right:calc(100% + 10px);top:50%;transform:translateY(-50%)}#radFab.bar span{right:0;top:calc(100% + 10px);transform:none}" +
       "#radPanel{position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.62);display:flex;align-items:flex-end;justify-content:center}" +
       "#radPanel .rd{background:#fff;color:#0f172a;width:100%;max-width:440px;max-height:96vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom));text-align:center}" +
       "@media(min-width:700px){#radPanel{align-items:center}#radPanel .rd{border-radius:22px}}" +
@@ -6057,8 +6076,12 @@ var RAD = (function() {
     var f = el("radFab"), p = el("radPanel"), lv = waitTap ? null : live();
     if (!on || open) { if (f) f.remove(); }
     else {
-      if (!f) { f = document.createElement("button"); f.type = "button"; f.id = "radFab"; f.innerHTML = "<span aria-hidden=\"true\">📻</span><span></span>"; f.onclick = function() { unlock(); show(true); }; document.body.appendChild(f); }
-      f.className = waitTap ? "tap" : lv ? "live" : ""; f.lastChild.textContent = waitTap ? t.tap : lv ? who(lv) : t.title; f.setAttribute("aria-label", t.title);
+      // on top of the message button: above it where that one floats, beside it where it stands in the top bar. It looks like it (class gc-fab).
+      if (!f) { f = document.createElement("button"); f.type = "button"; f.id = "radFab"; f.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="8" width="12" height="13.5" rx="2.5"/><path d="M9 8V2.5M9.5 12h5M9.5 15h5"/><circle cx="12" cy="18.3" r=".6"/></svg><span></span>'; f.onclick = function() { unlock(); show(true); }; }
+      var c = el("chatFab"), cs = c && getComputedStyle(c), bar = !!c && cs.position !== "fixed", home = bar ? c.parentNode : document.body;
+      if (f.parentNode !== home || bar && f.nextSibling !== c) home.insertBefore(f, bar ? c : null);
+      f.style.bottom = bar || !c ? "" : c.hidden ? cs.bottom : "calc(" + cs.bottom + " + " + cs.height + " + 12px)";
+      f.className = "gc-fab" + (bar ? " bar" : "") + (waitTap ? " tap" : lv ? " live" : ""); f.lastChild.textContent = waitTap ? t.tap : lv ? who(lv) : ""; f.setAttribute("aria-label", t.title);
     }
     if (o.onState) o.onState(on);
     if (!open) { if (p) p.remove(); return; }
@@ -6080,10 +6103,10 @@ var RAD = (function() {
       b.addEventListener("keydown", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(); } });
       b.addEventListener("keyup", function(e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(); } });
     }
-    el("radOn").hidden = on; el("radOff").hidden = el("radBody").hidden = el("radHow").hidden = !on;
+    el("radOn").hidden = on || always(); el("radOff").hidden = !on || always(); el("radBody").hidden = el("radHow").hidden = !on;
     var s = el("radSay"), k = talk && talk.st, more = online.filter(function(x) { return x !== myId; }).length;
     s.className = "rs" + (lv || k === "rec" && !note ? " live" : note && noteBad && !waitTap ? " bad" : "");
-    s.textContent = !on ? note || t.off : waitTap ? t.tap : lv ? "🔊 " + t.says + ": " + who(lv) : note || (k === "rec" ? t.heard + talk.heard : !linked ? t.link : (last ? t.last + ": " + last : t.on) + (more ? " · " + more + t.others : ""));
+    s.textContent = !on ? note || t.off : waitTap ? t.tap : lv ? "🔊 " + t.says + ": " + who(lv) : note || (k === "rec" ? t.heard + talk.heard : !linked ? t.link : (last ? t.last + ": " + last : nat ? t.onLock : t.on) + (more ? " · " + more + t.others : ""));
     if (!on) return;
     var one = el("radOne"), sig = people.map(function(x) { return x.id + (online.indexOf(x.id) > -1 ? "+" : ""); }).join();
     one.hidden = !people.length;
@@ -6097,14 +6120,15 @@ var RAD = (function() {
     var bt = el("radTalk"), h = k === "rec" ? t.talk : k ? t.wait : t.hold; bt.setAttribute("data-st", k || ""); if (bt.__h !== h) { bt.__h = h; bt.firstChild.innerHTML = h; }
   }
   document.addEventListener("pointerdown", function() { if (on && (waitTap || !ctx)) unlock(); }, true);
-  document.addEventListener("visibilitychange", function() { if (document.hidden) { if (talk) stopTalk(); closeMic(); } else if (on) { if (ws && Date.now() - heardAt > 22000) drop(); tries = 0; connect(); } });
+  document.addEventListener("visibilitychange", function() { if (document.hidden) { if (talk) stopTalk(); closeMic(); if (nat) { clearTimeout(retryT); drop(); paint(); } } else if (on) { if (ws && Date.now() - heardAt > 22000) drop(); tries = 0; connect(); } });
+  window.addEventListener("resize", function() { if (o && el("radFab")) paint(); });
   window.addEventListener("online", function() { if (on && !linked) { drop(); tries = 0; connect(); } });
   return {
     // c = { cfg: the server's radio settings or null, lang, office, token: function, esc, onState }. Called with every start or refresh of the page.
     setup: function(c) {
       if (!c.cfg || !c.cfg.on || !c.cfg.url || !window.WebSocket) { if (o) { open = false; halt(); o = null; } return; }
       o = c; t = TX[c.lang] || TX.en;
-      if (!on && lsGet() && o.token()) { on = true; connect(); }
+      if (!on && (always() || lsGet()) && o.token()) { on = true; connect(); }
       paint();
     },
     open: function() { if (o) show(true); },
