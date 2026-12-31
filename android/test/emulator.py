@@ -264,6 +264,7 @@ def radio():
         th.join(); n = played()
         check(what + ": it is heard", bool(a) and n >= 120, "%d pieces; %s" % (n, a[:1]))
 
+    press("Mamaya", 40)      # the older app offers the update first
     press("RADIOON")
     check("Android asks once whether the app may stay on", find("run in background", "battery", wait=15) is not None); shot("11-radio-question"); press("Allow", 5)
     press("RADIOMINE"); time.sleep(10)
