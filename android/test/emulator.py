@@ -266,13 +266,14 @@ def radio():
 
     press("Mamaya", 40)      # the older app offers the update first
     press("RADIOON")
-    check("Android asks once whether the app may stay on", find("run in background", "battery", wait=15) is not None); shot("11-radio-question"); press("Allow", 5)
+    check("Android asks once whether the app may stay on", find("run in background", "battery", wait=15) is not None); shot("11-radio-question"); yes = [n for n in nodes() if (n.get("text") or "").lower() == "allow"]
+    if yes: tap(yes[0])      # the button, not the sentence that starts with the same word
     press("RADIOMINE"); time.sleep(10)
     check("on the screen: the page has the radio, the app stands by", len(Line.open) == 0 and front())
     adb("shell", "locksettings", "set-disabled", "false"); adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
     talk("ANA", "locked"); check("... with the log-in of the page", Line.token == "made-up")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); time.sleep(1); talk("ANA", "locked, the screen lit", "12-radio-locked"); adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
-    adb("shell", "dumpsys", "battery", "unplug"); time.sleep(1); print("  asleep:", adb("shell", "dumpsys", "deviceidle", "force-idle").strip()); time.sleep(45)
+    adb("shell", "dumpsys", "battery", "unplug"); adb("shell", "dumpsys", "deviceidle", "enable"); time.sleep(1); print("  asleep:", adb("shell", "dumpsys", "deviceidle", "force-idle").strip()); time.sleep(45)
     talk("BEN", "the phone in deep sleep"); print("  still asleep:", adb("shell", "dumpsys", "deviceidle", "get", "deep").strip())
     adb("shell", "dumpsys", "deviceidle", "unforce"); adb("shell", "dumpsys", "battery", "reset")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2); press("RADIOMINE")
