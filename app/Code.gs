@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 149;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 150;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 150, date: "Dec 31, 2026",
+    o: ["Fleet and Assign trips: the time a truck reaches the port is counted from the last GPS of its driver's phone, with the driving time of Google Maps from there. The row says so (from GPS, the place, and how old the GPS is).",
+        "Fleet: a truck on the way to pick up at the port shows its ETA under Pick-up.",
+        "A truck with no GPS, or whose GPS is older than its last status, is counted from the travel times of the Masterlist, as before."],
+    d: [] },
   { v: 149, date: "Dec 31, 2026",
     o: ["Booking: only containers for 2C trucks. When the Trucking of a waiting container is changed in the dispatching sheet to another trucker, it leaves Booking, and it comes back with its booking when the sheet says 2C again. A container that already has a trip stays with its driver. The card Incoming sheet lists them."],
     d: [] },
@@ -1224,7 +1229,11 @@ var FLEET_WORK = true;                     // update 122 (MANU: "remove planner 
 var FLEET_WAITS = true;                    // update 147 (MANU, December 31: "if status is container dropped, it must show that it is waiting for instruction"): until the driver has a next trip. false = not shown
 // update 147 (MANU: "also show location, get from gps, only town/city and province"): on Fleet. The name is asked of the free Maps service of Apps Script,
 // once for each square of about 500 m, and kept in the tab GPS PLACES; at most PLACE_ASKS_DAY questions a day. false = no Location on Fleet
-var FLEET_PLACE = true, PLACE_ASKS_DAY = 400, PLACE_ASKS_ONCE = 6;
+var FLEET_PLACE = true, PLACE_ASKS_DAY = 400, PLACE_ASKS_ONCE = 2;      // two at a time: the server answers one person after the other, and each question takes about a second
+// update 150 (MANU, December 31: "ETA to the port must start from the GPS location"): the driving time of Google Maps from the last GPS to the port × TRAVEL_TRUCK_FACTOR,
+// asked once for each square of about 1 km and kept in the tab GPS TO PORT; at most PORT_ASKS_DAY a day (Google answers 1,000 route questions a day). false = by the Masterlist only
+var ETA_FROM_GPS = true, PORT_ASKS_DAY = 300;
+var GR_SHEET = "GPS TO PORT", GR_HEADERS = ["SQUARE", "MINUTES TO PORT", "ASKED AT"];
 var GP_SHEET = "GPS PLACES", GP_HEADERS = ["SQUARE", "TOWN / CITY", "PROVINCE", "ASKED AT"];
 var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pre-advice, then it automatically should be returned to where it should be returned. If it has no pre-advice, then grounding to TCSI should have an approval. The driver should be informed to go back to TCSI"): false = the planner says it each time
 // update 146 (MANU, December 30, on Assign trips): "if driver has assigned import delivery container, should not be able to assign another";
@@ -1540,7 +1549,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS], [GR_SHEET, GR_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -13338,7 +13347,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, push: pushBoard_(ctx), mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, gpsEta: !!(ETA_FROM_GPS && TRAVEL_ON), assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13905,35 +13914,48 @@ function gpName_(ans) {
   if (/metro(politan)? manila|national capital|kalakhang maynila|^NCR$/i.test(region + "|" + prov)) prov = "Metro Manila";
   return { town: town, prov: prov || region };
 }
-// → { places: { plate: "Town, Province" }, more: true when squares are still to be asked }. The page asks it after Fleet is drawn, so the board never waits for Google
+// Minutes for a truck from a point to the port, by Google Maps; 0 = it is there, -1 = Google knows no road
+function gpPortMin_(lat, lon) {
+  var d = Maps.newDirectionFinder().setOrigin(lat + "," + lon).setDestination(CALC_ORIGIN).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections(), rt = d && d.routes && d.routes[0], leg = rt && rt.legs && rt.legs[0];
+  if (!leg && d && d.status && d.status !== "OK" && d.status !== "ZERO_RESULTS" && d.status !== "NOT_FOUND") throw new Error("Google answered " + d.status);
+  if (!leg || !leg.duration) return -1;
+  var mn = Math.max(5, Math.ceil(leg.duration.value / 60 * TRAVEL_TRUCK_FACTOR / 5) * 5);
+  return mn > TRAVEL_MAX_MIN ? -1 : mn;
+}
+// → { places: { plate: "Town, Province" }, port: { plate: minutes from its last GPS to the port }, more: true when squares are still to be asked }.
+// The page asks it after Fleet is drawn, so the board never waits for Google
 function boardFleetPlaces(token) {
   officeCtx_(token);
-  if (!FLEET_PLACE) return { places: {}, more: false };
-  var ss = db_(), known = {}, out = {}, todo = {}, fresh = [], more = false, until = Date.now() + 8000, cache = CacheService.getScriptCache();
-  tail_(ss, GP_SHEET, GP_HEADERS.length, 20000).forEach(function(v) { known[clean_(v[0])] = [clean_(v[1]), clean_(v[2])].filter(Boolean).join(", "); });
-  var live = tail_(ss, LIVE_SHEET, LIVE_HEADERS.length, 500).filter(function(v) { return clean_(v[0]) && Number(v[6]) && Number(v[7]); }).map(function(v) {
-    var x = { plate: clean_(v[0]), lat: Number(v[6]), lon: Number(v[7]) }; x.sq = gpSquare_(x.lat, x.lon);
-    if (known[x.sq] === undefined && !todo[x.sq]) todo[x.sq] = x;
-    return x;
-  });
-  var dayKey = "2c_gp_" + fmt_(new Date(), "yyyyMMdd"), asked = Number(cache.get(dayKey)) || 0, n = 0;
-  if (typeof Maps !== "undefined" && !cache.get("2c_gp_rest")) Object.keys(todo).some(function(sq) {
-    if (asked + n >= PLACE_ASKS_DAY) return true;
-    if (n >= PLACE_ASKS_ONCE || Date.now() > until) return (more = true);
-    n++;
-    try {
-      var a = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(todo[sq].lat, todo[sq].lon);
-      if (a && a.status && a.status !== "OK" && a.status !== "ZERO_RESULTS") throw new Error("Google answered " + a.status);
-      var g = gpName_(a); known[sq] = [g.town, g.prov].filter(Boolean).join(", "); fresh.push([sq, g.town, g.prov, new Date()]);
-    } catch (e) { more = false; try { cache.put("2c_gp_rest", "1", 1800); } catch (e2) {} jobProblem_("boardFleetPlaces", e); return true; }      // Google refused: asked again in half an hour
-  });
-  if (n) { try { cache.put(dayKey, String(asked + n), 21600); } catch (e3) {} }
-  if (fresh.length) {
-    try { withLock_(function() { var sh = ownSheet_(GP_SHEET, GP_HEADERS); sh.getRange(sh.getLastRow() + 1, 1, fresh.length, GP_HEADERS.length).setValues(fresh); }, true); }
-    catch (e4) { jobProblem_("boardFleetPlaces", e4); }
-  }
-  live.forEach(function(x) { if (known[x.sq]) out[x.plate] = known[x.sq]; });
-  return { places: out, more: more };
+  if (!FLEET_PLACE && !ETA_FROM_GPS) return { places: {}, port: {}, more: false };
+  var ss = db_(), cache = CacheService.getScriptCache(), until = Date.now() + 8000, left = PLACE_ASKS_ONCE, rest = typeof Maps === "undefined" || !!cache.get("2c_gp_rest"), more = false, out = { places: {}, port: {}, more: false };
+  var live = tail_(ss, LIVE_SHEET, LIVE_HEADERS.length, 500).filter(function(v) { return clean_(v[0]) && Number(v[6]) && Number(v[7]); }).map(function(v) { return { plate: clean_(v[0]), lat: Number(v[6]), lon: Number(v[7]) }; });
+  // one kind of question: what is known already, then the squares not asked yet, then the new answers are kept
+  var fill = function(sheet, heads, square, cap, dayName, ask, read) {
+    var known = {}, fresh = [], n = 0, dayKey = dayName + fmt_(new Date(), "yyyyMMdd"), asked = Number(cache.get(dayKey)) || 0;
+    tail_(ss, sheet, heads.length, 20000).forEach(function(v) { known[clean_(v[0])] = v; });
+    live.forEach(function(x) {
+      var sq = square(x); if (known[sq] || rest || asked + n >= cap) return;
+      if (left < 1 || Date.now() > until) { more = true; return; }
+      left--; n++;
+      try { known[sq] = [sq].concat(ask(x), [new Date()]); fresh.push(known[sq]); }
+      catch (e) { rest = true; try { cache.put("2c_gp_rest", "1", 1800); } catch (e2) {} jobProblem_("boardFleetPlaces", e); }      // Google refused: asked again in half an hour
+    });
+    if (n) { try { cache.put(dayKey, String(asked + n), 21600); } catch (e3) {} }
+    if (fresh.length) {
+      try { withLock_(function() { var sh = ownSheet_(sheet, heads); sh.getRange(sh.getLastRow() + 1, 1, fresh.length, heads.length).setValues(fresh); }, true); }
+      catch (e4) { jobProblem_("boardFleetPlaces", e4); }
+    }
+    live.forEach(function(x) { var v = known[square(x)]; if (v) read(x, v); });
+  };
+  if (ETA_FROM_GPS && TRAVEL_ON) fill(GR_SHEET, GR_HEADERS, function(x) { return truckInBox_(x, TRUCK_PORT_BOX) ? "PORT" : Math.floor(x.lat * 100) + "|" + Math.floor(x.lon * 100); }, PORT_ASKS_DAY, "2c_gr_",
+    function(x) { return truckInBox_(x, TRUCK_PORT_BOX) ? 0 : gpPortMin_(x.lat, x.lon); }, function(x, v) { var mn = Number(v[1]); if (clean_(v[1]) !== "" && mn >= 0) out.port[x.plate] = mn; });
+  if (FLEET_PLACE) fill(GP_SHEET, GP_HEADERS, function(x) { return gpSquare_(x.lat, x.lon); }, PLACE_ASKS_DAY, "2c_gp_", function(x) {
+    var a = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(x.lat, x.lon);
+    if (a && a.status && a.status !== "OK" && a.status !== "ZERO_RESULTS") throw new Error("Google answered " + a.status);
+    var g = gpName_(a); return [g.town, g.prov];
+  }, function(x, v) { var t = [clean_(v[1]), clean_(v[2])].filter(Boolean).join(", "); if (t) out.places[x.plate] = t; });
+  out.more = more && !rest;
+  return out;
 }
 function planBook_(q, ships) {
   var x = (ships || [])[0] || null, bk = x ? shipBooking_(x) : "", og = q.containerNo ? outOf_(q.containerNo) : null;

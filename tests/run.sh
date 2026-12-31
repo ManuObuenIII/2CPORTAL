@@ -44,5 +44,6 @@ node assign141.js | tail -1
 node sms143.js | tail -1
 node assign146.js | tail -1
 node fleet147.js | tail -1
+node gps150.js | tail -1
 node truck149.js | tail -1
 node push144.js | tail -1

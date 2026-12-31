@@ -1049,6 +1049,7 @@
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
   th.st-grp { border-bottom:1px solid var(--line); padding-bottom:3px; } tr.st-hr th { padding-top:3px; } .st-none { text-transform:none; letter-spacing:0; font-weight:400; color:var(--sub); margin-left:12px; font-size:12.5px; }
   .st-v > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .st-k { color:var(--sub); font-size:12.5px; } .fp-skip { border:0; background:none; font:inherit; color:var(--brand2); text-decoration:underline; cursor:pointer; padding:0; display:block; }
+  .fl-gps { display:block; font-size:11.5px; color:var(--sub); max-width:170px; }
   .fl-eta { display:block; font-size:12px; font-weight:700; color:#1d4ed8; margin-top:1px; } .fl-eta.ok { color:#15803d; } .fl-eta.late { color:#b91c1c; } .fl-eta.none { color:var(--sub); font-weight:400; }
   .fp-eta { font-size:12.5px; padding:5px 0 3px; } .fp-eta b { color:#1d4ed8; } .fl-etas { font-size:12.5px; margin:6px 0 0; } .fl-etas > div { display:flex; gap:10px; justify-content:space-between; padding:2px 0; } .fl-etas .fl-eta { display:inline; }
   .mlc-unit.min i { right:11px; } .mlc-unit.min input { padding-right:40px; text-align:right; }
@@ -2811,7 +2812,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 149;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 150;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3130,7 +3131,7 @@ function go(tab) {
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(t) { t.hidden = t.getAttribute("data-tab") !== B.tab; });
   $("sbIcon").textContent = b.querySelector(".ic").textContent; $("sbTitle").textContent = b.querySelector(".tx b").textContent; $("sbDesc").textContent = b.querySelector(".tx small").textContent;
   fleetTabs(); menu(false); menuCount(); viewBar();
-  if (B.tab === "live") flPlacesLoad();
+  if (B.tab === "live" || B.tab === "assign") flPlacesLoad();
   if (B.tab === "map") mapReady().then(function() { setTimeout(function() { if (B.map) { B.map.invalidateSize(); if (!B.fitted) fitMap(); } }, 80); });
   if (B.tab === "week") loadWeek();
   if (B.tab === "log") loadLog();
@@ -3206,21 +3207,22 @@ function flWaits(x) {
 }
 function flWaitTag(x) { return flWaits(x) ? '<div class="fl-wait"><span class="pill warn">WAITING FOR INSTRUCTION</span></div>' : ''; }
 // update 147 (MANU: "also show location, get from gps, only town/city and province"). The names come after the list is drawn (boardFleetPlaces)
-var FPL = { places: {}, sig: "", busy: false, again: 0 };
+var FPL = { places: {}, port: {}, sig: "", busy: false, again: 0 };
 function flPlace(x, now) {
   var p = x.lat == null ? "" : FPL.places[x.plate], old = x.locMs && now - x.locMs > 3600000 ? '<div class="muted">GPS ' + ago(x.locMs, now) + '</div>' : '';
   return p ? esc(p) + old : '<span class="muted" title="' + (x.lat == null ? 'No GPS from the phone of the driver yet' : 'The name of this place is not known yet') + '">' + (x.lat == null ? 'No GPS' : '—') + '</span>';
 }
 async function flPlacesLoad() {
-  if (!B.data || !B.data.fleetPlace || B.tab !== "live" || FPL.busy) return;
+  if (!B.data || !(B.data.fleetPlace || B.data.gpsEta) || (B.tab !== "live" && B.tab !== "assign") || FPL.busy) return;
   var sig = B.data.live.map(function(x) { return x.lat == null ? "" : x.plate + Math.floor(x.lat * 200) + "|" + Math.floor(x.lon * 200); }).join(";");
   if (sig === FPL.sig && Date.now() < FPL.again) return;
   FPL.busy = true;
   try {
-    var r = await call("boardFleetPlaces", B.token), was = JSON.stringify(FPL.places);
-    FPL.places = r.places; FPL.sig = sig; FPL.again = Date.now() + (r.more ? 0 : 1800000);
+    var r = await call("boardFleetPlaces", B.token), was = JSON.stringify([FPL.places, FPL.port]);
+    FPL.places = r.places; FPL.port = r.port || {}; FPL.sig = sig; FPL.again = Date.now() + (r.more ? 0 : 1800000);
     FPL.busy = false;
-    if (JSON.stringify(r.places) !== was && B.data && B.tab === "live") renderLive(); else if (r.more) setTimeout(flPlacesLoad, 1500);
+    if (JSON.stringify([FPL.places, FPL.port]) !== was && B.data) { if (B.tab === "live") renderLive(); else if (B.tab === "assign") asgDraw(); }
+    if (r.more) setTimeout(flPlacesLoad, 1500);
   } catch (e) { FPL.busy = false; FPL.sig = sig; FPL.again = Date.now() + 300000; }      // the list works without the names
 }
 function flTrips(v) { var P = B.data.plan, up = v.name.toUpperCase(), g = P ? P.drivers.filter(function(q) { return String(q.driver).toUpperCase() === up; })[0] : null; return g ? g.cont.concat(g.items) : []; }
@@ -3240,7 +3242,7 @@ function flLegs(x, f) {
   return out;
 }
 function flPlaceName(t) { return /\b(TALA|TCSI)\b/i.test(t || "") ? "TCSI" : dpShort(t); }
-function flLegCell(l, k) { return l.map(function(q) { return '<div class="fl-leg">' + (l.length > 1 ? '<span class="fl-lk">' + esc(q.no) + '</span>' : '') + (q[k] ? esc(flPlaceName(q[k])) : '<span class="muted">—</span>') + (k === "to" ? flEtaLine(q) : '') + '</div>'; }).join(""); }
+function flLegCell(l, k) { return l.map(function(q) { return '<div class="fl-leg">' + (l.length > 1 ? '<span class="fl-lk">' + esc(q.no) + '</span>' : '') + (q[k] ? esc(flPlaceName(q[k])) : '<span class="muted">—</span>') + (k === "to" ? flEtaLine(q) : flPickLine(q)) + '</div>'; }).join(""); }
 /* update 124 (MANU, December 28: "on the fleet, add the ETA, for example, from port to warehouse, this is the ETA. From warehouse to TCSI, this is
    the ETA. From TCSI to the return, this is the ETA", "if the return is the port, then there's no travel time"): when each container of a row
    arrives. The minutes are those of the Masterlist (the tab Travel Times, and the three times of each client address); the clock starts at the last
@@ -3261,6 +3263,7 @@ function tvOf(name) {
 // minutes on the road from place a to place b, null = not known
 function tvGo(a, b) {
   if (!a || !b) return null;
+  if (a.k === "G") return b.k === "P" ? a.gp : tvGo(a.base, b);      // update 150: from the GPS of the truck
   if (a.id === b.id) return 0;
   var k = a.k + b.k, one = function(t) { return a.k === t ? a : b; };
   if (k === "TP" || k === "PT") return one("P").a;
@@ -3274,18 +3277,27 @@ function tvGo(a, b) {
   if (k === "WW") return Math.min(a.p + b.p, a.t + b.t);
   return null;
 }
+// update 150 (MANU, December 31: "ETA to the port must start from the GPS location") → { gp: minutes to the port, ms: when the GPS was taken, name } or null:
+// no GPS, no road known, or a GPS from before the last status (the truck has moved since; 10 minutes are allowed, the two are sent apart)
+function flGps(x) {
+  var gp = B.data.gpsEta && x.lat != null && x.locMs ? FPL.port[x.plate] : null; if (gp == null || x.locMs < (x.statusMs || 0) - 600000) return null;
+  return { gp: gp, ms: x.locMs, name: "GPS" + (FPL.places[x.plate] ? ", " + FPL.places[x.plate] : "") + (tvNow() - x.locMs > 3600000 ? " (" + ago(x.locMs, tvNow()) + ")" : "") };
+}
+function tvSame(a, e) { return e.k === "G" ? a.k !== "P" && a.id === e.base.id : a.id === e.id; }      // is the truck at that place already? Its GPS is not at the port here (see start in flEta)
 // Sets on each leg: arr (it arrived, the time of the status), or eta and late, or none (a place with no travel time: nothing is known from there on).
 // → { cur: { ms: when the truck is free after the last leg, arr: when it arrived there, e: the place, name }, why } or null when the travel times are off
 function flEta(x, legs) {
   var T = B.data.travel; if (!T || !T.on) return null;
-  var now = tvNow(), MIN = 60000, S = {}, cur = null, why = "", tcsi = T.tcsi || { k: "T", id: "T", w: 60 };
+  var now = tvNow(), MIN = 60000, S = {}, cur = null, why = "", tcsi = T.tcsi || { k: "T", id: "T", w: 60 }, G = flGps(x), byGps = function() { return Math.max(G.ms + G.gp * MIN, now); };
   var on = !!(x.active && x.trip), list = on && x.steps && x.steps.tripId === x.trip.tripId ? x.steps.list || [] : [];
   list.forEach(function(s) { if ((s.dropNo || 1) === 1 && S[s.s] === undefined) S[s.s] = s.ms; });
   if (on && !list.length && x.status && x.statusMs) S[x.status] = x.statusMs;
   var first = function(l) { for (var i = 0; i < l.length; i++) if (S[l[i]]) return S[l[i]]; return 0; };
-  var start = function() { var e = x.endAt ? tvOf(x.endAt) : null; return { ms: now, arr: now, e: e || tcsi, name: e ? flPlaceName(x.endAt) : "TCSI", waited: !!e }; };      // not on a trip: where the last one ended, else TCSI
+  var start = function() { var e = x.endAt ? tvOf(x.endAt) : null;
+    if (G && !(G.gp === 0 && e && e.k === "P")) return { ms: now, arr: now, e: { k: "G", id: "G", gp: G.gp, base: e || tcsi }, name: G.name, waited: !!e };      // the way to the port starts at its GPS
+    return { ms: now, arr: now, e: e || tcsi, name: e ? flPlaceName(x.endAt) : "TCSI", waited: !!e }; };      // not on a trip: where the last one ended, else TCSI
   legs.forEach(function(l) {
-    l.eta = 0; l.arr = 0; l.late = false; l.none = "";
+    l.eta = 0; l.arr = 0; l.late = false; l.none = ""; l.gps = ""; l.pick = 0;
     if (why) return;
     var A = tvOf(l.a), Z = tvOf(l.b), go;
     if (l.k === "now") {
@@ -3295,8 +3307,10 @@ function flEta(x, legs) {
       l.arr = first(["At Drop", "Unloading Start", "Unloading End", "On The Way Empty Return", "At Empty Return", "Container Dropped"]);
       if (!l.arr) {
         go = tvGo(A, Z); if (go == null) { why = l.none = flPlaceName(l.from || l.a) || "the pickup"; return; }
-        var dep = first(["On The Way Drop", "Container Out"]), g0 = tvGo(tcsi, A) || 0;
-        l.eta = dep ? dep + go * MIN : S["At Pickup"] ? Math.max(S["At Pickup"] + A.w * MIN, now) + go * MIN : (S["On The Way Pickup"] ? Math.max(S["On The Way Pickup"] + g0 * MIN, now) : now + g0 * MIN) + (A.w + go) * MIN;
+        var dep = first(["On The Way Drop", "Container Out"]), g0 = tvGo(tcsi, A) || 0, toPort = G && A.k === "P" && S["On The Way Pickup"] && !S["At Pickup"] && !dep;
+        if (toPort) { l.pick = byGps(); l.pickGps = G.name; }
+        if (dep && G && Z.k === "P" && A.k !== "P") { l.eta = G.ms + G.gp * MIN; l.gps = G.name; }
+        else l.eta = toPort ? l.pick + (A.w + go) * MIN : dep ? dep + go * MIN : S["At Pickup"] ? Math.max(S["At Pickup"] + A.w * MIN, now) + go * MIN : (S["On The Way Pickup"] ? Math.max(S["On The Way Pickup"] + g0 * MIN, now) : now + g0 * MIN) + (A.w + go) * MIN;
         l.late = l.eta < now - 15 * MIN;
       }
       var tZ = l.arr || Math.max(l.eta, now), left = Z.k === "W" ? first(["On The Way Empty Return", "At Empty Return", "Container Dropped"]) : 0;
@@ -3309,7 +3323,9 @@ function flEta(x, legs) {
       if (!l.arr) {
         if (!cur) cur = start();
         go = tvGo(cur.e, Z); if (go == null) { why = l.none = flPlaceName(l.to || l.b); return; }
-        l.eta = cur.ms + go * MIN; l.late = l.eta < now - 15 * MIN;
+        l.eta = cur.ms + go * MIN;
+        if (G && Z.k === "P" && first(["On The Way Empty Return"])) { l.eta = G.ms + G.gp * MIN; l.gps = G.name; } else if (cur.e.k === "G" && Z.k === "P") l.gps = cur.name;
+        l.late = l.eta < now - 15 * MIN;
       }
       var tR = l.arr || Math.max(l.eta, now);
       cur = { ms: Math.max(tR + Z.w * MIN, now), arr: tR, e: Z, name: flPlaceName(l.to || l.b), waited: true };
@@ -3319,15 +3335,17 @@ function flEta(x, legs) {
     if (!cur) cur = start();
     var g1 = tvGo(cur.e, A); go = tvGo(A, Z);
     if (g1 == null || go == null) { why = l.none = flPlaceName(l.to || l.b); return; }
-    l.eta = cur.ms + (g1 + (A.id === cur.e.id && cur.waited ? 0 : A.w) + go) * MIN;
+    l.eta = cur.ms + (g1 + (tvSame(A, cur.e) && cur.waited ? 0 : A.w) + go) * MIN;
     cur = { ms: l.eta + Z.w * MIN, arr: l.eta, e: Z, name: flPlaceName(l.to || l.b), waited: true };
   });
   if (!cur && !why) cur = start();
   return { cur: why ? null : cur, why: why };
 }
+function flGpsNote(t) { return t ? '<span class="fl-gps">from ' + esc(t) + '</span>' : ''; }
+function flPickLine(q) { return q.pick ? '<span class="fl-eta">ETA ' + esc(tvAt(q.pick)) + '</span>' + flGpsNote(q.pickGps) : ''; }
 function flEtaLine(q) {
   if (q.arr) return '<span class="fl-eta ok">Arrived ' + esc(tvAt(q.arr, true)) + '</span>';
-  if (q.eta) return '<span class="fl-eta' + (q.late ? ' late' : '') + '"' + (q.late ? ' title="This time has passed and the driver has not sent the arrival yet"' : '') + '>ETA ' + esc(tvAt(q.eta)) + (q.late ? ' · late' : '') + '</span>';
+  if (q.eta) return '<span class="fl-eta' + (q.late ? ' late' : '') + '"' + (q.late ? ' title="This time has passed and the driver has not sent the arrival yet"' : '') + '>ETA ' + esc(tvAt(q.eta)) + (q.late ? ' · late' : '') + '</span>' + flGpsNote(q.gps);
   if (q.none) return '<span class="fl-eta none" title="The Masterlist has no travel time for ' + esc(q.none) + '">No ETA: no travel time</span>';
   return '';
 }
@@ -3337,7 +3355,7 @@ function flLegsShown(x) { var all = flLegs(x); try { flEta(x, all); } catch (e) 
 function flEtaCard(x) {
   if (!B.data.fleetLean || !B.data.travel) return "";
   var l = flLegsShown(x).filter(function(q) { return q.arr || q.eta || q.none; });
-  return l.length ? '<div class="fl-etas">' + l.map(function(q) { return '<div><span>' + esc(q.no) + ' <span class="muted">to ' + esc(flPlaceName(q.to)) + '</span></span>' + flEtaLine(q) + '</div>'; }).join("") + '</div>' : '';
+  return l.length ? '<div class="fl-etas">' + l.map(function(q) { return (q.pick ? '<div><span>' + esc(q.no) + ' <span class="muted">at ' + esc(flPlaceName(q.from)) + '</span></span><span>' + flPickLine(q) + '</span></div>' : '') + '<div><span>' + esc(q.no) + ' <span class="muted">to ' + esc(flPlaceName(q.to)) + '</span></span><span>' + flEtaLine(q) + '</span></div>'; }).join("") + '</div>' : '';
 }
 // update 123 (MANU: "make this on the way pick up to dropped vertically collapsible"): one column; a tap on a row opens the times of that trip as a list
 // update 125 (MANU: "when I click the times, it is not uncollapsing. So it doesn't show anything"): the heading Times opens the columns again, one for each
@@ -3534,7 +3552,7 @@ function asgDrivers() {
 // One trip after what the truck did before → { at: when it reaches the place of the booking (null = not known), cur: when it is free after it }
 function asgStep(cur, t) {
   var MIN = 60000, A = cur && tvOf(t.a), Z = cur && tvOf(t.b), g1 = A ? tvGo(cur.e, A) : null; if (g1 == null) return { at: null, cur: null };
-  var same = A.id === cur.e.id && cur.waited, there = A.k === "P" && cur.e.k === "P" ? cur.arr : same ? cur.ms : cur.ms + g1 * MIN, bk = t.timed ? t.ms : 0, go = Z ? tvGo(A, Z) : null;
+  var same = tvSame(A, cur.e) && cur.waited, there = A.k === "P" && cur.e.k === "P" ? cur.arr : same ? cur.ms : cur.ms + g1 * MIN, bk = t.timed ? t.ms : 0, go = Z ? tvGo(A, Z) : null;
   var leave = t.I ? Math.max(same ? cur.ms : 0, Math.max(there, bk > there ? bk : 0) + (same && bk <= there ? 0 : A.w * MIN)) : there + (same ? 0 : A.w * MIN);
   if (go == null) return { at: t.R ? null : there, cur: null };
   var arr = leave + go * MIN; if (t.R) arr = Math.max(arr, 0);
@@ -3943,7 +3961,7 @@ function render() {
   badge("nPlan", planned);
   badge("nDispatch", d.dispatch.filter(function(x) { return x.status === "ASSIGNED" && !(x.plan && !x.plan.shown); }).length);
   B.flN = Number($("nDispatch").textContent) || 0; fleetTabs();
-  if (d.assignTab) { badge("nAssign", asgWaiting()); if (B.tab === "assign") asgDraw(); }
+  if (d.assignTab) { badge("nAssign", asgWaiting()); if (B.tab === "assign") { asgDraw(); flPlacesLoad(); } }
   badge("nShip", (d.ship && d.ship.available) || 0);
   badge("nConfirm", (d.confirm && d.confirm.waiting) || 0);
   if (B.tab === "rider" && RD.data && !RD.busy && !($("modalRoot") && $("modalRoot").firstChild) && !typing("rdFind")) loadRider(true);      // update 99      // finished trips whose EIR dispatch has not confirmed yet
