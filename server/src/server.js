@@ -9,6 +9,7 @@ const { Runtime, webEvent } = require('./runtime');
 const { Scheduler, nextRun } = require('./scheduler');
 const { handleSetup, setupKey } = require('./setup');
 const page = require('./page');
+const { startRadio } = require('./radio');
 
 const pool = new Pool({ connectionString: cfg.databaseUrl, max: 5 }); pool.on('error', e => console.error('database', e.message));
 const rt = new Runtime(pool, cfg), stats = { requests: 0, errors: 0, slow: 0 };
@@ -122,14 +123,16 @@ async function handle(req, res) {
 }
 
 (async () => {
-  const t0 = Date.now(), info = await rt.init();
+  const t0 = Date.now(), info = await rt.init(); let stopping = false;
   console.log(new Date().toISOString(), cfg.live ? 'LIVE' : 'REHEARSAL', JSON.stringify(info), 'ready in', Date.now() - t0, 'ms');
   const server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { if (!res.headersSent) send(res, e.status || 500, JSON.stringify({ ok: false, error: 'Server error' })); } catch (x) { } }); });
   server.keepAliveTimeout = 65000; server.listen(cfg.port, process.env.LISTEN || '127.0.0.1', () => console.log('listening on', cfg.port));
   if (cfg.live) new Scheduler(rt).start();
+  // the live radio of the portal, in a thread of its own; who somebody is, the portal says (a private function: no page can call it)
+  if (rt.apps.has('portal')) startRadio(cfg.radioPort, token => rt.call({ app: 'portal', fn: 'radioLive_', json: JSON.stringify([token]), who: 'web', page: true }), () => !stopping);
   // the sheets that stay in Google and were in use before the stop are read again now, in the background, so that no request waits for them
   rt.remotes.warm(pool, f => rt.inLine(f)).then(i => { if (i.tabs) console.log(new Date().toISOString(), 'sheets in Google ready:', i.tabs, 'tabs of', i.books, 'spreadsheets in', i.ms, 'ms'); }, e => console.error('sheets', e.message));
   let polling = false; setInterval(async () => { if (polling) return; polling = true; try { await rt.remotes.poll(f => rt.inLine(f)); await rt.remotes.remember(pool); } catch (e) { console.error('sheets', e.message); } polling = false; }, cfg.sheetsPollSeconds * 1000).unref();
-  const stop = async () => { console.log('stopping'); server.close(); try { await rt.chainP; await rt.save(); await rt.remotes.remember(pool); } catch (e) { console.error(e); } process.exit(0); };
+  const stop = async () => { stopping = true; console.log('stopping'); server.close(); try { await rt.chainP; await rt.save(); await rt.remotes.remember(pool); } catch (e) { console.error(e); } process.exit(0); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 149;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 151;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,19 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 151, date: "Dec 31, 2026",
+    o: ["The radio is live, like a call: hold the button and talk, and the others hear you while you speak. Let go and you are off. It is not recorded and not kept, so only those who are connected at that moment hear it.",
+        "The radio shows who is connected: a green dot beside the name of a driver, and how many hear you while you talk. Drivers cannot turn their radio off any more.",
+        "In the Android app the radio is heard also while the phone is locked or the app is closed (install the update of the app). On an iPhone and in a browser it is heard only while 2C is open on the screen.",
+        "The radio button is now just above the message button."],
+    d: ["Live na ang radyo, parang tawag: pindutin nang matagal ang button habang nagsasalita, at maririnig ka agad. Bitawan kapag tapos na. Hindi ito nire-record.",
+        "Laging naka-on ang radyo, at nasa taas na ang button nito, katabi ng mensahe. Makikita kung sino ang naka-connect (berdeng bilog) at kung ilan ang nakakarinig sa iyo.",
+        "Sa Android app, maririnig ang radyo kahit naka-lock ang phone. I-install ang update ng app at pindutin ang Allow kapag nagtanong."] },
+  { v: 150, date: "Dec 31, 2026",
+    o: ["Fleet and Assign trips: the time a truck reaches the port is counted from the last GPS of its driver's phone, with the driving time of Google Maps from there. The row says so (from GPS, the place, and how old the GPS is).",
+        "Fleet: a truck on the way to pick up at the port shows its ETA under Pick-up.",
+        "A truck with no GPS, or whose GPS is older than its last status, is counted from the travel times of the Masterlist, as before."],
+    d: [] },
   { v: 149, date: "Dec 31, 2026",
     o: ["Booking: only containers for 2C trucks. When the Trucking of a waiting container is changed in the dispatching sheet to another trucker, it leaves Booking, and it comes back with its booking when the sheet says 2C again. A container that already has a trip stays with its driver. The card Incoming sheet lists them."],
     d: [] },
@@ -1224,7 +1237,11 @@ var FLEET_WORK = true;                     // update 122 (MANU: "remove planner 
 var FLEET_WAITS = true;                    // update 147 (MANU, December 31: "if status is container dropped, it must show that it is waiting for instruction"): until the driver has a next trip. false = not shown
 // update 147 (MANU: "also show location, get from gps, only town/city and province"): on Fleet. The name is asked of the free Maps service of Apps Script,
 // once for each square of about 500 m, and kept in the tab GPS PLACES; at most PLACE_ASKS_DAY questions a day. false = no Location on Fleet
-var FLEET_PLACE = true, PLACE_ASKS_DAY = 400, PLACE_ASKS_ONCE = 6;
+var FLEET_PLACE = true, PLACE_ASKS_DAY = 400, PLACE_ASKS_ONCE = 2;      // two at a time: the server answers one person after the other, and each question takes about a second
+// update 150 (MANU, December 31: "ETA to the port must start from the GPS location"): the driving time of Google Maps from the last GPS to the port × TRAVEL_TRUCK_FACTOR,
+// asked once for each square of about 1 km and kept in the tab GPS TO PORT; at most PORT_ASKS_DAY a day (Google answers 1,000 route questions a day). false = by the Masterlist only
+var ETA_FROM_GPS = true, PORT_ASKS_DAY = 300;
+var GR_SHEET = "GPS TO PORT", GR_HEADERS = ["SQUARE", "MINUTES TO PORT", "ASKED AT"];
 var GP_SHEET = "GPS PLACES", GP_HEADERS = ["SQUARE", "TOWN / CITY", "PROVINCE", "ASKED AT"];
 var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pre-advice, then it automatically should be returned to where it should be returned. If it has no pre-advice, then grounding to TCSI should have an approval. The driver should be informed to go back to TCSI"): false = the planner says it each time
 // update 146 (MANU, December 30, on Assign trips): "if driver has assigned import delivery container, should not be able to assign another";
@@ -1385,11 +1402,8 @@ var HOURS_ON = true;                      // driving hours per day and week: a s
 var HOURS_LEG_MAX = 8;                    // one On The Way status counts at most this many hours (longer = the next status was forgotten)
 var HOURS_WAIT_MAX = 24;                  // and one status at a port, a warehouse or a yard at most this many hours of work
 var HOURS_WEEKS = 12;                     // how many past weeks can be opened
-var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, plays out loud by itself. Nothing is recorded: see radioSend
-var RADIO_MAX_SECS = 15;                  // the longest message
-var RADIO_KEEP_SECONDS = 120;             // a message can be heard for this long, then it is gone
-var RADIO_FAST_SECONDS = 4;               // a phone or board asks this often while the radio is open or somebody spoke in the last minute
-var RADIO_SLOW_SECONDS = 12;              // and this often otherwise, while its radio is on
+var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, live, plays out loud by itself. Nothing is recorded: see radioLive_
+var RADIO_MAX_SECS = 60;                  // the longest talk with the button held (so that a stuck button does not keep a microphone open)
 var UPKEEP_ON = true;                     // the screen Fleet upkeep (papers that run out, PMS) and its daily reminder
 var UPKEEP_WARN_DAYS = 30;                // reminded this many days before a paper runs out,
 var UPKEEP_URGENT_DAYS = 7;               // again this many days before, and once it has run out
@@ -1540,7 +1554,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS], [GR_SHEET, GR_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -9662,11 +9676,9 @@ function getMyReviews(token) {
     list: mine.slice(0, DRIVER_REVIEWS_MAX).map(function(r) { return { d: r.d, text: r.text, at: r.at ? fmt_(r.at, "MMM d, yyyy") : "" }; }) };
 }
 
-/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."). A voice message lives only in the script's cache,
-   for RADIO_KEEP_SECONDS, and is gone: it is never written to Drive or to a sheet, and there is no list of who spoke. A phone or a board with
-   the radio on asks every few seconds (radioPoll) and plays what is new by itself. to: ALL = everyone, OFFICE = dispatch only, D:<id> = one
-   driver. The cache takes 100 KB per entry, so the sound is cut into pieces. ---- */
-var RADIO_IX = "2c_radio_ix", RADIO_PIECE = 90000, RADIO_MAX_CHARS = 720000;
+/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."; December 31: "tap and hold to talk then release. make it
+   realtime like audio call"). Since update 151 the voices are live: they go from one phone to the others through the 2C server (server/src/radio.js),
+   piece by piece while somebody talks, and are kept nowhere. The portal only says who may use the radio and whom they may talk to. ---- */
 // Who is asking: a driver, or an office account that answers Dispatch
 function radioWho_(token) {
   var n = verifyToken_(token);
@@ -9679,66 +9691,20 @@ function radioWho_(token) {
   return { id: "D:" + chatId_(name), name: name, office: false };
 }
 function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
-// app: the page of the app that may use the microphone (Google does not allow it inside an Apps Script page), for who opened the other link
-function radioCfg_(office) { return RADIO_ON ? { on: true, app: /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") + (office ? "board/" : "driver/") : "", max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
-function radioList_(cache) {
-  var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
-  var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
-  return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
+// The address of the live radio: beside the portal on the 2C server. The old Apps Script link has none.
+function radioUrl_() { var m = String(ScriptApp.getService().getUrl() || "").match(/^http(s?:\/\/(?!script\.google\.com)[^?#]*?)\/exec$/); return m ? "ws" + m[1] + "/radio" : ""; }
+function radioCfg_(office) { var u = RADIO_ON ? radioUrl_() : ""; return u ? { on: true, url: u, max: RADIO_MAX_SECS, fast: 30, slow: 60 } : null; }      // fast, slow: only for pages from before update 151
+// The server asks this when a phone connects, and again every 15 minutes. No page can call it (the _ at the end). { no: why } = refused
+function radioLive_(token) {
+  if (!RADIO_ON) return { no: "The radio is switched off." };
+  var me; try { me = radioWho_(token); } catch (e) { return { no: e.message }; }
+  me.drivers = me.office || CHAT_DRIVER_TO_DRIVER; me.max = RADIO_MAX_SECS;
+  me.people = me.drivers ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [];
+  return me;
 }
-// Not to whoever spoke. dev = the page that asks (update 107): another device on the same account does hear it.
-function radioFor_(x, me, dev) { return (x.dev && dev ? x.dev !== dev : x.by !== me.id) && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
-// p = { to, data (base64 or data URL), type, secs, qid, dev } → { ok }
-function radioSend(token, p) {
-  var me = radioWho_(token);
-  if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
-  p = p || {};
-  var say = function(tl, en) { return new Error(me.office ? en : tl); };
-  var to = clean_(p.to) || "ALL", data = String(p.data || "").replace(/^data:[^,]*,/, ""), type = String(p.type || "").split(";")[0].toLowerCase(), qid = clean_(p.qid).slice(0, 60);
-  if (!data) throw say("Walang boses na nakuha.", "No sound was recorded.");
-  if (!/^audio\/[-\w.+]+$/.test(type) || !/^[A-Za-z0-9+\/=\s]+$/.test(data)) throw say("Hindi audio ang file.", "That is not a sound.");
-  if (data.length > RADIO_MAX_CHARS) throw say("Masyadong mahaba ang mensahe.", "The message is too long.");
-  if (to === "OFFICE" ? me.office : to !== "ALL") {
-    if (to.indexOf("D:") !== 0 || to === me.id || (!me.office && !CHAT_DRIVER_TO_DRIVER) || !chatDir_().list.some(function(d) { return "D:" + d.id === to; })) throw say("Pumili kung sino ang kakausapin.", "Choose who to talk to.");
-  }
-  var cache = CacheService.getScriptCache(), id = Utilities.getUuid().replace(/-/g, "").slice(0, 16), n = Math.ceil(data.length / RADIO_PIECE);
-  if (qid && radioList_(cache).some(function(x) { return x.q === qid; })) return { ok: true };
-  for (var i = 0; i < n; i++) cache.put("2c_radio_" + id + "_" + i, data.substr(i * RADIO_PIECE, RADIO_PIECE), RADIO_KEEP_SECONDS);
-  // two people who let go at the same moment: the list is written one after the other. A lock that is busy with a save is not waited for longer than 3 seconds.
-  var lock = LockService.getScriptLock(), got = false;
-  try { got = lock.tryLock(3000); } catch (e) {}
-  try {
-    var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
-    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid, dev: clean_(p.dev).slice(0, 20) });
-    cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
-  } finally { if (got) lock.releaseLock(); }
-  return { ok: true };
-}
-// after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
-// → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
-function radioPoll(token, after, dev) {
-  var me = radioWho_(token);
-  dev = clean_(dev).slice(0, 20);
-  if (!RADIO_ON) return { off: true };
-  after = Number(after) || 0;
-  if (!(after > 0)) {
-    var l0 = radioList_(CacheService.getScriptCache());
-    return { cursor: Math.max(Date.now() - 1, l0.length ? l0[l0.length - 1].at : 0), more: false, list: [],
-      people: me.office || CHAT_DRIVER_TO_DRIVER ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [] };
-  }
-  var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
-  for (var i = 0; i < l.length; i++) {
-    var x = l[i];
-    if (radioFor_(x, me, dev)) {
-      if (list.length >= 2) { more = true; break; }
-      var data = "", ok = true;
-      for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
-      if (ok) list.push({ id: x.id, name: x.name, office: !!x.office, all: x.to === "ALL", secs: x.secs, type: x.type, data: data });
-    }
-    cursor = x.at;
-  }
-  return { cursor: cursor, more: more, list: list };
-}
+// Pages from before update 151 still ask these until they are opened again
+function radioSend(token) { throw new Error(radioWho_(token).office ? "The radio is live now. Close 2C Board and open it again." : "Live na ang radyo. Isara ang app at buksan ulit."); }
+function radioPoll(token, after) { radioWho_(token); return { cursor: Number(after) || Date.now(), more: false, list: [] }; }
 
 /* ---- Fleet upkeep: the papers of the drivers and tractors that run out (the DOCUMENTS tab, and LICENSE EXPIRY in MANPOWER) and the PMS of
    MyMekaniko, on one screen, with a warning UPKEEP_WARN_DAYS before. When a paper stands more than once (it was renewed), the latest
@@ -13338,7 +13304,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, push: pushBoard_(ctx), mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, gpsEta: !!(ETA_FROM_GPS && TRAVEL_ON), assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13905,35 +13871,48 @@ function gpName_(ans) {
   if (/metro(politan)? manila|national capital|kalakhang maynila|^NCR$/i.test(region + "|" + prov)) prov = "Metro Manila";
   return { town: town, prov: prov || region };
 }
-// → { places: { plate: "Town, Province" }, more: true when squares are still to be asked }. The page asks it after Fleet is drawn, so the board never waits for Google
+// Minutes for a truck from a point to the port, by Google Maps; 0 = it is there, -1 = Google knows no road
+function gpPortMin_(lat, lon) {
+  var d = Maps.newDirectionFinder().setOrigin(lat + "," + lon).setDestination(CALC_ORIGIN).setRegion("ph").setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections(), rt = d && d.routes && d.routes[0], leg = rt && rt.legs && rt.legs[0];
+  if (!leg && d && d.status && d.status !== "OK" && d.status !== "ZERO_RESULTS" && d.status !== "NOT_FOUND") throw new Error("Google answered " + d.status);
+  if (!leg || !leg.duration) return -1;
+  var mn = Math.max(5, Math.ceil(leg.duration.value / 60 * TRAVEL_TRUCK_FACTOR / 5) * 5);
+  return mn > TRAVEL_MAX_MIN ? -1 : mn;
+}
+// → { places: { plate: "Town, Province" }, port: { plate: minutes from its last GPS to the port }, more: true when squares are still to be asked }.
+// The page asks it after Fleet is drawn, so the board never waits for Google
 function boardFleetPlaces(token) {
   officeCtx_(token);
-  if (!FLEET_PLACE) return { places: {}, more: false };
-  var ss = db_(), known = {}, out = {}, todo = {}, fresh = [], more = false, until = Date.now() + 8000, cache = CacheService.getScriptCache();
-  tail_(ss, GP_SHEET, GP_HEADERS.length, 20000).forEach(function(v) { known[clean_(v[0])] = [clean_(v[1]), clean_(v[2])].filter(Boolean).join(", "); });
-  var live = tail_(ss, LIVE_SHEET, LIVE_HEADERS.length, 500).filter(function(v) { return clean_(v[0]) && Number(v[6]) && Number(v[7]); }).map(function(v) {
-    var x = { plate: clean_(v[0]), lat: Number(v[6]), lon: Number(v[7]) }; x.sq = gpSquare_(x.lat, x.lon);
-    if (known[x.sq] === undefined && !todo[x.sq]) todo[x.sq] = x;
-    return x;
-  });
-  var dayKey = "2c_gp_" + fmt_(new Date(), "yyyyMMdd"), asked = Number(cache.get(dayKey)) || 0, n = 0;
-  if (typeof Maps !== "undefined" && !cache.get("2c_gp_rest")) Object.keys(todo).some(function(sq) {
-    if (asked + n >= PLACE_ASKS_DAY) return true;
-    if (n >= PLACE_ASKS_ONCE || Date.now() > until) return (more = true);
-    n++;
-    try {
-      var a = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(todo[sq].lat, todo[sq].lon);
-      if (a && a.status && a.status !== "OK" && a.status !== "ZERO_RESULTS") throw new Error("Google answered " + a.status);
-      var g = gpName_(a); known[sq] = [g.town, g.prov].filter(Boolean).join(", "); fresh.push([sq, g.town, g.prov, new Date()]);
-    } catch (e) { more = false; try { cache.put("2c_gp_rest", "1", 1800); } catch (e2) {} jobProblem_("boardFleetPlaces", e); return true; }      // Google refused: asked again in half an hour
-  });
-  if (n) { try { cache.put(dayKey, String(asked + n), 21600); } catch (e3) {} }
-  if (fresh.length) {
-    try { withLock_(function() { var sh = ownSheet_(GP_SHEET, GP_HEADERS); sh.getRange(sh.getLastRow() + 1, 1, fresh.length, GP_HEADERS.length).setValues(fresh); }, true); }
-    catch (e4) { jobProblem_("boardFleetPlaces", e4); }
-  }
-  live.forEach(function(x) { if (known[x.sq]) out[x.plate] = known[x.sq]; });
-  return { places: out, more: more };
+  if (!FLEET_PLACE && !ETA_FROM_GPS) return { places: {}, port: {}, more: false };
+  var ss = db_(), cache = CacheService.getScriptCache(), until = Date.now() + 8000, left = PLACE_ASKS_ONCE, rest = typeof Maps === "undefined" || !!cache.get("2c_gp_rest"), more = false, out = { places: {}, port: {}, more: false };
+  var live = tail_(ss, LIVE_SHEET, LIVE_HEADERS.length, 500).filter(function(v) { return clean_(v[0]) && Number(v[6]) && Number(v[7]); }).map(function(v) { return { plate: clean_(v[0]), lat: Number(v[6]), lon: Number(v[7]) }; });
+  // one kind of question: what is known already, then the squares not asked yet, then the new answers are kept
+  var fill = function(sheet, heads, square, cap, dayName, ask, read) {
+    var known = {}, fresh = [], n = 0, dayKey = dayName + fmt_(new Date(), "yyyyMMdd"), asked = Number(cache.get(dayKey)) || 0;
+    tail_(ss, sheet, heads.length, 20000).forEach(function(v) { known[clean_(v[0])] = v; });
+    live.forEach(function(x) {
+      var sq = square(x); if (known[sq] || rest || asked + n >= cap) return;
+      if (left < 1 || Date.now() > until) { more = true; return; }
+      left--; n++;
+      try { known[sq] = [sq].concat(ask(x), [new Date()]); fresh.push(known[sq]); }
+      catch (e) { rest = true; try { cache.put("2c_gp_rest", "1", 1800); } catch (e2) {} jobProblem_("boardFleetPlaces", e); }      // Google refused: asked again in half an hour
+    });
+    if (n) { try { cache.put(dayKey, String(asked + n), 21600); } catch (e3) {} }
+    if (fresh.length) {
+      try { withLock_(function() { var sh = ownSheet_(sheet, heads); sh.getRange(sh.getLastRow() + 1, 1, fresh.length, heads.length).setValues(fresh); }, true); }
+      catch (e4) { jobProblem_("boardFleetPlaces", e4); }
+    }
+    live.forEach(function(x) { var v = known[square(x)]; if (v) read(x, v); });
+  };
+  if (ETA_FROM_GPS && TRAVEL_ON) fill(GR_SHEET, GR_HEADERS, function(x) { return truckInBox_(x, TRUCK_PORT_BOX) ? "PORT" : Math.floor(x.lat * 100) + "|" + Math.floor(x.lon * 100); }, PORT_ASKS_DAY, "2c_gr_",
+    function(x) { return truckInBox_(x, TRUCK_PORT_BOX) ? 0 : gpPortMin_(x.lat, x.lon); }, function(x, v) { var mn = Number(v[1]); if (clean_(v[1]) !== "" && mn >= 0) out.port[x.plate] = mn; });
+  if (FLEET_PLACE) fill(GP_SHEET, GP_HEADERS, function(x) { return gpSquare_(x.lat, x.lon); }, PLACE_ASKS_DAY, "2c_gp_", function(x) {
+    var a = Maps.newGeocoder().setRegion("ph").setLanguage("en").reverseGeocode(x.lat, x.lon);
+    if (a && a.status && a.status !== "OK" && a.status !== "ZERO_RESULTS") throw new Error("Google answered " + a.status);
+    var g = gpName_(a); return [g.town, g.prov];
+  }, function(x, v) { var t = [clean_(v[1]), clean_(v[2])].filter(Boolean).join(", "); if (t) out.places[x.plate] = t; });
+  out.more = more && !rest;
+  return out;
 }
 function planBook_(q, ships) {
   var x = (ships || [])[0] || null, bk = x ? shipBooking_(x) : "", og = q.containerNo ? outOf_(q.containerNo) : null;

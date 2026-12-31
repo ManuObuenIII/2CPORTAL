@@ -15,6 +15,10 @@ One small Android app (APK) for each 2C web page. The app shows the web page ful
 
 `Push.java` and `PushService.java`: notifications while the phone is locked or the app is closed (Firebase Cloud Messaging). The page asks through `Shell2C` (`k: "push"`), the app asks Android, gets the phone's address from Google and hands it to the page, which keeps it with the portal. The numbers of the Firebase project are read from `https://app.2ctechsystems.com/push/config.json` each time the page asks, so setting Firebase up needs no new APK; an app that is not named there never asks. Firebase stays on 24.x: newer versions retire the address (token) the portal sends to.
 
+## Radio while the phone is locked
+
+`RadioService.java` (with `RadioLine` and `RadioSound`): while the page is on the screen, the page itself has the radio. When the phone is locked, another app is in front, or the app was swiped away, this service keeps a line of its own to `/radio` of the 2C server and plays what comes in. Android shows a quiet line for it in the notifications ("Radyo ng 2C"). It also starts after the phone was switched on and after an update of the app. The page tells it where and as whom (`k: "radio"`: on, mine, off), so it stops at Log out. Once, the app asks Android's own question whether it may stay on in the background. It only listens: to talk, the app must be open. During a phone call it is silent. "Force stop" in the phone's settings ends it until the app is opened again.
+
 ## Publishing
 
 Every change of `android/` on `main` runs the workflow **Android apps**: it signs the apps and publishes them as the newest release, and every installed app then asks its user to update. Do not publish other releases as "latest" in this repository: the apps read the latest one.
@@ -23,4 +27,6 @@ The signing key is in two repository secrets, `KEYSTORE_B64` and `KEYSTORE_PASSW
 
 ## Tests
 
-On a pull request the workflow builds every app and tries them on an Android 14 emulator (`test/emulator.py`): the update from question to installed, saving, printing, location, choosing a photo, a notification on the locked phone and the tap on it, and each app on its real page. The screenshots are in the run's artifacts.
+On a pull request the workflow builds every app and tries them on an Android 14 emulator (`test/emulator.py`): the update from question to installed, saving, printing, location, choosing a photo, a notification on the locked phone and the tap on it, the radio on a locked, sleeping phone, and each app on its real page. The screenshots are in the run's artifacts.
+
+`node test/radio.js <folder with the jars okhttp 4.12.0, okio-jvm 3.6.0, kotlin-stdlib, org.json>` tries the radio's own code against the real relay of `../server`, without a phone.

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Runs the 2C Apps Script systems (portal, yard, MyMekaniko, security, calculator) on one Node server with Postgres",
   "main": "src/server.js",
-  "scripts": { "start": "node src/server.js", "test": "node tests/run.js" },
+  "scripts": { "start": "node src/server.js", "test": "node tests/radio.js && node tests/run.js" },
   "engines": { "node": ">=22" },
-  "dependencies": { "exceljs": "^4.4.0", "pg": "^8.23.1" }
+  "dependencies": { "exceljs": "^4.4.0", "pg": "^8.23.1", "ws": "^8.23.4" }
 }

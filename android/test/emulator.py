@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tries the test builds on a running emulator: emulator.py update|asks|pages[-1..-4] <folder of the APKs> <screenshots>.
-update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. pages: every app on its real page."""
-import base64, functools, hashlib, http.server, json, pathlib, re, subprocess, sys, threading, time, urllib.parse
+"""Tries the test builds on a running emulator: emulator.py update|asks|radio|pages[-1..-4] <folder of the APKs> <screenshots>.
+update: one.apk is offered two.apk and installs it. asks: what a page asks of the app. radio: heard on a locked phone. pages: every app on its real page."""
+import base64, functools, hashlib, http.server, json, pathlib, re, struct, subprocess, sys, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 
 print = functools.partial(print, flush=True)      # the times in the log are then the real ones
@@ -18,9 +18,36 @@ LATEST = {"code": 2, "name": "1.2", "tag": "apk-1.2", "apps": {"driver": {"file"
 PUSH = {"apiKey": "AIza" + "x" * 35, "projectId": "made-up", "senderId": "123456789012", "android": {"driver": "1:123456789012:android:0123456789abcdef"}}
 
 
+class Line:
+    """One phone on a stand-in for the radio of the server (server/src/radio.js; the real one is tried with android/test/radio.js)."""
+    open, token = [], ""
+
+    def __init__(self, h):
+        self.h = h
+        key = base64.b64encode(hashlib.sha1((h.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        h.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % key).encode())
+        try:
+            while True:
+                a, b = h.rfile.read(2)
+                n = b & 127
+                if n == 126: n = struct.unpack(">H", h.rfile.read(2))[0]
+                m = h.rfile.read(4); d = bytes(x ^ m[i % 4] for i, x in enumerate(h.rfile.read(n)))
+                if a & 15 == 8: break
+                if a & 15 == 9: self.send(d, 10)
+                if a & 15 == 1 and json.loads(d).get("k") == "hi":
+                    Line.token = json.loads(d)["token"]; self.say(k="in", id="D:1", people=[]); Line.open.append(self); print("  the app is on the radio")
+        except (OSError, ValueError): pass
+        if self in Line.open: Line.open.remove(self); print("  the app left the radio")
+        h.close_connection = True
+
+    def send(self, d, kind=2): self.h.wfile.write(bytes([128 | kind]) + (bytes([len(d)]) if len(d) < 126 else b"\x7e" + struct.pack(">H", len(d))) + d)
+    def say(self, **m): self.send(json.dumps(m).encode(), 1)
+
+
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
+        if u.path == "/radio": Line(self); return
         q = dict(urllib.parse.parse_qsl(u.query))
         body = {"/page/": (here / "page.html").read_bytes(), "/releases/latest/download/latest.json": json.dumps(LATEST).encode(),
                 "/releases/download/apk-1.2/2C-Driver.apk": two, "/log": b"ok",
@@ -206,6 +233,62 @@ def pushes(D):
     check("a tap opens the closed app on that screen", got in ("?open=chat", "chat"), str(log[at:]))
 
 
+def radio():
+    """The radio (RadioService): the page has it on the screen, the app itself while the phone is locked, asleep, the app swiped away or updated."""
+    D = "ph.twoc.driver"
+    print("== radio")
+    adb("install", "-r", str(up / "one.apk")); adb("shell", "pm grant %s android.permission.POST_NOTIFICATIONS" % D)
+    adb("logcat", "-c"); at = len(log); start(D); heard("open", 60, at); time.sleep(2)
+    lines = lambda n, wait=40: any(len(Line.open) == n or time.sleep(1) for _ in range(wait))
+    front = lambda: "isForeground=true" in adb("shell", "dumpsys", "activity", "services", D + "/ph.twoc.shell.RadioService")
+
+    def played(wait=20):
+        end = time.time() + wait
+        while time.time() < end:
+            got = re.findall(r"radio: played (\d+)", adb("logcat", "-d", "-s", "2C:I"))
+            if got: return int(got[-1])
+            time.sleep(1)
+        return 0
+
+    def talk(name, what, pic=None):
+        """Somebody talks for 5 seconds: does the phone play it?"""
+        if not check(what + ": the app is on the radio", lines(1)): return
+        adb("logcat", "-c"); c = Line.open[0]; c.say(k="talk", n=7, name=name, office=True, all=True)
+        def go():
+            t = time.time()
+            for i in range(125): c.send(struct.pack("<H", 7) + b"\0\0\x30\0" + b"\x77\xff" * 160); time.sleep(max(0, t + i * .04 - time.time()))
+            c.say(k="over", n=7)
+        th = threading.Thread(target=go); th.start(); time.sleep(1.5)
+        a = [l.strip()[:200] for l in adb("shell", "dumpsys", "audio").splitlines() if "state:started" in l and "USAGE_MEDIA" in l]
+        if pic: shot(pic)
+        th.join(); n = played()
+        check(what + ": it is heard", bool(a) and n >= 120, "%d pieces; %s" % (n, a[:1]))
+
+    press("Mamaya", 40)      # the older app offers the update first
+    press("RADIOON")
+    check("Android asks once whether the app may stay on", find("run in background", "battery", wait=15) is not None); shot("11-radio-question"); yes = [n for n in nodes() if (n.get("text") or "").lower() == "allow"]
+    if yes: tap(yes[0])      # the button, not the sentence that starts with the same word
+    press("RADIOMINE"); time.sleep(10)
+    check("on the screen: the page has the radio, the app stands by", len(Line.open) == 0 and front())
+    adb("shell", "locksettings", "set-disabled", "false"); adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
+    talk("ANA", "locked"); check("... with the log-in of the page", Line.token == "made-up")
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); time.sleep(1); talk("ANA", "locked, the screen lit", "12-radio-locked"); adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
+    adb("shell", "dumpsys", "battery", "unplug"); adb("shell", "dumpsys", "deviceidle", "enable"); time.sleep(1); print("  asleep:", adb("shell", "dumpsys", "deviceidle", "force-idle").strip()); time.sleep(45)
+    talk("BEN", "the phone in deep sleep"); print("  still asleep:", adb("shell", "dumpsys", "deviceidle", "get", "deep").strip())
+    adb("shell", "dumpsys", "deviceidle", "unforce"); adb("shell", "dumpsys", "battery", "reset")
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2); press("RADIOMINE")
+    check("unlocked: the page has it again", lines(0, 15))
+    adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(2)
+    t = re.findall(r"#(\d+)[^\n]*" + re.escape(D), adb("shell", "dumpsys", "activity", "activities"))
+    print("  swiped away:", t[:1], adb("shell", "am", "stack", "remove", t[0] if t else "0").strip()); time.sleep(3)
+    check("the app is gone from the recent apps", "ph.twoc.shell.MainActivity" not in adb("shell", "dumpsys", "activity", "recents"))
+    talk("CARLO", "swiped away")
+    adb("install", "-r", str(up / "two.apk")); time.sleep(3)
+    talk("DINA", "after an update, not opened yet")
+    at = len(log); start(D); heard("open", 40, at); time.sleep(2); press("RADIOOFF"); time.sleep(3)
+    check("Log out: the radio is off", len(Line.open) == 0 and not front())
+
+
 def online():
     """The test phone's own internet: now and then its wifi does not come up by itself."""
     for n in range(12):
@@ -237,6 +320,6 @@ def pages():
         adb("uninstall", p)
 
 
-{"update": update, "asks": asks, "pages": pages}[part]()
+{"update": update, "asks": asks, "radio": radio, "pages": pages}[part]()
 print("\n%d failed" % len(bad), bad)
 sys.exit(1 if bad else 0)

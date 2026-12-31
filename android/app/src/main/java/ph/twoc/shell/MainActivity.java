@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Message;
+import android.os.PowerManager;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.Settings;
@@ -165,7 +166,7 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onPageStarted(WebView view, String url, Bitmap icon) { failed = false; page = null; }
+        public void onPageStarted(WebView view, String url, Bitmap icon) { failed = false; page = null; RadioService.page(false); }
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest r, WebResourceError e) {
@@ -182,6 +183,7 @@ public class MainActivity extends Activity {
             if (view != web) { if (view == printing) printing = null; view.destroy(); return true; }
             if (fileCallback != null) fileCallback = null;
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            RadioService.page(false);
             buildWeb();
             if (++renderGone <= 3) web.loadUrl(BuildConfig.APP_URL); else showProblem();
             return true;
@@ -411,9 +413,24 @@ public class MainActivity extends Activity {
                 case "saveFailed": Toast.makeText(this, T.SAVE_FAILED, Toast.LENGTH_LONG).show(); break;
                 case "print": print(m.optString("title"), m.optString("base"), m.optString("html")); break;
                 case "push": if (reply != null) push(m.optString("what"), m.optString("id"), reply); break;
+                case "radio": radio(m.optString("what"), m.optString("url"), m.optString("token")); break;
                 default:
             }
         } catch (Exception ignored) { }
+    }
+
+    // ---- the radio while the phone is locked (RadioService) ----
+
+    private void radio(String what, String url, String token) {
+        if (what.equals("off")) RadioService.off(this);
+        if (what.equals("mine")) RadioService.page(true);
+        if (!what.equals("on")) return;
+        RadioService.on(this, url, token);
+        // once: Android's own question whether 2C may stay on in the background; without the yes some phones stop it after a while
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (!RadioService.wanted(this) || pm.isIgnoringBatteryOptimizations(getPackageName()) || RadioService.kept(this).getBoolean("asked", false)) return;
+        RadioService.kept(this).edit().putBoolean("asked", true).apply();
+        try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
     }
 
     private void save(String name, String type, String data) {
@@ -546,6 +563,12 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().flush();
         super.onPause();
     }
+
+    @Override
+    protected void onStart() { super.onStart(); RadioService.screen(this, true); }
+
+    @Override
+    protected void onStop() { RadioService.screen(this, false); super.onStop(); }
 
     @Override
     protected void onDestroy() {
