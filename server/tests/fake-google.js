@@ -27,6 +27,10 @@ function start(port) {
         if (!/^Bearer (owner|mail)$/.test(req.headers.authorization || '')) return say(401, { error: { message: 'no sign-in' } });
         if (w.refuse > 0) { w.refuse--; return say(429, { error: { message: 'Quota exceeded' } }); }
         const who = req.headers.authorization.slice(7), J = () => JSON.parse(buf.toString() || '{}'); let m;
+        if (P === '/v4/spreadsheets' && req.method === 'POST') {      // a new spreadsheet, as Google makes it: one tab, Sheet1
+          const id = 'MADE' + String(++w.n).padStart(26, '0'), b = w.book(id, (J().properties || {}).title || 'Untitled spreadsheet', [{ title: 'Sheet1', rows: 1000, cols: 26, frozen: 0 }]); b.tabs[0].id = 0;
+          return say(200, { spreadsheetId: id, properties: { title: b.title, timeZone: b.tz, locale: 'en_GB' }, sheets: b.tabs.map(t => ({ properties: { sheetId: t.id, title: t.title, sheetType: 'GRID', gridProperties: { rowCount: t.rows, columnCount: t.cols } } })) });
+        }
         if ((m = /^\/gmail\/v1\/users\/me\/messages\/send$/.exec(P))) { if (who !== 'mail') return say(403, { error: { message: 'wrong mailbox' } }); w.sent.push(Buffer.from(J().raw, 'base64url').toString()); return say(200, { id: 'm' + w.sent.length, threadId: 't' }); }
         if (P.endsWith('/settings/sendAs')) return say(200, { sendAs: [{ sendAsEmail: 'mail@example.com', isPrimary: true }, ...(w.sendAs || []).map(a => ({ sendAsEmail: a, verificationStatus: 'accepted' }))] });
         if (P.endsWith('/threads/t1')) return say(200, { id: 't1', messages: [['pre@example.com', 'line@example.com, pre@example.com', ['SENT']], ['line@example.com', 'pre@example.com', ['INBOX']]].map(([f, t, l], i) => ({ id: 'g' + i, threadId: 't1', labelIds: l, internalDate: '1', payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: f }, { name: 'To', value: t }, { name: 'Subject', value: 'Pre-advice' }, { name: 'Message-ID', value: '<1@x>' }], body: { data: 'SGk' } } })) });
@@ -55,6 +59,7 @@ function start(port) {
             else if (k === 'repeatCell') { const g = x.range, t = tab(g.sheetId); for (let r = g.startRowIndex; r < g.endRowIndex; r++) for (let c = g.startColumnIndex; c < g.endColumnIndex; c++) at(t, r + 1, c + 1).nf = x.cell.userEnteredFormat.numberFormat; }
             else if (k === 'updateSheetProperties') { const t = tab(x.properties.sheetId), g = x.properties.gridProperties || {}; if (g.rowCount) t.rows = g.rowCount; if (g.columnCount) t.cols = g.columnCount; if (x.properties.title) t.title = x.properties.title; }
             else if (k === 'deleteDimension') { const g = x.range, t = tab(g.sheetId), n = g.endIndex - g.startIndex, c2 = {}; for (const k2 in t.cells) { const [r, c] = k2.split(':').map(Number); if (r <= g.startIndex) c2[k2] = t.cells[k2]; else if (r > g.endIndex) c2[(r - n) + ':' + c] = t.cells[k2]; } t.cells = c2; t.rows -= n; }
+            else if (k === 'deleteSheet') { tab(x.sheetId); if (b.tabs.length === 1) return say(400, { error: { message: "You can't remove all the sheets in a document." } }); b.tabs = b.tabs.filter(y => y.id !== x.sheetId); }
             else return say(400, { error: { message: 'unknown request ' + k } });
           }
           return say(200, { replies: [] });

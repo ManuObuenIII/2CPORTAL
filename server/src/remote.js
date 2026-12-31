@@ -61,7 +61,7 @@ class RemoteBook extends Book {
   op(o) { this.log.push(o); this.writes++; this.changed = Date.now(); this.R.dirty.add(this); }
   cell(sh, r, c, v) {
     let last = this.log[this.log.length - 1];
-    if (!last || last.kind !== 'cells' || last.sh !== sh) { last = { kind: 'cells', sh, m: new Map() }; this.log.push(last); }
+    if (!last || last.kind !== 'cells' || last.sh !== sh || last.name !== sh.name) { last = { kind: 'cells', sh, m: new Map(), name: sh.name }; this.log.push(last); }      // name: what the tab is called in Google when these cells are sent
     last.m.set(r + ':' + c, v); this.writes++; this.changed = Date.now(); this.R.dirty.add(this);
   }
   addSheet(name, index) {
@@ -75,7 +75,7 @@ class RemoteBook extends Book {
     this.op({ kind: 'grow', sh: s, rows: s.maxRows, cols: s.maxCols, exact: true });
     for (const f of S.fmt) { s.fmt.push(f.slice()); this.op({ kind: 'format', sh: s, at: f.slice(0, 4), f: f[4] }); }
     s.frozen = Math.min(S.frozen, s.maxRows - 1); if (s.frozen) s.freeze(s.frozen);
-    const m = new Map(); this.op({ kind: 'cells', sh: s, m, raw: true });
+    const m = new Map(); this.op({ kind: 'cells', sh: s, m, raw: true, name: s.name });      // the script may name the copy right after: its cells go to the name it has until then
     S.rows.forEach((row, i) => { if (!row) return; s.rows[i] = row.slice(); row.forEach((v, j) => { if (v !== '' && v !== undefined && v !== null) m.set((i + 1) + ':' + (j + 1), S.remote ? v : S.forms.get((i + 1) + ':' + (j + 1)) || v); }); });
     return s;
   }
@@ -90,7 +90,7 @@ class RemoteBook extends Book {
       const o = this.log[0], id = o.sh && o.sh.id;
       if (o.kind === 'cells') {
         const rows = new Map(); for (const [k, v] of o.m) { const [r, c] = k.split(':').map(Number); if (!rows.has(r)) rows.set(r, []); rows.get(r).push([c, v]); }
-        let data = [], n = 0; const name = grid.q(o.sh.name);
+        let data = [], n = 0; const name = grid.q(o.name || o.sh.name);
         const flush = async () => { if (data.length) await call(base + '/values:batchUpdate', { valueInputOption: 'USER_ENTERED', data }); data = []; n = 0; };
         for (const r of [...rows.keys()].sort((a, b) => a - b)) {
           const list = rows.get(r).sort((a, b) => a[0] - b[0]); let i = 0;
@@ -126,7 +126,7 @@ class RemoteBook extends Book {
 }
 
 class Remotes {
-  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; this.keepMs = (Number(cfg.remoteKeepHours) || 26) * 3600000; const sec = (v, d) => (v === undefined || v === null || isNaN(Number(v)) ? d : Math.max(0, Number(v))) * 1000; this.rereadMs = sec(cfg.sheetsRereadSeconds, 600); this.importMs = sec(cfg.sheetsImportSeconds, 60); this.warmed = false; this.usedSaved = ''; this.lost = {}; }
+  constructor(google, cfg) { this.google = google; this.api = cfg.api; this.live = cfg.live; this.books = new Map(); this.dirty = new Set(); this.onChange = () => { }; this.keepMs = (Number(cfg.remoteKeepHours) || 26) * 3600000; const sec = (v, d) => (v === undefined || v === null || isNaN(Number(v)) ? d : Math.max(0, Number(v))) * 1000; this.rereadMs = sec(cfg.sheetsRereadSeconds, 600); this.importMs = sec(cfg.sheetsImportSeconds, 60); this.warmed = false; this.usedSaved = ''; this.lost = {}; this.lostWrites = []; }
   open(id) {
     let b = this.books.get(id); if (b) { b.usedAt = Date.now(); return b; }
     if (!this.google.connected) throw new Error('The spreadsheet ' + id + ' is not on this server and Google is not connected.');
@@ -186,8 +186,22 @@ class Remotes {
   async flush() {
     for (const b of [...this.dirty]) {
       if (!this.live) { b.log = []; this.dirty.delete(b); continue; }
-      await b.send(); this.dirty.delete(b); b.modified = '';
+      if (b.again > Date.now()) continue;
+      try { await b.send(); this.dirty.delete(b); b.modified = ''; b.again = 0; if (b.unsent) { b.unsent = false; b.error = ''; } }
+      catch (e) { this.unsent(b, e); }
     }
+  }
+  /** Google did not take what the scripts wrote in one spreadsheet. That never fails the request (its own data is saved by then) and never
+   *  holds up the other spreadsheets. A fault of Google or the network is tried again from a minute later. A refusal (a wrong request, a tab
+   *  or a spreadsheet that is gone, no right to edit) would be refused for ever: those changes are given up, and the spreadsheet is read
+   *  from Google again at its next use, so the scripts see what is really there. Both are said in the log, in `2c status` and to the owner. */
+  unsent(b, e) {
+    const code = Number(e && e.code) || 0, final = code >= 400 && code < 500 && ![401, 408, 429].includes(code), why = String((e && e.message) || e).slice(0, 200);
+    if (!final) { b.again = Date.now() + 60000; b.unsent = true; b.error = 'not written yet: ' + why; console.error(new Date().toISOString(), 'sheet', b.name, 'could not be written, tried again in a minute:', why); return; }
+    const n = b.log.reduce((k, o) => k + (o.kind === 'cells' ? o.m.size : 1), 0);
+    console.error(new Date().toISOString(), 'sheet', b.name, 'REFUSED what was written:', why, '-', n, 'changes given up, it is read again at its next use');
+    this.lostWrites.push({ at: Date.now(), name: b.name, id: b.id, changes: n, why }); if (this.lostWrites.length > 20) this.lostWrites.shift();
+    b.log = []; this.dirty.delete(b); this.books.delete(b.id);
   }
   /** After how long the cells of a spreadsheet are asked for again although Google says that nobody changed it; 0 = never. */
   rereadAfter(b) { return b.sheets.some(s => s.loaded && s.imports) && this.importMs ? this.importMs : this.rereadMs; }
@@ -208,7 +222,7 @@ class Remotes {
             const j = await this.google.call('get', grid.valuesUrl(this.api.sheets, b.id, s.name)), h = crypto.createHash('sha1').update(JSON.stringify(j.values || [])).digest('base64');
             seen.set(s, h); if (h !== s.seen) differs = true;
           }
-          if (!differs) { b.readAt = t0; b.error = ''; continue; }
+          if (!differs) { b.readAt = t0; if (!b.unsent) b.error = ''; continue; }
         }
         const first = !b.modified, meta = await this.google.call('get', grid.metaUrl(this.api.sheets, b.id)), got = [];
         for (const x of meta.sheets || []) {
@@ -217,7 +231,7 @@ class Remotes {
           got.push([s, rd.done()]);
         }
         await inLine(() => { if (b.writes !== w || b.log.length) return; b.takeMeta(meta); got.forEach(([s, o]) => { if (o) { b.take(s, o); s.seen = seen.get(s); } else s.loaded = false; }); b.modified = m; b.readAt = t0; if (!first && !same) this.onChange(b.id); });
-        b.error = '';
+        if (!b.unsent) b.error = '';
       } catch (e) { b.error = String(e.message || e); console.error(new Date().toISOString(), 'sheet', b.name, 'could not be read again:', b.error); }
     }
   }
