@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 150;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 151;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 151, date: "Dec 31, 2026",
+    o: ["The radio is live, like a call: hold the button and talk, and the others hear you while you speak. Let go and you are off. It is not recorded and not kept, so only those whose radio is on at that moment hear it.",
+        "The radio shows who has it on: a green dot beside the name of a driver, and how many hear you while you talk."],
+    d: ["Live na ang radyo, parang tawag: pindutin nang matagal ang button habang nagsasalita, at maririnig ka agad. Bitawan kapag tapos na. Hindi ito nire-record.",
+        "Makikita kung sino ang naka-on ang radyo (berdeng bilog) at kung ilan ang nakakarinig sa iyo."] },
   { v: 150, date: "Dec 31, 2026",
     o: ["Fleet and Assign trips: the time a truck reaches the port is counted from the last GPS of its driver's phone, with the driving time of Google Maps from there. The row says so (from GPS, the place, and how old the GPS is).",
         "Fleet: a truck on the way to pick up at the port shows its ETA under Pick-up.",
@@ -1394,11 +1399,8 @@ var HOURS_ON = true;                      // driving hours per day and week: a s
 var HOURS_LEG_MAX = 8;                    // one On The Way status counts at most this many hours (longer = the next status was forgotten)
 var HOURS_WAIT_MAX = 24;                  // and one status at a port, a warehouse or a yard at most this many hours of work
 var HOURS_WEEKS = 12;                     // how many past weeks can be opened
-var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, plays out loud by itself. Nothing is recorded: see radioSend
-var RADIO_MAX_SECS = 15;                  // the longest message
-var RADIO_KEEP_SECONDS = 120;             // a message can be heard for this long, then it is gone
-var RADIO_FAST_SECONDS = 4;               // a phone or board asks this often while the radio is open or somebody spoke in the last minute
-var RADIO_SLOW_SECONDS = 12;              // and this often otherwise, while its radio is on
+var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, live, plays out loud by itself. Nothing is recorded: see radioLive_
+var RADIO_MAX_SECS = 60;                  // the longest talk with the button held (so that a stuck button does not keep a microphone open)
 var UPKEEP_ON = true;                     // the screen Fleet upkeep (papers that run out, PMS) and its daily reminder
 var UPKEEP_WARN_DAYS = 30;                // reminded this many days before a paper runs out,
 var UPKEEP_URGENT_DAYS = 7;               // again this many days before, and once it has run out
@@ -9671,11 +9673,9 @@ function getMyReviews(token) {
     list: mine.slice(0, DRIVER_REVIEWS_MAX).map(function(r) { return { d: r.d, text: r.text, at: r.at ? fmt_(r.at, "MMM d, yyyy") : "" }; }) };
 }
 
-/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."). A voice message lives only in the script's cache,
-   for RADIO_KEEP_SECONDS, and is gone: it is never written to Drive or to a sheet, and there is no list of who spoke. A phone or a board with
-   the radio on asks every few seconds (radioPoll) and plays what is new by itself. to: ALL = everyone, OFFICE = dispatch only, D:<id> = one
-   driver. The cache takes 100 KB per entry, so the sound is cut into pieces. ---- */
-var RADIO_IX = "2c_radio_ix", RADIO_PIECE = 90000, RADIO_MAX_CHARS = 720000;
+/* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."; December 31: "tap and hold to talk then release. make it
+   realtime like audio call"). Since update 151 the voices are live: they go from one phone to the others through the 2C server (server/src/radio.js),
+   piece by piece while somebody talks, and are kept nowhere. The portal only says who may use the radio and whom they may talk to. ---- */
 // Who is asking: a driver, or an office account that answers Dispatch
 function radioWho_(token) {
   var n = verifyToken_(token);
@@ -9688,66 +9688,20 @@ function radioWho_(token) {
   return { id: "D:" + chatId_(name), name: name, office: false };
 }
 function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
-// app: the page of the app that may use the microphone (Google does not allow it inside an Apps Script page), for who opened the other link
-function radioCfg_(office) { return RADIO_ON ? { on: true, app: /^https:\/\//i.test(APP_PAGES_BASE) ? APP_PAGES_BASE.replace(/\/?$/, "/") + (office ? "board/" : "driver/") : "", max: RADIO_MAX_SECS, keep: RADIO_KEEP_SECONDS, fast: RADIO_FAST_SECONDS, slow: RADIO_SLOW_SECONDS } : null; }
-function radioList_(cache) {
-  var l = []; try { l = JSON.parse(cache.get(RADIO_IX) || "[]"); } catch (e) {}
-  var old = Date.now() - RADIO_KEEP_SECONDS * 1000;
-  return Array.isArray(l) ? l.filter(function(x) { return x && x.at > old; }) : [];
+// The address of the live radio: beside the portal on the 2C server. The old Apps Script link has none.
+function radioUrl_() { var m = String(ScriptApp.getService().getUrl() || "").match(/^http(s?:\/\/(?!script\.google\.com)[^?#]*?)\/exec$/); return m ? "ws" + m[1] + "/radio" : ""; }
+function radioCfg_(office) { var u = RADIO_ON ? radioUrl_() : ""; return u ? { on: true, url: u, max: RADIO_MAX_SECS, fast: 30, slow: 60 } : null; }      // fast, slow: only for pages from before update 151
+// The server asks this when a phone connects, and again every 15 minutes. No page can call it (the _ at the end). { no: why } = refused
+function radioLive_(token) {
+  if (!RADIO_ON) return { no: "The radio is switched off." };
+  var me; try { me = radioWho_(token); } catch (e) { return { no: e.message }; }
+  me.drivers = me.office || CHAT_DRIVER_TO_DRIVER; me.max = RADIO_MAX_SECS;
+  me.people = me.drivers ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [];
+  return me;
 }
-// Not to whoever spoke. dev = the page that asks (update 107): another device on the same account does hear it.
-function radioFor_(x, me, dev) { return (x.dev && dev ? x.dev !== dev : x.by !== me.id) && (x.to === "ALL" || (x.to === "OFFICE" ? me.office : x.to === me.id)); }
-// p = { to, data (base64 or data URL), type, secs, qid, dev } → { ok }
-function radioSend(token, p) {
-  var me = radioWho_(token);
-  if (!RADIO_ON) throw new Error(me.office ? "The radio is switched off." : "Naka-off ang radyo.");
-  p = p || {};
-  var say = function(tl, en) { return new Error(me.office ? en : tl); };
-  var to = clean_(p.to) || "ALL", data = String(p.data || "").replace(/^data:[^,]*,/, ""), type = String(p.type || "").split(";")[0].toLowerCase(), qid = clean_(p.qid).slice(0, 60);
-  if (!data) throw say("Walang boses na nakuha.", "No sound was recorded.");
-  if (!/^audio\/[-\w.+]+$/.test(type) || !/^[A-Za-z0-9+\/=\s]+$/.test(data)) throw say("Hindi audio ang file.", "That is not a sound.");
-  if (data.length > RADIO_MAX_CHARS) throw say("Masyadong mahaba ang mensahe.", "The message is too long.");
-  if (to === "OFFICE" ? me.office : to !== "ALL") {
-    if (to.indexOf("D:") !== 0 || to === me.id || (!me.office && !CHAT_DRIVER_TO_DRIVER) || !chatDir_().list.some(function(d) { return "D:" + d.id === to; })) throw say("Pumili kung sino ang kakausapin.", "Choose who to talk to.");
-  }
-  var cache = CacheService.getScriptCache(), id = Utilities.getUuid().replace(/-/g, "").slice(0, 16), n = Math.ceil(data.length / RADIO_PIECE);
-  if (qid && radioList_(cache).some(function(x) { return x.q === qid; })) return { ok: true };
-  for (var i = 0; i < n; i++) cache.put("2c_radio_" + id + "_" + i, data.substr(i * RADIO_PIECE, RADIO_PIECE), RADIO_KEEP_SECONDS);
-  // two people who let go at the same moment: the list is written one after the other. A lock that is busy with a save is not waited for longer than 3 seconds.
-  var lock = LockService.getScriptLock(), got = false;
-  try { got = lock.tryLock(3000); } catch (e) {}
-  try {
-    var l = radioList_(cache), last = l.length ? l[l.length - 1].at : 0;
-    l.push({ id: id, at: Math.max(Date.now(), last + 1), by: me.id, name: me.name, office: me.office, to: to, secs: Math.min(RADIO_MAX_SECS, Math.max(1, Math.round(Number(p.secs) || 1))), type: type, n: n, q: qid, dev: clean_(p.dev).slice(0, 20) });
-    cache.put(RADIO_IX, JSON.stringify(l.slice(-60)), RADIO_KEEP_SECONDS);
-  } finally { if (got) lock.releaseLock(); }
-  return { ok: true };
-}
-// after: the cursor of the last answer; 0 = the radio was just turned on (nothing old is played; the drivers to choose from come along)
-// → { cursor, more, list: [{ id, name, office, all, secs, type, data }], people? }
-function radioPoll(token, after, dev) {
-  var me = radioWho_(token);
-  dev = clean_(dev).slice(0, 20);
-  if (!RADIO_ON) return { off: true };
-  after = Number(after) || 0;
-  if (!(after > 0)) {
-    var l0 = radioList_(CacheService.getScriptCache());
-    return { cursor: Math.max(Date.now() - 1, l0.length ? l0[l0.length - 1].at : 0), more: false, list: [],
-      people: me.office || CHAT_DRIVER_TO_DRIVER ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [] };
-  }
-  var cache = CacheService.getScriptCache(), l = radioList_(cache).filter(function(x) { return x.at > after; }), cursor = after, list = [], more = false;
-  for (var i = 0; i < l.length; i++) {
-    var x = l[i];
-    if (radioFor_(x, me, dev)) {
-      if (list.length >= 2) { more = true; break; }
-      var data = "", ok = true;
-      for (var j = 0; j < x.n && ok; j++) { var part = cache.get("2c_radio_" + x.id + "_" + j); if (part) data += part; else ok = false; }
-      if (ok) list.push({ id: x.id, name: x.name, office: !!x.office, all: x.to === "ALL", secs: x.secs, type: x.type, data: data });
-    }
-    cursor = x.at;
-  }
-  return { cursor: cursor, more: more, list: list };
-}
+// Pages from before update 151 still ask these until they are opened again
+function radioSend(token) { throw new Error(radioWho_(token).office ? "The radio is live now. Close 2C Board and open it again." : "Live na ang radyo. Isara ang app at buksan ulit."); }
+function radioPoll(token, after) { radioWho_(token); return { cursor: Number(after) || Date.now(), more: false, list: [] }; }
 
 /* ---- Fleet upkeep: the papers of the drivers and tractors that run out (the DOCUMENTS tab, and LICENSE EXPIRY in MANPOWER) and the PMS of
    MyMekaniko, on one screen, with a warning UPKEEP_WARN_DAYS before. When a paper stands more than once (it was renewed), the latest

@@ -60,6 +60,7 @@ cat > /etc/caddy/Caddyfile <<X
 $(cat /tmp/2c-hosts) {
 	@admin path /admin/*
 	respond @admin 404
+	reverse_proxy /radio 127.0.0.1:${RADIO_PORT:-$((${PORT:-8080}+1))}
 	reverse_proxy 127.0.0.1:${PORT:-8080}
 	request_body {
 		max_size 60MB

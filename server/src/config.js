@@ -24,6 +24,7 @@ module.exports = {
   databaseUrl: process.env.DATABASE_URL || 'postgres://c2:c2@localhost/c2',
   dataDir, appsDir, apps, domain,
   port: Number(process.env.PORT || 8080),
+  radioPort: Number(process.env.RADIO_PORT || Number(process.env.PORT || 8080) + 1),      // the live radio (src/radio.js); Caddy sends /radio there
   adminHost: String(process.env.ADMIN_HOST || (domain ? 'server.' + domain : '')).toLowerCase(),
   adminAlso: also ? 'server.' + also : '',
   // Until `2c go-live` the server is a rehearsal: it reads Google but never changes a Sheet or a Drive file there, sends no email,

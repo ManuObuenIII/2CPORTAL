@@ -10420,7 +10420,7 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
 { const o=officeLogin('dispatch','test-pass-1'), hr=officeLogin('hr1','test-pass-3'), H=3600000, d1={ token:makeToken_(mp.rows[1][mp.rows[0].indexOf('NAME')]) };
   const d2=makeToken_(mp.rows[2][mp.rows[0].indexOf('NAME')]||'PEDRO SANTOS');
   const n1=needUser_(d1.token), n2=needUser_(d2);
-  ok(MUSIC_ON===true && DRIVER_REVIEWS===true && HOURS_ON===true && HOURS_LEG_MAX===8 && RADIO_ON===true && RADIO_MAX_SECS===15 && RADIO_KEEP_SECONDS===120 && UPKEEP_ON===true && UPKEEP_WARN_DAYS===30 && UPKEEP_URGENT_DAYS===7 && LCT_WARN_ON===true,
+  ok(MUSIC_ON===true && DRIVER_REVIEWS===true && HOURS_ON===true && HOURS_LEG_MAX===8 && RADIO_ON===true && RADIO_MAX_SECS===60 && UPKEEP_ON===true && UPKEEP_WARN_DAYS===30 && UPKEEP_URGENT_DAYS===7 && LCT_WARN_ON===true,
      'as delivered (December 22, step 102)');
   // ---- hours
   const e0=dayStart_('2026-11-02').getTime(), e1=dayStart_('2026-11-03').getTime(), e2=dayStart_('2026-11-04').getTime();
@@ -10444,38 +10444,15 @@ console.log('— December 22 (step 102): driving hours, the driver\'s reviews, t
   const mr=getMyReviews(d1.token);
   ok(mr.n===rb+2 && mr.list[0].d===5 && mr.list[0].text==='Mabait at mabilis' && mr.avg>0 && mr.per[5]>=1 && !/SECRET|MSKU|para sa iba/.test(JSON.stringify(mr)), 'a driver sees the own stars and comments, without the client, the container and the reviews of others');
   DRIVER_REVIEWS=false; ok(getMyReviews(d1.token).on===false,'DRIVER_REVIEWS = false: off'); DRIVER_REVIEWS=true; RV.rows=rk;
-  // ---- the radio
-  const wave='data:audio/webm;codecs=opus;base64,'+Buffer.alloc(150000,7).toString('base64'), raw=wave.split(',')[1], clean=()=>Object.keys(__cache).filter(k=>/^2c_radio/.test(k)).forEach(k=>delete __cache[k]);
-  clean();
-  const db=()=>JSON.stringify(__DB.tabs.map(t=>[t.name,t.rows])), files=()=>JSON.stringify(Object.keys(global.__files||{})), snap0=db(), f0=files();
-  const st=radioPoll(d2,0), so=radioPoll(o.token,0);
-  ok(st.cursor>0 && st.list.length===0 && st.people.length>=1 && !st.people.some(p=>normKey_(p.name)===normKey_(n2)) && so.people.length===st.people.length+1, 'turned on: a start mark, and the drivers to choose from (not oneself)');
-  ok(radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm;codecs=opus',secs:4,qid:'r1'}).ok && radioSend(d1.token,{to:'ALL',data:wave,type:'audio/webm',secs:4,qid:'r1'}).ok, 'a driver talks to everyone (sent twice by a bad line)');
-  let p2=radioPoll(d2,st.cursor), po=radioPoll(o.token,so.cursor), p1=radioPoll(d1.token,st.cursor);
-  ok(p2.list.length===1 && p2.list[0].data===raw && p2.list[0].type==='audio/webm' && p2.list[0].secs===4 && normKey_(p2.list[0].name)===normKey_(n1) && p2.list[0].all && po.list.length===1 && p1.list.length===0, 'the other driver and dispatch hear it once, whole ('+raw.length+' letters in pieces); the one who spoke does not');
-  ok(radioPoll(d2,p2.cursor).list.length===0, 'and not again');
-  radioSend(d1.token,{to:'OFFICE',data:wave,type:'audio/mp4',secs:99,qid:'r2'});
-  p2=radioPoll(d2,p2.cursor); po=radioPoll(o.token,po.cursor);
-  ok(p2.list.length===0 && po.list.length===1 && po.list[0].secs===RADIO_MAX_SECS && !po.list[0].all, 'to dispatch: only the office hears it');
-  const id2=so.people.filter(p=>normKey_(p.name)===normKey_(n2))[0].id;
-  radioSend(o.token,{to:id2,data:wave,type:'audio/webm',secs:2,qid:'r3'});
-  p2=radioPoll(d2,p2.cursor); p1=radioPoll(d1.token,p1.cursor);
-  ok(p2.list.length===1 && p2.list[0].office && p1.list.length===0, 'dispatch to one driver: only that driver hears it');
-  for(let i=0;i<5;i++) radioSend(o.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'m'+i});
-  let cur=p2.cursor, n=0, rounds=0, a; do { a=radioPoll(d2,cur); n+=a.list.length; cur=a.cursor; rounds++; } while(a.more&&rounds<9);
-  ok(n===5 && rounds===3, 'five in a row come two at a time, none lost ('+rounds+' rounds)');
-  ok(db()===snap0 && files()===f0, 'nothing of it is written to a sheet or to Drive');
-  const kIx=JSON.parse(__cache['2c_radio_ix']); kIx.forEach(x=>x.at-=RADIO_KEEP_SECONDS*1000+1000); __cache['2c_radio_ix']=JSON.stringify(kIx);
-  ok(radioPoll(d2,1).list.length===0, 'a message older than '+RADIO_KEEP_SECONDS+' seconds is not played');
-  throws(()=>radioPoll(hr.token,0),/does not use the radio/,'an account that does not answer Dispatch has no radio');
-  ok(boardData(o.token).radio.on===true && boardData(hr.token).radio===null, 'and its board shows none');
-  throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'text/html'}),/Hindi audio/,'only sound'); throws(()=>radioSend(d1.token,{to:'D:nobody',data:'QUJD',type:'audio/webm'}),/Pumili/,'only to a real driver');
-  throws(()=>radioSend(d1.token,{to:'ALL',data:'A'.repeat(720004),type:'audio/webm'}),/Masyadong mahaba/,'not longer than the limit'); throws(()=>radioSend(d1.token,{to:'ALL',data:'',type:'audio/webm'}),/Walang boses/,'not empty');
-  // update 107: the same account on two devices
-  { const c1=radioPoll(d1.token,0,'devA').cursor, c2=radioPoll(d1.token,0,'devB').cursor; radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm',secs:1,qid:'dv1',dev:'devA'});
-    ok(radioPoll(d1.token,c1,'devA').list.length===0 && radioPoll(d1.token,c2,'devB').list.length===1 && radioPoll(d1.token,c2).list.length===0, 'update 107: another device on the same account hears it, the one that spoke does not');
-    ok(initData_().radio.app===APP_PAGES_BASE+'driver/' && boardData(o.token).radio.app===APP_PAGES_BASE+'board/', 'and the radio knows the page that may use the microphone'); }
-  RADIO_ON=false; ok(radioPoll(d1.token,0).off===true && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); throws(()=>radioSend(d1.token,{to:'ALL',data:'QUJD',type:'audio/webm'}),/Naka-off/,'and nothing is sent'); RADIO_ON=true; clean();
+  // ---- the radio (update 151: live, through the 2C server; the portal says who may use it)
+  { const url0=__appUrl, r1=radioLive_(d1.token), r2=radioLive_(d2), ro=radioLive_(o.token);
+    ok(/^D:/.test(r1.id) && normKey_(r1.name)===normKey_(n1) && r1.office===false && r1.drivers===true && r1.max===60 && r2.people.length>=1 && !r2.people.some(p=>p.id===r2.id) && ro.office===true && /^O:/.test(ro.id) && ro.people.length===r2.people.length+1, 'who a driver and dispatch are on the radio, and the drivers to choose from (not oneself)');
+    ok(/does not use the radio/.test(radioLive_(hr.token).no) && /Nag-expire/.test(radioLive_('x').no) && /Nag-expire/.test(radioLive_('').no), 'refused: an account that does not answer Dispatch, and nobody');
+    ok(initData_().radio===null && boardData(o.token).radio===null, 'on the old Apps Script link there is no radio');
+    __appUrl='https://portal.srv.example.com/exec';
+    ok(initData_().radio.url==='wss://portal.srv.example.com/radio' && boardData(o.token).radio.url==='wss://portal.srv.example.com/radio' && boardData(hr.token).radio===null, 'on the 2C server: its address, and none for an account without the radio');
+    throws(()=>radioSend(d1.token,{to:'ALL'}),/buksan ulit/,'a page from before update 151 is told to open the app again'); ok(radioPoll(d1.token,5).list.length===0 && initData_().radio.slow>=30, 'and its questions are answered, slowly');
+    RADIO_ON=false; ok(/switched off/.test(radioLive_(d1.token).no) && initData_().radio===null && boardData(o.token).radio===null, 'RADIO_ON = false: no radio'); RADIO_ON=true; __appUrl=url0; }
   // ---- the music link
   ok(initData_().musicUrl==='https://open.spotify.com/', 'Musika opens Spotify');
   __props.MUSIC_URL='https://open.spotify.com/playlist/abc'; propsStale_(); ok(initData_().musicUrl==='https://open.spotify.com/playlist/abc','or the playlist in the Script Property MUSIC_URL');

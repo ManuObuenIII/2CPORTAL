@@ -64,7 +64,6 @@
       if (to.indexOf(base) === 0 && /^[a-z]+\/\?go=[A-Za-z0-9]{24,64}$/.test(to.slice(base.length))) location.href = to + (pick ? "&server=" + pick : "");
       return;
     }
-    if (d.type === "2c-mic") { if (window.__mic) window.__mic(e, d); return; }      // update 107: the radio
     if (d.type === "2c-push") { if (window.__push) window.__push(e, d); return; }      // update 144: notifications
     if (d.type !== "2c-reload") return;
     if (window.__offApp && window.__offApp.reload()) return;      // update 84: the newest copy of the app kept on the device
