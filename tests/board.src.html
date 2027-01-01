@@ -2812,7 +2812,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 154;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 155;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -10720,18 +10720,40 @@ function pvAskForm(x) {
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "request", no: x.containerNo, ref: el.querySelector("#pvRef").value, note: el.querySelector("#pvNote").value }, this, el.querySelector("#pvMsg")); };
   el.querySelector("#pvRef").focus();
 }
+// Update 155 (MANU, Jan 1: "Return place ay drop down"): the ports and the container yards; one that is not on the list can still be typed
+function pvPlaceOptions(x) {
+  var r = PV.data.returns || { ports: [], cys: [] }, now = x.returnPick || "", hit = false, op = function(n) {
+    var on = !!now && n.toUpperCase() === now.toUpperCase(); if (on) hit = true;
+    return '<option value="' + esc(n) + '"' + (on ? ' selected' : '') + '>' + esc(n) + '</option>'; };
+  var list = [["Ports", r.ports], ["Container yards", r.cys]].map(function(g) { return g[1].length ? '<optgroup label="' + g[0] + '">' + g[1].map(op).join("") + '</optgroup>' : ''; }).join("");
+  return '<option value="">Choose the return place</option>' + (now && !hit ? op(now) : '') + list + '<option value="+">Other place (type it)</option>';
+}
+// The hours of a return date, a booking and a delivery (MANU, Jan 1: "hour lang walang minutes", "including booking time and delivery time"). A time that has minutes
+// already (the yard report, an email, a TABS screenshot, one saved before) stays as it is until another is chosen
+function pvHours(now) {
+  var w = function(h, m) { return (h % 12 || 12) + (m ? ":" + m : "") + (h < 12 ? " AM" : " PM"); }, out = '<option value="">Choose the hour</option>', t = /^(\d{1,2}):(\d{2})$/.exec(now || ""), i, v;
+  for (i = 0; i < 24; i++) {
+    v = (i < 10 ? "0" : "") + i + ":00"; out += '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + w(i, "") + '</option>';
+    if (t && +t[1] === i && t[2] !== "00") out += '<option value="' + esc(now) + '" selected>' + w(i, t[2]) + '</option>';
+  }
+  return out;
+}
 function pvLctForm(x) {
   var r = pvRule(x), cro = !!r && r.how === "CRO", keep = x.state !== "EXPIRED";
-  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><input type="time" id="pvTime" value="' + esc(keep ? x.lctTime : "") + '"></div></div>' +
-    '<label for="pvTo">Return place</label><input id="pvTo" maxlength="80" autocomplete="off" autocapitalize="characters" value="' + esc(x.returnTo) + '"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
+  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><select id="pvTime">' + pvHours(keep ? x.lctTime : "") + '</select></div></div>' +
+    '<label for="pvTo">Return place</label><select id="pvTo">' + pvPlaceOptions(x) + '</select><input id="pvToNew" maxlength="80" autocomplete="off" autocapitalize="characters" placeholder="Name of the return place" aria-label="Name of the return place" hidden style="margin-top:8px"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
     '<label class="pv-chk"><input type="checkbox" id="pvNoBook"' + (x.noBook ? ' checked' : '') + '> This return place needs no booking</label>', "Save");
+  var sel = el.querySelector("#pvTo"), own = el.querySelector("#pvToNew");
+  sel.onchange = function() { el.querySelector("#pvMsg").textContent = ""; own.hidden = sel.value !== "+"; if (!own.hidden) own.focus(); };
   el.querySelector("#pvSave").onclick = function() {
     var v = function(id) { return el.querySelector(id).value; };
-    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: v("#pvTo"), ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
+    var to = sel.value === "+" ? own.value : sel.value;
+    if (!to.trim() && (cro || (v("#pvDay") && v("#pvTime")))) { el.querySelector("#pvMsg").textContent = "Choose the return place."; (sel.value === "+" ? own : sel).focus(); return; }
+    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: to, ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
   };
 }
 function pvBookForm(x) {
-  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><input type="time" id="pvTime" value="' + esc(x.bookTime) + '"></div></div>', "Save booking");
+  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><select id="pvTime">' + pvHours(x.bookTime) + '</select></div></div>', "Save booking");
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvBook", { no: x.containerNo, day: el.querySelector("#pvDay").value, time: el.querySelector("#pvTime").value }, this, el.querySelector("#pvMsg")); };
 }
 function pvPickLine(x) {
@@ -10872,7 +10894,7 @@ function bookLockPaint(lk) {
           : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
         (x.portFee ? feeCell(x.portFee, true) : '') +
         '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
-        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
+        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label>' + '<select class="bl-time" id="blT_' + esc(x.id) + '">' + pvHours(k.t) + '</select>' + '</div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
     }).join("") +
     '<div class="bl-foot"><span class="grow">Signed in as ' + esc((B.data && B.data.me) || "") + '</span><button class="btn sm plain" id="blRefresh">Refresh</button><button class="btn sm ghost" id="blOut">Log out</button></div></div>';
@@ -10881,7 +10903,7 @@ function bookLockPaint(lk) {
     var go = async function() {
       var day = it.querySelector(".bl-day").value, time = it.querySelector(".bl-time").value;
       if (!day) { msg.textContent = "Choose the booking date."; it.querySelector(".bl-day").focus(); return; }
-      if (!time) { msg.textContent = "Type the booking time."; it.querySelector(".bl-time").focus(); return; }
+      if (!time) { msg.textContent = "Choose the booking time."; it.querySelector(".bl-time").focus(); return; }
       b.disabled = true; msg.textContent = "Saving…";
       try {
         var r = id.indexOf("PA-") === 0 ? await call("boardPreadvBook", B.token, { no: id.slice(3), day: day, time: time })      // update 101: an empty with an LCT
@@ -10974,7 +10996,7 @@ function shipWantForm(x, plan) {
   var w = x.want, need = !!plan && !!B.data.assignDlv && B.data.assignDlvTime !== false;
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🚚 Preferred delivery</b><div class="muted">' + esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + (x.clientName || x.clientCode ? " · " + esc(x.clientName || x.clientCode) : "") + '</div></div><button class="btn sm plain" id="wnClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="wnDay">Delivery date</label><input type="date" id="wnDay" value="' + esc(w ? w.day : "") + '"></div>' +
-    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
+    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><select id="wnTime">' + pvHours(w ? w.time : "") + '</select></div></div>' +
     '<p class="muted" style="margin-top:10px">' + (w && !w.by ? 'The client chose <b>' + esc(w.on) + '</b> on 2C Shipper. A date typed here replaces it.' : 'The client can also choose it on 2C Shipper.') + ' The newest one counts, and the client sees it on its page.</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="wnMsg" role="status"></span>' + (w ? '<button class="btn sm plain" id="wnOff">Take the date off</button>' : '') + '<button class="btn" id="wnSave">Save</button></div>');
   var q = function(s) { return el.querySelector(s); };
@@ -11004,7 +11026,7 @@ function shipBookForm(x) {
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>📅 Booking date &amp; time</b><div class="muted" id="bkWho">' +
       esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + " · " + (x.kind === "EMPTY" ? "Outgoing" : "Incoming") + (x.line ? " · " + esc(x.line) : "") + '</div></div><button class="btn sm plain" id="bkClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
-    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
+    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><select id="bkTime">' + pvHours(typed ? x.bookingTime || "" : "") + '</select></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
       : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + (tabs ? ' With TABS: upload a screenshot or a PDF of the email, or copy it and paste it here (Ctrl+V).' : '') + (x.bookingFile ? ' <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">Open the TABS file</a>' : '') + '</p>' +
     '<div class="bk-tabs" id="bkTabsMsg" role="status" hidden></div>' +
@@ -11023,7 +11045,7 @@ function shipBookForm(x) {
       if (n !== reading || !el.isConnected) return;
       if (r.other) { say(esc(r.check), true); save.disabled = false; return; }
       tf = f;
-      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").value = r.time; }
+      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").innerHTML = pvHours(r.time); }
       say((r.found ? "<b>Read from TABS: " + esc(tabsWhen(r)) + ".</b> Check it, then press Save. " : "") + esc(r.check) + ' <button type="button" class="btn sm plain" id="bkTabsX">Remove the file</button>', !r.found || !!r.check);
       el.querySelector("#bkTabsX").onclick = function() { tf = null; box.hidden = true; };
     } catch (e) { if (n !== reading || !el.isConnected) return; say(esc((e && e.message) || "It could not be read."), true); }
