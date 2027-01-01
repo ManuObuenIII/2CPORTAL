@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 155;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 157;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 157, date: "Jan 1, 2027",
+    o: ["Notifications are on by default: on a phone or a tablet, 2C Board asks for them by itself after the log-in. Tap Continue, then Allow. They can still be turned off under the bell."],
+    d: ["Naka-on na ang abiso mula sa simula: pagka-log in, kusang magtatanong ang app. Pindutin ang Ituloy, tapos Allow. Puwede pa ring i-off sa 🔔."] },
   { v: 155, date: "Jan 1, 2027",
     o: ["Pre-adviser: the return place is chosen from a list of the ports and the container yards, and an LCT cannot be saved without it. A place that is not on the list can still be typed under Other place.",
         "The time of an LCT, a return booking, a booking and a preferred delivery is chosen by the hour, without minutes. Times already saved with minutes stay as they are."],
