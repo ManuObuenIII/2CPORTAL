@@ -85,7 +85,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
   };
   const partIphone = async () => {      // 2C on the home screen of an iPhone: the question of the phone follows a tap on the page itself
     const c = await device({ ctx: { userAgent: IPHONE }, init: () => { if (window.top === window) { Object.defineProperty(navigator, 'standalone', { value: true }); let perm = 'default'; const N = window.Notification; Object.defineProperty(N, 'permission', { get: () => perm }); N.requestPermission = () => { window.__asked = navigator.userActivation.isActive; perm = 'granted'; return Promise.resolve(perm); }; } } });
-    const [p, f] = await open(c, '/driver/'); await DRV(f); await f.waitForSelector('#pushYesBtn'); await f.click('#pushYesBtn'); await p.waitForSelector('#pushAsk'); await p.screenshot({ path: 'shots/b482-push-iphone.png' });
+    const [p, f] = await open(c, '/driver/'); await DRV(f); await p.waitForSelector('#pushAsk'); ok(true, 'update 157: the question comes by itself after the log-in'); await p.screenshot({ path: 'shots/b482-push-iphone.png' });
     ok(await p.evaluate(() => window.__asked === undefined), 'iPhone: the page asks first'); await p.click('#pushYes'); await f.waitForFunction(() => PN.st && PN.st.on);
     ok(await p.evaluate(() => window.__asked === true) && (await devs(f)).join() === 'JUAN DELA CRUZ|driver|iPhone|ALL', 'iPhone: the phone asks on that tap, and the portal has it: ' + (await devs(f)).join()); await c.close();
   };
@@ -93,11 +93,35 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
     const init = () => { if (window.top !== window) return; const st = { can: true, on: false, kind: 'Android app' }; window.__shell = [];
       window.Shell2C = { onmessage: null, postMessage(t) { const d = JSON.parse(t); window.__shell.push(d.what || d.k); if (d.k !== 'push' || window.__old) return; if (d.what === 'on') { st.on = true; st.token = 'android-' + 'y'.repeat(80); } if (d.what === 'off') { st.on = false; delete st.token; } setTimeout(() => this.onmessage({ data: JSON.stringify({ k: 'push', id: d.id, st }) }), 30); } }; };
     const c = await device({ ctx: { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A156) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 2CApp/1.20 (driver)' }, init });
-    const [p, f] = await open(c, '/driver/'); await DRV(f); await f.waitForSelector('#pushYesBtn'); await f.click('#pushYesBtn'); await f.waitForFunction(() => PN.st && PN.st.on);
+    const [p, f] = await open(c, '/driver/'); await DRV(f); await f.waitForFunction(() => PN.st && PN.st.on);      // update 157: without a tap
     ok((await devs(f)).join() === 'JUAN DELA CRUZ|driver|Android app|ALL' && !(await p.$('#pushAsk')) && !(await p.evaluate(() => window.__fb)), 'Android app: the app asks and answers by itself: ' + (await devs(f)).join());
     await f.evaluate(() => { document.querySelector('.tabs button[data-go="map"]').click(); }); await p.evaluate(() => Shell2C.onmessage({ data: JSON.stringify({ k: 'push', open: 'status' }) })); await f.waitForFunction(() => !document.querySelector('[data-tab="status"]').hidden); ok(true, 'a tapped notification of the Android app opens its screen');
     await p.evaluate(() => Shell2C.onmessage({ data: JSON.stringify({ k: 'push', open: 'x"><img src=x>' }) })); ok(true, 'anything else is not passed on');
     ok(await f.evaluate(() => { window.__bad = 0; return true; }), 'the app is still there'); await c.close();
+  };
+  // update 157: on by default on phones
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A156) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const ASKED = () => { if (window.top !== window) return; Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } });      // the test's own calls count as taps
+    let perm = localStorage.getItem('__perm') || 'default'; const N = window.Notification; Object.defineProperty(N, 'permission', { get: () => perm }); N.requestPermission = () => { window.__asks = (window.__asks || 0) + 1; perm = window.__answer || 'granted'; localStorage.setItem('__perm', perm); return Promise.resolve(perm); }; };
+  const partAuto = async () => {
+    const c = await device({ ctx: { userAgent: ANDROID }, init: ASKED }); let [p, f] = await open(c, '/driver/');
+    await DRV(f); await f.evaluate(() => openSheet('<p>open</p>')); await p.waitForTimeout(4000); ok(!(await p.$('#pushAsk')) && await p.evaluate(() => !window.__asks), 'not over a window that is open');
+    await f.evaluate(() => { closeSheet(); }); await p.waitForSelector('#pushAsk');
+    ok(!(await p.evaluate(() => window.__asks)), 'nothing is asked of the phone before Ituloy'); await p.screenshot({ path: 'shots/b485-push-auto-driver.png' });
+    await p.click('#pushAsk button:last-child'); await f.waitForFunction(() => PN.st && PN.st.no); ok(await f.isVisible('#pushYesBtn'), 'Huwag muna: the card stays on the Status tab');
+    const again = () => f.evaluate(() => { closeSheet(); PN.auto = ''; return pnRun('state'); });      // closes the app's own window about the profile
+    await again(); await p.waitForTimeout(3000); ok(!(await p.$('#pushAsk')), 'not asked again the same day');
+    await f.evaluate(() => pnSaid(app.user.name, Date.now() - 4 * 86400000)); await again(); await p.waitForSelector('#pushAsk'); ok(true, 'asked again after 3 days');
+    await p.click('#pushYes'); await f.waitForFunction(() => PN.st && PN.st.on); ok((await devs(f)).join() === 'JUAN DELA CRUZ|driver|Browser|ALL' && await p.evaluate(() => __asks) === 1, 'Ituloy: on, the phone asked once');
+    await f.evaluate(() => pnTap('off')); await again(); await p.waitForTimeout(3000); ok((await devs(f)).length === 0 && !(await p.$('#pushAsk')) && await f.evaluate(() => !PN.st.on), 'turned off under the bell: stays off, not asked');
+    await c.close();
+    const d = await device({ init: ASKED }); const [q, g] = await open(d, '/driver/'); await DRV(g); await g.waitForSelector('#pushYesBtn'); await q.waitForTimeout(2500); ok(!(await q.$('#pushAsk')) && await q.evaluate(() => !window.__asks), 'a computer is not asked by itself'); await d.close();
+    const e = await device({ ctx: { userAgent: ANDROID }, init: ASKED }); const [x, h] = await open(e, '/board/'); await h.waitForSelector('#loginView:not([hidden])');
+    await h.evaluate(() => { setupPortal(); __props.INCOMING_SHEET_ID = 'OFF'; SHIP_BUDGET_ON = false; }); await h.evaluate(KEYON); await h.evaluate(() => { __props.PUSH_SET = '{}'; propsStale_(); });
+    await h.fill('#liUser', 'dispatch'); await h.fill('#liPw', 'test-pass-1'); await h.click('#liBtn'); await h.waitForSelector('#appView:not([hidden])'); await h.waitForFunction(() => PN.st); await x.waitForTimeout(2500);
+    ok(await h.evaluate(() => PN.st.can && !PN.st.on) && !(await x.$('#pushAsk')), 'board: an Admin is not asked by itself before it is on for everybody');
+    await h.evaluate(KEYON); await h.evaluate(async () => { await load(false); return pnRun('state'); }); await x.waitForSelector('#pushAsk'); await x.screenshot({ path: 'shots/b486-push-auto-board.png' }); await x.click('#pushYes'); await h.waitForFunction(() => PN.st && PN.st.on);
+    ok((await devs(h)).join() === 'dispatch|board|Browser|ASK CHAT MONEY DUE', 'board: asked by itself once it is on for everybody: ' + (await devs(h)).join()); await e.close();
   };
   const partBoard = async (name, w, h) => {
     const c = await device({ ctx: { viewport: { width: w, height: h } } }); await c.grantPermissions(['notifications'], { origin: SITE });
@@ -120,7 +144,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
     ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     await f.evaluate(() => document.getElementById('logoutBtn').onclick()); await f.waitForTimeout(400); ok((await devs(f)).length === 0, 'log out: this device is off the list'); await c.close();
   };
-  await Promise.all([partDriver(), partOff(), partIphone(), partApk()]); await Promise.all([partBoard('laptop', 1366, 800), partBoard('phone', 390, 844)]);
+  await Promise.all([partDriver(), partOff(), partIphone(), partApk()]); await partAuto(); await Promise.all([partBoard('laptop', 1366, 800), partBoard('phone', 390, 844)]);
   cfg = {}; { const c = await device(); const [p, f] = await open(c, '/driver/'); await DRV(f); await f.waitForFunction(() => PN.st); ok(await txt(f, '#pushBanner') === '', 'config.json is empty: nobody is asked'); await f.evaluate(() => notifSheet()); ok(!(await f.isVisible('#pnBox')), 'and no row under the bell'); await c.close(); }
   { const c = await b.newContext(), p = await c.newPage(); await p.goto(SITE + '/push/README.md').catch(() => {}); for (const n of ['app', 'messaging']) await p.addScriptTag({ path: path.join(ROOT, 'push/firebase-' + n + '-compat.js') }); await p.goto(SITE + '/push/config.json').catch(() => {}); for (const n of ['app', 'messaging']) await p.addScriptTag({ path: path.join(ROOT, 'push/firebase-' + n + '-compat.js') });
     ok(await p.evaluate(() => { firebase.initializeApp({ apiKey: 'a', projectId: 'b', messagingSenderId: '1', appId: '1:1:web:1' }); return typeof firebase.messaging().getToken; }) === 'function', "Google's own files load and have what the page uses"); await c.close(); }

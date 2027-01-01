@@ -48,5 +48,6 @@ node gps150.js | tail -1
 node truck149.js | tail -1
 node push144.js | tail -1
 node unload154.js | tail -1
+node grp159.js | tail -1
 node empty156.js | tail -1
 node gps156.js | tail -1
