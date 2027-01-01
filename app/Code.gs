@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 164;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 166;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,15 +294,18 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 164, date: "Jan 1, 2027",
+  { v: 166, date: "Jan 1, 2027",
     o: ["Empties are taken care of by the Pre-adviser and the CY. With no pre-advise 2 hours after the request, the Pre-adviser nominates the empty for grounding and the CY confirms its slot. The planner does not approve it any more; Fleet shows where it stands.",
         "A pre-advise that comes before the empty is down at TCSI stops the grounding: the driver is sent to the return place, and the office is told.",
-        "Container yard: All available empties, the nearest return booking first, in red, orange, yellow or green by the time left, and in blue when there is a pre-advise but no booking yet. The same colors are on the yard map. One whose booking passed goes back to the Pre-adviser.",
+        "Container yard: All available empties, the nearest return booking first: yellow when it is under 2 days away, green when later, blue when there is a pre-advise but no booking yet. Orange and red mean the LCT, as on the yard map. One whose booking passed goes back to the Pre-adviser.",
         "Pre-adviser: photos can be sent back to the driver with the reason, and the time of each step is measured. MICT is booked at least 3 hours before the LCT, ATI also after it by its TABS slot, a container yard by its own slots.",
         "Assign trips: imports only. A driver takes an empty out of TCSI first when there is one that can go out. A delivery date without a time is enough."],
     d: ["Awtomatikong nagbabago ang status kapag 100 metro na lang kayo sa lugar, at kapag nakaalis na kayo at alam na ang susunod na pupuntahan.",
         "Kapag malayo pa kayo sa lugar ng status na pinindot, magtatanong muna ang app.",
         "Kapag may litrato ng empty na kailangang ulitin, lalabas dito kung alin at bakit."] },
+  { v: 165, date: "Jan 1, 2027",
+    o: ["Yard map: every container shows its size, 20 ft or 40 ft.", "Yard map: a container with 12 hours or less before its LCT is orange, one whose LCT has passed is red. Tap it to see the LCT and where it returns to.", "Yard map: OWNED containers are purple now, because red means only that the LCT has passed."],
+    d: [] },
   { v: 163, date: "Jan 1, 2027",
     o: ["Check: the Problem log is closed and shows only its count. Tap its title to open or close it.", "Its lines are short now. Tap a line to read all of it."],
     d: [] },
@@ -1305,8 +1308,8 @@ var GROUND_BY_CY = true, NOMINATE_WAIT_HOURS = 2, PREADV_STOPS_DROP = true;
    be left empty. North Harbor and Port Area: before the LCT. A booking that passed while the empty has not left takes it off the list of the CY and
    back to the Pre-adviser. false = every return before its LCT, as before. */
 var RETURN_RULES = true, RETURN_MICT_HOURS = 3, RETURN_ATI_DAYS = 5;
-// The colors of the empties at TCSI, by the hours left to their return booking: red under the first number, orange under the second, yellow under the third, then green
-var RETURN_COLOR_HOURS = [24, 48, 96];
+// The colors of the empties at TCSI, by the hours left to their return booking: yellow under this number, then green. Orange and red are kept for the LCT (update 165)
+var RETURN_COLOR_HOURS = [48];
 var PREADV_KPI = true;                     // the times of each step on Pre-adviser, and their averages. They are only measured: no deadline is set yet
 /* EMPTY_FIRST ("Empty first, import second. Hindi baliktad"): on Assign trips a driver gets an import of a port only with an empty on the trailer, as long as
    TCSI has one that can go out. With none there, the driver can be assigned (still to be said by the office). false = no such rule.
@@ -7624,6 +7627,7 @@ function boardYardUndo(token, id) {
    Two tabs, made at the first save: YARD SPOTS (which container is on which spot now) and YARD MOVES (every move: who, when, from, to).
    Date in / Date out stay as they are: a container that leaves with Date out also leaves its spot. The map changes no charges and no trip. */
 var YARD_MAP = true;                      // false = no map
+var YM_LCT_HOURS = 12;                    // update 165 (MANU, January 1): this many hours or less before its LCT a container on the map is orange, past it red; 0 = no LCT colors
 var YM_BAYS = 7, YM_LINES = 7, YM_TIERS = 4;
 var YM_UNDO_MINUTES = 60;                 // the person who moved it can undo within this time; an Admin at any time
 var YM_MOVES_SHOWN = 60;                  // the latest moves the screen gets
@@ -7678,11 +7682,24 @@ function ymMoves_(max) {
 function ymAdmin_(ctx) { return (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1; }
 function ymUndoOk_(ctx, m) { return !!m && /^(MOVE|PLACE|FIX)$/.test(m.kind) && ctx.perms.indexOf("yard") > -1 && (ymAdmin_(ctx) || (m.by === ctx.name && Date.now() - m.ms <= YM_UNDO_MINUTES * 60000)); }
 // What the Container yard screen gets for the map. whose: the client and line of a container that has no Date in here
+// The LCT of each container that is still to be returned, and its size when the yard does not know it: as on Pre-adviser, so an LCT of an earlier trip of the
+// same container does not count. → { no: { ms, at, to, size } }
+function ymLct_() {
+  var out = {};
+  if (!PREADV_ON || !YM_LCT_HOURS) return out;
+  padvItems_().forEach(function(x) {
+    if (x.state === "RETURNED" || x.state === "OFF" || (x.rec && x.rec.mail === "TEST") || (!x.lct && !x.size)) return;
+    out[x.containerNo] = { ms: ms_(x.lct), at: x.lct ? when_(x.lct) : "", to: x.lct ? up_(x.returnTo) : "", size: ydSizeRaw_(x.size) };
+  });
+  return out;
+}
 function ymData_(ctx, rows, whose) {
   if (!ymOn_()) return null;
-  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {};
+  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {}, lct = {}, all = {};
   rows.forEach(function(r) { if (r.status === "IN") inNow[r.containerNo] = true; });
-  return { bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
+  try { all = ymLct_(); } catch (e) { console.error("the LCT on the yard map: " + e); }      // the map never waits for the LCT
+  spots.map(function(s) { return s.no; }).concat(Object.keys(inNow)).forEach(function(no) { if (all[no]) lct[no] = all[no]; });
+  return { lct: lct, lctHours: YM_LCT_HOURS, bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
     spots: spots.map(function(s) {
       var o = { b: s.b, l: s.l, t: s.t, no: s.no, mark: s.mark, at: s.at ? when_(s.at) : "", by: s.by };
       if (!inNow[s.no]) try { var w = whose(null, s.no, ""); o.size = w.size || ""; o.line = w.line || ""; o.client = w.client || ""; } catch (e) {}
