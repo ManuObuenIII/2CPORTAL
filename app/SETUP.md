@@ -450,6 +450,8 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
     - **Send all the samples (update 161):** the button on top of the card texts one sample of every automatic text, with made-up names, to the test number only, also while every group is Off. Once in 5 minutes.
     - Only portal code: `sudo 2c get-code portal`.
 
+283. **Size and LCT on the yard map (update 165).** MANU, January 1: "on the cy yard map, it should show if container is 40 ft or 40 ft, also LCT is 12 hrs left, it should be highlighted in orange, if expired then red". Every container shows 20 ft or 40 ft; one with no size anywhere is counted above the map as "No size written". Orange = 12 hours or less before its LCT (`YM_LCT_HOURS`, 0 = no LCT colors), red = the LCT has passed. The LCT is the one of Pre-adviser (typed, from the email of the line, or from the yard report). A container without an LCT keeps its plain color. The brown, orange and dark red paints of the map were replaced and OWNED is purple, so orange and red mean only the LCT. Nothing to set up.
+
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
 ## If an older version is already deployed (update steps)

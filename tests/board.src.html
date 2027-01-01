@@ -984,6 +984,7 @@
     .ym-hud .ym-name { font-weight:800; font-size:17px; letter-spacing:.02em; } .ym-stat { font-size:12px; color:#5b6678; white-space:nowrap; } .ym-stat b { font-size:18px; color:#1b2430; font-variant-numeric:tabular-nums; margin-right:3px; }
     .ym-bar { flex:1 1 90px; max-width:240px; height:12px; border-radius:99px; background:#e8eaee; overflow:hidden; } .ym-bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#16a34a,#f2b632); transition:width .5s; }
     .ym-tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; } .ym-b { border:1px solid #d8dce2; background:#f4f5f7; color:#1b2430; border-radius:10px; padding:7px 11px; min-height:36px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; } .ym-b:hover { background:#e8eaee; } .ym-b.on { background:#ffc928; color:#1b2430; border-color:#e29a00; } .ym-b:disabled { opacity:.5; }
+    .ym-key { display:flex; flex-wrap:wrap; gap:6px 16px; padding:8px 14px; background:#fff; border-bottom:1px solid #e3e6ea; font-size:12.5px; color:#1b2430; } .ym-k { white-space:nowrap; } .ym-k i { display:inline-block; width:14px; height:14px; border-radius:4px; margin-right:6px; vertical-align:-2px; }
     .ym-b:focus-visible, .ym-c:focus-visible { outline:3px solid #1d4f91; outline-offset:1px; }
     .ym-body { display:grid; grid-template-columns:minmax(0,1fr) 290px; } .ym-side { order:2; } .ym-stage { position:relative; min-width:0; } #ymCv { display:block; width:100%; cursor:default; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
     .ym-side { background:#fff; border-left:1px solid #e3e6ea; padding:14px; min-width:0; } .ym-side h4 { margin:0 0 6px; font-size:13px; color:#1b2430; } .ym-side h4 span { color:#5b6678; font-weight:600; } .ym-hint { font-size:12px; color:#5b6678; margin:0 0 8px; line-height:1.45; }
@@ -2191,6 +2192,7 @@
       <div class="card" id="ymCard" hidden>
         <div class="ym-hud"><span class="ym-name"><span class="cy-yard">TCSI</span> yard map</span><span class="ym-stat"><b id="ymN">0</b>of <span id="ymCap">196</span> spots</span><span class="ym-bar" aria-hidden="true"><i id="ymFill"></i></span><span class="ym-stat"><b id="ymToday">0</b>moves today</span>
           <span class="ym-tools"><button type="button" class="ym-b" id="ymFix" aria-pressed="false">Fix the map</button><button type="button" class="ym-b" id="ymPlan">Load bay plan</button><button type="button" class="ym-b" id="ymSnd" aria-pressed="true">Sound on</button><button type="button" class="ym-b" id="ymFull">Full screen</button></span></div>
+        <div class="ym-key" id="ymKey"></div>
         <div class="ym-body">
           <div class="ym-side" id="ymSideA"><div id="ymInfo"></div>
             <div id="ymTrayWrap"><h4>To place <span id="ymTrayN"></span></h4><p class="ym-hint" id="ymHint"></p><div class="ym-tray" id="ymTray"></div></div>
@@ -2832,7 +2834,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 163;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 165;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -12366,13 +12368,28 @@ document.querySelector('[data-tab="yard"]').addEventListener("click", async func
 /* Yard map (update 128, YARD_MAP): the bay plan of TCSI drawn as a yard in a game. 7 bays one behind the other, 7 lines (Line 7 left, Line 1 beside the
    loading bay), 4 tiers. A container is dragged to a stack and lands on top; to the loading bay = Date out; from the list to a stack = Date in. */
 var YMAP = { view: "lists", spots: [], moves: [], today: 0, sel: "", arm: "", fix: false, snd: true, drag: null, anims: {}, dust: [], q: [], busy: false, pend: null, stale: false, raf: 0, hover: null, seen: false, gan: null, sprT: 0, geo: null, ext: {} };
-var YM_COL = ["#66717a", "#24558f", "#4a7462", "#a5532f", "#c39a45", "#2b626b", "#6e2b30", "#bcc1c1", "#20335a", "#6b4a36"];      // the worn paint of real containers; bright red is kept for OWNED
+var YM_COL = ["#66717a", "#24558f", "#4a7462", "#3f5f3a", "#8b9a86", "#2b626b", "#4a5a6e", "#bcc1c1", "#20335a", "#4c4f52"];      // the worn paint of real containers; no red, brown or orange: those mean the LCT (update 165)
+var YM_LCT = { soon: "#ff8a00", late: "#d90f1f" }, YM_OWNED = "#6a3fa0";
 var YM_CALM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function ymColor(no, mark) {
-  if (/OWNED/i.test(mark || "")) return "#c4161f";
+  if (/OWNED/i.test(mark || "")) return YM_OWNED;
   var p = String(no).slice(0, 4), h = 0; for (var i = 0; i < 4; i++) h += (p.charCodeAt(i) || 0) * [3, 7, 1, 0][i];
   return YM_COL[h % YM_COL.length];
 }
+// Update 165 (MANU, January 1: "LCT is 12 hrs left, it should be highlighted in orange, if expired then red"): "soon", "late" or "".
+function ymLctOf(no) { var m = YD.data && YD.data.map, x = m && m.lct && m.lct[no]; return x && x.ms ? x : null; }
+function ymLctLv(no) { var x = ymLctOf(no); if (!x) return ""; var left = x.ms - Date.now(); return left < 0 ? "late" : left <= YD.data.map.lctHours * 3600000 ? "soon" : ""; }
+function ymPaintOf(no, mark) { return YM_LCT[ymLctLv(no)] || ymColor(no, mark); }
+function ymLeft(ms) { var n = Math.floor(Math.abs(ms) / 60000), h = Math.floor(n / 60), d = Math.floor(h / 24); return d > 1 ? d + " days" : h ? h + (h === 1 ? " hour" : " hours") + (h < 12 && n % 60 ? " " + n % 60 + " min" : "") : n + " min"; }
+// 20, 40 or 45, "" = nobody wrote its size
+function ymSize(no) { var x = ymYard(no) || {}, s = ymOf(no) || {}, e = (YMAP.ext[no] || {}), m = YD.data && YD.data.map, l = (m && m.lct && m.lct[no]) || {}; return (/^(20|40|45)/.exec(String(x.sizeRaw || x.size || s.size || l.size || e.size || "")) || [""])[0]; }
+function ymKey() {
+  var m = YD.data && YD.data.map; if (!m) return;
+  var n = { soon: 0, late: 0 }, own = 0, un = 0; YMAP.spots.forEach(function(s) { var v = ymLctLv(s.no); if (v) n[v]++; else if (/OWNED/i.test(s.mark || "")) own++; if (!ymSize(s.no)) un++; });
+  var k = function(col, w, c) { return '<span class="ym-k"><i style="background:' + col + '"></i>' + w + ' <b>' + c + '</b></span>'; };
+  $("ymKey").innerHTML = (m.lctHours ? k(YM_LCT.soon, "LCT in " + m.lctHours + " hours or less", n.soon) + k(YM_LCT.late, "LCT passed", n.late) : "") + (own ? k(YM_OWNED, "Owned", own) : "") + (un ? '<span class="ym-k">No size written <b>' + un + '</b></span>' : "");
+}
+setInterval(function() { if (B.tab === "yard" && YMAP.view === "map" && YD.data && YD.data.map && !document.hidden) { ymKey(); ymPaint(); } }, 60000);      // the colors change by themselves
 function ymTint(hex, k) { var n = parseInt(hex.slice(1), 16), f = function(c) { return Math.max(0, Math.min(255, Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k)))); }; return "rgb(" + f(n >> 16) + "," + f(n >> 8 & 255) + "," + f(n & 255) + ")"; }
 function ymName(s) { return "BAY " + s.b + " L" + s.l + " T" + s.t; }
 function ymOf(no) { return YMAP.spots.filter(function(s) { return s.no === no; })[0] || null; }
@@ -12392,8 +12409,8 @@ function ymLand(no, b, l, t) {
 /* ---- the drawing ---- */
 function ymGeo() {
   var cv = $("ymCv"), W = Math.max(280, Math.round(cv.parentNode.clientWidth)), m = YD.data.map, small = W < 620, g = { W: W, small: small, bays: m.bays, lines: m.lines, tiers: m.tiers };
-  g.lane = small ? 54 : Math.min(172, Math.round(W * .16)); g.sx = small ? 7 : 20; g.sy = small ? 9 : 14; g.h = small ? 27 : 25; g.pad = small ? 23 : 52; g.top = small ? 74 : 122;
-  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 52 : 74; g.pitch = m.tiers * g.h + g.sy + g.gap;
+  g.lane = small ? 54 : Math.min(172, Math.round(W * .16)); g.sx = small ? 7 : 20; g.sy = small ? 9 : 14; g.h = small ? 29 : 31; g.pad = small ? 23 : 52; g.top = small ? 74 : 122;
+  g.w = (W - g.pad - g.lane - g.sx - (small ? 2 : 14)) / m.lines; g.gap = small ? 52 : 50; g.pitch = m.tiers * g.h + g.sy + g.gap;
   g.H = Math.round(g.top + m.bays * g.pitch + 14); g.lx = W - g.lane;
   return g;
 }
@@ -12439,15 +12456,15 @@ function ymSkin(g, dpr, col, short, v, dim) {
 // One container, seen from its long side: x, y = its left bottom corner
 function ymBox(c, g, x, y, s, o) {
   o = o || {};
-  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sy = g.sy * short, col = o.dim ? "#b4b5b3" : ymColor(s.no, s.mark), ink = o.dim ? "#777a7b" : ymInk(col), pale = ink !== "#ffffff", top = y - h, dpr = Math.min(3, window.devicePixelRatio || 1), sk = ymSkin(g, dpr, col, short, Number(String(s.no).slice(-2)) % 5);
+  var w = g.w - 2, h = g.h - 1, short = String(o.size || "").charAt(0) === "2" ? .55 : 1, sy = g.sy * short, col = o.dim ? "#b4b5b3" : ymPaintOf(s.no, s.mark), ink = o.dim ? "#777a7b" : ymInk(col), pale = ink !== "#ffffff", top = y - h, dpr = Math.min(3, window.devicePixelRatio || 1), sk = ymSkin(g, dpr, col, short, Number(String(s.no).slice(-2)) % 5);
   c.globalAlpha = o.alpha == null ? 1 : o.alpha; c.drawImage(sk, x, top - sy - 1, sk.width / dpr, sk.height / dpr);
-  // the number
-  c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = pale ? ink : "#f6f4ee"; if (!pale && !o.dim) { c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 2; }
-  if (w >= 86) { c.font = "800 " + Math.min(14, w / 8).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h / 2 + .5); }
-  else { c.font = "700 " + Math.min(9, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(0, 4), x + w / 2, top + h * .28); c.font = "800 " + Math.min(11, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(4), x + w / 2, top + h * .69); }
+  // the number and the size
+  var ft = ymSize(s.no); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = pale ? ink : "#f6f4ee"; if (!pale && !o.dim) { c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 2; }
+  if (w >= 86) { c.font = "800 " + Math.min(14, w / 8).toFixed(1) + "px 'Plus Jakarta Sans',system-ui,sans-serif"; c.fillText(s.no, x + w / 2, top + h * (ft ? .32 : .5) + .5); if (ft) { c.font = "800 11.5px system-ui,sans-serif"; c.fillText(ft + " ft", x + w / 2, top + h * .75); } }
+  else { c.font = "700 " + Math.min(9, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(0, 4) + (ft ? " " + ft + "'" : ""), x + w / 2, top + h * .28); c.font = "800 " + Math.min(11, w / 5).toFixed(1) + "px system-ui,sans-serif"; c.fillText(s.no.slice(4), x + w / 2, top + h * .69); }
   c.shadowBlur = 0; c.shadowOffsetY = 0;
   if (o.booked) { ymPoly(c, [x + w, top, x + w - 12, top, x + w, top + 12], "#ffd23f"); }
-  if (o.warn) { c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 2, top + 3, 8, 0, 7); c.fill(); c.fillStyle = "#c8102e"; c.beginPath(); c.arc(x + 2, top + 3, 6.5, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "900 10px system-ui,sans-serif"; c.fillText("!", x + 2, top + 3.5); }
+  if (o.warn) { c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 2, top + 3, 8, 0, 7); c.fill(); c.fillStyle = "#1b2430"; c.beginPath(); c.arc(x + 2, top + 3, 6.5, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "900 10px system-ui,sans-serif"; c.fillText("!", x + 2, top + 3.5); }
   if (o.ring) { c.lineWidth = 5; c.strokeStyle = "#fff"; c.strokeRect(x - .5, top - .5, w + 1, h + 1); c.lineWidth = 2.5; c.strokeStyle = o.ring; c.strokeRect(x - 1.5, top - 1.5, w + 3, h + 3); }
   c.globalAlpha = 1;
 }
@@ -12573,8 +12590,8 @@ function ymDraw() {
       var x = ymX(g, l), st = ymStack(b, l), land = no ? ymLand(no, b, l, 1) : null;
       st.forEach(function(s) {
         var a = YMAP.anims[s.no], bx = x, by = ymY(g, b, s.t), lift = drag && drag.no === s.no, x2 = ymYard(s.no) || s, ox = YMAP.ext[s.no] || x2;
-        var o = { size: x2.sizeRaw || x2.size, booked: !!x2.booked, warn: /CHECK/.test(s.mark || "") || (s.t > 1 && !ymAt(b, l, s.t - 1)), alpha: lift ? .28 : 1, dim: any && !hits[s.no], ring: s.no === YMAP.sel ? "#c8102e" : "" };
-        if (hits[s.no]) { o.ring = "rgba(200,16,46," + (.5 + .5 * pulse).toFixed(2) + ")"; late.push([bx + g.w / 2, by - g.h - 6]); if (!YM_CALM) live = true; }
+        var o = { size: x2.sizeRaw || x2.size, booked: !!x2.booked, warn: /CHECK/.test(s.mark || "") || (s.t > 1 && !ymAt(b, l, s.t - 1)), alpha: lift ? .28 : 1, dim: any && !hits[s.no], ring: s.no === YMAP.sel ? "#1d4f91" : "" };
+        if (hits[s.no]) { o.ring = "rgba(29,79,145," + (.5 + .5 * pulse).toFixed(2) + ")"; late.push([bx + g.w / 2, by - g.h - 6]); if (!YM_CALM) live = true; }
         if (a) {
           var p = (now - a.t0) / a.dur; if (p >= 1) { delete YMAP.anims[s.no]; }
           else { live = true;
@@ -12592,7 +12609,7 @@ function ymDraw() {
   }
   late.forEach(function(v) {
     if (v.length === 4) return ymBox(c, g, v[1], v[2], v[0], v[3]);
-    var yy = v[1] - pulse * 6; c.lineJoin = "round"; ymPoly(c, [v[0], yy, v[0] - 12, yy - 17, v[0] + 12, yy - 17], "#c8102e"); c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.stroke();
+    var yy = v[1] - pulse * 6; c.lineJoin = "round"; ymPoly(c, [v[0], yy, v[0] - 12, yy - 17, v[0] + 12, yy - 17], "#1d4f91"); c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.stroke();
   });
   YMAP.dust = YMAP.dust.filter(function(p) { return now - p.t < 520; });
   YMAP.dust.forEach(function(p) { var a = (now - p.t) / 520; c.fillStyle = "rgba(140,122,92," + (.55 * (1 - a)).toFixed(2) + ")"; c.beginPath(); c.arc(p.x + p.vx * a, p.y - p.vy * a, 2 + p.r * a, 0, 7); c.fill(); live = true; });
@@ -12738,8 +12755,9 @@ function ymSelect(no) {
   if (up.length) w.push(up.length + (up.length === 1 ? " container is" : " containers are") + " on top. Move " + up.map(function(u) { return u.no; }).join(", then ") + " first.");
   if (s && /CHECK/.test(s.mark || "")) w.push(s.mark.replace(/^.*CHECK: /, "Check: ") + ".");
   if (s && s.t > 1 && !ymAt(s.b, s.l, s.t - 1)) w.push("Nothing is under it on the map. Look at this stack in the yard.");
-  box.innerHTML = '<div class="ym-info"><div class="row"><div class="grow"><div class="ym-no">' + esc(no) + '</div><span class="ym-at">' + (s ? esc(ymName(s)) : "No spot yet") + '</span></div><button type="button" class="btn sm plain" id="ymX">Close</button></div><dl>' +
-    row("Size", [x.sizeRaw || x.size, x.type].filter(Boolean).join(" ")) + row("Line", x.line) + row("Client", x.client) + row("Status", x.load) + row("Owned", /OWNED/.test((s && s.mark) || "") ? "Yes" : "") + row("In the yard", x.days ? x.days + (x.days === 1 ? " day" : " days") + ", since " + x.inAt : "") +
+  var lc = ymLctOf(no), lv = ymLctLv(no), lm = lc ? lc.ms - Date.now() : 0;
+  box.innerHTML = '<div class="ym-info"><div class="row"><div class="grow"><div class="ym-no">' + esc(no) + '</div><span class="ym-at">' + (s ? esc(ymName(s)) : "No spot yet") + '</span>' + (lv ? '<span class="ym-at" style="margin-left:6px;background:' + YM_LCT[lv] + ';color:' + ymInk(YM_LCT[lv]) + '">' + (lv === "late" ? "LCT passed" : "LCT in " + ymLeft(lm)) + '</span>' : '') + '</div><button type="button" class="btn sm plain" id="ymX">Close</button></div><dl>' +
+    row("Size", [ymSize(no) ? ymSize(no) + " ft" : "Not written", x.type].filter(Boolean).join(" ")) + row("LCT", lc ? lc.at + (lm < 0 ? ", passed " + ymLeft(lm) + " ago" : ", " + ymLeft(lm) + " left") : "") + row("Returns to", lc && lc.to) + row("Line", x.line) + row("Client", x.client) + row("Status", x.load) + row("Owned", /OWNED/.test((s && s.mark) || "") ? "Yes" : "") + row("In the yard", x.days ? x.days + (x.days === 1 ? " day" : " days") + ", since " + x.inAt : "") +
     row("Trip out", x.booked ? [x.booked.plate, x.booked.driver].filter(Boolean).join(", ") + (x.dest ? " to " + x.dest : "") : "") + row("Last move", last ? last.at + ", " + last.by : s && s.at ? s.at + ", " + s.by : "") + '</dl>' + w.map(function(v) { return '<div class="ym-warn">' + esc(v) + '</div>'; }).join("") +
     (ymMay() && (!up.length || YMAP.fix) ? '<div class="ym-acts"><button type="button" class="btn sm" id="ymArm">Move: tap the new stack</button>' + (s ? '<button type="button" class="btn sm plain" id="ymGoOut">' + (ymYard(no) ? "Date out" : "Off the map") + '</button>' : '') + '</div>' : '') + '</div>';
   $("ymX").onclick = function() { ymSelect(""); };
@@ -12752,10 +12770,10 @@ function ymRender() {
   var m = d.map, cap = m.bays * m.lines * m.tiers, tray = ymTray(), may = ymMay();
   $("ymN").textContent = YMAP.spots.length; $("ymCap").textContent = cap; $("ymFill").style.width = Math.round(YMAP.spots.length / cap * 100) + "%"; $("ymToday").textContent = YMAP.today;
   $("ymFix").hidden = !may; $("ymPlan").hidden = !may || !mayDo("boardYardPlan"); $("ymFix").classList.toggle("on", YMAP.fix); $("ymFix").setAttribute("aria-pressed", String(YMAP.fix));
-  $("ymTrayN").textContent = "(" + tray.length + ")";
+  ymKey(); $("ymTrayN").textContent = "(" + tray.length + ")";
   $("ymHint").textContent = !may ? "You can look and search. The CY checker moves the containers." : YMAP.fix ? "Fix the map is on: put any container on any free spot." : "Drag a container to a stack. Drag it to the loading bay for Date out. On a phone, hold it first.";
   var typing = $("ymTray").querySelector("form");
-  if (!typing) $("ymTray").innerHTML = tray.map(function(t) { return '<button type="button" class="ym-c" data-ymc="' + esc(t.no) + '" style="background:' + ymColor(t.no) + ';color:' + ymInk(ymColor(t.no)) + '"><b>' + esc(t.no) + '</b><small>' + esc([t.sub, t.x.size ? t.x.size + " ft" : ""].filter(Boolean).join(" · ")) + '</small></button>'; }).join("") + (may ? '<button type="button" class="ym-b" id="ymType">+ Container not on the list</button>' : '');
+  if (!typing) $("ymTray").innerHTML = tray.map(function(t) { return '<button type="button" class="ym-c" data-ymc="' + esc(t.no) + '" style="background:' + ymPaintOf(t.no) + ';color:' + ymInk(ymPaintOf(t.no)) + '"><b>' + esc(t.no) + '</b><small>' + esc([t.sub, ymSize(t.no) || t.x.size ? (ymSize(t.no) || t.x.size) + " ft" : ""].filter(Boolean).join(" · ")) + '</small></button>'; }).join("") + (may ? '<button type="button" class="ym-b" id="ymType">+ Container not on the list</button>' : '');
   $("ymLog").innerHTML = YMAP.moves.slice(0, 20).map(function(v) { var place = function(z) { return z === "OUT" ? "out" : z || "no spot"; }; return '<li>' + (v.undo && may ? '<button type="button" class="ym-b" data-ymu="' + esc(v.id) + '">Undo</button>' : '') + (v.kind === "IMPORT" ? '<b>Bay plan loaded</b><br><span>' + esc(v.note) + '</span>' : '<b>' + esc(v.no) + '</b><br>' + esc(place(v.from)) + ' → ' + esc(place(v.to))) + (v.kind === "FIX" ? ' (map fixed)' : v.kind === "UNDO" ? ' (undone)' : '') + '<br><span>' + esc(v.at) + ', ' + esc(v.by) + '</span></li>'; }).join("") || '<li><span>No move yet.</span></li>';
   ymPaint();
 }

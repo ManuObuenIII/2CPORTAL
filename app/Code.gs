@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 163;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 165;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 165, date: "Jan 1, 2027",
+    o: ["Yard map: every container shows its size, 20 ft or 40 ft.", "Yard map: a container with 12 hours or less before its LCT is orange, one whose LCT has passed is red. Tap it to see the LCT and where it returns to.", "Yard map: OWNED containers are purple now, because red means only that the LCT has passed."],
+    d: [] },
   { v: 163, date: "Jan 1, 2027",
     o: ["Check: the Problem log is closed and shows only its count. Tap its title to open or close it.", "Its lines are short now. Tap a line to read all of it."],
     d: [] },
@@ -7566,6 +7569,7 @@ function boardYardUndo(token, id) {
    Two tabs, made at the first save: YARD SPOTS (which container is on which spot now) and YARD MOVES (every move: who, when, from, to).
    Date in / Date out stay as they are: a container that leaves with Date out also leaves its spot. The map changes no charges and no trip. */
 var YARD_MAP = true;                      // false = no map
+var YM_LCT_HOURS = 12;                    // update 165 (MANU, January 1): this many hours or less before its LCT a container on the map is orange, past it red; 0 = no LCT colors
 var YM_BAYS = 7, YM_LINES = 7, YM_TIERS = 4;
 var YM_UNDO_MINUTES = 60;                 // the person who moved it can undo within this time; an Admin at any time
 var YM_MOVES_SHOWN = 60;                  // the latest moves the screen gets
@@ -7620,11 +7624,24 @@ function ymMoves_(max) {
 function ymAdmin_(ctx) { return (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1; }
 function ymUndoOk_(ctx, m) { return !!m && /^(MOVE|PLACE|FIX)$/.test(m.kind) && ctx.perms.indexOf("yard") > -1 && (ymAdmin_(ctx) || (m.by === ctx.name && Date.now() - m.ms <= YM_UNDO_MINUTES * 60000)); }
 // What the Container yard screen gets for the map. whose: the client and line of a container that has no Date in here
+// The LCT of each container that is still to be returned, and its size when the yard does not know it: as on Pre-adviser, so an LCT of an earlier trip of the
+// same container does not count. → { no: { ms, at, to, size } }
+function ymLct_() {
+  var out = {};
+  if (!PREADV_ON || !YM_LCT_HOURS) return out;
+  padvItems_().forEach(function(x) {
+    if (x.state === "RETURNED" || x.state === "OFF" || (x.rec && x.rec.mail === "TEST") || (!x.lct && !x.size)) return;
+    out[x.containerNo] = { ms: ms_(x.lct), at: x.lct ? when_(x.lct) : "", to: x.lct ? up_(x.returnTo) : "", size: ydSizeRaw_(x.size) };
+  });
+  return out;
+}
 function ymData_(ctx, rows, whose) {
   if (!ymOn_()) return null;
-  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {};
+  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {}, lct = {}, all = {};
   rows.forEach(function(r) { if (r.status === "IN") inNow[r.containerNo] = true; });
-  return { bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
+  try { all = ymLct_(); } catch (e) { console.error("the LCT on the yard map: " + e); }      // the map never waits for the LCT
+  spots.map(function(s) { return s.no; }).concat(Object.keys(inNow)).forEach(function(no) { if (all[no]) lct[no] = all[no]; });
+  return { lct: lct, lctHours: YM_LCT_HOURS, bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
     spots: spots.map(function(s) {
       var o = { b: s.b, l: s.l, t: s.t, no: s.no, mark: s.mark, at: s.at ? when_(s.at) : "", by: s.by };
       if (!inNow[s.no]) try { var w = whose(null, s.no, ""); o.size = w.size || ""; o.line = w.line || ""; o.client = w.client || ""; } catch (e) {}
