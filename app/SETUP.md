@@ -431,6 +431,8 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
 
 276. **The radio's microphone on an iPhone (update 153).** On January 1 the board on an iPhone said "The microphone does not work on this page" when the button was held. Cause: to be heard with the silent switch on, the radio tells the iPhone that the page only plays sound ("playback"), and the iPhone then refuses every microphone (WebKit, InvalidStateError). Now every microphone of the two apps (radio and voice messages) says "play-and-record" first (`micStream`). Only portal code: `sudo 2c get-code portal`.
 
+277. **An unloaded container shows under To do on Pre-adviser (update 154).** On January 1 a container that the driver had unloaded at 12:07 PM did not show when Pre-adviser was opened. It was on the list, but only under Photos, because its line (Macrocean) needs photos, while the screen opens on To do; the new ones also stood at the bottom. Now a container that is unloaded is under To do at once, on top, the newest first, marked UNLOADED. It leaves the top when it is marked Requested. Containers that are not unloaded yet stay under Photos as before. No new setting. Only portal code: `sudo 2c get-code portal`.
+
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 
 ## If an older version is already deployed (update steps)

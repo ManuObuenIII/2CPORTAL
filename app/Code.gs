@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 153;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 154;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 154, date: "Jan 1, 2027",
+    o: ["Pre-adviser: a container shows under To do as soon as the driver has unloaded it, on top of the list and marked UNLOADED. Before, one whose line needs photos stood only under Photos."],
+    d: [] },
   { v: 153, date: "Jan 1, 2027",
     o: ["Radio on an iPhone: holding the button opens the microphone again. Before, it said that the microphone does not work on this page."],
     d: ["Radyo sa iPhone: gumagana na ulit ang mikropono kapag pinindot nang matagal ang button."] },
@@ -19013,7 +19016,7 @@ function padvOut_(x, m) {
   var r = x.rec || {}, c = x.cyc, now = Date.now(), last = r.reqAt ? r.follow.length ? shipDate_(r.follow[r.follow.length - 1]) : r.reqAt : null, day = function(d) { return fmt_(d, "yyyy-MM-dd"); };
   if (last && !(last instanceof Date)) last = r.reqAt;
   return { containerNo: x.containerNo, state: x.state, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl, rule: x.rule ? x.rule.line : "",
-    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
+    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", emptyMs: c.empty || 0, back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
     photosAt: r.photosAt ? when_(r.photosAt) : "", photosBy: r.photosBy || "", reqAt: r.reqAt ? when_(r.reqAt) : "", reqBy: r.reqBy || "", ref: r.ref || "", follows: r.follow ? r.follow.length : 0,
     lastAt: last ? when_(last) : "", due: x.state === "REQUESTED" && day(last) < day(new Date(now)), late: x.state === "REQUESTED" && now - r.reqAt.getTime() >= PREADV_FOLLOW_DAYS * 86400000,
     waitDays: r.reqAt ? daysAgo_(r.reqAt.getTime(), now) : 0,

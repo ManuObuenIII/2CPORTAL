@@ -2812,7 +2812,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 153;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 154;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -10559,7 +10559,9 @@ function pvTodo(x) { return (x.check && pvLive(x)) || (!pvAuto(x) && pvTodo0(x))
 function pvAuto(x) { var m = PV.data && PV.data.mail; return !!m && m.mode !== "OFF" && (x.wait === "NEXT" || (x.state === "REQUESTED" && x.mail === (m.mode === "TEST" ? "TEST" : "SENT") && !x.late)); }
 // The list of Cowork: to request or to follow up on the website of the line
 function pvWeb(x) { var r = pvRule(x); return !!r && r.how === "PORTAL" && !x.check && (x.state === "READY" || x.state === "EXPIRED" || (x.state === "REQUESTED" && x.due)); }
-function pvTodo0(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
+// Update 154 (MANU, Jan 1: a container did not show after the driver unloaded it): unloaded, and the office has not checked its photos yet. It is work to do, on top of the list
+function pvUnloaded(x) { return !!x.empty && ["PHOTOS", "NORULE", "READY"].indexOf(x.state) > -1; }
+function pvTodo0(x) { return (x.state === "PHOTOS" && pvUnloaded(x)) || ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
 function pvIn(x, f) {
   return f === "TODO" ? pvTodo(x) : f === "WEB" ? pvWeb(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
     f === "UNBOOKED" ? x.state === "LCT" && !x.noBook : f === "BOOKED" ? x.state === "BOOKED" :
@@ -10623,7 +10625,7 @@ function renderPreadv() {
   tapTiles("pvTiles", [pvT("To do now", "TODO"), pvT("Waiting for photos", "PHOTOS"), pvT("Waiting for the line", "ASKED"), pvT("With an LCT, not booked", "UNBOOKED"), pvT("Return booked", "BOOKED")]);
   $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]].concat(PV.filter === "UNBOOKED" ? [["UNBOOKED", "LCT, not booked"]] : PV.filter === "BOOKED" ? [["BOOKED", "Return booked"]] : [])
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
-  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
+  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first" + (PV.filter === "TODO" ? "; the ones just unloaded are on top" : "") + ". " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
       d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
     (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
   $("pvAdd").hidden = !d.can.act;
@@ -10640,10 +10642,12 @@ function renderPreadv() {
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
     return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (PV.place == null || pvPlaceK(x) === PV.place) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
   });
+  if (PV.filter === "TODO") list = list.filter(pvUnloaded).sort(function(a, b) { return (b.emptyMs || 0) - (a.emptyMs || 0); }).concat(list.filter(function(x) { return !pvUnloaded(x); }));
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
     var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
     return '<div class="pv-item' + (x.late || x.state === "EXPIRED" || (x.check && pvLive(x)) ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (pvUnloaded(x) ? '<span class="pill ok">UNLOADED</span>' : '') +
         (pvPlaceK(x) !== null ? '<span class="pill ' + PV_PLACE[x.place.k][1] + ' pv-place">' + esc(PV_PLACE[x.place.k][0].toUpperCase()) + '</span>' : '') +
         (x.check && pvLive(x) ? '<span class="pill bad">TO CHECK</span>' : '') + (x.mail === "TEST" ? '<span class="pill warn">TEST EMAIL</span>' : '') + (x.due && !x.late && !pvAuto(x) ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
       '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +

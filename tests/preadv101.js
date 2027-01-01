@@ -30,7 +30,7 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   await login('pre1','test-pass-11'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForFunction(()=>B.data && !$('navPreadv').hidden);
   await s.evaluate(()=>go('preadv')); await s.waitForSelector('#pvList .pv-item');
   const todo = await s.$$eval('#pvList .pv-item', l=>l.map(x=>x.getAttribute('data-no').slice(-1)+':'+x.querySelector('.pill').textContent));
-  ok(todo.join()==='1:REQUEST NOW,4:NO SETTINGS FOR ITS LINE,5:FOLLOW THE CRO', 'To do: '+todo.join(' | '));
+  ok(todo.join()==='2:WAITING FOR PHOTOS,1:REQUEST NOW,4:NO SETTINGS FOR ITS LINE,5:FOLLOW THE CRO', 'To do: '+todo.join(' | '));
   ok((await s.$$('#pvLines tr')).length===21 && /ADDRESS MISSING/.test(await s.textContent('#pvLines')), 'the 20 shipping lines under it; an email line without its address says so');
   ok(await wide()<=1, 'no sideways scroll'); await shot(phone?'b255-preadviser-phone':'b250-preadviser-todo');
   ok(await s.$eval(item('PVDU1000001')+' a', a=>a.href.indexOf('https://ebusiness.sitcline.com')===0 && a.rel==='noopener'), 'SITC: the button opens the website of the line');
