@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 159;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 161;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 161, date: "Jan 1, 2027",
+    o: ["Check, Texts to the other groups: the button Send all the samples texts one sample of every automatic text, the trip text of the drivers too, to the test number only."],
+    d: [] },
   { v: 159, date: "Jan 1, 2027",
     o: ["Check, new card Texts to the other groups (Admin): clients, brokers, riders, dispatchers, maintenance and security can get automatic texts. Each group is off until an Admin turns it on, and can first be tried on the test number.",
         "The same card shows whose mobile number is missing, and a number can be typed there."],
@@ -15097,19 +15100,38 @@ function grpSamples_() {
     DISPATCH: ["2C SOS: SIRA ANG TRUCK / TRAILER. " + t + ", TCLU1234567. \"Nasa NLEX kami\" See the SOS on the 2C Board.", "2C REPAIR MR-270103: NEEDED SOON. Gulong / Tires. " + t + ". \"Kalbo na ang gulong\""], MAINT: ["The same two texts as the dispatchers."],
     SECURITY: ["2C: Malapit na sa " + YARD_SHORT + " ang truck ABC 1234 (JUAN DELA CRUZ), dala ang loaded na TCLU1234567. Mga 4 km na lang."] };
 }
+// Update 161 (MANU, January 1: "send all sample text notifications", "send thru test text"): one sample of every text → [[group, words]]. Made-up names.
+function grpSampleAll_() {
+  var s = grpSamples_(), out = [], trip = { pickup: "MICT", drop: "ABC WAREHOUSE", containerNo: "TCLU1234567" };
+  out.push(["DRIVERS", smsTripText_(trip, null)], ["DRIVERS", smsTripText_({ pickup: "TCSI", drop: "MICT", containerNo: "TCLU7654321" }, trip)]);
+  GRP_KEYS.forEach(function(g) { if (g !== "MAINT") s[g].forEach(function(t) { out.push([g === "DISPATCH" ? "DISPATCHERS AND MAINTENANCE" : up_(GRPS[g].label), t]); }); });
+  return out.map(function(x, i) { return [x[0], "SAMPLE " + (i + 1) + "/" + out.length + ", " + x[0] + ". " + x[1]]; });
+}
+// Sends them to the test number only, whatever the groups are set to. → a sentence for the card.
+function grpSampleSend_(ctx) {
+  var m = smsCfg_(), cache = CacheService.getScriptCache(), list = grpSampleAll_(), n = 0, bad = "", run = Date.now().toString(36);
+  if (!SMS_ON || !m.user || !m.pass) throw new Error("Save the username and password of the texting app under Texts to drivers first.");
+  if (!m.test) throw new Error("Save a test number under Texts to drivers first.");
+  withLock_(function() { if (cache.get("grp_samples")) throw new Error("The samples were sent a moment ago. Wait 5 minutes."); cache.put("grp_samples", "1", 300); });
+  for (var i = 0; i < list.length && !bad; i++) { try { smsSend_(m, m.test, list[i][1], "gs-" + run + "-" + (i + 1)); n++; } catch (e) { bad = e.message; } }
+  if (n) grpLog_("", "SAMPLES", "test number", n, "One sample of every text", bad ? "stopped: " + bad : "text queued", "gs-" + run); else cache.remove("grp_samples");
+  logBoard_(ctx.name, "TEXTS: SAMPLES", n + " of " + list.length + " to the test number");
+  if (bad) throw new Error(n + " of " + list.length + " samples were handed to the phone, then it stopped: " + bad + ".");
+  return n + " samples were handed to the phone for the test number. They arrive one after the other, in a few minutes.";
+}
 function grpView_() {
   var c = grpCfg_(), m = smsCfg_(), sam = grpSamples_();
-  return { login: !!(m.user && m.pass), test: m.test, yard: c.yard ? c.yard.lat.toFixed(5) + ", " + c.yard.lon.toFixed(5) : "", km: GRP_YARD_KM, today: grpToday_(), max: GRP_DAY_MAX,
+  return { login: !!(m.user && m.pass), test: m.test, yard: c.yard ? c.yard.lat.toFixed(5) + ", " + c.yard.lon.toFixed(5) : "", km: GRP_YARD_KM, today: grpToday_(), max: GRP_DAY_MAX, samples: grpSampleAll_().length,
     groups: GRP_KEYS.map(function(g) { return { id: g, label: GRPS[g].label, gets: GRPS[g].gets, mode: grpMode_(g, m, c), say: sam[g], people: grpPeople_(g).map(function(x) { return { name: x.name, no: x.no, from: x.from, off: x.off }; }) }; }) };
 }
 function grpNeed_(token) { var ctx = smsNeed_(token); if (!GRP_ON) throw new Error("The texts to the other groups are turned off (GRP_ON in Code.gs)."); return ctx; }
 function boardGrp(token) { grpNeed_(token); return grpView_(); }
-/* p.do: "mode" { group, mode } · "number" { group, name, mobile } ("" = the number on file again) · "off" { group, name, off } · "yard" { pin } */
+/* p.do: "mode" { group, mode } · "number" { group, name, mobile } ("" = the number on file again) · "off" { group, name, off } · "yard" { pin } · "samples" (one of every text to the test number) */
 function boardGrpSet(token, p) {
   editNeed_(token, "boardGrpSet"); p = p || {};
   var ctx = grpNeed_(token), what = clean_(p.do), g = clean_(p.group), out = "", name = clean_(p.name).slice(0, 80), say;
   var keep = function(f) { var c = grpCfg_(); f(c); propSet_("SMS_GRP", JSON.stringify(c)); };
-  if (what !== "yard" && GRP_KEYS.indexOf(g) < 0) throw new Error("Choose the group.");
+  if (what !== "yard" && what !== "samples" && GRP_KEYS.indexOf(g) < 0) throw new Error("Choose the group.");
   if (what === "mode") {
     var m = smsCfg_(); if (["OFF", "TEST", "ON"].indexOf(p.mode) < 0) throw new Error("Choose Off, Test or On.");
     if (p.mode !== "OFF" && !(m.user && m.pass)) throw new Error("Save the username and password of the texting app under Texts to drivers first.");
@@ -15129,6 +15151,7 @@ function boardGrpSet(token, p) {
   } else if (what === "yard") {
     var ll = clean_(p.pin) ? mapLinkLL_(mapLinkFull_(p.pin)) : null; if (clean_(p.pin) && !ll) throw new Error("No point was found in this. Paste the Google Maps link of the yard, or type it as 14.70000, 120.90000.");
     keep(function(c) { c.yard = ll; }); logBoard_(ctx.name, "TEXTS: PIN OF THE YARD", ll ? ll.lat + ", " + ll.lon : "taken off"); out = ll ? "The pin of the yard is saved. The guards are told when a truck is within " + GRP_YARD_KM + " km." : "The pin was taken off.";
+  } else if (what === "samples") { out = grpSampleSend_(ctx);
   } else throw new Error("Unknown step.");
   propsStale_();
   return { ok: true, message: out, grp: grpView_() };

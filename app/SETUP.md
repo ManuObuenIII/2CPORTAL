@@ -446,7 +446,9 @@ Asked on December 14: "i want it to be as fast as facebook". Of the plan for it,
     - **Dispatchers and maintenance** (English): every SOS and every repair request.
     - **Security** (Tagalog): a truck within 5 km of the yard (`GRP_YARD_KM`), counted from the GPS of the driver app. Needs the pin of the yard, pasted on the card. Without the pin, or when the GPS says nothing, the guards are told when the truck leaves for the yard.
     - **Numbers:** clients and brokers from the Masterlist, riders from MANPOWER (position RIDER), dispatchers, maintenance and security from the accounts on Users when the same name is in MANPOWER with a number. A number typed on the card goes first and is kept in the tab TEXT NUMBERS; "No texts" leaves one person out.
-    - At most 300 texts a day (`GRP_DAY_MAX`), an SOS always goes. A status that reaches the server more than an hour late is not texted. Everything sent is in the tab TEXT LOG. The maker of the texting app sees the numbers and the words. Main switch `GRP_ON`. Only portal code: `sudo 2c get-code portal`.
+    - At most 300 texts a day (`GRP_DAY_MAX`), an SOS always goes. A status that reaches the server more than an hour late is not texted. Everything sent is in the tab TEXT LOG. The maker of the texting app sees the numbers and the words. Main switch `GRP_ON`.
+    - **Send all the samples (update 161):** the button on top of the card texts one sample of every automatic text, with made-up names, to the test number only, also while every group is Off. Once in 5 minutes.
+    - Only portal code: `sudo 2c get-code portal`.
 
 From the versions before: sheet check, proof of delivery, payroll, alerts on the driver's phone, fuel and waiting time reports, board roles, scrambled passwords, automatic Tala rows, dispatch from the office, no-update alerts, the weekly summary, cash advance requests and two-drop trips.
 

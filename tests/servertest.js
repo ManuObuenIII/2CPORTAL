@@ -11278,6 +11278,12 @@ console.log('— December 28 (step 125): an answer of Google Maps is held agains
   const M=GRP_DAY_MAX; GRP_DAY_MAX=1; ok(/^not sent: 1 texts today/.test(grpSend_('RIDER','TO PORT','z1','','2C: x')) && /queued/.test(grpSend_('DISPATCH','SOS','z2','','2C: y',{urgent:true})), 'over the day limit only an SOS goes'); GRP_DAY_MAX=M; sent();
   __smsDown=true; ok(/did not answer/.test(grpSend_('RIDER','TO PORT','z3','','2C: x')) && /^not sent/.test(grpSend_('RIDER','TO PORT','z4','','2C: x')), 'the service is down: it is not asked again for 5 minutes'); __smsDown=false;
   ok(boardSms(adm).mode==='TEST', 'the texts to drivers keep their own setting');
+  // update 161: one sample of every text, to the test number only
+  const before=JSON.stringify([grpCfg_(),boardSms(adm).mode]); delete __cache.sms_down; Object.keys(__cache).forEach(k=>{ if(/down/i.test(k)) delete __cache[k]; }); sent(); const rs=boardGrpSet(adm,{do:'samples'}); s=sent();
+  ok(s.length===16 && s.every(x=>String(x[0])==='0009') && s.every(x=>x[1].length<300) && /^SAMPLE 1\/16, DRIVERS\. 2C: May bagong byahe ka/.test(s[0][1]) && /^SAMPLE 16\/16, SECURITY\./.test(s[15][1]), 'all samples, to the test number only: '+rs.message+' '+JSON.stringify(s));
+  ok(new Set(s.map(x=>x[1].replace(/^SAMPLE \d+/,''))).size===16 && JSON.stringify([grpCfg_(),boardSms(adm).mode])===before, 'each another text, and no setting changed');
+  bad(()=>boardGrpSet(adm,{do:'samples'}),/Wait 5 minutes/,'not twice by a second tap'); delete __cache.grp_samples;
+  __smsDown=true; bad(()=>boardGrpSet(adm,{do:'samples'}),/^0 of 16 samples/,'the service is down'); __smsDown=false; ok(!__cache.grp_samples,'and it can be tried again at once');
   whOn_=K.wh; BOOKING_DELIVERY=K.d; SHIPPER_DELIVERY_TIME=K.t; mlRead_=K.p; TRIP_QUEUE=K.q; SHIP_BUDGET_REQUIRED=K.b; BOOKING_STOP=K.w; EMPTY_PHOTOS_ON=K.e; AUTO_BACK=K.a; CONTAINER_PHOTO_REQUIRED=K.i;
   for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
   keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; }); Object.keys(__props).forEach(k=>delete __props[k]); Object.assign(__props,keepProps); Object.keys(__cache).forEach(k=>delete __cache[k]); Object.assign(__cache,keepCache); workClear_(); propsStale_(); __sms.length=0;
