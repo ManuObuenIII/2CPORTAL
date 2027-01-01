@@ -2217,7 +2217,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /2 problems in the last 7 days/.test(await w.textContent('#pbLead')) && /2 line\(s\) in the last 7 days: 1 error\(s\), 1 slow request\(s\)/.test(await ckOf('Problem log')),
        'an error on this board and a slow request on a driver\'s phone are listed, newest first: ' + pr.map(x=>x.slice(0,80)).join(' || '));
     await w.evaluate(()=>{ window.__copied=''; Object.defineProperty(navigator,'clipboard',{ configurable:true, value:{ writeText:async t=>{ window.__copied=t; } } }); });
-    await w.click('#pbCopy'); await w.waitForFunction(()=>!!window.__copied);
+    await w.click('#pbHead'); await w.click('#pbCopy'); await w.waitForFunction(()=>!!window.__copied);
     const cp = await w.evaluate(()=>window.__copied);
     ok(/^2C PORTAL PROBLEM LOG · 2 latest/.test(cp) && /SLOW \| getStart \| took 31 s \| 31000 ms/.test(cp) && /BOARD \| ERROR \| boardActivity/.test(cp) && !/JUAN|DELA CRUZ|NAA ?1234|dispatch/i.test(cp), '"Copy the list" copies the lines without names and plates');
     await w.evaluate(()=>window.scrollTo(0, document.getElementById('pbCard').offsetTop-80));
