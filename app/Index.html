@@ -1610,6 +1610,7 @@ function gpsGot(p) {
   gpsRedraw();
   try { arriveCheck(); } catch (e) {}      // update 98: arrival saved by itself
   try { autoNavCheck(); } catch (e) {}      // update 98: navigation opens by itself on the way
+  try { gpsPins(); } catch (e) {}      // update 156
   try { leaveCheck(); } catch (e) {}      // update 98: out of the port, where to?
   try { truckRouteCheck(); } catch (e) {}      // update 104: on the truck route of the calculator?
 }
@@ -2463,7 +2464,11 @@ function banNote() {
     'Umiwas sa mga daang ito. Tingnan ang Mapa tab para sa buong listahan.</div>';
 }
 
-function onTap(status) {
+function onTap(status) {      // update 156: a status that does not fit where the phone is, is asked first
+  var w = gpsFar(status); GPSW.hit = null;
+  if (w) gpsWarnSheet(w, function() { onTapGo(status); }); else onTapGo(status);
+}
+function onTapGo(status) {
   var st = app.st || {};
   if (status === S.OTW_PICKUP) return newTripSheet();
   if (status === S.CONTAINER_OUT) return containerSheet();
@@ -2500,6 +2505,7 @@ function liveTapBack() {
   queueStatus(p, true);
 }
 async function sendStatus(status, extra) {
+  if (GPSW.hit) { if (GPSW.hit.status === status) extra = Object.assign({}, extra || {}, { gpsFar: GPSW.hit.m, gpsPlace: GPSW.hit.place }); GPSW.hit = null; }      // update 156
   if (status === S.OTW_EMPTY) {      // update 138: also from the question "Saan kayo papunta?"
     if (boxHolds(app.st)) { toast("Kunan muna ng litrato ang empty na container.", true); boxSheet(); return; }
     if (BOX.n) { toast("Ipinapadala pa ang mga litrato ng container…"); await BOX.chain; if (boxHolds(app.st)) { boxSheet(); return; } }
@@ -2925,18 +2931,20 @@ function boxMissing(st) {
   var all = boxAll(st); if (!all.length) return all;
   var have = {}; ((st.box && st.box.done) || []).forEach(function(k) { have[k] = 1; });
   outbox().forEach(function(i) { if (i.kind === "box" && i.payload && (i.payload.tripId === (st.tripId || "") || i.payload.tripId === "pending")) have[i.payload.containerNo + "|" + i.payload.spot] = 1; });
-  return all.filter(function(x) { var k = boxKey(st, x.no, x.id); return !have[x.no + "|" + x.id] && !BOX.fly[k] && !BOX.sent[k]; });
+  var redo = (st.box && st.box.redo) || {};      // update 156: sent back by the Pre-adviser, also when this phone sent it a moment ago
+  return all.filter(function(x) { var k = boxKey(st, x.no, x.id); if (redo[x.no + "|" + x.id] !== undefined && !have[x.no + "|" + x.id] && !BOX.fly[k]) return true; return !have[x.no + "|" + x.id] && !BOX.fly[k] && !BOX.sent[k]; });
 }
 function boxHolds(st) { var c = boxCfg(); return !!(c && c.need) && boxMissing(st).length > 0; }
 function boxPaint() { renderStatus(); if ($("bxBody")) boxDraw(); }
 function boxGot(p, res) {      // the portal has it
   BOX.sent[p.tripId + "|" + p.containerNo + "|" + p.spot] = 1;
-  if (app.st && res && res.tripId === app.st.tripId && res.done) { app.st.box = { done: res.done }; saveStatusCache(); }
+  if (app.st && res && res.tripId === app.st.tripId && res.done) { app.st.box = { done: res.done, redo: res.redo || {} }; saveStatusCache(); }
   boxPaint();
 }
 function boxAfter() { if (boxMissing(app.st).length) boxSheet(); }
 function boxSheet() {
-  var st = app.st || {}, el = openSheet('<h2>📷 Litrato ng empty na container</h2><p class="sub">Kunan ang bawat bahagi habang nasa warehouse pa. Kailangan ito ng shipping line.</p><div id="bxBody"></div>' +
+  var st = app.st || {}, redo = (st.box && st.box.redo) || {}, why = Object.keys(redo).map(function(k) { return redo[k]; }).filter(function(w, i, a) { return w && a.indexOf(w) === i; }).join(" · ");
+  var el = openSheet('<h2>📷 Litrato ng empty na container</h2><p class="sub">Kunan ang bawat bahagi habang nasa warehouse pa. Kailangan ito ng shipping line.</p>' + (why ? '<div class="ask-box" id="bxWhy"><b>⚠️ Ulitin ang mga litratong walang ✓</b><div>' + esc(why) + '</div></div>' : '') + '<div id="bxBody"></div>' +
     '<button class="btn good" id="bxOk">Tapos na</button><button class="btn ghost" id="bxNo">Mamaya na</button>');
   el.querySelector("#bxNo").onclick = closeSheet;
   el.querySelector("#bxOk").onclick = function() {
@@ -4863,7 +4871,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 163;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 166;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -5014,14 +5022,14 @@ function arriveCheck() {
   if (!t || !t.place) return;
   var key = (st.tripId || "") + "|" + st.status + "|" + (st.dropNo || 1) + "|" + placeKey(t.place);
   if (ARR.done[key]) return;
-  if (ARR.key !== key) { ARR.key = key; ARR.ll = null; ARR.asked = false; }
+  if (ARR.key !== key) { ARR.key = key; ARR.ll = null; ARR.r = 0; ARR.asked = false; }
   if (!ARR.ll) {
     if (ARR.asked || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
     ARR.asked = true;
-    placeMapGet(t.place).then(function(m) { if (ARR.key === key && m && m.exact && m.lat != null) { ARR.ll = [m.lat, m.lon]; arriveCheck(); } }).catch(function() { if (ARR.key === key) ARR.asked = false; });
+    placeMapGet(t.place).then(function(m) { if (ARR.key === key && m && m.exact && m.lat != null) { ARR.ll = [m.lat, m.lon]; ARR.r = Number(m.radius) || 0; arriveCheck(); } }).catch(function() { if (ARR.key === key) ARR.asked = false; });
     return;
   }
-  var r = Number(aa.meters) || 200;
+  var r = ARR.r || Number(aa.meters) || 200;      // update 156: a place may have its own radius
   if ((app.pos.acc || 0) > Math.max(100, r)) return;      // a rough fix (wifi, cell towers) does not count
   var d = navMeters([app.pos.lat, app.pos.lon], ARR.ll);
   if (d > r) return;
@@ -5095,11 +5103,49 @@ function leaveCheck() {
   if ((app.pos.acc || 0) > 100) return;
   var here = [app.pos.lat, app.pos.lon];
   if (LEAVE.key !== key) { LEAVE.key = key; LEAVE.from = here; return; }      // where the truck was when the work there ended (the first good fix)
-  if (navMeters(LEAVE.from, here) < (Number(al.meters) || 300)) return;
+  var gone = navMeters(LEAVE.from, here);
+  if (leaveAuto(al, st, sp, gone)) { LEAVE.done[key] = 1; return; }      // update 156
+  if (gone < (Number(al.meters) || 300)) return;
   if (Date.now() - ARR.boot < 20000) return;
   if (document.querySelector("#sheetRoot .sheet") || $("lockBg") || NAV) return;      // never over a form or the map: the next fix asks
   LEAVE.done[key] = 1;
   leaveSheet(st, sp);
+}
+// Update 156 (the minutes: "Verified departure from origin → On the way to destination"): the truck has left, twice in a row by a good GPS, and the next place is
+// known: On The Way is saved without a tap. Anything that still holds the trip (photos, the word of dispatch, a budget) keeps its button away, and this too
+function leaveAuto(al, st, sp, gone) {
+  var g = sp.go.length === 1 ? sp.go[0] : null, m = Number(al.auto) || 0;
+  if (!m || !g || [S.OTW_DROP, S.OTW_EMPTY].indexOf(g.status) < 0 || (app.pos.acc || 0) > 50 || gone < m) { LEAVE.far = 0; return false; }
+  LEAVE.far = (LEAVE.far || 0) + 1; if (LEAVE.far < 2 || Date.now() - ARR.boot < 20000) return false;
+  if (document.querySelector("#sheetRoot .sheet") || $("lockBg")) return false;      // never over a form the driver is filling
+  if (g.status === S.OTW_EMPTY && (!st.emptyReturnTo || boxHolds(st))) return false;
+  var btn = $("nextBtns").querySelector('button[data-s="' + g.status + '"]'); if (!btn || btn.disabled) return false;
+  LEAVE.far = 0;
+  sendStatus(g.status, Object.assign({ notes: "Auto: umalis na (GPS, " + Math.round(gone) + " m mula sa " + sp.at + ")" }, g.extra || {}));
+  setTimeout(function() { toast("🚛 Umalis na kayo: awtomatikong na-update ang status sa " + g.status + " papunta sa " + shortText(g.to) + "."); }, 3200);
+  return true;
+}
+/* Update 156 ("Manual status conflicts with GPS → Warning and verification"): a status of a place, tapped while the phone is far from its pin, is asked once
+   more. Only with an exact pin that the phone already has and a good, fresh GPS: no signal and no pin never stop a driver. */
+var GPSW = { asked: {}, hit: null };
+function gpsPlaceOf(status, st) {
+  var drop = st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop;
+  return status === S.AT_PICKUP || status === S.CONTAINER_OUT ? st.pickup : [S.AT_DROP, S.UNLOAD_START, S.UNLOAD_END].indexOf(status) > -1 ? drop : status === S.AT_EMPTY ? st.emptyReturnTo :
+    status === S.DROPPED ? ([S.OTW_EMPTY, S.AT_EMPTY].indexOf(st.status) > -1 ? st.emptyReturnTo : drop) : "";
+}
+function gpsPins() {      // the pins of this trip are fetched ahead, once in ten minutes each
+  var st = app.st; if (!(app.init && app.init.gpsWarn) || !st || !st.tripId || !navigator.onLine || Date.now() - ARR.boot < 20000) return;
+  [st.pickup, st.drop, st.drop2, st.emptyReturnTo].forEach(function(p) { var k = placeKey(p); if (!k || (GPSW.asked[k] && Date.now() - GPSW.asked[k] < 600000)) return; GPSW.asked[k] = Date.now(); placeMapGet(p).catch(function() {}); });
+}
+function gpsFar(status) {
+  var lim = Number((app.init || {}).gpsWarn) || 0, p = lim && app.st ? gpsPlaceOf(status, app.st) : "", m = p ? DMAP[placeKey(p)] : null;
+  if (!m || !m.exact || m.lat == null || !app.pos || Date.now() - (app.pos.at || 0) > 180000 || (app.pos.acc || 0) > 200) return null;
+  var d = navMeters([app.pos.lat, app.pos.lon], [m.lat, m.lon]); return d > lim ? { status: status, place: p, m: Math.round(d) } : null;
+}
+function gpsWarnSheet(w, go) {
+  var el = openSheet('<h2>⚠️ Malayo pa kayo sa ' + esc(shortText(w.place)) + '</h2><p class="sub">Ayon sa GPS, ' + navKm(w.m) + ' pa ang layo ninyo. Sigurado ba kayo sa status na <b>' + esc(tapLabel(w.status, app.st || {})) + '</b>? Malalaman ito ng dispatch.</p><button class="btn ghost" id="gwGo">Oo, tama ang status</button><button class="btn" id="gwNo">Hindi pa, bumalik</button>');
+  el.querySelector("#gwNo").onclick = closeSheet;
+  el.querySelector("#gwGo").onclick = function() { closeSheet(); GPSW.hit = w; go(); };
 }
 function leaveSheet(st, sp) {
   var i = app.init || {}, seen = {};
