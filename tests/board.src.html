@@ -373,6 +373,14 @@
     .bar label { margin:0; }
     .note { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:13px; }
     .pb-det { font-size:11px; word-break:break-word; max-width:340px; }
+    /* update 163: the problem log opens and closes with a tap on its title; a long line shows two rows of text and opens with a tap */
+    .pb-head { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; padding:4px 0; margin:0; font:inherit; color:inherit; text-align:left; cursor:pointer; border-radius:8px; }
+    .pb-head:focus-visible { outline:2px solid var(--brand2); outline-offset:2px; }
+    .pb-head .pb-t { flex:1; min-width:0; } .pb-head .sub { display:block; font-weight:400; }
+    .pb-head .pb-chev { flex:none; font-size:20px; line-height:1; color:var(--sub); transition:transform .18s; transform:rotate(-90deg); } .pb-head[aria-expanded="true"] .pb-chev { transform:none; }
+    #pbCard h3 { margin:0; } #pbBody { margin-top:10px; }
+    #pbList td.pb-msg { min-width:260px; max-width:340px; } #pbList td.pb-dev { min-width:200px; } #pbList td.pb-msg > div, #pbList td.pb-dev > div { overflow-wrap:anywhere; }
+    #pbList tr.pb-row { cursor:pointer; } #pbList tr.pb-row:not(.open) .pb-cut { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
     #spDue > summary { cursor:pointer; } .sp-due { margin:6px 0 0; padding-left:18px; color:#431407; } .sp-due li { margin:3px 0; } .sp-due .pill { margin-left:2px; }
     tr.more td { background:#fafafa; }
     tr.more table th { border-bottom-width:1px; }
@@ -2119,9 +2127,11 @@
     <div data-tab="check" hidden>
       <div class="bar"><button class="btn sm" id="ckRun">Run the check again</button><div class="grow sub" id="ckLabel"></div></div>
       <div class="card" id="pbCard" hidden>
-        <div class="row" style="flex-wrap:wrap"><h3 class="grow">Problem log</h3><button class="btn sm plain" id="pbCopy">Copy the list</button></div>
-        <p class="sub" id="pbLead"></p>
-        <div class="scroll" id="pbList"></div>
+        <h3><button type="button" class="pb-head" id="pbHead" aria-expanded="false" aria-controls="pbBody"><span class="pb-t">Problem log<span class="sub" id="pbSum"></span></span><span class="pb-chev" aria-hidden="true">▾</span></button></h3>
+        <div id="pbBody" hidden>
+          <div class="row" style="flex-wrap:wrap"><p class="sub" id="pbLead" style="flex:1 1 260px"></p><button class="btn sm plain" id="pbCopy">Copy the list</button></div>
+          <div class="scroll" id="pbList"></div>
+        </div>
       </div>
       <div class="card" id="smCard" hidden>
         <h3>Texts to drivers</h3>
@@ -2832,7 +2842,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 162;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 164;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -13641,17 +13651,24 @@ $("ckRun").onclick = loadCheck;
 // What went wrong on the drivers' phones, on this board and in the timed jobs (the PROBLEM LOG tab), newest first
 // Update 94: the list comes from boardProblems, which reads only the newest rows of PROBLEM LOG. The board keeps the last answer (in memory),
 // so opening Check again shows it at once; it is read again then, and every PB_EVERY ms while Check is open.
-var PBV = { data: null, busy: false, old: false, check: null, timer: 0 }, PB_EVERY = 30000;
+var PBV = { data: null, busy: false, old: false, check: null, timer: 0, open: {} }, PB_EVERY = 30000;
+// Update 163 (MANU, January 1: "make this problem logs collapsible"): the card is closed until its title is tapped, and shows the count; it stays as left until the board is opened anew
+$("pbHead").onclick = function() { var open = $("pbBody").hidden; $("pbBody").hidden = !open; this.setAttribute("aria-expanded", open ? "true" : "false"); };
+$("pbList").onclick = function(e) {
+  var tr = e.target.closest ? e.target.closest("tr.pb-row") : null; if (!tr || String(window.getSelection && window.getSelection() || "")) return;      // text being marked to copy stays as it is
+  var k = tr.getAttribute("data-k"); if (PBV.open[k]) delete PBV.open[k]; else PBV.open[k] = 1;
+  tr.classList.toggle("open", !!PBV.open[k]);
+};
 async function loadProblems(quiet) {
   if (PBV.old || PBV.busy || !B.token) return;
   PBV.busy = true;
-  if (!PBV.data && !quiet) { $("pbCard").hidden = false; $("pbLead").textContent = "Reading the problem log…"; $("pbCopy").hidden = true; }
+  if (!PBV.data && !quiet) { $("pbCard").hidden = false; $("pbSum").textContent = $("pbLead").textContent = "Reading the problem log…"; $("pbCopy").hidden = true; }
   try {
     var r = await call("boardProblems", B.token);
     PBV.data = r; softly(quiet ? 1 : 0, function() { renderProblems(r.problems); });
   } catch (e) {
     if (/function not found|boardProblems is not a function/i.test(String(e && e.message || e))) { PBV.old = true; if (CK.data) renderProblems(CK.data.problems); }      // the server is older than 94: the sheet check brings the list
-    else if (!quiet && !PBV.data) $("pbLead").textContent = "The problem log could not be read just now. It is tried again in a moment.";
+    else if (!quiet && !PBV.data) $("pbSum").textContent = $("pbLead").textContent = "The problem log could not be read just now. It is tried again in a moment.";
   }
   PBV.busy = false;
   clearTimeout(PBV.timer);
@@ -13663,14 +13680,16 @@ function renderProblems(p) {
   $("pbCard").hidden = !p || !p.on;
   if (!p || !p.on) return;
   var n7 = p.rows.filter(function(x) { return x.ms > p.nowMs - 7 * 86400000; }).length;
+  $("pbSum").textContent = p.rows.length ? n7 + " in the last 7 days" : "Nothing went wrong so far";
   $("pbLead").textContent = p.rows.length ? n7 + (n7 === 1 ? " problem" : " problems") + " in the last 7 days. An error on a driver's phone or on this board, a request that took " + p.slowSeconds +
     " seconds or more, and a timed job that failed are written here by themselves. \"Copy the list\" copies it without names and plates, to send to whoever looks after the portal."
     : "Nothing went wrong so far. An error on a driver's phone or on this board, a request that took " + p.slowSeconds + " seconds or more, and a timed job that failed are written here by themselves.";
   $("pbCopy").hidden = !p.rows.length;
   $("pbList").innerHTML = p.rows.length ? '<table><tr><th>When</th><th>Where</th><th>Who</th><th>Kind</th><th>Doing</th><th>Problem</th><th>Device</th></tr>' + p.rows.map(function(x) {
     var k = PB_KIND[x.kind] || ["", x.kind];
-    return '<tr><td class="nw">' + esc(x.at) + '</td><td class="nw">' + esc(x.where) + '</td><td>' + esc(x.who) + (x.plate ? '<div class="muted">' + esc(x.plate) + '</div>' : '') + '</td><td><span class="pill ' + k[0] + '">' + esc(k[1]) + '</span></td><td>' + esc(x.doing) +
-      '</td><td>' + esc(x.msg) + (x.det ? '<div class="muted pb-det">' + esc(x.det) + '</div>' : '') + '</td><td class="muted pb-det">' + esc(x.device) + '</td></tr>'; }).join("") + '</table>' : '';
+    var key = [x.ms, x.who, x.doing, x.msg].join("|");
+    return '<tr class="pb-row' + (PBV.open[key] ? ' open' : '') + '" data-k="' + esc(key) + '"><td class="nw">' + esc(x.at) + '</td><td class="nw">' + esc(x.where) + '</td><td>' + esc(x.who) + (x.plate ? '<div class="muted">' + esc(x.plate) + '</div>' : '') + '</td><td><span class="pill ' + k[0] + '">' + esc(k[1]) + '</span></td><td>' + esc(x.doing) +
+      '</td><td class="pb-msg"><div class="pb-cut">' + esc(x.msg) + '</div>' + (x.det ? '<div class="muted pb-det pb-cut">' + esc(x.det) + '</div>' : '') + '</td><td class="muted pb-det pb-dev"><div class="pb-cut">' + esc(x.device) + '</div></td></tr>'; }).join("") + '</table>' : '';
 }
 $("pbCopy").onclick = async function() {
   var src = PBV.data || PBV.check || CK.data, p = src && src.problems; if (!p || !p.rows.length) return;

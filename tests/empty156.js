@@ -42,7 +42,7 @@ const seed = () => { setupPortal(); UPDATE_POPUP = false; __props.INCOMING_SHEET
 
   console.log('— Pre-adviser: photos sent back, the 2 hours, the nomination');
   let s = await open('pre'); await login(s, 'pre156');
-  ok(await s.evaluate(() => APP_BUILD >= 162 && PAGE_BUILD === APP_BUILD && APP_CHANGES.some(x => x.v === 162) && groundOn_() && NOMINATE_WAIT_HOURS === 2 && AUTO_ARRIVE_METERS === 100), 'delivered: on, 2 hours, 100 meters');
+  ok(await s.evaluate(() => APP_BUILD >= 164 && PAGE_BUILD === APP_BUILD && APP_CHANGES.some(x => x.v === 164) && groundOn_() && NOMINATE_WAIT_HOURS === 2 && AUTO_ARRIVE_METERS === 100), 'delivered: on, 2 hours, 100 meters');
   await s.evaluate(() => { backRun_(PL); shoot(); return loadPreadv(true).catch(() => 0); }); await s.evaluate(() => go('preadv')); const me = '#pvList .pv-item[data-no="MSKU1234565"]'; await s.click('#pvSeg button[data-f="ALL"]'); await s.waitForSelector(me + ' [data-pv="badphotos"]');
   await s.click(me + ' [data-pv="badphotos"]'); await s.click('#pvSave'); ok(/Type what is wrong/.test(await s.waitForFunction(() => { const t = document.querySelector('#pvMsg').textContent; return /Type/.test(t) && t; }).then(h => h.jsonValue())), 'the reason is needed');
   await s.check('.pv-spots input[value="DOOR"]'); await s.fill('#pvNote', 'The number cannot be read'); await shot(s, 'b530-photos-not-right'); await s.click('#pvSave'); await s.waitForFunction(() => !document.querySelector('#pvNote'));

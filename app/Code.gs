@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 162;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 164;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,7 +294,7 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 162, date: "Jan 1, 2027",
+  { v: 164, date: "Jan 1, 2027",
     o: ["Empties are taken care of by the Pre-adviser and the CY. With no pre-advise 2 hours after the request, the Pre-adviser nominates the empty for grounding and the CY confirms its slot. The planner does not approve it any more; Fleet shows where it stands.",
         "A pre-advise that comes before the empty is down at TCSI stops the grounding: the driver is sent to the return place, and the office is told.",
         "Container yard: All available empties, the nearest return booking first, in red, orange, yellow or green by the time left, and in blue when there is a pre-advise but no booking yet. The same colors are on the yard map. One whose booking passed goes back to the Pre-adviser.",
@@ -303,6 +303,9 @@ var APP_CHANGES = [
     d: ["Awtomatikong nagbabago ang status kapag 100 metro na lang kayo sa lugar, at kapag nakaalis na kayo at alam na ang susunod na pupuntahan.",
         "Kapag malayo pa kayo sa lugar ng status na pinindot, magtatanong muna ang app.",
         "Kapag may litrato ng empty na kailangang ulitin, lalabas dito kung alin at bakit."] },
+  { v: 163, date: "Jan 1, 2027",
+    o: ["Check: the Problem log is closed and shows only its count. Tap its title to open or close it.", "Its lines are short now. Tap a line to read all of it."],
+    d: [] },
   { v: 161, date: "Jan 1, 2027",
     o: ["Check, Texts to the other groups: the button Send all the samples texts one sample of every automatic text, the trip text of the drivers too, to the test number only."],
     d: [] },
