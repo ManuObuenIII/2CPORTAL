@@ -4455,6 +4455,12 @@ async function chatPhoto() {
 }
 // Recording inside the page needs the microphone, which some phones and in-app browsers do not allow here.
 // Then the tap opens the phone's own voice recorder (or a saved audio file) instead.
+// update 153: an iPhone refuses the microphone (InvalidStateError) while the page has told it that it only plays sound, as the radio does to be heard
+// with the silent switch on. So every microphone is opened here, which says "play-and-record" first, and closed with micFree.
+var MIC = 0;      // microphones that are open or being asked for
+function soundAs(x) { if (MIC) x = "play-and-record"; try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }
+function micStream(q) { MIC++; soundAs(""); return navigator.mediaDevices.getUserMedia(q).catch(function(e) { micFree(); throw e; }); }
+function micFree() { MIC = Math.max(0, MIC - 1); if (!MIC) soundAs("auto"); }
 function micAllowed() {
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) return false;
   var pol = document.permissionsPolicy || document.featurePolicy;
@@ -4478,14 +4484,14 @@ function chatMic() {
   if (!micAllowed()) { $("chatAudioIn").value = ""; $("chatAudioIn").click(); return; }
   var room = CHAT.room.room;
   recShow(true, "Payagan ang mikropono…", false); $("chatRecSend").hidden = true;
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
-    if (!CHAT.room || CHAT.room.room !== room || !$("chatRec") || $("chatRec").hidden) { stream.getTracks().forEach(function(t) { t.stop(); }); return; }
+  micStream({ audio: true }).then(function(stream) {
+    if (!CHAT.room || CHAT.room.room !== room || !$("chatRec") || $("chatRec").hidden) { stream.getTracks().forEach(function(t) { t.stop(); }); micFree(); return; }
     var mt = recMime(), mr;
     try { mr = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream); } catch (e) { mr = new MediaRecorder(stream); }
     var rec = chatRec = { mr: mr, chunks: [], t0: Date.now(), room: room, send: false, secs: 0 };
     mr.ondataavailable = function(e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
     mr.onstop = function() {
-      clearInterval(chatRecTimer); stream.getTracks().forEach(function(t) { t.stop(); });
+      clearInterval(chatRecTimer); stream.getTracks().forEach(function(t) { t.stop(); }); micFree();
       if (chatRec === rec) chatRec = null;
       if (rec.send && rec.secs >= 0.8 && rec.chunks.length) chatSendVoice(new Blob(rec.chunks, { type: mr.mimeType || rec.chunks[0].type || "audio/webm" }), rec.secs, rec.room);
     };
@@ -4857,7 +4863,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 152;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 155;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -5841,13 +5847,13 @@ var RAD = (function() {
       how: "Pindutin nang matagal ang button habang nagsasalita. Bitawan kapag tapos na.", heard: "Live. Nakakarinig: ", nobody: "Walang nakikinig ngayon: walang ibang naka-connect.", nobody1: "Hindi niya maririnig ngayon: sarado ang app niya o walang signal.",
       busy4: "Marami nang nagsasalita. Sandali lang at subukan ulit.", long: "Naputol: hanggang isang minuto lang ang isang pindot.", who: "Pumili kung sino ang kakausapin.",
       blocked: "Nakaharang ang mikropono. Payagan ang mikropono sa settings ng browser, tapos subukan ulit.", nodev: "Walang makitang mikropono sa device na ito.", busy: "Ginagamit ng ibang app ang mikropono. Isara iyon at subukan ulit.",
-      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
+      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", odd: "Hindi nabuksan ang mikropono. Isara ang 2C Driver at buksan ulit.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
     en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", onLock: "On. You hear it also while the phone is locked.", others: " more with the radio on", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK NOW<br><small>Let go when done</small>",
       all: "Everyone", office: "Dispatch", one: "One driver…", none: "Live, like a call. Nothing is recorded: only those who are connected now can hear it.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
       how: "Hold the button (or the space bar) while you talk. Let go when you are done.", heard: "Live. Listening: ", nobody: "Nobody hears you: nobody else is connected.", nobody1: "This driver does not hear you now: 2C Driver is closed there, or there is no signal.",
       busy4: "Several people are talking. Wait a moment and try again.", long: "Cut off: one minute at a time.", who: "Choose who to talk to.",
       blocked: "The browser blocks the microphone. Press the icon left of the web address, allow the microphone, and try again.", nodev: "No microphone was found on this device. Plug one in or switch it on, and try again.", busy: "Another program is using the microphone. Close it and try again.",
-      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
+      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", odd: "The microphone did not open. Close 2C Board and open it again.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
   };
   var LSK = "2c_radio", RATE = 16000, N = 640, FRAME = 324;      // one piece = 640 samples = 40 ms = 324 bytes
   var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, asked = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
@@ -5936,9 +5942,9 @@ var RAD = (function() {
 
   /* ---- hearing ---- */
   function audio() { if (!ctx) { var A = window.AudioContext || window.webkitAudioContext; if (A) { ctx = new A({ latencyHint: "interactive" }); ctx.onstatechange = function() { if (ctx.state === "running") flush(); }; } } return ctx; }
-  function session(x) { try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }      // iPhone: heard with the silent switch on too
+  var session = soundAs;      // iPhone: heard with the silent switch on too
   function wake() {
-    clearTimeout(idleT); session(mic ? "play-and-record" : "playback");
+    clearTimeout(idleT); session("playback");
     var c = audio(); if (c && c.state !== "running") { var p = c.resume(); if (p && p.then) p.then(flush, function() {}); }
   }
   function rest() { clearTimeout(idleT); idleT = setTimeout(function() { if (ctx && !mic && !talk && !live() && !held.length) { ctx.suspend(); session("auto"); } }, 10000); }
@@ -5978,8 +5984,8 @@ var RAD = (function() {
     if (mic && mic.s.getTracks().every(function(x) { return x.readyState === "live"; })) { cb(); return; }
     closeMic();
     if (!micAllowed()) { setTimeout(function() { fail("NoMic", ""); }, 0); return; }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
-      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); cb(); return; }      // let go before the microphone was there
+    micStream({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); cb(); return; }      // let go before the microphone was there
       closeMic();      // pressed twice before the first answer
       var m = mic = { s: s, nodes: [], buf: new Float32Array(N), n: 0, acc: 0, cnt: 0, ph: 0, c: { p: 0, i: 0 } };
       wake();
@@ -5993,7 +5999,7 @@ var RAD = (function() {
   }
   function closeMic() {
     clearTimeout(micT); var m = mic; mic = null; if (!m) return;
-    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); });
+    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); }); micFree();
     if (live()) session("playback"); else rest();
   }
   // What the microphone gives, at the speed of the device → 16,000 a second → pieces of 40 ms, while somebody holds the button
@@ -6008,7 +6014,7 @@ var RAD = (function() {
     }
   }
   function micSay(n, m) {
-    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : t.nomic, 60000, true);
+    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : n === "NoMic" ? t.nomic : t.odd + " (" + n + ")", 60000, true);
     try { pbAdd("ERROR", "radio: microphone", n + (m ? ": " + m : ""), (window.top === window ? "own page" : "in the app page") + " · allowed here: " + micAllowed()); } catch (e) {}
   }
   function ready(k) { if (k.go && k.mic && k.st === "wait") { k.st = "rec"; if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} } paint(); }
@@ -6046,7 +6052,7 @@ var RAD = (function() {
   }
   function askMic() {
     if (!micAllowed()) micSay("NoMic", "");
-    else navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }, function(e) { if (on) micSay(e && e.name || "Error", e && e.message); });
+    else micStream({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); }, function(e) { if (live()) session("playback"); if (on) micSay(e && e.name || "Error", e && e.message); });
   }
   function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) { connect(); if (always() && !asked) { asked = true; askMic(); } } paint(); }
 

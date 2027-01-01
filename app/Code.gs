@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 152;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 155;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,16 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 155, date: "Jan 1, 2027",
+    o: ["Pre-adviser: the return place is chosen from a list of the ports and the container yards, and an LCT cannot be saved without it. A place that is not on the list can still be typed under Other place.",
+        "The time of an LCT, a return booking, a booking and a preferred delivery is chosen by the hour, without minutes. Times already saved with minutes stay as they are."],
+    d: [] },
+  { v: 154, date: "Jan 1, 2027",
+    o: ["Pre-adviser: a container shows under To do as soon as the driver has unloaded it, on top of the list and marked UNLOADED. Before, one whose line needs photos stood only under Photos."],
+    d: [] },
+  { v: 153, date: "Jan 1, 2027",
+    o: ["Radio on an iPhone: holding the button opens the microphone again. Before, it said that the microphone does not work on this page."],
+    d: ["Radyo sa iPhone: gumagana na ulit ang mikropono kapag pinindot nang matagal ang button."] },
   { v: 152, date: "Dec 31, 2026",
     o: ["Fleet and Assign trips: a GPS older than 24 hours is no longer used for the ETA to the port. That truck is counted from the travel times of the Masterlist."],
     d: [] },
@@ -2241,6 +2251,15 @@ function portalPageJs_() {
       card.appendChild(dv);
     });
   }
+  // Update 155: the delivery time is chosen by the hour; one kept with minutes stays until another is chosen
+  function hrs(now) {
+    var w = function(h, m) { return (h % 12 || 12) + (m ? ":" + m : "") + (h < 12 ? " AM" : " PM"); }, t = (now || "").split(":"), out = '<option value="">Choose the hour</option>';
+    for (var i = 0; i < 24; i++) {
+      var v = (i < 10 ? "0" : "") + i + ":00"; out += '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + w(i, "") + '</option>';
+      if (t.length > 1 && +t[0] === i && t[1] !== "00") out += '<option value="' + esc(now) + '" selected>' + w(i, t[1]) + '</option>';
+    }
+    return out;
+  }
   function pickDlv(x) {
     if (!WH) { loadWh(function() { pickDlv(x); }); return; }
     var l = WH.list || [], cur = x.dlv ? x.dlv.id : "", od = x.dlv ? x.dlv.onDay || "" : "", ot = x.dlv ? x.dlv.onTime || "" : "";
@@ -2249,7 +2268,7 @@ function portalPageJs_() {
       (l.length ? '<div class="whp" role="radiogroup" aria-label="Warehouses">' + l.map(function(w) { return '<label class="whc"><input type="radio" name="whp" value="' + esc(w.id) + '"' + (w.id === cur ? ' checked' : '') + '><span><b>' + esc(w.name) + '</b><br>' + esc(whLine(w)) + '</span></label>'; }).join("") + '</div>'
         : '<p class="r">You have no warehouse yet. Add one first.</p>') +
       (DTIME && l.length ? '<div class="dlw"><div><label for="dDay">Delivery date</label><input id="dDay" type="date" min="' + iso(today) + '" max="' + iso(new Date(today.getTime() + DAHEAD * 86400000)) + '" value="' + esc(od) + '"></div>' +
-        '<div><label for="dTime">Time</label><input id="dTime" type="time" step="900" value="' + esc(ot) + '"></div></div><p class="r dlh">When you want it delivered. The time may be left empty.</p>' : '') +
+        '<div><label for="dTime">Time</label><select id="dTime">' + hrs(ot) + '</select></div></div><p class="r dlh">When you want it delivered. The time may be left empty.</p>' : '') +
       (l.length ? '<button type="button" class="go" id="dGo">Save</button>' : '') + (cur ? '<button type="button" class="lnk" id="dClr">No warehouse for now</button>' : '') +
       '<button type="button" class="lnk" id="dAdd">Add a warehouse</button><div class="er" id="dErr" role="alert"></div>');
     var send = function(id) {
@@ -19010,16 +19029,24 @@ function padvOut_(x, m) {
   var r = x.rec || {}, c = x.cyc, now = Date.now(), last = r.reqAt ? r.follow.length ? shipDate_(r.follow[r.follow.length - 1]) : r.reqAt : null, day = function(d) { return fmt_(d, "yyyy-MM-dd"); };
   if (last && !(last instanceof Date)) last = r.reqAt;
   return { containerNo: x.containerNo, state: x.state, size: x.size, line: x.line, client: x.client, consignee: x.consignee, broker: x.broker, bl: x.bl, rule: x.rule ? x.rule.line : "",
-    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
+    out: c.out ? when_(new Date(c.out)) : "", empty: c.empty ? when_(new Date(c.empty)) : "", emptyMs: c.empty || 0, back: c.back ? when_(new Date(c.back)) : "", at: short_(c.at || ""), sinceMs: c.start || ms_(r.addedAt), typed: !c.start,
     photosAt: r.photosAt ? when_(r.photosAt) : "", photosBy: r.photosBy || "", reqAt: r.reqAt ? when_(r.reqAt) : "", reqBy: r.reqBy || "", ref: r.ref || "", follows: r.follow ? r.follow.length : 0,
     lastAt: last ? when_(last) : "", due: x.state === "REQUESTED" && day(last) < day(new Date(now)), late: x.state === "REQUESTED" && now - r.reqAt.getTime() >= PREADV_FOLLOW_DAYS * 86400000,
     waitDays: r.reqAt ? daysAgo_(r.reqAt.getTime(), now) : 0,
-    lct: x.lct ? when_(x.lct) : "", lctMs: x.lct ? x.lct.getTime() : 0, lctDay: x.lct ? day(x.lct) : "", lctTime: x.lct ? fmt_(x.lct, "HH:mm") : "", lctFrom: x.lctFrom, lctBy: r.lctBy || "", returnTo: x.returnTo, noBook: !!r.noBook,
+    lct: x.lct ? when_(x.lct) : "", lctMs: x.lct ? x.lct.getTime() : 0, lctDay: x.lct ? day(x.lct) : "", lctTime: x.lct ? fmt_(x.lct, "HH:mm") : "", lctFrom: x.lctFrom, lctBy: r.lctBy || "", returnTo: x.returnTo, returnPick: padvPick_(x.returnTo), noBook: !!r.noBook,
     booking: x.bookText, bookDay: x.book ? day(x.book) : "", bookTime: x.book ? fmt_(x.book, "HH:mm") : "", bookBy: r.bookAt ? r.bookBy : "", note: r.note || "", rec: !!x.rec, closedBy: r.closedBy || "",
     photos: r.photos || [], check: r.mail === "SENDING" && now - ms_(r.reqAt) > 600000 ? "The sending stopped halfway. Look in the Sent folder: if the email is there, follow up by hand; if not, press Undo and send it again." : r.check || "", checkAt: r.checkAt ? when_(r.checkAt) : "", reply: r.reply || "",
     mail: r.mail || "", wait: m && m.mode !== "OFF" && x.state === "READY" && x.rule && x.rule.how === "EMAIL" ? padvMailWait_(x, m, false) || "NEXT" : "",
     undo: r.bookAt ? "the booking" : r.lctAt ? "the LCT" : r.follow && r.follow.length ? "the last follow-up" : r.reqAt ? "the request" : r.photosAt ? "Photos complete" : "" };
 }
+// Update 155: the return places to choose from: the ports, and every container yard the portal knows (RETURN DEPOTS, the Masterlist, DEPOTS). Not our own yard.
+function padvReturns_() {
+  var m = master_(), seen = {}, cys = [];
+  (m.returnDepots || []).concat(m.depots || []).forEach(function(d) { var n = up_(d), k = normKey_(n); if (!k || seen[k] || isTala_(n) || portOf_(n)) return; seen[k] = true; cys.push(n); });
+  return { ports: PORTS.map(up_), cys: cys.sort() };
+}
+// The place already kept ("MIP", an email's words) as it stands on that list; one that is not on it stays as written
+function padvPick_(to) { return up_(portOf_(to) || to); }
 function padvCan_(ctx, what) { return ctx.perms.indexOf("preadv") > -1 || (what !== "line" && ctx.perms.indexOf("dispatch") > -1) || (what === "book" && ctx.perms.indexOf("book") > -1); }
 function padvNeed_(token, what, locked) {
   var ctx = needOfficeCtx_(token);
@@ -19036,6 +19063,7 @@ function boardPreadvice(token) { var a = arguments; return readOnce_(function() 
   if (PREADV_PLACE) try { pl = padvPlaces_(its); } catch (e) { jobProblem_("padvPlaces_", e); }      // the list never waits for it
   return { places: !!pl, items: its.map(function(x) { var o = padvOut_(x, mail); if (pl) o.place = pl[x.containerNo] || null; return o; }).sort(function(p, q) { return p.sinceMs - q.sinceMs; }), days: PREADV_DAYS, followDays: PREADV_FOLLOW_DAYS, hows: PADV_HOWS, lock: BOOKER_LOCK && PREADV_LCT_LOCK, lockYard: PREADV_LOCK_YARD,
     photosMax: PREADV_PHOTOS_MAX, mail: PREADV_MAIL && act ? { mode: mail.mode, test: mail.test, cc: mail.cc, by: mail.by, at: mail.at ? when_(new Date(mail.at)) : "", ran: mail.ran ? when_(new Date(mail.ran)) : "", said: mail.said, box: padvMailbox_(), can: ctx.perms.indexOf("users") > -1 } : null,
+    returns: padvReturns_(),
     can: { act: padvCan_(ctx, "act"), line: padvCan_(ctx, "line"), book: padvCan_(ctx, "book") },
     lines: l.list.map(function(r) { return { line: r.line, other: r.other, gate: r.gate, photo: r.photo, how: r.how, to: r.to, note: r.note, on: r.on, by: r.by, at: r.at ? when_(r.at) : "" }; }) };
 }); }
@@ -19115,7 +19143,8 @@ function boardPreadvAct(token, p) {
       if (!cro || clean_(p.day) || clean_(p.time)) {
         lct = padvDate_(p.day, p.time, "LCT");
         if (lct.getTime() < now.getTime()) throw new Error("That LCT has already passed. Check the date and the time.");
-      } else if (!to) throw new Error("Type the return place that the CRO gives.");
+      }
+      if (!to) throw new Error(cro ? "Choose the return place that the CRO gives." : "Choose the return place.");      // update 155: needed with every LCT
       var bookOff = r.bookAt && lct && r.bookAt.getTime() >= lct.getTime();
       f = { "LCT": lct, "RETURN TO": to, "NO BOOKING": p.noBook === true ? "Yes" : "", "LCT SAVED AT": now, "LCT SAVED BY": who, "CHECK": "", "CHECK AT": "" };
       if (p.ref !== undefined) f["REFERENCE"] = txt_(p.ref, 60);

@@ -2812,7 +2812,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 152;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 155;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -7222,6 +7222,12 @@ $("chatPhotoIn").onchange = function() {
   img.src = url;
 };
 // Recording in the page needs the microphone. Where the browser does not allow it here, a sound file can be chosen instead.
+// update 153: an iPhone refuses the microphone (InvalidStateError) while the page has told it that it only plays sound, as the radio does to be heard
+// with the silent switch on. So every microphone is opened here, which says "play-and-record" first, and closed with micFree.
+var MIC = 0;      // microphones that are open or being asked for
+function soundAs(x) { if (MIC) x = "play-and-record"; try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }
+function micStream(q) { MIC++; soundAs(""); return navigator.mediaDevices.getUserMedia(q).catch(function(e) { micFree(); throw e; }); }
+function micFree() { MIC = Math.max(0, MIC - 1); if (!MIC) soundAs("auto"); }
 function micAllowed() {
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) return false;
   var pol = document.permissionsPolicy || document.featurePolicy;
@@ -7242,14 +7248,14 @@ $("chatMicBtn").onclick = function() {
   if (!t) return;
   if (!micAllowed()) { $("chatAudioIn").value = ""; $("chatAudioIn").click(); return; }
   recShow(true, "Allow the microphone…", false); $("chatRecSend").hidden = true;
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
-    if (B.chatT !== t || $("chatRec").hidden) { stream.getTracks().forEach(function(x) { x.stop(); }); return; }
+  micStream({ audio: true }).then(function(stream) {
+    if (B.chatT !== t || $("chatRec").hidden) { stream.getTracks().forEach(function(x) { x.stop(); }); micFree(); return; }
     var mt = recMime(), mr;
     try { mr = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream); } catch (e) { mr = new MediaRecorder(stream); }
     var rec = chatRec = { mr: mr, chunks: [], t0: Date.now(), t: t, send: false, secs: 0 };
     mr.ondataavailable = function(e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
     mr.onstop = function() {
-      clearInterval(chatRecTimer); stream.getTracks().forEach(function(x) { x.stop(); });
+      clearInterval(chatRecTimer); stream.getTracks().forEach(function(x) { x.stop(); }); micFree();
       if (chatRec === rec) chatRec = null;
       if (rec.send && rec.secs >= 0.8 && rec.chunks.length) chatSendVoice(new Blob(rec.chunks, { type: mr.mimeType || rec.chunks[0].type || "audio/webm" }), rec.secs, rec.t);
     };
@@ -9160,13 +9166,13 @@ var RAD = (function() {
       how: "Pindutin nang matagal ang button habang nagsasalita. Bitawan kapag tapos na.", heard: "Live. Nakakarinig: ", nobody: "Walang nakikinig ngayon: walang ibang naka-connect.", nobody1: "Hindi niya maririnig ngayon: sarado ang app niya o walang signal.",
       busy4: "Marami nang nagsasalita. Sandali lang at subukan ulit.", long: "Naputol: hanggang isang minuto lang ang isang pindot.", who: "Pumili kung sino ang kakausapin.",
       blocked: "Nakaharang ang mikropono. Payagan ang mikropono sa settings ng browser, tapos subukan ulit.", nodev: "Walang makitang mikropono sa device na ito.", busy: "Ginagamit ng ibang app ang mikropono. Isara iyon at subukan ulit.",
-      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
+      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", odd: "Hindi nabuksan ang mikropono. Isara ang 2C Driver at buksan ulit.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
     en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", onLock: "On. You hear it also while the phone is locked.", others: " more with the radio on", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK NOW<br><small>Let go when done</small>",
       all: "Everyone", office: "Dispatch", one: "One driver…", none: "Live, like a call. Nothing is recorded: only those who are connected now can hear it.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
       how: "Hold the button (or the space bar) while you talk. Let go when you are done.", heard: "Live. Listening: ", nobody: "Nobody hears you: nobody else is connected.", nobody1: "This driver does not hear you now: 2C Driver is closed there, or there is no signal.",
       busy4: "Several people are talking. Wait a moment and try again.", long: "Cut off: one minute at a time.", who: "Choose who to talk to.",
       blocked: "The browser blocks the microphone. Press the icon left of the web address, allow the microphone, and try again.", nodev: "No microphone was found on this device. Plug one in or switch it on, and try again.", busy: "Another program is using the microphone. Close it and try again.",
-      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
+      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", odd: "The microphone did not open. Close 2C Board and open it again.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
   };
   var LSK = "2c_radio", RATE = 16000, N = 640, FRAME = 324;      // one piece = 640 samples = 40 ms = 324 bytes
   var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, asked = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
@@ -9255,9 +9261,9 @@ var RAD = (function() {
 
   /* ---- hearing ---- */
   function audio() { if (!ctx) { var A = window.AudioContext || window.webkitAudioContext; if (A) { ctx = new A({ latencyHint: "interactive" }); ctx.onstatechange = function() { if (ctx.state === "running") flush(); }; } } return ctx; }
-  function session(x) { try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }      // iPhone: heard with the silent switch on too
+  var session = soundAs;      // iPhone: heard with the silent switch on too
   function wake() {
-    clearTimeout(idleT); session(mic ? "play-and-record" : "playback");
+    clearTimeout(idleT); session("playback");
     var c = audio(); if (c && c.state !== "running") { var p = c.resume(); if (p && p.then) p.then(flush, function() {}); }
   }
   function rest() { clearTimeout(idleT); idleT = setTimeout(function() { if (ctx && !mic && !talk && !live() && !held.length) { ctx.suspend(); session("auto"); } }, 10000); }
@@ -9297,8 +9303,8 @@ var RAD = (function() {
     if (mic && mic.s.getTracks().every(function(x) { return x.readyState === "live"; })) { cb(); return; }
     closeMic();
     if (!micAllowed()) { setTimeout(function() { fail("NoMic", ""); }, 0); return; }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
-      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); cb(); return; }      // let go before the microphone was there
+    micStream({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); cb(); return; }      // let go before the microphone was there
       closeMic();      // pressed twice before the first answer
       var m = mic = { s: s, nodes: [], buf: new Float32Array(N), n: 0, acc: 0, cnt: 0, ph: 0, c: { p: 0, i: 0 } };
       wake();
@@ -9312,7 +9318,7 @@ var RAD = (function() {
   }
   function closeMic() {
     clearTimeout(micT); var m = mic; mic = null; if (!m) return;
-    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); });
+    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); }); micFree();
     if (live()) session("playback"); else rest();
   }
   // What the microphone gives, at the speed of the device → 16,000 a second → pieces of 40 ms, while somebody holds the button
@@ -9327,7 +9333,7 @@ var RAD = (function() {
     }
   }
   function micSay(n, m) {
-    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : t.nomic, 60000, true);
+    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : n === "NoMic" ? t.nomic : t.odd + " (" + n + ")", 60000, true);
     try { pbAdd("ERROR", "radio: microphone", n + (m ? ": " + m : ""), (window.top === window ? "own page" : "in the app page") + " · allowed here: " + micAllowed()); } catch (e) {}
   }
   function ready(k) { if (k.go && k.mic && k.st === "wait") { k.st = "rec"; if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} } paint(); }
@@ -9365,7 +9371,7 @@ var RAD = (function() {
   }
   function askMic() {
     if (!micAllowed()) micSay("NoMic", "");
-    else navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }, function(e) { if (on) micSay(e && e.name || "Error", e && e.message); });
+    else micStream({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); }, function(e) { if (live()) session("playback"); if (on) micSay(e && e.name || "Error", e && e.message); });
   }
   function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) { connect(); if (always() && !asked) { asked = true; askMic(); } } paint(); }
 
@@ -10553,7 +10559,9 @@ function pvTodo(x) { return (x.check && pvLive(x)) || (!pvAuto(x) && pvTodo0(x))
 function pvAuto(x) { var m = PV.data && PV.data.mail; return !!m && m.mode !== "OFF" && (x.wait === "NEXT" || (x.state === "REQUESTED" && x.mail === (m.mode === "TEST" ? "TEST" : "SENT") && !x.late)); }
 // The list of Cowork: to request or to follow up on the website of the line
 function pvWeb(x) { var r = pvRule(x); return !!r && r.how === "PORTAL" && !x.check && (x.state === "READY" || x.state === "EXPIRED" || (x.state === "REQUESTED" && x.due)); }
-function pvTodo0(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
+// Update 154 (MANU, Jan 1: a container did not show after the driver unloaded it): unloaded, and the office has not checked its photos yet. It is work to do, on top of the list
+function pvUnloaded(x) { return !!x.empty && ["PHOTOS", "NORULE", "READY"].indexOf(x.state) > -1; }
+function pvTodo0(x) { return (x.state === "PHOTOS" && pvUnloaded(x)) || ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
 function pvIn(x, f) {
   return f === "TODO" ? pvTodo(x) : f === "WEB" ? pvWeb(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
     f === "UNBOOKED" ? x.state === "LCT" && !x.noBook : f === "BOOKED" ? x.state === "BOOKED" :
@@ -10617,7 +10625,7 @@ function renderPreadv() {
   tapTiles("pvTiles", [pvT("To do now", "TODO"), pvT("Waiting for photos", "PHOTOS"), pvT("Waiting for the line", "ASKED"), pvT("With an LCT, not booked", "UNBOOKED"), pvT("Return booked", "BOOKED")]);
   $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]].concat(PV.filter === "UNBOOKED" ? [["UNBOOKED", "LCT, not booked"]] : PV.filter === "BOOKED" ? [["BOOKED", "Return booked"]] : [])
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
-  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
+  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first" + (PV.filter === "TODO" ? "; the ones just unloaded are on top" : "") + ". " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
       d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
     (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
   $("pvAdd").hidden = !d.can.act;
@@ -10634,10 +10642,12 @@ function renderPreadv() {
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
     return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (PV.place == null || pvPlaceK(x) === PV.place) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
   });
+  if (PV.filter === "TODO") list = list.filter(pvUnloaded).sort(function(a, b) { return (b.emptyMs || 0) - (a.emptyMs || 0); }).concat(list.filter(function(x) { return !pvUnloaded(x); }));
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
     var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
     return '<div class="pv-item' + (x.late || x.state === "EXPIRED" || (x.check && pvLive(x)) ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (pvUnloaded(x) ? '<span class="pill ok">UNLOADED</span>' : '') +
         (pvPlaceK(x) !== null ? '<span class="pill ' + PV_PLACE[x.place.k][1] + ' pv-place">' + esc(PV_PLACE[x.place.k][0].toUpperCase()) + '</span>' : '') +
         (x.check && pvLive(x) ? '<span class="pill bad">TO CHECK</span>' : '') + (x.mail === "TEST" ? '<span class="pill warn">TEST EMAIL</span>' : '') + (x.due && !x.late && !pvAuto(x) ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
       '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +
@@ -10710,18 +10720,40 @@ function pvAskForm(x) {
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "request", no: x.containerNo, ref: el.querySelector("#pvRef").value, note: el.querySelector("#pvNote").value }, this, el.querySelector("#pvMsg")); };
   el.querySelector("#pvRef").focus();
 }
+// Update 155 (MANU, Jan 1: "Return place ay drop down"): the ports and the container yards; one that is not on the list can still be typed
+function pvPlaceOptions(x) {
+  var r = PV.data.returns || { ports: [], cys: [] }, now = x.returnPick || "", hit = false, op = function(n) {
+    var on = !!now && n.toUpperCase() === now.toUpperCase(); if (on) hit = true;
+    return '<option value="' + esc(n) + '"' + (on ? ' selected' : '') + '>' + esc(n) + '</option>'; };
+  var list = [["Ports", r.ports], ["Container yards", r.cys]].map(function(g) { return g[1].length ? '<optgroup label="' + g[0] + '">' + g[1].map(op).join("") + '</optgroup>' : ''; }).join("");
+  return '<option value="">Choose the return place</option>' + (now && !hit ? op(now) : '') + list + '<option value="+">Other place (type it)</option>';
+}
+// The hours of a return date, a booking and a delivery (MANU, Jan 1: "hour lang walang minutes", "including booking time and delivery time"). A time that has minutes
+// already (the yard report, an email, a TABS screenshot, one saved before) stays as it is until another is chosen
+function pvHours(now) {
+  var w = function(h, m) { return (h % 12 || 12) + (m ? ":" + m : "") + (h < 12 ? " AM" : " PM"); }, out = '<option value="">Choose the hour</option>', t = /^(\d{1,2}):(\d{2})$/.exec(now || ""), i, v;
+  for (i = 0; i < 24; i++) {
+    v = (i < 10 ? "0" : "") + i + ":00"; out += '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + w(i, "") + '</option>';
+    if (t && +t[1] === i && t[2] !== "00") out += '<option value="' + esc(now) + '" selected>' + w(i, t[2]) + '</option>';
+  }
+  return out;
+}
 function pvLctForm(x) {
   var r = pvRule(x), cro = !!r && r.how === "CRO", keep = x.state !== "EXPIRED";
-  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><input type="time" id="pvTime" value="' + esc(keep ? x.lctTime : "") + '"></div></div>' +
-    '<label for="pvTo">Return place</label><input id="pvTo" maxlength="80" autocomplete="off" autocapitalize="characters" value="' + esc(x.returnTo) + '"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
+  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><select id="pvTime">' + pvHours(keep ? x.lctTime : "") + '</select></div></div>' +
+    '<label for="pvTo">Return place</label><select id="pvTo">' + pvPlaceOptions(x) + '</select><input id="pvToNew" maxlength="80" autocomplete="off" autocapitalize="characters" placeholder="Name of the return place" aria-label="Name of the return place" hidden style="margin-top:8px"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
     '<label class="pv-chk"><input type="checkbox" id="pvNoBook"' + (x.noBook ? ' checked' : '') + '> This return place needs no booking</label>', "Save");
+  var sel = el.querySelector("#pvTo"), own = el.querySelector("#pvToNew");
+  sel.onchange = function() { el.querySelector("#pvMsg").textContent = ""; own.hidden = sel.value !== "+"; if (!own.hidden) own.focus(); };
   el.querySelector("#pvSave").onclick = function() {
     var v = function(id) { return el.querySelector(id).value; };
-    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: v("#pvTo"), ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
+    var to = sel.value === "+" ? own.value : sel.value;
+    if (!to.trim() && (cro || (v("#pvDay") && v("#pvTime")))) { el.querySelector("#pvMsg").textContent = "Choose the return place."; (sel.value === "+" ? own : sel).focus(); return; }
+    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: to, ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
   };
 }
 function pvBookForm(x) {
-  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><input type="time" id="pvTime" value="' + esc(x.bookTime) + '"></div></div>', "Save booking");
+  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><select id="pvTime">' + pvHours(x.bookTime) + '</select></div></div>', "Save booking");
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvBook", { no: x.containerNo, day: el.querySelector("#pvDay").value, time: el.querySelector("#pvTime").value }, this, el.querySelector("#pvMsg")); };
 }
 function pvPickLine(x) {
@@ -10862,7 +10894,7 @@ function bookLockPaint(lk) {
           : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
         (x.portFee ? feeCell(x.portFee, true) : '') +
         '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
-        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
+        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label>' + '<select class="bl-time" id="blT_' + esc(x.id) + '">' + pvHours(k.t) + '</select>' + '</div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
     }).join("") +
     '<div class="bl-foot"><span class="grow">Signed in as ' + esc((B.data && B.data.me) || "") + '</span><button class="btn sm plain" id="blRefresh">Refresh</button><button class="btn sm ghost" id="blOut">Log out</button></div></div>';
@@ -10871,7 +10903,7 @@ function bookLockPaint(lk) {
     var go = async function() {
       var day = it.querySelector(".bl-day").value, time = it.querySelector(".bl-time").value;
       if (!day) { msg.textContent = "Choose the booking date."; it.querySelector(".bl-day").focus(); return; }
-      if (!time) { msg.textContent = "Type the booking time."; it.querySelector(".bl-time").focus(); return; }
+      if (!time) { msg.textContent = "Choose the booking time."; it.querySelector(".bl-time").focus(); return; }
       b.disabled = true; msg.textContent = "Saving…";
       try {
         var r = id.indexOf("PA-") === 0 ? await call("boardPreadvBook", B.token, { no: id.slice(3), day: day, time: time })      // update 101: an empty with an LCT
@@ -10964,7 +10996,7 @@ function shipWantForm(x, plan) {
   var w = x.want, need = !!plan && !!B.data.assignDlv && B.data.assignDlvTime !== false;
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🚚 Preferred delivery</b><div class="muted">' + esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + (x.clientName || x.clientCode ? " · " + esc(x.clientName || x.clientCode) : "") + '</div></div><button class="btn sm plain" id="wnClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="wnDay">Delivery date</label><input type="date" id="wnDay" value="' + esc(w ? w.day : "") + '"></div>' +
-    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
+    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><select id="wnTime">' + pvHours(w ? w.time : "") + '</select></div></div>' +
     '<p class="muted" style="margin-top:10px">' + (w && !w.by ? 'The client chose <b>' + esc(w.on) + '</b> on 2C Shipper. A date typed here replaces it.' : 'The client can also choose it on 2C Shipper.') + ' The newest one counts, and the client sees it on its page.</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="wnMsg" role="status"></span>' + (w ? '<button class="btn sm plain" id="wnOff">Take the date off</button>' : '') + '<button class="btn" id="wnSave">Save</button></div>');
   var q = function(s) { return el.querySelector(s); };
@@ -10994,7 +11026,7 @@ function shipBookForm(x) {
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>📅 Booking date &amp; time</b><div class="muted" id="bkWho">' +
       esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + " · " + (x.kind === "EMPTY" ? "Outgoing" : "Incoming") + (x.line ? " · " + esc(x.line) : "") + '</div></div><button class="btn sm plain" id="bkClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
-    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
+    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><select id="bkTime">' + pvHours(typed ? x.bookingTime || "" : "") + '</select></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
       : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + (tabs ? ' With TABS: upload a screenshot or a PDF of the email, or copy it and paste it here (Ctrl+V).' : '') + (x.bookingFile ? ' <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">Open the TABS file</a>' : '') + '</p>' +
     '<div class="bk-tabs" id="bkTabsMsg" role="status" hidden></div>' +
@@ -11013,7 +11045,7 @@ function shipBookForm(x) {
       if (n !== reading || !el.isConnected) return;
       if (r.other) { say(esc(r.check), true); save.disabled = false; return; }
       tf = f;
-      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").value = r.time; }
+      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").innerHTML = pvHours(r.time); }
       say((r.found ? "<b>Read from TABS: " + esc(tabsWhen(r)) + ".</b> Check it, then press Save. " : "") + esc(r.check) + ' <button type="button" class="btn sm plain" id="bkTabsX">Remove the file</button>', !r.found || !!r.check);
       el.querySelector("#bkTabsX").onclick = function() { tf = null; box.hidden = true; };
     } catch (e) { if (n !== reading || !el.isConnected) return; say(esc((e && e.message) || "It could not be read."), true); }
