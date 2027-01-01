@@ -13372,7 +13372,7 @@ function pnAsk(what) {
     };
     var end = function(st) { window.removeEventListener("message", hear); clearTimeout(t); done(st); };
     window.addEventListener("message", hear);
-    t = setTimeout(function() { end(null); }, what === "on" ? 180000 : 25000);      // a page of 2C from before this does not answer
+    t = setTimeout(function() { end(null); }, what === "on" ? 600000 : 25000);      // a page of 2C from before this does not answer
     try { window.top.postMessage({ type: "2c-push", what: what, id: id }, "*"); } catch (e) { end(null); }
   });
 }
@@ -13385,7 +13385,27 @@ async function pnRun(what) {
   if (st && st.on && st.token) {
     if (what === "on" || k.t !== st.token || k.u !== who || !(Date.now() - k.at < 86400000)) await pnSave(st, k.u === who ? undefined : null);
   } else if (what === "off" && k.t) { try { await PN.o.off(k.t); } catch (e) { PN.err = e.message; } pnKeep(null); }
+  if (what === "off") pnSaid(who, "off"); else if (st && st.on) pnSaid(who, null); else if (what === "on" && st && (st.no || st.why === "blocked")) pnSaid(who, Date.now());
   PN.st = st; PN.busy = false; PN.at = Date.now(); pnDraw();
+  if (what === "state") pnAuto();
+}
+// Update 157 (MANU, January 1: "notifications should be on by default"): on a phone or a tablet nobody has to look for the button. Right after the log-in the app asks
+// by itself; the phone itself still wants one Allow. Whoever said no is asked again after 3 days, whoever turned them off under the bell is not asked again.
+function pnSaid(who, v) {
+  var m = {}; try { m = JSON.parse(localStorage.getItem("2c_push_said") || "{}") || {}; } catch (e) {}
+  if (v !== undefined) { if (v) m[who] = v; else delete m[who]; try { localStorage.setItem("2c_push_said", JSON.stringify(m)); } catch (e2) {} }
+  return m[who] || null;
+}
+function pnAuto() {
+  var who = PN.o && PN.o.who(), s = PN.st, said = who ? pnSaid(who) : null;
+  clearTimeout(PN.wait);
+  if (!who || PN.auto === who || !PN.o.ask() || !s || !s.can || s.on || s.fail || !(s.kind !== "Browser" || /Android|Mobi/i.test(navigator.userAgent))) return;
+  if (said && (said === "off" || Date.now() - said < 3 * 86400000)) return;
+  PN.wait = setTimeout(function() {
+    if (PN.busy || document.hidden || PN.o.who() !== who || !PN.o.calm() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return pnAuto();      // not over a window that is open or while typing
+    if (!PN.st || !PN.st.can || PN.st.on) return;
+    PN.auto = who; pnRun("on");
+  }, 1500);
 }
 async function pnSave(st, what) {
   var who = PN.o.who();
@@ -13449,6 +13469,7 @@ function pnSetup(o) {
 function pushSetup() {
   if (!PN.o) pnSetup({ tl: false, who: function() { return UPD.pwa && !CHK.on && B.token && B.data && B.data.push ? "b:" + B.data.push.who : ""; },
     save: function(p) { return call("boardPushPhone", B.token, p); }, off: function(t) { return call("boardPushOff", B.token || PN.tok, { token: t }); }, test: function() { return call("boardPushTest", B.token); },
+    ask: function() { return !!B.data.push.all; }, calm: function() { return !updBusy() && !$("updBg"); },      // ask: not while only an Admin can try them
     go: function(g) { bellClose(); if (g === "bell") bellOpen(); else if (g === "chat") { if (can("chat")) toggleChat(true); } else if (g !== "profile") go(g); }, drawn: pushTops });
   if (PN.o.who() && (!PN.at || PN.for !== PN.o.who())) { PN.for = PN.o.who(); pnRun("state"); }
 }
