@@ -297,6 +297,8 @@ var APP_CHANGES = [
   { v: 159, date: "Jan 1, 2027",
     o: ["Check, new card Texts to the other groups (Admin): clients, brokers, riders, dispatchers, maintenance and security can get automatic texts. Each group is off until an Admin turns it on, and can first be tried on the test number.",
         "The same card shows whose mobile number is missing, and a number can be typed there."],
+  { v: 158, date: "Jan 1, 2027",
+    o: ["The radio is on by itself after you log in, so you hear live talk without switching anything on. To talk, hold the button as before.", "You can still turn the radio off on your device. It is on again the next time you log in."],
     d: [] },
   { v: 157, date: "Jan 1, 2027",
     o: ["Notifications are on by default: on a phone or a tablet, 2C Board asks for them by itself after the log-in. Tap Continue, then Allow. They can still be turned off under the bell."],
