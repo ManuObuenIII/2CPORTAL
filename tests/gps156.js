@@ -1,0 +1,40 @@
+// Update 156 (January 1, 2027), the driver app: 100 meters or the radius of the place, On The Way by itself after leaving, the warning far from the place,
+// photos to take again. Run: python3 build.py && node gps156.js   (pictures shots/d190 to d193). All names and numbers are made up.
+const { chromium } = require('playwright');
+const path = require('path');
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
+const PORT = [14.6127, 120.9478], WH = [14.7000, 120.9830], north = (p, m) => ({ latitude: p[0] + m / 111320, longitude: p[1], accuracy: 15 });
+(async () => {
+  const b = await chromium.launch(), c = await b.newContext({ reducedMotion: 'reduce', deviceScaleFactor: 2, viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Manila', isMobile: true, hasTouch: true, geolocation: north(PORT, 3000), permissions: ['geolocation'] });
+  await c.addInitScript(() => { window.__queue = true; ['57','61','62','63','64','65','66','67','70','72','73','74','75','76','77','78','79','81','82','84','87','89','90','92','96','100','101','109','110','111','112','113','120','121','122','123','138','140','156'].forEach(n => { window['__step' + n] = true; }); try { localStorage.setItem('2c_prof_snooze', String(Date.now())); localStorage.setItem('2c_install', 'done'); } catch (e) {} });
+  const g = await c.newPage(), errs = []; g.setDefaultTimeout(9000); g.on('pageerror', e => errs.push(e.message)); await g.route(/googleapis|gstatic|openstreetmap|unpkg|drive\.google|maps\.google|project-osrm/, r => r.abort());
+  await g.goto('file://' + path.resolve('test.html')); await g.waitForSelector('#loginView:not([hidden])');
+  await g.evaluate(([PORT, WH]) => { setupPortal(); __props.INCOMING_SHEET_ID = 'OFF'; propsStale_(); SHIP_BUDGET_ON = false; const D = __DB.getSheetByName('DESTINATIONS');
+    D.rows.push(['MICT', 'https://www.google.com/maps/place/MICT/@' + PORT + ',16z', '', '']); D.rows.push(['SAMPLE WAREHOUSE', 'https://www.google.com/maps/place/X/@' + WH + ',16z', '', '250']); refreshMasterData();
+    const n = 'JUAN DELA CRUZ', plate = window.PL = plateFor_(n, master_()); const d = dispatchCreate_('x', { driver: n, plate, work: 'BYAHERO', tripType: 'PORT_WH', pickup: 'MICT', drop: 'SAMPLE WAREHOUSE', containerNo: 'MSKU1234565', size: '40', shippingLine: 'SAMPLE LINE' }, null); dispatchMark_(d.row, { 'STATUS': 'ACCEPTED', 'TRIP ID': 'T-156' });
+    window.row = (st, min) => { const r = STATUS_HEADERS.map(() => ''), v = { 'TIMESTAMP': new Date(Date.now() - min * 60000), 'PLATE': plate, 'DRIVER': n, 'STATUS': st, 'TRIP ID': 'T-156', 'TRIP TYPE': 'PORT_WH', 'PICKUP': 'MICT', 'DROP / CONSIGNEE': 'SAMPLE WAREHOUSE', 'CONTAINER NO.': 'MSKU1234565', 'SIZE': '40', 'SHIPPING LINE': 'SAMPLE LINE' }; for (const k in v) r[SC[k]] = v[k]; ownSheet_(STATUS_SHEET, STATUS_HEADERS).appendRow(r); statusShare_ = null; }; row(S.OTW_PICKUP, 30); }, [PORT, WH]);
+  await g.fill('#liId', '2c-0001'); await g.fill('#liPw', '000000'); await g.click('#liBtn'); await g.waitForSelector('#pwNew'); await g.fill('#pwNew', 'secret1'); await g.fill('#pwNew2', 'secret1'); await g.click('#pwGo');
+  await g.waitForFunction(() => app.st && app.st.tripId === 'T-156' && !document.querySelector('#sheetRoot .sheet'));
+  const at = async (p, m) => { await c.setGeolocation(north(p, m)); await g.waitForTimeout(700); }, st = () => g.evaluate(() => app.st.status), last = () => g.evaluate(() => { const r = tab_(STATUS_SHEET).rows.slice(-1)[0]; return r[SC['STATUS']] + ' | ' + r[SC['NOTES']]; });
+  ok(await g.evaluate(() => app.init.autoArrive.meters === 100 && app.init.askLeave.auto === 100 && app.init.gpsWarn === 1000), 'the app is told: 100 m, automatic leaving, the warning from 1 km');
+  await g.evaluate(() => { ARR.boot = 0; app.init.autoNav.on = false; });
+  console.log('— the warning');
+  await at(PORT, 3000); await at(PORT, 2950); await g.waitForFunction(() => DMAP[placeKey('MICT')]);
+  await g.click('#nextBtns button[data-s="At Pickup"]'); await g.waitForSelector('#gwGo'); ok(/Malayo pa kayo sa MICT/.test(await g.innerText('#sheetRoot')) && /km/.test(await g.innerText('#sheetRoot')), 'At Pickup 3 km away: asked first'); await g.waitForTimeout(300); await g.screenshot({ path: 'shots/d190-far-warning.png' });
+  await g.click('#gwNo'); ok(await st() === 'On The Way Pickup', 'Hindi pa: nothing is saved');
+  console.log('— arriving');
+  await at(PORT, 180); await at(PORT, 170); ok(await st() === 'On The Way Pickup', '170 m from the port: not yet'); await at(PORT, 80); await g.waitForFunction(() => app.st.status === 'At Pickup' && !app.saving && !app.st.queued); ok(/Auto: nakarating/.test(await last()), 'within 100 m: At Pickup by itself: ' + await last());
+  console.log('— leaving');
+  await g.evaluate(async () => { row(S.CONTAINER_OUT, 0); await refreshStatus(); }); await g.waitForFunction(() => app.st.status === 'Container Out'); await g.waitForTimeout(3500);
+  await at(PORT, 60); await at(PORT, 90); ok(await st() === 'Container Out', 'still at the port: nothing');
+  await at(PORT, 190); ok(await st() === 'Container Out', 'the first fix past 100 m is not enough'); await at(PORT, 215); await g.waitForFunction(() => app.st.status === 'On The Way Drop' && !app.saving && !app.st.queued); ok(/Auto: umalis na \(GPS, \d+ m mula sa MICT\)/.test(await last()), 'the second one: On The Way Drop by itself: ' + await last()); await g.waitForTimeout(3300); await g.screenshot({ path: 'shots/d191-auto-leave.png' });
+  await at(WH, 230); await at(WH, 228); await g.waitForFunction(() => app.st.status === 'At Drop' && !app.saving && !app.st.queued); ok(/Auto: nakarating/.test(await last()), 'the warehouse has a radius of its own (250 m, RADIUS M): ' + await last());
+  console.log('— far, saved anyway');
+  await at(WH, 2500); await g.evaluate(() => gpsPins()); await g.waitForFunction(() => gpsFar('Unloading Start')); await g.click('#nextBtns button[data-s="Unloading Start"]'); await g.click('#gwGo'); await g.click('#cfGo'); await g.waitForFunction(() => app.st.status === 'Unloading Start' && !app.saving && !app.st.queued); ok(/GPS 2\.\d km from SAMPLE WAREHOUSE/.test(await last()) && await g.evaluate(() => tab_(ACT_SHEET).rows.some(r => /⚠ GPS/.test(r[4]))), 'the note and the bell of the office say how far: ' + await last());
+  console.log('— the photos, and the word of the office before leaving');
+  await g.evaluate(async () => { row(S.UNLOAD_END, 0); await refreshStatus(); }); await g.waitForFunction(() => app.st.status === 'Unloading End'); await at(WH, 10); await at(WH, 300); await at(WH, 320); ok(await st() === 'Unloading End', 'no photos and no return place yet: leaving saves nothing by itself');
+  await g.evaluate(async () => { EMPTY_PHOTOS.forEach((x, i) => saveEmptyPhoto({ token: app.token, plate: PL, tripId: 'T-156', containerNo: 'MSKU1234565', spot: x.id, photo: { data: 'data:image/jpeg;base64,/9j/4AAQ' }, qid: 'p' + i })); const U = tab_('USERNAME'); U.appendRow(['pre156', 'test-pass-7', 'PRE-ADVISER', '', 'owner@example.com', 'Pre Lia', '', '']); CacheService.getScriptCache().remove(OFFICE_ROLES_KEY); boardPreadvAct(officeLogin('pre156', 'test-pass-7').token, { act: 'badphotos', no: 'MSKU1234565', spots: ['DOOR', 'CSC'], note: 'Malabo ang numero' }); await refreshStatus(); });
+  await g.waitForFunction(() => /4 sa 6/.test((document.querySelector('#bxOpen') || {}).textContent)); await g.evaluate(() => closeSheet()); await g.click('#bxOpen'); await g.waitForSelector('#bxWhy'); ok(/Malabo ang numero/.test(await g.innerText('#bxWhy')), 'the app asks for the two again, and says why'); await g.waitForTimeout(300); await g.screenshot({ path: 'shots/d192-photos-again.png' });
+  ok(!errs.length, 'no errors ' + errs.join(' | ')); await b.close(); console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASSED'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.log('CRASH ' + e.stack); process.exit(1); });

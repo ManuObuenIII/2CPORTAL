@@ -547,7 +547,7 @@ saveMyProfile(s1.token,{contact:'0917 000 0001',licenseExpiry:'2028-05-14'});
 ok(getInitialAppData().profileAsk===true,'the phone is told to ask for a complete profile');
 console.log('— map links (DESTINATIONS tab)');
 setupPortal();
-ok(rows('DESTINATIONS')[0].join()==='NAME,MAP LINK,NOTES'&&Object.keys(getInitialAppData().places).length===0,'setupPortal makes the DESTINATIONS tab; empty means no office links yet');
+ok(rows('DESTINATIONS')[0].join()==='NAME,MAP LINK,NOTES,RADIUS M'&&Object.keys(getInitialAppData().places).length===0,'setupPortal makes the DESTINATIONS tab; empty means no office links yet');
 tab('DESTINATIONS').rows.push(['Ati South Harbor','https://maps.app.goo.gl/abc123','Gate 2'],['XYZ TRADING','javascript:alert(1)',''],['QRS DEPOT','http://example.com/x',''],['','https://maps.app.goo.gl/zzz','']);
 refreshMasterData();
 const pls=getInitialAppData().places;
