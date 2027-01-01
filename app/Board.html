@@ -459,6 +459,9 @@
     .us-lv-s button { box-sizing:border-box; width:48px; padding:5px 0; } .us-lv-s.two { margin-right:48px; } @media (max-width:700px) { .us-scr { position:sticky; left:4px; width:calc(100vw - 84px); } .us-scr-g { width:100%; } } #viewBar { display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:10px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:13.5px; } #viewBar[hidden] { display:none; }
     .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
+    .gr-g { border-top:1px solid var(--line); padding:12px 0; } .gr-h, .gr-p { display:flex; gap:8px; align-items:center; } .gr-p { margin-top:8px; flex-wrap:wrap; } .gr-n { flex:1 1 180px; min-width:0; } .gr-n b, .gr-n .sub { display:block; overflow-wrap:anywhere; margin:0; }
+    .gr-h select { flex:none; width:130px; } .gr-p > input[type=tel] { flex:0 1 150px; width:150px; min-width:0; } .gr-g details { margin-top:8px; } .gr-g summary { cursor:pointer; font-size:13.5px; font-weight:700; } .gr-l { max-height:340px; overflow:auto; } .gr-f { margin-top:8px; }
+    .gr-w { margin:8px 0 0; padding:8px 11px; border-radius:10px; background:#f1f5f9; color:#0f172a; font-size:13.5px; overflow-wrap:anywhere; } #grSure { margin-top:10px; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     .sp-nth { color:#1d4ed8; font-weight:700; font-size:12.5px; } .sp-left { font-size:12.5px; font-weight:600; color:#1d4ed8; } .sp-left.soon { color:#b45309; } .sp-left.gone { color:#b91c1c; }
     .sp-lct { min-width:172px; max-width:200px; } #spList .sp-bkc { min-width:128px; } .sp-rmk { min-width:178px; font-size:13px; } .sp-rmk > div { margin-bottom:5px; } .sp-rmk span:not(.pill) { display:block; font-size:12px; } .rk-ext b { color:#dc2626; } .rk-ok { color:#15803d; } .rk-re { color:#1d4ed8; } .rk-up { color:#9a3412; font-weight:600; } .sp-rmk a.pill, .sp-rmk span.pill { white-space:nowrap; }
@@ -2119,6 +2122,12 @@
         <div id="smForm"></div>
         <p class="sub" id="smMsg" role="status"></p>
       </div>
+      <div class="card" id="grCard" hidden>
+        <h3>Texts to the other groups</h3>
+        <p class="sub" id="grLead"></p>
+        <div id="grForm"></div>
+        <p class="sub" id="grMsg" role="status"></p>
+      </div>
       <div class="card" id="puCard" hidden>
         <h3>Phone notifications</h3>
         <p class="sub" id="puLead"></p>
@@ -2779,6 +2788,7 @@ $("logoutBtn").onclick = function() {
   PR.data = null; PR.find = ""; $("prFind").value = ""; WD.open = ""; B.fleet = { filter: "ALL", q: "", view: "cards" }; B.mapFilter = ""; $("flSearch").value = ""; menu(false);
   $("chatTitle").textContent = "Choose a conversation"; $("chatSub").textContent = ""; $("chatIn").value = ""; $("chatIn").disabled = $("chatSend").disabled = true;
   PY.week = 0; PY.data = null; PY.open = {}; PY.adj = ""; FU.data = null; WT.data = null; WT.rows = null; WT.free = null; CK.data = null; SMS.data = null; $("smForm").innerHTML = $("smMsg").textContent = ""; $("smCard").hidden = true;
+  GR.data = null; GR.open = {}; $("grForm").innerHTML = $("grMsg").textContent = ""; $("grCard").hidden = true;
   PU.data = null; $("puForm").innerHTML = $("puMsg").textContent = ""; $("puCard").hidden = true;
   go("live"); show("loginView"); $("liUser").value = ""; $("liUser").focus();
 };
@@ -2812,7 +2822,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 155;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 159;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3161,7 +3171,7 @@ function go(tab) {
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadPush(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadGrp(); loadPush(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -13287,6 +13297,65 @@ async function smsDo(p, b) {
   catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); $("smMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
 }
 
+/* ---------- texts to the other groups (update 159): the card under it, Admin only ---------- */
+var GR = { data: null, open: {}, find: {} };
+async function loadGrp() {
+  var card = $("grCard");
+  if (!can("users") || !mayDo("boardGrpSet")) { card.hidden = true; return; }
+  if (GR.data) return;
+  try { GR.data = await call("boardGrp", B.token); renderGrp(); } catch (e) { card.hidden = true; }      // an older server, or turned off
+}
+function grNo(v) { return String(v || "").replace(/^\+63/, "0"); }
+function grRows(g, i) {
+  var q = (GR.find[g.id] || "").toLowerCase(), l = g.people.filter(function(x) { return !q || x.name.toLowerCase().indexOf(q) > -1; }).slice().sort(function(a, b) { return (b.no ? 1 : 0) - (a.no ? 1 : 0); });
+  return l.slice(0, 40).map(function(x) {
+    var d = ' data-g="' + g.id + '" data-n="' + esc(x.name) + '"';
+    return '<div class="gr-p"><div class="gr-n"><b>' + esc(x.name) + '</b><span class="sub">' + (x.off ? "Gets no texts" : x.no ? esc(grNo(x.no)) + " · " + esc(x.from) : "No mobile number") + '</span></div>' +
+      '<input type="tel" inputmode="tel" autocomplete="off" aria-label="Mobile number of ' + esc(x.name) + '" placeholder="09XX XXX XXXX" value="' + (x.from === "typed here" ? esc(grNo(x.no)) : "") + '">' +
+      '<button class="btn sm plain" data-do="number"' + d + '>Save</button><button class="btn sm plain" data-do="off" data-off="' + (x.off ? "" : "1") + '"' + d + '>' + (x.off ? "Text again" : "No texts") + '</button></div>';
+  }).join("") + (l.length > 40 ? '<p class="sub">' + (l.length - 40) + ' more. Type a name to find them.</p>' : l.length ? "" : '<p class="sub">Nobody here yet.</p>');
+}
+function renderGrp() {
+  var d = GR.data;
+  $("grCard").hidden = false;
+  $("grLead").textContent = (d.login ? "" : "Save the log-in of the texting app under Texts to drivers first. ") + "Each group is turned on by itself. Texts to these groups today: " + d.today + " (at most " + d.max + " a day, an SOS always goes).";
+  $("grForm").innerHTML = d.groups.map(function(g) {
+    var has = g.people.filter(function(x) { return x.no && !x.off; }).length, miss = g.people.filter(function(x) { return !x.no && !x.off; }).length, opt = function(v, t) { return '<option value="' + v + '"' + (g.mode === v ? " selected" : "") + '>' + t + '</option>'; };
+    return '<div class="gr-g"><div class="gr-h"><div class="gr-n"><b>' + esc(g.label) + '</b><span class="sub">' + esc(g.gets) + '</span></div><select aria-label="Texts to ' + esc(g.label) + '" data-mode="' + g.id + '"' + (d.login ? "" : " disabled") + '>' + opt("OFF", "Off") + opt("TEST", "Test only") + opt("ON", "On") + '</select></div>' +
+      '<details data-o="' + g.id + 'n"' + (GR.open[g.id + "n"] ? " open" : "") + '><summary>' + has + ' with a mobile number, ' + miss + ' without</summary>' +
+      (g.people.length > 12 ? '<input type="search" class="gr-f" data-f="' + g.id + '" placeholder="Find a name" aria-label="Find a name" value="' + esc(GR.find[g.id] || "") + '">' : "") + '<div class="gr-l" data-l="' + g.id + '">' + grRows(g) + '</div>' +
+      '<div class="gr-p"><input class="gr-n" data-an="' + g.id + '" autocomplete="off" placeholder="Add a name" aria-label="Name to add"><input type="tel" inputmode="tel" data-am="' + g.id + '" autocomplete="off" placeholder="09XX XXX XXXX" aria-label="Mobile number to add"><button class="btn sm plain" data-add="' + g.id + '">Add</button></div></details>' +
+      '<details data-o="' + g.id + 'w"' + (GR.open[g.id + "w"] ? " open" : "") + '><summary>What the texts say</summary>' + g.say.map(function(w) { return '<p class="gr-w">' + esc(w) + '</p>'; }).join("") + '</details>' +
+      (g.id === "SECURITY" ? '<div class="gr-p"><input class="gr-n" id="grPin" autocomplete="off" placeholder="Google Maps link of the yard" aria-label="Google Maps link of the yard" value="' + esc(d.yard) + '"><button class="btn sm plain" id="grPinSave">Save the pin</button></div><p class="sub">' + (d.yard ? "The guards are told when a truck is within " + d.km + " km of this point." : "Without the pin, the guards are told when the truck leaves for the yard.") + '</p>' : "") + '</div>';
+  }).join("");
+}
+$("grForm").addEventListener("toggle", function(e) { var o = e.target.getAttribute && e.target.getAttribute("data-o"); if (o) GR.open[o] = e.target.open; }, true);
+$("grForm").addEventListener("input", function(e) { var f = e.target.getAttribute("data-f"); if (!f) return; GR.find[f] = e.target.value.trim(); var g = GR.data.groups.filter(function(x) { return x.id === f; })[0]; $("grForm").querySelector('[data-l="' + f + '"]').innerHTML = grRows(g); });
+$("grForm").addEventListener("change", function(e) {
+  var g = e.target.getAttribute("data-mode"); if (!g) return;
+  var v = e.target.value, x = GR.data.groups.filter(function(q) { return q.id === g; })[0];
+  if (v === "ON") {      // real people: asked once more
+    e.target.value = x.mode; var n = x.people.filter(function(q) { return q.no && !q.off; }).length, old = $("grSure"); if (old) old.remove();
+    var b = document.createElement("button"); b.className = "btn sm"; b.id = "grSure"; b.textContent = "Yes, text " + x.label.toLowerCase() + " from now on (" + n + " with a number)"; b.onclick = function() { grpDo({ do: "mode", group: g, mode: "ON" }); };
+    e.target.closest(".gr-g").appendChild(b); b.focus(); return;
+  }
+  grpDo({ do: "mode", group: g, mode: v });
+});
+$("grForm").addEventListener("click", function(e) {
+  var b = e.target.closest("button"); if (!b) return;
+  var w = b.getAttribute("data-do"), a = b.getAttribute("data-add"), g = b.getAttribute("data-g"), n = b.getAttribute("data-n");
+  if (w === "number") grpDo({ do: "number", group: g, name: n, mobile: b.parentNode.querySelector("input").value });
+  else if (w === "off") grpDo({ do: "off", group: g, name: n, off: b.getAttribute("data-off") === "1" });
+  else if (a) { var m = $("grForm").querySelector('[data-am="' + a + '"]').value.trim(); if (!m) { $("grMsg").textContent = "Type the mobile number too."; return; } grpDo({ do: "number", group: a, name: $("grForm").querySelector('[data-an="' + a + '"]').value, mobile: m }); }
+  else if (b.id === "grPinSave") grpDo({ do: "yard", pin: $("grPin").value });
+});
+async function grpDo(p) {
+  var all = $("grForm").querySelectorAll("button, select"), was = Array.prototype.map.call(all, function(x) { return x.disabled; });
+  Array.prototype.forEach.call(all, function(x) { x.disabled = true; }); $("grMsg").textContent = "One moment…";
+  try { var r = await call("boardGrpSet", B.token, p); GR.data = r.grp; renderGrp(); $("grMsg").textContent = r.message; }
+  catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); if (p.do === "mode") { var y = GR.data.groups.filter(function(x) { return x.id === p.group; })[0]; $("grForm").querySelector('[data-mode="' + p.group + '"]').value = y.mode; } $("grMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
+}
+
 /* ---- update 144: notifications on this phone, also while it is locked. The same lines stand in Index.html and in Board.html. ----
    The page around the app (docs/make_pages.py) or the Android app asks the person and gets the phone's address; this part keeps it with the portal
    and shows the row under the bell. PN.o = { tl, who(): the account, "" when it cannot have them, save(p), off(token), test(), go(screen), drawn() } */
@@ -13424,7 +13493,7 @@ var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
   if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
-  loadSms(); loadPush();
+  loadSms(); loadGrp(); loadPush();
   loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };

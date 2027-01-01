@@ -40,6 +40,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `unload154.js` | update 154: a container that the driver unloaded shows under To do of Pre-adviser, on top, before and after its photos. Pictures `shots/b520`, `b521` |
 | `sms143.js` | update 143: the card Texts to drivers on Check (log-in of the texting app, test text, On), a trip that texts its driver once, a laptop and a phone. Pictures `shots/b470-*` |
 | `push144.js` | update 144: notifications, with the real pages `../driver/` and `../board/` and the real `../sw.js` around the test pages: the card and the row under the bell, a push shown and tapped, off, log out, an iPhone, the Android app, the card on Check, topics. Google is a stand-in. Pictures `shots/b480-*` to `b484-*` |
+| `grp159.js` | update 159: the card Texts to the other groups on Check (six groups, all off, a number typed, a name added, On asks twice, the pin of the yard), a laptop and a phone. Pictures `shots/b159-*`. What is sent is tested in `servertest.js`, step 159 |
 | `delivery139.js` | update 139: the preferred delivery date and time under the trip on Booking, chosen by the client or typed by the office. Pictures `shots/b442`, `b443` |
 | `gateout.js` | December 29: a container that leaves the port without a trip in the portal keeps its gate out and is listed on Pre-adviser (Node only) |
 | `ml105.js` | update 105: the Masterlist kept ready on the server and on the board, saves shown at once and sent in a line, refused saves given back |

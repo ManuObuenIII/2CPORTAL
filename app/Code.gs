@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 155;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 159;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 159, date: "Jan 1, 2027",
+    o: ["Check, new card Texts to the other groups (Admin): clients, brokers, riders, dispatchers, maintenance and security can get automatic texts. Each group is off until an Admin turns it on, and can first be tried on the test number.",
+        "The same card shows whose mobile number is missing, and a number can be typed there."],
+    d: [] },
   { v: 155, date: "Jan 1, 2027",
     o: ["Pre-adviser: the return place is chosen from a list of the ports and the container yards, and an LCT cannot be saved without it. A place that is not on the list can still be typed under Other place.",
         "The time of an LCT, a return booking, a booking and a preferred delivery is chosen by the hour, without minutes. Times already saved with minutes stay as they are."],
@@ -1153,6 +1157,8 @@ var BELL_ON = true;                       // false → no bell, and nothing is w
 var BELL_MAX = 80;                        // how many of the latest changes the bell holds
 var PUSH_SHEET = "PUSH DEVICES";      // update 144: the phones and computers that get notifications, one row each
 var PUSH_HEADERS = ["ADDED", "WHO", "APP", "DEVICE", "WHAT", "LAST SEEN", "TOKEN"];
+var GRP_NO_SHEET = "TEXT NUMBERS", GRP_NO_HEADERS = ["GROUP", "NAME", "MOBILE", "STATUS", "UPDATED AT", "UPDATED BY"];      // update 159: the mobile numbers typed on the board for the texts to the groups
+var GRP_LOG_SHEET = "TEXT LOG", GRP_LOG_HEADERS = ["AT", "GROUP", "EVENT", "TO", "WORDS", "TEXTS", "RESULT", "TEXT ID"];
 var ACT_SHEET = "DRIVER ACTIVITY";
 var ACT_HEADERS = ["TIMESTAMP", "DRIVER", "PLATE", "KIND", "WHAT", "REF", "FOR"];
 // kind → group = the filter it falls under · perm = who sees it ("" = everyone on the board) · go = the screen it opens
@@ -1568,7 +1574,7 @@ var TABS = {};
  [CLIENT_SHEET, CLIENT_HEADERS], [RATE_SHEET, RATE_HEADERS], [BILL_SHEET, BILL_HEADERS], [MGMT_SHEET, MGMT_HEADERS],
  [WORK_SHEET, WORK_HEADERS], [DEPOT_SHEET, DEPOT_HEADERS], [SHIP_SHEET, SHIP_HEADERS], [ACT_SHEET, ACT_HEADERS], [YARD_SHEET, YARD_HEADERS],
  [PROBLEM_SHEET, PROBLEM_HEADERS], [PRETRIP_SHEET, PRETRIP_HEADERS], [CHASSIS_SHEET, CHASSIS_HEADERS], [USER_EMAIL_SHEET, USER_EMAIL_HEADERS],
- [PUSH_SHEET, PUSH_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS], [GR_SHEET, GR_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
+ [PUSH_SHEET, PUSH_HEADERS], [GRP_NO_SHEET, GRP_NO_HEADERS], [GRP_LOG_SHEET, GRP_LOG_HEADERS], [CONFIRM_SHEET, CONFIRM_HEADERS], [FLAG_SHEET, FLAG_HEADERS], [PADV_LINE_SHEET, PADV_LINE_HEADERS], [PADV_SHEET, PADV_HEADERS], [GP_SHEET, GP_HEADERS], [GR_SHEET, GR_HEADERS]].forEach(function(t) { TABS[t[0]] = t[1]; });
 
 /* ---- Container yard (TCSI), update step 65 (December 12) ----
    MANU: "add Container yard movement monitoring", "yard: only TCSI", "checker is a user", "charges is manual encode", "adlso add booking fee",
@@ -2155,10 +2161,11 @@ function boardShipDelivery(token, p) {
     var clients = clientRows_(), cl = clientFind_(clients, x.client) || clientMatch_(clients, x.consignee), name = (dl && dl.client) || (cl ? cl.name : up_(x.client));
     dlvAdd_([new Date(), x.containerNo, name, dl ? dl.id : "", dl ? dl.name : "", dl ? dl.address : "", dl && dl.contact ? textCell_(dl.contact) : "", dl ? dl.notes : "", DLV_OFFICE_BY + ctx.name], on);
     if (name) try { CacheService.getScriptCache().remove(trackCacheKey_({ kind: "CLIENT", name: name })); } catch (e) {}
-    return { no: x.containerNo, was: was, now: dlvOnText_(on) };
+    return { no: x.containerNo, was: was, now: dlvOnText_(on), wasOn: dl && dl.on, place: dl && dl.id ? dl.name : "" };
   });
   if (res.none) return { ok: true, message: res.no + " has no preferred delivery date to take off." };
   logBoard_(ctx.name, clear ? "DELIVERY DATE TAKEN OFF" : "DELIVERY DATE SET", res.no + (clear ? " · was " + res.was : " · " + res.now + (res.was && res.was !== res.now ? " (was " + res.was + ")" : "")));
+  if (!clear) grpDelivery_(res.no, on, res.wasOn, "OFFICE", res.place);      // update 159
   return { ok: true, on: res.now, message: clear ? "The preferred delivery date of " + res.no + " was taken off." : "Preferred delivery of " + res.no + ": " + res.now + "." };
 }
 // What Booking shows of it → { on: "Dec 30, 2:00 PM", day, time, by: the name of the office user, "" = chosen by the client }
@@ -2179,7 +2186,8 @@ function shipperSetDelivery(token, containerNo, whId, when) {
   var its = (trackFor_("", s).list || []).filter(function(x) { return normKey_(x.containerNo) === k || normKey_(x.containerNo2) === k; });
   if (!its.length) throw new Error("This container is not on your page.");
   if (!its.some(function(x) { return x.canSet; })) throw new Error("This container has left for its delivery, so its address can no longer be changed here. Call 2C Crystal Trucking.");
-  return withLock_(function() {
+  var was0 = null, res = withLock_(function() {
+    was0 = (dlvMap_()[k] || {}).on || null;      // update 159
     var row = [new Date(), k, up_(s.name), w ? w.id : "", w ? w.name : "", w ? [w.address, w.city].filter(Boolean).join(", ") : "",
       w ? textCell_([w.contact, w.phone].filter(Boolean).join(" ")) : "", w ? w.notes : "", s.email || s.name];
     dlvAdd_(row, on);
@@ -2187,6 +2195,8 @@ function shipperSetDelivery(token, containerNo, whId, when) {
     try { logBoard_(s.name, "DELIVERY ADDRESS", k + (w ? " → " + w.name + ", " + w.address : " → none") + (on ? " · deliver on " + dlvOnText_(on) : "")); } catch (e) {}
     return { ok: true, message: (w ? k + " is delivered to " + w.name : k + ": no warehouse chosen") + (on ? ", on " + dlvOnText_(on) : "") + "." };
   });
+  grpDelivery_(k, on, was0, "CLIENT", w ? w.name : "");      // update 159
+  return res;
 }
 var WH_CSS = "#wPv,#wCy,#wBg{width:100%;min-width:0;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 12px;font:inherit;margin-bottom:12px;background:#fff;color:inherit}.dlw>div{min-width:0}.dlo{margin-top:4px}.dlo b{color:#047857}.dlw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.dlw input{margin-bottom:4px}.dlh{margin:0 0 10px;font-size:12.5px}" +
   ".dlv{margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:13.5px;overflow-wrap:anywhere}.dlv .dk{font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}" +
@@ -4387,6 +4397,7 @@ function recordStatus(p) {
     return res;
   });
   if (incTell) incomingTell_();
+  if (out && out.ok) grpStatus_(plate);      // update 159
   // One trip at a time: on the way to the Tala yard, or free again, the next trip of the line shows, and the driver is told
   if (AUTO_BACK && (status === S.AT_DROP || status === S.UNLOAD_END) && out && out.ok) { try { if (backRun_(plate)) { var bl = latestOf_(plate), bt = plannedReturn_(bl); out.back = backAsk_(bl); if (out.back) out.emptyReturnTo = out.back.to; else if (bt) out.emptyReturnTo = bt; } } catch (e) {} }      // update 123
   if (queueOn_() && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED) && out && out.ok) { try { queueTell_(by, plate); } catch (e) {} }
@@ -4414,6 +4425,7 @@ function updateLiveLocation(token, plate, lat, lon) {
   var by = needUser_(token);
   if (!clean_(plate) || !isFinite(Number(lat)) || !isFinite(Number(lon))) return { ok: false };
   withLock_(function() { updateLive_(up_(plate), by, "", "", null, Number(lat), Number(lon), new Date()); }, true);      // quiet: the map moves at the next refresh
+  grpNear_(up_(plate), Number(lat), Number(lon));      // update 159
   return { ok: true };
 }
 
@@ -5061,6 +5073,7 @@ function sendSos(s) {
       liveBump_("o");
     } catch (e) {}      // stays PENDING: the next check sends it
   }
+  if (!quiet) grpSos_(SOS_TYPES[type], name, s.plate, normKey_(s.containerNo), s.note, at.getTime() + "|" + normPlate_(s.plate));      // update 159
   return res;
 }
 
@@ -5094,6 +5107,7 @@ function submitMaintenanceRequest(p) {
     markSent_(p.qid, r);
     return r;
   });
+  grpRepair_(id, by, p.plate, p.category, p.urgency, p.description);      // update 159
   if (on) {
     // outside the lock: MyMekaniko can take a few seconds, and the request is already safe in the sheet
     var sent = mekanikoSend_({ id: id, plate: up_(p.plate), trailer: up_(p.trailer), by: by, catKey: p.category, urgKey: p.urgency,
@@ -7482,6 +7496,7 @@ function yardEnd_(no, liftId, plates, at, who) {
 }
 function yardEndTell_(x) {      // after the lock: the driver, the next trip of the line, the Incoming sheet
   try { if (x.inc) incomingTell_(); } catch (e) {}
+  grpStatus_(x.plate);      // update 159
   try { dispatchChat_(x.t.driver, "Naibaba na ng CY checker sa TCSI ang empty na " + boxNos_(x.t).join(" + ") + ". Tapos na ang byahe. Huwag kalimutan ang trip report.", "Portal"); } catch (e2) {}
   try { if (queueOn_()) queueTell_(x.t.driver, x.plate); } catch (e3) {}
 }
@@ -12797,7 +12812,7 @@ var EDIT_CALLS = {
   boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
   boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
   boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
-  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardPushSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
+  boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardGrpSet: "users", boardPushSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
 };
 // Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
 var EDIT_GRANTS = ["boardSetStatusTime", "boardTruckDriverSave", "boardChassisSave", "boardChassisRemove", "boardTruckWorkSet", "boardDepotSave", "boardDepotRemove"];
@@ -14230,6 +14245,7 @@ function dispatchCreate_(who, d, o) {
   if (pairWith && pairWith !== "NO") { try { var rd = dispatchById_(pairWith); if (rd && hustleReturnType_(rd.tripType, rd.pickup)) dispatchMark_(rd.row, { "DOUBLE WITH": res.id }); } catch (e) {} }
   logBoard_(who, "DISPATCH CREATED", res.id + " · " + (driver || plate) + " · " + workLabel_(d.tripType, work) + " (" + TRUCK_WORK[work].label + ") · " + row.pickup + " → " + row.drop +
     (dbl ? " · double transaction, with a pick-up loaded from " + up_(dbl.port) : pairWith === "NO" ? " · a trip on its own" : pairWith ? " · double transaction, the pick-up of " + pairWith : ""));
+  if (type.drop === "WAREHOUSE") grpAssigned_({ id: res.id, tripType: d.tripType, containerNo: row.containerNo, containerNo2: row.containerNo2, drop: row.drop, client: client0, driver: driver, plate: plate });      // update 159
   var pick = null;
   if (dbl) {
     try {
@@ -14773,7 +14789,7 @@ function smsSaid_(code, r, d, m) {
   return " (answer " + code + (t ? ": " + t : "") + ")";
 }
 function smsAsk_(m, method, path, body) {
-  var o = { method: method, muteHttpExceptions: true, headers: { Authorization: "Basic " + Utilities.base64Encode(m.user + ":" + m.pass) } }, r, d = null;
+  var o = { method: method, muteHttpExceptions: true, timeout: 12, headers: { Authorization: "Basic " + Utilities.base64Encode(m.user + ":" + m.pass) } }, r, d = null;
   if (body) { o.contentType = "application/json"; o.payload = JSON.stringify(body); }
   try { r = UrlFetchApp.fetch(SMS_API + path, o); } catch (e) { throw new Error("the texting service did not answer"); }
   try { d = JSON.parse(r.getContentText()); } catch (e) {}
@@ -14784,8 +14800,8 @@ function smsAsk_(m, method, path, body) {
   return { code: code, data: d };
 }
 // Gives one text to the phone. The same id is never texted twice. → "text queued" (the phone has yet to send it) or "text already sent"
-function smsSend_(m, no, text, id) {
-  var r = smsAsk_(m, "post", "/messages", { id: id, textMessage: { text: smsText_(text) }, phoneNumbers: [no], ttl: SMS_TTL_SECONDS, withDeliveryReport: true });
+function smsSend_(m, no, text, id, ttl) {      // no: one number, or a list (update 159)
+  var r = smsAsk_(m, "post", "/messages", { id: id, textMessage: { text: smsText_(text) }, phoneNumbers: [].concat(no), ttl: ttl || SMS_TTL_SECONDS, withDeliveryReport: true });
   if (r.code === 409) return "text already sent";
   if (r.code < 200 || r.code > 299) throw new Error("the texting service answered " + r.code);
   return "text queued";
@@ -14881,6 +14897,235 @@ function smsLook_(m) {
     said.push(st ? "The last test " + (words[st] || "is " + st) + (st === "Failed" && rc && rc.error ? " (" + clean_(rc.error).slice(0, 80) + "). Check the load and the signal of the SIM" : "") + "." : "What became of the last test could not be read.");
   }
   return said.join(" ");
+}
+/* ------------------------------------------------------------------ */
+/* Texts to the other groups (update 159)                              */
+/* MANU, January 1: clients (assigned driver, delivery date and time,  */
+/* on the way, arrived, delivered), brokers (assigned driver, delivery */
+/* date and time, container return status), riders (a truck on its way */
+/* to the port for an import, a truck waiting at the port),            */
+/* dispatchers and maintenance (SOS, repairs), security (a truck about */
+/* to arrive at the yard). The same phone and log-in as the texts to   */
+/* drivers. Each group has its own Off / Test only / On, and every one */
+/* is delivered OFF. In Test one text goes to the test number only.    */
+/* Each text is one row of TEXT LOG, and no event is texted twice.     */
+/* The numbers: typed on the board (TEXT NUMBERS) first, then the      */
+/* Masterlist and CLIENTS for clients and brokers, and MANPOWER for    */
+/* the people of 2C. A name that fits two people gets no number.       */
+/* ------------------------------------------------------------------ */
+var GRP_ON = true;                        // false → no texts to these groups and no card on Check
+var GRP_DAY_MAX = 300;                    // texts to the groups a day, one per number, so that the SIM is not blocked; an SOS always goes
+var GRP_LATE_MINUTES = 60;                // a status the phone sent later than this is not texted as "on the way", "arrived", "waiting"
+var GRP_YARD_KM = 5;                      // the guards are told when the truck is this near the yard (needs the map pin of the yard, on the card)
+var GRP_KEYS = ["CLIENT", "BROKER", "RIDER", "DISPATCH", "MAINT", "SECURITY"];
+var GRPS = {
+  CLIENT: { label: "Clients", gets: "assigned driver, delivery date and time, on the way, arrived, delivered", one: "client" },
+  BROKER: { label: "Brokers", gets: "assigned driver, delivery date and time, return of the empty container", one: "broker" },
+  RIDER: { label: "Riders", gets: "a truck on its way to the port for an import, a truck waiting at the port", acct: /RIDER/, post: /RIDER/, add: true },
+  DISPATCH: { label: "Dispatchers", gets: "SOS and repair requests", acct: /DISPATCH/, post: /DISPATCH|PLANNER|COORDINATOR|CONTROLLER|ADMIN/ },
+  MAINT: { label: "Maintenance", gets: "SOS and repair requests", acct: /MAINTENANCE|MOTORPOOL/, post: /^(?!.*BUILDING).*(MAINTENANCE|MECHANIC|MOTORPOOL)/ },
+  SECURITY: { label: "Security", gets: "a truck about to arrive at the yard", acct: /SECURITY|GUARD/, post: /SECURITY|GUARD/ }
+};
+function grpCfg_() { var o = {}; try { o = JSON.parse(propGet_("SMS_GRP") || "{}") || {}; } catch (e) {} return { modes: o.modes || {}, yard: o.yard && isFinite(o.yard.lat) && isFinite(o.yard.lon) ? o.yard : null }; }
+function grpMode_(g, m, c) {
+  if (!SMS_ON || !GRP_ON) return "OFF";
+  var v = (c || grpCfg_()).modes[g];
+  if (v !== "ON" && v !== "TEST") return "OFF";
+  m = m || smsCfg_();
+  return !m.user || !m.pass || (v === "TEST" && !m.test) ? "OFF" : v;
+}
+function grpAny_(list) { if (!SMS_ON || !GRP_ON || !propGet_("SMS_GRP")) return false; var m = smsCfg_(), c = grpCfg_(); return list.some(function(g) { return grpMode_(g, m, c) !== "OFF"; }); }
+function grpTyped_(g) {
+  var sh = tab_(GRP_NO_SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, GRP_NO_HEADERS.length).getValues().forEach(function(v, i) { if (up_(v[0]) === g && clean_(v[1])) out.push({ row: i + 2, name: clean_(v[1]), key: clientKey_(v[1]), no: smsNo_(v[2]), off: up_(v[3]) === "OFF" }); });
+  return out;
+}
+// The people or companies of a group → [{ name, key, keys, no, from, off }]. no "" = no number.
+function grpPeople_(g) {
+  var out = [], at = {}, typed = grpTyped_(g), put = function(name, no, from, more) {
+    var k = clientKey_(name); if (!k) return;
+    var x = at[k]; if (!x) { x = at[k] = { name: clean_(name), key: k, keys: [k], no: "", from: "", off: false }; out.push(x); }
+    if (!x.no && no) { x.no = no; x.from = from; }
+    (more || []).forEach(function(n) { n = clientKey_(n); if (n && x.keys.indexOf(n) < 0) x.keys.push(n); });
+  };
+  if (g === "CLIENT" || g === "BROKER") {
+    var brokers = mlRead_("Broker").map(function(o) { return { name: mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/]), code: mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/]), no: smsNo_(mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/, /^MOBILE/])), on: mlActive_(o) }; });
+    var isB = {}; brokers.forEach(function(b) { [b.name, b.code].forEach(function(n) { var k = clientKey_(n); if (k) isB[k] = true; }); });
+    if (g === "BROKER") brokers.forEach(function(b) { if (b.on) put(b.name || b.code, b.no, "Masterlist", [b.code]); });
+    else mlRead_("Client").forEach(function(o) { if (mlActive_(o)) put(mlGet_(o, [/^CLIENT NAME$/, /^NAME$/]), smsNo_(mlGet_(o, [/^(CONTACT )?INFO$/, /^CONTACT (INFO|NUMBER|NO\.?)$/])), "Masterlist"); });
+    clientRows_().forEach(function(c) { var names = [c.name].concat(c.aka), b = names.some(function(n) { return isB[clientKey_(n)]; }) || !!c.btrack; if (b === (g === "BROKER")) put(c.name, smsNo_(c.contact), "CLIENTS", c.aka); });
+  } else {
+    var def = GRPS[g], roles = officeRoles_(), people = loadManpower_(db_()).people.filter(function(p) { return !p.status || /^active$/i.test(p.status); });
+    Object.keys(roles).forEach(function(k) {
+      var r = roles[k]; if (!r.accounts.some(function(a) { return def.acct.test(up_(a)); })) return;
+      var name = r.nick || r.user, toks = nameTokens_(name), fit = toks.length ? people.filter(function(p) { var t = nameTokens_(p.name); return def.post.test(up_(p.position)) && toks.every(function(x) { return t.indexOf(x) > -1; }); }) : [];
+      put(name, fit.length === 1 ? smsNo_(fit[0].contact) : "", fit.length === 1 ? "MANPOWER, " + fit[0].name : "");
+    });
+    if (def.add) people.forEach(function(p) { if (def.post.test(up_(p.position))) put(p.name, smsNo_(p.contact), "MANPOWER"); });      // riders have no account type of their own yet
+  }
+  typed.forEach(function(t) { put(t.name, "", ""); var x = at[t.key]; if (!x) return; x.off = t.off; if (t.no) { x.no = t.no; x.from = "typed here"; } });
+  return out.sort(function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+}
+// names "" = everyone of the group; else the first of the names that is in it → [{ name, no }]
+function grpTo_(g, names) {
+  var l = grpPeople_(g);
+  if (!names) return l.filter(function(x) { return !x.off; });
+  for (var i = 0; i < names.length; i++) { var k = clientKey_(names[i]), hit = k ? l.filter(function(x) { return x.keys.indexOf(k) > -1; })[0] : null; if (hit) return hit.off ? [] : [hit]; }
+  var first = names.filter(function(n) { return clientKey_(n); })[0];
+  return first ? [{ name: clean_(first), no: "" }] : [];
+}
+function grpToday_() { var day = fmt_(new Date(), "yyyy-MM-dd"), n = 0; tail_(db_(), GRP_LOG_SHEET, GRP_LOG_HEADERS.length, 1000).forEach(function(v) { if (v[0] instanceof Date && fmt_(v[0], "yyyy-MM-dd") === day) n += Number(v[5]) || 0; }); return n; }
+// One text to a group for one event. key: what makes it once only. → a short word, "" while the group is off. Never throws.
+function grpSend_(g, ev, key, names, words, o) {
+  o = o || {};
+  try {
+    var m = smsCfg_(), mode = grpMode_(g, m); if (mode === "OFF") return "";
+    var cache = CacheService.getScriptCache(), test = mode === "TEST", id = (test ? "gx-" : "g-") + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, g + "|" + key, Utilities.Charset.UTF_8)).replace(/[^A-Za-z0-9]/g, "").slice(0, 22), ck = "grp_" + id;
+    if (cache.get(ck)) return "already texted";
+    if (tail_(db_(), GRP_LOG_SHEET, GRP_LOG_HEADERS.length, 1000).some(function(v) { return clean_(v[7]) === id; })) return "already texted";
+    try { cache.put(ck, "1", 21600); } catch (e) {}
+    var to = grpTo_(g, names), nos = []; to.forEach(function(x) { if (x.no && nos.indexOf(x.no) < 0) nos.push(x.no); });
+    var who = names ? (to[0] ? to[0].name : "") : GRPS[g].label, said = "", sent = 0, text = smsText_(words);
+    if (!to.length) { said = names ? "no " + GRPS[g].one + " known, or turned off" : "nobody in the group"; if (!test || names) { grpLog_(g, ev, who, 0, text, said, id); return said; } }
+    if (!test && !nos.length) { said = "no mobile number"; grpLog_(g, ev, who, 0, text, said, id); return said; }
+    if (!o.urgent && grpToday_() + (test ? 1 : nos.length) > GRP_DAY_MAX) { said = "not sent: " + GRP_DAY_MAX + " texts today already"; grpLog_(g, ev, who, 0, text, said, id); return said; }
+    if (!o.urgent && cache.get("grp_down")) { said = "not sent: the texting service did not answer"; grpLog_(g, ev, who, 0, text, said, id); return said; }      // a driver's tap does not wait for it again and again
+    try {
+      said = smsSend_(m, test ? [m.test] : nos, (test ? "TEST, " + (names ? who + (nos.length ? "" : " (walang number)") : who + " (" + nos.length + ")") + ". " : "") + text, id, o.ttl); sent = test ? 1 : nos.length;
+      if (test) said = said.replace("text", "test text");
+    } catch (e) { said = "text failed: " + e.message; if (/did not answer/.test(e.message)) try { cache.put("grp_down", "1", 300); } catch (e2) {} }
+    grpLog_(g, ev, who, sent, text, said, id);
+    return said;
+  } catch (e) { try { jobProblem_("grpSend_ " + g + " " + ev, e); } catch (e2) {} return "text failed: " + e.message; }
+}
+function grpLog_(g, ev, who, n, text, said, id) { ownSheet_(GRP_LOG_SHEET, GRP_LOG_HEADERS, "#0f766e").appendRow([new Date(), g, ev, who, text, n, said, id]); }
+// Whose containers these are → { client: [names, best first], broker: [names] }. The list of Booking first, then the trip.
+function grpWhose_(nos, d, drop) {
+  var clients = clientRows_(), cl = [], br = [], ml = null, isBroker = function(n) { ml = ml || grpPeople_("BROKER"); var k = clientKey_(n); return !!k && ml.some(function(b) { return b.keys.indexOf(k) > -1; }); };
+  var add = function(list, n) { n = clean_(n); if (n && list.indexOf(n) < 0) list.push(n); };
+  var ships = []; try { ships = shipRows_(4000).filter(function(q) { return nos.indexOf(q.containerNo) > -1; }).reverse(); } catch (e) {}
+  if (d) ships.sort(function(a, b) { return (b.dispatchId === d.id ? 1 : 0) - (a.dispatchId === d.id ? 1 : 0); });
+  ships.forEach(function(q) { add(br, q.broker); });
+  ships.forEach(function(q) { if (isBroker(q.client)) add(br, q.client); else if (clean_(q.client)) add(cl, q.client); else { var c = clientMatch_(clients, q.consignee); if (c) add(cl, c.name); else add(cl, q.consignee); } });
+  if (d && d.client) add(isBroker(d.client) ? br : cl, d.client);
+  if (!cl.length && drop) { var c2 = clientMatch_(clients, drop); if (c2 && !isBroker(c2.name)) add(cl, c2.name); }
+  if (!br.length) cl.slice(0, 2).forEach(function(n) { var b = ""; try { b = calcBrokerOf_(n); } catch (e) {} if (b) add(br, b); });
+  return { client: cl.slice(0, 3), broker: br.slice(0, 3) };
+}
+function grpPlace_(v) { return short_(clean_(v)).replace(/\s*\(.*$/, "").slice(0, 60); }
+function grpTruck_(driver, plate) { return [clean_(driver) ? "Driver: " + clean_(driver) : "", clean_(plate) ? "truck " + up_(plate) : ""].filter(Boolean).join(", "); }
+// A delivery was given to a driver. d = its row of DISPATCH
+function grpAssigned_(d) {
+  try {
+    if (!d || !d.containerNo || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].drop !== "WAREHOUSE" || !grpAny_(["CLIENT", "BROKER"])) return;
+    var w = grpWhose_(boxNos_(d), d, d.drop), dl = dlvMap_()[d.containerNo], on = dl && dl.on ? dlvOnText_(dl.on) : "";
+    var words = "2C: " + boxNos_(d).join(" + ") + " will be delivered to " + grpPlace_(d.drop) + (on ? " on " + on : "") + ". " + grpTruck_(d.driver, d.plate) + "." + (on ? "" : " The delivery date will follow.");
+    ["CLIENT", "BROKER"].forEach(function(g) { grpSend_(g, "ASSIGNED", "AS|" + d.id, w[g.toLowerCase()], words); });
+  } catch (e) { jobProblem_("grpAssigned_", e); }
+}
+// The delivery date and time was set or changed. by "CLIENT": the client chose it, so only the broker is told
+function grpDelivery_(no, on, was, by, place) {
+  try {
+    if (!on || (was && was.getTime() === on.getTime()) || !grpAny_(["CLIENT", "BROKER"])) return;
+    var d = dispatchList_().filter(function(x) { return (x.status === "ASSIGNED" || x.status === "ACCEPTED") && boxNos_(x).indexOf(no) > -1; }).pop() || null, w = grpWhose_([no], d, d ? d.drop : "");
+    var words = "2C: Delivery of " + no + (place || (d && d.drop) ? " to " + grpPlace_(place || d.drop) : "") + (was ? " is now on " : " is on ") + dlvOnText_(on) + "." + (d ? " " + grpTruck_(d.driver, d.plate) + "." : "");
+    (by === "CLIENT" ? ["BROKER"] : ["CLIENT", "BROKER"]).forEach(function(g) { grpSend_(g, "DELIVERY DATE", "DD|" + no + "|" + on.getTime() + "|" + (was ? was.getTime() : 0), w[g.toLowerCase()], words); });
+  } catch (e) { jobProblem_("grpDelivery_", e); }
+}
+// The newest status of a tractor, whoever wrote it: the driver's phone, or the CY checker's lift
+function grpStatus_(plate) {
+  try {
+    if (!grpAny_(["CLIENT", "BROKER", "RIDER", "SECURITY"])) return;
+    var t = latestOf_(plate), type = t && TRIP_TYPES[t.tripType]; if (!t || !t.tripId || !type) return;
+    var nos = boxNos_(t), box = nos.join(" + "), at = new Date(t.timestamp), late = Date.now() - at.getTime() > GRP_LATE_MINUTES * 60000, tm = fmt_(at, "MMM d, h:mm a"), truck = grpTruck_(t.driver, t.plate), key = "|" + t.tripId + "|", tg = function(s) { return s + " ang truck " + up_(t.plate) + " (" + clean_(t.driver) + ")"; };
+    // riders: a loaded container is picked up at a port
+    if (type.pickup === "PORT" && type.cargo === "LOADED" && !late) {
+      if (t.status === S.OTW_PICKUP) grpSend_("RIDER", "TO PORT", "RG" + key, "", "2C: Papunta na sa " + grpPlace_(t.pickup) + tg("") + " para sa import" + (box ? " na " + box : "") + ". Umalis: " + tm + ".", { ttl: 3600 });
+      if (t.status === S.AT_PICKUP) grpSend_("RIDER", "AT PORT", "RW" + key, "", "2C: Naghihintay na sa " + grpPlace_(t.pickup) + tg("") + (box ? " para sa import na " + box : "") + ". Dumating: " + tm + ".", { ttl: 3600 });
+    }
+    if (nos.length && grpAny_(["CLIENT", "BROKER"])) {
+      var who = function() { var d = dispatchList_().filter(function(x) { return x.tripId === t.tripId; })[0] || null; return grpWhose_(nos, d, t.drop); };
+      var drop = t.drop2 && Number(t.dropNo) === 2 ? t.drop2 : t.drop, n = "|" + (Number(t.dropNo) || 1);
+      if (type.drop === "WAREHOUSE") {
+        if (t.status === S.OTW_DROP && !late) grpSend_("CLIENT", "ON THE WAY", "CG" + key + n, who().client, "2C: " + box + " is on the way to " + grpPlace_(drop) + ". Left " + tm + ". " + truck + ".");
+        if (t.status === S.AT_DROP && !late) grpSend_("CLIENT", "ARRIVED", "CA" + key + n, who().client, "2C: " + box + " arrived at " + grpPlace_(drop) + ", " + tm + ". " + truck + ".");
+        if (t.status === S.UNLOAD_END) grpSend_("CLIENT", "DELIVERED", "CD" + key + n, who().client, "2C: " + box + " was delivered to " + grpPlace_(drop) + ", " + tm + ". Thank you.");
+      }
+      // brokers: the empty on its way back, at our yard, returned
+      var back = type.drop === "WAREHOUSE" ? t.emptyReturnTo : type.cargo === "EMPTY" ? t.drop : "", leaves = type.drop === "WAREHOUSE" ? t.status === S.OTW_EMPTY : t.status === S.OTW_DROP;
+      if (back && leaves && !isTala_(back) && !late) grpSend_("BROKER", "RETURN ON THE WAY", "BG" + key + normKey_(back), who().broker, "2C: Empty container " + box + " is on the way back to " + grpPlace_(back) + ". Left " + tm + ".");
+      if (back && t.status === S.DROPPED) grpSend_("BROKER", isTala_(back) ? "AT OUR YARD" : "RETURNED", "BR" + key, who().broker, "2C: Empty container " + box + (isTala_(back) ? " is at the " + YARD_SHORT + " yard since " + tm + ", waiting for its return to the line." : " was returned to " + grpPlace_(back) + ", " + tm + "."));
+    }
+    grpYard_(t, null);
+  } catch (e) { jobProblem_("grpStatus_ " + plate, e); }
+}
+// The guards: a truck that is on its way to the yard. here = where it is now, when the phone just said so
+function grpYard_(t, here) {
+  if (!t || !t.tripId || !TRIP_TYPES[t.tripType] || grpMode_("SECURITY") === "OFF") return;
+  var wh = TRIP_TYPES[t.tripType].drop === "WAREHOUSE", to = wh ? t.emptyReturnTo : t.drop, going = t.status === (wh ? S.OTW_EMPTY : S.OTW_DROP), there = t.status === (wh ? S.AT_EMPTY : S.AT_DROP), at = new Date(t.timestamp).getTime();
+  if (!isTala_(to) || !(going || there) || (there && Date.now() - at > GRP_LATE_MINUTES * 60000)) return;
+  var yard = grpCfg_().yard, ll = here ? [here.lat, here.lon] : tab_(STATUS_SHEET).getRange(t.row, SC["LATITUDE"] + 1, 1, 2).getValues()[0], lat = ll[0], lon = ll[1], has = lat !== "" && lat !== null && lat !== undefined && isFinite(Number(lat)) && (Number(lat) || Number(lon)), km = yard && has ? grpKm_(yard, { lat: Number(lat), lon: Number(lon) }) : null;
+  if (going && yard && has && km > GRP_YARD_KM) return;      // told when it is near
+  if (going && !here && Date.now() - at > GRP_LATE_MINUTES * 60000) return;
+  var loaded = TRIP_TYPES[t.tripType].cargo === "LOADED" && !wh, box = boxNos_(t).join(" + ");
+  grpSend_("SECURITY", "TO THE YARD", "SY|" + t.tripId, "", "2C: " + (there ? "Nasa " + YARD_SHORT + " na" : km !== null ? "Malapit na sa " + YARD_SHORT : "Papunta na sa " + YARD_SHORT) + " ang truck " + up_(t.plate) + " (" + clean_(t.driver) + ")" + (box ? ", dala ang " + (loaded ? "loaded" : "empty") + " na " + box : "") + (km !== null && !there ? ". Mga " + Math.max(1, Math.round(km)) + " km na lang" : "") + ".", { ttl: 3600 });
+}
+function grpKm_(a, b) { var r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2), y = Math.sin((b.lon - a.lon) * r / 2), h = x * x + Math.cos(a.lat * r) * Math.cos(b.lat * r) * y * y; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
+// Every few minutes from the phone of a driver: cheap unless the truck is near the yard
+function grpNear_(plate, lat, lon) {
+  try { var y = GRP_ON && propGet_("SMS_GRP") && grpCfg_().yard; if (y && grpMode_("SECURITY") !== "OFF" && grpKm_(y, { lat: lat, lon: lon }) <= GRP_YARD_KM) grpYard_(latestOf_(plate), { lat: lat, lon: lon }); } catch (e) { jobProblem_("grpNear_", e); }
+}
+function grpSos_(kind, driver, plate, box, note, ref) {
+  ["DISPATCH", "MAINT"].forEach(function(g) { grpSend_(g, "SOS", "SO|" + ref, "", "2C SOS: " + kind + ". " + grpTruck_(driver, plate) + (box ? ", " + box : "") + "." + (note ? " \"" + clean_(note).slice(0, 90) + "\"" : "") + " See the SOS on the 2C Board.", { urgent: true }); });
+}
+function grpRepair_(id, driver, plate, cat, urg, text) {
+  ["DISPATCH", "MAINT"].forEach(function(g) { grpSend_(g, "REPAIR", "RE|" + id, "", "2C REPAIR " + id + ": " + { down: "CANNOT RUN", soon: "NEEDED SOON", routine: "CAN WAIT" }[urg] + ". " + clean_(MAINT_CATEGORIES[cat]) + ". " + grpTruck_(driver, plate) + ". \"" + clean_(text).slice(0, 100) + "\""); });
+}
+// The words of each group with a made-up trip, for the card
+function grpSamples_() {
+  var t = "Driver: JUAN DELA CRUZ, truck ABC 1234";
+  return { CLIENT: ["2C: TCLU1234567 will be delivered to ABC WAREHOUSE on Jan 3, 2:00 PM. " + t + ".", "2C: Delivery of TCLU1234567 to ABC WAREHOUSE is now on Jan 3, 4:00 PM. " + t + ".", "2C: TCLU1234567 is on the way to ABC WAREHOUSE. Left Jan 3, 12:10 PM. " + t + ".", "2C: TCLU1234567 arrived at ABC WAREHOUSE, Jan 3, 1:45 PM. " + t + ".", "2C: TCLU1234567 was delivered to ABC WAREHOUSE, Jan 3, 3:30 PM. Thank you."],
+    BROKER: ["2C: TCLU1234567 will be delivered to ABC WAREHOUSE on Jan 3, 2:00 PM. " + t + ".", "2C: Empty container TCLU1234567 is at the " + YARD_SHORT + " yard since Jan 3, 6:00 PM, waiting for its return to the line.", "2C: Empty container TCLU1234567 is on the way back to MICT. Left Jan 5, 8:00 AM.", "2C: Empty container TCLU1234567 was returned to MICT, Jan 5, 10:20 AM."],
+    RIDER: ["2C: Papunta na sa MICT ang truck ABC 1234 (JUAN DELA CRUZ) para sa import na TCLU1234567. Umalis: Jan 3, 8:00 AM.", "2C: Naghihintay na sa MICT ang truck ABC 1234 (JUAN DELA CRUZ) para sa import na TCLU1234567. Dumating: Jan 3, 9:30 AM."],
+    DISPATCH: ["2C SOS: SIRA ANG TRUCK / TRAILER. " + t + ", TCLU1234567. \"Nasa NLEX kami\" See the SOS on the 2C Board.", "2C REPAIR MR-270103: NEEDED SOON. Gulong / Tires. " + t + ". \"Kalbo na ang gulong\""], MAINT: ["The same two texts as the dispatchers."],
+    SECURITY: ["2C: Malapit na sa " + YARD_SHORT + " ang truck ABC 1234 (JUAN DELA CRUZ), dala ang loaded na TCLU1234567. Mga 4 km na lang."] };
+}
+function grpView_() {
+  var c = grpCfg_(), m = smsCfg_(), sam = grpSamples_();
+  return { login: !!(m.user && m.pass), test: m.test, yard: c.yard ? c.yard.lat.toFixed(5) + ", " + c.yard.lon.toFixed(5) : "", km: GRP_YARD_KM, today: grpToday_(), max: GRP_DAY_MAX,
+    groups: GRP_KEYS.map(function(g) { return { id: g, label: GRPS[g].label, gets: GRPS[g].gets, mode: grpMode_(g, m, c), say: sam[g], people: grpPeople_(g).map(function(x) { return { name: x.name, no: x.no, from: x.from, off: x.off }; }) }; }) };
+}
+function grpNeed_(token) { var ctx = smsNeed_(token); if (!GRP_ON) throw new Error("The texts to the other groups are turned off (GRP_ON in Code.gs)."); return ctx; }
+function boardGrp(token) { grpNeed_(token); return grpView_(); }
+/* p.do: "mode" { group, mode } · "number" { group, name, mobile } ("" = the number on file again) · "off" { group, name, off } · "yard" { pin } */
+function boardGrpSet(token, p) {
+  editNeed_(token, "boardGrpSet"); p = p || {};
+  var ctx = grpNeed_(token), what = clean_(p.do), g = clean_(p.group), out = "", name = clean_(p.name).slice(0, 80), say;
+  var keep = function(f) { var c = grpCfg_(); f(c); propSet_("SMS_GRP", JSON.stringify(c)); };
+  if (what !== "yard" && GRP_KEYS.indexOf(g) < 0) throw new Error("Choose the group.");
+  if (what === "mode") {
+    var m = smsCfg_(); if (["OFF", "TEST", "ON"].indexOf(p.mode) < 0) throw new Error("Choose Off, Test or On.");
+    if (p.mode !== "OFF" && !(m.user && m.pass)) throw new Error("Save the username and password of the texting app under Texts to drivers first.");
+    if (p.mode === "TEST" && !m.test) throw new Error("Save a test number under Texts to drivers first.");
+    keep(function(c) { c.modes[g] = p.mode; });
+    logBoard_(ctx.name, "TEXTS TO " + up_(GRPS[g].label) + " " + p.mode, "");
+    out = GRPS[g].label + ": " + (p.mode === "ON" ? "on. They get the texts from now on." : p.mode === "TEST" ? "test only. Their texts go to the test number." : "off.");
+  } else if (what === "number" || what === "off") {
+    if (!clientKey_(name)) throw new Error("Type the name.");
+    var no = smsNo_(p.mobile); if (what === "number" && clean_(p.mobile) && !no) throw new Error("This is not a mobile number. Type it as 09XX XXX XXXX.");
+    withLock_(function() {
+      var sh = ownSheet_(GRP_NO_SHEET, GRP_NO_HEADERS, "#0f766e"), was = grpTyped_(g).filter(function(x) { return x.key === clientKey_(name); })[0], row = [g, /^[=+\-@]/.test(name) ? " " + name : name, what === "number" ? (no ? "'" + no : "") : was && was.no ? "'" + was.no : "", what === "off" ? (p.off ? "OFF" : "") : was && was.off ? "OFF" : "", new Date(), ctx.name];
+      if (was) sh.getRange(was.row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    });
+    say = what === "off" ? (p.off ? "gets no texts" : "gets the texts again") : no ? "number saved" : "the number typed here was taken off";
+    logBoard_(ctx.name, "TEXT NUMBER", GRPS[g].label + " · " + name + " · " + say); out = name + ": " + say + ".";
+  } else if (what === "yard") {
+    var ll = clean_(p.pin) ? mapLinkLL_(mapLinkFull_(p.pin)) : null; if (clean_(p.pin) && !ll) throw new Error("No point was found in this. Paste the Google Maps link of the yard, or type it as 14.70000, 120.90000.");
+    keep(function(c) { c.yard = ll; }); logBoard_(ctx.name, "TEXTS: PIN OF THE YARD", ll ? ll.lat + ", " + ll.lon : "taken off"); out = ll ? "The pin of the yard is saved. The guards are told when a truck is within " + GRP_YARD_KM + " km." : "The pin was taken off.";
+  } else throw new Error("Unknown step.");
+  propsStale_();
+  return { ok: true, message: out, grp: grpView_() };
 }
 /* ------------------------------------------------------------------ */
 /* Notifications on the phone (update 144)                             */
