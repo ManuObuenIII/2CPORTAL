@@ -2217,7 +2217,7 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
        /2 problems in the last 7 days/.test(await w.textContent('#pbLead')) && /2 line\(s\) in the last 7 days: 1 error\(s\), 1 slow request\(s\)/.test(await ckOf('Problem log')),
        'an error on this board and a slow request on a driver\'s phone are listed, newest first: ' + pr.map(x=>x.slice(0,80)).join(' || '));
     await w.evaluate(()=>{ window.__copied=''; Object.defineProperty(navigator,'clipboard',{ configurable:true, value:{ writeText:async t=>{ window.__copied=t; } } }); });
-    await w.click('#pbCopy'); await w.waitForFunction(()=>!!window.__copied);
+    await w.click('#pbHead'); await w.click('#pbCopy'); await w.waitForFunction(()=>!!window.__copied);
     const cp = await w.evaluate(()=>window.__copied);
     ok(/^2C PORTAL PROBLEM LOG · 2 latest/.test(cp) && /SLOW \| getStart \| took 31 s \| 31000 ms/.test(cp) && /BOARD \| ERROR \| boardActivity/.test(cp) && !/JUAN|DELA CRUZ|NAA ?1234|dispatch/i.test(cp), '"Copy the list" copies the lines without names and plates');
     await w.evaluate(()=>window.scrollTo(0, document.getElementById('pbCard').offsetTop-80));
@@ -7131,27 +7131,27 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     const who = await st('#bkWho');
     await s.click('#bkSave');
     ok(who.indexOf(E[0])===0 && /Outgoing/.test(who) && (await st('#bkMsg'))==='Choose the booking date.' && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'the window names the container; without a date nothing is saved: ' + who);
-    await s.fill('#bkDay',C.d2); await s.fill('#bkTime','14:30'); await sq();
+    await s.fill('#bkDay',C.d2); await s.selectOption('#bkTime','14:00'); await sq();
     ok((await st('#bkMsg'))==='', 'the note goes away once a date is chosen');
     await s.screenshot({path:'shots/b232-shipments-booking-window.png'});
     await s.click('#bkSave');
     const t1 = await toastText(/Booking of/); await saved();
     const k0b = await bkCell('#spList',E[0]);
-    ok(new RegExp('Booking of '+E[0]+': '+C.w2+', 2:30 PM\\.').test(t1) && same(k0b, C.w2+', 2:30 PM typed by Dispatcher Ana Change'), 'saved: the row shows the booking with who typed it, and the button says Change: ' + k0b);
+    ok(new RegExp('Booking of '+E[0]+': '+C.w2+', 2:00 PM\\.').test(t1) && same(k0b, C.w2+', 2:00 PM typed by Dispatcher Ana Change'), 'saved: the row shows the booking with who typed it, and the button says Change: ' + k0b);
     ok(await s.evaluate(no=>{ const r=__DB.getSheetByName('SHIPMENTS').rows, h=r[0], v=r.find(x=>x[h.indexOf('CONTAINER NO.')]===no); return h.slice(37,40).join()==='BOOKING AT,BOOKING BY,BOOKING SET AT' && v[h.indexOf('BOOKING AT')] instanceof Date && v[h.indexOf('BOOKING BY')]==='Dispatcher Ana'; }, E[0]),
        'the tab SHIPMENTS keeps it in its three new last columns');
     await sq(); await s.evaluate(()=>document.getElementById('spAvCard').scrollIntoView({ block:'start' })); await s.waitForTimeout(200); await s.screenshot({path:'shots/b231-shipments-no-budget-booking-column.png'});
     // ---- changing it: the window opens with what was typed
     await openBook('#spList',E[0]);
-    ok((await s.inputValue('#bkDay'))===C.d2 && (await s.inputValue('#bkTime'))==='14:30' && !!(await s.$('#bkOff')) && (await st('#bkSave'))==='Save the change', 'Change opens the window with the day and the time, and offers to take the booking off');
-    await s.fill('#bkDay',C.d3); await s.fill('#bkTime',''); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
+    ok((await s.inputValue('#bkDay'))===C.d2 && (await s.inputValue('#bkTime'))==='14:00' && !!(await s.$('#bkOff')) && (await st('#bkSave'))==='Save the change', 'Change opens the window with the day and the time, and offers to take the booking off');
+    await s.fill('#bkDay',C.d3); await s.selectOption('#bkTime',''); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
     ok(same(await bkCell('#spList',E[0]), C.w3+' typed by Dispatcher Ana Change'), 'a booking saved without a time shows the day only: ' + await bkCell('#spList',E[0]));
     // ---- the Outgoing tab: a typed booking shows instead of it, taking it off brings it back
     await sq(); await openBook('#spList',E[2]);
     const note2 = await st('#bkNote');
     ok(/The Outgoing tab of the Movements sheet says Sep 7, 2:00 PM\. A booking typed here shows instead of it\./.test(note2) && !(await s.$('#bkOff')) && (await s.inputValue('#bkDay'))==='', 'a container that has a booking in the Outgoing tab: the window says what the tab says, and starts empty');
-    await s.fill('#bkDay',C.d4); await s.fill('#bkTime','09:15'); await s.keyboard.press('Enter'); await toastText(/Booking of/); await saved();
-    ok(same(await bkCell('#spList',E[2]), C.w4+', 9:15 AM typed by Dispatcher Ana Change'), 'typed (Enter saves): the typed booking shows instead of the one of the tab: ' + await bkCell('#spList',E[2]));
+    await s.fill('#bkDay',C.d4); await s.selectOption('#bkTime','09:00'); await s.keyboard.press('Enter'); await toastText(/Booking of/); await saved();
+    ok(same(await bkCell('#spList',E[2]), C.w4+', 9:00 AM typed by Dispatcher Ana Change'), 'typed (Enter saves): the typed booking shows instead of the one of the tab: ' + await bkCell('#spList',E[2]));
     await sq(); await openBook('#spList',E[2]);
     ok(/says Sep 7, 2:00 PM\. The booking typed here is the one that shows\./.test(await st('#bkNote')), 'the window still says what the tab says');
     await s.click('#bkOff'); ok(/Press again/.test(await st('#bkOff')), 'Take the booking off asks to be pressed twice');
@@ -7164,11 +7164,11 @@ if (BACK_H) console.log('CLOCK: the pages are told it is ' + BACK_H.toFixed(1) +
     await sq(); await s.evaluate(async()=>{ go('ship'); await loadShip(true); }); await shipReady(2,1);
     const asHead = await s.$$eval('#spAssigned th', ts=>ts.map(x=>x.textContent.trim()).join('|')), ka = await bkCell('#spAssigned',E[0]);
     ok(asHead==='Container|Trip|Tractor|Booking date & time|Status|Assigned|' && same(ka, C.w3+' typed by Dispatcher Ana Change'), 'With a tractor shows the typed booking in its column, with Change: ' + ka);
-    await openBook('#spAssigned',E[0]); await s.fill('#bkTime','07:45'); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
-    ok(same(await bkCell('#spAssigned',E[0]), C.w3+', 7:45 AM typed by Dispatcher Ana Change'), 'a booking is changed after the trip was sent: ' + await bkCell('#spAssigned',E[0]));
+    await openBook('#spAssigned',E[0]); await s.selectOption('#bkTime','07:00'); await s.click('#bkSave'); await toastText(/Booking of/); await saved();
+    ok(same(await bkCell('#spAssigned',E[0]), C.w3+', 7:00 AM typed by Dispatcher Ana Change'), 'a booking is changed after the trip was sent: ' + await bkCell('#spAssigned',E[0]));
     await sq(); await s.evaluate(async()=>{ go('dispatch'); await load(false); }); await s.waitForFunction(()=>!loading);
     const dRow = await s.evaluate(no=>{ const tr=[...document.querySelectorAll('#dispatchList tr')].find(r=>r.textContent.indexOf(no)>-1); return tr?tr.textContent.replace(/\s+/g,' '):''; }, E[0]);
-    ok(new RegExp('Booking date & time: '+C.w3+', 7:45 AM').test(dRow), 'the dispatched trip says the typed booking: ' + (dRow.match(/Booking date & time: [^·]{0,24}/)||[''])[0]);
+    ok(new RegExp('Booking date & time: '+C.w3+', 7:00 AM').test(dRow), 'the dispatched trip says the typed booking: ' + (dRow.match(/Booking date & time: [^·]{0,24}/)||[''])[0]);
     ok(serrs.length===0, 'no page error: ' + serrs.join(' | '));
     await c87.close(); }
   // ================= December 18 (step 88): no money on 2C Checker; LOW BALANCE when the e-wallet is short =================
