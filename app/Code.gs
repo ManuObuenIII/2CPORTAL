@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 167;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 169;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,8 +294,11 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 167, date: "Jan 2, 2027",
+  { v: 169, date: "Jan 2, 2027",
     o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
+    d: [] },
+  { v: 168, date: "Jan 2, 2027",
+    o: ["Masterlist, Client: each address has a button Set inactive / Set active. An inactive address stays on the client's card with the mark INACTIVE, and can no longer be chosen on Booking, Planner or 2C Shipper."],
     d: [] },
   { v: 165, date: "Jan 1, 2027",
     o: ["Yard map: every container shows its size, 20 ft or 40 ft.", "Yard map: a container with 12 hours or less before its LCT is orange, one whose LCT has passed is red. Tap it to see the LCT and where it returns to.", "Yard map: OWNED containers are purple now, because red means only that the LCT has passed."],
@@ -2007,7 +2010,7 @@ function whRows_() {
     var id = clean_(v[0]);
     if (!id) return;
     out.push({ row: i + 2, id: id, client: clean_(v[1]), key: clientKey_(v[1]), name: clean_(v[2]), address: clean_(v[3]), city: clean_(v[4]), contact: clean_(v[5]),
-      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE",
+      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: /^(REMOVED|INACTIVE)$/.test(up_(v[8])) ? up_(v[8]) : "ACTIVE",
       cityCode: placeCode_(v[12]), barangay: clean_(v[13]), line: clean_(v[14]) });
   });
   return out;
@@ -2533,7 +2536,7 @@ function doPost(e) {
   var out;
   try {
     var q = JSON.parse(String(e && e.postData && e.postData.contents || "{}")), fn = String(q.fn || ""), args = Array.isArray(q.args) ? q.args : [];
-    if (fn === "boardAppPass") return ContentService.createTextOutput(JSON.stringify({ ok: true, v: boardAppPass_(args[0], args[1], args[2]) })).setMimeType(ContentService.MimeType.JSON);      // update 167: the yard portal or the calculator asks whose pass it got
+    if (fn === "boardAppPass") return ContentService.createTextOutput(JSON.stringify({ ok: true, v: boardAppPass_(args[0], args[1], args[2]) })).setMimeType(ContentService.MimeType.JSON);      // update 169: the yard portal or the calculator asks whose pass it got
     if (!OFFLINE_APP) throw new Error("The offline app is turned off (OFFLINE_APP). Open the portal link.");
     if (!/^[A-Za-z]\w*$/.test(fn) || /_$/.test(fn) || DRIVER_API.indexOf(fn) < 0) throw new Error("google.script.run." + fn + " is not a function");
     var f = apiGlobal_()[fn];
@@ -12777,7 +12780,7 @@ function officeLogin(username, password) {
   return { token: token, name: c.name, account: c.account, perms: c.perms };
 }
 /* ------------------------------------------------------------------ */
-/* Update 167 (MANU: "yard portal should be inside office board",      */
+/* Update 169 (MANU: "yard portal should be inside office board",      */
 /* "also calculator", "i want to maintain the html"): the two pages    */
 /* open inside the board as they are, in a frame. There is no second   */
 /* log-in: the board gives the page a pass that works once, for one    */
@@ -12889,7 +12892,7 @@ var EDIT_CALLS = {
   boardBillingReady: "billing", boardBillingSkip: "billing", boardBillingUndo: "billing", boardBillNow: "billing", boardStatementPaid: "billing", boardStatementUnpaid: "billing", boardStatementVoid: "billing",
   boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
   boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
-  boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
+  boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist", boardMlAddrActive: "mlist",
   boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardGrpSet: "users", boardPushSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
 };
 // Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
@@ -13664,7 +13667,7 @@ function travelWh_() {
   var out = {}, byId = {}, put = function(w, e) { [whTo_(w.name, w.address, w.city), whTo_(w.name, w.address)].forEach(function(x) { if (clean_(x) && !out[up_(x)]) out[up_(x)] = e; }); }, ml = [], wh = [];
   try { ml = mlAddrRows_(); } catch (e) {}
   try { wh = whRows_(); } catch (e) {}
-  ["ACTIVE", "REMOVED"].forEach(function(st) {
+  ["ACTIVE", "INACTIVE", "REMOVED"].forEach(function(st) {
     ml.forEach(function(a) { if (a.status !== st) return; var e = travelWhOf_(a); e.id = "W:" + a.id; if (!byId[a.id]) byId[a.id] = e; put(a, e); });
     wh.forEach(function(w) { if (w.status !== st) return; var e = byId[w.id]; if (!e) { e = travelWhOf_({}); e.id = "W:" + w.id; } put(w, e); });
   });
@@ -23711,7 +23714,7 @@ function mlAddrRows_() {
     while (v.length < MLADDR_HEADERS.length) v.push("");
     var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
-      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
+      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: /^(REMOVED|INACTIVE)$/.test(up_(v[10])) ? up_(v[10]) : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
       pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]), tPort: n(22), wait: n(23), tTcsi: n(24) });
   });
   return out;
@@ -23752,7 +23755,7 @@ function mlClientFor_(rows, who, emails) {
   if (!es.length && k) { try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) es.push(u.email); }); } catch (e) {} }
   return es.length ? rows.filter(function(c) { return (c.emails || []).some(function(e) { return es.indexOf(e) > -1; }); })[0] || null : null;
 }
-function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by };
+function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by, inactive: a.status === "INACTIVE" };      // update 168
   if (MLADDR_MONEY_ON) { o.pod = a.pod; o.whCash = a.whCash; o.driver = a.driver; o.basic = a.basic; o.variable = a.variable; o.fuel = a.fuel; o.rate = a.rate; o.rateNote = a.rateNote; }
   if (TRAVEL_ON) { o.tPort = a.tPort; o.wait = a.wait; o.tTcsi = a.tTcsi; }
   return o; }
@@ -23793,7 +23796,7 @@ function mlClientView_(c) {
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
   try {
-    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, link = [];
+    var act = mlAddrRows_().filter(function(a) { return a.status !== "REMOVED"; }), cl = null, link = [];
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
       if (a.code) return;
       cl = cl || mlClientRows_();
@@ -23829,19 +23832,21 @@ function boardMlAddrSave(token, a) {
     var t = String(v == null ? "" : v).replace(/[,\s]|min(ute)?s?/gi, ""); if (t === "") return ""; var x = Number(t); if (!isFinite(x) || x < 0 || x > 6000) throw new Error("Type the minutes as a number (for example 90)."); return Math.round(x); }) : null;
   var msg = withLock_(function() {
     var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
-    var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
+    var mine = list.filter(function(x) { return x.status !== "REMOVED" && ((code && x.code === code) || x.key === key); });
+    var st = a.inactive === true ? "INACTIVE" : "ACTIVE";      // update 168: a new address may come in as inactive; a changed one keeps its state
     if (id) {
       var hit = list.filter(function(x) { return x.id === id; })[0];
       if (!hit) throw new Error("This address was not found. Refresh.");
-      sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
+      st = hit.status === "INACTIVE" ? "INACTIVE" : "ACTIVE";
+      sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st, hit.source || "Board", now, c.name]]);
       if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]);
       if (times) sh.getRange(hit.row, MLADDR_BASE.length + MLADDR_MONEY.length + 1, 1, MLADDR_TIME.length).setValues([times]);
     } else {
       if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
       id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })).concat(times || MLADDR_TIME.map(function() { return ""; })));
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st, "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })).concat(times || MLADDR_TIME.map(function() { return ""; })));
     }
-    mlAddrToShipper_(id, client, o, false, c.name);
+    mlAddrToShipper_(id, client, o, false, c.name, st);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
   });
   mlistChanged_(mlAddrName_());
@@ -23853,7 +23858,7 @@ function boardMlAddrRemove(token, id) {
   var c = mlistCtx_(token, "edit"); id = clean_(id);
   if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
   var msg = withLock_(function() {
-    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status === "ACTIVE"; })[0];
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status !== "REMOVED"; })[0];
     if (!hit) throw new Error("This address was not found. Refresh.");
     sh.getRange(hit.row, 11, 1, 4).setValues([["REMOVED", hit.source, new Date(), c.name]]);
     mlAddrToShipper_(id, hit.client, null, true, c.name);
@@ -23863,16 +23868,34 @@ function boardMlAddrRemove(token, id) {
   logBoard_(c.name, "MASTERLIST ADDRESS", msg);
   return mlistData_(c, mlCvClientK_(), msg + " Containers already set to it keep its address.");
 }
-// The same address as a warehouse of the client on 2C Shipper (CLIENT WAREHOUSES): changed, added or marked REMOVED
-function mlAddrToShipper_(id, client, o, removed, who) {
+// Update 168 (MANU 2027-01-02: "there's additional column D to know if address is active or inactive", "add"): an address set inactive stays on the
+// client's card on the board with the mark INACTIVE and can be set active again. Its warehouse on 2C Shipper is marked INACTIVE too, so nobody
+// (the client, Booking, Planner) can choose it. Containers and trips already set to it keep it.
+function boardMlAddrActive(token, id, on) {
+  editNeed_(token, "boardMlAddrActive");
+  var c = mlistCtx_(token, "edit"); id = clean_(id); on = on === true;
+  if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
+  var msg = withLock_(function() {
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status !== "REMOVED"; })[0], st = on ? "ACTIVE" : "INACTIVE";
+    if (!hit) throw new Error("This address was not found. Refresh.");
+    sh.getRange(hit.row, 11, 1, 4).setValues([[st, hit.source, new Date(), c.name]]);
+    mlAddrToShipper_(id, hit.client, hit, false, c.name, st);
+    return hit.name + " of " + hit.client + " is " + st.toLowerCase() + ".";
+  });
+  mlistChanged_(mlAddrName_());
+  logBoard_(c.name, "MASTERLIST ADDRESS", msg);
+  return mlistData_(c, mlCvClientK_(), msg + (on ? "" : " Containers already set to it keep its address."));
+}
+// The same address as a warehouse of the client on 2C Shipper (CLIENT WAREHOUSES): changed, added or marked REMOVED (st = ACTIVE or INACTIVE)
+function mlAddrToShipper_(id, client, o, removed, who, st) {
   if (!SHIPPER_WAREHOUSES) return;
   try {
     var sh = ownSheet_(WH_SHEET, WH_HEADERS), hit = whRows_().filter(function(w) { return w.id === id; })[0], now = new Date();
     if (hit) {
       if (removed) sh.getRange(hit.row, 9).setValue("REMOVED");
-      else sh.getRange(hit.row, 3, 1, 7).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE"]]);
+      else sh.getRange(hit.row, 3, 1, 7).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st || "ACTIVE"]]);
       sh.getRange(hit.row, 12).setValue(now);
-    } else if (!removed) sh.appendRow([id, up_(client), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, who + " (board)", now]);
+    } else if (!removed) sh.appendRow([id, up_(client), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st || "ACTIVE", now, who + " (board)", now]);
   } catch (e) {}
 }
 // 2C Shipper → the Masterlist: what a client adds, changes or removes in its Warehouses is written into "ML - Client Addresses"

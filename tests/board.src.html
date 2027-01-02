@@ -1208,7 +1208,7 @@
     .mlc-card { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; display:flex; gap:10px; align-items:flex-start; }
     .mlc-card { flex-wrap:wrap; } .mlc-card .grow { min-width:0; flex:1 1 220px; overflow-wrap:break-word; } .mlc-card small { color:var(--muted); display:block; margin-top:2px; }
     .mlc-tag { font-size:11px; font-weight:800; border-radius:999px; padding:2px 8px; background:#e0f2fe; color:#075985; margin-left:6px; white-space:nowrap; }
-    .mlc-tag.ship { background:#dcfce7; color:#166534; } .mlc-tag.wait { background:#fef3c7; color:#92400e; } .mlc-tag.none { background:#f1f5f9; color:var(--muted); }
+    .mlc-tag.ship { background:#dcfce7; color:#166534; } .mlc-tag.wait { background:#fef3c7; color:#92400e; } .mlc-tag.none { background:#f1f5f9; color:var(--muted); } .mlc-card.off { background:#f8fafc; } .mlc-card.off .grow > b, .mlc-card.off small { opacity:.6; }
     .mlc-addr { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px 12px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; }
     .mlc-addr .wide { grid-column:1/-1; } .mlc-addr .mlc-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; border-top:1px solid var(--line); padding-top:8px; margin-top:2px; }
     .mlc-addr .mlc-sub .btn { margin-left:auto; } .mlc-money { color:var(--ink); font-weight:700; } .mlc-addr label { font-size:11.5px; font-weight:800; color:var(--sub); text-transform:uppercase; display:block; margin-bottom:3px; }
@@ -2780,7 +2780,7 @@ $("liFp").onclick = function(e) {
   fpOpen({ here: CHK.on ? CHK.app : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
     done: function(id, pw) { $("liUser").value = id; $("liPw").value = pw; $("liBtn").click(); } });
 };
-/* ---------- update 167: the Yard portal and the 2C Calculator inside the board, with their own pages as they are (BOARD_APPS_ON in Code.gs) ---------- */
+/* ---------- update 169: the Yard portal and the 2C Calculator inside the board, with their own pages as they are (BOARD_APPS_ON in Code.gs) ---------- */
 var BA = { list: null, tok: "", at: 0, busy: false, url: {}, tries: {} }, BA_NAMES = { yardapp: "Yard portal", calcapp: "2C Calculator" };
 function baBox(k) { return document.querySelector('[data-tab="' + k + '"]'); }
 // Which of the two are in the menu: asked once after the log-in and again every 10 minutes
@@ -2830,7 +2830,7 @@ $("logoutBtn").onclick = function() {
   PN.tok = B.token; pnOut(function() { PN.at = 0; });      // update 144: this phone gets nothing more for this account
   bookLockOff();      // update 100: the booker's window goes with the log-in
   RAD.logout();      // update 102
-  baOut();      // update 167
+  baOut();      // update 169
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
@@ -2887,7 +2887,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 167;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 169;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3977,7 +3977,7 @@ function applyPerms() {
   $("linkBtn").hidden = !!(yd && yd.only) || !!(rd && rd.only);
   var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
   if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(scrKey(b.getAttribute("data-go"))) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
-  baMenu(!CHK.on && !(yd && yd.only) && !(rd && rd.only));      // update 167: Yard portal, 2C Calculator
+  baMenu(!CHK.on && !(yd && yd.only) && !(rd && rd.only));      // update 169: Yard portal, 2C Calculator
   // a group with nothing under it is hidden
   Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
     g.hidden = !Array.prototype.some.call(g.querySelectorAll(".dr-items > button[data-go], .dr-items > a.dr-link"), function(el) { return !el.hidden; });
@@ -6863,12 +6863,12 @@ function mlCvClientForm() {
     : '<div class="muted" style="margin:0 0 6px">No email yet.</div>';
   em += '</div>';
   // the addresses
-  var al = mlCvAddrsOf(c), ad = '<div class="mlc-sec"><div class="mlc-head"><h4>Addresses</h4><span class="muted">' + al.length + ' · the same list as the client\'s Warehouses on 2C Shipper</span><span class="grow"></span>' +
+  var al = mlCvAddrsOf(c), off = al.filter(function(a) { return a.inactive; }).length, ad = '<div class="mlc-sec"><div class="mlc-head"><h4>Addresses</h4><span class="muted">' + (off ? (al.length - off) + ' active, ' + off + ' inactive' : al.length) + ' · the same list as the client\'s Warehouses on 2C Shipper</span><span class="grow"></span>' +
     (can && al.length < (cv.max || 50) ? '<button type="button" class="btn sm" data-mladdr="">+ Add address</button>' : '') + '</div><div id="mlcAddrNew"></div>';
-  ad += al.length ? al.map(function(a) {
-    return '<div class="mlc-card" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
+  ad += al.length ? al.filter(function(a) { return !a.inactive; }).concat(al.filter(function(a) { return a.inactive; })).map(function(a) {
+    return '<div class="mlc-card' + (a.inactive ? ' off' : '') + '" data-aid="' + esc(a.id) + '"><div class="grow"><b>' + esc(a.name) + '</b>' + (a.inactive ? '<span class="mlc-tag none">INACTIVE</span>' : '') + (/shipper/i.test(a.source) ? '<span class="mlc-tag ship">ADDED BY THE CLIENT</span>' : '') +
       '<small>' + esc([a.address, a.city].filter(Boolean).join(", ")) + '</small>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(" · ")) + '</small>' : '') + (cv.money ? mlCvAddrMoney(a) : '') + (cv.travel ? mlCvAddrTime(a) : '') +
-      (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (a.saving ? '<span class="mlc-tag wait">SAVING…</span>' : can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
+      (a.notes ? '<small>' + esc(a.notes) + '</small>' : '') + '</div>' + (a.saving ? '<span class="mlc-tag wait">SAVING…</span>' : can ? '<div class="mlc-acts"><button type="button" class="btn sm plain" data-mladdr="' + esc(a.id) + '">Edit</button><button type="button" class="btn sm plain" data-mladdron="' + esc(a.id) + '" data-on="' + (a.inactive ? 1 : 0) + '">' + (a.inactive ? 'Set active' : 'Set inactive') + '</button><button type="button" class="btn sm plain" data-mladdrdel="' + esc(a.id) + '">Remove</button></div>' : '') + '</div>'; }).join("")
     : '<div class="muted">No address yet' + (cv.cols.addr && !cv.money ? ' (besides the Delivery Address above)' : '') + '.</div>';
   ad += '</div>';
   var pr = cv.proposals ? '<div class="mlc-sec" id="mlcProps"><div class="mlc-head"><h4>Saved proposals</h4><span class="muted">from the 2C Truck Rate Calculator</span></div><div class="muted">Reading…</div></div>' : '';
@@ -6948,7 +6948,7 @@ function mlAddrFast(fn, arg, o) {
   ML.data.cv.addrs = list; if (ML.store[k] && ML.store[k].cv) ML.store[k].cv.addrs = list;
   mlRender();
   mlQueue(async function() {
-    var d = await call(fn, tok, arg);
+    var d = await call.apply(null, [fn, tok].concat(arg));
     if (B.token !== tok) return;
     mlTruth(d.tab.k, d.tab.rows);
     if (ML.q > 1) { setTimeout(function() { if (!ML.q) loadMlist(ML.k, true); }, 0); return; }
@@ -6962,7 +6962,7 @@ function mlAddrFast(fn, arg, o) {
     fail(new Error("Not saved: the address " + (o ? o.name : "") + ". " + (e.message || e)));
     if (B.tab !== "mlist" || ML.k !== k || mlTyping()) return;
     mlRender();
-    if (o && ML.cv.r === cr && mlCvMode()) mlCvAddrForm(o.id, o);      // the form opens again with what was typed
+    if (o && fn === "boardMlAddrSave" && ML.cv.r === cr && mlCvMode()) mlCvAddrForm(o.id, o);      // the form opens again with what was typed
   });
 }
 function mlCvClick(e) {
@@ -7038,6 +7038,12 @@ function mlCvClick(e) {
     return mlCvSave("boardMlAddrSave", [o]);
   }
   if (q("[data-mladdrx]")) { mlRender(); return; }
+  if ((el = q("[data-mladdron]"))) {      // update 168: active or inactive
+    var oid = el.getAttribute("data-mladdron"), on = el.getAttribute("data-on") === "1", oa = (ML.data.cv.addrs || []).filter(function(x) { return x.id === oid; })[0];
+    if (!oa) return;
+    if (mlFast()) mlAddrFast("boardMlAddrActive", [oid, on], Object.assign({}, oa, { inactive: !on })); else mlCvSave("boardMlAddrActive", [oid, on]);
+    return;
+  }
   if ((el = q("[data-mladdrdel]"))) {
     var id = el.getAttribute("data-mladdrdel"), a = (ML.data.cv.addrs || []).filter(function(x) { return x.id === id; })[0];
     return mlAsk("Remove the address " + (a ? a.name : "") + "? It is removed from the client's Warehouses on 2C Shipper too. Containers already set to it keep its address.", "Remove").then(function(y) { if (!y) return; if (mlFast()) mlAddrFast("boardMlAddrRemove", id, null); else mlCvSave("boardMlAddrRemove", [id]); });

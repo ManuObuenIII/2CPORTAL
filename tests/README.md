@@ -25,6 +25,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `yard127.js` | update 127: LOADED, EMPTY, BARE of a tractor from the lifts of the CY checker, in the gate log (yard portal), on Fleet and in the driver app; taken back, 2×20, a truck that left. Picture `shots/b380` |
 | `yardmap128.js` | update 128: the yard map with a made-up bay plan of 87 containers. Drag, refuse, undo, Date in and Date out from the map, a second checker, search, Fix the map, and a phone. Pictures `shots/b390` to `b395` |
 | `yardlct165.js` | update 165: the size on every container of the yard map, orange at 12 hours or less before the LCT, red when it has passed, purple = owned. Pictures `shots/b396` to `b398` |
+| `active168.js` | update 168: Set inactive / Set active on the addresses of a client in the Masterlist. Pictures `shots/b530`, `b531` |
 | `freeze129.js` | update 129: the counters of Container yard stay at the top while the lists scroll, at laptop, wide and phone sizes, on the board and in 2C Checker; a press on a counter puts its list under them. Pictures `shots/b400`-`b403` |
 - Update 133 (SOS to MyMekaniko): `sos133.js` (pictures b420 and b421), the server rules and the board screen in one page.
 - Update 134 (where each container of Pre-adviser is): `place134.js` (pictures b430 to b432).
@@ -56,7 +57,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `plan113.js` | update 113: Planner without the form, the list of booked CVs without a driver, Port to TCSI or Port to warehouse per container, single or double detected, the tabs of Dispatched trips. Pictures `shots/b290`-`b295` |
 | `client114.js` | update 114: the Available list on Booking with the client code and name, the gate pass with the storage days, the port and its remark under the fee, on a computer and a phone. Update 115: the condition and broker under the tag, size and line under the container number, Port to TCSI or warehouse kept in SHIPMENTS, the closed list of due containers, the list With a driver. Pictures `shots/b300`, `b301` |
 | `fp_look.js` | update 97: "Forgot password?" in the driver app (the code from the made-up email, a new password, logged in) and on the board (an office account is told to ask an Admin). Pictures `shots/d150`-`d152`, `shots/b240`. `node fp_look.js` (not part of `run.sh`) |
-| `apps167.js` | update 167: the pass that opens the Yard portal and the 2C Calculator inside the board: once, one app, one minute, who gets none, the switch (Node only). The two real pages are not in this repository |
+| `apps169.js` | update 169: the pass that opens the Yard portal and the 2C Calculator inside the board: once, one app, one minute, who gets none, the switch (Node only). The two real pages are not in this repository |
 | `perf.js` | counts what each server call asks of the sheet (`PERF_TRACE=1` adds which functions asked for the cells), with the tabs filled to the size of N months of use: `node perf.js` (1 and 6 months), `node perf.js 12`, `--json` for the numbers. It is not part of `run.sh` |
 
 Notes
