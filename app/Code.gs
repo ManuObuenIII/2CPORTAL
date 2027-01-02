@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 163;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 178;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,29 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 178, date: "Jan 3, 2027",
+    o: ["Each thing is kept in one place. Clients and addresses are kept on the Masterlist: the 2C Calculator reads them from there, so add or change them on Masterlist, Client.",
+        "Dispatch and the chat are on this board only, truck maintenance in MyMekaniko, and the Tala yard containers on Booking. The copies in the Yard portal and the 2C Calculator are hidden. Nothing was deleted."],
+    d: [] },
+  { v: 174, date: "Jan 3, 2027",
+    o: ["Assign trips has a Dashboard for the planner: the containers at the port with a gate pass, by port, size, clearance, storage, delivery schedule and booking. Every choice changes the counts of the other lists.",
+        "From the day of the gate pass: New is up to 2 days old, Aging is more than 2 days old. Penalty has 2 days or less before overstaying. Overstaying is past its last day of storage.",
+        "Tap a driver on the Dashboard to see only the containers that driver can take, then Assign. Undo and Remove work as before. Every driver shows the ETA at each port, the earliest first.",
+        "Assign trips shows only the drivers whose ETA reaches the required time: the booking of an import at its port, the return booking or the LCT of an empty. Tap Show drivers on a container of the Dashboard. The others are only counted, with the reason.",
+        "A driver gets an import on Assign trips only with an empty return, as long as the CY has an empty with a valid pre-advise of the size of the driver's trailer. With no such empty, the import can be assigned. The size of a trailer is the Type on Truck assignment: please fill in the ones that are missing."],
+    d: [] },
+  { v: 172, date: "Jan 3, 2027",
+    o: ["Menu: the Yard portal is now under Operation, below Truck assignment. Before, it was under Container yard. The page is the same."],
+    d: [] },
+  { v: 169, date: "Jan 2, 2027",
+    o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
+    d: [] },
+  { v: 168, date: "Jan 2, 2027",
+    o: ["Masterlist, Client: each address has a button Set inactive / Set active. An inactive address stays on the client's card with the mark INACTIVE, and can no longer be chosen on Booking, Planner or 2C Shipper."],
+    d: [] },
+  { v: 165, date: "Jan 1, 2027",
+    o: ["Yard map: every container shows its size, 20 ft or 40 ft.", "Yard map: a container with 12 hours or less before its LCT is orange, one whose LCT has passed is red. Tap it to see the LCT and where it returns to.", "Yard map: OWNED containers are purple now, because red means only that the LCT has passed."],
+    d: [] },
   { v: 163, date: "Jan 1, 2027",
     o: ["Check: the Problem log is closed and shows only its count. Tap its title to open or close it.", "Its lines are short now. Tap a line to read all of it."],
     d: [] },
@@ -1281,6 +1304,19 @@ var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pr
 var ASSIGN_ONE_IMPORT = true, ASSIGN_NEEDS_DELIVERY = true;
 var ASSIGN_DELIVERY_TIME = true;           // update 148: false = a preferred delivery date alone is enough on Assign trips, the time may be missing
 var ASSIGN_TAB = true;                     // update 141 (MANU: "this is a new tab for the planner", "on the left most side, AM and PM list can be selected … middle are the available containers … right most side are drivers that can be assigned that will reach the pick-up date and time based on its ETA"): the screen Assign trips, and no container lists on Fleet. false = the lists on Fleet, as before
+// update 174 (MANU, January 2): "From gatepass date: New is 2 days old na gatepass, Aging is more than 2 days old na gatepass, Penalty is nearing 2 days to overstaying"
+/* update 174 (MANU, January 2, on Assign trips): "drivers cannot be assigned an import delivery without an empty return with valid pre-advise, if there is
+   available container with pre advise at CY that matches the size of their trailer", "if there is no available match for the truck then can be assigned an
+   import delivery". The size of the trailer is the Type of the chassis of the tractor on Truck assignment; with none typed there nothing can be matched, so
+   the import is allowed and the screen says that the size is missing. false = no such rule. */
+var ADVISED_FIRST = true;
+// update 174 (MANU, January 2: "always use ETA for available drivers", "i mean show only the drivers that can reach the specific time requirement"): Assign trips lists
+// only the drivers whose ETA is not later than the booking of an import at its port, or the return booking (else the LCT) of an empty at its return place. A driver
+// with no known ETA is only counted, and a booking that has passed has no drivers. false = the others can be shown too, as before
+var REACH_ONLY = true;
+var PLANNER_DASH = true;                   // the Dashboard on Assign trips. false = only By hour and Matches, as before
+var GATE_NEW_DAYS = 2;                     // a gate pass up to this many days old is New, an older one is Aging
+var PENALTY_NEAR_DAYS = 2;                 // this many days or less before the last day of storage is Penalty; after that day the container is Overstaying
 var TRAVEL_ON = true;                      // update 124 (MANU: "how long is the travel from TCSI to the port, TCSI to the designated container yards … the waiting time on each container yard", "add this also to all the addresses", "on the fleet, add the ETA"): false = no travel times, no ETA
 var TRAVEL_TRUCK_FACTOR = 1.5;             // Google Maps gives the driving time of a car; a trailer truck takes about this much longer
 var TRAVEL_FILL_SECS = 50;                 // the timer fills empty travel times for this long each run, at most (Google Maps is asked one place at a time)
@@ -1414,6 +1450,7 @@ var TRACK_SCREEN_MAX = 300;               // the most containers the screen list
 // and a broker signs in to the tracking page with the email and password of the calculator's Portal Users. The portal only checks a password.
 var CALC_ON = true;
 var CALC_SHEET_ID = "1Bea7TxkFQyscGI8eLfBPttqzj5eEU4rK0tOW354odSA";   // the RATE CALCULATOR sheet; a Script Property CALC_SHEET_ID comes first (OFF = not read)
+var CALC_CLIENTS_ML = true;               // the clients of the Masterlist count as clients of the calculator (update of January 3, 2027). false = only the calculator's own list
 var CALC_CACHE_MINUTES = 10;              // its lists are read again after this long
 var BROKER_LOGIN = true;                  // the tracking page without a link (…/exec?page=track) asks a broker to sign in with the calculator account
 var BROKER_SESSION_HOURS = 6;             // a broker stays signed in this long (6 at most)
@@ -2001,7 +2038,7 @@ function whRows_() {
     var id = clean_(v[0]);
     if (!id) return;
     out.push({ row: i + 2, id: id, client: clean_(v[1]), key: clientKey_(v[1]), name: clean_(v[2]), address: clean_(v[3]), city: clean_(v[4]), contact: clean_(v[5]),
-      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: up_(v[8]) === "REMOVED" ? "REMOVED" : "ACTIVE",
+      phone: clean_(v[6]).replace(/^'/, ""), notes: clean_(v[7]), status: /^(REMOVED|INACTIVE)$/.test(up_(v[8])) ? up_(v[8]) : "ACTIVE",
       cityCode: placeCode_(v[12]), barangay: clean_(v[13]), line: clean_(v[14]) });
   });
   return out;
@@ -2527,6 +2564,7 @@ function doPost(e) {
   var out;
   try {
     var q = JSON.parse(String(e && e.postData && e.postData.contents || "{}")), fn = String(q.fn || ""), args = Array.isArray(q.args) ? q.args : [];
+    if (fn === "boardAppPass") return ContentService.createTextOutput(JSON.stringify({ ok: true, v: boardAppPass_(args[0], args[1], args[2]) })).setMimeType(ContentService.MimeType.JSON);      // update 169: the yard portal or the calculator asks whose pass it got
     if (!OFFLINE_APP) throw new Error("The offline app is turned off (OFFLINE_APP). Open the portal link.");
     if (!/^[A-Za-z]\w*$/.test(fn) || /_$/.test(fn) || DRIVER_API.indexOf(fn) < 0) throw new Error("google.script.run." + fn + " is not a function");
     var f = apiGlobal_()[fn];
@@ -6402,9 +6440,27 @@ function calcBook_() {
       if (n) out.clients.push({ id: i, brokerId: b, broker: byId[b] || "", name: n, code: cCode > -1 ? txt_(up_(v[cCode]), 40) : "", address: addr[i] || "" });
     });
     if (bName < 0 || cN < 0) out.err = "The tabs Brokers (column Brokerage) and Clients (column Client) were not found in the 2C calculator.";
+    if (CALC_CLIENTS_ML && !out.err) { try { calcAddMl_(out); } catch (e) {} }
   } catch (e) { out = { ok: false, brokers: [], clients: [], err: String(e && e.message || e) }; }
   try { var js = JSON.stringify(out); if (cache && out.ok && js.length < 95000) cache.put(ck, js, CALC_CACHE_MINUTES * 60); } catch (e) {}
   return (calcMemo_ = out);
+}
+// MANU, January 3, 2027: "clients and addresses keep in masterlist". The calculator takes its clients from the Masterlist and adds none itself, so a client
+// that is only in the Masterlist is added here too, with the broker of its Broker Code: the brokerage with that name, or with the name of that code in
+// the Broker tab. A client the calculator already has is left as it is. The id is the one the calculator gives it ("ML-" and its code).
+function calcAddMl_(out) {
+  var have = {}, name = {}, kk = function(s) { return String(s == null ? "" : s).normalize("NFD").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  out.clients.forEach(function(c) { have[clientKey_(c.name)] = 1; if (c.code) have[clientKey_(c.code)] = 1; });
+  mlRead_("Broker").forEach(function(o) { var c = kk(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])); if (c && !name[c]) name[c] = kk(mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/])); });
+  mlClientRows_().forEach(function(c) {
+    if (have[clientKey_(c.name)] || (c.code && have[clientKey_(c.code)])) return;
+    var k = kk(c.broker), n = name[k] || "", f = function(t) { return out.brokers.filter(t)[0]; };
+    if (!k) return;
+    var b = f(function(x) { return kk(x.name) === k; }) || (n && f(function(x) { return kk(x.name) === n; })) || (n.length > 5 && f(function(x) { return kk(x.name).indexOf(n) === 0; }));
+    if (!b) return;
+    have[clientKey_(c.name)] = 1;
+    out.clients.push({ id: "ML-" + (kk(c.code) || kk(c.name)), brokerId: b.id, broker: b.name, name: txt_(up_(c.name), 120), code: txt_(up_(c.code), 40), address: "" });
+  });
 }
 // The calculator's client with this name (or client code) → { id, brokerId, broker, name, code, address } or null
 function calcClient_(name) {
@@ -7566,6 +7622,7 @@ function boardYardUndo(token, id) {
    Two tabs, made at the first save: YARD SPOTS (which container is on which spot now) and YARD MOVES (every move: who, when, from, to).
    Date in / Date out stay as they are: a container that leaves with Date out also leaves its spot. The map changes no charges and no trip. */
 var YARD_MAP = true;                      // false = no map
+var YM_LCT_HOURS = 12;                    // update 165 (MANU, January 1): this many hours or less before its LCT a container on the map is orange, past it red; 0 = no LCT colors
 var YM_BAYS = 7, YM_LINES = 7, YM_TIERS = 4;
 var YM_UNDO_MINUTES = 60;                 // the person who moved it can undo within this time; an Admin at any time
 var YM_MOVES_SHOWN = 60;                  // the latest moves the screen gets
@@ -7620,11 +7677,24 @@ function ymMoves_(max) {
 function ymAdmin_(ctx) { return (ctx.accounts || []).map(up_).indexOf("ADMIN") > -1; }
 function ymUndoOk_(ctx, m) { return !!m && /^(MOVE|PLACE|FIX)$/.test(m.kind) && ctx.perms.indexOf("yard") > -1 && (ymAdmin_(ctx) || (m.by === ctx.name && Date.now() - m.ms <= YM_UNDO_MINUTES * 60000)); }
 // What the Container yard screen gets for the map. whose: the client and line of a container that has no Date in here
+// The LCT of each container that is still to be returned, and its size when the yard does not know it: as on Pre-adviser, so an LCT of an earlier trip of the
+// same container does not count. → { no: { ms, at, to, size } }
+function ymLct_() {
+  var out = {};
+  if (!PREADV_ON || !YM_LCT_HOURS) return out;
+  padvItems_().forEach(function(x) {
+    if (x.state === "RETURNED" || x.state === "OFF" || (x.rec && x.rec.mail === "TEST") || (!x.lct && !x.size)) return;
+    out[x.containerNo] = { ms: ms_(x.lct), at: x.lct ? when_(x.lct) : "", to: x.lct ? up_(x.returnTo) : "", size: ydSizeRaw_(x.size) };
+  });
+  return out;
+}
 function ymData_(ctx, rows, whose) {
   if (!ymOn_()) return null;
-  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {};
+  var spots = ymSpots_(rows), inNow = {}, moves = ymMoves_(1000), today = fmt_(new Date(), "yyyy-MM-dd"), seen = {}, lct = {}, all = {};
   rows.forEach(function(r) { if (r.status === "IN") inNow[r.containerNo] = true; });
-  return { bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
+  try { all = ymLct_(); } catch (e) { console.error("the LCT on the yard map: " + e); }      // the map never waits for the LCT
+  spots.map(function(s) { return s.no; }).concat(Object.keys(inNow)).forEach(function(no) { if (all[no]) lct[no] = all[no]; });
+  return { lct: lct, lctHours: YM_LCT_HOURS, bays: YM_BAYS, lines: YM_LINES, tiers: YM_TIERS, may: ctx.perms.indexOf("yard") > -1,
     spots: spots.map(function(s) {
       var o = { b: s.b, l: s.l, t: s.t, no: s.no, mark: s.mark, at: s.at ? when_(s.at) : "", by: s.by };
       if (!inNow[s.no]) try { var w = whose(null, s.no, ""); o.size = w.size || ""; o.line = w.line || ""; o.client = w.client || ""; } catch (e) {}
@@ -12755,6 +12825,51 @@ function officeLogin(username, password) {
   logBoard_(c.name, "LOG IN", c.account);
   return { token: token, name: c.name, account: c.account, perms: c.perms };
 }
+/* ------------------------------------------------------------------ */
+/* Update 169 (MANU: "yard portal should be inside office board",      */
+/* "also calculator", "i want to maintain the html"): the two pages    */
+/* open inside the board as they are, in a frame. There is no second   */
+/* log-in: the board gives the page a pass that works once, for one    */
+/* minute, for one app, and that app asks the portal whose it is. Who  */
+/* may open an app, and what they may do in it, is decided by that app */
+/* (the user types of the yard portal, the list in the calculator's    */
+/* Settings), so there is no second list here. A log-in with the       */
+/* shared password is nobody's account and gets neither.               */
+/* BOARD_APPS_ON = false: the board as before.                         */
+/* ------------------------------------------------------------------ */
+var BOARD_APPS_ON = true;
+var BOARD_APPS = { yardapp: "https://yard.srv.2ctechsystems.com/exec", calcapp: "https://calculator.srv.2ctechsystems.com/exec" };      // the Script Properties BOARD_APP_YARDAPP and BOARD_APP_CALCAPP win (for a test copy)
+var BOARD_APP_PASS_SECS = 60;
+function boardAppUrl_(k) { return prop_("BOARD_APP_" + k.toUpperCase()) || BOARD_APPS[k]; }
+function boardAppMake_(user, k, what) {
+  var pass = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").toLowerCase();
+  CacheService.getScriptCache().put("bapp_" + pass, JSON.stringify({ u: user, k: k, w: what }), BOARD_APP_PASS_SECS);
+  return pass;
+}
+function boardAppPass_(pass, k, what) {
+  pass = String(pass || "");
+  if (!BOARD_APPS_ON || !/^[a-f0-9]{64}$/.test(pass)) return { user: "" };
+  var cache = CacheService.getScriptCache(), hit = cache.get("bapp_" + pass);
+  if (!hit) return { user: "" };
+  cache.remove("bapp_" + pass);                              // once, whoever asks
+  var x = JSON.parse(hit);
+  return { user: x.k === k && x.w === what ? x.u : "" };
+}
+function boardAppMay_(user, k) {
+  try { return JSON.parse(UrlFetchApp.fetch(boardAppUrl_(k) + "?boardask=" + boardAppMake_(user, k, "ask"), { muteHttpExceptions: true }).getContentText()).ok === true; }
+  catch (e) { return false; }                                // the app does not answer, or is older than this: it is not in the menu
+}
+// Which of the two this person has in the menu
+function boardApps(token) {
+  var c = officeCtx_(token);
+  return BOARD_APPS_ON && c.user ? Object.keys(BOARD_APPS).filter(function(k) { return boardAppMay_(c.user, k); }) : [];
+}
+// The address of the frame, with a new pass
+function boardAppOpen(token, k) {
+  var c = officeCtx_(token); k = String(k || "");
+  if (!BOARD_APPS_ON || !BOARD_APPS.hasOwnProperty(k) || !c.user || !boardAppMay_(c.user, k)) throw new Error("Your account cannot open this. Ask an Admin.");
+  return { url: boardAppUrl_(k) + "?boardgo=" + boardAppMake_(c.user, k, "go") };
+}
 // Who is asking, and what their account type allows. Read from the USERNAME tab each time, so removing an account locks it out.
 function officeCtx_(token) {
   var name = verifyToken_(token);
@@ -12823,7 +12938,7 @@ var EDIT_CALLS = {
   boardBillingReady: "billing", boardBillingSkip: "billing", boardBillingUndo: "billing", boardBillNow: "billing", boardStatementPaid: "billing", boardStatementUnpaid: "billing", boardStatementVoid: "billing",
   boardPaymentCheck: "accts", boardWalletDeposit: "accts", boardMgmtPay: "mgmt", boardMgmtVoid: "mgmt",
   boardMoveSave: "rates", boardMoveRemove: "rates", boardSalarySave: "rates", boardHustlingMovesAdd: "rates", boardClientSave: "rates", boardRateSave: "rates", boardRateRemove: "rates", boardRatesSet: "rates",
-  boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist",
+  boardMasterlistSave: "mlist", boardMasterlistRows: "mlist", boardMasterlistImport: "mlist", boardMlAddrSave: "mlist", boardMlAddrRemove: "mlist", boardMlAddrActive: "mlist",
   boardUserEmail: "users", boardUserSendLink: "users", boardUserScreens: "users", boardSmsSet: "users", boardGrpSet: "users", boardPushSet: "users", boardOpsSend: "stats", boardOpsSchedule: "stats"
 };
 // Edit on their screen is enough for these, whatever the account type (the row says so in words); a row from before update 111 still needs the dispatch rights
@@ -13337,6 +13452,11 @@ function boardDataRo_(token) {
   if (plan && whMap) plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { q.dropTo = shown(q.drop); if (q.pick) q.pick.dropTo = shown(q.pick.drop); }); });
   if (plan && ASSIGN_TAB) { var wishes = dlvNeeded_() ? dlvMap_() : {}, pb = function(q) { planBook_(q, shipBy[q.id]); if (!q.back) q.wish = dlvOnText_((wishes[normKey_(q.containerNo)] || {}).on); }; plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { pb(q); if (q.pick) pb(q.pick); }); }); }      // update 141
   if (plan && AUTO_BACK && PLAN_MOUNTED && CY_PICK && SHIPMENTS_ON && can("dispatch")) { try { plan.tcsi = Object.assign(tcsiRoom_(shipAll), { outs: cyOuts_(m, dAll, shipOffer).list.length }); } catch (e) {} }      // update 123
+  if (plan && ASSIGN_TAB && can("dispatch") && advFirstOn_()) { try {      // update 174: who takes an empty out first
+    var aNo = mountAdvised_(), chs = chassisRows_();
+    plan.first = { adv: Object.keys(aNo), outs: advOuts_(cyOuts_(m, dAll, shipOffer).list) };
+    drivers.forEach(function(x) { var pk = normPlate_(x.plate); if (pk) x.first = { sz: trailerSizes_(chs, pk), has: advHas_(x.name, ft.trip[pk], dAll, yardOf[pk], aNo) }; });
+  } catch (e) { plan.first = null; } }
   var travel = null;
   if (TRAVEL_ON && whMap && plan) { try { travel = travelBoard_(live, plan, drivers, m, shipOffer.list); } catch (e) { travel = null; } }      // update 124
   lap("dispatch");
@@ -13354,7 +13474,7 @@ function boardDataRo_(token) {
   lap("chat");
   var out = { me: who, account: ctx.account, perms: ctx.perms, screens: USER_SCREENS ? ctx.screens || null : null, viewOnly: ctx.screens ? ctx.view : uscrOnlyLook_(uscrDefault_(ctx.perms), ctx.perms), blocked: editBlocked_(ctx), nowMs: now, pulse: marks ? { every: LIVE_BOARD_SECONDS, marks: marks } : null,
     idleHours: idleH, push: pushBoard_(ctx), mapPhotos: MAP_PHOTOS, drivers: drivers, live: live, reports: reports, pods: pods.slice(0, 80),
-    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, gpsEta: !!(ETA_FROM_GPS && TRAVEL_ON), gpsHours: ETA_GPS_HOURS, assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
+    sos: sos, maint: maint, ca: ca, withdrawals: withdrawals, flags: flagsBoard_(ctx), withdrawOn: WITHDRAWALS, porOn: POR_ON, hoursOn: HOURS_ON, upkeepOn: UPKEEP_ON, fleetWork: !!FLEET_WORK, fleetWaits: !!FLEET_WAITS, fleetPlace: !!FLEET_PLACE, gpsEta: !!(ETA_FROM_GPS && TRAVEL_ON), gpsHours: ETA_GPS_HOURS, assignOne: ASSIGN_ONE_IMPORT, assignDlv: dlvNeeded_(), assignDlvTime: ASSIGN_DELIVERY_TIME, assignTab: !!(ASSIGN_TAB && FLEET_WORK && plan && plan.assign), reachOnly: REACH_ONLY, dash: PLANNER_DASH ? { fresh: GATE_NEW_DAYS, near: PENALTY_NEAR_DAYS } : null, returnAsk: returnAskOn_(), fleetLean: !!(FLEET_LEAN && FLEET_WORK), addrTyped: !!ADDR_TYPED, travel: travel, planner: planner_(ctx), radio: radioOffice_(ctx) ? radioCfg_(true) : null, trackScreen: trackScreenOn_(ctx), yard: CY_ON ? { on: ydSeen_(ctx), lift: ctx.perms.indexOf("yard") > -1, only: ydOnly_(ctx) } : null, rider: ridOn_() ? { on: ridSeen_(ctx), mark: ridCanMark_(ctx), only: ridOnly_(ctx) } : null, acct: acctOn_() && ctx.perms.indexOf("money") > -1 ? { on: true, pending: payRows_().filter(function(p) { return p.status === "PENDING"; }).length } : null, bplan: bpBoard_(ctx), mlist: mlistBoard_(ctx), oldApp: oldApp_(), short: shortCfg_(), build: APP_BUILD, verNotes: VERSION_NOTES, updPop: !!UPDATE_POPUP, appUrl: UPDATE_POPUP ? appUrl_() : "", fleetTimes: FLEET_TIMES, timeEdit: FLEET_TIMES && STATUS_TIME_EDIT, today: fmt_(new Date(now), "yyyy-MM-dd"), confirm: eirOn_() ? { on: true, hold: eirHoldOn_(), waiting: can("dispatch") ? ft.eir || 0 : 0 } : null, alerts: alerts, pretrip: pretripBoard_(), bell: bell_(ctx), driverAlerts: driverAlertMode_(), dispatchChat: !!DISPATCH_CHAT, brokerClient: moveSheetOn_(), plan: plan,
     mekaniko: { on: mekanikoOn_(), url: mekanikoUrl_() }, driverLink: appUrl_(), adminUrl: adminSiteUrl_(), duty: dutyBrief_(ctx), money: { disb: DISB_ON, billing: BILLING_ON, mgmt: BILLING_ON && MGMT_FEE_ON, caPhoto: CA_GCASH_PHOTO, caReader: RECEIPT_READ }, clients: clientNames_(),
     ship: { on: SHIPMENTS_ON, available: BOOKING_EMPTIES || !PREADV_ON ? shipOffer.n : shipOffer.list.filter(function(x) { return x.kind === "LOADED"; }).length, list: shipOffer.list, whs: shipOffer.whs || {}, loaded: SHIP_LOADED, incoming: can("dispatch") ? incomingInfo_(incState) : null,
       budgetOn: shipBudgetOn_(), budgetRequired: shipBudgetReq_(), budgetPrefill: shipBudgetPre_() },
@@ -13598,7 +13718,7 @@ function travelWh_() {
   var out = {}, byId = {}, put = function(w, e) { [whTo_(w.name, w.address, w.city), whTo_(w.name, w.address)].forEach(function(x) { if (clean_(x) && !out[up_(x)]) out[up_(x)] = e; }); }, ml = [], wh = [];
   try { ml = mlAddrRows_(); } catch (e) {}
   try { wh = whRows_(); } catch (e) {}
-  ["ACTIVE", "REMOVED"].forEach(function(st) {
+  ["ACTIVE", "INACTIVE", "REMOVED"].forEach(function(st) {
     ml.forEach(function(a) { if (a.status !== st) return; var e = travelWhOf_(a); e.id = "W:" + a.id; if (!byId[a.id]) byId[a.id] = e; put(a, e); });
     wh.forEach(function(w) { if (w.status !== st) return; var e = byId[w.id]; if (!e) { e = travelWhOf_({}); e.id = "W:" + w.id; } put(w, e); });
   });
@@ -13967,6 +14087,7 @@ function boardFleetPlaces(token) {
 function planBook_(q, ships) {
   var x = (ships || [])[0] || null, bk = x ? shipBooking_(x) : "", og = q.containerNo ? outOf_(q.containerNo) : null;
   if (x) q.ship = x.id;
+  if (x && x.kind === "EMPTY") q.lctAt = ms_(shipAdv_(x).lct);      // update 174: its LCT, also when it has a booking
   if (bk) { q.book = bk; q.bookMs = x.bookingAt.getTime(); } else if (og && og.booking) { q.book = og.booking; q.bookMs = og.ms || 0; }
   else if (x && x.kind === "EMPTY") q.lctMs = ms_(shipAdv_(x).lct);      // update 146: no booking, so its LCT is the time it has
 }
@@ -13982,12 +14103,48 @@ function importNow_(lt) {
   var t = lt && TRIP_TYPES[lt.tripType];
   return t && t.cargo === "LOADED" && [S.OTW_PICKUP, S.AT_PICKUP, S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START].indexOf(lt.status) > -1 ? clean_(lt.containerNo) || "a loaded container" : "";
 }
+/* ---- update 174, ADVISED_FIRST: an empty return before an import ---- */
+function advFirstOn_() { return !!(ADVISED_FIRST && ASSIGN_TAB && SHIPMENTS_ON && PREADV_ON && AUTO_BACK && PLAN_MOUNTED && CHASSIS_ON && queueOn_()); }
+function boxSize_(t) { return (/20|40|45/.exec(clean_(t)) || [""])[0]; }
+// The container sizes the trailer of a tractor takes, by the Type of its chassis: "40 ft" → ["40"], "Combo 20 / 40 ft" → ["20", "40"], none typed → []
+function trailerSizes_(rows, plate) {
+  var k = normPlate_(plate), r = k ? rows.filter(function(x) { return x.status !== "OUT" && normPlate_(x.tractor) === k; })[0] : null;
+  return r ? ["20", "40", "45"].filter(function(z) { return new RegExp("(^|\\D)" + z + "(\\D|$)").test(r.type); }) : [];
+}
+// The empties at the CY with a valid pre-advise that no driver has yet
+function advOuts_(list) { return list.filter(function(o) { return o.adv; }).map(function(o) { return { id: o.id, no: o.no, sz: boxSize_(o.size), to: o.to, lct: o.lct, book: o.book }; }); }
+// Does the driver have an empty return now (lt: the latest row of the tractor, yc: what the yard says is on the trailer)? The returns that are only planned are not in it
+function advHas_(name, lt, list, yc, adv) {
+  if (yc && yc.k === "OUT" && up_(yc.cargo) === "EMPTY") return true;      // the checker loaded one
+  var ty = lt && (!clean_(name) || sameName_(lt.driver, name)) ? TRIP_TYPES[lt.tripType] : null; if (!ty || (yc && yc.k === "IN")) return false;
+  var ago = Date.now() - (lt.ms || ms_(new Date(lt.timestamp))), done = lt.status === S.DROPPED && ago < CY_PICK_HOURS * 3600000;
+  if (ty.cargo === "EMPTY" && !isTala_(lt.drop)) return done || QUIET_STATUSES.indexOf(lt.status) < 0;      // on its way back, or just returned
+  if (done) return ty.drop === "WAREHOUSE" && !!lt.emptyReturnTo && !isTala_(lt.emptyReturnTo);
+  var mt = mountOf_(lt, list, adv), to = mt ? mt.fixed || (mt.ok ? mt.to : mt.planned) : "";
+  return !!to && to !== "?" && !isTala_(to);      // the empty of its delivery goes straight to a port or a CY
+}
+// Why this driver may not get an import yet, or ""
+function advFirst_(name, plate) {
+  var sz = trailerSizes_(chassisRows_(), plate); if (!sz.length) return "";
+  var list = dispatchList_(300), lt = latestOf_(plate), adv = mountAdvised_(); if (advHas_(name, lt, list, yardCargoOne_(lt, plate), adv)) return "";
+  var ships = null, back = dispatchFor_(name, plate, list).some(function(x) {      // an empty return that is planned
+    if (TRIP_TYPES[x.tripType].cargo !== "EMPTY" || isTala_(x.drop)) return false;
+    if (adv[normKey_(x.containerNo)]) return true;
+    ships = ships || shipRows_(); var q = { containerNo: x.containerNo }; planBook_(q, ships.filter(function(s) { return s.dispatchId === x.id; })); return !!q.book;
+  });
+  var o = back ? null : advOuts_(cyOuts_(master_(), list).list).filter(function(x) { return sz.indexOf(x.sz) > -1; })[0];
+  return o ? "the empty return goes first: " + o.no + " (" + o.sz + "') waits at TCSI with a valid pre-advise" : "";
+}
 // What the screen Assign trips may not send (d.from = "assign"): the page says so already, this is for two planners at once and for an old page
 function assignCheck_(d) {
   if (!ASSIGN_TAB || d.from !== "assign" || !TRIP_TYPES[d.tripType] || TRIP_TYPES[d.tripType].cargo !== "LOADED") return;
   if (ASSIGN_ONE_IMPORT) {
     var plate = up_(d.plate) || plateFor_(clean_(d.driver), master_()), has = dispatchFor_(clean_(d.driver), plate, dispatchList_(300)).filter(function(x) { return TRIP_TYPES[x.tripType].cargo === "LOADED"; })[0], lt = has ? null : latestOf_(plate), no = has ? has.containerNo || "one with no number" : lt && (!clean_(d.driver) || sameName_(lt.driver, d.driver)) ? importNow_(lt) : "";
     if (no) throw new Error((clean_(d.driver) || plate) + " already has an import delivery (" + no + ").");
+  }
+  if (advFirstOn_() && TRIP_TYPES[d.tripType].pickup === "PORT") {      // update 174
+    var pl = up_(d.plate) || plateFor_(clean_(d.driver), master_()), first = pl ? advFirst_(clean_(d.driver), pl) : "";
+    if (first) throw new Error((clean_(d.driver) || pl) + " cannot get an import yet: " + first + ".");
   }
   if (dlvNeeded_()) {
     var on = (dlvMap_()[normKey_(d.containerNo)] || {}).on;
@@ -20051,7 +20208,7 @@ function shipOffer_(m, dlist, rows) {      // rows: the SHIPMENTS tab when the c
       tripType: t.tripType, work: t.work, flow: t.flow, tripLabel: t.label, pickup: t.pickup, drop: t.drop, newDepot: !!t.newDepot,
       lct: when_(x.lct), lctMs: ms(x.lct), late: ms(x.lct) > 0 && ms(x.lct) < now,
       source: x.source, storage: day_(x.storage), storageMs: ms(x.storage), storageLate: dayPassed_(x.storage), demurrage: day_(x.demurrage), demurrageLate: dayPassed_(x.demurrage), storageDays: dueDays_(x.storage), demurrageDays: dueDays_(x.demurrage),
-      remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "", gatepass: gateDay_(x.gatepass),
+      remarks: x.remarks, broker: x.broker, item: x.item, weight: x.weight, bl: x.bl, overstay: day_(x.over), note: x.source === "INCOMING" ? incomingNote_(x) : "", gatepass: gateDay_(x.gatepass), gateMs: ms(x.gatepass),
       budget: x.budget, fixed: x.budget === "" ? "" : (Number(x.fixed) || 0), dto: dlvText_(dlvAll[x.containerNo]), wish: dlvOnText_(wish), want: wish ? dlvBook_(dlvAll[x.containerNo]) : null });
     if (pickD) shipDest_(out[out.length - 1], x, t, dlvAll[x.containerNo], whAll, whs);      // update 113, 115
     if (pre && x.budget === "") { var pq = shipPlanOf_(x, t, pmemo); out[out.length - 1].plan = pq.plan; out[out.length - 1].noRate = pq.noRate; }      // the rate matrix gives its budget (update 70)
@@ -23645,7 +23802,7 @@ function mlAddrRows_() {
     while (v.length < MLADDR_HEADERS.length) v.push("");
     var n = function(j) { var t = String(v[j] || "").replace(/[₱,\s]|PHP|km/gi, ""); return t !== "" && isFinite(Number(t)) ? Number(t) : ""; };
     out.push({ row: i + 2, id: id, code: up_(v[1]), client: clean_(v[2]), key: clientKey_(v[2]), broker: up_(v[3]), name: clean_(v[4]), address: clean_(v[5]), city: clean_(v[6]),
-      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: up_(v[10]) === "REMOVED" ? "REMOVED" : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
+      contact: clean_(v[7]), phone: clean_(v[8]).replace(/^'/, ""), notes: clean_(v[9]), status: /^(REMOVED|INACTIVE)$/.test(up_(v[10])) ? up_(v[10]) : "ACTIVE", source: clean_(v[11]), at: clean_(v[12]), by: clean_(v[13]),
       pod: n(14), whCash: n(15), driver: n(16), basic: n(17), variable: n(18), fuel: n(19), rate: n(20), rateNote: clean_(v[21]), tPort: n(22), wait: n(23), tTcsi: n(24) });
   });
   return out;
@@ -23686,7 +23843,7 @@ function mlClientFor_(rows, who, emails) {
   if (!es.length && k) { try { clientUserRows_().forEach(function(u) { if (u.status === "ACTIVE" && clientKey_(u.client) === k) es.push(u.email); }); } catch (e) {} }
   return es.length ? rows.filter(function(c) { return (c.emails || []).some(function(e) { return es.indexOf(e) > -1; }); })[0] || null : null;
 }
-function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by };
+function mlAddrPub_(a) { var o = { id: a.id, code: a.code, client: a.client, key: a.key, broker: a.broker, name: a.name, address: a.address, city: a.city, contact: a.contact, phone: a.phone, notes: a.notes, source: a.source, at: a.at, by: a.by, inactive: a.status === "INACTIVE" };      // update 168
   if (MLADDR_MONEY_ON) { o.pod = a.pod; o.whCash = a.whCash; o.driver = a.driver; o.basic = a.basic; o.variable = a.variable; o.fuel = a.fuel; o.rate = a.rate; o.rateNote = a.rateNote; }
   if (TRAVEL_ON) { o.tPort = a.tPort; o.wait = a.wait; o.tTcsi = a.tTcsi; }
   return o; }
@@ -23727,7 +23884,7 @@ function mlClientView_(c) {
     brokers.push({ code: code, name: name, status: mlGet_(o, [/^STATUS$/]), type: mlGet_(o, [/^TYPE$/]), address: mlGet_(o, [/^ADDRESS$/]), contact: mlGet_(o, [/^CONTACT PERSON$/]), phone: mlGet_(o, [/^TELEPHONE$/, /^CONTACT NUMBER$/]) });
   });
   try {
-    var act = mlAddrRows_().filter(function(a) { return a.status === "ACTIVE"; }), cl = null, link = [];
+    var act = mlAddrRows_().filter(function(a) { return a.status !== "REMOVED"; }), cl = null, link = [];
     act.forEach(function(a) {      // an address not under a Client row yet (its 2C Shipper account had another name): linked as soon as a name, code or email fits
       if (a.code) return;
       cl = cl || mlClientRows_();
@@ -23763,19 +23920,21 @@ function boardMlAddrSave(token, a) {
     var t = String(v == null ? "" : v).replace(/[,\s]|min(ute)?s?/gi, ""); if (t === "") return ""; var x = Number(t); if (!isFinite(x) || x < 0 || x > 6000) throw new Error("Type the minutes as a number (for example 90)."); return Math.round(x); }) : null;
   var msg = withLock_(function() {
     var sh = mlAddrSheet_(), list = mlAddrRows_(), now = new Date(), key = clientKey_(client);
-    var mine = list.filter(function(x) { return x.status === "ACTIVE" && ((code && x.code === code) || x.key === key); });
+    var mine = list.filter(function(x) { return x.status !== "REMOVED" && ((code && x.code === code) || x.key === key); });
+    var st = a.inactive === true ? "INACTIVE" : "ACTIVE";      // update 168: a new address may come in as inactive; a changed one keeps its state
     if (id) {
       var hit = list.filter(function(x) { return x.id === id; })[0];
       if (!hit) throw new Error("This address was not found. Refresh.");
-      sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", hit.source || "Board", now, c.name]]);
+      st = hit.status === "INACTIVE" ? "INACTIVE" : "ACTIVE";
+      sh.getRange(hit.row, 2, 1, 13).setValues([[code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st, hit.source || "Board", now, c.name]]);
       if (money) sh.getRange(hit.row, MLADDR_BASE.length + 1, 1, MLADDR_MONEY.length).setValues([money]);
       if (times) sh.getRange(hit.row, MLADDR_BASE.length + MLADDR_MONEY.length + 1, 1, MLADDR_TIME.length).setValues([times]);
     } else {
       if (mine.length >= MLADDR_MAX) throw new Error("At most " + MLADDR_MAX + " addresses for one client.");
       id = "WH" + Utilities.getUuid().replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
-      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })).concat(times || MLADDR_TIME.map(function() { return ""; })));
+      sh.appendRow([id, code, client, broker, o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st, "Board", now, c.name].concat(money || MLADDR_MONEY.map(function() { return ""; })).concat(times || MLADDR_TIME.map(function() { return ""; })));
     }
-    mlAddrToShipper_(id, client, o, false, c.name);
+    mlAddrToShipper_(id, client, o, false, c.name, st);
     return (a.id ? "Saved: " : "Added: ") + o.name + " of " + client + ".";
   });
   mlistChanged_(mlAddrName_());
@@ -23787,7 +23946,7 @@ function boardMlAddrRemove(token, id) {
   var c = mlistCtx_(token, "edit"); id = clean_(id);
   if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
   var msg = withLock_(function() {
-    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status === "ACTIVE"; })[0];
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status !== "REMOVED"; })[0];
     if (!hit) throw new Error("This address was not found. Refresh.");
     sh.getRange(hit.row, 11, 1, 4).setValues([["REMOVED", hit.source, new Date(), c.name]]);
     mlAddrToShipper_(id, hit.client, null, true, c.name);
@@ -23797,16 +23956,34 @@ function boardMlAddrRemove(token, id) {
   logBoard_(c.name, "MASTERLIST ADDRESS", msg);
   return mlistData_(c, mlCvClientK_(), msg + " Containers already set to it keep its address.");
 }
-// The same address as a warehouse of the client on 2C Shipper (CLIENT WAREHOUSES): changed, added or marked REMOVED
-function mlAddrToShipper_(id, client, o, removed, who) {
+// Update 168 (MANU 2027-01-02: "there's additional column D to know if address is active or inactive", "add"): an address set inactive stays on the
+// client's card on the board with the mark INACTIVE and can be set active again. Its warehouse on 2C Shipper is marked INACTIVE too, so nobody
+// (the client, Booking, Planner) can choose it. Containers and trips already set to it keep it.
+function boardMlAddrActive(token, id, on) {
+  editNeed_(token, "boardMlAddrActive");
+  var c = mlistCtx_(token, "edit"); id = clean_(id); on = on === true;
+  if (!mlCvOn_()) throw new Error("Client addresses are turned off (MLIST_CLIENT_VIEW in Code.gs).");
+  var msg = withLock_(function() {
+    var sh = mlAddrSheet_(), hit = mlAddrRows_().filter(function(x) { return x.id === id && x.status !== "REMOVED"; })[0], st = on ? "ACTIVE" : "INACTIVE";
+    if (!hit) throw new Error("This address was not found. Refresh.");
+    sh.getRange(hit.row, 11, 1, 4).setValues([[st, hit.source, new Date(), c.name]]);
+    mlAddrToShipper_(id, hit.client, hit, false, c.name, st);
+    return hit.name + " of " + hit.client + " is " + st.toLowerCase() + ".";
+  });
+  mlistChanged_(mlAddrName_());
+  logBoard_(c.name, "MASTERLIST ADDRESS", msg);
+  return mlistData_(c, mlCvClientK_(), msg + (on ? "" : " Containers already set to it keep its address."));
+}
+// The same address as a warehouse of the client on 2C Shipper (CLIENT WAREHOUSES): changed, added or marked REMOVED (st = ACTIVE or INACTIVE)
+function mlAddrToShipper_(id, client, o, removed, who, st) {
   if (!SHIPPER_WAREHOUSES) return;
   try {
     var sh = ownSheet_(WH_SHEET, WH_HEADERS), hit = whRows_().filter(function(w) { return w.id === id; })[0], now = new Date();
     if (hit) {
       if (removed) sh.getRange(hit.row, 9).setValue("REMOVED");
-      else sh.getRange(hit.row, 3, 1, 7).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE"]]);
+      else sh.getRange(hit.row, 3, 1, 7).setValues([[o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st || "ACTIVE"]]);
       sh.getRange(hit.row, 12).setValue(now);
-    } else if (!removed) sh.appendRow([id, up_(client), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, "ACTIVE", now, who + " (board)", now]);
+    } else if (!removed) sh.appendRow([id, up_(client), o.name, o.address, o.city, o.contact, textCell_(o.phone), o.notes, st || "ACTIVE", now, who + " (board)", now]);
   } catch (e) {}
 }
 // 2C Shipper → the Masterlist: what a client adds, changes or removes in its Warehouses is written into "ML - Client Addresses"
