@@ -1060,6 +1060,22 @@
       #asg:has(.asg-side .asg-trk):not(.mm) { padding-bottom:calc(50vh + 12px); } #asg .asg-side:has(.asg-trk) { top:50%; display:flex; flex-direction:column; padding-bottom:0; } #asg .asg-side:has(.asg-trk) > * { flex:none; } #asg .asg-side .asg-trk { flex:1 1 0 !important; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
       #asg .asg-side .asg-drv { width:auto; min-width:0; max-width:none; align-content:start; } #asg .asg-side .asg-drv .nm b { white-space:normal; } #asg .asg-side .asg-drv .eta { min-width:0; flex-wrap:wrap; gap:0 6px; } #asg .asg-side .asg-more { grid-column:1 / -1; text-align:center; } #asg:has(.asg-side .asg-trk):not(.mm) .asg-toast { bottom:calc(50vh + 8px); }
     }
+    /* ---- Update 170: the dashboard of the planner, a view of Assign trips ---- */
+    #asg.dd .asg-date { visibility:hidden; } #asg.dd .asg-work { grid-template-columns:minmax(0,1fr) !important; } #asg.dd .asg-work:has(#asgDone[hidden]) { display:none; } .asg-vw { width:380px; }
+    .dsh-h { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; } #asg .dsh-h h2 { margin:0; } #asg .dsh-rs { min-height:40px; padding:0 16px; border:1px solid var(--ln); border-radius:99px; background:#fff; font-weight:700; }
+    .dsh-top { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:start; margin-bottom:12px; } .dsh-s { display:contents; } .dsh-top h3, .dsh-bot h3 { margin:0 0 8px; font-size:15px; line-height:1.3; } .dsh-g { font-weight:700; margin:8px 0 2px; font-size:13.5px; }
+    #asg .dsh-ck { display:flex; align-items:center; gap:8px; width:100%; min-height:34px; text-align:left; padding:0; } .dsh-ck i { flex:none; width:20px; height:20px; border-radius:6px; border:1.5px solid #a8979b; display:grid; place-items:center; font-style:normal; font-size:13px; line-height:1; color:transparent; background:#fff; } .dsh-ck[aria-checked=true] i { background:var(--k); border-color:var(--k); color:#fff; } .dsh-ck[aria-checked=false] { color:var(--s2); }
+    #asg .dsh-pk { display:flex; justify-content:space-between; gap:6px; width:100%; min-height:38px; align-items:center; padding:0 12px; margin-bottom:5px; border:1px solid var(--ln); border-radius:10px; text-align:left; } #asg .dsh-pk[aria-pressed=true] { background:var(--k); border-color:var(--k); color:#fff; } .dsh-pk[data-c=OVER] { box-shadow:inset 4px 0 #c01a20; } .dsh-pk[data-c=PEN] { box-shadow:inset 4px 0 #d08a00; } .dsh-pk[data-c=AGE] { box-shadow:inset 4px 0 #2563eb; } .dsh-pk[data-c=NEW] { box-shadow:inset 4px 0 #15803d; }
+    .dsh-lg { font-size:13px; color:var(--s2); margin-top:4px; } .dsh-lg summary { cursor:pointer; min-height:30px; display:flex; align-items:center; text-decoration:underline; } .dsh-lg div { margin:3px 0; }
+    .dsh-bot { display:grid; grid-template-columns:270px minmax(0,1fr); gap:12px; align-items:start; margin-bottom:12px; } .dsh-bot > * { min-width:0; } .dsh-dr { position:sticky; top:8px; max-height:calc(100vh - 16px); overflow-y:auto; } .dsh-fx { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; margin-bottom:8px; }
+    #asg .dsh-dv { display:block; width:100%; text-align:left; border:1px solid var(--ln); border-radius:12px; padding:9px 11px; margin-bottom:7px; overflow-wrap:anywhere; } .dsh-dv small { display:block; font-size:13px; line-height:1.35; color:var(--s2); } #asg .dsh-dv[aria-pressed=true] { border-color:var(--rd); box-shadow:inset 0 0 0 1px var(--rd); background:var(--sf); } .dsh-sel { border-radius:10px; background:var(--sf); border:1px solid var(--rd); padding:9px 12px; margin-bottom:10px; }
+    .dsh-pt { background:#f1eeee; border-radius:10px; padding:8px 12px; margin:4px 0 8px; } .dsh-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; } .dsh-2.one { grid-template-columns:minmax(0,1fr); } .dsh-ch { font-weight:700; padding:2px 0 7px; } .dsh-cs { display:grid; grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:8px; }
+    .dsh-c { border:1px solid var(--ln); border-top:4px solid #b8adb0; border-radius:12px; padding:9px 11px; font-size:13.5px; line-height:1.4; overflow-wrap:anywhere; } .dsh-c.OVER { border-top-color:#c01a20; } .dsh-c.PEN { border-top-color:#d08a00; } .dsh-c.AGE { border-top-color:#2563eb; } .dsh-c.NEW { border-top-color:#15803d; } .dsh-c > div + div { border-top:1px solid #f1eeee; margin-top:6px; padding-top:6px; } .dsh-c .bad { color:#b3151b; font-weight:700; }
+    .dsh-tg { display:inline-block; border-radius:99px; padding:1px 9px; font-weight:700; font-size:12.5px; background:#eeebec; } .dsh-tg.OVER { background:#fee2e2; color:#991b1b; } .dsh-tg.PEN { background:#fef3c7; color:#854d0e; } .dsh-tg.AGE { background:#dbeafe; color:#1e40af; } .dsh-tg.NEW { background:#dcfce7; color:#166534; } #asg .dsh-go { width:100%; margin-top:8px; padding:0 8px; }
+    @media (max-width:1080px) { .dsh-top { grid-template-columns:repeat(3,minmax(0,1fr)); } .dsh-s { display:grid; gap:12px; } .dsh-bot { grid-template-columns:210px minmax(0,1fr); } }
+    @media (max-width:780px) { #asg.dd { padding-bottom:90px; } #asg.dd .asg-date { display:none; } .asg-vw button b { margin-left:1px; } .dsh-h { margin-bottom:6px; } #asg .dsh-rs { min-height:34px; } .dsh-top { gap:5px; margin-bottom:6px; } .dsh-s { gap:5px; } #asg .dsh-top > .asg-box, #asg .dsh-s > .asg-box, #asg .dsh-bot > .asg-box { padding:7px 6px; }
+      .dsh-top h3, .dsh-bot h3 { font-size:11.5px; margin-bottom:5px; } .dsh-g { font-size:10.5px; margin-top:5px; } #asg .dsh-ck { min-height:32px; gap:5px; font-size:11px; } .dsh-ck i { width:17px; height:17px; font-size:11px; } #asg .dsh-pk { min-height:32px; padding:0 6px 0 8px; margin-bottom:3px; border-radius:8px; font-size:10.5px; gap:3px; } .dsh-lg { font-size:10px; }
+      .dsh-bot { grid-template-columns:112px minmax(0,1fr); gap:5px; } .dsh-dr { max-height:calc(100vh - 60px); } #asg .dsh-dv { padding:6px 7px; border-radius:9px; margin-bottom:5px; } .dsh-dv small { font-size:10px; } .dsh-fx { gap:0 3px; margin-bottom:4px; } .dsh-sel { padding:6px 8px; margin-bottom:6px; } .dsh-pt { padding:5px 8px; } .dsh-2 { gap:5px; margin-bottom:8px; } .dsh-cs { grid-template-columns:minmax(0,1fr); gap:5px; } .dsh-c { padding:6px 7px; font-size:10px; border-radius:9px; } .dsh-tg { font-size:10px; padding:0 7px; } #asg .dsh-go { min-height:36px; } }
   .fl-leg { margin-bottom:8px; max-width:230px; } .fl-leg:last-child { margin-bottom:0; } .fl-lk { display:block; font-size:11.5px; color:var(--sub); } .fl-full { color:#b91c1c; font-weight:700; }
   .st-fold { border:0; background:none; font:inherit; color:var(--brand2); font-weight:700; cursor:pointer; padding:2px 0; white-space:nowrap; } td.st-c .st-fold .st-day { display:inline; margin-right:4px; } .st-fold .st-shown { font-weight:400; color:var(--ink); margin-left:4px; } td.st-one { white-space:normal; min-width:150px; }
   th.st-grp { border-bottom:1px solid var(--line); padding-bottom:3px; } tr.st-hr th { padding-top:3px; } .st-none { text-transform:none; letter-spacing:0; font-weight:400; color:var(--sub); margin-left:12px; font-size:12.5px; }
@@ -1256,7 +1272,7 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
-      <button data-go="assign" data-perm="dispatch" id="navAssign" hidden><span class="ic">🗂️</span><span class="tx"><b>Assign trips</b><small>For the planner: containers by hour, drivers by ETA</small></span><i class="n" id="nAssign" hidden></i></button>
+      <button data-go="assign" data-perm="dispatch" id="navAssign" hidden><span class="ic">🗂️</span><span class="tx"><b>Assign trips</b><small>For the planner: dashboard, containers by hour, drivers by ETA</small></span><i class="n" id="nAssign" hidden></i></button>
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
       <button data-go="confirm" data-perm="dispatch" id="navConfirm" hidden><span class="ic">✅</span><span class="tx"><b>Confirm trips</b><small>EIR received: the container was gated out, or the empty returned</small></span><i class="n" id="nConfirm" hidden></i></button>
@@ -1367,6 +1383,7 @@
 
     <div data-tab="assign" id="asg" hidden>
       <div class="asg-top"><div class="asg-date"><button type="button" id="asgPrev" aria-label="Earlier day">‹</button><span id="asgDay"></span><button type="button" id="asgNext" aria-label="Next day">›</button></div><div class="asg-seg asg-vw" id="asgVw"></div></div>
+      <div id="asgDash" hidden></div>
       <div class="asg-work"><nav class="asg-box asg-nav" aria-label="Booking hour"><div class="asg-seg" id="asgAp"></div><div class="asg-hrs" id="asgHrs"></div></nav>
         <div class="asg-col"><section class="asg-box" id="asgMt" hidden></section><section class="asg-box asg-mid" id="asgMid"></section><section class="asg-box" id="asgDone" hidden></section></div>
         <aside class="asg-box asg-side" id="asgSide" aria-label="Drivers"></aside></div>
@@ -2887,7 +2904,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 169;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 170;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3593,7 +3610,7 @@ function asgWaiting() { var t = asgDay(tvNow()); return asgList().filter(functio
 // a planned trip of the plan, in the same shape
 function asgTrip(q, cont) {
   var bk = q.book || "", timed = /\d:\d\d/.test(bk), ms = q.bookMs || 0, tcsi = flPlaceName(q.pickup) === "TCSI", lct = !ms && !!q.lctMs; if (lct) { ms = q.lctMs; timed = asgTimed(ms); }
-  return { dp: q.id, id: q.ship || "", no: [q.containerNo, q.containerNo2].filter(Boolean).join(" + ") || q.tripLabel, R: !!q.back, I: !q.back && !tcsi, a: q.pickup, b: q.drop, bTx: flPlaceName(q.dropTo || q.drop), ms: ms, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", cont: !!cont, shown: q.shown, lct: lct, wish: q.wish || "" };
+  return { dp: q.id, id: q.ship || "", no: [q.containerNo, q.containerNo2].filter(Boolean).join(" + ") || q.tripLabel, R: !!q.back, I: !q.back && !tcsi, a: q.pickup, b: q.drop, bTx: flPlaceName(q.dropTo || q.drop), ms: ms, timed: timed, due: !ms ? 0 : timed ? ms : ms + 86340000, day: ms ? asgDay(ms) : "", cont: !!cont, shown: q.shown, lct: lct, wish: q.wish || "", size: q.size || "", lctAt: q.lctAt || 0 };
 }
 // Puts a trip in a line by the time of its booking; at the same time the return goes before the import. → its place
 function asgLine(line, c) {
@@ -3621,7 +3638,7 @@ function asgDrivers() {
     for (var id in ASG.pend) { var p = ASG.pend[id]; if (p.name === v.name && !(p.dp && sent[p.dp])) asgLine(line, Object.assign({}, p.c, { dp: p.dp || "", wait: true })); }
     try { legs = flLegs(x).filter(function(l) { return l.k !== "q"; }); E = B.data.travel && B.data.travel.on ? flEta(x, legs) : null; } catch (e) { E = null; }
     var o = v.openReturn;
-    out.push({ name: v.name, plate: x.plate, photo: x.photo, cur: E && E.cur, why: E && E.why || "", imp: asgHas(x), line: line, open: !!(o && o.state !== "WAITING") && !(g && g.cont.length) });
+    out.push({ name: v.name, plate: x.plate, photo: x.photo, x: x, mount: B.data.plan.mounted ? v.mount || null : null, legs: legs || [], cur: E && E.cur, why: E && E.why || "", imp: asgHas(x), line: line, open: !!(o && o.state !== "WAITING") && !(g && g.cont.length) });
   });
   return out;
 }
@@ -3693,7 +3710,8 @@ function asgMove(n) {
 }
 function asgFace(d) { return fcFace({ driver: d.name, photo: d.photo }); }
 function asgKind(c) { return c.R ? "Empty return" : c.I ? "Import delivery" : "Delivery"; }
-function asgWhen(c) { return !c.ms ? "No booking" : c.lct ? "LCT " + (c.timed ? asgTm(c.ms) : asgDayTx(c.day)) : c.timed ? asgTm(c.ms) : "No time"; }
+function asgWhen(c) { return (c.day && dshOn() ? TV_MON[Number(c.day.slice(5, 7)) - 1] + " " + Number(c.day.slice(8)) + ", " : "") + asgWhen1(c); }
+function asgWhen1(c) { return !c.ms ? "No booking" : c.lct ? "LCT " + (c.timed ? asgTm(c.ms) : asgDayTx(c.day)) : c.timed ? asgTm(c.ms) : "No time"; }
 function asgTag(c) { return c.tag && c.u < 2 ? ' <span class="asg-dot' + (c.u ? ' e' : '') + '">' + esc(c.tag) + '</span>' : ''; }
 function asgWay(c) { return esc(flPlaceName(c.a)) + ' → ' + esc(c.bTx); }
 function asgLeg(c, on, btn) { return '<div class="asg-leg' + (on ? ' in' : '') + '"><span><b>' + asgWhen(c) + '</b> ' + asgKind(c) + asgTag(c) + '<br><span class="sub">' + esc(c.no) + ' · ' + asgWay(c) + (c.wish ? '<br>Preferred delivery: ' + esc(c.wish) : '') + '</span></span>' + (btn || '') + '</div>'; }
@@ -3727,6 +3745,85 @@ function asgSide() {
     '<div class="asg-trk" id="asgTrk">' + ok.map(function(q) { return card(q); }).join("") + (ASG.late ? no.map(function(q) { return card(q, true); }).join("") : '') + (no.length ? '<button type="button" class="asg-more" data-late>' + (ASG.late ? 'Hide' : 'Show') + ' ' + asgOne(no.length, "driver") + ' who cannot make it</button>' : '') + '</div>';
   if ($("asgTrk")) $("asgTrk").scrollTop = y;
 }
+/* ---------- Update 170: the dashboard of the planner ----------
+   MANU, January 2: a mock-up "Planner Dashboard" (gate pass, storage, delivery schedule, booking status, drivers, containers by port; each table counts what the
+   others leave), and "From gatepass date: New is 2 days old na gatepass, Aging is more than 2 days old na gatepass, Penalty is nearing 2 days to overstaying".
+   Every loaded container that waits at a port and has its gate pass. One group each: OVER (its storage day has passed), PEN (GATE near days or less before
+   that), AGE and NEW by the day of the gate pass. Assigning is that of Assign trips: the same rules, Undo and Remove. */
+var DSH = { on: false, off: { port: {}, size: {}, gate: {}, ret: {}, rsz: {} }, st: "", dlv: "", bk: "", drv: "", lg: false };
+try { DSH.on = localStorage.getItem("2c_planner_dash") === "1"; } catch (e) {}
+function dshOn() { return B.data && B.data.dash ? DSH.on : null; }      // null = the switch PLANNER_DASH is off
+var DSH_ST = [["NEW", "New"], ["AGE", "Aging"], ["PEN", "Penalty"], ["OVER", "Overstaying"]], DSH_DLV = [["WITH", "With schedule"], ["NONE", "Without schedule"], ["TODAY", "Due today"], ["TOM", "Due tomorrow"], ["UP", "Upcoming"], ["LATE", "Overdue"]], DSH_BK = [["B", "Booked"], ["U", "Unbooked"]];
+function dshDays(day) { return Math.round((asgDayMs(day) - asgDayMs(asgDay(tvNow()))) / 86400000); }
+function dshN(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+function dshBox(x) {
+  var c = asgBox(x), age = x.gateMs ? -dshDays(asgDay(x.gateMs)) : null, left = x.storageMs ? dshDays(asgDay(x.storageMs)) : null, dl = x.want && x.want.day ? dshDays(x.want.day) : null, R = B.data.dash;
+  if (!x.booking) c.off = "it is not booked yet";
+  return Object.assign(c, { x: x, bk: x.booking ? "B" : "U", port: flPlaceName(x.pickup) || "No port", sz: String(x.size || "").replace(/\D+$/, "") || "?", gate: gateKey(x.remarks) || "NONE", age: age, left: left, dl: dl,
+    st: left !== null && left < 0 ? "OVER" : left !== null && left <= R.near ? "PEN" : age === null ? "" : age > R.fresh ? "AGE" : "NEW",
+    dv: dl === null ? "NONE" : dl < 0 ? "LATE" : dl === 0 ? "TODAY" : dl === 1 ? "TOM" : "UP" });
+}
+function dshWaits() { return dpShipList().filter(function(x) { return x.kind !== "EMPTY" && /^(INCOMING|BROKER)$/.test(x.source || "") && !ASG.pend[x.id]; }); }
+function dshKeep(k, v) { return !DSH.off[k][v]; }
+function dshDlv(c) { return !DSH.dlv || DSH.dlv === c.dv || (DSH.dlv === "WITH" && c.dv !== "NONE"); }
+function dshSizes(l) { var o = {}; l.forEach(function(c) { o[c.sz] = (o[c.sz] || 0) + 1; }); return Object.keys(o).sort().map(function(k) { return o[k] + " × " + (k === "?" ? "no size" : k + "'"); }).join(" | "); }
+// The empty a driver returns: the one on the way, the one on the trailer, or the first that is planned → { no, size, to, kind, lct, at, eta } or null
+function dshRet(d) {
+  var x = d.x, m = d.mount, leg = function(k) { return d.legs.filter(function(l) { return l.k === k; })[0] || {}; }, kind = function(t) { var n = flPlaceName(t), o = B.data.options; return !t ? "No place yet" : n === "TCSI" ? "TCSI" : (o.ports || []).concat(o.incomingPorts || []).some(function(p) { return flPlaceName(p) === n; }) ? n : "CY"; }, l, t;
+  if (x.active && x.trip && /^(TALA_PORT|EMPTY_RETURN)$/.test(x.trip.tripType)) { l = leg("now"); t = x.trip.drop || x.drop; return { no: x.containerNo, size: x.trip.size || x.size || "", to: flPlaceName(t), kind: kind(t), lct: "", at: l.arr || l.eta || 0, done: !!l.arr }; }
+  if (m) { l = leg("mt"); t = m.fixed && m.fixed !== "?" ? m.fixed : m.planned || m.to || l.b || ""; return { no: m.no, size: m.size, to: flPlaceName(t), kind: kind(t), lct: m.lct || "", at: l.arr || l.eta || 0, done: !!l.arr }; }
+  var i = d.line.map(function(q) { return q.R; }).indexOf(true); if (i < 0) return null; l = d.line[i];
+  return { no: l.no, size: l.size, to: l.bTx, kind: kind(l.b), lct: l.lctAt ? asgAt(l.lctAt, "") : "", at: l.timed && !l.lct ? l.ms : asgRun(d, d.line)[i] || 0, booked: l.timed && !l.lct };
+}
+// Can this driver take this container? The rules of Assign trips → the answer of asgTry, or null
+function dshCan(d, c) { if (c.off) return null; var q = asgTry(d, c); return q.imp || (q.at != null && (c.due < tvNow() ? q.busy : !q.ok)) ? null : q; }
+function dshDraw(may) {
+  var all = dshWaits(), L = all.filter(function(x) { return x.gatepass; }).map(dshBox), noGp = all.length - L.length, D = DSH, now = tvNow();
+  var ck = function(f, v, t, n) { return '<button type="button" class="dsh-ck" role="checkbox" aria-checked="' + dshKeep(f, v) + '" data-dk="' + esc(f + ":" + v) + '"><i aria-hidden="true">✓</i><span>' + esc(t) + ' (' + n + ')</span></button>'; };
+  var vals = function(l, k) { var o = {}; l.forEach(function(c) { o[c[k]] = 1; }); return Object.keys(o).sort(); }, cnt = function(l, k, v) { return l.filter(function(c) { return c[k] === v; }).length; };
+  var P = L.filter(function(c) { return dshKeep("port", c.port); }), S = P.filter(function(c) { return dshKeep("size", c.sz); }), G = S.filter(function(c) { return dshKeep("gate", c.gate); });
+  var st = function(c) { return !D.st || D.st === c.st; }, bk = function(c) { return !D.bk || D.bk === c.bk; };
+  var g3 = G.filter(function(c) { return dshDlv(c) && bk(c); }), g4 = G.filter(function(c) { return st(c) && bk(c); }), g5 = G.filter(function(c) { return st(c) && dshDlv(c); }), F = g5.filter(bk);
+  var pk = function(f, list, l, hit) { return [["", "All"]].concat(list).map(function(t) { return '<button type="button" class="dsh-pk" data-c="' + t[0] + '" data-dk="' + f + ':' + t[0] + '" aria-pressed="' + (D[f] === t[0]) + '"><span>' + t[1] + '</span><b>' + (t[0] ? l.filter(function(c) { return hit(c, t[0]); }).length : l.length) + '</b></button>'; }).join(""); };
+  var lg = function(rows) { return '<details class="dsh-lg"><summary>What they mean</summary>' + rows.map(function(t) { return '<div>' + t + '</div>'; }).join("") + '</details>'; }, R = B.data.dash, undated = G.filter(function(c) { return !c.st; }).length;
+  var open = [].map.call(document.querySelectorAll("#asgDash details"), function(q) { return q.open; });
+  // the drivers that can still take an import
+  var DR = ASG.D0.filter(function(d) { return !B.data.assignOne || (!d.imp && !d.line.some(function(t) { return !t.R; })); }).map(function(d) { var r = dshRet(d); return { d: d, r: r, ret: r ? r.kind : "None", rsz: r ? String(r.size || "").replace(/\D+$/, "") || "?" : "" }; });
+  var DF = DR.filter(function(q) { return dshKeep("ret", q.ret) && (!q.r || dshKeep("rsz", q.rsz)); }), sel = DF.filter(function(q) { return q.d.name === D.drv; })[0] || null; if (!sel) D.drv = "";
+  var T = F, why = {}, can = {}; if (sel) T = F.filter(function(c) { var q = dshCan(sel.d, c); if (q) { can[c.id] = q; return true; } var w = c.off || "the driver cannot be there in time"; why[w] = (why[w] || 0) + 1; return false; });
+  T = T.slice().sort(function(a, b) { return (a.left === null ? 999 : a.left) - (b.left === null ? 999 : b.left) || (b.age || 0) - (a.age || 0) || (a.no < b.no ? -1 : 1); });
+  var ln = function(t) { return t ? esc(t) + '<br>' : ''; }, day = function(ms) { return TV_MON[asgDate(ms).getUTCMonth()] + " " + asgDate(ms).getUTCDate(); };
+  var box = function(c) { var x = c.x, q = can[c.id], name = DSH_ST.filter(function(t) { return t[0] === c.st; })[0];
+    return '<div class="dsh-c ' + c.st + '" data-no="' + esc(c.no) + '"><div><b>' + esc(c.no) + '</b><br>' + (c.sz === "?" ? "No size" : c.sz + "'") + ' · ' + (c.gate === "NONE" ? 'No remark' : gateDot(x.remarks) + ' ' + GATE[c.gate]) + '<br>' + (x.booking ? 'Booked ' + esc(x.booking) : 'No booking') + '</div>' +
+      '<div>' + ln(c.cl) + ln(x.item) + ln(tons(x.weight)) + (esc(c.bTx) || 'No destination yet') + '</div>' +
+      '<div>' + (c.age === null ? 'Gate pass: ' + esc(x.gatepass) : c.age < 0 ? 'Gate pass: ' + day(x.gateMs) : 'Gate pass: ' + (c.age ? dshN(c.age, "day") + ' old' : 'today')) + '<br>Storage: ' + (x.storageMs ? day(x.storageMs) : 'not known') + '<br>Demurrage: ' + (esc(x.demurrage) || 'not known') + '<br>' + (name ? '<span class="dsh-tg ' + c.st + '">' + name[1] + '</span><br>' : '') +
+      (c.left === null ? '' : c.left < 0 ? '<span class="bad">' + dshN(-c.left, "day") + ' past storage</span>' : c.left ? dshN(c.left, "day") + ' before penalty' : '<span class="bad">Last day of storage</span>') + '</div>' +
+      '<div>' + (c.dl === null ? 'Delivery: no schedule' : 'Delivery: ' + esc(x.want.on) + '<br>' + (c.dl < 0 ? '<span class="bad">' + dshN(-c.dl, "day") + ' overdue</span>' : c.dl ? dshN(c.dl, "day") + ' left' : '<b>Due today</b>')) + '</div>' +
+      (q ? '<div>' + (q.at == null ? 'ETA not known' : 'ETA ' + esc(asgAt(q.at, asgDay(now))) + ' at ' + esc(c.port)) + (q.dbl ? ' <span class="asg-dbl">Double</span>' : '') + (c.due < now ? '<br><span class="bad">Its booking time has passed</span>' : '') + (may ? '<button type="button" class="asg-go dsh-go" data-dk="go:' + esc(c.id) + '">Assign ' + esc(sel.d.name) + '</button>' : '') + '</div>' :
+       c.off && x.booking ? '<div>Not yet: ' + esc(c.off) + '.' + asgSet(c) + '</div>' : '') + '</div>'; };
+  var col = function(l, k, t) { var q = l.filter(function(c) { return c.bk === k; }); return D.bk && D.bk !== k ? '' : '<div data-col="' + k + '"><div class="dsh-ch">' + t + ' <span class="sub">' + (dshSizes(q) || 'none') + '</span></div><div class="dsh-cs">' + q.map(box).join("") + '</div></div>'; }, one = !!D.bk || !!sel;
+  $("asgDash").innerHTML = '<div class="dsh-h"><h2>Planner dashboard <span class="sub">' + asgDayTx(asgDay(now)) + '</span></h2><button type="button" class="dsh-rs" data-dk="reset">Reset</button></div><div class="dsh-top">' +
+    '<section class="asg-box"><h3>Available gate pass (' + G.length + ')</h3><div class="dsh-g">Port</div>' + vals(L, "port").map(function(v) { return ck("port", v, v, cnt(L, "port", v)); }).join("") + '<div class="dsh-g">Size</div>' + vals(L, "sz").map(function(v) { return ck("size", v, v === "?" ? "No size" : v + "'", cnt(P, "sz", v)); }).join("") +
+      '<div class="dsh-g">Clearance</div>' + ["GREEN", "ORANGE", "RED", "NONE"].filter(function(v) { return v !== "NONE" || cnt(L, "gate", v); }).map(function(v) { return ck("gate", v, GATE[v] || "No remark", cnt(S, "gate", v)); }).join("") + (noGp ? '<div class="dsh-lg">' + asgOne(noGp) + ' at the port with no gate pass yet, not counted here.</div>' : '') + '</section>' +
+    '<div class="dsh-s"><section class="asg-box"><h3>Storage and gate pass</h3>' + pk("st", DSH_ST, g3, function(c, v) { return c.st === v; }) + (undated ? '<div class="dsh-lg">' + asgOne(undated) + ' with no gate pass day, only under All.</div>' : '') + lg(['<b>New:</b> gate pass up to ' + dshN(R.fresh, "day") + ' old', '<b>Aging:</b> gate pass more than ' + dshN(R.fresh, "day") + ' old', '<b>Penalty:</b> ' + dshN(R.near, "day") + ' or less before overstaying', '<b>Overstaying:</b> the last day of storage has passed']) + '</section>' +
+    '<section class="asg-box"><h3>Booking status</h3>' + pk("bk", DSH_BK, g5, function(c, v) { return c.bk === v; }) + '</section></div>' +
+    '<section class="asg-box"><h3>Client delivery schedule</h3>' + pk("dlv", DSH_DLV, g4, function(c, v) { return v === "WITH" ? c.dv !== "NONE" : c.dv === v; }) + lg(['The preferred delivery date of the client, as on Booking.']) + '</section></div>' +
+    '<div class="dsh-bot"><section class="asg-box dsh-dr"><h3>Available drivers (' + DF.length + ')</h3><div class="dsh-fx"><div><div class="dsh-g">Return</div>' + vals(DR, "ret").map(function(v) { return ck("ret", v, v, cnt(DR, "ret", v)); }).join("") + '</div><div><div class="dsh-g">Size</div>' + vals(DR.filter(function(q) { return q.r; }), "rsz").map(function(v) { return ck("rsz", v, v === "?" ? "No size" : v + "'", cnt(DR, "rsz", v)); }).join("") + '</div></div>' +
+      (DF.map(function(q) { var r = q.r, on = q.d.name === D.drv; return '<button type="button" class="dsh-dv" data-dk="drv:' + esc(q.d.name) + '" aria-pressed="' + on + '"><b>' + esc(q.d.name) + '</b><small>' + esc(q.d.plate) + '</small>' + (r ? '<small>' + esc([r.to || "No return place yet", r.size ? r.size + "'" : ""].filter(Boolean).join(" · ")) + '</small>' + (r.lct ? '<small>LCT: ' + esc(r.lct) + '</small>' : '') + '<small>Return: ' + (r.at ? (r.booked || r.done ? '' : 'about ') + esc(asgAt(r.at, asgDay(now))) : 'time not known') + '</small>' : '<small>No empty to return</small>') +
+        (q.d.cur ? '<small>Free: ' + (q.d.cur.ms <= now + 60000 ? 'now' : 'about ' + esc(asgAt(q.d.cur.ms, asgDay(now)))) + ', ' + esc(q.d.cur.name) + '</small>' : '') + (on ? '<b>Selected ✓</b>' : '') + '</button>'; }).join("") || '<p class="asg-none">No driver here.</p>') + '</section>' +
+    '<section class="asg-box"><h3>Containers at the port (' + T.length + ')</h3>' + (sel ? '<div class="dsh-sel" role="status"><b>' + esc(sel.d.name) + '</b>: only the containers this driver can take.' + (Object.keys(why).length ? '<div class="sub">Not shown: ' + Object.keys(why).map(function(w) { return why[w] + ' (' + esc(w.replace(/^it is /, '').replace(/^it has /, '')) + ')'; }).join(", ") + '.</div>' : '') + '</div>' : '') +
+      (vals(T, "port").map(function(p) { var l = T.filter(function(c) { return c.port === p; }); return '<div class="dsh-pt"><b>' + esc(p) + '</b> <span class="sub">' + dshSizes(l) + '</span></div><div class="dsh-2' + (one ? ' one' : '') + '">' + col(l, "B", "Booked") + (sel ? '' : col(l, "U", "Unbooked")) + '</div>'; }).join("") || '<p class="asg-none">No matching containers.</p>') + '</section></div>';
+  [].forEach.call(document.querySelectorAll("#asgDash details"), function(q, i) { q.open = !!open[i]; });
+}
+function dshAct(k) {
+  var i = k.indexOf(":"), f = i < 0 ? k : k.slice(0, i), v = k.slice(i + 1), y = document.querySelector(".dsh-dr"), top = y ? y.scrollTop : 0;
+  if (f === "reset") { DSH.off = { port: {}, size: {}, gate: {}, ret: {}, rsz: {} }; DSH.st = DSH.dlv = DSH.bk = DSH.drv = ""; }
+  else if (f === "drv") DSH.drv = DSH.drv === v ? "" : v;
+  else if (f === "go") { var d = asgDriver(DSH.drv), x = dpShipOf(v), c = x && dshBox(x), q = d && c && flPlanOn() ? dshCan(d, c) : null; if (!q) { asgToast("This container can no longer go to this driver."); asgDraw(); return; } DSH.drv = ""; asgPut([{ c: q.v, d: d }]); return; }
+  else if (DSH.off[f]) { if (DSH.off[f][v]) delete DSH.off[f][v]; else DSH.off[f][v] = 1; }
+  else DSH[f] = v;
+  asgDraw(); y = document.querySelector(".dsh-dr"); if (y) y.scrollTop = top;
+}
 function asgDraw() {
   if (!B.data || !B.data.assignTab || !ASG.day) return;
   if (ASG.D && ASG.D.g) { ASG.dirty = true; return; }      // not under a container that is being dragged
@@ -3735,8 +3832,8 @@ function asgDraw() {
   var have = {}, offer = {}; B.data.plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { have[q.id] = 1; if (q.pick) have[q.pick.id] = 1; }); }); dpShipList().forEach(function(x) { offer[x.id] = 1; });
   for (var id in ASG.pend) { var p = ASG.pend[id]; if (p.dp && (have[p.dp] || !offer[id])) delete ASG.pend[id]; }
   for (var g in ASG.gone) if (!have[g]) delete ASG.gone[g];
-  var a = document.activeElement, keep = a && $("asg").contains(a) ? ["data-c", "data-h", "data-k", "data-p", "data-w", "data-v"].filter(function(k) { return a.hasAttribute(k); }).map(function(k) { return '#asg [' + k + '="' + a.getAttribute(k) + '"]'; })[0] : "";
-  var may = flPlanOn(), all = asgList(), day = all.filter(function(c) { return c.day === ASG.day; }), n = function(h) { return day.filter(function(c) { return c.h === h; }).length; }, now = tvNow(), today = asgDay(now), hx = $("asgHrs").scrollLeft, days = asgDays(), nox = n(null);
+  var a = document.activeElement, keep = a && $("asg").contains(a) ? ["data-dk", "data-c", "data-h", "data-k", "data-p", "data-w", "data-v"].filter(function(k) { return a.hasAttribute(k); }).map(function(k) { return '#asg [' + k + '="' + a.getAttribute(k) + '"]'; })[0] : "";
+  var dd = dshOn(), may = flPlanOn(), all = asgList(), day = all.filter(function(c) { return c.day === ASG.day; }), n = function(h) { return day.filter(function(c) { return c.h === h; }).length; }, now = tvNow(), today = asgDay(now), hx = $("asgHrs").scrollLeft, days = asgDays(), nox = n(null);
   if (ASG.sel && !day.some(function(c) { return c.id === ASG.sel; })) ASG.sel = "";
   ASG.D0 = asgDrivers(); ASG.M = asgMatch(day, ASG.D0);
   $("asgDay").innerHTML = (ASG.day === today ? "<i>Today, </i>" : asgDayMs(ASG.day) - asgDayMs(today) === 86400000 ? "<i>Tomorrow, </i>" : "") + asgDayTx(ASG.day);
@@ -3751,10 +3848,10 @@ function asgDraw() {
     (noBk ? '<p class="sub" style="padding-top:10px">' + asgOne(noBk) + (noBk === 1 ? ' has' : ' have') + ' no booking yet, so ' + (noBk === 1 ? 'it is' : 'they are') + ' not listed here.</p>' : '') +
     (noLct ? '<p class="sub">' + asgOne(noLct, "empty return") + ' with no LCT and no booking yet, not listed here.</p>' : '');
   asgSide();
-  $("asgVw").innerHTML = '<button type="button" data-w="h" aria-pressed="' + !ASG.m + '">By hour</button><button type="button" data-w="m" aria-pressed="' + ASG.m + '">Matches <b>' + ASG.M.length + '</b></button>';
-  $("asg").classList.toggle("mm", ASG.m); $("asg").classList.toggle("pick", !!ASG.sel); $("asgMt").hidden = !ASG.m; $("asgMid").hidden = ASG.m; asgDrawMatch(day, may);
+  $("asgVw").innerHTML = (dd !== null ? '<button type="button" data-w="d" aria-pressed="' + dd + '">Dashboard</button>' : '') + '<button type="button" data-w="h" aria-pressed="' + (!dd && !ASG.m) + '">By hour</button><button type="button" data-w="m" aria-pressed="' + (!dd && ASG.m) + '">Matches <b>' + ASG.M.length + '</b></button>';
+  $("asg").classList.toggle("mm", ASG.m || !!dd); $("asg").classList.toggle("dd", !!dd); $("asg").classList.toggle("pick", !!ASG.sel); $("asgMt").hidden = !!dd || !ASG.m; $("asgMid").hidden = !!dd || ASG.m; $("asgDash").hidden = !dd; asgDrawMatch(day, may); if (dd) dshDraw(may);
   // Assigned: the trips of this day that no driver started yet, and those with no booking on the day of today
-  var T = ASG.D0.map(function(d) { var pr = asgPairs(d.line, d.open); return { d: d, l: d.line.map(function(t, i) { return { t: t, x: !!pr[i] }; }).filter(function(q) { return q.t.day === ASG.day || (!q.t.day && ASG.day === today); }) }; }).filter(function(q) { return q.l.length; }), cnt = 0; T.forEach(function(q) { cnt += q.l.length; });
+  var T = ASG.D0.map(function(d) { var pr = asgPairs(d.line, d.open); return { d: d, l: d.line.map(function(t, i) { return { t: t, x: !!pr[i] }; }).filter(function(q) { return dd || q.t.day === ASG.day || (!q.t.day && ASG.day === today); }) }; }).filter(function(q) { return q.l.length; }), cnt = 0; T.forEach(function(q) { cnt += q.l.length; });
   $("asgDone").hidden = !cnt;
   $("asgDone").innerHTML = '<h2>Assigned: ' + asgOne(cnt, "trip") + '</h2>' + T.map(function(q) { return '<div class="asg-tr">' + asgFace(q.d) + '<div class="asg-w"><b>' + esc(q.d.name) + '</b> <span class="sub">' + esc(q.d.plate) + '</span>' + (q.l.some(function(z) { return z.x; }) ? ' <span class="asg-dbl">Double transaction</span>' : '') +
     q.l.map(function(z) { var t = z.t; return asgLeg(t, z.x, t.wait && !t.dp ? '<span class="sub">Saving…</span>' : may && t.dp ? '<button type="button" data-rm="' + esc(t.dp) + '" aria-label="Remove ' + esc(t.no) + ' from ' + esc(q.d.name) + '">Remove</button>' : ''); }).join("") + '</div></div>'; }).join("");
@@ -3818,7 +3915,8 @@ function asgAct(e) {
   if (b) {
     if (b.id === "asgUndo") { var u = ASG.undo; $("asgToast").hidden = true; ASG.undo = null; if (u) u(); return; }
     if (b.id === "asgPrev") return asgMove(-1); if (b.id === "asgNext") return asgMove(1);
-    if (b.hasAttribute("data-w")) { ASG.m = at("data-w") === "m"; ASG.sel = ""; asgDraw(); return; }
+    if (b.hasAttribute("data-dk")) { dshAct(at("data-dk")); return; }
+    if (b.hasAttribute("data-w")) { ASG.m = at("data-w") === "m"; DSH.on = at("data-w") === "d"; try { localStorage.setItem("2c_planner_dash", DSH.on ? "1" : "0"); } catch (er) {} ASG.sel = ""; asgDraw(); return; }
     if (b.hasAttribute("data-p")) { var pm = at("data-p") === "1"; if (pm !== ASG.pm) { ASG.pm = pm; asgFirst(); $("asgHrs").scrollLeft = 0; } }
     else if (b.hasAttribute("data-h")) { ASG.h = at("data-h") === "x" ? "x" : Number(at("data-h")); ASG.sel = ""; asgFix(); }
     else if (b.hasAttribute("data-k")) { ASG.k = at("data-k"); ASG.sel = ""; }
