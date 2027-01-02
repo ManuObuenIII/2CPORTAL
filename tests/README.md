@@ -25,6 +25,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `yard127.js` | update 127: LOADED, EMPTY, BARE of a tractor from the lifts of the CY checker, in the gate log (yard portal), on Fleet and in the driver app; taken back, 2×20, a truck that left. Picture `shots/b380` |
 | `yardmap128.js` | update 128: the yard map with a made-up bay plan of 87 containers. Drag, refuse, undo, Date in and Date out from the map, a second checker, search, Fix the map, and a phone. Pictures `shots/b390` to `b395` |
 | `yardlct165.js` | update 165: the size on every container of the yard map, orange at 12 hours or less before the LCT, red when it has passed, purple = owned. Pictures `shots/b396` to `b398` |
+| `active168.js` | update 168: Set inactive / Set active on the addresses of a client in the Masterlist. Pictures `shots/b530`, `b531` |
 | `freeze129.js` | update 129: the counters of Container yard stay at the top while the lists scroll, at laptop, wide and phone sizes, on the board and in 2C Checker; a press on a counter puts its list under them. Pictures `shots/b400`-`b403` |
 - Update 133 (SOS to MyMekaniko): `sos133.js` (pictures b420 and b421), the server rules and the board screen in one page.
 - Update 134 (where each container of Pre-adviser is): `place134.js` (pictures b430 to b432).
