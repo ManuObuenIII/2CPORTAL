@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 165;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 167;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 167, date: "Jan 2, 2027",
+    o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
+    d: [] },
   { v: 165, date: "Jan 1, 2027",
     o: ["Yard map: every container shows its size, 20 ft or 40 ft.", "Yard map: a container with 12 hours or less before its LCT is orange, one whose LCT has passed is red. Tap it to see the LCT and where it returns to.", "Yard map: OWNED containers are purple now, because red means only that the LCT has passed."],
     d: [] },
@@ -2530,6 +2533,7 @@ function doPost(e) {
   var out;
   try {
     var q = JSON.parse(String(e && e.postData && e.postData.contents || "{}")), fn = String(q.fn || ""), args = Array.isArray(q.args) ? q.args : [];
+    if (fn === "boardAppPass") return ContentService.createTextOutput(JSON.stringify({ ok: true, v: boardAppPass_(args[0], args[1], args[2]) })).setMimeType(ContentService.MimeType.JSON);      // update 167: the yard portal or the calculator asks whose pass it got
     if (!OFFLINE_APP) throw new Error("The offline app is turned off (OFFLINE_APP). Open the portal link.");
     if (!/^[A-Za-z]\w*$/.test(fn) || /_$/.test(fn) || DRIVER_API.indexOf(fn) < 0) throw new Error("google.script.run." + fn + " is not a function");
     var f = apiGlobal_()[fn];
@@ -12771,6 +12775,51 @@ function officeLogin(username, password) {
   var token = makeToken_(OFFICE_PREFIX + id, 7), c = officeCtx_(token);
   logBoard_(c.name, "LOG IN", c.account);
   return { token: token, name: c.name, account: c.account, perms: c.perms };
+}
+/* ------------------------------------------------------------------ */
+/* Update 167 (MANU: "yard portal should be inside office board",      */
+/* "also calculator", "i want to maintain the html"): the two pages    */
+/* open inside the board as they are, in a frame. There is no second   */
+/* log-in: the board gives the page a pass that works once, for one    */
+/* minute, for one app, and that app asks the portal whose it is. Who  */
+/* may open an app, and what they may do in it, is decided by that app */
+/* (the user types of the yard portal, the list in the calculator's    */
+/* Settings), so there is no second list here. A log-in with the       */
+/* shared password is nobody's account and gets neither.               */
+/* BOARD_APPS_ON = false: the board as before.                         */
+/* ------------------------------------------------------------------ */
+var BOARD_APPS_ON = true;
+var BOARD_APPS = { yardapp: "https://yard.srv.2ctechsystems.com/exec", calcapp: "https://calculator.srv.2ctechsystems.com/exec" };      // the Script Properties BOARD_APP_YARDAPP and BOARD_APP_CALCAPP win (for a test copy)
+var BOARD_APP_PASS_SECS = 60;
+function boardAppUrl_(k) { return prop_("BOARD_APP_" + k.toUpperCase()) || BOARD_APPS[k]; }
+function boardAppMake_(user, k, what) {
+  var pass = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").toLowerCase();
+  CacheService.getScriptCache().put("bapp_" + pass, JSON.stringify({ u: user, k: k, w: what }), BOARD_APP_PASS_SECS);
+  return pass;
+}
+function boardAppPass_(pass, k, what) {
+  pass = String(pass || "");
+  if (!BOARD_APPS_ON || !/^[a-f0-9]{64}$/.test(pass)) return { user: "" };
+  var cache = CacheService.getScriptCache(), hit = cache.get("bapp_" + pass);
+  if (!hit) return { user: "" };
+  cache.remove("bapp_" + pass);                              // once, whoever asks
+  var x = JSON.parse(hit);
+  return { user: x.k === k && x.w === what ? x.u : "" };
+}
+function boardAppMay_(user, k) {
+  try { return JSON.parse(UrlFetchApp.fetch(boardAppUrl_(k) + "?boardask=" + boardAppMake_(user, k, "ask"), { muteHttpExceptions: true }).getContentText()).ok === true; }
+  catch (e) { return false; }                                // the app does not answer, or is older than this: it is not in the menu
+}
+// Which of the two this person has in the menu
+function boardApps(token) {
+  var c = officeCtx_(token);
+  return BOARD_APPS_ON && c.user ? Object.keys(BOARD_APPS).filter(function(k) { return boardAppMay_(c.user, k); }) : [];
+}
+// The address of the frame, with a new pass
+function boardAppOpen(token, k) {
+  var c = officeCtx_(token); k = String(k || "");
+  if (!BOARD_APPS_ON || !BOARD_APPS.hasOwnProperty(k) || !c.user || !boardAppMay_(c.user, k)) throw new Error("Your account cannot open this. Ask an Admin.");
+  return { url: boardAppUrl_(k) + "?boardgo=" + boardAppMake_(c.user, k, "go") };
 }
 // Who is asking, and what their account type allows. Read from the USERNAME tab each time, so removing an account locks it out.
 function officeCtx_(token) {

@@ -56,6 +56,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `plan113.js` | update 113: Planner without the form, the list of booked CVs without a driver, Port to TCSI or Port to warehouse per container, single or double detected, the tabs of Dispatched trips. Pictures `shots/b290`-`b295` |
 | `client114.js` | update 114: the Available list on Booking with the client code and name, the gate pass with the storage days, the port and its remark under the fee, on a computer and a phone. Update 115: the condition and broker under the tag, size and line under the container number, Port to TCSI or warehouse kept in SHIPMENTS, the closed list of due containers, the list With a driver. Pictures `shots/b300`, `b301` |
 | `fp_look.js` | update 97: "Forgot password?" in the driver app (the code from the made-up email, a new password, logged in) and on the board (an office account is told to ask an Admin). Pictures `shots/d150`-`d152`, `shots/b240`. `node fp_look.js` (not part of `run.sh`) |
+| `apps167.js` | update 167: the pass that opens the Yard portal and the 2C Calculator inside the board: once, one app, one minute, who gets none, the switch (Node only). The two real pages are not in this repository |
 | `perf.js` | counts what each server call asks of the sheet (`PERF_TRACE=1` adds which functions asked for the cells), with the tabs filled to the size of N months of use: `node perf.js` (1 and 6 months), `node perf.js 12`, `--json` for the numbers. It is not part of `run.sh` |
 
 Notes

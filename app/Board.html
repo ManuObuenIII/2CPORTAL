@@ -943,6 +943,9 @@
 
     /* the drivers on the right (from 1700 px) */
     body.fb .fb-contacts { display:none; }
+    .ba-tab iframe { display:block; width:100%; height:100%; border:0; background:#fff; } .ba-msg { padding:60px 20px; text-align:center; color:#64748b; } .ba-msg .btn { margin-top:12px; }
+    body.ba-on .fb-contacts, body.ba-on #chatFab, body.ba-on #radFab, body.ba-on #linkBtn, body.ba-on #refreshBtn { display:none !important; }
+    body.ba-on .page { max-width:none !important; padding:0 !important; margin-right:0 !important; }
     .fbc-head { display:flex; align-items:center; gap:8px; padding:10px 8px 6px; font-size:16px; color:var(--sub); }
     .fbc-head b { color:var(--sub); font-weight:700; }
     #fbcN { font-size:12.5px; }
@@ -1268,6 +1271,7 @@
     </div></div>
     <div class="dr-sec" data-sec="yard"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-yard"><span class="dr-gl">CONTAINER YARD</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-yard">
       <button data-go="yard" id="navYard" hidden><span class="ic">🏗️</span><span class="tx"><b>Container yard</b><small>TCSI: lift-off and lift-on by the checker · CY charges</small></span></button>
+      <button data-go="yardapp" id="navYardapp" hidden><span class="ic">🏭</span><span class="tx"><b>Yard portal</b><small>Fleet, gate, manpower, fuel and visitors of the yard</small></span></button>
       <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="fin"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-fin"><span class="dr-gl">FINANCE</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-fin">
@@ -1275,6 +1279,7 @@
       <button data-go="ca" data-perm="money"><span class="ic">💵</span><span class="tx"><b>Cash advance</b><small>Requests from drivers</small></span><i class="n" id="nCa" hidden></i></button>
       <button data-go="payroll" data-perm="money"><span class="ic">💰</span><span class="tx"><b>Payroll</b><small>Payslips, release, withdrawals</small></span><i class="n" id="nPay" hidden></i></button>
       <button data-go="disb" data-perm="money" id="navDisb"><span class="ic">💸</span><span class="tx"><b>Disbursements</b><small>Money given out, fund, liquidation</small></span></button>
+      <button data-go="calcapp" id="navCalcapp" hidden><span class="ic">🧾</span><span class="tx"><b>2C Calculator</b><small>Trailer rates, proposals, clients and brokers</small></span></button>
       <button data-go="billing" data-perm="money" id="navBilling"><span class="ic">🧮</span><span class="tx"><b>Billing</b><small>Unbilled moves, statements of account</small></span></button>
       <button data-go="accts" data-perm="money" id="navAccts" hidden><span class="ic">💳</span><span class="tx"><b>Portal accounts</b><small id="navAcctsSub">Payments from brokers · e-wallets · client log-ins</small></span></button>
       <button data-go="mgmt" data-perm="money" id="navMgmt"><span class="ic">🏢</span><span class="tx"><b>Management fee</b><small>Fee per move, payments, balance</small></span></button>
@@ -1336,6 +1341,8 @@
     <div class="oldapp" id="oldAppBar" hidden></div>
     <div id="viewBar" role="note" hidden><b>View only</b><span>You can look at this screen but not change anything. An Admin can give Edit on the Users screen.</span></div>
     <div class="rd-tabs" id="flTabs" hidden><button type="button" class="btn sm plain">‹ Back to Fleet</button></div>
+    <div data-tab="yardapp" class="ba-tab" hidden></div>
+    <div data-tab="calcapp" class="ba-tab" hidden></div>
     <div data-tab="live">
       <div class="fl-bar">
         <input type="search" id="flSearch" placeholder="Search plate, driver, container, destination or status" autocomplete="off" spellcheck="false" aria-label="Search the fleet">
@@ -2773,11 +2780,57 @@ $("liFp").onclick = function(e) {
   fpOpen({ here: CHK.on ? CHK.app : "board", id: $("liUser").value, call: function(fn, args) { return call.apply(null, [fn].concat(args)); },
     done: function(id, pw) { $("liUser").value = id; $("liPw").value = pw; $("liBtn").click(); } });
 };
+/* ---------- update 167: the Yard portal and the 2C Calculator inside the board, with their own pages as they are (BOARD_APPS_ON in Code.gs) ---------- */
+var BA = { list: null, tok: "", at: 0, busy: false, url: {}, tries: {} }, BA_NAMES = { yardapp: "Yard portal", calcapp: "2C Calculator" };
+function baBox(k) { return document.querySelector('[data-tab="' + k + '"]'); }
+// Which of the two are in the menu: asked once after the log-in and again every 10 minutes
+function baMenu(may) {
+  Object.keys(BA_NAMES).forEach(function(k) { document.querySelector('#nav button[data-go="' + k + '"]').hidden = !(may && BA.tok === B.token && BA.list && BA.list.indexOf(k) > -1); });
+  if (!may || !B.token || BA.busy || (BA.tok === B.token && Date.now() - BA.at < 600000)) return;
+  var tok = B.token; BA.busy = true;
+  call("boardApps", tok).then(function(l) { BA.busy = false; if (B.token !== tok) return; var was = BA.tok === tok && BA.list ? BA.list.join() : ""; BA.list = l || []; BA.tok = tok; BA.at = Date.now(); if (BA.list.join() !== was && B.data) applyPerms(); },
+    function() { BA.busy = false; if (B.token !== tok) return; BA.tok = tok; BA.at = Date.now() - 540000; if (!BA.list) BA.list = []; });      // no answer: again in a minute
+}
+function baShow() {
+  var on = !!BA_NAMES[B.tab]; document.body.classList.toggle("ba-on", on);
+  if (!on) return;
+  baFit(); if (!baBox(B.tab).firstChild) baLoad(B.tab);
+}
+function baLoad(k) {
+  var box = baBox(k), tok = B.token; box.innerHTML = '<div class="ba-msg">Opening the ' + BA_NAMES[k] + '…</div>';
+  call("boardAppOpen", tok, k).then(function(r) {
+    if (B.token !== tok) return;
+    var f = document.createElement("iframe");
+    f.title = BA_NAMES[k]; f.setAttribute("allow", "geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"); f.setAttribute("allowfullscreen", "");
+    f.src = r.url; box.innerHTML = ""; box.appendChild(f);
+  }).catch(function(e) {
+    if (B.token !== tok) return;
+    box.innerHTML = '<div class="ba-msg"><div></div><button type="button" class="btn sm">Try again</button></div>';
+    box.querySelector(".ba-msg div").textContent = "The " + BA_NAMES[k] + " did not open. " + (e && e.message || e); box.querySelector("button").onclick = function() { baLoad(k); };
+  });
+}
+// The frame takes the rest of the window under the bar of the board
+function baFit() {
+  if (!BA_NAMES[B.tab]) return;
+  var box = baBox(B.tab);
+  window.scrollTo(0, 0); box.style.height = Math.max(320, window.innerHeight - Math.round(box.getBoundingClientRect().top)) + "px";
+}
+function baOut() { BA.list = null; BA.tok = ""; BA.at = 0; Object.keys(BA_NAMES).forEach(function(k) { baBox(k).innerHTML = ""; }); document.body.classList.remove("ba-on"); }
+window.addEventListener("resize", baFit);
+// "Update now", "Sign out" and the like of the page inside: the frame is opened again, not the whole board
+window.addEventListener("message", function(e) {
+  if (!e.data || e.data.type !== "2c-board-app") return;
+  Object.keys(BA_NAMES).forEach(function(k) {
+    var f = baBox(k).querySelector("iframe");
+    if (f && f.contentWindow === e.source && Date.now() - (BA.tries[k] || 0) > 3000) { BA.tries[k] = Date.now(); baLoad(k); }
+  });
+});
 // Log out without reloading the page: wipe everything the last person could see, so nothing is left behind for the next log-in
 $("logoutBtn").onclick = function() {
   PN.tok = B.token; pnOut(function() { PN.at = 0; });      // update 144: this phone gets nothing more for this account
   bookLockOff();      // update 100: the booker's window goes with the log-in
   RAD.logout();      // update 102
+  baOut();      // update 167
   if ($("toasts")) $("toasts").innerHTML = "";      // update 76: the messages of the last person go too
   PA.data = null; ["paTiles", "paPending", "paWal", "paUsers", "paDone"].forEach(function(id) { $(id).innerHTML = ""; });      // Portal accounts
   if (typeof TT !== "undefined") { TT.acc = null; TT.armed = ""; ["ttBro", "ttCli", "ttTeam"].forEach(function(id) { $(id).innerHTML = ""; }); $("ttAccCard").hidden = true; }      // update 73: the accounts on Track and trace
@@ -2834,7 +2887,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 165;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 167;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3163,6 +3216,7 @@ function go(tab) {
   if (B.tab === "track") loadTrack();
   if (B.tab === "yard") loadCyard();
   if (B.tab === "rider") loadRider();
+  baShow();
   if (B.tab === "accts") loadAccts();
   if (B.tab === "trips") loadTripList();
   if (B.tab === "duty") loadDuty(); else dutyReset();
@@ -3923,6 +3977,7 @@ function applyPerms() {
   $("linkBtn").hidden = !!(yd && yd.only) || !!(rd && rd.only);
   var scr = (B.data && B.data.screens) || null;      // update 73: the screens an Admin chose for this account on Users (USER SCREENS in Code.gs); null = its account type
   if (scr) Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { if (!b.hidden && scr.indexOf(scrKey(b.getAttribute("data-go"))) < 0) { b.hidden = true; b.setAttribute("data-ush", "1"); } });
+  baMenu(!CHK.on && !(yd && yd.only) && !(rd && rd.only));      // update 167: Yard portal, 2C Calculator
   // a group with nothing under it is hidden
   Array.prototype.forEach.call(document.querySelectorAll("#nav .dr-sec"), function(g) {
     g.hidden = !Array.prototype.some.call(g.querySelectorAll(".dr-items > button[data-go], .dr-items > a.dr-link"), function(el) { return !el.hidden; });
