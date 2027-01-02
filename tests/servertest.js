@@ -39,6 +39,7 @@ ok(DISPATCH_CHAT===true,'as delivered: a trip the office sends is also written t
 DISPATCH_CHAT=false;      // the older sections count the chat messages they send themselves; the Dispatch section at the end turns it on again
 ok(TRIP_QUEUE===true && NEXT_TRIP_SHOWS==='TALA' && getInitialAppData().queue===true,'as delivered: one trip at a time, and the next trip shows when the driver is free, on the way to Tala or at Tala');
 TRIP_QUEUE=false;      // the older sections send several trips to a driver and read them all; the section at the end turns it on again
+DEST_HIDDEN=false; RIDER_BUDGET_FIRST=false;      // update 171: tested in dest171.js; the older sections read the destination and the budget at the start
 ok(EIR_CONFIRM_ON===true && EIR_PAY_HOLD===true && EIR_CONFIRM_START==='' && EIR_CONFIRM_TYPES.length===0 && INCOMING_WRITE_WHEN==='CONFIRMED','as delivered: dispatch confirms every finished trip with a container when its EIR is received, the pay waits for it, and the dates go into the Incoming sheet after it');
 ok(INCOMING_SHEET_ID==='1PEZgvpGOinbV3H9cNywZaeaWMtW3Fvn8BuDWmpYtJxs' && INCOMING_WRITE==='ALL' && INCOMING_TRUCKING.length===0 && INCOMING_CLIENT==='' && INCOMING_BROKER==='ONE CRYSTAL LOGISTICS OPC' && INCOMING_MAX_ROWS===1500 &&
    OCL_COPY_ON===true && OCL_SHEET_ID==='1PCwG7kJDuaCSrWR9UcXYylWNHNjvGUnKGDoBAlF04-8' && OCL_TRUCKING.join()==='2C' && OCL_MAX_ROWS===800,

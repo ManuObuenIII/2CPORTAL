@@ -42,7 +42,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebK
   const DRV = async (f, on = true) => {
     await f.waitForSelector('#loginView:not([hidden])'); if (on) await f.evaluate(KEYON);
     await f.fill('#liId', '2c-0001'); await f.fill('#liPw', '000000'); await f.click('#liBtn');
-    await f.waitForSelector('#appView:not([hidden])'); if (await f.waitForSelector('#pwNew', { timeout: 1500 }).catch(() => null)) { await f.fill('#pwNew', 'secret1'); await f.fill('#pwNew2', 'secret1'); await f.click('#pwGo'); await f.waitForSelector('#pwNew', { state: 'detached' }); }
+    await f.waitForSelector('#appView:not([hidden])'); if (await f.waitForSelector('#pwNew', { timeout: 1500 }).catch(() => null)) { const t = { timeout: 3000 }; try { await f.fill('#pwNew', 'secret1', t); await f.fill('#pwNew2', 'secret1', t); await f.click('#pwGo', t); } catch (e) { if (await f.$('#pwNew')) throw e; } await f.waitForSelector('#pwNew', { state: 'detached' }); }      // a tapped notification can close the box first
   };
   const devs = f => f.evaluate(() => (tab_('PUSH DEVICES') ? tab_('PUSH DEVICES').rows.slice(1) : []).filter(r => r[6]).map(r => [r[1], r[2], r[3], r[4]].join('|')));
   const txt = (f, s) => f.innerText(s).catch(() => '');

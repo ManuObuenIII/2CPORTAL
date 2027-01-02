@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 169;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 171;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 171, date: "Jan 3, 2027",
+    o: ["A driver no longer sees the destination of a trip until the container is on the truck (Container Out): not on the trip card, in the notifications, the chat, the email, the text or the budget. The office still sees everything.", "Import trips: the driver confirms the budget only after the rider marks it as handed over on the Rider screen. The rider then sees what the driver confirmed."],
+    d: ["Lalabas ang destination ng byahe kapag naisakay na ang container (pagkatapos ng Container Out).", "Sa import, makukumpirma mo ang budget kapag naibigay na ito ng rider."] },
   { v: 169, date: "Jan 2, 2027",
     o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
     d: [] },
@@ -4171,7 +4174,7 @@ function getLatestStatusRo_(token, plate) {
   var sh = tab_(STATUS_SHEET);
   var lt = sh && sh.getLastRow() >= 2 ? findLatest_(sh, plate) : null, yc = yardCargoOne_(lt, plate), out = workOut_(statusOut_(lt), plate);
   if (yc) { out.cargo = yc.cargo; out.yardCargo = yc; }      // update 127
-  return out;
+  return destStatus_(out);      // update 171
 }
 
 // ISO 6346 check digit. → "" ok, otherwise a warning text (the driver may still save after confirming)
@@ -4198,7 +4201,8 @@ function containerPhotoGiven_(p) {
  *                     shippingLine, sealNo, trailer, emptyReturnTo, notes, photo: {data, name}, forceContainer,
  *                     containerPhoto: {data} or containerPhotoUrl (the photo of the container, already saved by readContainerPhoto) }
  */
-function recordStatus(p) {
+function recordStatus(p) { return destStatus_(recordStatusRun_(p)); }      // update 171: the answer names no destination before the container is on the truck
+function recordStatusRun_(p) {
   p = p || {};
   var dup = alreadySent_(p.qid);
   if (dup) return dup;
@@ -4223,10 +4227,11 @@ function recordStatus(p) {
     throw new Error("Ang opisina ang nag-a-assign ng byahe. Hintayin ang byahe mula sa dispatcher, o i-chat ang Dispatch.");
   // A double transaction the dispatcher assigned: its pick-up loaded comes after its return of an empty
   var dbl = disp ? doubleStart_(disp) : null;
-  if (dbl && dbl.wait) throw new Error("Double transaction ito: unahin ang pagbalik ng empty" + (dbl.dest ? " sa " + dbl.dest : "") + ", saka simulan ang pick-up na ito.");
+  if (dbl && dbl.wait) throw new Error("Double transaction ito: unahin ang pagbalik ng empty" + (dbl.dest && !destOn_() ? " sa " + dbl.dest : "") + ", saka simulan ang pick-up na ito.");
 
   // Checks that need no sheet
   if (status === S.OTW_PICKUP && !disp) { p.pickup = placeIn_(p.pickup); p.drop = placeIn_(p.drop); p.drop2 = placeIn_(p.drop2); }
+  if (status === S.OTW_EMPTY && destIsWord_(p.emptyReturnTo)) { var dl = latestOf_(plate); p.emptyReturnTo = dl ? plannedReturn_(dl) || dl.emptyReturnTo : ""; }      // update 171: a phone with no signal since the pick-up
   if (status === S.OTW_EMPTY) p.emptyReturnTo = placeIn_(p.emptyReturnTo);
   if (status === S.OTW_PICKUP) {
     if (!TRIP_TYPES[p.tripType]) throw new Error("Pumili ng uri ng byahe (trip type).");
@@ -4280,7 +4285,7 @@ function recordStatus(p) {
     if (CONTAINER_PHOTO_REQUIRED && !cPhotoUrl) throw new Error("Hindi na-save ang litrato ng container. Kunan ulit at i-save.");
   }
 
-  var incTell = false;      // the Incoming sheet hears of a Container Out at the port and of the drop at Tala, after the status is saved
+  var mounted = false, incTell = false;      // the Incoming sheet hears of a Container Out at the port and of the drop at Tala, after the status is saved
   var out = withLock_(function() {
     var sh = ownSheet_(STATUS_SHEET, STATUS_HEADERS);
     var latest = sh.getLastRow() >= 2 ? findLatest_(sh, plate) : null;
@@ -4415,11 +4420,13 @@ function recordStatus(p) {
     res.ok = true;
     res.message = "Na-save: " + rowStatus + " · " + fmt_(at, "h:mm a") + (tala ? " · " + tala : "");
     res.tripDone = status === S.DROPPED;
+    mounted = rowStatus === S.CONTAINER_OUT;
     markSent_(p.qid, res);
     return res;
   });
   if (incTell) incomingTell_();
   if (out && out.ok) grpStatus_(plate);      // update 159
+  if (mounted && out && out.ok) destTell_(by, out);      // update 171
   // One trip at a time: on the way to the Tala yard, or free again, the next trip of the line shows, and the driver is told
   if (AUTO_BACK && (status === S.AT_DROP || status === S.UNLOAD_END) && out && out.ok) { try { if (backRun_(plate)) { var bl = latestOf_(plate), bt = plannedReturn_(bl); out.back = backAsk_(bl); if (out.back) out.emptyReturnTo = out.back.to; else if (bt) out.emptyReturnTo = bt; } } catch (e) {} }      // update 123
   if (queueOn_() && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED) && out && out.ok) { try { queueTell_(by, plate); } catch (e) {} }
@@ -5060,6 +5067,7 @@ function sendSos(s) {
   var lat = Number(s.lat), lon = Number(s.lon), hasLoc = isFinite(lat) && isFinite(lon) && (lat || lon) && s.lat !== "" && s.lat != null;
   var mapUrl = hasLoc ? "https://maps.google.com/?q=" + lat.toFixed(6) + "," + lon.toFixed(6) : "";
   var late = Date.now() - at.getTime() > 3 * 60000;
+  if (destIsWord_(s.drop)) { var sl = null; try { sl = latestOf_(s.plate); } catch (e) {} s.drop = sl ? sl.drop : ""; }      // update 171: the office reads the real place
   var text = "🆘 2C SOS — " + SOS_TYPES[type] + "\n" +
     "Tractor: " + (clean_(s.plate) || "?") + (clean_(s.status) ? " · " + clean_(s.status) : "") + "\n" +
     "Driver: " + (known || typed + " (hindi naka-log in sa app, hindi natiyak ang pangalan)") + (clean_(s.contact) ? " · " + clean_(s.contact) : "") + "\n" +
@@ -7034,7 +7042,8 @@ function ridView_(d, h, ship, latest, disb, ctx, now) {
     status: w ? w.words : d.status === "ASSIGNED" ? "Not started: the driver has the trip" : "", stage: w ? w.stage : 0, budget: b,
     gpAt: h && h.gpAt ? when_(h.gpAt) : "", gpBy: h ? h.gpBy : "", hBudget: h && h.budget !== "" ? h.budget : "", bAt: h && h.bAt ? when_(h.bAt) : "", bBy: h ? h.bBy : "",
     inAt: h && h.inAt ? when_(h.inAt) : "", inBy: h ? h.inBy : "", note: h ? h.note : "" };
-  o.undo = h ? (h.inAt ? (mine(h.inAt, h.inBy) ? "gatein" : "") : h.bAt && (!h.gpAt || h.bAt >= h.gpAt) ? (mine(h.bAt, h.bBy) ? "budget" : "") : h.gpAt ? (mine(h.gpAt, h.gpBy) ? "gatepass" : "") : "") : "";
+  o.said = h && h.bAt && ridImport_(d) && d.budgetSaid && d.budgetSaidMs >= h.bAt.getTime() ? { ok: d.budgetSaid === "YES", at: when_(new Date(d.budgetSaidMs)) } : null;      // update 171: what the driver answered
+  o.undo = h ? (h.inAt ? (mine(h.inAt, h.inBy) ? "gatein" : "") : h.bAt && (!h.gpAt || h.bAt >= h.gpAt) ? (!o.said && mine(h.bAt, h.bBy) ? "budget" : "") : h.gpAt ? (mine(h.gpAt, h.gpBy) ? "gatepass" : "") : "") : "";
   o.step = o.inAt ? 3 : (o.gpAt ? 1 : 0) + (o.bAt ? 1 : 0);
   return o;
 }
@@ -7157,7 +7166,7 @@ function boardRiderMark(token, p) {
   p = p || {};
   var what = clean_(p.what).toLowerCase(), id = clean_(p.id), note = txt_(p.note, 200);
   if (!/^(gatepass|budget|gatein|undo)$/.test(what)) throw new Error("Choose Gate pass, Budget or Gate in.");
-  return withLock_(function() {
+  var toTell = null, res = withLock_(function() {
     var d = dispatchById_(id);
     if (!d || d.status === "CANCELLED") throw new Error("This trip is not on the list any more. Refresh.");
     if (!portOf_(d.pickup)) throw new Error("This trip does not start at a port.");
@@ -7176,6 +7185,7 @@ function boardRiderMark(token, p) {
       if (amt === "" || !(amt >= 0) || amt > 1000000) throw new Error("Type the amount handed to the driver, like 1500.");
       set("BUDGET", r2_(amt)); set("BUDGET AT", now); set("BUDGET BY", who);
       msg = "Budget " + pesoText_(amt) + " handed over to " + d.driver + ".";
+      if (ridImport_(d) && !d.budgetSaid && amt > 0) toTell = { driver: d.driver, text: "Naibigay na ng rider ang budget na " + pesoText_(amt) + (nos ? " para sa " + nos : "") + ". Buksan ang 2C Driver app at kumpirmahin kung natanggap mo." };      // update 171
     } else if (what === "gatein") {
       if (h && h.inAt) throw new Error("The gate-in is already marked (" + when_(h.inAt) + ").");
       if (RIDER_GATEIN_NEEDS_BOTH && !(h && h.gpAt && h.bAt)) throw new Error("Hand over the gate pass and the budget first.");
@@ -7194,6 +7204,189 @@ function boardRiderMark(token, p) {
     if (row) sh.getRange(row, 1, 1, RIDER_HEADERS.length).setValues([cur]); else sh.appendRow(cur);
     logBoard_(ctx.name, "RIDER", msg + " Trip " + d.id + (nos ? " · " + nos : "") + " · " + d.plate + (note ? " · " + note : ""));
     return { ok: true, message: msg };
+  });
+  if (toTell) notifyDriver_(toTell.driver, "2C: Kumpirmahin ang budget mula sa rider", toTell.text, "", "status");
+  return res;
+}
+/* ---- Update 171 (MANU, January 2: "drivers must not be able to know their destination until the container is mounted to the truck" ·
+   "driver will confirm budget received for import delivery when rider confirms budget is release") ----
+   1. Mounted = the status Container Out (tapped by the driver, or saved by the CY checker who loads the empty). Before it, nothing that the portal
+      sends to the driver names the place: the trip card, the trip after it, the status, the pop-up, the bell, the chat, the email, the phone
+      notification, the text, the budgets, the follow-ups. The pick-up of a double transaction is the destination of its return, so it is hidden too.
+      The notes of the office are sent without the names of those places. At Container Out the app shows the place, and the chat gets it with the full note.
+   2. An import (loaded, picked up at a port) is not asked about its budget at the start. Its budget waits for the Budget step of the rider
+      (RIDER HANDOVERS), then the driver confirms it in the app (ridBudgets_, ridConfirm_). */
+var DEST_HIDDEN = true;                   // false = the driver sees the destination with the trip, as before
+var DEST_WORD = "🔒 Lalabas kapag naisakay na ang container";
+var RIDER_BUDGET_FIRST = true;            // false = the driver is asked about the budget of an import when starting the trip, as before
+function destOn_() { return !!DEST_HIDDEN; }
+function destWait_(status) { return status === S.OTW_PICKUP || status === S.AT_PICKUP; }
+function destIsWord_(v) { return !!clean_(v) && up_(v) === up_(DEST_WORD); }
+function destLabel_(type) { return TRIP_TYPES[type] && TRIP_TYPES[type].cargo === "EMPTY" ? "Pick-up empty" : "Pick-up loaded"; }
+// The names a place goes by in a note: as kept, its short name, its port. The place of the pick-up is no secret.
+function destNames_(list, pickup) {
+  var out = {}, mine = {}, all = function(v) {
+    var t = clean_(v), r = t ? [t, short_(t), portOf_(t) || "", shortOf_(portOf_(t) || ""), shortOf_(t)] : [];
+    if (t && isTala_(t)) r.push("TALA", "TCSI", YARD_SHORT, TALA_YARD_NAME);
+    return r.map(up_).filter(function(x) { return x.length > 2; });
+  };
+  all(pickup).forEach(function(x) { mine[x] = true; });
+  list.forEach(function(v) { all(v).forEach(function(x) { if (!mine[x]) out[x] = true; }); });
+  return Object.keys(out).sort(function(a, b) { return b.length - a.length; });
+}
+function destScrub_(text, names) {
+  var t = clean_(text);
+  if (t) names.forEach(function(n) { t = t.replace(new RegExp("(^|[^A-Za-z0-9])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![A-Za-z0-9])", "gi"), "$1(destination)"); });
+  return t;
+}
+// Is a dispatched trip still without its container? memo = { list, lt: {} }: the latest row of each tractor, read once
+function destOpen_(d, memo) {
+  if (!d || d.status === "CANCELLED" || d.status === "DONE") return false;
+  if (d.status === "ASSIGNED" || !d.tripId) return true;
+  memo = memo || {}; memo.lt = memo.lt || {};
+  var k = normPlate_(d.plate);
+  if (memo.lt[k] === undefined) memo.lt[k] = latestOf_(d.plate);
+  return !!memo.lt[k] && memo.lt[k].tripId === d.tripId && destWait_(memo.lt[k].status);
+}
+// The return that a pick-up goes with, while its empty is not on the truck: the port of the pick-up is the destination of that return
+function destRetWaits_(d, list) {
+  try { var x = d && d.pair ? doubleOf_(d, list || dispatchList_()) : null; return x && x.leg === 2 && x.other && destOpen_(x.other) ? x.other : null; } catch (e) { return null; }
+}
+// A row of DISPATCH as its driver may read it. ret = the return it goes with, whose empty is not on the truck yet
+function destRow_(d, ret) {
+  var o = {}, k, names = destNames_([d.drop, d.drop2, d.emptyReturnTo].concat(ret ? [d.pickup, ret.drop, ret.emptyReturnTo] : []), ret ? "" : d.pickup);
+  for (k in d) o[k] = d[k];
+  o.drop = DEST_WORD; o.drop2 = ""; o.emptyReturnTo = ""; o.destLabel = destLabel_(d.tripType); o.notes = destScrub_(d.notes, names);
+  if (ret) o.pickup = DEST_WORD;
+  return o;
+}
+// One trip of the driver's list (inboxItems_). d = its row, x = what it is paired with
+function destItem_(it, d, x, list) {
+  if (!destOn_()) return it;
+  var ret = x && x.leg === 2 && x.other && destOpen_(x.other) ? x.other : null, o = x ? x.other : null;
+  var places = [d.drop, d.drop2, d.emptyReturnTo].concat(x && x.leg === 1 && o ? [o.pickup, o.drop, o.drop2, o.emptyReturnTo] : [], ret ? [d.pickup, ret.drop, ret.emptyReturnTo] : []), names = destNames_(places, ret ? "" : d.pickup);
+  destHide_(it, names, !!ret);
+  it.dto = ""; if (ret) it.pairDest = "";
+  if (it.pair) { it.pair.riderBudget = false; destHide_(it.pair, names, x.leg === 1 || !!ret && x.leg !== 2); }
+  return it;
+}
+function destHide_(it, names, pickToo) {
+  it.destHidden = true; it.tripLabel = destLabel_(it.tripType); it.drop = DEST_WORD; it.drop2 = ""; it.emptyReturnTo = "";
+  ["notes", "note"].forEach(function(k) { if (it[k]) it[k] = destScrub_(it[k], names); });
+  if (pickToo) { it.pickup = DEST_WORD; it.pickupHidden = true; }
+  destUse_(it.use);
+}
+function destUse_(u) { if (u && u.items) u.items.forEach(function(x) { if (x.key === "cyFixed") { x.key = "expense"; x.label = "Expense"; } }); }
+// The double transaction the driver is on (inboxRunning_): hit.pair is the other part
+function destRunning_(hit, d, x) {
+  var open = destOpen_(d);
+  if (x.leg === 1) {
+    if (hit.pair) destHide_(hit.pair, destNames_([x.other.drop, x.other.drop2, x.other.emptyReturnTo].concat(open ? [x.other.pickup, d.drop] : []), open ? "" : x.other.pickup), open);
+    if (open) hit.pick = "";
+  }
+}
+// The status as the driver app gets it: no destination while the container is not on the truck; from Container Out on, the address and the note of the office
+function destStatus_(r) {
+  if (!r || !destOn_() || !r.status || !r.tripId) return r;
+  if (destWait_(r.status)) {
+    r.destHidden = true; r.tripLabel = destLabel_(r.tripType); r.drop = DEST_WORD; r.drop2 = ""; r.emptyReturnTo = ""; destUse_(r.use);
+    return r;
+  }
+  if ([S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP].indexOf(r.status) > -1) try {
+    var d = dispatchList_().filter(function(x) { return x.tripId === r.tripId && x.status !== "CANCELLED"; })[0];
+    if (d) { r.dto = tripDto_(d, {}); r.officeNote = d.notes; }
+  } catch (e) {}
+  return r;
+}
+// At Container Out: the destination in the driver's conversation with Dispatch, with the note of the office as it was written. Never throws.
+function destTell_(name, r) {
+  if (!destOn_() || !r || !r.tripId) return;
+  try {
+    var type = TRIP_TYPES[r.tripType], d = dispatchList_().filter(function(x) { return x.tripId === r.tripId && x.status !== "CANCELLED"; })[0], dto = d ? tripDto_(d, {}) : "";
+    dispatchChat_(name, "Destination ng " + boxNos_(r).join(" + ") + ": " + r.drop + (r.drop2 ? " → " + r.drop2 : "") + (dto ? "\nIhatid sa: " + dto : "") +
+      (type && type.drop === "WAREHOUSE" && r.emptyReturnTo ? "\nEmpty return: " + r.emptyReturnTo : "") + (d && clean_(d.notes) ? "\nNote: " + d.notes : ""), d ? d.createdBy : "Portal");
+  } catch (e) {}
+}
+// The trip a budget belongs to → its row of DISPATCH or null
+function destTripRow_(trip, memo) {
+  memo = memo || {}; memo.list = memo.list || dispatchList_(1500);
+  var id = clean_(trip), byId = id.indexOf("DISPATCH:") === 0 ? id.slice(9) : "";
+  return id ? memo.list.filter(function(x) { return x.status !== "CANCELLED" && (byId ? x.id === byId : x.tripId === id); })[0] || null : null;
+}
+// The place on a budget, "" while its trip has no container yet (or no trip at all)
+function destBudget_(b, memo) {
+  if (!destOn_()) return b.dest || "";
+  if (!clean_(b.trip) || /^CONT:/.test(clean_(b.trip))) return "";
+  var d = destTripRow_(b.trip, memo);
+  return d && destOpen_(d, memo) ? "" : b.dest || "";
+}
+// A follow-up of the driver: its route is "pick-up → destination · container"
+function destFlag_(f) {
+  if (!destOn_() || !f.route) return f;
+  var memo = {}, d = destTripRow_(f.dispatchId ? "DISPATCH:" + f.dispatchId : f.tripId, memo);
+  if (d ? destOpen_(d, memo) : !f.tripId) f.route = [d && !destRetWaits_(d, memo.list) ? d.pickup : "", d ? d.containerNo : f.containerNo].filter(Boolean).join(" · ");
+  return f;
+}
+/* The budget of an import: first the rider, then the driver. */
+function ridImport_(d) {
+  var t = d && TRIP_TYPES[d.tripType];
+  return !!(RIDER_BUDGET_FIRST && ridOn_() && budgetConfirmOn_() && t && t.pickup === "PORT" && t.cargo === "LOADED" && portOf_(d.pickup));
+}
+function ridMine_(d, name) { return up_(d.driver) === up_(name) || sameName_(d.driver, name); }
+function ridLive_(d) { return d.status === "ASSIGNED" || d.status === "ACCEPTED"; }      // a finished trip is settled on its trip report
+// Trip ids of the driver's running imports whose budget the rider has not marked yet
+function ridWaiting_(name, list) {
+  var mine = list.filter(function(d) { return d.status === "ACCEPTED" && d.tripId && !d.budgetSaid && ridMine_(d, name) && ridImport_(d) && !dblBudgetIn_(d, d.pair ? doubleOf_(d, list) : null); });
+  if (!mine.length) return [];
+  var hand = ridRows_();
+  return mine.filter(function(d) { return !(hand[d.id] && hand[d.id].bAt); }).map(function(d) { return d.tripId; });
+}
+// An import at the port or past it that still has no budget: its driver may tell the office ("Wala akong natatanggap na budget")
+function ridLate_(d, list) {
+  if (d.budgetSaid || !ridImport_(d) || dblBudgetIn_(d, d.pair ? doubleOf_(d, list) : null)) return false;
+  var lt = latestOf_(d.plate);
+  return !!lt && lt.tripId === d.tripId && lt.status !== S.OTW_PICKUP && !(ridRows_()[d.id] || {}).bAt;
+}
+// rows = the trip budgets of this driver (budgetsOf_) → { list, held: { id of a budget that is not shown to the driver }, items: what the rider handed
+// over and the driver has not answered, one line for each trip }. A budget released for the trip before the handover is part of it.
+function ridBudgets_(name, rows, since) {
+  var out = { list: null, held: {}, items: [] };
+  if (!RIDER_BUDGET_FIRST || !ridOn_()) return out;
+  var list = out.list = dispatchList_(1500), mine = list.filter(function(d) { return ridLive_(d) && ridMine_(d, name) && ridImport_(d); });
+  if (!mine.length) return out;
+  var hand = ridRows_(), flags = flagOn_("BUDGET") ? flagRows_().filter(function(f) { return f.kind === "BUDGET"; }) : [];
+  mine.forEach(function(d) {
+    var h = hand[d.id], tied = rows.filter(function(r) { return r.got === "" && !/^FLAG:/.test(r.source) && (r.trip === "DISPATCH:" + d.id || (d.tripId && r.trip === d.tripId)); });
+    if (!h || !h.bAt) { tied.forEach(function(r) { out.held[r.id] = true; }); return; }
+    if (d.budgetSaid || !(h.budget > 0) || h.bAt.getTime() < since || dblBudgetIn_(d, d.pair ? doubleOf_(d, list) : null) || flags.some(function(f) { return f.dispatchId === d.id || (d.tripId && f.tripId === d.tripId); })) return;
+    var part = tied.filter(function(r) { return r.recMs <= h.bAt.getTime(); });
+    part.forEach(function(r) { out.held[r.id] = true; });
+    out.items.push({ id: "RIDER:" + d.id, amount: h.budget, method: "CASH", ref: "", dest: "", cont: [d.containerNo, d.containerNo2].filter(Boolean).join(" + "), plate: d.plate, date: fmt_(h.bAt, "MMM d, yyyy"), at: when_(h.bAt), ms: h.bAt.getTime(),
+      remarks: "", rider: h.bBy, got: null, gotAt: "", gotMs: 0, gotNote: "", diff: 0 });
+  });
+  return out;
+}
+// The driver confirms what the rider handed over. The budgets released for the trip are marked with it; the rest is the budget of the trip itself.
+function ridConfirm_(name, id, got, why) {
+  return withLock_(function() {
+    var d = dispatchList_(1500).filter(function(x) { return x.id === clean_(id) && x.status !== "CANCELLED" && ridMine_(x, name); })[0], h = d ? ridRows_()[d.id] : null;
+    if (!d) throw new Error("Hindi nakita ang budget na ito. I-refresh ang app.");
+    if (d.budgetSaid) return { ok: true, duplicate: true, got: got, message: "Nasagot mo na ang budget na ito." };
+    if (!h || !h.bAt) throw new Error("Binawi ng rider ang marka ng budget. Hintayin na markahan ulit na naibigay na ito.");
+    var rows = budgetsOf_(name).filter(function(r) { return r.got === "" && !/^FLAG:/.test(r.source) && r.recMs <= h.bAt.getTime() && (r.trip === "DISPATCH:" + d.id || (d.tripId && r.trip === d.tripId)); });
+    var sum = 0, left = got, now = new Date(), note = ["from the rider " + h.bBy, why].filter(Boolean).join(": ");
+    rows.forEach(function(r) { sum += r.amount; });
+    var own = r2_(Math.max(0, h.budget - sum));      // the part that Disbursements has no entry for: the budget of the trip
+    rows.forEach(function(r, i) { var g = own > 0 || i < rows.length - 1 ? Math.min(r.amount, left) : left; left = r2_(left - g); budgetMark_(r, g, note); });
+    ownSheet_(DISPATCH_SHEET, DISPATCH_HEADERS, "#1e3a8a");
+    if (own > 0 && got > 0) {
+      var pid = budgetPlanDisb_(name, d.plate, d, own, "from the rider " + h.bBy);
+      if (pid && Math.abs(left - own) > 0.004) disbRows_(BUDGET_TAIL_ROWS).forEach(function(r) { if (r.id === pid) budgetMark_(r, left, note); });
+    }
+    dispatchMark_(d.row, { "BUDGET ASKED": own > 0 ? (got > 0 ? left : own) : 0, "DRIVER BUDGET": got > 0 ? "YES" : "NO", "DRIVER BUDGET AT": now });
+    var diff = r2_(got - h.budget), same = Math.abs(diff) < 0.005;
+    logDriver_(name, d.plate, "BUDGET", "Budget received from the rider: " + pesoText_(got) + (same ? "" : " · the rider " + h.bBy + " marked " + pesoText_(h.budget) + ", " + pesoText_(Math.abs(diff)) + (diff < 0 ? " less" : " more")) + (why ? " · " + why : ""), d.id);
+    return { ok: true, got: got, diff: diff, message: same ? "Na-confirm: natanggap mo ang " + pesoText_(got) + " mula sa rider." : "Na-confirm: " + pesoText_(got) + " ang natanggap mo. Ipinaalam sa opisina na iba ito sa " + pesoText_(h.budget) + " na minarkahan ng rider." };
   });
 }
 /* ---- Update 82: CY bookings of the clients (2C Shipper, tab CY bookings) ---- */
@@ -11337,7 +11530,7 @@ function dispatchObj_(r, row) {
     tripId: clean_(r[DC["TRIP ID"]]), alert: clean_(r[DC["DRIVER ALERT"]]), client: up_(r[DC["CLIENT"]]), pair: clean_(r[DC["DOUBLE WITH"]]), createdMs: ts instanceof Date ? ts.getTime() : 0,
     createdAt: ts instanceof Date ? fmt_(ts, "MMM d, h:mm a") : clean_(ts),
     order: planOrder_(r[DC["PLAN ORDER"]]), shownMs: sh instanceof Date ? sh.getTime() : (clean_(sh) ? 1 : 0), shownAt: when_(sh), acceptedMs: ms_(r[DC["ACCEPTED AT"]]),
-    budgetAsked: Number(num_(r[DC["BUDGET ASKED"]])) || 0, budgetSaid: /^(YES|NO)$/.test(up_(r[DC["DRIVER BUDGET"]])) ? up_(r[DC["DRIVER BUDGET"]]) : "",
+    budgetAsked: Number(num_(r[DC["BUDGET ASKED"]])) || 0, budgetSaid: /^(YES|NO)$/.test(up_(r[DC["DRIVER BUDGET"]])) ? up_(r[DC["DRIVER BUDGET"]]) : "", budgetSaidMs: ms_(r[DC["DRIVER BUDGET AT"]]),
     tripBudget: setMoney_(r[DC["TRIP BUDGET"]]), tripFixed: setMoney_(r[DC["FIXED EXPENSES"]]), backSaid: clean_(r[DC["EMPTY DECISION"]]), askedMs: ms_(r[DC["RETURN ASKED AT"]]), updatedMs: ms_(r[DC["UPDATED AT"]]) };
 }
 // PLAN ORDER as a number, or "" when the cell is empty or holds something else
@@ -11669,9 +11862,10 @@ function getInbox() { var a = arguments; return readOnce_(function() { return ge
 function getInboxRo_(token, plate) {
   var name = needUser_(token), list = dispatchList_();
   return { dispatch: inboxItems_(name, plate, list), running: inboxRunning_(name, plate, list), unread: chatUnread_(name), budgets: budgetConfirmOn_() ? budgetsBrief_(name) : null,
+    riderWait: ridWaiting_(name, list),      // update 171: the trips (trip ids) whose budget the rider has not handed over yet
     flags: driverFlags_(name),      // update 74: the budget follow-ups and wrong container reports of the driver
     build: APP_BUILD,      // update 74: the version of the server, so an open app hears of a new version soon
-    budgetNo: flagOn_("BUDGET") ? list.filter(function(d) { return d.status === "ACCEPTED" && d.tripId && d.budgetSaid === "NO" && (d.driver === name || sameName_(d.driver, name)); }).map(function(d) { return d.tripId; }) : [] };      // trips started with "Hindi ko pa natatanggap"
+    budgetNo: flagOn_("BUDGET") ? list.filter(function(d) { return d.status === "ACCEPTED" && d.tripId && (d.budgetSaid === "NO" || ridLate_(d, list)) && (d.driver === name || sameName_(d.driver, name)); }).map(function(d) { return d.tripId; }) : [] };      // trips started with "Hindi ko pa natatanggap"
 }
 // The pick-up loaded beside the return on the card: with its own budget lines (BUDGET_USE_PER_CONTAINER, update 69)
 function pairBrief_(o, withUse, memo) {
@@ -11690,13 +11884,13 @@ function inboxItems_(name, plate, list) {
   // One trip at a time: only the trip the driver is shown now (and the pick-up loaded that goes with it)
   var rows = queueOn_() ? queueShownRows_(tripQueue_(name, plate, list, function() { return latestOf_(plate); })) : dispatchFor_(name, plate, list);
   var ask = BUDGET_ASK_AT_START && rows.length > 0, disb = ask && DISB_ON ? disbRows_(BUDGET_TAIL_ROWS) : [], useMemo = {}, dlvMemo = {};
-  return rows.map(function(d) {
+  return rows.map(function(d) {      // destItem_ (update 171): without the destination while the container is not on the truck
     var x = d.pair ? doubleOf_(d, list) : null, dn = doubleSays_(d, list), o = x ? x.other : null;
-    return { budget: ask ? startBudget_(name, d, x && x.leg === 1 ? o : null, disb, dblBudgetIn_(d, x)) : null, id: d.id, tripType: d.tripType, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
+    return destItem_({ riderBudget: ridImport_(d) && !dblBudgetIn_(d, x), budget: ask ? startBudget_(name, d, x && x.leg === 1 ? o : null, disb, dblBudgetIn_(d, x)) : null, id: d.id, tripType: d.tripType, tripLabel: d.tripLabel, work: d.work, workLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, containerNo: d.containerNo, containerNo2: d.containerNo2 || "",
              size: d.size, shippingLine: d.shippingLine, emptyReturnTo: d.emptyReturnTo, notes: [dn, d.notes].filter(Boolean).join(" · "), note: d.notes, createdAt: d.createdAt, createdBy: d.createdBy, ms: d.createdMs, double: !!dn,
              part: x ? x.leg : 0, pair: o ? pairBrief_(o, x.leg === 1, useMemo) : null, pairState: !x ? "" : !o ? "DONE" : o.status === "ASSIGNED" ? "WAITING" : o.status === "ACCEPTED" ? "RUNNING" : "DONE",
              pairDest: x && x.leg === 2 ? x.dest : "", dto: tripDto_(d, dlvMemo),      // update 73: the warehouse the client chose (a delivery)
-             use: budgetUse_({ tripId: d.tripId || "", tripType: d.tripType, work: d.work, pickup: d.pickup, drop: d.drop, size: d.size, containerNo: d.containerNo, containerNo2: d.containerNo2, client: d.client || "" }, useMemo) };
+             use: budgetUse_({ tripId: d.tripId || "", tripType: d.tripType, work: d.work, pickup: d.pickup, drop: d.drop, size: d.size, containerNo: d.containerNo, containerNo2: d.containerNo2, client: d.client || "" }, useMemo) }, d, x, list);
   });
 }
 function inboxRunning_(name, plate, list) {
@@ -11706,6 +11900,7 @@ function inboxRunning_(name, plate, list) {
     if (!(d.driver ? (d.driver === name || sameName_(d.driver, name)) : (!!np && normPlate_(d.plate) === np))) return;
     var x = doubleOf_(d, list);
     if (x) hit = { tripId: d.tripId, part: x.leg, pair: x.other ? inboxBrief_(x.other) : null, dest: x.leg === 2 ? x.dest : "", pick: x.leg === 1 ? x.pick : "" };
+    if (hit && x && x.other && hit.tripId === d.tripId && destOn_()) destRunning_(hit, d, x);      // update 171
   });
   return hit;
 }
@@ -11735,7 +11930,7 @@ function notifications_(token, plate) {
     sent.forEach(function(d) { have[d.id] = true; });
     sent.forEach(function(d) {
       if (d.part === 2 && d.pair && have[d.pair.id]) return;      // the pick-up of a double transaction that has not started: it is listed with its return, as one trip
-      var dbl = d.part === 1 && d.pair ? "Double transaction · " : "", then = dbl ? " · saka pick-up loaded sa " + d.pair.pickup + (d.pair.containerNo ? " · " + d.pair.containerNo : "") : "";
+      var dbl = d.part === 1 && d.pair ? "Double transaction · " : "", then = dbl ? " · saka pick-up loaded" + (d.pair.pickupHidden ? "" : " sa " + d.pair.pickup) + (d.pair.containerNo ? " · " + d.pair.containerNo : "") : "";
       add("TRIP", true, "May byahe mula sa dispatcher", dbl + d.tripLabel + " · " + d.pickup + " → " + d.drop + (d.containerNo ? " · " + d.containerNo + (d.containerNo2 ? " + " + d.containerNo2 : "") : "") + then, d.ms, "status", d.id);
     });
   });
@@ -14210,7 +14405,7 @@ function boardCyPick(token, p) {
   });
   nos = o.no + (o2 ? " + " + o2.no : "");
   logBoard_(who, "OUTGOING EMPTY GIVEN", nos + " · " + w.driver + " · to " + o.to + (o.book ? " · booking " + o.book : ""));
-  dispatchChat_(w.driver, "Sa TCSI: " + (w.no ? "ibaba ang empty na " + w.no + ", tapos " : "") + "kunin ang empty na " + nos + " para sa " + o.to + (o.book ? " (booking " + o.book + ")" : "") + ". Tanungin ang Planner para sa import.", who);
+  dispatchChat_(w.driver, "Sa TCSI: " + (w.no ? "ibaba ang empty na " + w.no + ", tapos " : "") + "kunin ang empty na " + nos + (destOn_() ? "" : " para sa " + o.to) + (o.book ? " (booking " + o.book + ")" : "") + ". Tanungin ang Planner para sa import.", who);
   dblSync_(w.driver, w.plate); queueTell_(w.driver, w.plate);
   return { ok: true, id: res.id, message: nos + " to " + o.to + " is with " + w.driver + ". The Planner sees it and assigns the import." };
 }
@@ -14888,6 +15083,11 @@ function smsSend_(m, no, text, id, ttl) {      // no: one number, or a list (upd
   return "text queued";
 }
 function smsTripText_(d, pick) {
+  if (destOn_()) {      // update 171: only where to pick up
+    var at = function(x, tail) { return tail + (x.containerNo ? ", " + x.containerNo + (x.containerNo2 ? " + " + x.containerNo2 : "") : ""); };
+    return "2C: May bagong byahe ka. " + (pick ? "DOUBLE: 1) " + at(d, "pickup sa " + short_(d.pickup)) + ". 2) " + at(pick, "pick-up loaded") : at(d, destRetWaits_(d) ? "Pick-up loaded" : "Pickup sa " + short_(d.pickup))) +
+      ". Lalabas ang destination sa 2C Driver app kapag naisakay na ang container.";
+  }
   var leg = function(x) { return short_(x.pickup + " → " + x.drop) + (x.drop2 ? " → " + short_(x.drop2) : "") + (x.containerNo ? ", " + x.containerNo + (x.containerNo2 ? " + " + x.containerNo2 : "") : ""); };
   return "2C: May bagong byahe ka. " + (pick ? "DOUBLE: 1) " + leg(d) + ". 2) " + leg(pick) : leg(d)) + ". Buksan ang 2C Driver app para sa detalye.";
 }
@@ -15462,13 +15662,14 @@ function boardPushSet(token, p) {
 // The details of a trip the office sent, as the driver reads them in the email and in the chat.
 // pick = the pick-up loaded sent with it (a double transaction: one trip, two parts); follows = it is the pick-up of a return the driver already has
 function dispatchDetails_(d, pick, follows) {
+  if (destOn_()) { pick = pick ? destRow_(pick, d) : pick; d = destRow_(d, follows ? destRetWaits_(d) : null); }      // update 171: what goes to the driver before the pick-up names no destination
   var kind = TRUCK_WORK[d.work] ? " (" + TRUCK_WORK[d.work].label + ")" : "";
   var cont = function(x) { return x.containerNo ? "\nContainer: " + x.containerNo + (x.containerNo2 ? " + " + x.containerNo2 + " · 2×20" : (x.size ? " · " + x.size + "'" : "")) : ""; };
   var line = function(x) { return clean_(x.shippingLine) ? "\nShipping line: " + x.shippingLine : ""; }, note = function(x) { return clean_(x.notes) ? "\nNote: " + x.notes : ""; };
   if (pick) return "DOUBLE TRANSACTION" + kind + ": isang byahe, dalawang bahagi." +
     "\n\n1) Ibalik ang empty: " + d.pickup + " → " + d.drop + cont(d) + line(d) + note(d) +
     "\n\n2) Pick-up loaded: " + pick.pickup + " → " + pick.drop + cont(pick) + line(pick) + note(pick);
-  return (TRIP_TYPES[d.tripType] ? workLabel_(d.tripType, d.work) + kind : d.tripType) +
+  return (d.destLabel ? d.destLabel + kind : TRIP_TYPES[d.tripType] ? workLabel_(d.tripType, d.work) + kind : d.tripType) +
     "\n" + d.pickup + " → " + d.drop + (d.drop2 ? " → " + d.drop2 : "") + cont(d) + line(d) +
     (clean_(d.emptyReturnTo) && TRIP_TYPES[d.tripType] && TRIP_TYPES[d.tripType].drop === "WAREHOUSE" ? "\nEmpty return: " + d.emptyReturnTo : "") +
     (follows ? "\nDOUBLE TRANSACTION: kasunod ito ng pagbalik ng empty." : "") + note(d);
@@ -17481,8 +17682,9 @@ function budgetBrief_(d) {
 // For the app: { waiting: the budgets to confirm, the oldest first, done: the last ones confirmed }
 function budgetsBrief_(name) {
   var all = budgetsOf_(name, disbRows_(BUDGET_TAIL_ROWS)), since = Date.now() - BUDGET_CONFIRM_DAYS * 86400000;
-  return { waiting: all.filter(function(d) { return d.got === "" && d.recMs >= since; }).map(budgetBrief_),
-    done: all.filter(function(d) { return d.got !== ""; }).sort(function(a, b) { return b.gotMs - a.gotMs; }).slice(0, 10).map(budgetBrief_) };
+  var rid = ridBudgets_(name, all, since), memo = { list: rid.list }, show = function(d) { var b = budgetBrief_(d); b.dest = destBudget_(d, memo); if (!b.dest) b.remarks = ""; return b; };      // update 171
+  return { waiting: rid.items.concat(all.filter(function(d) { return d.got === "" && d.recMs >= since && !rid.held[d.id]; }).map(show)),
+    done: all.filter(function(d) { return d.got !== ""; }).sort(function(a, b) { return b.gotMs - a.gotMs; }).slice(0, 10).map(show) };
 }
 // Writes the confirmation on the row. Call it with the lock held.
 function budgetMark_(d, amount, note) {
@@ -17504,7 +17706,9 @@ function confirmBudget(token, id, amount, note) {
   if (clean_(amount) === "" || typed === "" || !(typed >= 0)) throw new Error("Ilagay kung magkano ang natanggap mo (0 kung wala).");
   if (typed > DISB_MAX_AMOUNT) throw new Error("Masyadong malaki ang halaga. Pakitingnan ulit.");
   var got = r2_(typed), why = txt_(note, 200);
+  if (/^RIDER:/.test(clean_(id))) return ridConfirm_(name, clean_(id).slice(6), got, why);      // update 171: the budget the rider handed over
   return withLock_(function() {
+    if (ridBudgets_(name, budgetsOf_(name), 0).held[clean_(id)]) throw new Error("Hindi pa minamarkahan ng rider na naibigay na ang budget na ito. Makukumpirma mo ito kapag naibigay na.");
     var d = budgetsOf_(name).filter(function(x) { return x.id === clean_(id); })[0];
     if (!d) throw new Error("Hindi nakita ang budget na ito. I-refresh ang app.");
     if (d.got !== "") return { ok: true, duplicate: true, got: d.got, message: "Na-confirm mo na ito: " + pesoText_(d.got) + "." };
@@ -17556,10 +17760,11 @@ function planBudget_(d, o) {
 // → null (nothing to ask) or { amount, kind: "SENT" | "PLAN", how: "GCash" | "Cash" | "", ref, ids: the entries of DISBURSEMENTS }
 function startBudget_(name, d, o, rows, sentOnly) {
   if (!BUDGET_ASK_AT_START || !d) return null;
+  if (ridImport_(d) && !sentOnly) return null;      // update 171: the rider hands it over at the port, and the driver confirms it then (ridBudgets_)
   var keys = {}, open = [], any = false, conf = budgetConfirmOn_(), start = conf ? budgetStartMs_() : 0, key = up_(name);
   keys["DISPATCH:" + d.id] = true;
-  if (o) keys["DISPATCH:" + o.id] = true;
-  if (DISB_ON) (rows || disbRows_(BUDGET_TAIL_ROWS)).forEach(function(x) {
+  if (o && !ridImport_(o)) keys["DISPATCH:" + o.id] = true;
+  if (DISB_ON && !ridImport_(d)) (rows || disbRows_(BUDGET_TAIL_ROWS)).forEach(function(x) {
     if (x.voided || x.plan || x.purpose !== "TRIP BUDGET" || !keys[x.trip]) return;
     any = true;
     if (conf && x.got === "" && budgetAsked_(x, start) && (x.name === key || sameName_(x.name, name))) open.push(x);
@@ -17958,7 +18163,7 @@ function boardDisbAdd(token, p) {
   if (isDriver && (budget || purpose === "CASH ADVANCE")) {
     told = disbTellDriver_(ctx.driver, (cash ? (budget ? "Naibigay nang cash ang budget ng byahe mo: " : "Naibigay nang cash ang cash advance mo: ") : budget ? "Naipadala ang budget ng byahe mo: " : "Naipadala ang cash advance mo: ") +
       pesoText_(amt) + (gc ? " sa GCash " + gc : "") + "." +
-      (budget && (cont || dest) ? "\nPara sa: " + [cont, dest].filter(Boolean).join(" · ") : "") + (budget && /^CONT:/.test(trip) ? "\nHindi pa naka-dispatch ang container na ito: kasama ito sa byahe nito kapag ipinadala na sa iyo." : "") + (ref ? "\nReference no.: " + ref : "") + (budget ? "" : "\nIbabawas ito sa sahod ngayong linggo.") + (note ? "\nNote ng opisina: " + clean_(note) : ""), ph.url, who);
+      (budget && (cont || dest) ? "\nPara sa: " + [cont, destBudget_({ trip: trip, plate: plate, dest: dest }, {})].filter(Boolean).join(" · ") : "") + (budget && /^CONT:/.test(trip) ? "\nHindi pa naka-dispatch ang container na ito: kasama ito sa byahe nito kapag ipinadala na sa iyo." : "") + (ref ? "\nReference no.: " + ref : "") + (budget ? "" : "\nIbabawas ito sa sahod ngayong linggo.") + (note ? "\nNote ng opisina: " + (destBudget_({ trip: trip, plate: plate, dest: dest }, {}) ? clean_(note) : destScrub_(note, destNames_([dest], ""))) : ""), ph.url, who);
   }
   if (DISB_VIBER) viber = postViber_((budget ? "💰 2C BUDGET RELEASED" : "💸 2C DISBURSEMENT") + "\nName: " + name + (plate ? "\nPlate: " + plate : "") + (cont ? "\nContainer: " + cont : "") + (dest ? "\nFor: " + dest : "") +
     "\nAmount: " + pesoText_(amt) + "\nPurpose: " + purpose + (cash ? "\nGiven as: Cash" : "") + (gc ? "\nGCash: " + gc : "") + (ref ? "\nRef no.: " + ref : "") + (note ? "\nRemarks: " + clean_(note) : "") +
@@ -23042,7 +23247,7 @@ function flagOut_(f, full) {
 function driverFlags_(name) {
   if (!flagOn_("BUDGET") && !flagOn_("CONTAINER")) return [];
   var day = Date.now() - 86400000;
-  return flagRows_().filter(function(f) { return flagOf_(f, name) && flagOn_(f.kind) && (flagLive_(f) || f.byMs > day || f.closedMs > day); }).map(function(f) { return flagOut_(f); });
+  return flagRows_().filter(function(f) { return flagOf_(f, name) && flagOn_(f.kind) && (flagLive_(f) || f.byMs > day || f.closedMs > day); }).map(function(f) { return destFlag_(flagOut_(f)); });
 }
 // The trip of a driver a flag is about: { dispatch row or null, tripId, plate }. p = { dispatchId, tripId, plate }
 function flagTrip_(name, p) {
@@ -23066,6 +23271,7 @@ function flagDisb_(name, t, rows) {
 function budgetNotReceived(token, p) {
   var name = needUser_(token);
   p = p || {};
+  if (/^RIDER:/.test(clean_(p.disbId))) p = { plate: p.plate, note: p.note, dispatchId: clean_(p.disbId).slice(6), rider: true };      // update 171
   if (!flagOn_("BUDGET")) throw new Error("Naka-off ang follow-up ng budget.");
   var res = withLock_(function() {
     var rows = disbRows_(), t, one = null;
@@ -23085,6 +23291,7 @@ function budgetNotReceived(token, p) {
     open.forEach(function(d) { sum += d.amount; });
     var plan = 0;
     if (!one && t.d && t.d.budgetSaid !== "YES") { try { plan = t.d.budgetAsked > 0 ? t.d.budgetAsked : (open.length ? 0 : planBudget_(t.d, null)); } catch (e) {} }
+    if (p.rider && t.d) { var rh = ridRows_()[t.d.id]; if (rh && rh.budget > 0) plan = r2_(Math.max(0, rh.budget - sum)); }      // update 171: the amount the rider marked
     var amount = r2_(sum + plan), now = new Date(), sh = ownSheet_(FLAG_SHEET, FLAG_HEADERS, "#b91c1c"), id = "FB" + fmt_(now, "yyMMdd-HHmmss") + "-" + (sh.getLastRow() + 1);
     var route = t.d ? [t.d.pickup, t.d.drop].filter(Boolean).join(" → ") + (t.d.containerNo ? " · " + t.d.containerNo : "") : one ? [one.cont, one.dest].filter(Boolean).join(" · ") : "";
     var row = FLAG_HEADERS.map(function() { return ""; }), put = function(h, v) { row[FLAG_HEADERS.indexOf(h)] = v; };
@@ -23094,6 +23301,7 @@ function budgetNotReceived(token, p) {
     sh.appendRow(row);
     // the budgets released for it are marked: the driver received 0 (until the office sends it again)
     open.forEach(function(d) { if (d.got === "") budgetMark_(d, 0, "NOT RECEIVED: follow-up " + id); });
+    if (!one && t.d && (plan > 0 || p.rider) && t.d.budgetSaid === "" && ridImport_(t.d)) dispatchMark_(t.d.row, { "BUDGET ASKED": r2_(plan), "DRIVER BUDGET": "NO", "DRIVER BUDGET AT": now });      // update 171: an import is not asked at its start
     logDriver_(name, t.plate || p.plate, "BUDGET", "Budget NOT received (follow-up): " + pesoText_(amount) + (route ? " · " + route : "") + (clean_(p.note) ? " · " + clean_(p.note) : ""), id);
     return { ok: true, id: id, amount: amount, status: "OPEN", message: "Naipaalam sa opisina na wala kang natanggap na budget" + (amount > 0 ? " (" + pesoText_(amount) + ")" : "") + ". Naka-hold ang byahe hanggang maipadala ito at makumpirma mo." };
   });

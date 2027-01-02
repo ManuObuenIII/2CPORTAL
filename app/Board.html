@@ -2887,7 +2887,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 169;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 171;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -11919,6 +11919,7 @@ function rdCard(x) {
       rdStep(x, "gatepass", "Gate pass", !!x.gpAt, x.gpAt ? x.gpAt + ' · ' + x.gpBy : 'Hand it to the driver', can) +
       rdStep(x, "budget", "Budget", !!x.bAt, x.bAt ? peso(x.hBudget) + ' · ' + x.bAt : 'Hand it to the driver', can) +
       rdStep(x, "gatein", "Gate in", !!x.inAt, x.inAt ? x.inAt + ' · ' + x.inBy : inOk ? 'The truck enters the port' : 'After the two handovers', can && inOk) + '</div>' +
+    (x.said ? '<div class="rd-note rd-said">' + (x.said.ok ? '<span class="pill ok">✓ The driver confirmed the budget</span> ' : '<span class="pill bad">The driver says it was not received</span> ') + '<span class="muted">' + esc(x.said.at) + '</span></div>' : '') +
     (x.note ? '<div class="muted rd-note">Note: ' + esc(x.note) + '</div>' : '') +
     (x.undo && can ? '<div class="rd-undo"><button type="button" class="btn sm plain" data-rd="undo" data-id="' + esc(x.id) + '">Take back ' + (x.undo === "gatein" ? "the gate-in" : x.undo === "budget" ? "the budget" : "the gate pass") + '</button></div>' : '') +
     '</div>';
