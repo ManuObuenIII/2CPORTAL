@@ -34,11 +34,11 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
     await s.click(row+'[data-want]'); ok(await s.inputValue('#wnDay')===await iso(2) && await s.inputValue('#wnTime')==='14:00', 'the window opens with it');
     await s.screenshot({ path:'shots/b442-delivery-form'+(phone?'-phone':'')+'.png' });
     await s.fill('#wnDay',''); await s.click('#wnSave'); ok(/Choose the delivery date/.test(await s.textContent('#wnMsg')), 'a date is needed');
-    await s.fill('#wnDay',await iso(3)); await s.fill('#wnTime','09:30'); await s.click('#wnSave');
-    await s.waitForFunction(()=>/9:30 AM/.test(document.querySelector('#spList tr[data-id="SH-114-1"] .sp-want').textContent));
-    ok(/9:30 AM typed by .+ Change$/.test(await cell()), 'typed by the office: '+await cell());
+    await s.fill('#wnDay',await iso(3)); await s.selectOption('#wnTime','09:00'); await s.click('#wnSave');
+    await s.waitForFunction(()=>/9:00 AM/.test(document.querySelector('#spList tr[data-id="SH-114-1"] .sp-want').textContent));
+    ok(/9:00 AM typed by .+ Change$/.test(await cell()), 'typed by the office: '+await cell());
     await s.selectOption(row+'[data-sd="dest"]','WH'); await s.waitForFunction(()=>!Object.keys(PLQ).length);
-    ok(/9:30 AM/.test(await cell()) && await s.$('#spList tr[data-of="SH-114-1"] [data-sd="wh"]'), 'it stays beside the warehouse');
+    ok(/9:00 AM/.test(await cell()) && await s.$('#spList tr[data-of="SH-114-1"] [data-sd="wh"]'), 'it stays beside the warehouse');
     await s.click('#spList tr[data-id="SH-114-2"] [data-want]'); await s.fill('#wnDay',await iso(1)); await s.click('#wnSave'); await s.waitForFunction(()=>/typed by/.test(document.querySelector('#spList tr[data-id="SH-114-2"] .sp-want').textContent));
     await s.click('#spList tr[data-id="SH-114-2"] [data-want]'); await s.click('#wnOff'); await s.click('#wnOff'); await s.waitForFunction(()=>/Set date/.test(document.querySelector('#spList tr[data-id="SH-114-2"] .sp-want').textContent)); ok(true, 'a date without a time, then taken off');
     ok(await s.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'the page does not scroll sideways');
