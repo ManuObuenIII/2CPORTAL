@@ -7748,7 +7748,7 @@ console.log('— December 12 (step 64): clients and brokers from the 2C calculat
   // the version number at the top of both apps and what each version added (MANU 07:55Z, 07:56Z)
   { const gd=officeLogin('guard1','test-pass-4'), d1=(()=>{ try { return loginUser('2C-0001','another1'); } catch (e) { return loginUser('2C-0001','000000'); } })();
     ok(VERSION_NOTES===true && APP_CHANGES[0].v===APP_BUILD, 'as delivered: the version number shows, and the newest line of the changes is this version ('+APP_BUILD+')');
-    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 2026$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 97: newest first; a number taken by a version still waiting to be merged may be missing
+    ok(APP_CHANGES.every((c,i)=>c.v && /^[A-Z][a-z]{2} \d{1,2}, 202[67]$/.test(c.date) && Array.isArray(c.o) && Array.isArray(c.d) && c.o.length && (!i || APP_CHANGES[i-1].v>c.v)),      // update 97: newest first; a number taken by a version still waiting to be merged may be missing
       'every version from '+APP_CHANGES[APP_CHANGES.length-1].v+' to '+APP_BUILD+' has a date and office lines, newest first');
     const ini=getInitialAppData(d1.token), bd=boardData(adm.token);
     ok(ini.build===APP_BUILD && ini.verNotes===true && bd.build===APP_BUILD && bd.verNotes===true, 'the driver app and the board get the number and the switch at the start');
@@ -9585,6 +9585,19 @@ vm.runInThisContext(fs.readFileSync('mlsample.js','utf8'));
   ok(boardMasterlist(hr.token,'client').cv.addrs.find(a=>a.id===w2).address==='36 Other Road, Caloocan', 'and so does a change');
   shipperRemoveWarehouse(ct,w2);
   ok(!boardMasterlist(hr.token,'client').cv.addrs.some(a=>a.id===w2), 'and a removal');
+  // update 168: active or inactive
+  throws(()=>boardMlAddrActive(dp.token,a1.id,false), /not change it|View|edit/i, 'a Dispatcher does not set an address inactive');
+  const row168=JSON.stringify(mlAddrRows_().find(a=>a.id===a1.id)), act168=()=>mlAddrRows_().find(a=>a.id===a1.id);
+  v=boardMlAddrActive(adm.token,a1.id,false);
+  ok(v.cv.addrs.find(a=>a.id===a1.id).inactive===true && whRows_().find(w=>w.id===a1.id).status==='INACTIVE' && !shipperWarehouses(ct).list.some(w=>w.id===a1.id) && !whOfClient_('Test Client Alpha').some(w=>w.id===a1.id), 'set inactive: still on the board, no longer to choose on 2C Shipper');
+  v=boardMlAddrSave(adm.token,{id:a1.id,client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Main WH',address:'14 Test Street, Valenzuela',contact:act168().contact,phone:act168().phone});
+  ok(act168().status==='INACTIVE' && whRows_().find(w=>w.id===a1.id).status==='INACTIVE', 'a change of an inactive address keeps it inactive');
+  v=boardMlAddrActive(adm.token,a1.id,true);
+  ok(v.cv.addrs.find(a=>a.id===a1.id).inactive===false && shipperWarehouses(ct).list.some(w=>w.id===a1.id) && ['rate','pod','driver','tPort','rateNote','address','name'].every(k=>JSON.parse(row168)[k]===act168()[k]), 'set active again: the client can choose it, its rate and times are untouched');
+  v=boardMlAddrSave(adm.token,{client:'Test Client Alpha',code:'TCA',broker:'TBR1',name:'Old WH',address:'99 Old Road, Pasig',inactive:true});
+  ok(v.cv.addrs.find(a=>a.id===v.savedAddr).inactive===true && whRows_().find(w=>w.id===v.savedAddr).status==='INACTIVE', 'a new address can come in as inactive');
+  v=boardMlAddrRemove(adm.token,v.savedAddr); ok(!v.cv.addrs.some(a=>a.name==='Old WH'), 'an inactive address can be removed');
+  throws(()=>boardMlAddrActive(adm.token,'WHNOTHERE',false), /not found/, 'an address that is not there is refused');
   v=boardMlAddrRemove(adm.token,a1.id);
   ok(!v.cv.addrs.some(a=>a.id===a1.id) && whRows_().find(w=>w.id===a1.id).status==='REMOVED' && !shipperWarehouses(ct).list.some(w=>w.id===a1.id), 'removed on the board: gone on 2C Shipper too');
   ok(v.cv.logins['alpha20@example.com'] && v.cv.logins['alpha20@example.com'].first===false && v.cv.canLogin===true && boardMasterlist(dp.token,'client').cv.canLogin===false, 'the client details know which emails have a 2C Shipper log-in, and who may give one');
@@ -11202,6 +11215,91 @@ console.log('— December 28 (step 125): an answer of Google Maps is held agains
   SMS_ON=false; ok(smsTrip_(JU,D('DP-9',JU))==='', 'SMS_ON = false'); SMS_ON=true;
   boardSmsSet(adm,{do:'save',mode:'OFF'}); ok(smsTrip_(JU,D('DP-10',JU))==='', 'Off again');
   man(JU)[cc]=old[0]; man(PE)[cc]=old[1]; ['SMS_SET','SMS_USER','SMS_PASS'].forEach(k=>delete __props[k]); propsStale_();
+}
+// ---------- step 159: texts to clients, brokers, riders, dispatchers, maintenance and security
+{
+  console.log('— update 159: texts to the other groups');
+  const keepTabs=__DB.tabs.map(t=>[t,t.rows.map(r=>r.slice()),t.maxCols]), keepNames=__DB.tabs.map(t=>t.name), keepProps=Object.assign({},__props), keepCache=Object.assign({},__cache), K={q:TRIP_QUEUE,b:SHIP_BUDGET_REQUIRED,w:BOOKING_STOP,e:EMPTY_PHOTOS_ON,a:AUTO_BACK,i:CONTAINER_PHOTO_REQUIRED,p:mlRead_,d:BOOKING_DELIVERY,t:SHIPPER_DELIVERY_TIME,wh:whOn_};
+  const adm=officeLogin('dispatch','test-pass-1').token, bad=(f,re,m)=>{ let e=''; try{ f(); }catch(x){ e=x.message; } ok(re.test(e), m+': '+e); }, JU='JUAN DELA CRUZ', P1='NAA 1234';
+  whOn_=()=>true; BOOKING_DELIVERY=true; SHIPPER_DELIVERY_TIME=true; TRIP_QUEUE=false; SHIP_BUDGET_REQUIRED=false; BOOKING_STOP=false; EMPTY_PHOTOS_ON=false; AUTO_BACK=false; CONTAINER_PHOTO_REQUIRED=false; __props.INCOMING_SHEET_ID='OFF'; __mailQuota=100; workClear_();
+  const mp=tab('MANPOWER'), H=mp.rows[0], col=n=>H.findIndex(h=>new RegExp(n,'i').test(h)), man=(n,p,c)=>{ const r=H.map(()=>''); r[col('^NAME$')]=n; r[col('^POSITION')]=p; r[col('CONTACT')]=c; mp.rows.push(r); };
+  mp.rows.find(r=>r[col('^NAME$')]===JU)[H.indexOf('PORTAL PASSWORD')]='000000';
+  man('RIDER, RICO A.','RIDER','0917 000 0101'); man('MOTOR, JULIO P.','MAINTENANCE HEAD','0917 000 0102'); man('BUILD, JULIO X.','BUILDING MAINTENANCE','0917 000 0199'); man('DRIVE, RONRON','TRAILER DRIVER','0917 000 0198'); man('TWO, ANNA','PLANNER','0917 000 0197'); man('OTHER, ANNA','ADMIN','0917 000 0196');
+  const us=tab('USERNAME'), uh=us.rows[0].map(x=>String(x).toUpperCase()), usr=(u,a,n)=>{ const r=uh.map(()=>''); r[uh.indexOf('USERNAME')]=u; r[uh.indexOf('PASSWORD')]='x'; r[uh.indexOf('ACCOUNT')]=a; r[uh.findIndex(h=>/NICKNAME|^NAME$/.test(h))]=n; us.rows.push(r); };
+  usr('mm9','Maintenance','Julio'); usr('sg9','Security','Ronron'); usr('dp9','Dispatcher','Anna'); delete __cache[OFFICE_ROLES_KEY];
+  mlRead_=s=>s==='Broker'?[{'BROKER SL CODE':'BKX','BROKER SL NAME':'BROKER EXAMPLE','TELEPHONE':'0917 000 0201','STATUS':'Active'},{'BROKER SL CODE':'BKN','BROKER SL NAME':'NO PHONE BROKER','STATUS':'Active'}]:s==='Client'?[{'CLIENT NAME':'SAMPLE FOODS','INFO':'0917 000 0301','STATUS':'Active'},{'CLIENT NAME':'NO PHONE CLIENT','INFO':'','STATUS':'Active'}]:K.p(s);
+  const ppl=(g,n)=>boardGrp(adm).groups.find(x=>x.id===g).people.find(x=>x.name===n);
+  const n0=__sms.length, sent=()=>__sms.splice(0).map(x=>[x.phoneNumbers.map(p=>p.slice(-4)).join(),x.textMessage.text]);
+  sent();
+  let v=boardGrp(adm); ok(v.groups.length===6 && v.groups.every(g=>g.mode==='OFF') && !v.login, 'as delivered: every group is off');
+  ok(ppl('RIDER','RIDER, RICO A.').no==='+639170000101' && ppl('MAINT','Julio').no==='+639170000102' && /MOTOR, JULIO/.test(ppl('MAINT','Julio').from), 'numbers from MANPOWER: the rider, and the maintenance head (not the building maintenance of the same name)');
+  ok(ppl('SECURITY','Ronron').no==='' && ppl('DISPATCH','Anna').no==='', 'a guard is not taken for the driver of the same name, and a name that fits two people gets no number');
+  ok(ppl('CLIENT','SAMPLE FOODS').no==='+639170000301' && ppl('CLIENT','NO PHONE CLIENT').no==='' && ppl('BROKER','BROKER EXAMPLE').no==='+639170000201', 'clients and brokers from the Masterlist');
+  bad(()=>boardGrpSet(adm,{do:'mode',group:'CLIENT',mode:'ON'}),/username and password/,'On without the log-in of the app');
+  boardSmsSet(adm,{do:'save',mode:'TEST',user:'GW1234',pass:'pw-made-up',test:'09170000009'});
+  bad(()=>boardGrpSet('x',{do:'mode',group:'CLIENT',mode:'ON'}),/expired/i,'no log-in'); bad(()=>boardGrp(officeLogin('hr1','test-pass-3').token),/./,'not an Admin'); bad(()=>boardGrpSet(adm,{do:'number',group:'SECURITY',name:'Ronron',mobile:'12345'}),/not a mobile/,'a wrong number');
+  ok(boardGrpSet(adm,{do:'number',group:'SECURITY',name:'Ronron',mobile:'0917 000 0401'}).grp.groups[5].people.find(x=>x.name==='Ronron').from==='typed here' && ppl('SECURITY','Ronron').no==='+639170000401', 'a number typed on the card is kept');
+  boardGrpSet(adm,{do:'number',group:'DISPATCH',name:'Anna',mobile:'0917 000 0501'});
+  const at=m=>new Date(Date.now()-m*60000).toISOString(); let q=0;
+  const tap=(tok,st,x)=>recordStatus(Object.assign({token:tok,plate:P1,status:st,qid:'g159'+(++q)+'-'+Date.now(),lat:14.6,lon:120.97,at:new Date().toISOString(),sealNo:'SL1',receivedBy:'Rod',receiverPosition:'Guard',noPhotoReason:'Sira ang camera',noEir:'walang EIR',size:'40',shippingLine:'MAERSK',forceContainer:true},x||{}));
+  const lg=loginUser('2C-0001','000000').token, free=c=>{ for(let i=0;i<16&&getLatestStatus(lg,P1).allowed.indexOf('On The Way Pickup')<0;i++) tap(lg,getLatestStatus(lg,P1).allowed[0],{containerNo:c||'MSKU1234565',emptyReturnTo:TALA_YARD_NAME}); };
+  dispatchList_().filter(x=>x.status==='ASSIGNED').forEach(x=>boardCancelDispatch(adm,x.id)); free(); sent();
+  // off: nothing at all
+  boardClientSave(adm,{name:'SAMPLE FOODS'});
+  const N='GRPU1590011', sh=ownSheet_(SHIP_SHEET,SHIP_HEADERS), ship=(no,c,b)=>{ const o={'ADDED AT':new Date(),'SHIPMENT ID':'SH-'+no,'KIND':'LOADED','CONTAINER NO.':no,'SIZE':'40','SHIPPING LINE':'MAERSK','CONSIGNEE':c,'CLIENT':c,'BROKER':b,'STATUS':'AVAILABLE','SOURCE':'MANUAL','PORT':PORTS[0]}; sh.appendRow(SHIP_HEADERS.map(h=>o[h]===undefined?'':o[h])); };
+  ship(N,'SAMPLE FOODS','BROKER EXAMPLE'); ship('GRPU1590027','NO PHONE CLIENT','NO PHONE BROKER');
+  const mk=(no,drop)=>boardCreateDispatch(adm,{driver:JU,plate:P1,work:'BYAHERO',tripType:'PORT_WH',pickup:PORTS[0],drop:drop||'SAMPLE WAREHOUSE',containerNo:no,size:'40',shipId:'SH-'+no});
+  let d=mk(N); ok(!sent().some(x=>!/^TEST para kay/.test(x[1])) && !tab('TEXT LOG'), 'off: a delivery given to a driver texts no group and writes no log'); boardCancelDispatch(adm,d.id);
+  // test: one text for each group, to the test number only
+  GRP_KEYS.forEach(g=>boardGrpSet(adm,{do:'mode',group:g,mode:'TEST'})); d=mk(N); let s=sent().filter(x=>!/^TEST para kay/.test(x[1]));
+  ok(s.length===2 && s.every(x=>x[0]==='0009') && /^TEST, SAMPLE FOODS\. 2C: GRPU1590011 will be delivered to SAMPLE WAREHOUSE\. Driver: JUAN DELA CRUZ, truck NAA 1234\. The delivery date will follow\.$/.test(s[0][1]) && /^TEST, BROKER EXAMPLE\. /.test(s[1][1]), 'Test: the client text and the broker text go to the test number only: '+JSON.stringify(s));
+  const day=fmt_(new Date(Date.now()+86400000),'yyyy-MM-dd');
+  boardShipDelivery(adm,{id:'SH-'+N,day:day,time:'14:00'}); s=sent(); ok(s.length===2 && /Delivery of GRPU1590011 to SAMPLE WAREHOUSE is on \w+ \d+, 2:00 PM\. Driver: JUAN/.test(s[0][1]), 'the delivery date is set later: '+JSON.stringify(s));
+  boardShipDelivery(adm,{id:'SH-'+N,day:day,time:'14:00'}); ok(sent().length===0, 'the same date again: no text');
+  boardShipDelivery(adm,{id:'SH-'+N,day:day,time:'16:00'}); ok(/is now on \w+ \d+, 4:00 PM/.test(sent()[0][1]), 'another time: told again'); boardCancelDispatch(adm,d.id); sent();
+  // on: the real (made-up) numbers of each group
+  GRP_KEYS.forEach(g=>boardGrpSet(adm,{do:'mode',group:g,mode:'ON'})); d=mk(N); s=sent().filter(x=>!/^TEST para kay/.test(x[1]));
+  ok(s.length===2 && s[0][0]==='0301' && s[1][0]==='0201' && /will be delivered to SAMPLE WAREHOUSE on \w+ \d+, 4:00 PM\. Driver: JUAN DELA CRUZ, truck NAA 1234\.$/.test(s[0][1]) && s[0][1].length<=160, 'On: driver, date and time in one text to the client and to the broker: '+s[0][1].length+' letters');
+  tap(lg,'On The Way Pickup',{dispatchId:d.id}); s=sent(); ok(s.length===1 && s[0][0]==='0101' && /^2C: Papunta na sa .* ang truck NAA 1234 \(JUAN DELA CRUZ\) para sa import na GRPU1590011/.test(s[0][1]), 'riders, on the way to the port: '+JSON.stringify(s));
+  tap(lg,'At Pickup'); s=sent(); ok(s.length===1 && s[0][0]==='0101' && /Naghihintay na sa/.test(s[0][1]), 'riders, waiting at the port: '+JSON.stringify(s));
+  tap(lg,'Container Out',{containerNo:N}); ok(sent().length===0, 'nobody at Container Out');
+  tap(lg,'On The Way Drop'); s=sent(); ok(s.length===1 && s[0][0]==='0301' && /GRPU1590011 is on the way to SAMPLE WAREHOUSE\. Left/.test(s[0][1]), 'client, on the way: '+JSON.stringify(s));
+  tap(lg,'At Drop'); s=sent(); ok(s.length===1 && /arrived at SAMPLE WAREHOUSE/.test(s[0][1]), 'client, arrived: '+JSON.stringify(s));
+  tap(lg,'Unloading Start'); tap(lg,'Unloading End'); s=sent(); ok(s.length===1 && /was delivered to SAMPLE WAREHOUSE/.test(s[0][1]), 'client, delivered: '+JSON.stringify(s));
+  grpStatus_(P1); ok(sent().length===0, 'the same status is not texted twice');
+  Object.keys(__cache).forEach(k=>{ if(/^grp_/.test(k)) delete __cache[k]; }); grpStatus_(P1); ok(sent().length===0, 'nor after the cache is gone: the log knows it');
+  boardGrpSet(adm,{do:'yard',pin:'14.7500, 121.0500'});
+  let r=tap(lg,'On The Way Empty Return',{emptyReturnTo:TALA_YARD_NAME,lat:14.6,lon:120.97}); ok(r.ok && sent().length===0, 'an empty on its way to our yard, still far: nobody yet '+getLatestStatus(lg,P1).status);
+  updateLiveLocation(lg,P1,14.65,121.0); ok(sent().length===0, 'still far'); updateLiveLocation(lg,P1,14.73,121.04); s=sent(); ok(s.length===1 && /0401/.test(s[0][0]) && /Malapit na sa TCSI ang truck NAA 1234 \(JUAN DELA CRUZ\), dala ang empty na GRPU1590011\. Mga 2 km na lang/.test(s[0][1]), 'security, near the yard: '+JSON.stringify(s));
+  updateLiveLocation(lg,P1,14.74,121.045); ok(sent().length===0, 'told once'); tap(lg,'At Empty Return'); ok(sent().length===0, 'and not again on arrival');
+  tap(lg,'Container Dropped'); s=sent(); ok(s.length===1 && s[0][0]==='0201' && /Empty container GRPU1590011 is at the TCSI yard/.test(s[0][1]), 'broker, the empty is at our yard: '+JSON.stringify(s));
+  // the return to the line
+  d=boardCreateDispatch(adm,{driver:JU,plate:P1,work:'BYAHERO',tripType:'TALA_PORT',pickup:TALA_YARD_NAME,drop:PORTS[0],containerNo:N,size:'40'}); sent();
+  tap(lg,'On The Way Pickup',{dispatchId:d.id}); tap(lg,'At Pickup'); tap(lg,'Container Out',{containerNo:N}); ok(sent().length===0, 'an empty is no import: the riders are not told');
+  tap(lg,'On The Way Drop'); s=sent(); ok(s.length===1 && s[0][0]==='0201' && /on the way back to/.test(s[0][1]), 'broker, on the way back: '+JSON.stringify(s));
+  tap(lg,'At Drop'); tap(lg,'Container Dropped'); s=sent(); ok(s.length===1 && /was returned to/.test(s[0][1]), 'broker, returned: '+JSON.stringify(s));
+  // no number, late, turned off
+  d=mk('GRPU1590027'); s=sent().filter(x=>!/^TEST para kay/.test(x[1])); ok(s.length===0 && tab('TEXT LOG').rows.slice(-2).every(x=>x[6]==='no mobile number' && x[5]===0), 'no number: no text, and the log says so');
+  tap(lg,'On The Way Pickup',{dispatchId:d.id,at:at(150)}); ok(sent().length===0, 'a status sent hours late is not texted as on the way'); free('GRPU1590027'); sent();
+  boardGrpSet(adm,{do:'off',group:'MAINT',name:'Julio',off:true}); ok(ppl('MAINT','Julio').off, 'one person turned off');
+  // SOS and repairs
+  sendSos({token:lg,type:'breakdown',plate:P1,containerNo:N,note:'Nasa NLEX',qid:'sos159',at:new Date().toISOString()}); s=sent(); ok(s.length===1 && /0501/.test(s[0][0]) && !/0102/.test(JSON.stringify(s)) && /^2C SOS: SIRA ANG TRUCK \/ TRAILER\. Driver: JUAN DELA CRUZ, truck NAA 1234, GRPU1590011\. "Nasa NLEX"/.test(s[0][1]), 'an SOS: the dispatchers, and not the one turned off: '+JSON.stringify(s));
+  boardGrpSet(adm,{do:'off',group:'MAINT',name:'Julio',off:false});
+  submitMaintenanceRequest({token:lg,plate:P1,category:'tires',urgency:'soon',description:'Kalbo na ang gulong sa likod',qid:'mr159'}); s=sent(); ok(s.length===2 && /0102/.test(s[1][0]) && /NEEDED SOON\. Gulong \/ Tires\. Driver: JUAN/.test(s[0][1]), 'a repair request: dispatchers and maintenance: '+JSON.stringify(s));
+  ok(__sms.length===0 && !/http|→/.test(JSON.stringify(tab('TEXT LOG').rows)) && !/GW1234|pw-made-up/.test(JSON.stringify([tab('TEXT LOG').rows,tab('BOARD LOG').rows,boardGrp(adm)])), 'no link in a text, and the log-in of the app is nowhere');
+  // the day limit, and the service down: nothing stops
+  const M=GRP_DAY_MAX; GRP_DAY_MAX=1; ok(/^not sent: 1 texts today/.test(grpSend_('RIDER','TO PORT','z1','','2C: x')) && /queued/.test(grpSend_('DISPATCH','SOS','z2','','2C: y',{urgent:true})), 'over the day limit only an SOS goes'); GRP_DAY_MAX=M; sent();
+  __smsDown=true; ok(/did not answer/.test(grpSend_('RIDER','TO PORT','z3','','2C: x')) && /^not sent/.test(grpSend_('RIDER','TO PORT','z4','','2C: x')), 'the service is down: it is not asked again for 5 minutes'); __smsDown=false;
+  ok(boardSms(adm).mode==='TEST', 'the texts to drivers keep their own setting');
+  // update 161: one sample of every text, to the test number only
+  const before=JSON.stringify([grpCfg_(),boardSms(adm).mode]); delete __cache.sms_down; Object.keys(__cache).forEach(k=>{ if(/down/i.test(k)) delete __cache[k]; }); sent(); const rs=boardGrpSet(adm,{do:'samples'}); s=sent();
+  ok(s.length===16 && s.every(x=>String(x[0])==='0009') && s.every(x=>x[1].length<300) && /^SAMPLE 1\/16, DRIVERS\. 2C: May bagong byahe ka/.test(s[0][1]) && /^SAMPLE 16\/16, SECURITY\./.test(s[15][1]), 'all samples, to the test number only: '+rs.message+' '+JSON.stringify(s));
+  ok(new Set(s.map(x=>x[1].replace(/^SAMPLE \d+/,''))).size===16 && JSON.stringify([grpCfg_(),boardSms(adm).mode])===before, 'each another text, and no setting changed');
+  bad(()=>boardGrpSet(adm,{do:'samples'}),/Wait 5 minutes/,'not twice by a second tap'); delete __cache.grp_samples;
+  __smsDown=true; bad(()=>boardGrpSet(adm,{do:'samples'}),/^0 of 16 samples/,'the service is down'); __smsDown=false; ok(!__cache.grp_samples,'and it can be tried again at once');
+  whOn_=K.wh; BOOKING_DELIVERY=K.d; SHIPPER_DELIVERY_TIME=K.t; mlRead_=K.p; TRIP_QUEUE=K.q; SHIP_BUDGET_REQUIRED=K.b; BOOKING_STOP=K.w; EMPTY_PHOTOS_ON=K.e; AUTO_BACK=K.a; CONTAINER_PHOTO_REQUIRED=K.i;
+  for(let i=__DB.tabs.length-1;i>=0;i--) if(keepNames.indexOf(__DB.tabs[i].name)<0) __DB.tabs.splice(i,1);
+  keepTabs.forEach(k=>{ k[0].rows=k[1].map(r=>r.slice()); k[0].maxCols=k[2]; }); Object.keys(__props).forEach(k=>delete __props[k]); Object.assign(__props,keepProps); Object.keys(__cache).forEach(k=>delete __cache[k]); Object.assign(__cache,keepCache); workClear_(); propsStale_(); __sms.length=0;
 }
 // ---------- step 144: notifications on the phone
 {

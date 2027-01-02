@@ -44,13 +44,13 @@ const ok = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fai
   const it1 = '#bkLock .bl-item[data-id="SH-100-1"]';
   await s.fill(it1+' .bl-day', await s.evaluate(()=>{ const d=new Date(Date.now()+86400000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }));
   await s.click(it1+' .bl-save'); await s.waitForTimeout(150);
-  ok(/Type the booking time/.test(await s.textContent(it1+' .bl-msg')), 'a date with no time: the window asks for the time');
-  await s.fill(it1+' .bl-time','09:30'); await s.click(it1+' .bl-save');
+  ok(/Choose the booking time/.test(await s.textContent(it1+' .bl-msg')), 'a date with no time: the window asks for the time');
+  await s.selectOption(it1+' .bl-time','09:00'); await s.click(it1+' .bl-save');
   await s.waitForFunction(()=>document.querySelectorAll('#bkLock .bl-item').length===1, null, {timeout:10000});
   ok((await s.textContent('#blN'))==='1', 'booked, it leaves the window: one is left');
   // what is typed stays when the board refreshes
   const it2 = '#bkLock .bl-item[data-id="SH-100-2"]';
-  await s.fill(it2+' .bl-time','14:00');
+  await s.selectOption(it2+' .bl-time','14:00');
   await s.evaluate(()=>load(false, true)); await s.waitForTimeout(400);
   ok((await s.inputValue(it2+' .bl-time'))==='14:00', 'what is typed stays when the board refreshes');
   await s.fill(it2+' .bl-day', await s.evaluate(()=>{ const d=new Date(Date.now()+2*86400000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }));
