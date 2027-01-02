@@ -48,7 +48,8 @@ const seed = () => { setupPortal(); UPDATE_POPUP = false; __props.INCOMING_SHEET
 
   console.log('— By hour and Matches');
   await s.click('#asgVw [data-w=h]'); await s.evaluate(() => { ASG.pm = true; ASG.h = 15; ASG.k = 'I'; ASG.sel = 'I1'; ASG.late = true; asgDraw(); });
-  ok(await s.$eval('#asgSide [data-v="' + M + '"]', x => x.disabled && /Empty return first\s*1 empty at TCSI/.test(x.innerText)) && !(await s.$eval('#asgSide [data-v="' + P + '"]', x => /Empty return first/.test(x.innerText))), 'By hour: MARIO cannot be tapped and it says why'); await shot('b547-hour', true);
+  ok(!(await s.$('#asgSide [data-v="' + M + '"]')) && !!(await s.$('#asgSide [data-v="' + P + '"]')) && /Not shown: 1 \(empty return first\)/.test(await txt('#asgSide')), 'By hour: MARIO is not shown and it says why');
+  await s.evaluate(() => { B.data.reachOnly = false; asgDraw(); }); ok(await s.$eval('#asgSide [data-v="' + M + '"]', x => x.disabled && /Empty return first\s*1 empty at TCSI/.test(x.innerText)), 'REACH_ONLY = false: shown, but cannot be tapped'); await s.evaluate(() => { B.data.reachOnly = true; asgDraw(); }); await shot('b547-hour', true);
   const bad = await s.evaluate(M => ASG.M.filter(m => m.d.name === M && !m.l.some(c => c.R)).length, M); ok(bad === 0 && await s.evaluate(() => ASG.M.length) > 0, 'Matches never gives MARIO an import alone');
 
   console.log('— the empty is given, then the import');
