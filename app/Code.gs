@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 176;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 180;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,14 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 180, date: "Jan 3, 2027",
+    o: ["The radio has channels: Operation, Mechanics, Drivers, Tala, Security, Riders and Office. You always hear the channel of your account type and what is said to everyone.",
+        "Choose another channel to talk on it. You hear that channel too while it is chosen, so you hear the answer.",
+        "The names on the radio can be searched by name, plate or channel. Those who have the radio on are on top. Office accounts are in the list too.",
+        "The radio is now on 2C Checker and 2C Rider as well, and on the board for Maintenance, Security, HR, Finance and the other office accounts."],
+    d: ["May mga channel na ang Radyo: Dispatch / Operation, Mechanics, Drivers, Tala, Security, Riders at Office. Pumili ng channel, tapos pindutin nang matagal at magsalita.",
+        "Laging naririnig ang Drivers at ang para sa Lahat. Kapag pumili ka ng ibang channel, maririnig mo rin ang sagot doon.",
+        "Mahahanap na ang pangalan: i-type ang pangalan o plate number ng driver na kakausapin."] },
   { v: 176, date: "Jan 3, 2027",
     o: ["A driver no longer sees the destination of a trip until the container is on the truck (Container Out): not on the trip card, in the notifications, the chat, the email, the text or the budget. The office still sees everything.", "Import trips: the driver confirms the budget only after the rider marks it as handed over on the Rider screen. The rider then sees what the driver confirmed."],
     d: ["Lalabas ang destination ng byahe kapag naisakay na ang container (pagkatapos ng Container Out).", "Sa import, makukumpirma mo ang budget kapag naibigay na ito ng rider."] },
@@ -1470,6 +1478,19 @@ var HOURS_LEG_MAX = 8;                    // one On The Way status counts at mos
 var HOURS_WAIT_MAX = 24;                  // and one status at a port, a warehouse or a yard at most this many hours of work
 var HOURS_WEEKS = 12;                     // how many past weeks can be opened
 var RADIO_ON = true;                      // the radio (walkie-talkie): hold to talk, live, plays out loud by itself. Nothing is recorded: see radioLive_
+// update 180 (MANU, January 3: "there should be channels, for operation, mechanics, and drivers, Tala, security, etc"). Everybody hears the channel of
+// their account type, whoever talks on it, and any other channel for as long as they have it chosen. Everybody may talk on every channel.
+//   label = the name of the channel · driver = its name in the driver app, where it differs · accounts = the account types (USERNAME tab) that are in it.
+//   DRIVERS has all drivers. An account of two types is in both. An account type that fits none has no radio. {} = no channels, and the radio of Dispatch only, as before.
+var RADIO_CHANNELS = {
+  OPERATION: { label: "Operation", driver: "Dispatch / Operation", accounts: /^ADMIN$|OPERATION|DISPATCH|COORDINATOR|CONTROLLER|^PLANNER$/ },
+  MECHANICS: { label: "Mechanics", accounts: /^(?!.*BUILDING).*(MAINTENANCE|MOTORPOOL|MECHANIC)/ },
+  DRIVERS:   { label: "Drivers" },
+  TALA:      { label: "Tala", accounts: /TALA|CHECKER|YARD/ },
+  SECURITY:  { label: "Security", accounts: /SECURITY|GUARD/ },
+  RIDERS:    { label: "Riders", accounts: /RIDER/ },
+  OFFICE:    { label: "Office", accounts: /^HR$|FINANCE|ENCODER|BOOKER|PRE[\s-]*ADVIS[EO]R|BUDGET/ }
+};
 var RADIO_MAX_SECS = 60;                  // the longest talk with the button held (so that a stuck button does not keep a microphone open)
 var UPKEEP_ON = true;                     // the screen Fleet upkeep (papers that run out, PMS) and its daily reminder
 var UPKEEP_WARN_DAYS = 30;                // reminded this many days before a paper runs out,
@@ -9969,18 +9990,22 @@ function getMyReviews(token) {
 /* ---- The radio (MANU: like a walkie-talkie, "Don't record it. Will take a lot of memory."; December 31: "tap and hold to talk then release. make it
    realtime like audio call"). Since update 151 the voices are live: they go from one phone to the others through the 2C server (server/src/radio.js),
    piece by piece while somebody talks, and are kept nowhere. The portal only says who may use the radio and whom they may talk to. ---- */
-// Who is asking: a driver, or an office account that answers Dispatch
+// Who is asking: a driver, or an office account that has a channel (RADIO_CHANNELS). office = answers Dispatch; ch = the channels always heard; tag = shown behind the name
 function radioWho_(token) {
   var n = verifyToken_(token);
   if (n && n.indexOf(OFFICE_PREFIX) === 0) {
     var ctx = officeCtx_(token);
     if (!radioOffice_(ctx)) throw new Error("Your account (" + ctx.account + ") does not use the radio. Ask an Admin.");
-    return { id: "O:" + normKey_(ctx.user || ctx.name), name: ctx.name, office: true };
+    var ch = radioChOf_(ctx.accounts); return { id: "O:" + normKey_(ctx.user || ctx.name), name: ctx.name, office: !ch.length || ch.indexOf("OPERATION") > -1, board: true, ch: ch, tag: radioTag_(ch) };
   }
   var name = needUser_(token);
-  return { id: "D:" + chatId_(name), name: name, office: false };
+  return { id: "D:" + chatId_(name), name: name, office: false, ch: RADIO_CHANNELS.DRIVERS ? ["DRIVERS"] : [], tag: "" };
 }
-function radioOffice_(ctx) { return RADIO_ON && chatDeptsOf_(ctx).indexOf("DISPATCH") > -1; }
+function radioChOf_(accounts) {
+  return Object.keys(RADIO_CHANNELS).filter(function(k) { var re = RADIO_CHANNELS[k].accounts; return re && (accounts || []).some(function(a) { return re.test(up_(a)); }); });
+}
+function radioTag_(ch) { return ch.length ? RADIO_CHANNELS[ch[0]].label : ""; }
+function radioOffice_(ctx) { return RADIO_ON && (Object.keys(RADIO_CHANNELS).length ? radioChOf_(ctx.accounts).length > 0 : chatDeptsOf_(ctx).indexOf("DISPATCH") > -1); }
 // The address of the live radio: beside the portal on the 2C server. The old Apps Script link has none.
 function radioUrl_() { var m = String(ScriptApp.getService().getUrl() || "").match(/^http(s?:\/\/(?!script\.google\.com)[^?#]*?)\/exec$/); return m ? "ws" + m[1] + "/radio" : ""; }
 function radioCfg_(office) { var u = RADIO_ON ? radioUrl_() : ""; return u ? { on: true, url: u, max: RADIO_MAX_SECS, fast: 30, slow: 60 } : null; }      // fast, slow: only for pages from before update 151
@@ -9988,8 +10013,15 @@ function radioCfg_(office) { var u = RADIO_ON ? radioUrl_() : ""; return u ? { o
 function radioLive_(token) {
   if (!RADIO_ON) return { no: "The radio is switched off." };
   var me; try { me = radioWho_(token); } catch (e) { return { no: e.message }; }
-  me.drivers = me.office || CHAT_DRIVER_TO_DRIVER; me.max = RADIO_MAX_SECS;
-  me.people = me.drivers ? chatDir_().list.filter(function(d) { return "D:" + d.id !== me.id; }).map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [];
+  me.drivers = !!me.board || CHAT_DRIVER_TO_DRIVER; me.max = RADIO_MAX_SECS;
+  me.channels = Object.keys(RADIO_CHANNELS).map(function(k) { var c = RADIO_CHANNELS[k]; return { id: k, label: !me.board && c.driver || c.label }; });
+  me.people = me.drivers ? chatDir_().list.map(function(d) { return { id: "D:" + d.id, name: d.name, plate: d.plate }; }) : [];
+  // the office accounts of the channels, for the office only: a name there can be the username of a log-in
+  if (me.board && me.channels.length) {
+    var all = officeRoles_();
+    Object.keys(all).forEach(function(k) { var u = all[k], ch = radioChOf_(u.accounts); if (ch.length) me.people.push({ id: "O:" + normKey_(u.user), name: u.nick || u.user, plate: "", tag: radioTag_(ch) }); });
+  }
+  me.people = me.people.filter(function(p) { return p.id !== me.id; });
   return me;
 }
 // Pages from before update 151 still ask these until they are opened again
