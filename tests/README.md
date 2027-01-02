@@ -59,6 +59,7 @@ Run everything: `sh run.sh` (needs python3, node and Playwright with Chromium).
 | `fp_look.js` | update 97: "Forgot password?" in the driver app (the code from the made-up email, a new password, logged in) and on the board (an office account is told to ask an Admin). Pictures `shots/d150`-`d152`, `shots/b240`. `node fp_look.js` (not part of `run.sh`) |
 | `apps169.js` | update 169: the pass that opens the Yard portal and the 2C Calculator inside the board: once, one app, one minute, who gets none, the switch (Node only). The two real pages are not in this repository |
 | `dash170.js` | update 170: the Dashboard on Assign trips: New, Aging, Penalty and Overstaying, the counts that follow each other, the drivers, Assign and Undo, the switches, a phone and a tablet. Pictures `shots/b540` to `b545` |
+| `first170.js` | update 170: an empty return before an import on Assign trips (ADVISED_FIRST): trailer sizes, valid pre-advise, what counts as an empty return, Dashboard, By hour, Matches and the server. Pictures `shots/b546` to `b548` |
 | `perf.js` | counts what each server call asks of the sheet (`PERF_TRACE=1` adds which functions asked for the cells), with the tabs filled to the size of N months of use: `node perf.js` (1 and 6 months), `node perf.js 12`, `--json` for the numbers. It is not part of `run.sh` |
 
 Notes
