@@ -1256,6 +1256,7 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
+      <button data-go="yardapp" id="navYardapp" hidden><span class="ic">🏭</span><span class="tx"><b>Yard portal</b><small>Fleet, gate, manpower, fuel and visitors of the yard</small></span></button>
       <button data-go="assign" data-perm="dispatch" id="navAssign" hidden><span class="ic">🗂️</span><span class="tx"><b>Assign trips</b><small>For the planner: containers by hour, drivers by ETA</small></span><i class="n" id="nAssign" hidden></i></button>
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
@@ -1271,7 +1272,6 @@
     </div></div>
     <div class="dr-sec" data-sec="yard"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-yard"><span class="dr-gl">CONTAINER YARD</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-yard">
       <button data-go="yard" id="navYard" hidden><span class="ic">🏗️</span><span class="tx"><b>Container yard</b><small>TCSI: lift-off and lift-on by the checker · CY charges</small></span></button>
-      <button data-go="yardapp" id="navYardapp" hidden><span class="ic">🏭</span><span class="tx"><b>Yard portal</b><small>Fleet, gate, manpower, fuel and visitors of the yard</small></span></button>
       <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="fin"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-fin"><span class="dr-gl">FINANCE</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-fin">
@@ -2887,7 +2887,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 169;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 172;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
