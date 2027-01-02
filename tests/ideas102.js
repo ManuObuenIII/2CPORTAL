@@ -82,7 +82,7 @@ const seed = () => { __step102data=true; const t=officeLogin('dispatch','test-pa
   await s.click('#menuBtn'); await s.click('#logoutBtn'); await s.waitForTimeout(300);
   ok(await s.evaluate(()=>!RAD.state().on && !RAD.state().playing && !document.getElementById('radFab') && $('hrList').innerHTML==='' && $('ukList').innerHTML===''), 'Log out: the radio is silent and the two screens are empty');
   await s.fill('#liUser','hr1'); await s.fill('#liPw','test-pass-3'); await s.click('#liBtn'); await s.waitForSelector('#appView:not([hidden])'); await s.waitForTimeout(400);
-  ok(await s.isVisible('#radBtn') && await s.evaluate(()=>RAD.state().on), 'HR has the radio too since update 175'); await s.evaluate(()=>{ B.data.radio=null; radioSetup(); }); ok(await s.isHidden('#radBtn') && !(await s.evaluate(()=>RAD.state().on)), 'an account without the radio: no button');
+  ok(await s.isVisible('#radBtn') && await s.evaluate(()=>RAD.state().on), 'HR has the radio too since update 180'); await s.evaluate(()=>{ B.data.radio=null; radioSetup(); }); ok(await s.isHidden('#radBtn') && !(await s.evaluate(()=>RAD.state().on)), 'an account without the radio: no button');
   ok(errs.length===0, 'no page error: ' + errs.join(' | '));
   console.log(fails ? ('\n'+fails+' FAILED') : '\nIDEAS 102: ALL PASSED');
   await b.close(); process.exit(fails ? 1 : 0);

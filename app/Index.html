@@ -1351,7 +1351,7 @@ function two20Ok(st) {
 function flowOf(type, pickup) { return type === "PORT_TALA" ? "Incoming" : type === "TALA_PORT" || (type === "EMPTY_RETURN" && /\b(TALA|TCSI)\b/i.test(pickup || "")) ? "Outgoing" : ""; }
 function tname(label, type, pickup) {
   var m = app.init && app.init.flowNames, l = String(label || ""), f = type ? flowOf(type, pickup) : "", k;
-  if (!m) return l;
+  if (!m || /^Pick-up (loaded|empty)/.test(l)) return l;      // update 171: a trip whose destination is not shown yet
   for (k in m) if (l.indexOf(k) === 0) return (f || m[k]) + l.slice(k.length);
   return f || l;
 }
@@ -1365,6 +1365,9 @@ function contText(t, none) {
   var no = t.containerNo || none || "";
   return t.containerNo2 ? no + " + " + t.containerNo2 + " · 2×20" : no + (t.size ? " · " + t.size + "'" : "");
 }
+// update 171: the portal gives no destination before the container is on the truck. Past that (a phone with no signal at the pick-up) the place is still not known.
+function destHid(t) { return !!(t && t.destHidden); }
+var DEST_SOON = "🔒 Lalabas kapag naisakay na ang container", DEST_LATE = "🔒 Lalabas kapag may signal na ang phone";
 function bareRun(st) { return !!st && st.tripType === "TALA_PORT" && !st.containerNo && (st.status === S.OTW_DROP || st.status === S.DROPPED); }
 // What the tractor is assigned for (Byahero or Hustling): from its status, else from the log-in
 function myWork() { return (app.st && app.st.work) || app.work || "BYAHERO"; }
@@ -1438,6 +1441,7 @@ function stepsFor(st) {
   var kind = st && DROP_KIND[st.tripType];
   if (bareRun(st)) return [S.OTW_DROP, S.DROPPED];
   var list = [S.OTW_PICKUP, S.AT_PICKUP, S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP];
+  if (destHid(st) && list.indexOf(st.status) < 3) return list.slice(0, 3);      // the number of steps would tell the kind of destination
   if (kind === "WAREHOUSE") {
     list = list.concat([S.UNLOAD_START, S.UNLOAD_END]);
     if (st.drop2) list = list.concat([S.OTW_DROP, S.AT_DROP, S.UNLOAD_START, S.UNLOAD_END]);
@@ -1985,6 +1989,7 @@ function useTotalHtml(us, id) {
     (bud > 0 ? row("use-bud", "Budget ng byahe (rate matrix)", bud) : '') + (hasC ? row("use-tc", "Kabuuang cash", cash) : '') + (hasO ? row("use-to", "Kabuuang online", ot) : '') +
     (hasC || hasO ? row("use-grand", "Grand total (cash + online)", cash + ot) : '') + '</div>';
 }
+function destText(st) { return [S.OTW_PICKUP, S.AT_PICKUP].indexOf(st.status) > -1 ? DEST_SOON : DEST_LATE; }
 function renderStatus() {
   var st = app.st || { status: "", cargo: "BARE" };
   if (app.plate && app.shownWork !== myWork()) renderHeader();        // the office changed what this tractor is assigned for
@@ -1998,13 +2003,17 @@ function renderStatus() {
   if (inTrip) {
     kv.push(["Byahe", tname(st.tripLabel || st.tripType, st.tripType, st.pickup) + (st.tripWorkLabel ? " · " + st.tripWorkLabel : "")]);
     kv.push(["Pickup", st.pickup]);
-    kv.push([st.drop2 ? "1st drop" : "Drop", st.drop]);
+    if (destHid(st)) kv.push(["Destination", destText(st)]);
+    else kv.push([st.drop2 ? "1st drop" : "Drop", st.drop]);
     if (st.drop2) kv.push(["2nd drop", st.drop2]);
+    if (st.dto && !destHid(st)) kv.push(["Ihatid sa", st.dto]);
+    if (st.officeNote && !destHid(st)) kv.push(["Note", st.officeNote]);
+    if ((app.riderWait || []).indexOf(st.tripId) > -1) kv.push(["Budget", "Ibibigay ng rider. Makukumpirma mo ito kapag minarkahan na niyang naibigay."]);
     if (st.containerNo) kv.push(["Container", contText(st) + (st.shippingLine ? " · " + st.shippingLine : "")]);
     if (app.init && app.init.conditionLine && CARGO_KIND[st.tripType] && !bareRun(st)) kv.push(["Condition", cargoOf(st.status, st) === "EMPTY" || CARGO_KIND[st.tripType] === "EMPTY" ? "Empty" : "Loaded"]);      // update 140: Empty once it is unloaded
     if (st.sealNo) kv.push(["Seal", st.sealNo]);
-    if (eirDropOf(st) && !bareRun(st)) kv.push(["EIR", "Laging kunin ang EIR, at kunan ito ng litrato."]);
-    if (st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE") kv.push(["Empty return", st.emptyReturnTo]);
+    if (eirDropOf(st) && !bareRun(st) && !destHid(st)) kv.push(["EIR", "Laging kunin ang EIR, at kunan ito ng litrato."]);
+    if (st.emptyReturnTo && DROP_KIND[st.tripType] === "WAREHOUSE" && !destHid(st)) kv.push(["Empty return", st.emptyReturnTo]);
     if (st.trailer) kv.push(["Chassis", st.trailer]);
     var rn = app.running;          // a double transaction is one trip with two parts
     if (rn && (rn.tripId === st.tripId || rn.tripId === "*")) kv.unshift(["Double", rn.part === 1
@@ -2048,7 +2057,7 @@ function renderBudgets() {
   c.hidden = !w.length && !got.length;
   c.innerHTML = !w.length && !got.length ? "" : '<h3>💸 Budget mula sa opisina</h3><p class="sub">' + (w.length ? 'Kumpirmahin kung magkano ang natanggap mo.' : 'Natanggap mo na ang mga ito.') + '</p>' + w.map(function(b, i) {
     return '<div class="item"><div class="row"><div class="grow t">' + peso(b.amount) + '</div>' + (budgetHow(b) ? '<span class="pill warn">' + budgetHow(b) + '</span>' : '') + '</div>' +
-      '<div class="muted">' + esc(b.at || b.date) + (b.cont || b.dest ? ' · para sa ' + esc([b.cont, b.dest].filter(Boolean).join(' · ')) : '') + (b.ref ? ' · Ref ' + esc(b.ref) : '') + '</div>' +
+      '<div class="muted">' + esc(b.at || b.date) + (b.cont || b.dest ? ' · para sa ' + esc([b.cont, b.dest].filter(Boolean).join(' · ')) : '') + (b.ref ? ' · Ref ' + esc(b.ref) : '') + (b.rider ? ' · ibinigay ng rider na si ' + esc(b.rider) : '') + '</div>' +
       '<button class="btn small" style="margin-top:8px" data-bg="' + i + '">✅ Kumpirmahin ang natanggap</button>' +
       (app.init && app.init.flagBudget ? '<button class="btn small bnr ghost" style="margin-top:8px" data-bnr-disb="' + esc(b.id) + '">📣 Wala akong natatanggap</button>' : '') + '</div>';
   }).join("") + got.map(function(b) {
@@ -2060,7 +2069,7 @@ function renderBudgets() {
 }
 function budgetSheet(b, back) {      // back: what opens after it (the conversation of the chat it came from)
   if (!b) return;
-  var el = openSheet('<h2>💸 Budget na natanggap</h2><p class="sub">Ipinadala ng opisina: <b>' + peso(b.amount) + '</b>' + (budgetHow(b) ? ' · ' + budgetHow(b) : '') +
+  var el = openSheet('<h2>💸 Budget na natanggap</h2><p class="sub">' + (b.rider ? 'Ibinigay ng rider na si ' + esc(b.rider) : 'Ipinadala ng opisina') + ': <b>' + peso(b.amount) + '</b>' + (budgetHow(b) ? ' · ' + budgetHow(b) : '') +
     (b.cont || b.dest ? '<br>Para sa: ' + esc([b.cont, b.dest].filter(Boolean).join(' · ')) : '') + (b.ref ? '<br>Reference no.: ' + esc(b.ref) : '') + '<br>' + esc(b.at || b.date) + '</p>' +
     '<label>Magkano ang natanggap mo? (₱)</label><input id="bgAmt" inputmode="decimal" value="' + esc(b.amount) + '">' +
     '<div class="muted">Palitan kung iba ang natanggap mo. Ilagay ang 0 kung wala kang natanggap.</div>' +
@@ -2136,6 +2145,7 @@ async function loadInbox(pre) {
       var bKey = function(b) { return b ? JSON.stringify([(b.waiting || []).map(function(x) { return x.id; }), (b.done || []).map(function(x) { return x.id + ":" + x.got; })]) : ""; }, bWas = bKey(app.budgets);
       app.budgets = budgetsSaving(r.budgets || null); renderBudgets();
       var fWas = JSON.stringify(app.flags || []);
+      if (JSON.stringify(app.riderWait || []) !== JSON.stringify(r.riderWait || [])) { app.riderWait = r.riderWait || []; partChanged = true; }      // update 171
       app.flags = r.flags || []; app.budgetNo = r.budgetNo || [];      // update 74: the budget follow-ups and wrong container reports
       if (r.build) setTimeout(function() { verCheck(r.build); }, 0);      // update 74: a new version on the server
       localStorage.setItem("2c_flags", JSON.stringify({ flags: app.flags, no: app.budgetNo }));
@@ -2175,11 +2185,16 @@ function dispatchCards() {
   list.forEach(function(d) { by[d.id] = d; });
   return list.filter(function(d) { return !(d.part === 2 && d.pair && by[d.pair.id]); });      // a pick-up whose return has not started is on the card of that return
 }
+// update 171: "pick-up → destination"; without a destination, where to pick up and when the place shows
+function destRoute(x) {
+  if (!destHid(x)) return esc(x.pickup) + ' → ' + esc(x.drop) + (x.drop2 ? ' → ' + esc(x.drop2) : '');
+  return (x.pickupHidden ? '' : 'Pickup: <b style="display:inline">' + esc(x.pickup) + '</b><br>') + '<span class="dest-hid">Destination: ' + esc(DEST_SOON) + '</span>';
+}
 // u = the budget of this part (update 69: to the right of its trip details, below them on a narrow phone); uid = the id of that box
 function dblPart(n, title, x, done, u, uid) {
   var note = x ? (x.note !== undefined ? x.note : x.notes) : "", uh = u ? useHtml(u, uid, true) : "";
   var main = '<b>' + esc(title) + '</b>' +
-    (x ? '<span>' + esc(x.pickup) + ' → ' + esc(x.drop) + '</span>' + (x.containerNo ? '<span>Container: ' + esc(contText(x)) + (x.shippingLine ? ' · ' + esc(x.shippingLine) : '') + '</span>' : '') +
+    (x ? '<span>' + destRoute(x) + '</span>' + (x.containerNo ? '<span>Container: ' + esc(contText(x)) + (x.shippingLine ? ' · ' + esc(x.shippingLine) : '') + '</span>' : '') +
       (note ? '<span>📝 ' + esc(note) + '</span>' : '') : '');
   return '<div class="dbl-part' + (done ? ' done' : '') + (uh ? ' has-use' : '') + '"><i>' + (done ? '✓' : n) + '</i>' +
     (uh ? '<div class="dbl-body"><div class="dbl-main">' + main + '</div><div class="dbl-use">' + uh + '</div></div>' : '<div>' + main + '</div>') + '</div>';
@@ -2211,19 +2226,21 @@ function renderDispatch() {
     var per = (two || cont) && !!(app.init && app.init.usePerCont);      // update 69: the budget of each container beside it, the total at the bottom
     var body = two ? dblPart(1, "Ibalik ang empty", d, false, per ? d.use : null, first ? "useNext" : "") + dblPart(2, "Pick-up loaded", d.pair, false, per && d.pair ? d.pair.use : null, first ? "useNext2" : "")
       : cont ? dblPart(1, "Naibalik na ang empty" + (d.pairDest ? " sa " + d.pairDest : ""), null, true) + dblPart(2, "Pick-up loaded", d, false, per ? d.use : null, first ? "useNext2" : "")
-      : '<div class="sub">' + esc(d.pickup) + ' → ' + esc(d.drop) + (d.drop2 ? ' → ' + esc(d.drop2) : '') + '</div>' +
+      : '<div class="sub">' + destRoute(d) + '</div>' +
         (d.containerNo ? '<div class="sub">Container: ' + esc(contText(d)) + (d.shippingLine ? ' · ' + esc(d.shippingLine) : '') + '</div>' : '') +
         (d.dto ? '<div class="sub dto" id="' + (first ? 'adDto' : '') + '">📍 Ihatid sa: <b>' + esc(d.dto) + '</b></div>' : '') +      // update 73: the warehouse the client chose
         (d.emptyReturnTo ? '<div class="sub">Empty return: ' + esc(d.emptyReturnTo) + '</div>' : '') +
-        (note ? '<div class="sub">📝 ' + esc(note) + '</div>' : '');
+        (note ? '<div class="sub">📝 ' + esc(note) + '</div>' : '') +
+        (d.riderBudget && !(d.budget && Number(d.budget.amount) > 0) ? '<div class="sub" id="' + (first ? 'adRider' : '') + '">💵 Budget: ibibigay ng rider. Kukumpirmahin mo ito kapag naibigay na.</div>' : '');
     if (per) body += useTotalHtml(two ? [d.use, d.pair && d.pair.use] : [d.use], first ? "useTotal" : "");
     else if (!cont) body += useHtml(d.use, first ? "useNext" : "");      // where the budget of this trip goes (the return, for a double transaction)
     var cargo = cont ? '' : d.containerNo2 && d.tripType === "PORT_TALA" ? '2×20: dalawang loaded na 20-footer (' + esc(d.containerNo) + ' + ' + esc(d.containerNo2) + ') ang kukunin sa port sa isang byahe.'
+      : destHid(d) ? ''
       : d.containerNo2 ? '2×20: dalawang empty na 20-footer (' + esc(d.containerNo) + ' + ' + esc(d.containerNo2) + ') ang dala mula sa Tala sa isang byahe.'
       : d.tripType === "TALA_PORT" ? 'Empty container' + (d.containerNo ? ' (' + esc(d.containerNo) + ')' : '') + ' ang dala mula sa Tala. Ibabalik ito sa port.' : '';
     return '<div class="item' + (two || cont ? ' dbl' : '') + '" data-id="' + esc(d.id) + '"><div class="t">' + head + '</div>' + body +
       (cargo ? '<p class="sub"' + (first ? ' id="adEmpty"' : '') + '>' + cargo + '</p>' : '') +
-      (eirDropOf(d) || (d.pair && eirDropOf(d.pair)) ? '<p class="sub eir-remind">📄 Laging kunin ang EIR ng byaheng ito, at kunan ito ng litrato.</p>' : '') +
+      (!destHid(d) && (eirDropOf(d) || (d.pair && eirDropOf(d.pair))) ? '<p class="sub eir-remind">📄 Laging kunin ang EIR ng byaheng ito, at kunan ito ng litrato.</p>' : '') +
       '<div class="muted">' + esc(d.createdAt) + (d.createdBy ? ' · ' + esc(d.createdBy) : '') + '</div>' +
       (first && yardStartHint(d) ? '<div class="ask-box ok" id="ysBox"><b>🏗️ Hintayin ang CY checker</b><div>Kapag naisakay na niya ang empty, kusang magsisimula ang byaheng ito.</div></div>' : '') +
       (ahead ? '</div>' : (first ? banNote() + chassisField("adTrailer", "Chassis plate no. (optional)", trailer) : '') +
@@ -2241,9 +2258,9 @@ function startDispatch(d) {
       app.dispatch = (app.dispatch || []).filter(function(x) { return x.id !== d.id; });
       localStorage.setItem("2c_dispatch", JSON.stringify(app.dispatch));
       // a double transaction: the status card says which part this is, until the server says so itself
-      app.running = d.part === 1 && d.pair ? { tripId: "*", part: 1, pair: d.pair, pick: d.pair.pickup, dest: "" } : d.part === 2 ? { tripId: "*", part: 2, pair: null, pick: "", dest: d.pairDest || "" } : null;
+      app.running = d.part === 1 && d.pair ? { tripId: "*", part: 1, pair: d.pair, pick: d.pair.pickupHidden ? "" : d.pair.pickup, dest: "" } : d.part === 2 ? { tripId: "*", part: 2, pair: null, pick: "", dest: d.pairDest || "" } : null;
       localStorage.setItem("2c_running", JSON.stringify(app.running));
-      var p = { dispatchId: d.id, tripType: d.tripType, tripLabel: d.tripLabel, tripWork: d.work, tripWorkLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, trailer: trailer,
+      var p = { dispatchId: d.id, tripType: d.tripType, tripLabel: d.tripLabel, tripWork: d.work, tripWorkLabel: d.workLabel, pickup: d.pickup, drop: d.drop, drop2: d.drop2, trailer: trailer, destHidden: destHid(d),
         expect: { containerNo: d.containerNo, containerNo2: d.containerNo2 || "", size: d.size, shippingLine: d.shippingLine, emptyReturnTo: d.emptyReturnTo } };
       if (said) p.budgetSaid = said;
       var sent = sendStatus(S.OTW_PICKUP, p);
@@ -2350,12 +2367,12 @@ function tripPopCheck() {
   localStorage.setItem("2c_tripPop", JSON.stringify(seen.slice(-60)));
   var kv = [], two = d.part === 1 && d.pair;
   kv.push(["Byahe", (two ? "Double transaction · " : "") + tname(d.tripLabel || d.tripType, d.tripType, d.pickup) + (d.workLabel ? " · " + d.workLabel : "")]);
-  kv.push(["Pickup", d.pickup]); kv.push(["Drop", d.drop]);
+  kv.push(["Pickup", d.pickup]); kv.push(destHid(d) ? ["Destination", DEST_SOON] : ["Drop", d.drop]);
   if (d.drop2) kv.push(["2nd drop", d.drop2]);
   if (d.containerNo) kv.push(["Container", contText(d) + (d.shippingLine ? " · " + d.shippingLine : "")]);
   else if (d.size) kv.push(["Size", d.size + "'"]);
   if (d.emptyReturnTo && d.emptyReturnTo !== d.drop) kv.push(["Empty return", d.emptyReturnTo]);
-  if (two) kv.push(["Kasunod", "Pick-up loaded sa " + d.pair.pickup + (d.pair.containerNo ? " · " + contText(d.pair) : "")]);
+  if (two) kv.push(["Kasunod", "Pick-up loaded" + (d.pair.pickupHidden ? "" : " sa " + d.pair.pickup) + (d.pair.containerNo ? " · " + contText(d.pair) : "")]);
   if (d.dto) kv.push(["Ihatid sa", d.dto]);
   if (d.budget && Number(d.budget.amount) > 0) kv.push(["Budget", peso(d.budget.amount)]);
   if (d.note || d.notes) kv.push(["Note", d.note !== undefined ? d.note : d.notes]);
@@ -2525,7 +2542,7 @@ async function sendStatus(status, extra) {
     fastDone();
     if (!outbox().some(function(i) { return i.kind === "status"; })) { app.st = res; saveStatusCache(); renderStatus(); }      // a tap behind it keeps its own card until it is sent
     toast(res.message || "Na-save.");
-    if (app.init && app.init.queue && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED)) loadInbox();
+    if (app.init && app.init.queue && (status === S.CONTAINER_OUT || status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED)) loadInbox();
     if (res.tripDone) { loadPending(); setTimeout(function() { toast("Huwag kalimutan ang trip report sa Aking Byahe."); }, 2500); }
   } catch (e) {
     fastDone(); app.st = before;
@@ -2549,7 +2566,7 @@ async function sendStatusWait(status, extra) {
     }
     app.st = res; saveStatusCache(); renderStatus(); toast(res.message || "Na-save.");
     // One trip at a time: on the way to Tala, or free again, the next trip of the line may show
-    if (app.init && app.init.queue && (status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED)) loadInbox();
+    if (app.init && app.init.queue && (status === S.CONTAINER_OUT || status === S.OTW_DROP || status === S.OTW_EMPTY || status === S.DROPPED)) loadInbox();
     if (res.tripDone) { loadPending(); setTimeout(function() { toast("Huwag kalimutan ang trip report sa Aking Byahe."); }, 2500); }
   } catch (e) {
     if (isNetErr(e)) queueStatus(p);
@@ -2572,8 +2589,8 @@ function guessStatus(p) {
     first = firstStatus(p.tripType, p.pickup, st);
     st = { work: st.work, workLabel: st.workLabel, driverStarts: st.driverStarts, tripWork: p.tripWork || st.work, tripWorkLabel: p.tripWorkLabel || st.workLabel || "",
            tripId: "pending", tripType: p.tripType, tripLabel: p.tripLabel || typeLabelFor(p.tripType),
-           pickup: p.pickup, drop: DROP_KIND[p.tripType] === "TALA" ? (app.init ? app.init.tala : "TALA") : p.drop, trailer: p.trailer || st.trailer,
-           emptyReturnTo: DROP_KIND[p.tripType] === "DEPOT" ? p.drop : "",
+           pickup: p.pickup, destHidden: !!p.destHidden, drop: DROP_KIND[p.tripType] === "TALA" && !p.destHidden ? (app.init ? app.init.tala : "TALA") : p.drop, trailer: p.trailer || st.trailer,
+           emptyReturnTo: DROP_KIND[p.tripType] === "DEPOT" && !p.destHidden ? p.drop : "",
            drop2: DROP_KIND[p.tripType] === "WAREHOUSE" && p.drop2 && p.drop2 !== p.drop ? p.drop2 : "", dropNo: 1 };
     if (p.expect) {
       st.containerNo = p.expect.containerNo || ""; st.containerNo2 = p.expect.containerNo2 || ""; st.size = p.expect.size || ""; st.shippingLine = p.expect.shippingLine || "";
@@ -4863,7 +4880,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 175;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 180;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0 };
 var UPD_STEPS = ["Hinahanap ang pinakabagong version", "Itinatabi ang mga hindi pa naipapadala", "Binubura ang lumang kopya ng app", "Dina-download ang bagong version", "Ini-restart ang app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -5003,6 +5020,7 @@ var ARR = { key: "", ll: null, asked: false, done: {}, last: null, boot: Date.no
 function arriveTarget(st) {
   if (!st || !st.status) return null;
   if (st.status === S.OTW_PICKUP) return { place: st.pickup, next: S.AT_PICKUP };
+  if (destHid(st) && st.status === S.OTW_DROP) return null;      // update 171: no place yet on this phone
   if (st.status === S.OTW_DROP && !bareRun(st)) return { place: st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop, next: S.AT_DROP };
   if (st.status === S.OTW_EMPTY) return { place: st.emptyReturnTo, next: S.AT_EMPTY };
   return null;
@@ -5068,7 +5086,7 @@ var LEAVE = { key: "", from: null, done: {} };
 // Where the truck is about to leave, and the places it may go next: [{ to, status, extra }]
 function leaveSpot(st) {
   var i = app.init || {}, drop = st.drop2 && Number(st.dropNo) === 2 ? st.drop2 : st.drop;
-  if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
+  if (st.status === S.CONTAINER_OUT) return { at: st.pickup, go: drop && !destHid(st) ? [{ to: drop, status: S.OTW_DROP, why: "Drop ng trip" }] : [] };
   if (st.status === S.UNLOAD_END) {
     if (twoPending(st)) return { at: st.drop, go: [{ to: st.drop2, status: S.OTW_DROP, why: "2nd drop ng trip" }] };
     if (askOf(st) && askOf(st).state !== "GO") return { at: drop, go: [] };      // update 140: dispatch has not answered yet
@@ -5950,7 +5968,7 @@ var RAD = (function() {
     }, 8000);
     paint();
   }
-  // The channel that is chosen is heard too, so that the answer is. Only a server that has channels (update 175) is told.
+  // The channel that is chosen is heard too, so that the answer is. Only a server that has channels (update 180) is told.
   function isOne(x) { return /^[DO]:/.test(x); }
   function isCh(x) { return x.indexOf("C:") === 0; }
   function chName(id) { for (var i = 0; i < chans.length; i++) if (chans[i].id === id) return chans[i].label; return ""; }

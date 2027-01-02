@@ -976,7 +976,7 @@
     /* FB-END */
     .cy-tag.cy-stop { background:#fee2e2; color:#991b1b; border-color:#fca5a5; margin:2px 0 0; padding:1px 4px; font-size:10.5px; overflow-wrap:normal; word-break:normal; }
     /* update 85: 2C Checker (…/exec?page=checker): the Container yard alone, no office menu */
-    .chk-app #radBtn.on { display:none; }      /* update 175: the round radio button is enough there; the top bar of a phone has no room for both */
+    .chk-app #radBtn.on { display:none; }      /* update 180: the round radio button is enough there; the top bar of a phone has no room for both */
     body.chk-app #menuBtn, body.chk-app .drawer, body.chk-app .menu-bg, body.chk-app #linkBtn, body.chk-app .fb-contacts, body.chk-app #bellBtn { display:none !important; }
     body.chk-app .page, body.chk-app:not(.embed) .page { margin:0 auto !important; max-width:1100px; }
     body.chk-app .top .title { white-space:nowrap; }
@@ -2905,7 +2905,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 175;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 180;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -9463,7 +9463,7 @@ var RAD = (function() {
     }, 8000);
     paint();
   }
-  // The channel that is chosen is heard too, so that the answer is. Only a server that has channels (update 175) is told.
+  // The channel that is chosen is heard too, so that the answer is. Only a server that has channels (update 180) is told.
   function isOne(x) { return /^[DO]:/.test(x); }
   function isCh(x) { return x.indexOf("C:") === 0; }
   function chName(id) { for (var i = 0; i < chans.length; i++) if (chans[i].id === id) return chans[i].label; return ""; }
@@ -12069,6 +12069,7 @@ function rdCard(x) {
       rdStep(x, "gatepass", "Gate pass", !!x.gpAt, x.gpAt ? x.gpAt + ' · ' + x.gpBy : 'Hand it to the driver', can) +
       rdStep(x, "budget", "Budget", !!x.bAt, x.bAt ? peso(x.hBudget) + ' · ' + x.bAt : 'Hand it to the driver', can) +
       rdStep(x, "gatein", "Gate in", !!x.inAt, x.inAt ? x.inAt + ' · ' + x.inBy : inOk ? 'The truck enters the port' : 'After the two handovers', can && inOk) + '</div>' +
+    (x.said ? '<div class="rd-note rd-said">' + (x.said.ok ? '<span class="pill ok">✓ The driver confirmed the budget</span> ' : '<span class="pill bad">The driver says it was not received</span> ') + '<span class="muted">' + esc(x.said.at) + '</span></div>' : '') +
     (x.note ? '<div class="muted rd-note">Note: ' + esc(x.note) + '</div>' : '') +
     (x.undo && can ? '<div class="rd-undo"><button type="button" class="btn sm plain" data-rd="undo" data-id="' + esc(x.id) + '">Take back ' + (x.undo === "gatein" ? "the gate-in" : x.undo === "budget" ? "the budget" : "the gate pass") + '</button></div>' : '') +
     '</div>';
