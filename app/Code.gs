@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 174;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 178;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,10 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 178, date: "Jan 3, 2027",
+    o: ["Each thing is kept in one place. Clients and addresses are kept on the Masterlist: the 2C Calculator reads them from there, so add or change them on Masterlist, Client.",
+        "Dispatch and the chat are on this board only, truck maintenance in MyMekaniko, and the Tala yard containers on Booking. The copies in the Yard portal and the 2C Calculator are hidden. Nothing was deleted."],
+    d: [] },
   { v: 174, date: "Jan 3, 2027",
     o: ["Assign trips has a Dashboard for the planner: the containers at the port with a gate pass, by port, size, clearance, storage, delivery schedule and booking. Every choice changes the counts of the other lists.",
         "From the day of the gate pass: New is up to 2 days old, Aging is more than 2 days old. Penalty has 2 days or less before overstaying. Overstaying is past its last day of storage.",
@@ -1446,6 +1450,7 @@ var TRACK_SCREEN_MAX = 300;               // the most containers the screen list
 // and a broker signs in to the tracking page with the email and password of the calculator's Portal Users. The portal only checks a password.
 var CALC_ON = true;
 var CALC_SHEET_ID = "1Bea7TxkFQyscGI8eLfBPttqzj5eEU4rK0tOW354odSA";   // the RATE CALCULATOR sheet; a Script Property CALC_SHEET_ID comes first (OFF = not read)
+var CALC_CLIENTS_ML = true;               // the clients of the Masterlist count as clients of the calculator (update of January 3, 2027). false = only the calculator's own list
 var CALC_CACHE_MINUTES = 10;              // its lists are read again after this long
 var BROKER_LOGIN = true;                  // the tracking page without a link (…/exec?page=track) asks a broker to sign in with the calculator account
 var BROKER_SESSION_HOURS = 6;             // a broker stays signed in this long (6 at most)
@@ -6435,9 +6440,27 @@ function calcBook_() {
       if (n) out.clients.push({ id: i, brokerId: b, broker: byId[b] || "", name: n, code: cCode > -1 ? txt_(up_(v[cCode]), 40) : "", address: addr[i] || "" });
     });
     if (bName < 0 || cN < 0) out.err = "The tabs Brokers (column Brokerage) and Clients (column Client) were not found in the 2C calculator.";
+    if (CALC_CLIENTS_ML && !out.err) { try { calcAddMl_(out); } catch (e) {} }
   } catch (e) { out = { ok: false, brokers: [], clients: [], err: String(e && e.message || e) }; }
   try { var js = JSON.stringify(out); if (cache && out.ok && js.length < 95000) cache.put(ck, js, CALC_CACHE_MINUTES * 60); } catch (e) {}
   return (calcMemo_ = out);
+}
+// MANU, January 3, 2027: "clients and addresses keep in masterlist". The calculator takes its clients from the Masterlist and adds none itself, so a client
+// that is only in the Masterlist is added here too, with the broker of its Broker Code: the brokerage with that name, or with the name of that code in
+// the Broker tab. A client the calculator already has is left as it is. The id is the one the calculator gives it ("ML-" and its code).
+function calcAddMl_(out) {
+  var have = {}, name = {}, kk = function(s) { return String(s == null ? "" : s).normalize("NFD").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+  out.clients.forEach(function(c) { have[clientKey_(c.name)] = 1; if (c.code) have[clientKey_(c.code)] = 1; });
+  mlRead_("Broker").forEach(function(o) { var c = kk(mlGet_(o, [/^BROKER SL CODE$/, /^BROKER CODE$/, /^CODE$/])); if (c && !name[c]) name[c] = kk(mlGet_(o, [/^BROKER SL NAME$/, /^BROKER NAME$/, /^NAME$/])); });
+  mlClientRows_().forEach(function(c) {
+    if (have[clientKey_(c.name)] || (c.code && have[clientKey_(c.code)])) return;
+    var k = kk(c.broker), n = name[k] || "", f = function(t) { return out.brokers.filter(t)[0]; };
+    if (!k) return;
+    var b = f(function(x) { return kk(x.name) === k; }) || (n && f(function(x) { return kk(x.name) === n; })) || (n.length > 5 && f(function(x) { return kk(x.name).indexOf(n) === 0; }));
+    if (!b) return;
+    have[clientKey_(c.name)] = 1;
+    out.clients.push({ id: "ML-" + (kk(c.code) || kk(c.name)), brokerId: b.id, broker: b.name, name: txt_(up_(c.name), 120), code: txt_(up_(c.code), 40), address: "" });
+  });
 }
 // The calculator's client with this name (or client code) → { id, brokerId, broker, name, code, address } or null
 function calcClient_(name) {
