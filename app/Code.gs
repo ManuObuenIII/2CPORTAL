@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 170;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 174;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,12 +294,15 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
-  { v: 170, date: "Jan 2, 2027",
+  { v: 174, date: "Jan 3, 2027",
     o: ["Assign trips has a Dashboard for the planner: the containers at the port with a gate pass, by port, size, clearance, storage, delivery schedule and booking. Every choice changes the counts of the other lists.",
         "From the day of the gate pass: New is up to 2 days old, Aging is more than 2 days old. Penalty has 2 days or less before overstaying. Overstaying is past its last day of storage.",
         "Tap a driver on the Dashboard to see only the containers that driver can take, then Assign. Undo and Remove work as before. Every driver shows the ETA at each port, the earliest first.",
         "Assign trips shows only the drivers whose ETA reaches the required time: the booking of an import at its port, the return booking or the LCT of an empty. Tap Show drivers on a container of the Dashboard. The others are only counted, with the reason.",
         "A driver gets an import on Assign trips only with an empty return, as long as the CY has an empty with a valid pre-advise of the size of the driver's trailer. With no such empty, the import can be assigned. The size of a trailer is the Type on Truck assignment: please fill in the ones that are missing."],
+    d: [] },
+  { v: 172, date: "Jan 3, 2027",
+    o: ["Menu: the Yard portal is now under Operation, below Truck assignment. Before, it was under Container yard. The page is the same."],
     d: [] },
   { v: 169, date: "Jan 2, 2027",
     o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
@@ -1297,13 +1300,13 @@ var AUTO_BACK = true;                      // update 123 (MANU: "if there's a pr
 var ASSIGN_ONE_IMPORT = true, ASSIGN_NEEDS_DELIVERY = true;
 var ASSIGN_DELIVERY_TIME = true;           // update 148: false = a preferred delivery date alone is enough on Assign trips, the time may be missing
 var ASSIGN_TAB = true;                     // update 141 (MANU: "this is a new tab for the planner", "on the left most side, AM and PM list can be selected … middle are the available containers … right most side are drivers that can be assigned that will reach the pick-up date and time based on its ETA"): the screen Assign trips, and no container lists on Fleet. false = the lists on Fleet, as before
-// update 170 (MANU, January 2): "From gatepass date: New is 2 days old na gatepass, Aging is more than 2 days old na gatepass, Penalty is nearing 2 days to overstaying"
-/* update 170 (MANU, January 2, on Assign trips): "drivers cannot be assigned an import delivery without an empty return with valid pre-advise, if there is
+// update 174 (MANU, January 2): "From gatepass date: New is 2 days old na gatepass, Aging is more than 2 days old na gatepass, Penalty is nearing 2 days to overstaying"
+/* update 174 (MANU, January 2, on Assign trips): "drivers cannot be assigned an import delivery without an empty return with valid pre-advise, if there is
    available container with pre advise at CY that matches the size of their trailer", "if there is no available match for the truck then can be assigned an
    import delivery". The size of the trailer is the Type of the chassis of the tractor on Truck assignment; with none typed there nothing can be matched, so
    the import is allowed and the screen says that the size is missing. false = no such rule. */
 var ADVISED_FIRST = true;
-// update 170 (MANU, January 2: "always use ETA for available drivers", "i mean show only the drivers that can reach the specific time requirement"): Assign trips lists
+// update 174 (MANU, January 2: "always use ETA for available drivers", "i mean show only the drivers that can reach the specific time requirement"): Assign trips lists
 // only the drivers whose ETA is not later than the booking of an import at its port, or the return booking (else the LCT) of an empty at its return place. A driver
 // with no known ETA is only counted, and a booking that has passed has no drivers. false = the others can be shown too, as before
 var REACH_ONLY = true;
@@ -13426,7 +13429,7 @@ function boardDataRo_(token) {
   if (plan && whMap) plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { q.dropTo = shown(q.drop); if (q.pick) q.pick.dropTo = shown(q.pick.drop); }); });
   if (plan && ASSIGN_TAB) { var wishes = dlvNeeded_() ? dlvMap_() : {}, pb = function(q) { planBook_(q, shipBy[q.id]); if (!q.back) q.wish = dlvOnText_((wishes[normKey_(q.containerNo)] || {}).on); }; plan.drivers.forEach(function(g) { g.cont.concat(g.items).forEach(function(q) { pb(q); if (q.pick) pb(q.pick); }); }); }      // update 141
   if (plan && AUTO_BACK && PLAN_MOUNTED && CY_PICK && SHIPMENTS_ON && can("dispatch")) { try { plan.tcsi = Object.assign(tcsiRoom_(shipAll), { outs: cyOuts_(m, dAll, shipOffer).list.length }); } catch (e) {} }      // update 123
-  if (plan && ASSIGN_TAB && can("dispatch") && advFirstOn_()) { try {      // update 170: who takes an empty out first
+  if (plan && ASSIGN_TAB && can("dispatch") && advFirstOn_()) { try {      // update 174: who takes an empty out first
     var aNo = mountAdvised_(), chs = chassisRows_();
     plan.first = { adv: Object.keys(aNo), outs: advOuts_(cyOuts_(m, dAll, shipOffer).list) };
     drivers.forEach(function(x) { var pk = normPlate_(x.plate); if (pk) x.first = { sz: trailerSizes_(chs, pk), has: advHas_(x.name, ft.trip[pk], dAll, yardOf[pk], aNo) }; });
@@ -14061,7 +14064,7 @@ function boardFleetPlaces(token) {
 function planBook_(q, ships) {
   var x = (ships || [])[0] || null, bk = x ? shipBooking_(x) : "", og = q.containerNo ? outOf_(q.containerNo) : null;
   if (x) q.ship = x.id;
-  if (x && x.kind === "EMPTY") q.lctAt = ms_(shipAdv_(x).lct);      // update 170: its LCT, also when it has a booking
+  if (x && x.kind === "EMPTY") q.lctAt = ms_(shipAdv_(x).lct);      // update 174: its LCT, also when it has a booking
   if (bk) { q.book = bk; q.bookMs = x.bookingAt.getTime(); } else if (og && og.booking) { q.book = og.booking; q.bookMs = og.ms || 0; }
   else if (x && x.kind === "EMPTY") q.lctMs = ms_(shipAdv_(x).lct);      // update 146: no booking, so its LCT is the time it has
 }
@@ -14077,7 +14080,7 @@ function importNow_(lt) {
   var t = lt && TRIP_TYPES[lt.tripType];
   return t && t.cargo === "LOADED" && [S.OTW_PICKUP, S.AT_PICKUP, S.CONTAINER_OUT, S.OTW_DROP, S.AT_DROP, S.UNLOAD_START].indexOf(lt.status) > -1 ? clean_(lt.containerNo) || "a loaded container" : "";
 }
-/* ---- update 170, ADVISED_FIRST: an empty return before an import ---- */
+/* ---- update 174, ADVISED_FIRST: an empty return before an import ---- */
 function advFirstOn_() { return !!(ADVISED_FIRST && ASSIGN_TAB && SHIPMENTS_ON && PREADV_ON && AUTO_BACK && PLAN_MOUNTED && CHASSIS_ON && queueOn_()); }
 function boxSize_(t) { return (/20|40|45/.exec(clean_(t)) || [""])[0]; }
 // The container sizes the trailer of a tractor takes, by the Type of its chassis: "40 ft" → ["40"], "Combo 20 / 40 ft" → ["20", "40"], none typed → []
@@ -14116,7 +14119,7 @@ function assignCheck_(d) {
     var plate = up_(d.plate) || plateFor_(clean_(d.driver), master_()), has = dispatchFor_(clean_(d.driver), plate, dispatchList_(300)).filter(function(x) { return TRIP_TYPES[x.tripType].cargo === "LOADED"; })[0], lt = has ? null : latestOf_(plate), no = has ? has.containerNo || "one with no number" : lt && (!clean_(d.driver) || sameName_(lt.driver, d.driver)) ? importNow_(lt) : "";
     if (no) throw new Error((clean_(d.driver) || plate) + " already has an import delivery (" + no + ").");
   }
-  if (advFirstOn_() && TRIP_TYPES[d.tripType].pickup === "PORT") {      // update 170
+  if (advFirstOn_() && TRIP_TYPES[d.tripType].pickup === "PORT") {      // update 174
     var pl = up_(d.plate) || plateFor_(clean_(d.driver), master_()), first = pl ? advFirst_(clean_(d.driver), pl) : "";
     if (first) throw new Error((clean_(d.driver) || pl) + " cannot get an import yet: " + first + ".");
   }

@@ -1,4 +1,4 @@
-// Update 170 (January 2): the Dashboard of the planner on Assign trips: New, Aging, Penalty and Overstaying from the gate pass day and the storage day, the
+// Update 174 (January 2): the Dashboard of the planner on Assign trips: New, Aging, Penalty and Overstaying from the gate pass day and the storage day, the
 // counts that follow each other, the drivers, Assign and Undo. Run: python3 build.py && node dash170.js   (pictures shots/b540 to b543). The clock stands at January 2, 2027, 6:00 AM in Manila.
 const { chromium, devices } = require('playwright');
 const path = require('path');

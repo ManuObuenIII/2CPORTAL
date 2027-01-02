@@ -22,5 +22,7 @@ vm.runInThisContext(`(function(){
   down = true; ok(boardApps(a).length === 0, 'an app that does not answer is not in the menu'); down = false;
   BOARD_APPS_ON = false; ok(boardApps(a).length === 0 && /cannot open/.test(err(function() { boardAppOpen(a, 'yardapp'); })), 'BOARD_APPS_ON = false: the board as before');
 })()`);
+{ const m = {}; let g = ''; require('fs').readFileSync(__dirname + '/../app/Board.html', 'utf8').split('\n').forEach(l => { const s = /class="dr-sec" data-sec="(\w+)"/.exec(l), b = /<button data-go="(\w+)"/.exec(l); if (s) g = s[1]; if (b) m[b[1]] = g; });
+  const x = m.yardapp === 'ops' && m.calcapp === 'fin' && m.yard === 'yard' && m.tala === 'yard'; console.log((x ? '  ok: ' : '  FAIL: ') + 'menu: the Yard portal under Operation, the calculator under Finance (update 172)'); if (!x) global.__bad = (global.__bad || 0) + 1; }
 console.log(global.__bad ? global.__bad + ' FAILED' : 'ALL PASSED');
 process.exit(global.__bad ? 1 : 0);

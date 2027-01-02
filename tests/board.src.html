@@ -1060,7 +1060,7 @@
       #asg:has(.asg-side .asg-trk):not(.mm) { padding-bottom:calc(50vh + 12px); } #asg .asg-side:has(.asg-trk) { top:50%; display:flex; flex-direction:column; padding-bottom:0; } #asg .asg-side:has(.asg-trk) > * { flex:none; } #asg .asg-side .asg-trk { flex:1 1 0 !important; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
       #asg .asg-side .asg-drv { width:auto; min-width:0; max-width:none; align-content:start; } #asg .asg-side .asg-drv .nm b { white-space:normal; } #asg .asg-side .asg-drv .eta { min-width:0; flex-wrap:wrap; gap:0 6px; } #asg .asg-side .asg-more { grid-column:1 / -1; text-align:center; } #asg:has(.asg-side .asg-trk):not(.mm) .asg-toast { bottom:calc(50vh + 8px); }
     }
-    /* ---- Update 170: the dashboard of the planner, a view of Assign trips ---- */
+    /* ---- Update 174: the dashboard of the planner, a view of Assign trips ---- */
     #asg.dd .asg-date { visibility:hidden; } #asg.dd .asg-work { grid-template-columns:minmax(0,1fr) !important; } #asg.dd .asg-work:has(#asgDone[hidden]) { display:none; } .asg-vw { width:380px; }
     .dsh-h { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; } #asg .dsh-h h2 { margin:0; } #asg .dsh-rs { min-height:40px; padding:0 16px; border:1px solid var(--ln); border-radius:99px; background:#fff; font-weight:700; }
     .dsh-top { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:start; margin-bottom:12px; } .dsh-s { display:contents; } .dsh-top h3, .dsh-bot h3 { margin:0 0 8px; font-size:15px; line-height:1.3; } .dsh-g { font-weight:700; margin:8px 0 2px; font-size:13.5px; }
@@ -1272,6 +1272,7 @@
       <button data-go="live" class="on"><span class="ic">🚛</span><span class="tx"><b>Fleet</b><small>Live status of every tractor</small></span><i class="n" id="nLive" hidden></i></button>
       <button data-go="map"><span class="ic">📍</span><span class="tx"><b>Live map</b><small>Where each tractor is now</small></span></button>
       <button data-go="chassis" id="navChassis"><span class="ic">🚚</span><span class="tx"><b>Truck assignment</b><small>Driver, tractor and trailer chassis matched · Byahero or Hustling</small></span></button>
+      <button data-go="yardapp" id="navYardapp" hidden><span class="ic">🏭</span><span class="tx"><b>Yard portal</b><small>Fleet, gate, manpower, fuel and visitors of the yard</small></span></button>
       <button data-go="assign" data-perm="dispatch" id="navAssign" hidden><span class="ic">🗂️</span><span class="tx"><b>Assign trips</b><small>For the planner: dashboard, containers by hour, drivers by ETA</small></span><i class="n" id="nAssign" hidden></i></button>
       <button data-go="plan" data-perm="dispatch" id="navPlan" hidden><span class="ic">🗓️</span><span class="tx"><b>Planner</b><small>Booked reserved CVs without truck drivers</small></span><i class="n" id="nPlan" hidden></i></button>
       <button data-go="dispatch"><span class="ic">📤</span><span class="tx"><b>Dispatch</b><small id="navDpSub">Send a trip to a driver</small></span><i class="n" id="nDispatch" hidden></i></button>
@@ -1287,7 +1288,6 @@
     </div></div>
     <div class="dr-sec" data-sec="yard"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-yard"><span class="dr-gl">CONTAINER YARD</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-yard">
       <button data-go="yard" id="navYard" hidden><span class="ic">🏗️</span><span class="tx"><b>Container yard</b><small>TCSI: lift-off and lift-on by the checker · CY charges</small></span></button>
-      <button data-go="yardapp" id="navYardapp" hidden><span class="ic">🏭</span><span class="tx"><b>Yard portal</b><small>Fleet, gate, manpower, fuel and visitors of the yard</small></span></button>
       <button data-go="tala"><span class="ic">🏗️</span><span class="tx"><b>Tala moves</b><small>Yard rows added by the portal</small></span></button>
     </div></div>
     <div class="dr-sec" data-sec="fin"><button type="button" class="dr-group" aria-expanded="true" aria-controls="drs-fin"><span class="dr-gl">FINANCE</span><i class="n dr-gn" hidden></i><span class="dr-chev" aria-hidden="true">▾</span></button><div class="dr-items" id="drs-fin">
@@ -2904,7 +2904,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 170;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 174;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3655,7 +3655,7 @@ function asgRun(d, line) { var cur = d.cur; return line.map(function(t) { var r 
 // Which trips of a line are in a double transaction, as dblSync_ on the server says it: a return, and right after it a trip from a port
 function asgPairs(line, open) { var prev = open ? -1 : null, o = {}; line.forEach(function(t, i) { if (t.cont) { o[i] = 1; prev = null; return; } if (prev !== null && t.I) { o[i] = 1; if (prev >= 0) o[prev] = 1; prev = null; return; } prev = t.R ? i : null; }); return o; }
 // Can this driver take this container? → { at, ok, busy: a later trip would be late, imp: it has an import delivery already, dbl, v: the container with its place in the line }
-// Update 170: the empties at the CY with a valid pre-advise that fit the trailer of a driver who has no empty return yet: one of them goes before an import. null = the import is free
+// Update 174: the empties at the CY with a valid pre-advise that fit the trailer of a driver who has no empty return yet: one of them goes before an import. null = the import is free
 function asgFirstOuts(first, line) {
   var F = B.data.plan.first; if (!F || !first || first.has || !first.sz.length) return null;
   if (line.some(function(t) { return t.R && ((t.ms && !t.lct) || t.no.split(" + ").some(function(n) { return F.adv.indexOf(n) > -1; })); })) return null;
@@ -3670,7 +3670,7 @@ function asgTry1(d, c) {
   var first = c.I && flPlaceName(c.a) !== "TCSI" && !imp ? asgFirstOuts(d.first, d.line) : null;
   return { d: d, at: ats[i], busy: busy, imp: imp, first: first, cut: !!(was[i] && was[i - 1] && d.line[i - 1].R), ok: ats[i] != null && ats[i] <= c.due && !busy && !imp && !first, dbl: !!asgPairs(line, d.open)[i] };
 }
-// Update 170: why a driver is not shown for a container, and the count of them
+// Update 174: why a driver is not shown for a container, and the count of them
 function asgCant(q, c) { return q.imp ? "already on an import" : q.first ? "empty return first" : c.due < tvNow() ? "booking time passed" : q.at == null ? "no known ETA" : q.busy && q.at <= c.due ? "late for a later trip" : "cannot be there in time"; }
 function asgNotShown(l) { var o = {}; l.forEach(function(w) { o[w] = (o[w] || 0) + 1; }); var k = Object.keys(o); return k.length ? "Not shown: " + k.map(function(w) { return o[w] + " (" + w + ")"; }).join(", ") + "." : ""; }
 function asgCan(c) { return !c.off && c.due >= tvNow(); }
@@ -3756,7 +3756,7 @@ function asgSide() {
     '<div class="asg-trk" id="asgTrk">' + ok.map(function(q) { return card(q); }).join("") + (ASG.late && !only ? no.map(function(q) { return card(q, true); }).join("") : '') + (only ? (no.length && !past ? '<p class="sub asg-ns">' + asgNotShown(no.map(function(q) { return asgCant(q, q.c); })) + '</p>' : '') : no.length ? '<button type="button" class="asg-more" data-late>' + (ASG.late ? 'Hide' : 'Show') + ' ' + asgOne(no.length, "driver") + ' who cannot make it</button>' : '') + '</div>';
   if ($("asgTrk")) $("asgTrk").scrollTop = y;
 }
-/* ---------- Update 170: the dashboard of the planner ----------
+/* ---------- Update 174: the dashboard of the planner ----------
    MANU, January 2: a mock-up "Planner Dashboard" (gate pass, storage, delivery schedule, booking status, drivers, containers by port; each table counts what the
    others leave), and "From gatepass date: New is 2 days old na gatepass, Aging is more than 2 days old na gatepass, Penalty is nearing 2 days to overstaying".
    Every loaded container that waits at a port and has its gate pass. One group each: OVER (its storage day has passed), PEN (GATE near days or less before
