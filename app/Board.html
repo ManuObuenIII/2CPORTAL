@@ -459,6 +459,9 @@
     .us-lv-s button { box-sizing:border-box; width:48px; padding:5px 0; } .us-lv-s.two { margin-right:48px; } @media (max-width:700px) { .us-scr { position:sticky; left:4px; width:calc(100vw - 84px); } .us-scr-g { width:100%; } } #viewBar { display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:10px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:13.5px; } #viewBar[hidden] { display:none; }
     .us-scr-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .us-scr-tag { font-size:12px; }
     .sp-dto { color:#075985; font-weight:600; overflow-wrap:anywhere; }
+    .gr-g { border-top:1px solid var(--line); padding:12px 0; } .gr-h, .gr-p { display:flex; gap:8px; align-items:center; } .gr-p { margin-top:8px; flex-wrap:wrap; } .gr-n { flex:1 1 180px; min-width:0; } .gr-n b, .gr-n .sub { display:block; overflow-wrap:anywhere; margin:0; }
+    .gr-h select { flex:none; width:130px; } .gr-p > input[type=tel] { flex:0 1 150px; width:150px; min-width:0; } .gr-g details { margin-top:8px; } .gr-g summary { cursor:pointer; font-size:13.5px; font-weight:700; } .gr-l { max-height:340px; overflow:auto; } .gr-f { margin-top:8px; }
+    .gr-w { margin:8px 0 0; padding:8px 11px; border-radius:10px; background:#f1f5f9; color:#0f172a; font-size:13.5px; overflow-wrap:anywhere; } #grSure { margin-top:10px; }
     .sp-chs { color:#334155; font-weight:600; font-size:.92em; }
     .sp-nth { color:#1d4ed8; font-weight:700; font-size:12.5px; } .sp-left { font-size:12.5px; font-weight:600; color:#1d4ed8; } .sp-left.soon { color:#b45309; } .sp-left.gone { color:#b91c1c; }
     .sp-lct { min-width:172px; max-width:200px; } #spList .sp-bkc { min-width:128px; } .sp-rmk { min-width:178px; font-size:13px; } .sp-rmk > div { margin-bottom:5px; } .sp-rmk span:not(.pill) { display:block; font-size:12px; } .rk-ext b { color:#dc2626; } .rk-ok { color:#15803d; } .rk-re { color:#1d4ed8; } .rk-up { color:#9a3412; font-weight:600; } .sp-rmk a.pill, .sp-rmk span.pill { white-space:nowrap; }
@@ -2119,6 +2122,12 @@
         <div id="smForm"></div>
         <p class="sub" id="smMsg" role="status"></p>
       </div>
+      <div class="card" id="grCard" hidden>
+        <h3>Texts to the other groups</h3>
+        <p class="sub" id="grLead"></p>
+        <div id="grForm"></div>
+        <p class="sub" id="grMsg" role="status"></p>
+      </div>
       <div class="card" id="puCard" hidden>
         <h3>Phone notifications</h3>
         <p class="sub" id="puLead"></p>
@@ -2779,6 +2788,7 @@ $("logoutBtn").onclick = function() {
   PR.data = null; PR.find = ""; $("prFind").value = ""; WD.open = ""; B.fleet = { filter: "ALL", q: "", view: "cards" }; B.mapFilter = ""; $("flSearch").value = ""; menu(false);
   $("chatTitle").textContent = "Choose a conversation"; $("chatSub").textContent = ""; $("chatIn").value = ""; $("chatIn").disabled = $("chatSend").disabled = true;
   PY.week = 0; PY.data = null; PY.open = {}; PY.adj = ""; FU.data = null; WT.data = null; WT.rows = null; WT.free = null; CK.data = null; SMS.data = null; $("smForm").innerHTML = $("smMsg").textContent = ""; $("smCard").hidden = true;
+  GR.data = null; GR.open = {}; $("grForm").innerHTML = $("grMsg").textContent = ""; $("grCard").hidden = true;
   PU.data = null; $("puForm").innerHTML = $("puMsg").textContent = ""; $("puCard").hidden = true;
   go("live"); show("loginView"); $("liUser").value = ""; $("liUser").focus();
 };
@@ -2812,7 +2822,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 152;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 161;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -3161,7 +3171,7 @@ function go(tab) {
   if (B.tab === "confirm") loadConfirm();
   if (B.tab === "stats") { if (!AN.data) loadAnalytics(); else renderFleetNow(); }
   if (B.tab === "wait") loadWait();
-  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadPush(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
+  if (B.tab === "check") { if (!CK.data) loadCheck(); else { loadSms(); loadGrp(); loadPush(); loadProblems(true); } }      // update 94: the kept list shows at once and is brought up to date
   return true;
 }
 Array.prototype.forEach.call(document.querySelectorAll("#nav button[data-go]"), function(b) { b.onclick = function() { go(b.getAttribute("data-go")); }; });
@@ -7222,6 +7232,12 @@ $("chatPhotoIn").onchange = function() {
   img.src = url;
 };
 // Recording in the page needs the microphone. Where the browser does not allow it here, a sound file can be chosen instead.
+// update 153: an iPhone refuses the microphone (InvalidStateError) while the page has told it that it only plays sound, as the radio does to be heard
+// with the silent switch on. So every microphone is opened here, which says "play-and-record" first, and closed with micFree.
+var MIC = 0;      // microphones that are open or being asked for
+function soundAs(x) { if (MIC) x = "play-and-record"; try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }
+function micStream(q) { MIC++; soundAs(""); return navigator.mediaDevices.getUserMedia(q).catch(function(e) { micFree(); throw e; }); }
+function micFree() { MIC = Math.max(0, MIC - 1); if (!MIC) soundAs("auto"); }
 function micAllowed() {
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) return false;
   var pol = document.permissionsPolicy || document.featurePolicy;
@@ -7242,14 +7258,14 @@ $("chatMicBtn").onclick = function() {
   if (!t) return;
   if (!micAllowed()) { $("chatAudioIn").value = ""; $("chatAudioIn").click(); return; }
   recShow(true, "Allow the microphone…", false); $("chatRecSend").hidden = true;
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
-    if (B.chatT !== t || $("chatRec").hidden) { stream.getTracks().forEach(function(x) { x.stop(); }); return; }
+  micStream({ audio: true }).then(function(stream) {
+    if (B.chatT !== t || $("chatRec").hidden) { stream.getTracks().forEach(function(x) { x.stop(); }); micFree(); return; }
     var mt = recMime(), mr;
     try { mr = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream); } catch (e) { mr = new MediaRecorder(stream); }
     var rec = chatRec = { mr: mr, chunks: [], t0: Date.now(), t: t, send: false, secs: 0 };
     mr.ondataavailable = function(e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
     mr.onstop = function() {
-      clearInterval(chatRecTimer); stream.getTracks().forEach(function(x) { x.stop(); });
+      clearInterval(chatRecTimer); stream.getTracks().forEach(function(x) { x.stop(); }); micFree();
       if (chatRec === rec) chatRec = null;
       if (rec.send && rec.secs >= 0.8 && rec.chunks.length) chatSendVoice(new Blob(rec.chunks, { type: mr.mimeType || rec.chunks[0].type || "audio/webm" }), rec.secs, rec.t);
     };
@@ -9160,22 +9176,23 @@ var RAD = (function() {
       how: "Pindutin nang matagal ang button habang nagsasalita. Bitawan kapag tapos na.", heard: "Live. Nakakarinig: ", nobody: "Walang nakikinig ngayon: walang ibang naka-connect.", nobody1: "Hindi niya maririnig ngayon: sarado ang app niya o walang signal.",
       busy4: "Marami nang nagsasalita. Sandali lang at subukan ulit.", long: "Naputol: hanggang isang minuto lang ang isang pindot.", who: "Pumili kung sino ang kakausapin.",
       blocked: "Nakaharang ang mikropono. Payagan ang mikropono sa settings ng browser, tapos subukan ulit.", nodev: "Walang makitang mikropono sa device na ito.", busy: "Ginagamit ng ibang app ang mikropono. Isara iyon at subukan ulit.",
-      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
+      nomic: "Hindi magamit ang mikropono sa page na ito. I-update ang browser o buksan ang 2C Driver app.", odd: "Hindi nabuksan ang mikropono. Isara ang 2C Driver at buksan ulit.", link: "Kumokonekta ang radyo…", net: "Mahina ang signal. Kumokonekta ulit ang radyo…", to: "Kausapin", dispatch: "Dispatch" },
     en: { title: "Radio", off: "The radio is off", on: "On. It plays by itself while the board is open.", onLock: "On. You hear it also while the phone is locked.", others: " more with the radio on", hold: "HOLD<br>TO TALK", wait: "One moment…", talk: "TALK NOW<br><small>Let go when done</small>",
       all: "Everyone", office: "Dispatch", one: "One driver…", none: "Live, like a call. Nothing is recorded: only those who are connected now can hear it.", turn: "Turn the radio on", stop: "Turn off", close: "Close", tap: "Press to hear", says: "Talking", last: "Last heard",
       how: "Hold the button (or the space bar) while you talk. Let go when you are done.", heard: "Live. Listening: ", nobody: "Nobody hears you: nobody else is connected.", nobody1: "This driver does not hear you now: 2C Driver is closed there, or there is no signal.",
       busy4: "Several people are talking. Wait a moment and try again.", long: "Cut off: one minute at a time.", who: "Choose who to talk to.",
       blocked: "The browser blocks the microphone. Press the icon left of the web address, allow the microphone, and try again.", nodev: "No microphone was found on this device. Plug one in or switch it on, and try again.", busy: "Another program is using the microphone. Close it and try again.",
-      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
+      nomic: "The microphone does not work on this page. Update the browser, or open 2C Board.", odd: "The microphone did not open. Close 2C Board and open it again.", link: "The radio is connecting…", net: "Weak connection. The radio is connecting again…", to: "Talk to", dispatch: "Dispatch" }
   };
   var LSK = "2c_radio", RATE = 16000, N = 640, FRAME = 324;      // one piece = 640 samples = 40 ms = 324 bytes
-  var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, asked = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
+  var o = null, t = TX.tl, on = false, open = false, people = [], online = [], myId = "", to = "ALL", waitTap = false, loud = false, asked = false, last = "", note = "", noteT = 0, noteBad = false, got = 0;
   var ws = null, linked = false, tries = 0, retryT = 0, pingT = 0, heardAt = 0;
   var ctx = null, idleT = 0, talks = {}, held = [];      // talks: who is heard now { name, office, next, prev, ph, over }; held: pieces that wait for the sound to be allowed
   var mic = null, micT = 0;      // { s, nodes, sink }: the open microphone; it closes 15 seconds after the last talk, so that an answer starts at once
   var talk = null;      // { st: "wait" | "rec" | "end", d0, mic, go, heard }
   // The Android app (from the version with RadioService on): it has a line of its own that is heard while this page is not on the screen (phone locked, another app).
   // It is told where and as whom, when this page hears by itself, and when the radio is off.
+  var refused = "";      // the log-in that the server sent away: not asked again
   var nat = !!(window.Shell2C && window.__shell2cRadio), told = "";
   function app2(what) {
     if (!nat) return; var m = { k: "radio", what: what };
@@ -9184,8 +9201,9 @@ var RAD = (function() {
   }
   var el = function(id) { return document.getElementById(id); };
   function always() { return !!o && !o.office; }      // MANU, December 31: "the radio should not be able to turn off on the driver side"
-  function lsGet() { try { return localStorage.getItem(LSK) === "1"; } catch (e) { return false; } }
-  function lsSet(v) { try { if (v) localStorage.setItem(LSK, "1"); else localStorage.removeItem(LSK); } catch (e) {} }
+  // update 158, MANU January 1: "even the radio, its on by default". On for everybody who has the radio; the office can turn it off on a device, until the next log-in
+  function lsOff() { try { return localStorage.getItem(LSK) === "0"; } catch (e) { return false; } }
+  function lsSet(v) { try { if (v) localStorage.removeItem(LSK); else localStorage.setItem(LSK, "0"); } catch (e) {} }
   function say(x, ms, bad) { note = x || ""; noteBad = !!bad; clearTimeout(noteT); if (x && ms) noteT = setTimeout(function() { note = ""; noteBad = false; paint(); }, ms); paint(); }
 
   /* ---- the sound in few bytes: IMA ADPCM, 4 bits a sample. Every piece carries its own start, so a lost one does not spoil the next. ---- */
@@ -9224,13 +9242,13 @@ var RAD = (function() {
       heardAt = Date.now();
       if (typeof e.data !== "string") { piece(e.data); return; }
       var m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (m.k === "in") { app2("mine"); linked = true; tries = 0; myId = m.id; people = m.people || []; if (note === t.net || note === t.link) note = ""; paint(); }
+      if (m.k === "in") { app2("mine"); linked = true; tries = 0; myId = m.id; tabs(); people = m.people || []; if (note === t.net || note === t.link) note = ""; paint(); }
       else if (m.k === "on") { online = m.ids || []; paint(); }
       else if (m.k === "talk") { talks[m.n] = { name: m.name, office: m.office, next: 0, prev: 0, ph: 0 }; paint(); }
       else if (m.k === "over") endOf(m.n);
       else if (m.k === "go") { if (talk) { talk.go = true; talk.heard = m.heard; ready(talk); if (!m.heard) say(to.indexOf("D:") === 0 ? t.nobody1 : t.nobody, 6000, true); } }
       else if (m.k === "no") { stopTalk(); say(m.why === "busy" ? t.busy4 : m.why === "long" ? t.long : t.who, 8000, true); }
-      else if (m.k === "out") { if (/does not use the radio|switched off/i.test(m.why)) lsSet(false); halt(); }      // a log-in that ran out: the next request of the page itself shows the log-in
+      else if (m.k === "out") { refused = o.token(); halt(); }      // a log-in that ran out: the next request of the page itself shows the log-in
     };
     clearInterval(pingT);
     pingT = setInterval(function() {      // a phone that changed from Wi-Fi to data keeps a dead line for minutes unless it asks
@@ -9254,10 +9272,32 @@ var RAD = (function() {
   }
 
   /* ---- hearing ---- */
+  // With the radio on by itself, a computer with the board open in two tabs would say everything twice, and say one's own words back.
+  // One tab plays (the first that may make sound, until it is closed), and all are silent while one of them talks. On a phone only the page on the screen runs.
+  var sole = false, askedSole = false, late = false, free = null, ownTalk = 0, bc = null;
+  var many = !nat && !!(navigator.locks && window.BroadcastChannel) && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function mine() {
+    if (!many || sole) return true;
+    if (!askedSole) {
+      askedSole = true; late = false; setTimeout(function() { if (!sole) { late = true; held = []; waitTap = false; paint(); } }, 400);
+      try {
+        navigator.locks.request("2c_radio_" + myId, function() {
+          if (!on) { askedSole = false; return; }
+          sole = true; late = false; flush(); return new Promise(function(r) { free = function() { free = null; sole = askedSole = false; r(); }; });
+        }).catch(function() { many = false; flush(); });
+      } catch (e) { many = false; return true; }
+    }
+    return false;
+  }
+  function tabs(v) {      // this tab talks, or is done: the other tabs of the same person hear it
+    if (!many) return;
+    if (!bc) { bc = new BroadcastChannel("2c_radio"); bc.onmessage = function(e) { if (e.data && e.data.id === myId) ownTalk = e.data.v ? Date.now() + 65000 : Date.now() + 700; }; }
+    if (v !== undefined) bc.postMessage({ id: myId, v: v });
+  }
   function audio() { if (!ctx) { var A = window.AudioContext || window.webkitAudioContext; if (A) { ctx = new A({ latencyHint: "interactive" }); ctx.onstatechange = function() { if (ctx.state === "running") flush(); }; } } return ctx; }
-  function session(x) { try { if (navigator.audioSession && navigator.audioSession.type !== x) navigator.audioSession.type = x; } catch (e) {} }      // iPhone: heard with the silent switch on too
+  var session = soundAs;      // iPhone: heard with the silent switch on too
   function wake() {
-    clearTimeout(idleT); session(mic ? "play-and-record" : "playback");
+    clearTimeout(idleT); session("playback");
     var c = audio(); if (c && c.state !== "running") { var p = c.resume(); if (p && p.then) p.then(flush, function() {}); }
   }
   function rest() { clearTimeout(idleT); idleT = setTimeout(function() { if (ctx && !mic && !talk && !live() && !held.length) { ctx.suspend(); session("auto"); } }, 10000); }
@@ -9266,11 +9306,13 @@ var RAD = (function() {
     got++;
     var n = new DataView(d).getUint16(0, true); if (!talks[n]) return;
     var f = unpack(new Uint8Array(d, 2));
-    if (ctx && ctx.state === "running" && !held.length) { play(talks[n], f); return; }
-    if (!held.length) { wake(); setTimeout(function() { if (held.length) { waitTap = true; paint(); } }, 700); }
+    if (Date.now() < ownTalk) return;
+    if (ctx && ctx.state === "running" && !held.length && mine()) { play(talks[n], f); return; }
+    if (late && ctx && ctx.state === "running") return;      // another tab plays it
+    if (!held.length) { wake(); setTimeout(function() { if (held.length && ctx && ctx.state !== "running") { waitTap = true; paint(); } }, 700); }
     held.push([talks[n], f]); if (held.length > 750) held.shift();      // half a minute at most
   }
-  function flush() { if (!ctx || ctx.state !== "running") return; waitTap = false; var l = held; held = []; l.forEach(function(x) { play(x[0], x[1], true); }); for (var n in talks) if (talks[n].over) endOf(n); paint(); }
+  function flush() { if (!ctx || ctx.state !== "running") return; loud = true; if (!mine()) return; waitTap = false; var l = held; held = []; l.forEach(function(x) { play(x[0], x[1], true); }); for (var n in talks) if (talks[n].over) endOf(n); paint(); }
   // The pieces are put one behind the other on the clock of the sound, 0.12 s behind the voice so that small delays of the network are not heard
   function play(k, f, waited) {
     var r = ctx.sampleRate, inc = RATE / r, a = [], p = k.ph, now = ctx.currentTime;
@@ -9297,8 +9339,8 @@ var RAD = (function() {
     if (mic && mic.s.getTracks().every(function(x) { return x.readyState === "live"; })) { cb(); return; }
     closeMic();
     if (!micAllowed()) { setTimeout(function() { fail("NoMic", ""); }, 0); return; }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
-      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); cb(); return; }      // let go before the microphone was there
+    micStream({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(s) {
+      if (!on || !talk) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); cb(); return; }      // let go before the microphone was there
       closeMic();      // pressed twice before the first answer
       var m = mic = { s: s, nodes: [], buf: new Float32Array(N), n: 0, acc: 0, cnt: 0, ph: 0, c: { p: 0, i: 0 } };
       wake();
@@ -9312,7 +9354,7 @@ var RAD = (function() {
   }
   function closeMic() {
     clearTimeout(micT); var m = mic; mic = null; if (!m) return;
-    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); });
+    m.nodes.forEach(function(x) { try { x.disconnect(); } catch (e) {} if (x.port) x.port.onmessage = null; }); m.s.getTracks().forEach(function(x) { x.stop(); }); micFree();
     if (live()) session("playback"); else rest();
   }
   // What the microphone gives, at the speed of the device → 16,000 a second → pieces of 40 ms, while somebody holds the button
@@ -9327,7 +9369,7 @@ var RAD = (function() {
     }
   }
   function micSay(n, m) {
-    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : t.nomic, 60000, true);
+    say(/NotAllowed|Security/.test(n) ? t.blocked : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? t.nodev : /NotReadable|TrackStart|Abort/.test(n) ? t.busy : n === "NoMic" ? t.nomic : t.odd + " (" + n + ")", 60000, true);
     try { pbAdd("ERROR", "radio: microphone", n + (m ? ": " + m : ""), (window.top === window ? "own page" : "in the app page") + " · allowed here: " + micAllowed()); } catch (e) {}
   }
   function ready(k) { if (k.go && k.mic && k.st === "wait") { k.st = "rec"; if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} } paint(); }
@@ -9337,7 +9379,7 @@ var RAD = (function() {
     if (talk) stopTalk();
     if (!linked) { say(tries > 1 ? t.net : t.link, 4000); connect(); return; }
     var k = talk = { st: "wait", d0: Date.now() };
-    say(""); send({ k: "talk", to: to });
+    say(""); tabs(true); send({ k: "talk", to: to });
     openMic(function() { if (talk !== k) return; mic.n = mic.acc = mic.cnt = mic.ph = 0; k.mic = true; ready(k); },
       function(n, m) { if (talk === k) stopTalk(); micSay(n, m); });
   }
@@ -9347,27 +9389,27 @@ var RAD = (function() {
     if (k.st === "wait" || Date.now() - k.d0 < 350) { stopTalk(); if (!noteBad) say(t.how, 6000); return; }
     k.st = "end"; setTimeout(function() { if (talk === k) stopTalk(); }, 180); paint();
   }
-  function stopTalk() { if (!talk) return; talk = null; send({ k: "over" }); clearTimeout(micT); micT = setTimeout(closeMic, 15000); paint(); }
+  function stopTalk() { if (!talk) return; talk = null; tabs(false); send({ k: "over" }); clearTimeout(micT); micT = setTimeout(closeMic, 15000); paint(); }
 
   /* ---- on and off ---- */
   // Everything stops: the radio was turned off, or nobody is logged in any more
   function halt() {
     if (on) app2("off");
-    on = false; clearTimeout(retryT); drop(); closeMic(); held = []; talks = {}; tries = 0; waitTap = false; note = ""; noteBad = false; last = ""; people = []; to = "ALL"; rest(); paint();
+    on = false; clearTimeout(retryT); drop(); if (free) free(); closeMic(); held = []; talks = {}; tries = 0; waitTap = false; note = ""; noteBad = false; last = ""; people = []; to = "ALL"; rest(); paint();
   }
   function turn(v) {
     lsSet(v);
     if (!v) { halt(); return; }
     if (on) return;
-    on = true; unlock(); connect(); paint();
+    on = true; refused = ""; unlock(); connect(); paint();
     // the question for the microphone comes now, not when somebody wants to talk
-    askMic();
+    asked = true; askMic();
   }
   function askMic() {
     if (!micAllowed()) micSay("NoMic", "");
-    else navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); }, function(e) { if (on) micSay(e && e.name || "Error", e && e.message); });
+    else micStream({ audio: true }).then(function(s) { s.getTracks().forEach(function(x) { x.stop(); }); micFree(); if (live()) session("playback"); }, function(e) { if (live()) session("playback"); if (on) micSay(e && e.name || "Error", e && e.message); });
   }
-  function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) { connect(); if (always() && !asked) { asked = true; askMic(); } } paint(); }
+  function show(v) { open = v; if (!v) { if (talk) stopTalk(); closeMic(); } else if (on) { connect(); if (!asked) { asked = true; askMic(); } } paint(); }
 
   /* ---- what is on the screen ---- */
   function css() {
@@ -9438,7 +9480,8 @@ var RAD = (function() {
     Array.prototype.forEach.call(p.querySelectorAll("[data-to]"), function(x) { x.classList.toggle("on", x.getAttribute("data-to") === to); });
     var bt = el("radTalk"), h = k === "rec" ? t.talk : k ? t.wait : t.hold; bt.setAttribute("data-st", k || ""); if (bt.__h !== h) { bt.__h = h; bt.firstChild.innerHTML = h; }
   }
-  document.addEventListener("pointerdown", function() { if (on && (waitTap || !ctx)) unlock(); }, true);
+  // The first tap or key anywhere lets this page make sound (an iPhone counts the end of a tap, not its start)
+  ["pointerdown", "touchend", "click", "keydown"].forEach(function(n) { document.addEventListener(n, function() { if (on && (waitTap || !loud)) unlock(); }, true); });
   document.addEventListener("visibilitychange", function() { if (document.hidden) { if (talk) stopTalk(); closeMic(); if (nat) { clearTimeout(retryT); drop(); paint(); } } else if (on) { if (ws && Date.now() - heardAt > 22000) drop(); tries = 0; connect(); } });
   window.addEventListener("resize", function() { if (o && el("radFab")) paint(); });
   window.addEventListener("online", function() { if (on && !linked) { drop(); tries = 0; connect(); } });
@@ -9447,11 +9490,11 @@ var RAD = (function() {
     setup: function(c) {
       if (!c.cfg || !c.cfg.on || !c.cfg.url || !window.WebSocket) { if (o) { open = false; halt(); o = null; } return; }
       o = c; t = TX[c.lang] || TX.en;
-      if (!on && (always() || lsGet()) && o.token()) { on = true; connect(); }
+      if (!on && (always() || !lsOff()) && o.token() && o.token() !== refused) { on = true; connect(); }
       paint();
     },
     open: function() { if (o) show(true); },
-    logout: function() { lsSet(false); open = false; if (o) halt(); o = null; },
+    logout: function() { lsSet(true); open = false; if (o) halt(); o = null; },
     state: function() { var l = live(); return { on: on, open: open, linked: linked, playing: !!l, from: l ? l.name : "", waitTap: waitTap, talk: talk && talk.st, heard: talk && talk.heard, mic: !!mic, got: got, last: last, note: note, online: online.length, sound: ctx && ctx.state }; }
   };
 })();
@@ -10553,7 +10596,9 @@ function pvTodo(x) { return (x.check && pvLive(x)) || (!pvAuto(x) && pvTodo0(x))
 function pvAuto(x) { var m = PV.data && PV.data.mail; return !!m && m.mode !== "OFF" && (x.wait === "NEXT" || (x.state === "REQUESTED" && x.mail === (m.mode === "TEST" ? "TEST" : "SENT") && !x.late)); }
 // The list of Cowork: to request or to follow up on the website of the line
 function pvWeb(x) { var r = pvRule(x); return !!r && r.how === "PORTAL" && !x.check && (x.state === "READY" || x.state === "EXPIRED" || (x.state === "REQUESTED" && x.due)); }
-function pvTodo0(x) { return ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
+// Update 154 (MANU, Jan 1: a container did not show after the driver unloaded it): unloaded, and the office has not checked its photos yet. It is work to do, on top of the list
+function pvUnloaded(x) { return !!x.empty && ["PHOTOS", "NORULE", "READY"].indexOf(x.state) > -1; }
+function pvTodo0(x) { return (x.state === "PHOTOS" && pvUnloaded(x)) || ["NORULE", "READY", "CRO", "EXPIRED"].indexOf(x.state) > -1 || (x.state === "REQUESTED" && (x.due || x.late)); }
 function pvIn(x, f) {
   return f === "TODO" ? pvTodo(x) : f === "WEB" ? pvWeb(x) : f === "PHOTOS" ? x.state === "PHOTOS" || x.state === "NOTEMPTY" : f === "ASKED" ? x.state === "REQUESTED" : f === "LCT" ? x.state === "LCT" || x.state === "BOOKED" :
     f === "UNBOOKED" ? x.state === "LCT" && !x.noBook : f === "BOOKED" ? x.state === "BOOKED" :
@@ -10617,7 +10662,7 @@ function renderPreadv() {
   tapTiles("pvTiles", [pvT("To do now", "TODO"), pvT("Waiting for photos", "PHOTOS"), pvT("Waiting for the line", "ASKED"), pvT("With an LCT, not booked", "UNBOOKED"), pvT("Return booked", "BOOKED")]);
   $("pvSeg").innerHTML = [["TODO", "To do"], ["PHOTOS", "Photos"], ["WEB", "Websites"], ["ASKED", "Requested"], ["LCT", "With LCT"], ["DONE", "Finished"], ["ALL", "All"]].concat(PV.filter === "UNBOOKED" ? [["UNBOOKED", "LCT, not booked"]] : PV.filter === "BOOKED" ? [["BOOKED", "Return booked"]] : [])
     .map(function(f) { return '<button data-f="' + f[0] + '"' + (PV.filter === f[0] ? ' class="on"' : '') + '>' + f[1] + ' ' + n(f[0]) + '</button>'; }).join("");
-  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first. " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
+  $("pvLead").textContent = "Containers that came out of a port in the last " + d.days + " days and are not returned yet, the oldest first" + (PV.filter === "TODO" ? "; the ones just unloaded are on top" : "") + ". " + (PV.filter === "WEB" ? "This list has the containers to request, or to follow up today, on the website of their line. Cowork can work it: do the step on the website, then mark it here." :
       d.mail && d.mail.mode === "ON" ? "Lines asked by email get their emails by themselves. For the others, make the request with the line, then mark it here." : "Make the request with the line, then mark it here.") +
     (d.lock ? " A container with an LCT typed here and no return booking locks the board of the Booker until it is booked." : "");
   $("pvAdd").hidden = !d.can.act;
@@ -10634,10 +10679,12 @@ function renderPreadv() {
   var q = PV.find.toUpperCase().replace(/[^A-Z0-9]/g, ""), list = d.items.filter(function(x) {
     return pvIn(x, PV.filter) && (!PV.line || pvSl(x) === PV.line) && (PV.place == null || pvPlaceK(x) === PV.place) && (!q || [x.containerNo, x.line, x.rule, x.client, x.consignee, x.broker, x.bl, x.returnTo, x.ref].join(" ").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(q) > -1);
   });
+  if (PV.filter === "TODO") list = list.filter(pvUnloaded).sort(function(a, b) { return (b.emptyMs || 0) - (a.emptyMs || 0); }).concat(list.filter(function(x) { return !pvUnloaded(x); }));
   $("pvCount").textContent = "· " + list.length;
   $("pvList").innerHTML = list.length ? list.map(function(x) {
     var s = PV_STATE[x.state] || [x.state, "off"], r = pvRule(x);
     return '<div class="pv-item' + (x.late || x.state === "EXPIRED" || (x.check && pvLive(x)) ? ' red' : '') + '" data-no="' + esc(x.containerNo) + '"><div class="pv-head"><b class="pv-no">' + esc(x.containerNo) + '</b><span class="pill ' + s[1] + '">' + esc(s[0].toUpperCase()) + '</span>' +
+        (pvUnloaded(x) ? '<span class="pill ok">UNLOADED</span>' : '') +
         (pvPlaceK(x) !== null ? '<span class="pill ' + PV_PLACE[x.place.k][1] + ' pv-place">' + esc(PV_PLACE[x.place.k][0].toUpperCase()) + '</span>' : '') +
         (x.check && pvLive(x) ? '<span class="pill bad">TO CHECK</span>' : '') + (x.mail === "TEST" ? '<span class="pill warn">TEST EMAIL</span>' : '') + (x.due && !x.late && !pvAuto(x) ? '<span class="pill warn">FOLLOW UP</span>' : '') + (x.late ? '<span class="pill bad">' + PV.data.followDays + '+ DAYS</span>' : '') + (r && r.how !== "CRO" ? '<span class="pill off">' + esc(PV_HOW[r.how]) + '</span>' : '') + '</div>' +
       '<div class="muted pv-meta">' + esc([x.size ? x.size + "'" : "", x.line, x.client, x.consignee, x.bl ? "BL " + x.bl : ""].filter(Boolean).join(" · ")) + '</div>' +
@@ -10710,18 +10757,40 @@ function pvAskForm(x) {
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvAct", { act: "request", no: x.containerNo, ref: el.querySelector("#pvRef").value, note: el.querySelector("#pvNote").value }, this, el.querySelector("#pvMsg")); };
   el.querySelector("#pvRef").focus();
 }
+// Update 155 (MANU, Jan 1: "Return place ay drop down"): the ports and the container yards; one that is not on the list can still be typed
+function pvPlaceOptions(x) {
+  var r = PV.data.returns || { ports: [], cys: [] }, now = x.returnPick || "", hit = false, op = function(n) {
+    var on = !!now && n.toUpperCase() === now.toUpperCase(); if (on) hit = true;
+    return '<option value="' + esc(n) + '"' + (on ? ' selected' : '') + '>' + esc(n) + '</option>'; };
+  var list = [["Ports", r.ports], ["Container yards", r.cys]].map(function(g) { return g[1].length ? '<optgroup label="' + g[0] + '">' + g[1].map(op).join("") + '</optgroup>' : ''; }).join("");
+  return '<option value="">Choose the return place</option>' + (now && !hit ? op(now) : '') + list + '<option value="+">Other place (type it)</option>';
+}
+// The hours of a return date, a booking and a delivery (MANU, Jan 1: "hour lang walang minutes", "including booking time and delivery time"). A time that has minutes
+// already (the yard report, an email, a TABS screenshot, one saved before) stays as it is until another is chosen
+function pvHours(now) {
+  var w = function(h, m) { return (h % 12 || 12) + (m ? ":" + m : "") + (h < 12 ? " AM" : " PM"); }, out = '<option value="">Choose the hour</option>', t = /^(\d{1,2}):(\d{2})$/.exec(now || ""), i, v;
+  for (i = 0; i < 24; i++) {
+    v = (i < 10 ? "0" : "") + i + ":00"; out += '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + w(i, "") + '</option>';
+    if (t && +t[1] === i && t[2] !== "00") out += '<option value="' + esc(now) + '" selected>' + w(i, t[2]) + '</option>';
+  }
+  return out;
+}
 function pvLctForm(x) {
   var r = pvRule(x), cro = !!r && r.how === "CRO", keep = x.state !== "EXPIRED";
-  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><input type="time" id="pvTime" value="' + esc(keep ? x.lctTime : "") + '"></div></div>' +
-    '<label for="pvTo">Return place</label><input id="pvTo" maxlength="80" autocomplete="off" autocapitalize="characters" value="' + esc(x.returnTo) + '"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
+  var el = pvModal(cro ? "Return place of the CRO" : "LCT of the line", pvWho(x), '<div class="grid2"><div><label for="pvDay">LCT date' + (cro ? ' <span class="muted">(if there is one)</span>' : '') + '</label><input type="date" id="pvDay" value="' + esc(keep ? x.lctDay : "") + '"></div><div><label for="pvTime">LCT time</label><select id="pvTime">' + pvHours(keep ? x.lctTime : "") + '</select></div></div>' +
+    '<label for="pvTo">Return place</label><select id="pvTo">' + pvPlaceOptions(x) + '</select><input id="pvToNew" maxlength="80" autocomplete="off" autocapitalize="characters" placeholder="Name of the return place" aria-label="Name of the return place" hidden style="margin-top:8px"><label for="pvRef">Reference no. <span class="muted">(optional)</span></label><input id="pvRef" maxlength="60" autocomplete="off" value="' + esc(x.ref) + '">' +
     '<label class="pv-chk"><input type="checkbox" id="pvNoBook"' + (x.noBook ? ' checked' : '') + '> This return place needs no booking</label>', "Save");
+  var sel = el.querySelector("#pvTo"), own = el.querySelector("#pvToNew");
+  sel.onchange = function() { el.querySelector("#pvMsg").textContent = ""; own.hidden = sel.value !== "+"; if (!own.hidden) own.focus(); };
   el.querySelector("#pvSave").onclick = function() {
     var v = function(id) { return el.querySelector(id).value; };
-    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: v("#pvTo"), ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
+    var to = sel.value === "+" ? own.value : sel.value;
+    if (!to.trim() && (cro || (v("#pvDay") && v("#pvTime")))) { el.querySelector("#pvMsg").textContent = "Choose the return place."; (sel.value === "+" ? own : sel).focus(); return; }
+    pvSend("boardPreadvAct", { act: "lct", no: x.containerNo, day: v("#pvDay"), time: v("#pvTime"), returnTo: to, ref: v("#pvRef"), noBook: el.querySelector("#pvNoBook").checked }, this, el.querySelector("#pvMsg"));
   };
 }
 function pvBookForm(x) {
-  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><input type="time" id="pvTime" value="' + esc(x.bookTime) + '"></div></div>', "Save booking");
+  var el = pvModal("Return booking", pvWho(x) + (x.lct ? " · before " + x.lct : "") + (x.returnTo ? " · " + x.returnTo : ""), '<div class="grid2"><div><label for="pvDay">Booking date</label><input type="date" id="pvDay" value="' + esc(x.bookDay) + '"></div><div><label for="pvTime">Booking time</label><select id="pvTime">' + pvHours(x.bookTime) + '</select></div></div>', "Save booking");
   el.querySelector("#pvSave").onclick = function() { pvSend("boardPreadvBook", { no: x.containerNo, day: el.querySelector("#pvDay").value, time: el.querySelector("#pvTime").value }, this, el.querySelector("#pvMsg")); };
 }
 function pvPickLine(x) {
@@ -10862,7 +10931,7 @@ function bookLockPaint(lk) {
           : '<span class="pill ok">GATE PASS ' + esc(x.gatepass) + '</span><span class="pill ok">PRE-ADVISED ' + esc(x.preadvise) + '</span>') + (x.bl ? '<span class="pill info">BL ' + esc(x.bl) + '</span>' : '') + '</div>' +
         (x.portFee ? feeCell(x.portFee, true) : '') +
         '<div class="bl-row"><div><label for="blD_' + esc(x.id) + '">' + (x.ret ? 'Return booking date' : 'Booking date') + '</label><input type="date" class="bl-day" id="blD_' + esc(x.id) + '" value="' + esc(k.d) + '"></div>' +
-        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label><input type="time" class="bl-time" id="blT_' + esc(x.id) + '" value="' + esc(k.t) + '"></div>' +
+        '<div><label for="blT_' + esc(x.id) + '">' + (x.ret ? 'Return booking time' : 'Booking time') + '</label>' + '<select class="bl-time" id="blT_' + esc(x.id) + '">' + pvHours(k.t) + '</select>' + '</div>' +
         '<button class="btn bl-save">Save booking</button></div><div class="bl-msg" role="status"></div></div>';
     }).join("") +
     '<div class="bl-foot"><span class="grow">Signed in as ' + esc((B.data && B.data.me) || "") + '</span><button class="btn sm plain" id="blRefresh">Refresh</button><button class="btn sm ghost" id="blOut">Log out</button></div></div>';
@@ -10871,7 +10940,7 @@ function bookLockPaint(lk) {
     var go = async function() {
       var day = it.querySelector(".bl-day").value, time = it.querySelector(".bl-time").value;
       if (!day) { msg.textContent = "Choose the booking date."; it.querySelector(".bl-day").focus(); return; }
-      if (!time) { msg.textContent = "Type the booking time."; it.querySelector(".bl-time").focus(); return; }
+      if (!time) { msg.textContent = "Choose the booking time."; it.querySelector(".bl-time").focus(); return; }
       b.disabled = true; msg.textContent = "Saving…";
       try {
         var r = id.indexOf("PA-") === 0 ? await call("boardPreadvBook", B.token, { no: id.slice(3), day: day, time: time })      // update 101: an empty with an LCT
@@ -10964,7 +11033,7 @@ function shipWantForm(x, plan) {
   var w = x.want, need = !!plan && !!B.data.assignDlv && B.data.assignDlvTime !== false;
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>🚚 Preferred delivery</b><div class="muted">' + esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + (x.clientName || x.clientCode ? " · " + esc(x.clientName || x.clientCode) : "") + '</div></div><button class="btn sm plain" id="wnClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="wnDay">Delivery date</label><input type="date" id="wnDay" value="' + esc(w ? w.day : "") + '"></div>' +
-    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><input type="time" id="wnTime" value="' + esc(w ? w.time : "") + '"></div></div>' +
+    '<div><label for="wnTime">Time' + (need ? '' : ' <span class="muted">(optional)</span>') + '</label><select id="wnTime">' + pvHours(w ? w.time : "") + '</select></div></div>' +
     '<p class="muted" style="margin-top:10px">' + (w && !w.by ? 'The client chose <b>' + esc(w.on) + '</b> on 2C Shipper. A date typed here replaces it.' : 'The client can also choose it on 2C Shipper.') + ' The newest one counts, and the client sees it on its page.</p>' +
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="muted grow" id="wnMsg" role="status"></span>' + (w ? '<button class="btn sm plain" id="wnOff">Take the date off</button>' : '') + '<button class="btn" id="wnSave">Save</button></div>');
   var q = function(s) { return el.querySelector(s); };
@@ -10994,7 +11063,7 @@ function shipBookForm(x) {
   var el = openModal('<div class="row" style="padding-top:16px"><div class="grow"><b>📅 Booking date &amp; time</b><div class="muted" id="bkWho">' +
       esc(x.containerNo) + (x.size ? " · " + esc(x.size) + "'" : "") + " · " + (x.kind === "EMPTY" ? "Outgoing" : "Incoming") + (x.line ? " · " + esc(x.line) : "") + '</div></div><button class="btn sm plain" id="bkClose">Close</button></div>' +
     '<div class="grid2" style="margin-top:6px"><div><label for="bkDay">Booking date</label><input type="date" id="bkDay" value="' + esc(typed ? x.bookingDay || "" : "") + '"></div>' +
-    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><input type="time" id="bkTime" value="' + esc(typed ? x.bookingTime || "" : "") + '"></div></div>' +
+    '<div><label for="bkTime">Booking time <span class="muted">(optional)</span></label><select id="bkTime">' + pvHours(typed ? x.bookingTime || "" : "") + '</select></div></div>' +
     '<p class="muted" id="bkNote" style="margin-top:10px">' + (tabSays ? 'The Outgoing tab of the Movements sheet says <b>' + esc(tabSays) + '</b>. ' + (typed ? 'The booking typed here is the one that shows.' : 'A booking typed here shows instead of it.')
       : 'It shows on Booking, on the Dispatch form and with the dispatched trip.') + (tabs ? ' With TABS: upload a screenshot or a PDF of the email, or copy it and paste it here (Ctrl+V).' : '') + (x.bookingFile ? ' <a href="' + esc(x.bookingFile) + '" target="_blank" rel="noopener" data-file="TABS booking of ' + esc(x.containerNo) + '">Open the TABS file</a>' : '') + '</p>' +
     '<div class="bk-tabs" id="bkTabsMsg" role="status" hidden></div>' +
@@ -11013,7 +11082,7 @@ function shipBookForm(x) {
       if (n !== reading || !el.isConnected) return;
       if (r.other) { say(esc(r.check), true); save.disabled = false; return; }
       tf = f;
-      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").value = r.time; }
+      if (r.found) { el.querySelector("#bkDay").value = r.day; el.querySelector("#bkTime").innerHTML = pvHours(r.time); }
       say((r.found ? "<b>Read from TABS: " + esc(tabsWhen(r)) + ".</b> Check it, then press Save. " : "") + esc(r.check) + ' <button type="button" class="btn sm plain" id="bkTabsX">Remove the file</button>', !r.found || !!r.check);
       el.querySelector("#bkTabsX").onclick = function() { tf = null; box.hidden = true; };
     } catch (e) { if (n !== reading || !el.isConnected) return; say(esc((e && e.message) || "It could not be read."), true); }
@@ -13255,6 +13324,66 @@ async function smsDo(p, b) {
   catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); $("smMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
 }
 
+/* ---------- texts to the other groups (update 159): the card under it, Admin only ---------- */
+var GR = { data: null, open: {}, find: {} };
+async function loadGrp() {
+  var card = $("grCard");
+  if (!can("users") || !mayDo("boardGrpSet")) { card.hidden = true; return; }
+  if (GR.data) return;
+  try { GR.data = await call("boardGrp", B.token); renderGrp(); } catch (e) { card.hidden = true; }      // an older server, or turned off
+}
+function grNo(v) { return String(v || "").replace(/^\+63/, "0"); }
+function grRows(g, i) {
+  var q = (GR.find[g.id] || "").toLowerCase(), l = g.people.filter(function(x) { return !q || x.name.toLowerCase().indexOf(q) > -1; }).slice().sort(function(a, b) { return (b.no ? 1 : 0) - (a.no ? 1 : 0); });
+  return l.slice(0, 40).map(function(x) {
+    var d = ' data-g="' + g.id + '" data-n="' + esc(x.name) + '"';
+    return '<div class="gr-p"><div class="gr-n"><b>' + esc(x.name) + '</b><span class="sub">' + (x.off ? "Gets no texts" : x.no ? esc(grNo(x.no)) + " · " + esc(x.from) : "No mobile number") + '</span></div>' +
+      '<input type="tel" inputmode="tel" autocomplete="off" aria-label="Mobile number of ' + esc(x.name) + '" placeholder="09XX XXX XXXX" value="' + (x.from === "typed here" ? esc(grNo(x.no)) : "") + '">' +
+      '<button class="btn sm plain" data-do="number"' + d + '>Save</button><button class="btn sm plain" data-do="off" data-off="' + (x.off ? "" : "1") + '"' + d + '>' + (x.off ? "Text again" : "No texts") + '</button></div>';
+  }).join("") + (l.length > 40 ? '<p class="sub">' + (l.length - 40) + ' more. Type a name to find them.</p>' : l.length ? "" : '<p class="sub">Nobody here yet.</p>');
+}
+function renderGrp() {
+  var d = GR.data;
+  $("grCard").hidden = false;
+  $("grLead").textContent = (d.login ? "" : "Save the log-in of the texting app under Texts to drivers first. ") + "Each group is turned on by itself. Texts to these groups today: " + d.today + " (at most " + d.max + " a day, an SOS always goes).";
+  $("grForm").innerHTML = (d.samples ? '<p><button class="btn sm plain" id="grSamples"' + (d.login && d.test ? "" : " disabled") + '>Send all the samples</button></p><p class="sub">' + (d.test ? "One sample of each of the " + d.samples + " texts, the drivers' trip text too, goes to the test number " + esc(grNo(d.test)) + " only." : "Save a test number under Texts to drivers first.") + '</p>' : "") + d.groups.map(function(g) {
+    var has = g.people.filter(function(x) { return x.no && !x.off; }).length, miss = g.people.filter(function(x) { return !x.no && !x.off; }).length, opt = function(v, t) { return '<option value="' + v + '"' + (g.mode === v ? " selected" : "") + '>' + t + '</option>'; };
+    return '<div class="gr-g"><div class="gr-h"><div class="gr-n"><b>' + esc(g.label) + '</b><span class="sub">' + esc(g.gets) + '</span></div><select aria-label="Texts to ' + esc(g.label) + '" data-mode="' + g.id + '"' + (d.login ? "" : " disabled") + '>' + opt("OFF", "Off") + opt("TEST", "Test only") + opt("ON", "On") + '</select></div>' +
+      '<details data-o="' + g.id + 'n"' + (GR.open[g.id + "n"] ? " open" : "") + '><summary>' + has + ' with a mobile number, ' + miss + ' without</summary>' +
+      (g.people.length > 12 ? '<input type="search" class="gr-f" data-f="' + g.id + '" placeholder="Find a name" aria-label="Find a name" value="' + esc(GR.find[g.id] || "") + '">' : "") + '<div class="gr-l" data-l="' + g.id + '">' + grRows(g) + '</div>' +
+      '<div class="gr-p"><input class="gr-n" data-an="' + g.id + '" autocomplete="off" placeholder="Add a name" aria-label="Name to add"><input type="tel" inputmode="tel" data-am="' + g.id + '" autocomplete="off" placeholder="09XX XXX XXXX" aria-label="Mobile number to add"><button class="btn sm plain" data-add="' + g.id + '">Add</button></div></details>' +
+      '<details data-o="' + g.id + 'w"' + (GR.open[g.id + "w"] ? " open" : "") + '><summary>What the texts say</summary>' + g.say.map(function(w) { return '<p class="gr-w">' + esc(w) + '</p>'; }).join("") + '</details>' +
+      (g.id === "SECURITY" ? '<div class="gr-p"><input class="gr-n" id="grPin" autocomplete="off" placeholder="Google Maps link of the yard" aria-label="Google Maps link of the yard" value="' + esc(d.yard) + '"><button class="btn sm plain" id="grPinSave">Save the pin</button></div><p class="sub">' + (d.yard ? "The guards are told when a truck is within " + d.km + " km of this point." : "Without the pin, the guards are told when the truck leaves for the yard.") + '</p>' : "") + '</div>';
+  }).join("");
+}
+$("grForm").addEventListener("toggle", function(e) { var o = e.target.getAttribute && e.target.getAttribute("data-o"); if (o) GR.open[o] = e.target.open; }, true);
+$("grForm").addEventListener("input", function(e) { var f = e.target.getAttribute("data-f"); if (!f) return; GR.find[f] = e.target.value.trim(); var g = GR.data.groups.filter(function(x) { return x.id === f; })[0]; $("grForm").querySelector('[data-l="' + f + '"]').innerHTML = grRows(g); });
+$("grForm").addEventListener("change", function(e) {
+  var g = e.target.getAttribute("data-mode"); if (!g) return;
+  var v = e.target.value, x = GR.data.groups.filter(function(q) { return q.id === g; })[0];
+  if (v === "ON") {      // real people: asked once more
+    e.target.value = x.mode; var n = x.people.filter(function(q) { return q.no && !q.off; }).length, old = $("grSure"); if (old) old.remove();
+    var b = document.createElement("button"); b.className = "btn sm"; b.id = "grSure"; b.textContent = "Yes, text " + x.label.toLowerCase() + " from now on (" + n + " with a number)"; b.onclick = function() { grpDo({ do: "mode", group: g, mode: "ON" }); };
+    e.target.closest(".gr-g").appendChild(b); b.focus(); return;
+  }
+  grpDo({ do: "mode", group: g, mode: v });
+});
+$("grForm").addEventListener("click", function(e) {
+  var b = e.target.closest("button"); if (!b) return;
+  var w = b.getAttribute("data-do"), a = b.getAttribute("data-add"), g = b.getAttribute("data-g"), n = b.getAttribute("data-n");
+  if (w === "number") grpDo({ do: "number", group: g, name: n, mobile: b.parentNode.querySelector("input").value });
+  else if (w === "off") grpDo({ do: "off", group: g, name: n, off: b.getAttribute("data-off") === "1" });
+  else if (a) { var m = $("grForm").querySelector('[data-am="' + a + '"]').value.trim(); if (!m) { $("grMsg").textContent = "Type the mobile number too."; return; } grpDo({ do: "number", group: a, name: $("grForm").querySelector('[data-an="' + a + '"]').value, mobile: m }); }
+  else if (b.id === "grSamples") grpDo({ do: "samples" });
+  else if (b.id === "grPinSave") grpDo({ do: "yard", pin: $("grPin").value });
+});
+async function grpDo(p) {
+  var all = $("grForm").querySelectorAll("button, select"), was = Array.prototype.map.call(all, function(x) { return x.disabled; });
+  Array.prototype.forEach.call(all, function(x) { x.disabled = true; }); $("grMsg").textContent = "One moment…";
+  try { var r = await call("boardGrpSet", B.token, p); GR.data = r.grp; renderGrp(); $("grMsg").textContent = r.message; }
+  catch (e) { Array.prototype.forEach.call(all, function(x, i) { x.disabled = was[i]; }); if (p.do === "mode") { var y = GR.data.groups.filter(function(x) { return x.id === p.group; })[0]; $("grForm").querySelector('[data-mode="' + p.group + '"]').value = y.mode; } $("grMsg").textContent = e.message; if (/session expired/i.test(e.message)) fail(e); }
+}
+
 /* ---- update 144: notifications on this phone, also while it is locked. The same lines stand in Index.html and in Board.html. ----
    The page around the app (docs/make_pages.py) or the Android app asks the person and gets the phone's address; this part keeps it with the portal
    and shows the row under the bell. PN.o = { tl, who(): the account, "" when it cannot have them, save(p), off(token), test(), go(screen), drawn() } */
@@ -13271,7 +13400,7 @@ function pnAsk(what) {
     };
     var end = function(st) { window.removeEventListener("message", hear); clearTimeout(t); done(st); };
     window.addEventListener("message", hear);
-    t = setTimeout(function() { end(null); }, what === "on" ? 180000 : 25000);      // a page of 2C from before this does not answer
+    t = setTimeout(function() { end(null); }, what === "on" ? 600000 : 25000);      // a page of 2C from before this does not answer
     try { window.top.postMessage({ type: "2c-push", what: what, id: id }, "*"); } catch (e) { end(null); }
   });
 }
@@ -13284,7 +13413,27 @@ async function pnRun(what) {
   if (st && st.on && st.token) {
     if (what === "on" || k.t !== st.token || k.u !== who || !(Date.now() - k.at < 86400000)) await pnSave(st, k.u === who ? undefined : null);
   } else if (what === "off" && k.t) { try { await PN.o.off(k.t); } catch (e) { PN.err = e.message; } pnKeep(null); }
+  if (what === "off") pnSaid(who, "off"); else if (st && st.on) pnSaid(who, null); else if (what === "on" && st && (st.no || st.why === "blocked")) pnSaid(who, Date.now());
   PN.st = st; PN.busy = false; PN.at = Date.now(); pnDraw();
+  if (what === "state") pnAuto();
+}
+// Update 157 (MANU, January 1: "notifications should be on by default"): on a phone or a tablet nobody has to look for the button. Right after the log-in the app asks
+// by itself; the phone itself still wants one Allow. Whoever said no is asked again after 3 days, whoever turned them off under the bell is not asked again.
+function pnSaid(who, v) {
+  var m = {}; try { m = JSON.parse(localStorage.getItem("2c_push_said") || "{}") || {}; } catch (e) {}
+  if (v !== undefined) { if (v) m[who] = v; else delete m[who]; try { localStorage.setItem("2c_push_said", JSON.stringify(m)); } catch (e2) {} }
+  return m[who] || null;
+}
+function pnAuto() {
+  var who = PN.o && PN.o.who(), s = PN.st, said = who ? pnSaid(who) : null;
+  clearTimeout(PN.wait);
+  if (!who || PN.auto === who || !PN.o.ask() || !s || !s.can || s.on || s.fail || !(s.kind !== "Browser" || /Android|Mobi/i.test(navigator.userAgent))) return;
+  if (said && (said === "off" || Date.now() - said < 3 * 86400000)) return;
+  PN.wait = setTimeout(function() {
+    if (PN.busy || document.hidden || PN.o.who() !== who || !PN.o.calm() || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return pnAuto();      // not over a window that is open or while typing
+    if (!PN.st || !PN.st.can || PN.st.on) return;
+    PN.auto = who; pnRun("on");
+  }, 1500);
 }
 async function pnSave(st, what) {
   var who = PN.o.who();
@@ -13348,6 +13497,7 @@ function pnSetup(o) {
 function pushSetup() {
   if (!PN.o) pnSetup({ tl: false, who: function() { return UPD.pwa && !CHK.on && B.token && B.data && B.data.push ? "b:" + B.data.push.who : ""; },
     save: function(p) { return call("boardPushPhone", B.token, p); }, off: function(t) { return call("boardPushOff", B.token || PN.tok, { token: t }); }, test: function() { return call("boardPushTest", B.token); },
+    ask: function() { return !!B.data.push.all; }, calm: function() { return !updBusy() && !$("updBg"); },      // ask: not while only an Admin can try them
     go: function(g) { bellClose(); if (g === "bell") bellOpen(); else if (g === "chat") { if (can("chat")) toggleChat(true); } else if (g !== "profile") go(g); }, drawn: pushTops });
   if (PN.o.who() && (!PN.at || PN.for !== PN.o.who())) { PN.for = PN.o.who(); pnRun("state"); }
 }
@@ -13392,7 +13542,7 @@ var CK = { data: null };
 async function loadCheck() {
   $("ckLabel").textContent = "Checking the sheet…"; $("ckRun").disabled = true;
   if (!CK.data) $("ckList").innerHTML = '<div class="empty">Checking the sheet…</div>';
-  loadSms(); loadPush();
+  loadSms(); loadGrp(); loadPush();
   loadProblems(false);      // update 94: the problem log is read on its own and shows first; the sheet check reads much more
   try {
     var c = CK.data = await call("boardCheck", B.token), icon = { ok: "✅", warn: "⚠️", bad: "❌" };
