@@ -297,7 +297,7 @@ var APP_CHANGES = [
   { v: 170, date: "Jan 2, 2027",
     o: ["Assign trips has a Dashboard for the planner: the containers at the port with a gate pass, by port, size, clearance, storage, delivery schedule and booking. Every choice changes the counts of the other lists.",
         "From the day of the gate pass: New is up to 2 days old, Aging is more than 2 days old. Penalty has 2 days or less before overstaying. Overstaying is past its last day of storage.",
-        "Tap a driver on the Dashboard to see only the containers that driver can take, then Assign. Undo and Remove work as before.",
+        "Tap a driver on the Dashboard to see only the containers that driver can take, then Assign. Undo and Remove work as before. Every driver shows the ETA at each port, the earliest first.",
         "A driver gets an import on Assign trips only with an empty return, as long as the CY has an empty with a valid pre-advise of the size of the driver's trailer. With no such empty, the import can be assigned. The size of a trailer is the Type on Truck assignment: please fill in the ones that are missing."],
     d: [] },
   { v: 169, date: "Jan 2, 2027",
