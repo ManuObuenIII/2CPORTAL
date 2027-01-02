@@ -2887,7 +2887,7 @@ $("verBtn").onclick = openVersionNotes;
 // How a version is shown (MANU, December 22: "make the last version 1.0.2"): 102 is 1.0.2 and 97 is 0.9.7. The number itself (102) stays what the
 // page and the server compare, and what the sheet keeps in APP VERSION.
 function verNo(n) { n = Number(n) || 0; return Math.floor(n / 100) + "." + Math.floor(n / 10) % 10 + "." + n % 10; }
-var PAGE_BUILD = 169;         // the version of this page (APP_BUILD in Code.gs is the server's)
+var PAGE_BUILD = 173;         // the version of this page (APP_BUILD in Code.gs is the server's)
 var UPD = { busy: false, wait: 0, pwa: false, embed: false };
 var UPD_STEPS = ["Checking for the newest version", "Keeping your saved work", "Clearing the old copy of the app", "Downloading the new version", "Restarting the app"];
 function updGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -2962,7 +2962,18 @@ $("refreshBtn").onclick = function() { load(true); if (B.tab === "trips" && TP.d
 async function start() {
   if (keptStart()) return;      // update 95: the board shows the copy it kept at once and reads the sheet in the background
   try { await load(false); show("appView"); if (!go(B.wantTab || B.tab)) go("live"); }
-  catch (e) { show("loginView"); if (!/session expired/i.test(e.message)) $("liMsg").textContent = e.message; }
+  catch (e) { if (!B.token || /session expired/i.test(e.message)) { if (B.token) fail(e); show("loginView"); } else startAgain(e); }
+}
+/* update 173 (MANU: "never log-out the portal unless it is manually signed out"): a board that cannot be read when it opens (no signal, the server
+   starting again) showed the log-in, as if the person had been logged out. It says so now and tries again by itself; Log out stays within reach. */
+var againT = 0;
+function startAgain(e) {
+  var tok = B.token, v = $("loadingView");
+  v.innerHTML = '<p>The board could not be opened just now. Trying again…</p><p>' + esc(e.message) + '</p><p style="margin-top:14px"><button class="btn sm" id="agNow">Try now</button> <button class="btn sm ghost" id="agOut">Log out</button></p>';
+  show("loadingView");
+  var go1 = function() { clearTimeout(againT); if (B.token !== tok || B.data) return; v.textContent = "Loading…"; start(); };
+  $("agNow").onclick = go1; $("agOut").onclick = function() { clearTimeout(againT); v.textContent = "Loading…"; $("logoutBtn").onclick(); };
+  clearTimeout(againT); againT = setTimeout(go1, 8000);
 }
 /* ---------- update 95 (MANU: "improve speed more like using facebook") ----------
    Facebook shows what it already had the moment it opens and brings the new posts a moment later. The board does the same:

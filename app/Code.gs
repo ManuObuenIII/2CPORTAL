@@ -282,7 +282,7 @@ var FLEET_BUDGET = true;                  // a Fleet card of a tractor on a trip
 var UI_LOOK = "SOCIAL";                   // the look of the driver app and the office board: "SOCIAL" (since December 11: a white top bar with round buttons,
                                           // the tabs as icons, a gray page with white cards, chat bubbles, a Menu tab; on the board a menu on the left and
                                           // the drivers on the right on a wide screen). "CLASSIC" → the red header and the glass look of December 5
-var APP_BUILD = 169;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
+var APP_BUILD = 173;                      // the number of this version: its update step in SETUP.md. Every status a phone sends is marked with it (column APP VERSION),
                                           // so the board can tell when the drivers' link still serves an older version than the board (two deployments, one not updated)
 var OLD_APP_WARN = true;                  // the board and the sheet check say so when a phone still sends its statuses through an older version of the driver app
 // update 74 (MANU, Dec 14: "when new version is uploaded, pop-up update version just like in JMTI ERP"): a page that is older than the server
@@ -294,6 +294,9 @@ var VERSION_NOTES = true;                 // the version number at the top of th
 // What each version added. o = the office board (English), d = the driver app (Tagalog): a version with no d line is not listed in the driver app.
 // Add the newest version on top, with the same number as APP_BUILD.
 var APP_CHANGES = [
+  { v: 173, date: "Jan 3, 2027",
+    o: ["You stay logged in until you press Log out yourself. It no longer ends by itself after a week.", "No signal when the board opens: it tries again by itself, and no longer shows the log-in."],
+    d: ["Hindi ka na mala-log out nang kusa. Mananatili kang naka-log in hangga't hindi mo pinipindot ang Mag-log out."] },
   { v: 169, date: "Jan 2, 2027",
     o: ["The Yard portal and the 2C Calculator open inside the board: they are in the menu, with the same pages as before, and need no second log-in.", "Only the accounts that can already open them see them in the menu. Their own links keep working."],
     d: [] },
@@ -953,6 +956,11 @@ var MGMT_FEE_START = "";                  // "yyyy-MM-dd": the fee is counted fr
 var MGMT_FEE_PAYEE = "MANAGEMENT FEE";    // the name on the disbursement a payment writes
 var MGMT_METHODS = ["CASH", "BANK TRANSFER", "GCASH", "CHECK", "DEDUCTION", "OTHER"];
 var SESSION_DAYS = 30;
+// Update 173 (MANU, January 3: "never log-out the portal unless it is manually signed out"): a log-in no longer ends by itself, on no app of the
+// portal (driver, board, checker, rider, broker, shipper). Only Log out / Sign out ends it, or the office removing the account (or setting a driver
+// inactive), as before. A log-in made before this update stays too. false = the time limits as before (driver 30 days, office 7 days, broker and
+// shipper BROKER_SESSION_HOURS).
+var SESSION_NEVER_ENDS = true;
 var MAX_LOGIN_FAILS = 8;           // wrong tries per ID before a 15-minute wait
 var TEMP_PASSWORD = "000000";      // new accounts start with this; the app forces a change on first log-in
 var MASTER_CACHE_KEY = "2c_master_v1";
@@ -3320,7 +3328,7 @@ function verifyToken_(token) {
   var parts = String(token || "").split(".");
   if (parts.length !== 3) return null;
   var payload = parts[0] + "." + parts[1];
-  if (sign_(payload) !== parts[2] || !(Number(parts[1]) > Date.now())) return null;
+  if (sign_(payload) !== parts[2] || !(SESSION_NEVER_ENDS || Number(parts[1]) > Date.now())) return null;
   try { return Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0], Utilities.Charset.UTF_8)).getDataAsString() || null; }
   catch (e) { return null; }
 }
@@ -3399,6 +3407,7 @@ function getSession(token) {
   var name = verifyToken_(token);
   if (!name) return null;
   var data = loadManpower_(db_()), p = null;
+  if (!data.people.length) throw new Error("Hindi mabasa ang listahan ngayon. Subukan ulit.");      // update 173: a list that could not be read is no reason to log anyone out
   for (var i = 0; i < data.people.length; i++) if (data.people[i].name === name) { p = data.people[i]; break; }
   if (!p || (p.status && !/^active$/i.test(p.status))) return null;
   return sessionOut_(p);
@@ -6509,20 +6518,27 @@ function brokerSignIn(email, password, as) {
   return { ok: true, token: tok, broker: b.name, kind: "BROKER", temp: pst === "CALC" && !!u.mustChange };      // temp: the page reminds the broker to choose a password in the calculator
 }
 function brokerSession_(token) {
-  var t = String(token || ""), raw = null, s = null;
+  var t = String(token || ""), s = null;
   if (!/^b[A-Za-z0-9]{40,80}$/.test(t)) throw new Error("Session expired. Sign in again.");
-  try { raw = CacheService.getScriptCache().get("2c_bses_" + t); } catch (e) {}
-  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
+  s = sesRead_(t);
   if (!s || !TRACK_ON) throw new Error("Session expired. Sign in again.");
   if (s.team) {      // update 73: a user added by a broker or a client is signed out at the next reading once removed
     var tm = PORTAL_TEAM ? teamOf_(s.email) : null;
     if (!tm || (tm.kind === "CLIENT") !== (s.kind === "CLIENT") || (s.kind === "CLIENT" ? !CLIENT_LOGIN : !BROKER_LOGIN)) throw new Error("Session expired. Sign in again.");
+    if (tm.account) s.name = tm.account;      // update 173: the name as it is now, a sign-in may be months old
     return s;
   }
   if (s.kind === "CLIENT") {      // a client whose log-in the office removed is signed out at the next reading
-    if (!CLIENT_LOGIN || !clientUserRows_().some(function(x) { return x.status === "ACTIVE" && x.email === s.email; })) throw new Error("Session expired. Sign in again.");
+    var cu = CLIENT_LOGIN ? clientUserRows_().filter(function(x) { return x.status === "ACTIVE" && x.email === s.email; })[0] : null;
+    if (!cu) throw new Error("Session expired. Sign in again.");
+    if (cu.client) s.name = cu.client;
   } else if (!BROKER_LOGIN) throw new Error("Session expired. Sign in again.");
   else if (s.email && BROKER_OWN_PASSWORD) { var ob = bpwOf_(s.email); if (ob && ob.status === "REMOVED") throw new Error("Session expired. Sign in again."); }      // update 73: removed on the board
+  if (s.kind !== "CLIENT") {
+    if (!brokerStill_(s)) throw new Error("Session expired. Sign in again.");
+    var now = SESSION_NEVER_ENDS ? calcBook_().brokers.filter(function(x) { return x.id === s.id; })[0] : null;
+    if (now && now.name) s.name = now.name;
+  }
   return s;
 }
 // The page of a signed-in broker: the containers of its brokerage, and of its clients in the calculator where Shipments names no broker
@@ -6539,7 +6555,7 @@ function brokerTrackData(token, as) {
   }
   return r;
 }
-function brokerSignOut(token) { brokerSession_(token); try { CacheService.getScriptCache().remove("2c_bses_" + String(token)); } catch (e) {} return { ok: true }; }
+function brokerSignOut(token) { brokerSession_(token); sesDrop_(String(token)); return { ok: true }; }
 // Called by the page, without a log-in: the key is the only way in. A key that is not a client's gets nothing.
 function trackData(key) { return trackFor_(key, null); }
 // sess = a broker signed in from the calculator ({ id, name }; brokerTrackData), else null: the key of a link
@@ -7884,8 +7900,40 @@ function tempPw_() {
 }
 function signedIn_(sess) {
   var tok = "b" + (Utilities.getUuid() + Utilities.getUuid()).replace(/[^A-Za-z0-9]/g, "");
-  CacheService.getScriptCache().put("2c_bses_" + tok, JSON.stringify(sess), Math.min(21600, Math.max(1, BROKER_SESSION_HOURS) * 3600));
+  if (SESSION_NEVER_ENDS) sesKeep_(tok, sess);
+  else CacheService.getScriptCache().put("2c_bses_" + tok, JSON.stringify(sess), Math.min(21600, Math.max(1, BROKER_SESSION_HOURS) * 3600));
   return tok;
+}
+// Update 173: the sign-ins of brokers and shippers are kept in the Script Properties (the cache forgets them after 6 hours and at a restart of the
+// server). The name of the property is a scramble of the token, so the list of properties opens nobody's page.
+function sesKey_(tok) { return "BSES_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "bses:" + tok, Utilities.Charset.UTF_8)).replace(/=+$/, ""); }
+function sesKeep_(tok, sess) { PropertiesService.getScriptProperties().setProperty(sesKey_(tok), JSON.stringify(sess)); }
+function sesRead_(tok) {
+  var raw = null, cache = CacheService.getScriptCache();
+  if (SESSION_NEVER_ENDS) raw = PropertiesService.getScriptProperties().getProperty(sesKey_(tok));
+  if (raw) return JSON.parse(raw);
+  raw = cache.get("2c_bses_" + tok);
+  if (!raw) return null;
+  var s = JSON.parse(raw);
+  if (SESSION_NEVER_ENDS) { sesKeep_(tok, s); cache.remove("2c_bses_" + tok); }      // signed in before this update: kept from now on
+  return s;
+}
+function sesDrop_(tok) {
+  try { CacheService.getScriptCache().remove("2c_bses_" + tok); } catch (e) {}
+  try { PropertiesService.getScriptProperties().deleteProperty(sesKey_(tok)); } catch (e) {}
+}
+// A sign-in that does not end by itself has to notice when the broker's user is taken out of the 2C calculator, or moved to another brokerage
+// (until now that counted at the next sign-in, 6 hours later at most). Looked up every 5 minutes; an answer that cannot be had ends nothing.
+function brokerStill_(s) {
+  if (!SESSION_NEVER_ENDS || !s.email) return true;
+  var cache = CacheService.getScriptCache(), k = "2c_bstill_" + s.id + "_" + s.email, hit = cache.get(k), ok = true;
+  if (hit) return hit === "1";
+  try {
+    var u = brokerUserOf_(s.email), b = calcBook_();
+    ok = !!u && u.brokerId === s.id && !(b.ok && b.brokers.length && !b.brokers.some(function(x) { return x.id === s.id; }));
+  } catch (e) { return true; }
+  cache.put(k, ok ? "1" : "0", ok ? 300 : 60);
+  return ok;
 }
 function clientSignedIn_(c) {
   var tok = signedIn_({ kind: "CLIENT", name: c.client, email: c.email });
@@ -12740,6 +12788,7 @@ function officeRoles_() {
     if (x.email && !m.email) m.email = x.email;
     if (x.account && m.accounts.indexOf(x.account) < 0) m.accounts.push(x.account);      // one person may have more than one account type
   });
+  if (!Object.keys(map).length) return map;      // update 173: an empty reading is not kept
   try { cache.put(OFFICE_ROLES_KEY, JSON.stringify(map), 300); } catch (e) {}
   return map;
 }
@@ -12834,7 +12883,8 @@ function officeCtx_(token) {
     if (!prop_("BOARD_PASSWORD")) throw new Error("Session expired. Log in again.");
     return { user: "", name: id.slice(1), account: "Shared password", accounts: [BOARD_SHARED_ROLE], perms: permsFor_([BOARD_SHARED_ROLE], "") };
   }
-  var u = officeRoles_()[id.toLowerCase()];
+  var roles = officeRoles_(), u = roles[id.toLowerCase()];
+  if (!u && !Object.keys(roles).length) throw new Error("The list of accounts could not be read just now. Please try again in a minute.");      // update 173: not a reason to log anyone out
   if (!u) throw new Error("Session expired. Log in again.");
   var base = permsFor_(u.accounts, u.user), row = uscrRow_(u.user, u.accounts, base);      // update 73: the screens an Admin chose for this account (USER SCREENS), or null; update 111: which of them it may only view
   return { user: u.user, name: u.nick || u.user, account: u.accounts.join(" + ") || "No account type", accounts: u.accounts, perms: row ? row.perms : base,
